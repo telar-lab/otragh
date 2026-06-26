@@ -468,7 +468,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="p-6 border-t border-white/5 space-y-3">
           <div className="bg-white/5 rounded-xl p-3 text-[10px] text-slate-400">
             <span>آدرس پنل:</span>
-            <span className="block font-mono text-white/80 select-all truncate mt-0.5">https://ais-dev.../admin</span>
+            <span className="block font-mono text-white/80 select-all truncate mt-0.5">https://otragh/admin</span>
           </div>
           <button
             onClick={onExit}
