@@ -1,0 +1,6 @@
+{
+  "name": "Pachini Food Store Manager",
+  "description": "A comprehensive management dashboard and public menu for Pachini food stores, including customer registry, menu editor, order billing, thermal invoice printing, mock SMS panel, and a sales reports dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
