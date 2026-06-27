@@ -13,6 +13,8 @@ import {
 import { ThermalInvoice } from './ThermalInvoice';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 
+import logo from '../assets/images/otragh.jpg';
+
 interface AdminDashboardProps {
   menuItems: MenuItem[];
   setMenuItems: React.Dispatch<React.SetStateAction<MenuItem[]>>;
@@ -395,7 +397,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* Logo Brand / Heading */}
           <div className="flex items-center gap-3 border-b border-white/10 pb-5">
             <img
-              src="/src/assets/images/otragh.jpg"
+              src={logo}
               alt="لوگوی اتراق"
               className="w-10 h-10 rounded-xl object-cover border border-orange-500/30"
               referrerPolicy="no-referrer"

@@ -15,6 +15,8 @@ import { PublicView } from './components/PublicView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { ShieldAlert, Key, X, Check } from 'lucide-react';
 
+import logo from './assets/images/otragh.jpg';
+
 export default function App() {
   // --- AUTOMATIC DATABASE VERSION SYNC (Forcing update to new Sari initial data) ---
   if (typeof window !== 'undefined') {
@@ -121,7 +123,7 @@ export default function App() {
             <div className="text-center space-y-2">
               <div className="relative mx-auto w-16 h-16 mb-1">
                 <img
-                  src="/src/assets/images/otragh.jpg"
+                  src={logo}
                   alt="لوگوی اتراق"
                   className="w-16 h-16 rounded-2xl object-cover border-2 border-orange-500 shadow-md"
                   referrerPolicy="no-referrer"

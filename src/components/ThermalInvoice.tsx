@@ -7,6 +7,8 @@ import React from 'react';
 import { Order, StoreSettings } from '../types';
 import { Printer, X, Check } from 'lucide-react';
 
+import logo from '../assets/images/otragh.jpg';
+
 interface ThermalInvoiceProps {
   order: Order | null;
   settings: StoreSettings;
@@ -54,7 +56,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
           >
             <div className="text-center mb-4 flex flex-col items-center">
               <img
-                src="/src/assets/images/otragh.jpg"
+                src={logo}
                 alt="لوگوی اتراق"
                 className="w-12 h-12 rounded-xl mb-2 object-cover border border-slate-200 grayscale"
                 referrerPolicy="no-referrer"

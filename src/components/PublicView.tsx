@@ -8,6 +8,8 @@ import { MenuItem, StoreSettings } from '../types';
 import { Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, ArrowLeft, Star, Heart } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
+import logo from '../assets/images/otragh.jpg';
+
 interface PublicViewProps {
   menuItems: MenuItem[];
   settings: StoreSettings;
@@ -75,7 +77,7 @@ export const PublicView: React.FC<PublicViewProps> = ({ menuItems, settings, onE
           >
             <div className="relative p-1.5 bg-gradient-to-tr from-orange-600 to-yellow-400 rounded-3xl shadow-2xl shadow-orange-600/30">
               <img
-                src="/src/assets/images/otragh.jpg"
+                src={logo}
                 alt="لوگوی اتراق"
                 className="w-24 h-24 md:w-32 md:h-32 rounded-2xl object-cover"
                 referrerPolicy="no-referrer"
