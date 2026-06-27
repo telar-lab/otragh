@@ -88,49 +88,90 @@ export const INITIAL_MENU_ITEMS: MenuItem[] = [
   }
 ];
 
+export const getPersianDate = (date: Date = new Date()): string => {
+  try {
+    const formatter = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      calendar: 'persian',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    });
+    return formatter.format(date);
+  } catch (e) {
+    const year = 1405;
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}/${month}/${day}`;
+  }
+};
+
+export const getPersianDateTime = (date: Date = new Date()): string => {
+  try {
+    const dateFormatter = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      calendar: 'persian',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    });
+    const timeFormatter = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    });
+    return `${dateFormatter.format(date)} ${timeFormatter.format(date)}`;
+  } catch (e) {
+    const year = 1405;
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${year}/${month}/${day} ${hours}:${minutes}`;
+  }
+};
+
 export const INITIAL_CUSTOMERS: Customer[] = [
   {
     id: 'c1',
-    name: 'امیرحسین رضایی',
-    phone: '09121234567',
-    address: 'تهران، خیابان ولیعصر، نرسیده به میدان ونک، کوچه چهارم، پلاک ۱۲، واحد ۳',
-    joinDate: '1405/02/10',
+    name: 'محمد گلی',
+    phone: '09119561327',
+    address: 'قائم شهر ، خیابان نیما',
+    joinDate: getPersianDate(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
     totalOrders: 14,
     totalSpent: 3850000,
   },
   {
     id: 'c2',
-    name: 'زهرا موسوی',
-    phone: '09198765432',
-    address: 'تهران، سعادت آباد، بلوار پاکنژاد، خیابان هفدهم، پلاک ۴۵، طبقه دوم',
-    joinDate: '1405/03/15',
+    name: 'احمد ایلالی',
+    phone: '09118500400',
+    address: 'ساری ، راهبند ، بعد از بالادزا ، مازند صنعت',
+    joinDate: getPersianDate(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)),
     totalOrders: 8,
     totalSpent: 2150000,
   },
   {
     id: 'c3',
-    name: 'علیرضا کریمی',
-    phone: '09353334455',
-    address: 'تهران، پاسداران، گلستان پنجم، برج صدف، واحد ۸',
-    joinDate: '1405/01/05',
+    name: 'یاسر فرد',
+    phone: '09111536524',
+    address: 'ساری ، میدان خزر ، گلستان 6',
+    joinDate: getPersianDate(new Date(Date.now() - 120 * 24 * 60 * 60 * 1000)),
     totalOrders: 23,
     totalSpent: 6200000,
   },
   {
     id: 'c4',
-    name: 'مریم حسینی',
-    phone: '09129876543',
-    address: 'تهران، تهرانپارس، خیابان رشید، نبش ۱۵۴ غربی، پلاک ۹، واحد ۱',
-    joinDate: '1405/04/01',
+    name: 'محمدرضا خیری',
+    phone: '09357708091',
+    address: 'ساری ، بهمن شرقی',
+    joinDate: getPersianDate(new Date(Date.now() - 10 * 24 * 60 * 60 * 1000)),
     totalOrders: 3,
     totalSpent: 740000,
   },
   {
     id: 'c5',
-    name: 'محمد احمدی',
-    phone: '09301112233',
-    address: 'تهران، صادقیه، بلوار کاشانی، خیابان بهنام، کوچه دوم، پلاک ۵',
-    joinDate: '1405/04/18',
+    name: 'سینا الطافی',
+    phone: '09379760206',
+    address: 'ساری ، پل گردن ، بین فردوس 4 و 6',
+    joinDate: getPersianDate(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)),
     totalOrders: 1,
     totalSpent: 310000,
   }
@@ -141,9 +182,9 @@ export const INITIAL_ORDERS: Order[] = [
     id: 'o1',
     orderNumber: 'PA-1042',
     customerId: 'c1',
-    customerName: 'امیرحسین رضایی',
-    customerPhone: '09121234567',
-    customerAddress: 'تهران، خیابان ولیعصر، نرسیده به میدان ونک، کوچه چهارم، پلاک ۱۲، واحد ۳',
+    customerName: 'احمد ایلالی',
+    customerPhone: '09118500400',
+    customerAddress: 'ساری ، راهبند ، بعد از بالادزا ، مازند صنعت',
     items: [
       { menuItemId: 'm1', name: 'پاچینی ویژه زغالی (۶ عدد)', price: 185000, quantity: 2 },
       { menuItemId: 'm6', name: 'سیب‌زمینی سرخ‌کرده ویژه با ادویه پاچینی', price: 85000, quantity: 1 },
@@ -156,15 +197,15 @@ export const INITIAL_ORDERS: Order[] = [
     totalAmount: 553200,
     paymentMethod: 'pos',
     status: 'completed',
-    createdAt: '1405/04/23 20:15',
+    createdAt: getPersianDateTime(new Date(Date.now() - 3 * 60 * 60 * 1000)),
   },
   {
     id: 'o2',
     orderNumber: 'PA-1043',
     customerId: 'c3',
-    customerName: 'علیرضا کریمی',
-    customerPhone: '09353334455',
-    customerAddress: 'تهران، پاسداران، گلستان پنجم، برج صدف، واحد ۸',
+    customerName: 'یاسر فرد',
+    customerPhone: '09111536524',
+    customerAddress: 'ساری ، میدان خزر ، گلستان 6',
     items: [
       { menuItemId: 'm2', name: 'مرغ کنجدی بریان کامل', price: 340000, quantity: 1 },
       { menuItemId: 'm7', name: 'قارچ سوخاری کرانچی', price: 95000, quantity: 1 },
@@ -178,15 +219,15 @@ export const INITIAL_ORDERS: Order[] = [
     totalAmount: 564100,
     paymentMethod: 'cash',
     status: 'completed',
-    createdAt: '1405/04/23 21:05',
+    createdAt: getPersianDateTime(new Date(Date.now() - 1.5 * 60 * 60 * 1000)),
   },
   {
     id: 'o3',
     orderNumber: 'PA-1044',
     customerId: 'c4',
-    customerName: 'مریم حسینی',
-    customerPhone: '09129876543',
-    customerAddress: 'تهران، تهرانپارس، خیابان رشید، نبش ۱۵۴ غربی، پلاک ۹، واحد ۱',
+    customerName: 'محمد گلی',
+    customerPhone: '09119561327',
+    customerAddress: 'قائم شهر ، خیابان نیما',
     items: [
       { menuItemId: 'm3', name: 'فیله سوخاری اسپایسی (۴ تکه)', price: 210000, quantity: 1 },
       { menuItemId: 'm6', name: 'سیب‌زمینی سرخ‌کرده ویژه با ادویه پاچینی', price: 85000, quantity: 1 },
@@ -199,7 +240,7 @@ export const INITIAL_ORDERS: Order[] = [
     totalAmount: 378800,
     paymentMethod: 'online',
     status: 'pending',
-    createdAt: '1405/04/24 13:20',
+    createdAt: getPersianDateTime(new Date(Date.now() - 20 * 60 * 1000)),
   }
 ];
 

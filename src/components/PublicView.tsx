@@ -67,6 +67,22 @@ export const PublicView: React.FC<PublicViewProps> = ({ menuItems, settings, onE
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-yellow-500/10 rounded-full blur-3xl -ml-32 -mb-32"></div>
 
         <div className="max-w-6xl mx-auto text-center relative z-10 space-y-6">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.6, type: 'spring' }}
+            className="flex justify-center mb-2"
+          >
+            <div className="relative p-1.5 bg-gradient-to-tr from-orange-600 to-yellow-400 rounded-3xl shadow-2xl shadow-orange-600/30">
+              <img
+                src="/src/assets/images/otragh.jpg"
+                alt="لوگوی اتراق"
+                className="w-24 h-24 md:w-32 md:h-32 rounded-2xl object-cover"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+          </motion.div>
+
           <motion.div 
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}

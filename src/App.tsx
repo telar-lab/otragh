@@ -16,6 +16,19 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { ShieldAlert, Key, X, Check } from 'lucide-react';
 
 export default function App() {
+  // --- AUTOMATIC DATABASE VERSION SYNC (Forcing update to new Sari initial data) ---
+  if (typeof window !== 'undefined') {
+    const DB_VERSION = 'v3_otragh_sari_dynamic_dates';
+    const currentDbVersion = localStorage.getItem('pachini_db_version');
+    if (currentDbVersion !== DB_VERSION) {
+      localStorage.removeItem('pachini_menu');
+      localStorage.removeItem('pachini_customers');
+      localStorage.removeItem('pachini_orders');
+      localStorage.removeItem('pachini_settings');
+      localStorage.setItem('pachini_db_version', DB_VERSION);
+    }
+  }
+
   // --- ROBUST LOCAL STORAGE INTEGRATION ---
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
     const saved = localStorage.getItem('pachini_menu');
@@ -106,8 +119,16 @@ export default function App() {
             
             {/* Header info */}
             <div className="text-center space-y-2">
-              <div className="w-12 h-12 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center mx-auto shadow-xs">
-                <ShieldAlert className="w-6 h-6" />
+              <div className="relative mx-auto w-16 h-16 mb-1">
+                <img
+                  src="/src/assets/images/otragh.jpg"
+                  alt="لوگوی اتراق"
+                  className="w-16 h-16 rounded-2xl object-cover border-2 border-orange-500 shadow-md"
+                  referrerPolicy="no-referrer"
+                />
+                <div className="absolute -bottom-1 -left-1 p-1 bg-orange-600 text-white rounded-full border border-white">
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                </div>
               </div>
               <h3 className="font-black text-base text-slate-900">ورود امن به پنل مدیریت</h3>
               <p className="text-[11px] text-slate-500 max-w-xs mx-auto">

@@ -52,7 +52,13 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             className="w-[80mm] min-h-[120mm] bg-white text-black p-5 border border-dashed border-slate-300 shadow-md font-sans text-xs select-all text-slate-800"
             style={{ direction: 'rtl' }}
           >
-            <div className="text-center mb-4">
+            <div className="text-center mb-4 flex flex-col items-center">
+              <img
+                src="/src/assets/images/otragh.jpg"
+                alt="لوگوی اتراق"
+                className="w-12 h-12 rounded-xl mb-2 object-cover border border-slate-200 grayscale"
+                referrerPolicy="no-referrer"
+              />
               <h1 className="text-base font-bold mb-1">{settings.name}</h1>
               <p className="text-[10px] text-slate-500 mb-1">فاکتور فروشگاهی (پاچینی و سوخاری)</p>
               <p className="text-[10px] mb-2">{settings.address}</p>

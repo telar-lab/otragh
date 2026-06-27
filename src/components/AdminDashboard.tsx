@@ -11,6 +11,7 @@ import {
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
+import { getPersianDate, getPersianDateTime } from '../data/initialData';
 
 interface AdminDashboardProps {
   menuItems: MenuItem[];
@@ -44,7 +45,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       message: 'سلام جناب {نام}، آخر هفته را با پاچینی اتراق بگذرانید! ۲۰ درصد تخفیف ویژه برای خرید بالای ۲۰۰ هزار تومان با کد: PACHINI_WEEK',
       recipientCount: 5,
       targetGroup: 'all',
-      sentAt: '1405/04/10 18:30',
+      sentAt: getPersianDateTime(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)),
       status: 'sent',
     },
     {
@@ -53,7 +54,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       message: 'سال نو مبارک {نام} عزیز! پاچینی اتراق سالی سرشار از برکت و سلامتی را برای شما آرزومند است. تخفیف ویژه نوروزی در شعب ما منتظر شماست.',
       recipientCount: 3,
       targetGroup: 'loyal',
-      sentAt: '1405/01/01 10:00',
+      sentAt: getPersianDateTime(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
       status: 'sent',
     }
   ]);
@@ -72,6 +73,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Customer Manager State
   const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<Customer | null>(null);
+  const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isAddingCustomer, setIsAddingCustomer] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
@@ -161,7 +164,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       name,
       phone,
       address,
-      joinDate: '1405/04/24',
+      joinDate: getPersianDate(),
       totalOrders: 0,
       totalSpent: 0
     };
@@ -237,7 +240,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       totalAmount: cartTotal,
       paymentMethod: posPaymentMethod,
       status: 'completed',
-      createdAt: '1405/04/24 ' + new Date().toTimeString().substring(0, 5),
+      createdAt: getPersianDateTime(),
     };
 
     // Update customer stats
@@ -343,7 +346,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         message: smsMessage,
         recipientCount: filteredRecipients.length,
         targetGroup: smsTargetGroup,
-        sentAt: '1405/04/24 16:45',
+        sentAt: getPersianDateTime(),
         status: 'sent',
       };
 
@@ -391,9 +394,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="p-6 space-y-6">
           {/* Logo Brand / Heading */}
           <div className="flex items-center gap-3 border-b border-white/10 pb-5">
-            <div className="w-10 h-10 rounded-xl bg-orange-600 flex items-center justify-center font-black text-xl text-yellow-300">
-              اتراق
-            </div>
+            <img
+              src="/src/assets/images/otragh.jpg"
+              alt="لوگوی اتراق"
+              className="w-10 h-10 rounded-xl object-cover border border-orange-500/30"
+              referrerPolicy="no-referrer"
+            />
             <div>
               <h2 className="font-extrabold text-sm text-white">پنل مدیریت اتراق</h2>
               <p className="text-[10px] text-slate-400">کسب و کار یکپارچه اتراق</p>
@@ -1071,13 +1077,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <td className="p-4 font-bold text-slate-900">{cust.totalSpent.toLocaleString('fa-IR')} تومان</td>
                         <td className="p-4 text-slate-500 font-mono">{cust.joinDate}</td>
                         <td className="p-4 text-center">
-                          <button
-                            onClick={() => setSelectedCustomerDetail(cust)}
-                            className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:underline cursor-pointer flex items-center gap-1 mx-auto"
-                          >
-                            مشاهده سوابق و فاکتورها
-                            <ChevronRight className="w-3.5 h-3.5 rotate-180" />
-                          </button>
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              onClick={() => setSelectedCustomerDetail(cust)}
+                              className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:bg-orange-50 px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1"
+                            >
+                              مشاهده سوابق و فاکتورها
+                              <ChevronRight className="w-3.5 h-3.5 rotate-180" />
+                            </button>
+                            <button
+                              onClick={() => setCustomerToDelete(cust)}
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer flex items-center justify-center"
+                              title="حذف مشتری"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1615,6 +1630,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             </form>
 
+            {/* DEVELOPER SETTINGS - LOCAL STORAGE RESET */}
+            <div className="mt-8 pt-6 border-t border-slate-150 space-y-3">
+              <h4 className="font-extrabold text-xs text-red-600">تنظیمات پیشرفته (پاکسازی حافظه کش مرورگر)</h4>
+              <p className="text-slate-400 text-[11px] leading-relaxed">
+                اگر داده‌های اولیه را در کدهای سورس پروژه (مانند لیست مشتریان یا منو در فایل‌های پروژه) تغییر داده‌اید اما همچنان اطلاعات قدیمی ذخیره‌شده‌ی مرورگر نشان داده می‌شوند، می‌توانید حافظه محلی را بازنشانی نمایید تا اطلاعات جدید شما از سورس‌کد لود شوند.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowResetConfirm(true)}
+                className="w-full py-3 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 hover:border-red-300 font-extrabold rounded-xl text-xs cursor-pointer transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+              >
+                <Trash2 className="w-4 h-4" />
+                ریست کامل پایگاه‌داده محلی و همگام‌سازی با سورس‌کد
+              </button>
+            </div>
+
           </div>
         )}
 
@@ -1685,6 +1716,109 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         settings={settings}
         onClose={() => setSelectedInvoiceOrder(null)}
       />
+
+      {/* MODAL: CONFIRM CUSTOMER DELETION */}
+      {customerToDelete && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 text-xs">
+            <div className="flex items-center gap-3 text-red-600 border-b border-slate-100 pb-3">
+              <div className="p-2 bg-red-50 rounded-full">
+                <Trash2 className="w-5 h-5 animate-pulse" />
+              </div>
+              <h4 className="font-extrabold text-sm">حذف دائمی اطلاعات مشتری</h4>
+            </div>
+            
+            <p className="text-slate-600 text-[11px] leading-relaxed">
+              آیا از حذف مشتری با مشخصات زیر مطمئن هستید؟
+            </p>
+
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-150 space-y-1 font-sans">
+              <p className="font-extrabold text-slate-800 text-[11px]">نام: {customerToDelete.name}</p>
+              <p className="font-mono text-slate-500 text-[10px]">تلفن: {customerToDelete.phone}</p>
+              {customerToDelete.address && <p className="text-slate-500 text-[10px] leading-relaxed">آدرس: {customerToDelete.address}</p>}
+            </div>
+
+            <div className="bg-amber-50 text-amber-800 p-3 rounded-xl text-[10px] leading-relaxed border border-amber-200">
+              <strong className="block mb-1">توجه:</strong>
+              سوابق خرید قبلی این مشتری در پایگاه‌داده آرشیو می‌ماند اما پروفایل مشتری از لیست حذف خواهد شد.
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setCustomerToDelete(null)}
+                className="px-4 py-2.5 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                onClick={() => {
+                  setCustomers(prev => prev.filter(c => c.id !== customerToDelete.id));
+                  if (selectedCustomerDetail?.id === customerToDelete.id) {
+                    setSelectedCustomerDetail(null);
+                  }
+                  if (selectedCustomerId === customerToDelete.id) {
+                    setSelectedCustomerId('');
+                  }
+                  setCustomerToDelete(null);
+                }}
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 transition-all"
+              >
+                تأیید و حذف مشتری
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: CONFIRM DATABASE RESET */}
+      {showResetConfirm && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 text-xs">
+            <div className="flex items-center gap-3 text-red-600 border-b border-slate-100 pb-3">
+              <div className="p-2 bg-red-50 rounded-full">
+                <AlertCircle className="w-5 h-5 text-red-600" />
+              </div>
+              <h4 className="font-extrabold text-sm">بازنشانی کامل پایگاه‌داده به کدهای سورس جدید</h4>
+            </div>
+            
+            <p className="text-slate-600 text-[11px] leading-relaxed">
+              با این کار تمام تغییرات کش‌شده در مرورگر شما (LocalStorage) به طور کامل پاک شده و مقادیر تازه از کدهای سورس جدید بارگذاری خواهند شد:
+            </p>
+
+            <ul className="list-disc list-inside space-y-1 text-slate-500 pr-2 leading-relaxed text-[10px]">
+              <li>لیست مشتریان جدید شما (محمد گلی، احمد ایلالی، یاسر فرد و...) بارگذاری خواهند شد</li>
+              <li>تمامی قیمت‌ها و منو به کدهای سورس نوسازی می‌شوند</li>
+              <li>تنظیمات هویت شعبه و تلفن‌ها با مقادیر جدید همگام می‌شوند</li>
+            </ul>
+
+            <div className="bg-red-50 text-red-800 p-3.5 rounded-xl text-[10px] leading-relaxed border border-red-150 font-bold">
+              هشدار: تمام داده‌های قبلی ثبت‌شده روی مرورگر شما پاک شده و مجدداً لود می‌شوند. این عمل غیرقابل بازگشت است.
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setShowResetConfirm(false)}
+                className="px-4 py-2.5 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer"
+              >
+                انصراف و لغو
+              </button>
+              <button
+                onClick={() => {
+                  localStorage.removeItem('pachini_menu');
+                  localStorage.removeItem('pachini_customers');
+                  localStorage.removeItem('pachini_orders');
+                  localStorage.removeItem('pachini_settings');
+                  setShowResetConfirm(false);
+                  window.location.reload();
+                }}
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 transition-all"
+              >
+                بله، دیتابیس ریست شود
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
