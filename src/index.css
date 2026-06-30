@@ -75,16 +75,23 @@
 }
 
 /* Custom Print styling for 80mm POS Thermal Receipt */
+.print-only-container {
+  display: none !important;
+}
+
 @media print {
-  /* Hide all app contents */
   body {
     background: white !important;
     color: black !important;
     font-size: 11px !important;
   }
   
-  #root, .no-print, header, nav, .admin-sidebar, button, .modal-backdrop {
-    display: none !important;
+  body * {
+    visibility: hidden;
+  }
+  
+  .print-only-container, .print-only-container * {
+    visibility: visible !important;
   }
   
   /* Show only print container */

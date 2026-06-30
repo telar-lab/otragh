@@ -16,6 +16,15 @@ interface ThermalInvoiceProps {
 }
 
 export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings, onClose }) => {
+  React.useEffect(() => {
+    if (order?.id) {
+      const timer = setTimeout(() => {
+        window.print();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [order?.id]);
+
   if (!order) return null;
 
   const handlePrint = () => {
@@ -205,7 +214,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
       </div>
 
       {/* Hidden print-only clone outside the modal for neat systemic print triggering */}
-      <div className="print-only-container hidden">
+      <div className="print-only-container">
         <div className="w-[80mm] min-h-[120mm] bg-white text-black p-4 font-sans text-xs">
           <div className="text-center mb-4">
             <h1 className="text-sm font-bold mb-1">{settings.name}</h1>

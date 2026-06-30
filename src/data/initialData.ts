@@ -138,6 +138,7 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     joinDate: getPersianDate(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
     totalOrders: 14,
     totalSpent: 3850000,
+    membershipCode: '1001',
   },
   {
     id: 'c2',
@@ -147,6 +148,7 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     joinDate: getPersianDate(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)),
     totalOrders: 8,
     totalSpent: 2150000,
+    membershipCode: '1002',
   },
   {
     id: 'c3',
@@ -156,6 +158,7 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     joinDate: getPersianDate(new Date(Date.now() - 120 * 24 * 60 * 60 * 1000)),
     totalOrders: 23,
     totalSpent: 6200000,
+    membershipCode: '1003',
   },
   {
     id: 'c4',
@@ -165,6 +168,7 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     joinDate: getPersianDate(new Date(Date.now() - 10 * 24 * 60 * 60 * 1000)),
     totalOrders: 3,
     totalSpent: 740000,
+    membershipCode: '1004',
   },
   {
     id: 'c5',
@@ -174,6 +178,7 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     joinDate: getPersianDate(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)),
     totalOrders: 1,
     totalSpent: 310000,
+    membershipCode: '1005',
   }
 ];
 
@@ -181,7 +186,7 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'o1',
     orderNumber: 'PA-1042',
-    customerId: 'c1',
+    customerId: 'c2',
     customerName: 'احمد ایلالی',
     customerPhone: '09118500400',
     customerAddress: 'ساری ، راهبند ، بعد از بالادزا ، مازند صنعت',
@@ -224,7 +229,7 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'o3',
     orderNumber: 'PA-1044',
-    customerId: 'c4',
+    customerId: 'c1',
     customerName: 'محمد گلی',
     customerPhone: '09119561327',
     customerAddress: 'قائم شهر ، خیابان نیما',

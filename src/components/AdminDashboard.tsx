@@ -3,15 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { MenuItem, Customer, Order, SMSCampaign, StoreSettings, OrderItem } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
-  Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award
+  Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
+  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
+import { OrderStatusBadge } from './OrderStatusBadge';
+import { normalizePersianString, calculateOrderTotals, storageHelper } from '../utils';
+import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 
 import logo from '../assets/images/otragh.jpg';
 
@@ -27,7 +31,7 @@ interface AdminDashboardProps {
   onExit: () => void;
 }
 
-type AdminTab = 'reports' | 'pos' | 'customers' | 'menu' | 'sms' | 'settings';
+type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'settings';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   menuItems, setMenuItems,
@@ -64,9 +68,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- SUBTAB & SELECTION STATES ---
   // POS (New Order) state
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
+  const [posCustomerSearch, setPosCustomerSearch] = useState<string>('');
+  const [showPosCustomerDropdown, setShowPosCustomerDropdown] = useState<boolean>(false);
+  const posCustomerInputRef = useRef<HTMLInputElement>(null);
   const [posCart, setPosCart] = useState<OrderItem[]>([]);
   const [posDiscount, setPosDiscount] = useState<number>(0);
-  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online'>('pos');
+  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'snappfood'>('pos');
+  const [showEODModal, setShowEODModal] = useState(false);
   const [showQuickCustomerModal, setShowQuickCustomerModal] = useState(false);
   const [quickCustName, setQuickCustName] = useState('');
   const [quickCustPhone, setQuickCustPhone] = useState('');
@@ -77,6 +85,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<Customer | null>(null);
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetConfirmInput, setResetConfirmInput] = useState('');
+  const [customerSortField, setCustomerSortField] = useState<'membershipCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('membershipCode');
+  const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [customerPage, setCustomerPage] = useState(1);
+  const [dashboardDateFilter, setDashboardDateFilter] = useState<'all' | 'today' | 'yesterday' | 'last7' | 'last30'>('all');
+  const [feedbackStarFilter, setFeedbackStarFilter] = useState<'all' | 'low' | 'high'>('all');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileShowCart, setMobileShowCart] = useState(false);
   const [isAddingCustomer, setIsAddingCustomer] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
@@ -91,6 +107,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [menuFormCategory, setMenuFormCategory] = useState<MenuItem['category']>('roasted');
   const [menuFormDesc, setMenuFormDesc] = useState('');
   const [menuFormAvailable, setMenuFormAvailable] = useState(true);
+  const [menuFormStock, setMenuFormStock] = useState<string>('');
 
   // SMS Panel State
   const [smsTitle, setSmsTitle] = useState('');
@@ -106,35 +123,260 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [settingsHours, setSettingsHours] = useState(settings.workingHours);
   const [settingsDelivery, setSettingsDelivery] = useState(settings.deliveryFee);
   const [settingsTax, setSettingsTax] = useState(settings.taxPercent);
+  const [isStoreOpen, setIsStoreOpen] = useState(settings.isStoreOpen ?? true);
   const [settingsSaveSuccess, setSettingsSaveSuccess] = useState(false);
+
+  // SMS Notification Simulation Toast state
+  const [smsToast, setSmsToast] = useState<{ phone: string; message: string } | null>(null);
+
+  // --- CUSTOMER EDITING STATE ---
+  const [isEditingCustomer, setIsEditingCustomer] = useState(false);
+  const [editCustName, setEditCustName] = useState('');
+  const [editCustPhone, setEditCustPhone] = useState('');
+  const [editCustAddress, setEditCustAddress] = useState('');
+  const [editCustAddresses, setEditCustAddresses] = useState<string[]>([]);
+  const [adminNewAddressInput, setAdminNewAddressInput] = useState('');
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+
+  // --- ORDER EDITING STATE (Modal) ---
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [editingOrderItems, setEditingOrderItems] = useState<OrderItem[]>([]);
+  const [editingOrderDiscount, setEditingOrderDiscount] = useState<number>(0);
+  const [editingOrderDeliveryFee, setEditingOrderDeliveryFee] = useState<number>(0);
+  const [editingOrderTax, setEditingOrderTax] = useState<number>(0);
+  const [editingOrderPaymentMethod, setEditingOrderPaymentMethod] = useState<'cash' | 'pos' | 'online'>('pos');
+  const [editingOrderStatus, setEditingOrderStatus] = useState<Order['status']>('pending');
+  const [editingOrderSearchItem, setEditingOrderSearchItem] = useState('');
+
+  // Helper function to recalculate statistics for all customers
+  const handleRecalculateCustomerStats = (currentOrders: Order[], currentCustomers: Customer[]) => {
+    return currentCustomers.map(cust => {
+      const customerOrders = currentOrders.filter(o => 
+        (o.customerId === cust.id || o.customerPhone === cust.phone) && o.status !== 'cancelled'
+      );
+      const totalOrders = customerOrders.length;
+      const totalSpent = customerOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+      return {
+        ...cust,
+        totalOrders,
+        totalSpent
+      };
+    });
+  };
+
+  // --- STATE FOR ALL SALES & ORDER HISTORY TAB ---
+  const [historyDateFilter, setHistoryDateFilter] = useState<'all' | 'today' | 'yesterday' | 'last7' | 'custom'>('all');
+  const [historyStartDate, setHistoryStartDate] = useState(getPersianDate());
+  const [historyEndDate, setHistoryEndDate] = useState(getPersianDate());
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<string>('all');
+  const [historyPaymentFilter, setHistoryPaymentFilter] = useState<string>('all');
+  const [historySearchQuery, setHistorySearchQuery] = useState('');
+
+  // Computed filtered history orders
+  const filteredHistoryOrders = useMemo(() => {
+    return orders.filter(order => {
+      // 1. Text search
+      if (historySearchQuery) {
+        const query = normalizePersianString(historySearchQuery);
+        const nameMatch = normalizePersianString(order.customerName).includes(query);
+        const phoneMatch = normalizePersianString(order.customerPhone).includes(query);
+        const orderNumMatch = normalizePersianString(order.orderNumber).includes(query);
+        const itemsMatch = order.items.some(i => normalizePersianString(i.name).includes(query));
+        
+        // Find customer and match membershipCode
+        const customer = customers.find(c => c.id === order.customerId);
+        const membershipCodeMatch = customer?.membershipCode && normalizePersianString(customer.membershipCode).includes(query);
+
+        if (!nameMatch && !phoneMatch && !orderNumMatch && !itemsMatch && !membershipCodeMatch) {
+          return false;
+        }
+      }
+
+      // 2. Status filter
+      if (historyStatusFilter !== 'all' && order.status !== historyStatusFilter) {
+        return false;
+      }
+
+      // 3. Payment method filter
+      if (historyPaymentFilter !== 'all' && order.paymentMethod !== historyPaymentFilter) {
+        return false;
+      }
+
+      // 4. Date filter
+      const orderDate = order.createdAt.substring(0, 10); // e.g. "1405/04/24"
+      const todayStr = getPersianDate(); // e.g. "1405/04/24"
+      
+      if (historyDateFilter === 'today') {
+        if (orderDate !== todayStr) return false;
+      } else if (historyDateFilter === 'yesterday') {
+        const yesterday = new Date(Date.now() - 86400000);
+        const yesterdayStr = getPersianDate(yesterday);
+        if (orderDate !== yesterdayStr) return false;
+      } else if (historyDateFilter === 'last7') {
+        const last7Days = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+          return getPersianDate(d);
+        });
+        if (!last7Days.includes(orderDate)) return false;
+      } else if (historyDateFilter === 'custom') {
+        if (historyStartDate && orderDate < historyStartDate) return false;
+        if (historyEndDate && orderDate > historyEndDate) return false;
+      }
+
+      return true;
+    });
+  }, [orders, customers, historyDateFilter, historyStartDate, historyEndDate, historyStatusFilter, historyPaymentFilter, historySearchQuery]);
+
+  // Totals for filtered history orders
+  const filteredHistoryTotals = useMemo(() => {
+    let totalSales = 0;
+    let totalDiscount = 0;
+    let totalTax = 0;
+    let totalDelivery = 0;
+    
+    filteredHistoryOrders.forEach(o => {
+      totalSales += o.totalAmount;
+      totalDiscount += o.discount;
+      totalTax += o.tax;
+      totalDelivery += o.deliveryFee;
+    });
+
+    return {
+      count: filteredHistoryOrders.length,
+      totalSales,
+      totalDiscount,
+      totalTax,
+      totalDelivery
+    };
+  }, [filteredHistoryOrders]);
+
+  // --- ORDER EDITING FUNCTIONS ---
+  const handleStartEditOrder = (order: Order) => {
+    setEditingOrder(order);
+    setEditingOrderItems([...order.items]);
+    setEditingOrderDiscount(order.discount || 0);
+    setEditingOrderDeliveryFee(order.deliveryFee || 0);
+    setEditingOrderTax(order.tax || 0);
+    setEditingOrderPaymentMethod(order.paymentMethod);
+    setEditingOrderStatus(order.status);
+    setEditingOrderSearchItem('');
+  };
+
+  const handleUpdateEditingItemQty = (menuItemId: string, newQty: number) => {
+    if (newQty <= 0) {
+      setEditingOrderItems(prev => prev.filter(item => item.menuItemId !== menuItemId));
+      return;
+    }
+    setEditingOrderItems(prev => prev.map(item => 
+      item.menuItemId === menuItemId ? { ...item, quantity: newQty } : item
+    ));
+  };
+
+  const handleAddEditingOrderItem = (menuItem: MenuItem) => {
+    setEditingOrderItems(prev => {
+      const existing = prev.find(item => item.menuItemId === menuItem.id);
+      if (existing) {
+        return prev.map(item => 
+          item.menuItemId === menuItem.id ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      } else {
+        return [...prev, {
+          menuItemId: menuItem.id,
+          name: menuItem.name,
+          price: menuItem.price,
+          quantity: 1
+        }];
+      }
+    });
+  };
+
+  const handleRemoveEditingOrderItem = (menuItemId: string) => {
+    setEditingOrderItems(prev => prev.filter(item => item.menuItemId !== menuItemId));
+  };
+
+  const editingOrderSubtotal = editingOrderItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+  const editingOrderCalculatedTax = Math.round((editingOrderSubtotal - editingOrderDiscount) * (settings.taxPercent / 100));
+  const editingOrderCalculatedTotal = Math.max(0, editingOrderSubtotal - editingOrderDiscount + editingOrderCalculatedTax + (editingOrderItems.length > 0 ? editingOrderDeliveryFee : 0));
+
+  // Function to dynamically update order statuses & send simulated SMS updates
+  const handleUpdateOrderStatus = (orderId: string, newStatus: Order['status']) => {
+    setOrders(prev => prev.map(o => {
+      if (o.id === orderId) {
+        // Trigger simulated SMS notification
+        let statusText = '';
+        if (newStatus === 'preparing') statusText = 'تایید شده و در حال پخت است';
+        else if (newStatus === 'sent') statusText = 'تحویل پیک موتوری شد و در مسیر ارسال به شماست';
+        else if (newStatus === 'completed') statusText = 'تحویل گردید و فاکتور نهایی با موفقیت تسویه شد';
+        else if (newStatus === 'cancelled') statusText = 'متاسفانه لغو گردید. جهت پیگیری تماس بگیرید';
+
+        const smsContent = `مشتری گرامی ${o.customerName}، سفارش شما به شماره فاکتور ${o.orderNumber} ${statusText}.\nباتشکر، پاچینی اتراق ساری\nتلفن تماس: ${settings.phone}`;
+        
+        // Show simulated SMS alert on screen
+        setSmsToast({ phone: o.customerPhone, message: smsContent });
+        
+        // Clear toast after 4 seconds
+        setTimeout(() => {
+          setSmsToast(null);
+        }, 4500);
+
+        return { ...o, status: newStatus };
+      }
+      return o;
+    }));
+  };
 
   // --- COMPUTED STATS ---
   const stats = useMemo(() => {
-    const totalSales = orders
+    const filteredOrders = orders.filter(order => {
+      const orderDate = order.createdAt.substring(0, 10);
+      const todayStr = getPersianDate();
+      
+      if (dashboardDateFilter === 'today') {
+        return orderDate === todayStr;
+      } else if (dashboardDateFilter === 'yesterday') {
+        const yesterday = new Date(Date.now() - 86400000);
+        return orderDate === getPersianDate(yesterday);
+      } else if (dashboardDateFilter === 'last7') {
+        const last7Days = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+          return getPersianDate(d);
+        });
+        return last7Days.includes(orderDate);
+      } else if (dashboardDateFilter === 'last30') {
+        const last30Days = Array.from({ length: 30 }, (_, i) => {
+          const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+          return getPersianDate(d);
+        });
+        return last30Days.includes(orderDate);
+      }
+      return true;
+    });
+
+    const totalSales = filteredOrders
       .filter(o => o.status === 'completed')
       .reduce((sum, o) => sum + o.totalAmount, 0);
     
-    const salesCash = orders
+    const salesCash = filteredOrders
       .filter(o => o.status === 'completed' && o.paymentMethod === 'cash')
       .reduce((sum, o) => sum + o.totalAmount, 0);
 
-    const salesPOS = orders
+    const salesPOS = filteredOrders
       .filter(o => o.status === 'completed' && o.paymentMethod === 'pos')
       .reduce((sum, o) => sum + o.totalAmount, 0);
 
-    const salesOnline = orders
+    const salesOnline = filteredOrders
       .filter(o => o.status === 'completed' && o.paymentMethod === 'online')
       .reduce((sum, o) => sum + o.totalAmount, 0);
 
-    const totalOrdersCount = orders.length;
-    const completedOrdersCount = orders.filter(o => o.status === 'completed').length;
-    const pendingOrdersCount = orders.filter(o => o.status === 'pending').length;
+    const totalOrdersCount = filteredOrders.length;
+    const completedOrdersCount = filteredOrders.filter(o => o.status === 'completed').length;
+    const pendingOrdersCount = filteredOrders.filter(o => o.status === 'pending').length;
     const totalCustomersCount = customers.length;
 
     // Daily distribution calculation helper (last 7 days simulation)
     // In a real app we parse order timestamps; here we aggregate by days
     const categoryPopularity = menuItems.map(item => {
-      const quantitySold = orders
+      const quantitySold = filteredOrders
         .filter(o => o.status === 'completed')
         .flatMap(o => o.items)
         .filter(i => i.menuItemId === item.id)
@@ -153,7 +395,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       totalCustomersCount,
       topItems: categoryPopularity.slice(0, 4)
     };
-  }, [orders, customers, menuItems]);
+  }, [orders, customers, menuItems, dashboardDateFilter]);
 
 
   // --- HANDLERS & OPERATIONS ---
@@ -161,6 +403,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // 1. ADD / EDIT CUSTOMERS
   const handleCreateCustomer = (name: string, phone: string, address: string, isQuick = false) => {
     if (!name || !phone) return null;
+    
+    // Generate next membership code
+    const numericCodes = customers
+      .map(c => Number(c.membershipCode))
+      .filter(code => !isNaN(code) && code > 0);
+    const nextCode = numericCodes.length > 0 ? Math.max(...numericCodes) + 1 : 1006;
+
     const newCust: Customer = {
       id: 'c_' + Date.now(),
       name,
@@ -168,7 +417,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       address,
       joinDate: getPersianDate(),
       totalOrders: 0,
-      totalSpent: 0
+      totalSpent: 0,
+      membershipCode: String(nextCode)
     };
     setCustomers(prev => [newCust, ...prev]);
     if (isQuick) {
@@ -269,10 +519,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSelectedCustomerId('');
   };
 
+  // Toggle Customer List Sorting
+  const toggleCustomerSort = (field: typeof customerSortField) => {
+    if (customerSortField === field) {
+      setCustomerSortOrder(customerSortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setCustomerSortField(field);
+      setCustomerSortOrder('desc');
+    }
+    setCustomerPage(1);
+  };
+
+  // 2.5 REPORT CSV EXPORT
+  const handleExportCSV = () => {
+    if (filteredHistoryOrders.length === 0) return;
+
+    // Header row
+    const headers = ['شماره فاکتور', 'مشتری', 'شماره تماس', 'تاریخ و زمان ثبت', 'اقلام سفارش', 'مبلغ کل (تومان)', 'روش پرداخت', 'وضعیت سفارش'];
+    
+    // Data rows
+    const rows = filteredHistoryOrders.map(order => [
+      order.orderNumber || '',
+      order.customerName || '',
+      order.customerPhone || '',
+      order.createdAt || '',
+      order.items.map(it => `${it.name} (${it.quantity}x)`).join(' - '),
+      order.totalAmount || 0,
+      order.paymentMethod === 'pos' ? 'کارتخوان' : order.paymentMethod === 'cash' ? 'نقدی/محل' : 'آنلاین',
+      order.status === 'pending' ? 'در انتظار تایید' : order.status === 'preparing' ? 'در حال پخت' : order.status === 'sent' ? 'ارسال با پیک' : order.status === 'completed' ? 'تحویل شده' : 'لغو شده'
+    ]);
+
+    // Build CSV Content (with UTF-8 BOM so Persian characters render correctly in Excel)
+    const csvContent = "\uFEFF" + [
+      headers.map(h => `"${h}"`).join(','), 
+      ...rows.map(e => e.map(val => `"${String(val !== null && val !== undefined ? val : '').replace(/"/g, '""')}"`).join(','))
+    ].join('\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `report_sales_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   // 3. MENU MANAGEMENT
   const handleSaveMenuItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!menuFormName || menuFormPrice <= 0) return;
+
+    const parsedStock = menuFormStock.trim() === '' ? undefined : Number(menuFormStock);
 
     if (isEditingMenuItem) {
       // Edit mode
@@ -284,7 +582,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             price: menuFormPrice,
             category: menuFormCategory,
             description: menuFormDesc,
-            isAvailable: menuFormAvailable
+            isAvailable: menuFormAvailable,
+            dailyStock: parsedStock
           };
         }
         return item;
@@ -298,7 +597,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         price: menuFormPrice,
         category: menuFormCategory,
         description: menuFormDesc,
-        isAvailable: menuFormAvailable
+        isAvailable: menuFormAvailable,
+        dailyStock: parsedStock
       };
       setMenuItems(prev => [...prev, newItem]);
       setIsAddingMenuItem(false);
@@ -309,6 +609,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormPrice(0);
     setMenuFormDesc('');
     setMenuFormAvailable(true);
+    setMenuFormStock('');
   };
 
   const handleEditMenuClick = (item: MenuItem) => {
@@ -318,6 +619,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormCategory(item.category);
     setMenuFormDesc(item.description);
     setMenuFormAvailable(item.isAvailable);
+    setMenuFormStock(item.dailyStock !== undefined ? String(item.dailyStock) : '');
   };
 
   const handleDeleteMenuItem = (id: string) => {
@@ -374,25 +676,98 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       workingHours: settingsHours,
       deliveryFee: Number(settingsDelivery),
       taxPercent: Number(settingsTax),
+      isStoreOpen: isStoreOpen,
     });
     setSettingsSaveSuccess(true);
     setTimeout(() => setSettingsSaveSuccess(false), 4000);
   };
 
   // --- UTILITY FILTERS ---
-  const filteredCustomers = customers.filter(c => 
-    c.name.includes(customerSearch) || c.phone.includes(customerSearch)
-  );
+  const filteredCustomers = customers.filter(c => {
+    const term = normalizePersianString(customerSearch);
+    const name = normalizePersianString(c.name);
+    const phone = normalizePersianString(c.phone);
+    const code = normalizePersianString(c.membershipCode || '');
+    return name.includes(term) || phone.includes(term) || code.includes(term);
+  });
 
-  const filteredMenuItems = menuItems.filter(m =>
-    m.name.includes(menuSearch) || m.description.includes(menuSearch)
-  );
+  const sortedCustomers = useMemo(() => {
+    const list = [...filteredCustomers];
+    list.sort((a, b) => {
+      let valA: any = a[customerSortField];
+      let valB: any = b[customerSortField];
+
+      if (customerSortField === 'membershipCode') {
+        valA = Number(a.membershipCode) || 0;
+        valB = Number(b.membershipCode) || 0;
+      } else if (customerSortField === 'name' || customerSortField === 'joinDate') {
+        valA = valA || '';
+        valB = valB || '';
+        return customerSortOrder === 'asc' 
+          ? valA.localeCompare(valB, 'fa')
+          : valB.localeCompare(valA, 'fa');
+      }
+
+      if (valA < valB) return customerSortOrder === 'asc' ? -1 : 1;
+      if (valA > valB) return customerSortOrder === 'asc' ? 1 : -1;
+      return 0;
+    });
+    return list;
+  }, [filteredCustomers, customerSortField, customerSortOrder]);
+
+  const customerPageSize = 20;
+  const totalPages = Math.ceil(sortedCustomers.length / customerPageSize);
+  const activePage = Math.max(1, Math.min(customerPage, totalPages));
+
+  const paginatedCustomers = useMemo(() => {
+    const startIndex = (activePage - 1) * customerPageSize;
+    return sortedCustomers.slice(startIndex, startIndex + customerPageSize);
+  }, [sortedCustomers, activePage]);
+
+  const filteredMenuItems = menuItems.filter(m => {
+    const term = normalizePersianString(menuSearch);
+    const name = normalizePersianString(m.name);
+    const desc = normalizePersianString(m.description || '');
+    return name.includes(term) || desc.includes(term);
+  });
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row font-sans" style={{ direction: 'rtl' }}>
       
+      {/* Sticky Mobile Header */}
+      <div className="md:hidden sticky top-0 left-0 right-0 bg-slate-950 text-white p-4 flex items-center justify-between z-40 shadow-md no-print">
+        <div className="flex items-center gap-2.5">
+          <img
+            src={logo}
+            alt="لوگوی اتراق"
+            className="w-8 h-8 rounded-lg object-cover border border-orange-500/30"
+            referrerPolicy="no-referrer"
+          />
+          <span className="font-extrabold text-xs">مدیریت اتراق</span>
+        </div>
+        
+        <button
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          className="p-1.5 hover:bg-white/10 rounded-lg text-white transition-all cursor-pointer border-none bg-transparent"
+        >
+          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+      </div>
+
+      {/* Mobile Drawer Backdrop Overlay */}
+      {mobileMenuOpen && (
+        <div 
+          onClick={() => setMobileMenuOpen(false)}
+          className="md:hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 transition-opacity animate-fade-in no-print"
+        ></div>
+      )}
+
       {/* Sidebar Navigation */}
-      <aside className="w-full md:w-64 bg-slate-950 text-white shrink-0 flex flex-col justify-between no-print shadow-xl">
+      <aside 
+        className={`no-print fixed md:static inset-y-0 right-0 z-50 w-64 bg-slate-950 text-white shrink-0 flex flex-col justify-between shadow-xl transition-transform duration-300 transform md:transform-none ${
+          mobileMenuOpen ? 'translate-x-0' : 'translate-x-full md:translate-x-0'
+        }`}
+      >
         <div className="p-6 space-y-6">
           {/* Logo Brand / Heading */}
           <div className="flex items-center gap-3 border-b border-white/10 pb-5">
@@ -411,8 +786,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* Nav Items */}
           <nav className="space-y-1">
             <button
-              onClick={() => { setActiveTab('reports'); setSelectedCustomerDetail(null); }}
-              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
+              onClick={() => { setActiveTab('reports'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'reports' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
@@ -421,8 +796,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('pos'); setSelectedCustomerDetail(null); }}
-              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
+              onClick={() => { setActiveTab('pos'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'pos' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
@@ -431,8 +806,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('customers'); setSelectedCustomerDetail(null); }}
-              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
+              onClick={() => { setActiveTab('customers'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'customers' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
@@ -441,8 +816,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('menu'); setSelectedCustomerDetail(null); }}
-              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
+              onClick={() => { setActiveTab('history'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
+                activeTab === 'history' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <Calendar className="w-4 h-4" />
+              سوابق و فیلتر فروش
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('menu'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'menu' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
@@ -451,8 +836,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('sms'); setSelectedCustomerDetail(null); }}
-              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
+              onClick={() => { setActiveTab('sms'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'sms' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
@@ -461,8 +846,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('settings'); setSelectedCustomerDetail(null); }}
-              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
+              onClick={() => { setActiveTab('settings'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'settings' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
@@ -480,7 +865,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
           <button
             onClick={onExit}
-            className="w-full py-2.5 px-4 bg-white/10 hover:bg-red-900/40 hover:text-red-300 text-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full py-2.5 px-4 bg-white/10 hover:bg-red-900/40 hover:text-red-300 text-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer border-none"
           >
             <ArrowRight className="w-4 h-4" />
             مشاهده نمای عموم سایت
@@ -491,6 +876,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Main Workspace */}
       <main className="flex-1 overflow-y-auto p-4 md:p-8 space-y-6 max-h-screen">
         
+        {smsToast && (
+          <div className="fixed top-4 left-4 z-[999] bg-slate-900 text-white rounded-2xl shadow-2xl p-4 border border-slate-800 flex items-start gap-3 max-w-sm" style={{ direction: 'rtl' }}>
+            <div className="p-2 bg-orange-500/20 text-orange-400 rounded-xl shrink-0">
+              <Smartphone className="w-5 h-5 animate-pulse" />
+            </div>
+            <div className="space-y-1.5 flex-1 text-right">
+              <div className="flex justify-between items-center gap-2">
+                <span className="font-extrabold text-[10px] text-orange-400 bg-orange-950/40 px-2 py-0.5 rounded-md">✉️ مخابره پیامک زنده (شبیه‌ساز)</span>
+                <span className="text-[9px] font-mono text-slate-400 shrink-0">{smsToast.phone}</span>
+              </div>
+              <p className="text-[10px] text-slate-200 leading-relaxed font-semibold whitespace-pre-wrap">{smsToast.message}</p>
+            </div>
+          </div>
+        )}
+
         {/* Workspace Title */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 no-print">
           <div>
@@ -499,6 +899,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {activeTab === 'reports' && 'داشبورد، گزارش مالی و آمار فروش'}
               {activeTab === 'pos' && 'میز فروشگاهی (صندوق ثبت سفارشات)'}
               {activeTab === 'customers' && 'دفترچه الکترونیکی مشتریان'}
+              {activeTab === 'history' && 'سوابق کل فروش و فیلتر زمانی'}
               {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
               {activeTab === 'sms' && 'ارسال پیامک انبوه و کمپین‌ها'}
               {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
@@ -515,6 +916,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Tab 1: Reports & Analytics */}
         {activeTab === 'reports' && (
           <div className="space-y-6 no-print">
+            
+            {/* Dashboard Date Filter Tab Bar */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/60 shadow-xs">
+              <div className="text-right">
+                <h3 className="font-extrabold text-xs text-slate-900">فیلتر زمانی آمارهای داشبورد</h3>
+                <p className="text-slate-400 text-[10px] mt-0.5">جهت به‌روزرسانی آنی درآمدهای تفکیکی، تراکنش‌ها و اقلام محبوب منو بازه زیر را انتخاب کنید</p>
+              </div>
+              <div className="flex bg-slate-100 p-1 rounded-xl gap-1 w-full sm:w-auto overflow-x-auto">
+                {[
+                  { key: 'all', label: 'همه زمان‌ها' },
+                  { key: 'today', label: 'امروز' },
+                  { key: 'yesterday', label: 'دیروز' },
+                  { key: 'last7', label: '۷ روز اخیر' },
+                  { key: 'last30', label: '۳۰ روز اخیر (این ماه)' },
+                ].map(tab => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setDashboardDateFilter(tab.key as any)}
+                    className={`px-3.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-all border-none cursor-pointer whitespace-nowrap ${
+                      dashboardDateFilter === tab.key 
+                        ? 'bg-white text-orange-600 shadow-sm font-black' 
+                        : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             
             {/* Overview Bento cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -569,37 +1000,55 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <p className="text-slate-400 text-[11px] mt-0.5">درآمدهای ثبت شده بر اساس روش تسویه فاکتور</p>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-bold text-slate-700">
-                      <span>کارتخوان فروشگاهی (POS)</span>
-                      <span>{stats.salesPOS.toLocaleString('fa-IR')} تومان ({Math.round(stats.totalSales ? (stats.salesPOS / stats.totalSales) * 100 : 0)}٪)</span>
-                    </div>
-                    <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-orange-500" style={{ width: `${stats.totalSales ? (stats.salesPOS / stats.totalSales) * 100 : 0}%` }}></div>
-                    </div>
-                  </div>
+                {(() => {
+                  const pieData = [
+                    { name: 'کارتخوان (POS)', value: stats.salesPOS, color: '#f97316' },
+                    { name: 'نقدی / محل', value: stats.salesCash, color: '#eab308' },
+                    { name: 'آنلاین', value: stats.salesOnline, color: '#6366f1' },
+                  ].filter(d => d.value > 0);
 
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-bold text-slate-700">
-                      <span>نقدی و پرداخت در محل</span>
-                      <span>{stats.salesCash.toLocaleString('fa-IR')} تومان ({Math.round(stats.totalSales ? (stats.salesCash / stats.totalSales) * 100 : 0)}٪)</span>
-                    </div>
-                    <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-yellow-500" style={{ width: `${stats.totalSales ? (stats.salesCash / stats.totalSales) * 100 : 0}%` }}></div>
-                    </div>
-                  </div>
+                  return pieData.length > 0 ? (
+                    <div className="space-y-4">
+                      <div className="h-44 w-full flex items-center justify-center">
+                        <PieChart width={180} height={180}>
+                          <Pie
+                            data={pieData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={45}
+                            outerRadius={65}
+                            paddingAngle={4}
+                            dataKey="value"
+                          >
+                            {pieData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            formatter={(value: any) => [`${value.toLocaleString('fa-IR')} تومان`, 'درآمد']} 
+                            contentStyle={{ direction: 'rtl', borderRadius: '12px', fontSize: '11px', fontFamily: 'Inter' }}
+                          />
+                        </PieChart>
+                      </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-bold text-slate-700">
-                      <span>پرداخت‌های آنلاین</span>
-                      <span>{stats.salesOnline.toLocaleString('fa-IR')} تومان ({Math.round(stats.totalSales ? (stats.salesOnline / stats.totalSales) * 100 : 0)}٪)</span>
+                      <div className="grid grid-cols-3 gap-2 text-center text-[10px] pt-2">
+                        {pieData.map((item, idx) => (
+                          <div key={idx} className="flex flex-col items-center">
+                            <div className="flex items-center gap-1">
+                              <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: item.color }} />
+                              <span className="font-bold text-slate-700 truncate max-w-[65px]">{item.name}</span>
+                            </div>
+                            <span className="text-slate-400 mt-0.5">{item.value.toLocaleString('fa-IR')} ت</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-indigo-500" style={{ width: `${stats.totalSales ? (stats.salesOnline / stats.totalSales) * 100 : 0}%` }}></div>
+                  ) : (
+                    <div className="h-44 flex items-center justify-center text-slate-400 text-xs font-medium">
+                      داده‌ای برای نمایش وجود ندارد.
                     </div>
-                  </div>
-                </div>
+                  );
+                })()}
 
                 <div className="border-t border-slate-100 pt-4 text-center">
                   <span className="text-[10px] text-slate-400">جمع کل دریافتی‌ها: {stats.totalSales.toLocaleString('fa-IR')} تومان</span>
@@ -617,7 +1066,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div className="divide-y divide-slate-100">
-                  {stats.topItems.map((item, index) => (
+                  {stats.topItems.slice(0, 10).map((item, index) => (
                     <div key={index} className="py-3 flex items-center justify-between text-xs">
                       <div className="flex items-center gap-3">
                         <span className="w-6 h-6 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-[10px]">
@@ -648,7 +1097,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="p-6 border-b border-slate-100 flex justify-between items-center">
                 <div>
                   <h3 className="font-extrabold text-sm text-slate-900">آخرین سفارشات ثبت‌شده</h3>
-                  <p className="text-slate-400 text-[11px] mt-0.5">لیست فاکتورهای اخیر صادر شده از صندوق فروشگاه</p>
+                  <p className="text-slate-400 text-[11px] mt-0.5">لیست فاکتورهای اخیر صادر شده از صندوق فروشگاه (نمایش تا ۱۰ مورد اخیر)</p>
                 </div>
               </div>
 
@@ -666,7 +1115,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {orders.map((order) => (
+                    {orders.slice(0, 10).map((order) => (
                       <tr key={order.id} className="hover:bg-slate-50">
                         <td className="p-4 font-bold text-slate-900">{order.orderNumber}</td>
                         <td className="p-4">
@@ -681,27 +1130,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {order.paymentMethod === 'online' && <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-[10px]">آنلاین</span>}
                         </td>
                         <td className="p-4">
-                          {order.status === 'completed' ? (
-                            <span className="inline-flex items-center gap-1 text-green-700 bg-green-50 px-2.5 py-1 rounded-full text-[10px] font-bold border border-green-200">
-                              <span className="w-1 h-1 rounded-full bg-green-500"></span>
-                              تکمیل شده
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full text-[10px] font-bold border border-amber-200">
-                              <span className="w-1 h-1 rounded-full bg-amber-500"></span>
-                              در حال پخت
-                            </span>
-                          )}
+                          <OrderStatusBadge status={order.status} />
                         </td>
                         <td className="p-4 text-center">
-                          <button
-                            onClick={() => setSelectedInvoiceOrder(order)}
-                            className="p-1.5 hover:bg-orange-50 text-orange-600 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 text-[10px] font-bold"
-                            title="چاپ مجدد فاکتور"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            چاپ فاکتور
-                          </button>
+                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            {order.status === 'pending' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateOrderStatus(order.id, 'preparing')}
+                                  className="px-2 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-md transition-colors font-extrabold text-[9px] border-none cursor-pointer"
+                                >
+                                  👨‍🍳 شروع پخت
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateOrderStatus(order.id, 'cancelled')}
+                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-md transition-colors font-extrabold text-[9px] border-none cursor-pointer"
+                                >
+                                  لغو
+                                </button>
+                              </>
+                            )}
+                            {order.status === 'preparing' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOrderStatus(order.id, 'sent')}
+                                className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-md transition-colors font-extrabold text-[9px] border-none cursor-pointer"
+                              >
+                                🛵 تحویل به پیک
+                              </button>
+                            )}
+                            {order.status === 'sent' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
+                                className="px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-md transition-colors font-extrabold text-[9px] border-none cursor-pointer"
+                              >
+                                ✓ تحویل شد
+                              </button>
+                            )}
+                            
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditOrder(order)}
+                              className="p-1 hover:bg-sky-50 text-sky-700 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 text-[9px] font-bold border-none"
+                              title="ویرایش اقلام سفارش"
+                            >
+                              <Edit2 className="w-3 h-3" />
+                              <span>ویرایش سفارش</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedInvoiceOrder(order)}
+                              className="p-1 hover:bg-orange-50 text-orange-600 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 text-[9px] font-bold border-none"
+                              title="چاپ فاکتور"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>فاکتور</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -713,6 +1202,138 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => { setActiveTab('history'); setSelectedCustomerDetail(null); window.scrollTo(0, 0); }}
+                  className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold transition-all border-none cursor-pointer flex items-center gap-1 shadow-md shadow-orange-500/10 active:scale-[0.98]"
+                >
+                  <span>مشاهده همه سوابق و فیلتر پیشرفته فاکتورها</span>
+                  <ChevronRight className="w-4 h-4 rotate-180" />
+                </button>
+              </div>
+            </div>
+
+            {/* Customer Reviews & Ratings Feedback Feed */}
+            <div className="bg-white rounded-2xl border border-slate-200/60 p-6 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-4">
+                <div className="text-right">
+                  <h3 className="font-extrabold text-sm text-slate-900">صندوق نظرات، انتقادات و بازخورد مشتریان</h3>
+                  <p className="text-slate-400 text-[11px] mt-0.5">امتیازها و یادداشت‌های ارسالی کاربران سایت پس از تحویل سفارشات</p>
+                </div>
+                {/* Score aggregate */}
+                <div className="bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shrink-0">
+                  <span className="text-base text-amber-500">⭐</span>
+                  <span className="font-mono text-xs font-black text-amber-950">
+                    {(orders.filter(o => o.rating).length > 0
+                      ? (orders.filter(o => o.rating).reduce((acc, o) => acc + (o.rating || 0), 0) / orders.filter(o => o.rating).length)
+                      : 4.9
+                    ).toLocaleString('fa-IR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-bold">
+                    ({orders.filter(o => o.rating).length.toLocaleString('fa-IR')} نظر ثبت شده)
+                  </span>
+                </div>
+              </div>
+
+              {/* Star Filter buttons */}
+              <div className="flex flex-wrap gap-2 justify-start items-center bg-slate-50 p-2 rounded-xl">
+                <span className="text-[10px] font-bold text-slate-500 mr-1">فیلتر هوشمند:</span>
+                <button
+                  type="button"
+                  onClick={() => setFeedbackStarFilter('all')}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer border-none ${
+                    feedbackStarFilter === 'all'
+                      ? 'bg-orange-500 text-white shadow-xs'
+                      : 'bg-white text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  همه بازخوردها ({orders.filter(o => o.rating).length.toLocaleString('fa-IR')})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFeedbackStarFilter('low')}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer border-none flex items-center gap-1 ${
+                    feedbackStarFilter === 'low'
+                      ? 'bg-rose-500 text-white shadow-xs font-black animate-pulse'
+                      : 'bg-white text-rose-600 hover:text-rose-700'
+                  }`}
+                >
+                  ⚠️ پیگیری فوری (۱ تا ۳ ستاره) ({orders.filter(o => o.rating && o.rating <= 3).length.toLocaleString('fa-IR')})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFeedbackStarFilter('high')}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer border-none ${
+                    feedbackStarFilter === 'high'
+                      ? 'bg-emerald-500 text-white shadow-xs'
+                      : 'bg-white text-emerald-600 hover:text-emerald-700'
+                  }`}
+                >
+                  ⭐ نظرات عالی (۴ و ۵ ستاره) ({orders.filter(o => o.rating && o.rating >= 4).length.toLocaleString('fa-IR')})
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[350px] overflow-y-auto pr-1">
+                {(() => {
+                  const filteredFeedbacks = orders.filter(o => o.rating).filter(o => {
+                    if (feedbackStarFilter === 'low') return (o.rating || 0) <= 3;
+                    if (feedbackStarFilter === 'high') return (o.rating || 0) >= 4;
+                    return true;
+                  });
+
+                  if (filteredFeedbacks.length === 0) {
+                    return (
+                      <div className="col-span-2 text-center py-10 text-slate-400 font-bold text-xs">
+                        {feedbackStarFilter === 'low'
+                          ? 'خوشبختانه هیچ نظری با امتیاز پایین ثبت نشده است! 🎉'
+                          : 'هیچ نظری در این دسته‌بندی یافت نشد.'}
+                      </div>
+                    );
+                  }
+
+                  return filteredFeedbacks.map((rOrder) => (
+                    <div key={rOrder.id} className={`p-4 rounded-xl border space-y-2 text-right transition-all ${
+                      (rOrder.rating || 0) <= 3
+                        ? 'bg-rose-50/40 border-rose-100/80 shadow-xs shadow-rose-500/5 hover:border-rose-200'
+                        : 'bg-slate-50 border-slate-200/60 hover:bg-slate-100/50'
+                    }`}>
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <span className="font-extrabold text-xs text-slate-900 block flex items-center gap-1">
+                            {rOrder.customerName}
+                            {(rOrder.rating || 0) <= 3 && (
+                              <span className="text-[8px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-black">نیاز به پیگیری</span>
+                            )}
+                          </span>
+                          <span className="text-[9px] text-slate-400 font-mono">{rOrder.createdAt} (فاکتور: {rOrder.orderNumber})</span>
+                        </div>
+                        <div className="flex gap-0.5 text-amber-500">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <span key={i} className="text-sm">
+                              {i < (rOrder.rating || 0) ? '★' : '☆'}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      
+                      <div className="text-[11px] text-slate-600 leading-relaxed font-semibold bg-white p-2.5 rounded-lg border border-slate-100">
+                        {rOrder.feedback || 'فقط امتیاز داده شده است.'}
+                      </div>
+
+                      <div className="text-[9px] text-slate-400 flex flex-wrap gap-1 items-center">
+                        <span className="font-bold">اقلام سفارش:</span>
+                        {rOrder.items.map((it, idx) => (
+                          <span key={idx} className="bg-slate-200/70 text-slate-700 px-1.5 py-0.5 rounded text-[8px] font-bold">
+                            {it.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ));
+                })()}
+              </div>
             </div>
 
           </div>
@@ -720,65 +1341,99 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         {/* Tab 2: POS Order Placement */}
         {activeTab === 'pos' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 no-print">
-            
-            {/* Right: Food Grid Catalog */}
-            <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col space-y-6">
-              
-              {/* Header and search */}
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <h3 className="font-extrabold text-sm text-slate-900">۱. افزودن غذا به سفارش</h3>
-                
-                <div className="relative w-full sm:w-64">
-                  <input
-                    type="text"
-                    placeholder="جستجو در منو..."
-                    value={menuSearch}
-                    onChange={(e) => setMenuSearch(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-9 pl-3 text-xs font-medium outline-none transition-all"
-                  />
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-3" />
-                </div>
-              </div>
-
-              {/* Food Catalog selection */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto max-h-[550px] pr-1">
-                {filteredMenuItems.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => addToCart(item)}
-                    disabled={!item.isAvailable}
-                    className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between h-28 cursor-pointer ${
-                      item.isAvailable 
-                        ? 'border-slate-150 bg-slate-50/50 hover:bg-white hover:border-orange-500/50 hover:shadow-xs active:scale-[0.98]' 
-                        : 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className="w-full">
-                      <div className="flex justify-between items-start">
-                        <span className="font-bold text-slate-900 text-xs line-clamp-1">{item.name}</span>
-                        {item.category === 'roasted' && <span className="text-[9px] bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-md font-bold">زغالی</span>}
-                        {item.category === 'crispy' && <span className="text-[9px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded-md font-bold">سوخاری</span>}
-                      </div>
-                      <p className="text-[10px] text-slate-400 line-clamp-1 mt-1">{item.description}</p>
-                    </div>
-
-                    <div className="w-full flex justify-between items-center mt-2">
-                      <span className="text-orange-600 font-extrabold text-[11px]">{item.price.toLocaleString('fa-IR')} تومان</span>
-                      {item.isAvailable ? (
-                        <span className="text-[9px] bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-md font-bold">آماده افزودن +</span>
-                      ) : (
-                        <span className="text-[9px] bg-red-50 text-red-700 border border-red-100 px-1.5 py-0.5 rounded-md font-bold">ناموجود</span>
-                      )}
-                    </div>
-                  </button>
-                ))}
-              </div>
-
+          <div className="space-y-4 no-print">
+            {/* Mobile View Toggle */}
+            <div className="lg:hidden flex bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setMobileShowCart(false)}
+                className={`flex-1 py-2 text-center text-xs font-bold rounded-lg transition-all border-none cursor-pointer ${!mobileShowCart ? 'bg-orange-600 text-white shadow-sm font-black' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'}`}
+              >
+                ۱. کاتالوگ غذاها ({menuItems.filter(item => item.isAvailable).length} قلم)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileShowCart(true)}
+                className={`flex-1 py-2 text-center text-xs font-bold rounded-lg transition-all border-none cursor-pointer ${mobileShowCart ? 'bg-orange-600 text-white shadow-sm font-black' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'} flex items-center justify-center gap-1`}
+              >
+                <ShoppingCart className="w-3.5 h-3.5" />
+                ۲. سبد خرید ({posCart.reduce((sum, item) => sum + item.quantity, 0)} قلم)
+              </button>
             </div>
 
-            {/* Left: Cart and Customer Selector */}
-            <div className="lg:col-span-5 flex flex-col gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              
+              {/* Right: Food Grid Catalog */}
+              <div className={`lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col space-y-6 ${mobileShowCart ? 'hidden lg:flex' : 'flex'}`}>
+                
+                {/* Header and search */}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-extrabold text-sm text-slate-900">۱. افزودن غذا به سفارش</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowEODModal(true)}
+                      className="px-2.5 py-1.5 bg-orange-50 hover:bg-orange-100 text-orange-700 hover:text-orange-800 rounded-xl text-[10px] font-black transition-all flex items-center gap-1 cursor-pointer border-none shadow-xs"
+                    >
+                      📊 گزارش پایان روز (EOD)
+                    </button>
+                  </div>
+                  
+                  <div className="relative w-full sm:w-64">
+                    <input
+                      type="text"
+                      placeholder="جستجو در منو..."
+                      value={menuSearch}
+                      onChange={(e) => setMenuSearch(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-9 pl-3 text-xs font-medium outline-none transition-all"
+                    />
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-3" />
+                  </div>
+                </div>
+
+                {/* Food Catalog selection */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto max-h-[550px] pr-1">
+                  {filteredMenuItems.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => addToCart(item)}
+                      disabled={!item.isAvailable}
+                      className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between h-28 cursor-pointer ${
+                        item.isAvailable 
+                          ? 'border-slate-150 bg-slate-50/50 hover:bg-white hover:border-orange-500/50 hover:shadow-xs active:scale-[0.98]' 
+                          : 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'
+                      }`}
+                    >
+                      <div className="w-full">
+                        <div className="flex justify-between items-start">
+                          <span className="font-bold text-slate-900 text-xs line-clamp-1">{item.name}</span>
+                          {item.category === 'roasted' && <span className="text-[9px] bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-md font-bold">زغالی</span>}
+                          {item.category === 'crispy' && <span className="text-[9px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded-md font-bold">سوخاری</span>}
+                        </div>
+                        <p className="text-[10px] text-slate-400 line-clamp-1 mt-1">{item.description}</p>
+                      </div>
+
+                      <div className="w-full flex justify-between items-center mt-2">
+                        <span className="text-orange-600 font-extrabold text-[11px]">{item.price.toLocaleString('fa-IR')} تومان</span>
+                        {item.isAvailable ? (
+                          <div className="flex flex-col items-end gap-0.5">
+                            {item.dailyStock !== undefined && (
+                              <span className="text-[8px] text-orange-600 font-black bg-orange-50 px-1.5 py-0.2 rounded-md">موجودی: {item.dailyStock.toLocaleString('fa-IR')}</span>
+                            )}
+                            <span className="text-[9px] bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-md font-bold">آماده افزودن +</span>
+                          </div>
+                        ) : (
+                          <span className="text-[9px] bg-red-50 text-red-700 border border-red-100 px-1.5 py-0.5 rounded-md font-bold">ناموجود</span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+              </div>
+
+              {/* Left: Cart and Customer Selector */}
+              <div className={`lg:col-span-5 flex flex-col gap-6 ${mobileShowCart ? 'flex' : 'hidden lg:flex'}`}>
               
               {/* Select Customer box */}
               <div className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs space-y-4">
@@ -796,39 +1451,132 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </button>
                 </div>
 
-                <div className="space-y-3">
-                  <select
-                    value={selectedCustomerId}
-                    onChange={(e) => setSelectedCustomerId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-semibold focus:border-orange-500 outline-none cursor-pointer"
-                  >
-                    <option value="">-- انتخاب از لیست مشتریان --</option>
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.phone})
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-3 relative">
+                  {!selectedCustomerId ? (
+                    <div className="relative">
+                      <input
+                        ref={posCustomerInputRef}
+                        type="text"
+                        placeholder="جستجو مشتری بر اساس نام، تلفن یا کد اشتراک..."
+                        value={posCustomerSearch}
+                        onFocus={() => setShowPosCustomerDropdown(true)}
+                        onChange={(e) => {
+                          setPosCustomerSearch(e.target.value);
+                          setShowPosCustomerDropdown(true);
+                        }}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-10 pl-4 text-xs font-semibold focus:border-orange-500 outline-none transition-all"
+                      />
+                      <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none" />
+                      
+                      {showPosCustomerDropdown && (
+                        <>
+                          <div 
+                            className="fixed inset-0 z-10" 
+                            onClick={() => setShowPosCustomerDropdown(false)}
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-150 rounded-xl shadow-lg max-h-[220px] overflow-y-auto z-20 divide-y divide-slate-50">
+                            {(() => {
+                              const term = normalizePersianString(posCustomerSearch);
+                              const filtered = customers.filter(c => {
+                                const name = normalizePersianString(c.name);
+                                const phone = normalizePersianString(c.phone);
+                                const code = normalizePersianString(c.membershipCode || '');
+                                return name.includes(term) || phone.includes(term) || code.includes(term);
+                              });
+                              
+                              if (filtered.length === 0) {
+                                return (
+                                  <div className="p-3.5 text-center text-slate-400 text-[11px]">
+                                    مشتری با این نام، تلفن یا کد اشتراک یافت نشد.
+                                  </div>
+                                );
+                              }
+                              
+                              return filtered.map((c) => (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedCustomerId(c.id);
+                                    setShowPosCustomerDropdown(false);
+                                    setPosCustomerSearch('');
+                                  }}
+                                  className="w-full text-right p-2.5 hover:bg-slate-50 transition-colors flex items-center justify-between text-xs cursor-pointer border-none"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-orange-600 font-mono font-bold bg-orange-50 px-1.5 py-0.5 rounded text-[10px]">
+                                      #{c.membershipCode || '—'}
+                                    </span>
+                                    <span className="font-extrabold text-slate-800">{c.name}</span>
+                                  </div>
+                                  <span className="text-slate-400 font-mono text-[10px]">{c.phone}</span>
+                                </button>
+                              ));
+                            })()}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ) : null}
 
                   {selectedCustomerId ? (
-                    <div className="bg-orange-50/50 border border-orange-100 rounded-xl p-3 text-xs space-y-1">
+                    <div className="bg-orange-50/50 border border-orange-100 rounded-xl p-3 text-xs space-y-2 relative">
                       {(() => {
                         const cust = customers.find(c => c.id === selectedCustomerId);
                         return cust ? (
                           <>
-                            <div className="font-bold text-slate-800 flex justify-between">
-                              <span>خریدارهای قبلی: {cust.totalOrders.toLocaleString('fa-IR')} بار</span>
-                              <span>جمع کل خرید: {cust.totalSpent.toLocaleString('fa-IR')} تومان</span>
+                            <div className="font-bold text-slate-800 flex justify-between items-center pr-1">
+                              <span className="flex items-center gap-1.5">
+                                <span className="bg-orange-100 text-orange-800 font-mono font-black px-2 py-0.5 rounded-md text-[10px]">
+                                  اشتراک #{cust.membershipCode ? cust.membershipCode.toLocaleString('fa-IR') : '—'}
+                                </span>
+                                <span className="font-extrabold">{cust.name}</span>
+                              </span>
+                              
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCustomerId('');
+                                  setPosCustomerSearch('');
+                                  setShowPosCustomerDropdown(true);
+                                  setTimeout(() => {
+                                    posCustomerInputRef.current?.focus();
+                                  }, 50);
+                                }}
+                                className="text-xs text-red-500 hover:text-red-600 font-bold hover:bg-red-50 px-2.5 py-1 rounded-lg transition-colors border-none cursor-pointer flex items-center gap-0.5"
+                                title="تغییر مشتری"
+                              >
+                                <X className="w-3 h-3" />
+                                <span>تغییر مشتری</span>
+                              </button>
                             </div>
-                            <p className="text-slate-500 font-mono text-[10px] mt-1">{cust.phone}</p>
-                            <p className="text-slate-600 text-[10px] mt-1 line-clamp-1">📍 {cust.address || 'تحویل حضوری در فروشگاه'}</p>
+                            
+                            <div className="flex justify-between items-center pr-1">
+                              <p className="text-slate-500 font-mono text-[10px]">{cust.phone}</p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCustomer(cust);
+                                  setEditCustName(cust.name);
+                                  setEditCustPhone(cust.phone);
+                                  setEditCustAddress(cust.address);
+                                  setEditCustAddresses(cust.addresses || []);
+                                  setAdminNewAddressInput('');
+                                }}
+                                className="text-[10px] text-sky-600 hover:text-sky-700 hover:underline font-bold flex items-center gap-0.5 border-none cursor-pointer p-0 bg-transparent"
+                              >
+                                <Edit className="w-3 h-3" />
+                                <span>ویرایش مشخصات</span>
+                              </button>
+                            </div>
+                            <p className="text-slate-600 text-[10px] mt-1 pr-1 line-clamp-1 font-medium">📍 {cust.address || 'تحویل حضوری در فروشگاه'}</p>
                           </>
                         ) : null;
                       })()}
                     </div>
                   ) : (
                     <div className="text-[10px] text-slate-400 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
-                      مشتری برای صدور فاکتور انتخاب نشده است. برای ثبت سفارش حتماً یک مشتری را از دراپ‌داون بالا انتخاب کنید.
+                      مشتری برای صدور فاکتور انتخاب نشده است. برای ثبت سفارش حتماً یک مشتری را با کادر بالا جستجو و انتخاب کنید.
                     </div>
                   )}
                 </div>
@@ -911,6 +1659,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <option value="pos">کارتخوان (POS)</option>
                         <option value="cash">پرداخت در محل (نقدی)</option>
                         <option value="online">پرداخت آنلاین (پیش‌فاکتور)</option>
+                        <option value="snappfood">سفارش اسنپ‌فود (SnappFood)</option>
                       </select>
                     </div>
                   </div>
@@ -955,8 +1704,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
             </div>
-
           </div>
+        </div>
         )}
 
         {/* Tab 3: Customer Manager */}
@@ -1054,141 +1803,469 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </form>
             )}
 
-            {/* Split Screen Detail / List */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-slate-100">
-              
-              {/* Left Column: Client list */}
-              <div className={`${selectedCustomerDetail ? 'lg:col-span-7' : 'lg:col-span-12'} overflow-x-auto`}>
+            {/* Full-width Client list table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-right text-xs">
+                <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
+                  <tr>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerSort('membershipCode')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>کد اشتراک</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'membershipCode' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerSort('name')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>نام مشتری</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'name' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
+                    <th className="p-4 font-bold">شماره تلفن</th>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerSort('totalOrders')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>تعداد کل خرید</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'totalOrders' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerSort('totalSpent')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>جمع کل هزینه</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'totalSpent' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerSort('joinDate')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>تاریخ عضویت</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'joinDate' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
+                    <th className="p-4 font-bold text-center">عملیات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {paginatedCustomers.map((cust) => (
+                    <tr key={cust.id} className="hover:bg-slate-50">
+                      <td className="p-4 font-bold text-orange-600 font-mono">#{cust.membershipCode ? cust.membershipCode.toLocaleString('fa-IR') : '—'}</td>
+                      <td className="p-4 font-bold text-slate-900">{cust.name}</td>
+                      <td className="p-4 font-mono">{cust.phone}</td>
+                      <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} بار سفارش</td>
+                      <td className="p-4 font-bold text-slate-900">{cust.totalSpent.toLocaleString('fa-IR')} تومان</td>
+                      <td className="p-4 text-slate-500 font-mono">{cust.joinDate}</td>
+                      <td className="p-4 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => setSelectedCustomerDetail(cust)}
+                            className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:bg-orange-50 px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1"
+                          >
+                            مشاهده سوابق و فاکتورها
+                            <ChevronRight className="w-3.5 h-3.5 rotate-180" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              setEditingCustomer(cust);
+                              setEditCustName(cust.name);
+                              setEditCustPhone(cust.phone);
+                              setEditCustAddress(cust.address);
+                              setEditCustAddresses(cust.addresses || []);
+                              setAdminNewAddressInput('');
+                            }}
+                            className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1"
+                            title="ویرایش اطلاعات مشتری"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                            <span>ویرایش مشخصات</span>
+                          </button>
+                          <button
+                            onClick={() => setCustomerToDelete(cust)}
+                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer flex items-center justify-center"
+                            title="حذف مشتری"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {sortedCustomers.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-slate-400">مشتری با این مشخصات یافت نشد.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="text-slate-500 text-[11px] font-bold">
+                  نمایش {((activePage - 1) * customerPageSize + 1).toLocaleString('fa-IR')} تا {Math.min(activePage * customerPageSize, sortedCustomers.length).toLocaleString('fa-IR')} از {sortedCustomers.length.toLocaleString('fa-IR')} مشتری
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={activePage === 1}
+                    onClick={() => setCustomerPage(prev => Math.max(1, prev - 1))}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer inline-flex items-center"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  
+                  {Array.from({ length: totalPages }).map((_, idx) => {
+                    const pageNum = idx + 1;
+                    if (totalPages > 6 && Math.abs(activePage - pageNum) > 2 && pageNum !== 1 && pageNum !== totalPages) {
+                      if (pageNum === 2 || pageNum === totalPages - 1) {
+                        return <span key={idx} className="px-1 py-1 text-slate-400 text-[10px]">...</span>;
+                      }
+                      return null;
+                    }
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setCustomerPage(pageNum)}
+                        className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-extrabold transition-all border-none cursor-pointer ${
+                          activePage === pageNum
+                            ? 'bg-orange-600 text-white shadow-xs font-black'
+                            : 'bg-white text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {pageNum.toLocaleString('fa-IR')}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    disabled={activePage === totalPages}
+                    onClick={() => setCustomerPage(prev => Math.min(totalPages, prev + 1))}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer inline-flex items-center"
+                  >
+                    <ChevronRight className="w-4 h-4 rotate-180" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+          </div>
+        )}
+
+        {/* Tab: Sales & Order History with detailed filtering */}
+        {activeTab === 'history' && (
+          <div className="space-y-6 no-print">
+            
+            {/* Summary Statistics of Filtered Data */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-xs flex items-center justify-between">
+                <div className="space-y-1">
+                  <span className="text-slate-400 text-[11px] font-bold">تعداد کل فاکتورها (فیلتر شده)</span>
+                  <p className="text-lg font-black text-slate-900">{filteredHistoryTotals.count.toLocaleString('fa-IR')} عدد سفارش</p>
+                </div>
+                <div className="p-3 bg-orange-50/60 text-orange-600 rounded-xl">
+                  <FileText className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-xs flex items-center justify-between">
+                <div className="space-y-1">
+                  <span className="text-slate-400 text-[11px] font-bold">مجموع فروش ناخالص</span>
+                  <p className="text-lg font-black text-emerald-600">{filteredHistoryTotals.totalSales.toLocaleString('fa-IR')} تومان</p>
+                </div>
+                <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                  <TrendingUp className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-xs flex items-center justify-between">
+                <div className="space-y-1">
+                  <span className="text-slate-400 text-[11px] font-bold">کل تخفیفات اعمال شده</span>
+                  <p className="text-lg font-black text-rose-600">{filteredHistoryTotals.totalDiscount.toLocaleString('fa-IR')} تومان</p>
+                </div>
+                <div className="p-3 bg-rose-50 text-rose-600 rounded-xl">
+                  <Award className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-xs flex items-center justify-between">
+                <div className="space-y-1">
+                  <span className="text-slate-400 text-[11px] font-bold">مجموع هزینه ارسال (پیک)</span>
+                  <p className="text-lg font-black text-blue-600">{filteredHistoryTotals.totalDelivery.toLocaleString('fa-IR')} تومان</p>
+                </div>
+                <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
+                  <MapPin className="w-5 h-5" />
+                </div>
+              </div>
+            </div>
+
+            {/* Filter Control Box */}
+            <div className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-orange-500" />
+                  <h3 className="font-extrabold text-sm text-slate-900">جستجو و فیلتر پیشرفته گزارشات فروش</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleExportCSV}
+                  disabled={filteredHistoryOrders.length === 0}
+                  className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black transition-all border-none cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-emerald-600/10 active:scale-[0.98]"
+                >
+                  <span>خروجی اکسل (CSV) 📊</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                {/* Search query input */}
+                <div className="md:col-span-4">
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">جستجو بر اساس نام، تلفن یا شماره سفارش:</label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="مثال: محمد گلی، PA-1042..."
+                      value={historySearchQuery}
+                      onChange={(e) => setHistorySearchQuery(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pr-9 pl-3 text-xs outline-none focus:border-orange-500 transition-all font-semibold"
+                    />
+                    <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
+                  </div>
+                </div>
+
+                {/* Quick Date Range Select */}
+                <div className="md:col-span-3">
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">فیلتر زمانی سفارشات:</label>
+                  <select
+                    value={historyDateFilter}
+                    onChange={(e) => setHistoryDateFilter(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 transition-all font-bold"
+                  >
+                    <option value="all">همه تاریخ‌ها (بدون محدودیت)</option>
+                    <option value="today">امروز فقط (یک‌روزه)</option>
+                    <option value="yesterday">دیروز فقط</option>
+                    <option value="last7">۷ روز گذشته</option>
+                    <option value="custom">بازه زمانی دلخواه (شمسی)</option>
+                  </select>
+                </div>
+
+                {/* Status Filter */}
+                <div className="md:col-span-2.5 md:col-start-8">
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">وضعیت سفارش:</label>
+                  <select
+                    value={historyStatusFilter}
+                    onChange={(e) => setHistoryStatusFilter(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 transition-all font-bold"
+                  >
+                    <option value="all">همه وضعیت‌ها</option>
+                    <option value="pending">در انتظار تایید</option>
+                    <option value="preparing">در حال پخت</option>
+                    <option value="sent">ارسال شده با پیک</option>
+                    <option value="completed">تحویل شده (تکمیل شده)</option>
+                    <option value="cancelled">لغو شده</option>
+                  </select>
+                </div>
+
+                {/* Payment Filter */}
+                <div className="md:col-span-2.5">
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">روش پرداخت:</label>
+                  <select
+                    value={historyPaymentFilter}
+                    onChange={(e) => setHistoryPaymentFilter(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 transition-all font-bold"
+                  >
+                    <option value="all">همه روش‌ها</option>
+                    <option value="pos">کارتخوان مغازه</option>
+                    <option value="cash">نقدی / حضوری</option>
+                    <option value="online">آنلاین پرداخت شده</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Custom Date Range Collapsible Inputs */}
+              {historyDateFilter === 'custom' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-orange-50/50 p-4 rounded-xl border border-orange-100 mt-2">
+                  <div>
+                    <label className="block text-[10px] font-extrabold text-slate-600 mb-1.5">از تاریخ (مثال: ۱۴۰۵/۰۴/۰۱):</label>
+                    <input
+                      type="text"
+                      placeholder="۱۴۰۵/۰۴/۰۱"
+                      value={historyStartDate}
+                      onChange={(e) => setHistoryStartDate(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none font-mono font-bold focus:border-orange-500 text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-extrabold text-slate-600 mb-1.5">تا تاریخ (مثال: ۱۴۰۵/۰۴/۲۴):</label>
+                    <input
+                      type="text"
+                      placeholder="۱۴۰۵/۰۴/۲۴"
+                      value={historyEndDate}
+                      onChange={(e) => setHistoryEndDate(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none font-mono font-bold focus:border-orange-500 text-center"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Invoices List / Table */}
+            <div className="bg-white rounded-2xl border border-slate-200/60 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
                 <table className="w-full text-right text-xs">
                   <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
                     <tr>
-                      <th className="p-4 font-bold">نام مشتری</th>
-                      <th className="p-4 font-bold">شماره تلفن</th>
-                      <th className="p-4 font-bold">تعداد کل خرید</th>
-                      <th className="p-4 font-bold">جمع کل هزینه</th>
-                      <th className="p-4 font-bold">تاریخ عضویت</th>
-                      <th className="p-4 font-bold text-center">عملیات</th>
+                      <th className="p-4 font-extrabold">شماره فاکتور</th>
+                      <th className="p-4 font-extrabold">مشتری</th>
+                      <th className="p-4 font-extrabold">شماره تماس</th>
+                      <th className="p-4 font-extrabold">تاریخ و زمان ثبت</th>
+                      <th className="p-4 font-extrabold">اقلام سفارش</th>
+                      <th className="p-4 font-extrabold">مبلغ کل فاکتور</th>
+                      <th className="p-4 font-extrabold">روش پرداخت</th>
+                      <th className="p-4 font-extrabold">وضعیت سفارش</th>
+                      <th className="p-4 font-extrabold text-center">عملیات مدیریت</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {filteredCustomers.map((cust) => (
-                      <tr key={cust.id} className="hover:bg-slate-50">
-                        <td className="p-4 font-bold text-slate-900">{cust.name}</td>
-                        <td className="p-4 font-mono">{cust.phone}</td>
-                        <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} بار سفارش</td>
-                        <td className="p-4 font-bold text-slate-900">{cust.totalSpent.toLocaleString('fa-IR')} تومان</td>
-                        <td className="p-4 text-slate-500 font-mono">{cust.joinDate}</td>
+                    {filteredHistoryOrders.map((order) => (
+                      <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="p-4 font-black text-slate-900">{order.orderNumber}</td>
+                        <td className="p-4 font-bold text-slate-800">
+                          <div className="flex flex-col">
+                            <span>{order.customerName}</span>
+                            {(() => {
+                              const cust = customers.find(c => c.id === order.customerId);
+                              return cust?.membershipCode ? (
+                                <span className="text-[10px] text-orange-600 font-mono font-bold mt-0.5">#{cust.membershipCode.toLocaleString('fa-IR')}</span>
+                              ) : null;
+                            })()}
+                          </div>
+                        </td>
+                        <td className="p-4 font-mono">{order.customerPhone}</td>
+                        <td className="p-4 font-mono text-slate-500">{order.createdAt}</td>
+                        <td className="p-4 text-slate-500 max-w-xs truncate" title={order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}>
+                          {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
+                        </td>
+                        <td className="p-4 font-black text-slate-900">{order.totalAmount.toLocaleString('fa-IR')} تومان</td>
+                        <td className="p-4 font-semibold text-slate-600">
+                          {order.paymentMethod === 'pos' && <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md text-[10px] font-bold">💳 کارتخوان</span>}
+                          {order.paymentMethod === 'cash' && <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md text-[10px] font-bold">💵 نقدی</span>}
+                          {order.paymentMethod === 'online' && <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md text-[10px] font-bold">🌐 آنلاین</span>}
+                        </td>
+                        <td className="p-4">
+                          {order.status === 'pending' && (
+                            <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-amber-200">
+                              <span className="w-1 h-1 rounded-full bg-amber-500"></span>
+                              در انتظار تایید
+                            </span>
+                          )}
+                          {order.status === 'preparing' && (
+                            <span className="inline-flex items-center gap-1 text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-sky-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
+                              در حال پخت
+                            </span>
+                          )}
+                          {order.status === 'sent' && (
+                            <span className="inline-flex items-center gap-1 text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-purple-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-bounce"></span>
+                              ارسال با پیک
+                            </span>
+                          )}
+                          {order.status === 'completed' && (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-emerald-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              تحویل شده
+                            </span>
+                          )}
+                          {order.status === 'cancelled' && (
+                            <span className="inline-flex items-center gap-1 text-red-700 bg-red-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-red-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                              لغو شده
+                            </span>
+                          )}
+                        </td>
                         <td className="p-4 text-center">
-                          <div className="flex items-center justify-center gap-2">
+                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            {/* Fast status state update action triggers */}
+                            {order.status === 'pending' && (
+                              <>
+                                <button
+                                  onClick={() => handleUpdateOrderStatus(order.id, 'preparing')}
+                                  className="px-2 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-md transition-all font-black text-[9px] cursor-pointer border-none"
+                                >
+                                  👨‍🍳 شروع پخت
+                                </button>
+                                <button
+                                  onClick={() => handleUpdateOrderStatus(order.id, 'cancelled')}
+                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-md transition-all font-black text-[9px] cursor-pointer border-none"
+                                >
+                                  لغو
+                                </button>
+                              </>
+                            )}
+                            {order.status === 'preparing' && (
+                              <button
+                                onClick={() => handleUpdateOrderStatus(order.id, 'sent')}
+                                className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-md transition-all font-black text-[9px] cursor-pointer border-none"
+                              >
+                                🛵 تحویل پیک
+                              </button>
+                            )}
+                            {order.status === 'sent' && (
+                              <button
+                                onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
+                                className="px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-md transition-all font-black text-[9px] cursor-pointer border-none"
+                              >
+                                ✓ تحویل شد
+                              </button>
+                            )}
+
                             <button
-                              onClick={() => setSelectedCustomerDetail(cust)}
-                              className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:bg-orange-50 px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1"
+                              onClick={() => handleStartEditOrder(order)}
+                              className="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-md transition-all font-black text-[9px] flex items-center gap-1 cursor-pointer border-none"
+                              title="ویرایش اقلام سفارش"
                             >
-                              مشاهده سوابق و فاکتورها
-                              <ChevronRight className="w-3.5 h-3.5 rotate-180" />
+                              <Edit2 className="w-2.5 h-2.5" />
+                              <span>ویرایش</span>
                             </button>
+
+                            {/* View / Print thermal invoice popup */}
                             <button
-                              onClick={() => setCustomerToDelete(cust)}
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer flex items-center justify-center"
-                              title="حذف مشتری"
+                              onClick={() => setSelectedInvoiceOrder(order)}
+                              className="px-2 py-1 bg-orange-50 hover:bg-orange-100 text-orange-700 rounded-md transition-all font-black text-[9px] flex items-center gap-1 cursor-pointer border-none"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Printer className="w-2.5 h-2.5" />
+                              <span>فاکتور</span>
                             </button>
                           </div>
                         </td>
                       </tr>
                     ))}
-                    {filteredCustomers.length === 0 && (
+                    {filteredHistoryOrders.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-slate-400">مشتری با این نام یافت نشد.</td>
+                        <td colSpan={9} className="p-8 text-center text-slate-400 font-bold text-xs">سفارشی با معیارهای فیلتر انتخاب شده یافت نشد.</td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
-
-              {/* Right Column: Order History Detail Sidebar for specific customer */}
-              {selectedCustomerDetail && (
-                <div className="lg:col-span-5 p-6 bg-slate-50/50 space-y-6">
-                  <div className="flex justify-between items-start border-b border-slate-200 pb-4">
-                    <div className="space-y-1">
-                      <h4 className="font-black text-sm text-slate-900">{selectedCustomerDetail.name}</h4>
-                      <p className="text-[10px] text-slate-400 font-mono">{selectedCustomerDetail.phone}</p>
-                    </div>
-                    <button
-                      onClick={() => setSelectedCustomerDetail(null)}
-                      className="text-slate-400 hover:text-slate-600 p-1 bg-white border border-slate-200 rounded-lg text-[10px] font-bold"
-                    >
-                      بستن جزئیات ×
-                    </button>
-                  </div>
-
-                  {/* Customer Information Cards */}
-                  <div className="bg-white p-4 rounded-xl border border-slate-150 text-xs space-y-3">
-                    <div className="flex items-start gap-2 text-slate-600">
-                      <MapPin className="w-4 h-4 shrink-0 text-orange-500 mt-0.5" />
-                      <div>
-                        <span className="font-bold text-[10px] text-slate-400 block">نشانی آدرس پیش‌فرض:</span>
-                        <span className="text-slate-800">{selectedCustomerDetail.address || 'ثبت نشده (تحویل حضوری در فروشگاه)'}</span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4 border-t border-slate-100 pt-3 text-[11px]">
-                      <div>
-                        <span className="text-slate-400 font-medium block">کل سفارشات:</span>
-                        <span className="font-bold text-slate-900">{selectedCustomerDetail.totalOrders.toLocaleString('fa-IR')} بار خرید موفق</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 font-medium block">مجموع وفاداری:</span>
-                        <span className="font-bold text-emerald-600">{selectedCustomerDetail.totalSpent.toLocaleString('fa-IR')} تومان</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Specific Purchase orders history */}
-                  <div className="space-y-3">
-                    <h5 className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
-                      <Award className="w-4 h-4 text-orange-600" />
-                      لیست خریدهای قبلی این مشتری
-                    </h5>
-
-                    <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
-                      {orders
-                        .filter(o => o.customerId === selectedCustomerDetail.id)
-                        .map(order => (
-                          <div key={order.id} className="bg-white p-3.5 rounded-xl border border-slate-150 flex items-center justify-between text-xs hover:border-slate-300 transition-all">
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold text-slate-900">{order.orderNumber}</span>
-                                <span className="text-[10px] text-slate-400 font-mono">{order.createdAt}</span>
-                              </div>
-                              <p className="text-[10px] text-slate-500 truncate max-w-[200px]">
-                                {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
-                              </p>
-                            </div>
-
-                            <div className="text-left space-y-1.5">
-                              <span className="font-bold text-slate-800 block">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
-                              <button
-                                onClick={() => setSelectedInvoiceOrder(order)}
-                                className="text-[9px] text-orange-600 hover:text-orange-700 font-bold flex items-center gap-1 ml-auto"
-                              >
-                                <Printer className="w-3 h-3" />
-                                فاکتور
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-
-                      {orders.filter(o => o.customerId === selectedCustomerDetail.id).length === 0 && (
-                        <div className="text-center py-6 text-slate-400 text-xs">سوابقی یافت نشد (خرید آفلاین ثبت شده است).</div>
-                      )}
-                    </div>
-                  </div>
-
-                </div>
-              )}
-
             </div>
 
           </div>
@@ -1295,6 +2372,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </label>
                     </div>
                   </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تعداد قابل سفارش امروز (موجودی روزانه):</label>
+                    <input
+                      type="number"
+                      value={menuFormStock}
+                      onChange={(e) => setMenuFormStock(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-mono"
+                      placeholder="خالی برای نامحدود"
+                      min="0"
+                    />
+                    <p className="text-[9px] text-slate-400 mt-1">پس از ثبت سفارشات کم می‌شود. با رسیدن به صفر کالا غیرفعال می‌گردد.</p>
+                  </div>
                 </div>
 
                 <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
@@ -1352,9 +2442,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <td className="p-4 text-slate-500 max-w-xs truncate">{item.description}</td>
                         <td className="p-4">
                           {item.isAvailable ? (
-                            <span className="inline-flex items-center gap-1 text-green-700 bg-green-50 px-2 py-0.5 rounded-full text-[10px] font-bold border border-green-200">
-                              موجود
-                            </span>
+                            <div className="flex flex-col gap-1 items-start">
+                              <span className="inline-flex items-center gap-1 text-green-700 bg-green-50 px-2 py-0.5 rounded-full text-[10px] font-bold border border-green-200">
+                                موجود
+                              </span>
+                              {item.dailyStock !== undefined ? (
+                                <span className="text-[10px] text-orange-600 font-bold bg-orange-50 px-1.5 py-0.5 rounded-md">موجودی روز: {item.dailyStock.toLocaleString('fa-IR')} عدد</span>
+                              ) : (
+                                <span className="text-[10px] text-slate-400">بدون محدودیت تعداد</span>
+                              )}
+                            </div>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-red-700 bg-red-50 px-2 py-0.5 rounded-full text-[10px] font-bold border border-red-200">
                               ناموجود
@@ -1534,6 +2631,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             </div>
 
+            {/* Developer Guide block on activating and connecting FarazSMS or Kavenegar APIs */}
+            <div className="lg:col-span-12 bg-slate-900 text-slate-100 p-6 rounded-3xl border border-slate-800 space-y-4 no-print shadow-xl">
+              <div className="flex items-center gap-2 border-b border-slate-800 pb-3" style={{ direction: 'rtl' }}>
+                <div className="p-2 bg-orange-500/10 text-orange-400 rounded-xl shrink-0">
+                  <Smartphone className="w-5 h-5" />
+                </div>
+                <div className="text-right">
+                  <h4 className="font-extrabold text-sm text-white">راهنمای اتصال و فعال‌سازی پنل پیامک واقعی (FarazSMS / Kavenegar)</h4>
+                  <p className="text-slate-400 text-[10px]">چگونه پنل پیامک خود را به این نرم‌افزار متصل کنید؟</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs leading-relaxed" style={{ direction: 'rtl' }}>
+                <div className="space-y-3 text-right">
+                  <h5 className="font-extrabold text-orange-400 text-xs">۱. مراحل راه‌اندازی و ثبت‌نام پنل</h5>
+                  <ul className="list-disc list-inside space-y-1.5 text-slate-300 pr-1 text-[11px]">
+                    <li>ثبت‌نام در یک پنل پیامکی معتبر ایرانی مانند <strong className="text-white">کاوه‌نگار</strong> یا <strong className="text-white">فراز اس‌ام‌اس</strong>.</li>
+                    <li>خرید یک شماره خط اختصاصی خدماتی (مانند خطوط ۹۰۰۰ یا ۱۰۰۰) جهت ارسال پیامک‌ها بدون مسدودی بلک‌لیست تبلیغاتی مشتری.</li>
+                    <li>ثبت الگوهای متنی دلخواه (مانند الگوی لغو، شروع پخت، و ارسال پیک) در بخش <strong className="text-white">«پیامک‌های الگو/وب‌سرویس»</strong> پنل برای ارسال سریع بدون تایید دستی مجدد.</li>
+                    <li>دریافت <strong className="text-white">کلید API (API Key)</strong> اختصاصی از پنل کاربری.</li>
+                  </ul>
+                </div>
+
+                <div className="space-y-3 text-right">
+                  <h5 className="font-extrabold text-orange-400 text-xs">۲. نحوه اتصال بک‌انداز طریق API (کد نمونه)</h5>
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-850 font-mono text-[10px] text-left text-slate-300 space-y-1 overflow-x-auto select-all">
+                    <p className="text-emerald-400">// نمونه درخواست ارسال پیامک با وب‌سرویس کاوه‌نگار در Node.js</p>
+                    <p><span className="text-purple-400">const</span> axios = require(<span className="text-orange-300">'axios'</span>);</p>
+                    <p><span className="text-purple-400">async function</span> <span className="text-blue-400">sendSMS</span>(phone, message) &#123;</p>
+                    <p className="pl-4">  <span className="text-purple-400">const</span> apiKey = <span className="text-orange-300">'YOUR_KAVENEGAR_API_KEY'</span>;</p>
+                    <p className="pl-4">  <span className="text-purple-400">const</span> url = <span className="text-orange-300">"https://api.kavenegar.com/v1/" + apiKey + "/sms/send.json"</span>;</p>
+                    <p className="pl-4">  <span className="text-purple-400">await</span> axios.post(url, &#123; receptor: phone, message: message &#125;);</p>
+                    <p>&#125;</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
           </div>
         )}
 
@@ -1554,6 +2689,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             )}
 
             <form onSubmit={handleSaveSettings} className="space-y-4">
+              {/* Store Status Toggle */}
+              <div className="bg-slate-50 border border-slate-200/85 rounded-2xl p-4 flex items-center justify-between">
+                <div className="space-y-1 text-right">
+                  <span className="block text-xs font-black text-slate-800">وضعیت سفارش‌گیری آنلاین فروشگاه:</span>
+                  <p className="text-[10px] text-slate-400">در زمان‌های تعطیلی یا تراکم بالای آشپزخانه می‌توانید سفارش‌گیری را موقتاً متوقف کنید.</p>
+                </div>
+                
+                <button
+                  type="button"
+                  onClick={() => setIsStoreOpen(!isStoreOpen)}
+                  className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border border-solid ${
+                    isStoreOpen
+                      ? 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-red-500 hover:bg-red-600 text-white border-red-600 shadow-xs'
+                  }`}
+                >
+                  {isStoreOpen ? '🟢 باز (دریافت سفارش فعال)' : '🔴 بسته (سفارش غیرفعال)'}
+                </button>
+              </div>
+
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام کامل فروشگاه (پاچینی):</label>
                 <input
@@ -1640,7 +2795,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => setShowResetConfirm(true)}
+                onClick={() => { setResetConfirmInput(''); setShowResetConfirm(true); }}
                 className="w-full py-3 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 hover:border-red-300 font-extrabold rounded-xl text-xs cursor-pointer transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
               >
                 <Trash2 className="w-4 h-4" />
@@ -1652,6 +2807,203 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
       </main>
+
+      {/* MODAL: CUSTOMER HISTORY & PROFILE */}
+      {selectedCustomerDetail && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 space-y-5 text-xs flex flex-col max-h-[90vh]">
+            
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+              <div className="flex items-center gap-3 text-orange-600">
+                <div className="p-2.5 bg-orange-50 rounded-full">
+                  <User className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-black text-sm text-slate-900">سوابق خرید و پرونده مشتری</h4>
+                  <p className="text-slate-400 text-[10px] mt-0.5">مشاهده جزئیات خرید، فاکتورها و مشخصات کامل مشتری</p>
+                </div>
+              </div>
+              <button
+                onClick={() => { setSelectedCustomerDetail(null); setIsEditingCustomer(false); }}
+                className="text-slate-400 hover:text-slate-600 p-1.5 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Scrollable Body */}
+            <div className="flex-1 overflow-y-auto space-y-5 pr-1 pl-1">
+              
+              {/* Customer Profile Card */}
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-150/80 shadow-xs">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-slate-200/60">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-orange-700 font-mono font-black shrink-0 bg-orange-100/70 border border-orange-200 px-2.5 py-0.5 rounded-lg text-xs">
+                        اشتراک #{selectedCustomerDetail.membershipCode ? selectedCustomerDetail.membershipCode.toLocaleString('fa-IR') : '—'}
+                      </span>
+                      <h5 className="font-black text-sm text-slate-900">
+                        {selectedCustomerDetail.name}
+                      </h5>
+                      {selectedCustomerDetail.loyaltyPoints !== undefined && (
+                        <span className="bg-amber-100 text-amber-950 text-[9px] px-2 py-0.5 rounded-lg font-black shrink-0">
+                          🎁 {selectedCustomerDetail.loyaltyPoints.toLocaleString('fa-IR')} امتیاز
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-slate-400 font-mono">{selectedCustomerDetail.phone}</p>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCustomer(selectedCustomerDetail);
+                        setEditCustName(selectedCustomerDetail.name);
+                        setEditCustPhone(selectedCustomerDetail.phone);
+                        setEditCustAddress(selectedCustomerDetail.address);
+                        setEditCustAddresses(selectedCustomerDetail.addresses || []);
+                        setAdminNewAddressInput('');
+                      }}
+                      className="text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-150 px-3 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 cursor-pointer transition-all shadow-xs"
+                    >
+                      <Edit className="w-3.5 h-3.5" />
+                      <span>ویرایش کامل مشخصات</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Profile Stats & Addresses */}
+                <div className="pt-3.5 space-y-3.5">
+                  <div className="flex items-start gap-2 text-slate-600">
+                    <MapPin className="w-4 h-4 shrink-0 text-orange-500 mt-0.5" />
+                    <div>
+                      <span className="font-bold text-[10px] text-slate-400 block">نشانی آدرس پیش‌فرض:</span>
+                      <span className="text-slate-800 font-semibold">{selectedCustomerDetail.address || 'ثبت نشده (تحویل حضوری در فروشگاه)'}</span>
+                    </div>
+                  </div>
+
+                  {selectedCustomerDetail.addresses && selectedCustomerDetail.addresses.length > 0 && (
+                    <div className="border-t border-slate-200/40 pt-2.5">
+                      <span className="font-bold text-[10px] text-slate-400 block mb-1">سایر آدرس‌های ثبت شده:</span>
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {selectedCustomerDetail.addresses.map((addr, idx) => (
+                          <div key={idx} className="bg-white px-2.5 py-1.5 rounded-lg border border-slate-100 text-[10px] font-medium text-slate-600 flex items-center gap-1.5">
+                            <span className="text-slate-400">•</span>
+                            <span>{addr}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-3 border-t border-slate-200/60 pt-3.5 text-center">
+                    <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-xs">
+                      <span className="text-slate-400 text-[9px] font-bold block mb-1">تعداد کل خرید</span>
+                      <span className="font-black text-slate-900 text-xs">{selectedCustomerDetail.totalOrders.toLocaleString('fa-IR')} بار</span>
+                    </div>
+                    <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-xs">
+                      <span className="text-slate-400 text-[9px] font-bold block mb-1">مجموع خریدهای موفق</span>
+                      <span className="font-black text-emerald-600 text-xs">{selectedCustomerDetail.totalSpent.toLocaleString('fa-IR')} تومان</span>
+                    </div>
+                    <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-xs">
+                      <span className="text-slate-400 text-[9px] font-bold block mb-1">تاریخ پیوستن</span>
+                      <span className="font-bold text-slate-600 font-mono text-xs">{selectedCustomerDetail.joinDate}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Specific Purchase orders history */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h5 className="font-black text-xs text-slate-900 flex items-center gap-1.5">
+                    <Award className="w-4 h-4 text-orange-600" />
+                    لیست کامل تراکنش‌ها و سفارشات قبلی
+                  </h5>
+                  <span className="bg-slate-100 text-slate-700 text-[10px] px-2.5 py-0.5 rounded-lg font-black font-mono">
+                    {orders.filter(o => o.customerId === selectedCustomerDetail.id || o.customerPhone === selectedCustomerDetail.phone).length.toLocaleString('fa-IR')} فاکتور
+                  </span>
+                </div>
+
+                <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1 pl-1">
+                  {orders
+                    .filter(o => o.customerId === selectedCustomerDetail.id || o.customerPhone === selectedCustomerDetail.phone)
+                    .map(order => (
+                      <div key={order.id} className="bg-slate-50/50 p-3.5 rounded-xl border border-slate-150/80 flex items-center justify-between text-xs hover:border-slate-300 transition-all">
+                        <div className="space-y-1 text-right">
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-slate-900">{order.orderNumber}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{order.createdAt}</span>
+                            {/* Order Status Badge */}
+                            <span className={`text-[9px] px-2 py-0.5 rounded-md font-black ${
+                              order.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' :
+                              order.status === 'pending' ? 'bg-amber-50 text-amber-700 border border-amber-100 animate-pulse' :
+                              order.status === 'preparing' ? 'bg-sky-50 text-sky-700 border border-sky-100' :
+                              order.status === 'sent' ? 'bg-indigo-50 text-indigo-700 border border-indigo-100' :
+                              'bg-rose-50 text-rose-700 border border-rose-100'
+                            }`}>
+                              {order.status === 'completed' ? 'تکمیل شده' :
+                               order.status === 'pending' ? 'در انتظار تایید' :
+                               order.status === 'preparing' ? 'در حال آماده‌سازی' :
+                               order.status === 'sent' ? 'ارسال شده با پیک' : 'لغو شده'}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 font-semibold">
+                            {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
+                          </p>
+                          {order.notes && (
+                            <p className="text-[9px] text-orange-600 bg-orange-50/40 px-2 py-1 rounded-md border border-dashed border-orange-100/60 inline-block">
+                              📝 یادداشت فاکتور: {order.notes}
+                            </p>
+                          )}
+                          {order.rating && (
+                            <div className="flex items-center gap-1.5 text-[9px] text-amber-600 font-bold mt-1">
+                              <span>⭐ امتیاز ثبت شده: {order.rating.toLocaleString('fa-IR')} از ۵</span>
+                              {order.feedback && <span className="text-slate-400">({order.feedback})</span>}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="text-left space-y-1.5">
+                          <span className="font-black text-slate-800 block text-left">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                          <div className="flex items-center gap-2 justify-end">
+                            <button
+                              onClick={() => {
+                                setSelectedCustomerDetail(null);
+                                handleStartEditOrder(order);
+                              }}
+                              className="text-[10px] text-sky-600 hover:text-sky-700 font-bold bg-sky-50 hover:bg-sky-100 px-2 py-1 rounded-lg border border-sky-100 cursor-pointer flex items-center gap-0.5 transition-all"
+                            >
+                              <Edit2 className="w-2.5 h-2.5" />
+                              ویرایش سفارش
+                            </button>
+                            <button
+                              onClick={() => setSelectedInvoiceOrder(order)}
+                              className="text-[10px] text-orange-600 hover:text-orange-700 font-bold bg-orange-50 hover:bg-orange-100 px-2 py-1 rounded-lg border border-orange-100 cursor-pointer flex items-center gap-0.5 transition-all"
+                            >
+                              <Printer className="w-2.5 h-2.5" />
+                              فاکتور چاپی
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+
+                  {orders.filter(o => o.customerId === selectedCustomerDetail.id || o.customerPhone === selectedCustomerDetail.phone).length === 0 && (
+                    <div className="text-center py-10 bg-slate-50 rounded-xl text-slate-400 text-xs font-bold border border-dashed border-slate-200">
+                      سوابقی یافت نشد (خرید آفلاین ثبت شده است).
+                    </div>
+                  )}
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      )}
 
       {/* MODAL: POS QUICK ADD NEW CUSTOMER */}
       {showQuickCustomerModal && (
@@ -1719,6 +3071,279 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         onClose={() => setSelectedInvoiceOrder(null)}
       />
 
+      {/* MODAL: EDIT EXISTING ORDER */}
+      {editingOrder && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-3 text-sky-700">
+                <div className="p-2 bg-sky-50 rounded-full">
+                  <Edit className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-sm">ویرایش جزئیات سفارش {editingOrder.orderNumber}</h4>
+                  <p className="text-slate-400 text-[10px] mt-0.5">مشتری: {editingOrder.customerName} | تلفن: {editingOrder.customerPhone}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setEditingOrder(null)}
+                className="text-slate-400 hover:text-slate-600 p-1.5 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Main content body of order editor */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              
+              {/* Right panel: Current items in order */}
+              <div className="space-y-3 border-l border-slate-100 pl-4">
+                <h5 className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
+                  <ShoppingCart className="w-4 h-4 text-sky-600" />
+                  لیست اقلام سفارش
+                </h5>
+
+                <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                  {editingOrderItems.map((item) => (
+                    <div key={item.menuItemId} className="bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between">
+                      <div className="space-y-0.5 max-w-[50%]">
+                        <span className="font-bold text-slate-900 truncate block">{item.name}</span>
+                        <span className="text-[10px] text-slate-400 block font-mono">{item.price.toLocaleString('fa-IR')} تومان</span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {/* Minus/Reduce Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity - 1)}
+                          className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        
+                        {/* Quantity display */}
+                        <span className="font-extrabold font-mono text-slate-800 text-xs w-6 text-center">
+                          {item.quantity.toLocaleString('fa-IR')}
+                        </span>
+
+                        {/* Plus/Add Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity + 1)}
+                          className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+
+                        {/* Delete Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveEditingOrderItem(item.menuItemId)}
+                          className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer mr-2"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  {editingOrderItems.length === 0 && (
+                    <div className="text-center py-8 text-slate-400">
+                      اقلامی در فاکتور وجود ندارد. لطفاً از پنل چپ آیتم اضافه کنید یا سفارش را حذف نمایید.
+                    </div>
+                  )}
+                </div>
+
+                {/* Additional parameters: discount, deliveryFee, paymentMethod, status */}
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">مبلغ تخفیف (تومان):</label>
+                      <input
+                        type="number"
+                        value={editingOrderDiscount}
+                        onChange={(e) => setEditingOrderDiscount(Math.max(0, parseInt(e.target.value) || 0))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 font-mono text-xs text-left outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">هزینه ارسال پیک (تومان):</label>
+                      <input
+                        type="number"
+                        value={editingOrderDeliveryFee}
+                        onChange={(e) => setEditingOrderDeliveryFee(Math.max(0, parseInt(e.target.value) || 0))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 font-mono text-xs text-left outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">روش پرداخت:</label>
+                      <select
+                        value={editingOrderPaymentMethod}
+                        onChange={(e) => setEditingOrderPaymentMethod(e.target.value as any)}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
+                      >
+                        <option value="pos">کارتخوان</option>
+                        <option value="cash">نقدی / حضوری</option>
+                        <option value="online">آنلاین</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">وضعیت سفارش:</label>
+                      <select
+                        value={editingOrderStatus}
+                        onChange={(e) => setEditingOrderStatus(e.target.value as any)}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
+                      >
+                        <option value="pending">در انتظار تایید</option>
+                        <option value="preparing">در حال پخت</option>
+                        <option value="sent">ارسال با پیک</option>
+                        <option value="completed">تحویل شده</option>
+                        <option value="cancelled">لغو شده</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Left panel: Add new items to order */}
+              <div className="space-y-3">
+                <h5 className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
+                  <Plus className="w-4 h-4 text-emerald-600" />
+                  افزودن آیتم جدید به سفارش
+                </h5>
+
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="جستجو در بین اقلام منو..."
+                    value={editingOrderSearchItem}
+                    onChange={(e) => setEditingOrderSearchItem(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pr-9 pl-3 text-xs outline-none focus:border-emerald-500 font-semibold"
+                  />
+                  <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
+                </div>
+
+                <div className="space-y-1.5 max-h-[350px] overflow-y-auto pr-1">
+                  {menuItems
+                    .filter(item => item.isAvailable && item.name.toLowerCase().includes(editingOrderSearchItem.toLowerCase()))
+                    .map(item => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleAddEditingOrderItem(item)}
+                        className="w-full text-right bg-white hover:bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between text-xs transition-colors cursor-pointer"
+                      >
+                        <div className="space-y-0.5">
+                          <span className="font-bold text-slate-800">{item.name}</span>
+                          <span className="text-[10px] text-slate-400 block font-mono font-bold">{item.price.toLocaleString('fa-IR')} تومان</span>
+                        </div>
+                        <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-extrabold rounded-lg text-[10px] transition-colors flex items-center gap-0.5">
+                          <Plus className="w-3 h-3" />
+                          افزودن
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Calculation summary section & confirmation footer */}
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-150 space-y-2 text-xs">
+              <div className="flex justify-between items-center text-slate-600">
+                <span>جمع اقلام سفارش:</span>
+                <span className="font-bold font-mono">{editingOrderSubtotal.toLocaleString('fa-IR')} تومان</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-600">
+                <span>تخفیف:</span>
+                <span className="font-bold font-mono text-red-600">{editingOrderDiscount.toLocaleString('fa-IR')} تومان</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-600">
+                <span>مالیات و عوارض ({settings.taxPercent}%):</span>
+                <span className="font-bold font-mono">{editingOrderCalculatedTax.toLocaleString('fa-IR')} تومان</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-600">
+                <span>هزینه پیک:</span>
+                <span className="font-bold font-mono">{editingOrderDeliveryFee.toLocaleString('fa-IR')} تومان</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-900 border-t border-slate-200 pt-2 font-extrabold text-[13px]">
+                <span>مبلغ کل فاکتور نهایی:</span>
+                <span className="text-orange-600 font-mono font-black">{editingOrderCalculatedTotal.toLocaleString('fa-IR')} تومان</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
+              {/* Left Action: Fully Delete Order option */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm('آیا از حذف کامل این سفارش از سیستم مطمئن هستید؟ این عمل غیرقابل بازگشت است.')) {
+                    const updatedOrders = orders.filter(o => o.id !== editingOrder.id);
+                    const updatedCustomers = handleRecalculateCustomerStats(updatedOrders, customers);
+                    setCustomers(updatedCustomers);
+                    setOrders(updatedOrders);
+                    if (selectedCustomerDetail) {
+                      setSelectedCustomerDetail(updatedCustomers.find(c => c.id === selectedCustomerDetail.id) || null);
+                    }
+                    setEditingOrder(null);
+                  }
+                }}
+                className="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold rounded-xl cursor-pointer flex items-center gap-1 transition-all"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>حذف کامل سفارش</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingOrder(null)}
+                  className="px-4 py-2.5 border border-slate-200 hover:bg-slate-100 text-xs text-slate-600 rounded-xl font-bold cursor-pointer"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Save edits
+                    const updatedOrders = orders.map(o => {
+                      if (o.id === editingOrder.id) {
+                        return {
+                          ...o,
+                          items: editingOrderItems,
+                          subtotal: editingOrderSubtotal,
+                          discount: editingOrderDiscount,
+                          tax: editingOrderCalculatedTax,
+                          deliveryFee: editingOrderDeliveryFee,
+                          totalAmount: editingOrderCalculatedTotal,
+                          paymentMethod: editingOrderPaymentMethod,
+                          status: editingOrderStatus
+                        };
+                      }
+                      return o;
+                    });
+                    const updatedCustomers = handleRecalculateCustomerStats(updatedOrders, customers);
+                    setCustomers(updatedCustomers);
+                    setOrders(updatedOrders);
+                    if (selectedCustomerDetail) {
+                      setSelectedCustomerDetail(updatedCustomers.find(c => c.id === selectedCustomerDetail.id) || null);
+                    }
+                    setEditingOrder(null);
+                  }}
+                  className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-xs rounded-xl font-bold cursor-pointer flex items-center gap-1 shadow-lg shadow-sky-600/10 transition-all"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>ثبت تغییرات سفارش</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: CONFIRM CUSTOMER DELETION */}
       {customerToDelete && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" style={{ direction: 'rtl' }}>
@@ -1772,6 +3397,219 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
+      {/* MODAL: EDIT CUSTOMER DETAILS */}
+      {editingCustomer && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-3 text-sky-700">
+                <div className="p-2 bg-sky-50 rounded-full">
+                  <Edit className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-sm">ویرایش مشخصات مشتری</h4>
+                  <p className="text-slate-400 text-[10px] mt-0.5">در حال ویرایش پرونده: {editingCustomer.name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setEditingCustomer(null)}
+                className="text-slate-400 hover:text-slate-600 p-1.5 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const updatedCustomers = customers.map(c => 
+                  c.id === editingCustomer.id 
+                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses } 
+                    : c
+                );
+                
+                // Cascade change to all their orders
+                const updatedOrders = orders.map(o => 
+                  (o.customerId === editingCustomer.id || o.customerPhone === editingCustomer.phone)
+                    ? { ...o, customerName: editCustName, customerPhone: editCustPhone, customerAddress: editCustAddress }
+                    : o
+                );
+                
+                const finalCustomers = handleRecalculateCustomerStats(updatedOrders, updatedCustomers);
+                setCustomers(finalCustomers);
+                setOrders(updatedOrders);
+
+                // Synchronize with pachini_users if registered online
+                const savedUsersStr = localStorage.getItem('pachini_users');
+                if (savedUsersStr) {
+                  try {
+                    const usersList = JSON.parse(savedUsersStr);
+                    const updatedUsersList = usersList.map((u: any) => {
+                      if (u.id === editingCustomer.id || u.phone === editingCustomer.phone) {
+                        return {
+                          ...u,
+                          name: editCustName,
+                          phone: editCustPhone,
+                          address: editCustAddress,
+                          addresses: editCustAddresses
+                        };
+                      }
+                      return u;
+                    });
+                    localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
+                  } catch (err) {
+                    console.error('Error synchronizing admin edits to users list', err);
+                  }
+                }
+
+                // If currently logged in user matches, update their session too!
+                const currentUserStr = localStorage.getItem('pachini_current_user');
+                if (currentUserStr) {
+                  try {
+                    const curr = JSON.parse(currentUserStr);
+                    if (curr.id === editingCustomer.id || curr.phone === editingCustomer.phone) {
+                      const updatedCurr = {
+                        ...curr,
+                        name: editCustName,
+                        phone: editCustPhone,
+                        address: editCustAddress,
+                        addresses: editCustAddresses
+                      };
+                      localStorage.setItem('pachini_current_user', JSON.stringify(updatedCurr));
+                    }
+                  } catch (e) {}
+                }
+                
+                if (selectedCustomerDetail?.id === editingCustomer.id) {
+                  setSelectedCustomerDetail(finalCustomers.find(c => c.id === editingCustomer.id) || null);
+                }
+                
+                setEditingCustomer(null);
+              }}
+              className="space-y-4"
+            >
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی مشتری: *</label>
+                <input
+                  type="text"
+                  required
+                  value={editCustName}
+                  onChange={(e) => setEditCustName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 font-bold"
+                  placeholder="مثال: علی محمدی"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-600">شماره تلفن همراه تماس: *</label>
+                <input
+                  type="text"
+                  required
+                  value={editCustPhone}
+                  onChange={(e) => setEditCustPhone(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 font-mono font-bold text-right"
+                  placeholder="مثال: 09121112233"
+                />
+              </div>
+
+              <div className="space-y-1.5 text-right">
+                <label className="block text-[11px] font-bold text-slate-600">نشانی آدرس اصلی (جهت ارسال پیش‌فرض):</label>
+                <textarea
+                  rows={2}
+                  value={editCustAddress}
+                  onChange={(e) => setEditCustAddress(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 font-bold resize-none"
+                  placeholder="مثال: خیابان قارن، کوچه ارم، پلاک ۱۰"
+                />
+              </div>
+
+              {/* Multi-address feature for Admin */}
+              <div className="pt-3 border-t border-slate-100 space-y-2 text-right">
+                <div className="flex justify-between items-center">
+                  <label className="block text-[11px] font-extrabold text-slate-700">نشانی‌های فرعی و ثبت آدرس‌های دیگر:</label>
+                  <span className="bg-sky-50 text-sky-700 font-bold px-1.5 py-0.5 rounded-lg text-[9px] border border-sky-100 font-mono">
+                    {editCustAddresses.length.toLocaleString('fa-IR')} آدرس اضافی
+                  </span>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={adminNewAddressInput}
+                    onChange={(e) => setAdminNewAddressInput(e.target.value)}
+                    className="flex-1 bg-slate-50 border border-slate-200 focus:border-sky-500 rounded-xl py-1.5 px-3 text-xs outline-none focus:ring-1 focus:ring-sky-200 font-medium transition-all"
+                    placeholder="آدرس جدید (مثال: محل کار، منزل دوم...)"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!adminNewAddressInput.trim()) return;
+                      setEditCustAddresses(prev => [...prev, adminNewAddressInput.trim()]);
+                      setAdminNewAddressInput('');
+                    }}
+                    className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 border-none"
+                  >
+                    + افزودن
+                  </button>
+                </div>
+
+                {/* Display existing extra addresses */}
+                {editCustAddresses.length > 0 ? (
+                  <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1">
+                    {editCustAddresses.map((addr, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between p-2 bg-slate-50 rounded-lg border border-slate-150 text-[10px] gap-2"
+                      >
+                        <span className="text-slate-600 font-medium text-right line-clamp-2">
+                          📍 {addr}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditCustAddresses(prev => prev.filter((_, i) => i !== idx));
+                          }}
+                          className="p-1 hover:bg-red-50 text-slate-400 hover:text-red-600 rounded-md transition-all cursor-pointer shrink-0 border-none bg-transparent"
+                          title="حذف این آدرس"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[9px] text-slate-400 text-center py-1.5 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                    آدرس اضافی دیگری ثبت نشده است.
+                  </p>
+                )}
+              </div>
+
+              <div className="bg-amber-50 text-amber-800 p-3 rounded-xl text-[10px] leading-relaxed border border-amber-150 text-right">
+                <strong className="block mb-0.5">تطبیق فاکتورها:</strong>
+                با ویرایش نام یا تلفن، فاکتورهای قبلی و جدید متصل به این شماره به طور خودکار همگام خواهند شد.
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingCustomer(null)}
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-slate-600 font-bold rounded-xl cursor-pointer"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl cursor-pointer flex items-center gap-1 shadow-lg shadow-sky-600/10 transition-all"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>ثبت تغییرات اطلاعات</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: CONFIRM DATABASE RESET */}
       {showResetConfirm && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" style={{ direction: 'rtl' }}>
@@ -1797,14 +3635,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               هشدار: تمام داده‌های قبلی ثبت‌شده روی مرورگر شما پاک شده و مجدداً لود می‌شوند. این عمل غیرقابل بازگشت است.
             </div>
 
+            <div className="space-y-1.5 text-right">
+              <label className="block text-[10px] font-bold text-slate-700">
+                جهت تایید، لطفاً کلمه <span className="text-red-600 font-extrabold font-mono select-all">RESET</span> یا <span className="text-red-600 font-extrabold select-all">ریست</span> را در کادر زیر تایپ کنید:
+              </label>
+              <input
+                type="text"
+                value={resetConfirmInput}
+                onChange={(e) => setResetConfirmInput(e.target.value)}
+                placeholder="تایپ کلمه تایید..."
+                className="w-full bg-slate-50 border border-slate-200 focus:border-red-500 rounded-xl py-2 px-3 text-center text-xs font-bold outline-none transition-all"
+              />
+            </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <button
+                type="button"
                 onClick={() => setShowResetConfirm(false)}
                 className="px-4 py-2.5 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer"
               >
                 انصراف و لغو
               </button>
               <button
+                type="button"
+                disabled={resetConfirmInput.trim().toUpperCase() !== 'RESET' && resetConfirmInput.trim() !== 'ریست'}
                 onClick={() => {
                   localStorage.removeItem('pachini_menu');
                   localStorage.removeItem('pachini_customers');
@@ -1813,7 +3667,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setShowResetConfirm(false);
                   window.location.reload();
                 }}
-                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 transition-all"
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 transition-all"
               >
                 بله، دیتابیس ریست شود
               </button>

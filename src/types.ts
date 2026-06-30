@@ -3,6 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+export interface User {
+  id: string;
+  username: string;
+  name: string;
+  phone: string;
+  address: string;
+  addresses?: string[];
+  loyaltyPoints?: number; // Loyalty club points (e.g. 1 point per 10,000 Tomans)
+  password?: string;
+  role: 'admin' | 'customer';
+}
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -11,6 +23,7 @@ export interface MenuItem {
   description: string;
   isAvailable: boolean;
   image?: string;
+  dailyStock?: number; // portion count available today, undefined or negative for unlimited
 }
 
 export interface Customer {
@@ -18,9 +31,12 @@ export interface Customer {
   name: string;
   phone: string;
   address: string;
+  addresses?: string[];
+  loyaltyPoints?: number; // Loyalty club points
   joinDate: string;
   totalOrders: number;
   totalSpent: number;
+  membershipCode?: string; // Subscription/Membership code
 }
 
 export interface OrderItem {
@@ -44,8 +60,11 @@ export interface Order {
   deliveryFee: number;
   totalAmount: number;
   paymentMethod: 'cash' | 'pos' | 'online';
-  status: 'pending' | 'completed' | 'cancelled';
+  status: 'pending' | 'preparing' | 'sent' | 'completed' | 'cancelled';
   createdAt: string;
+  notes?: string; // Optional driver/chef instructions
+  rating?: number; // Customer star rating 1-5
+  feedback?: string; // Customer optional feedback message
 }
 
 export interface SMSCampaign {
@@ -65,4 +84,5 @@ export interface StoreSettings {
   workingHours: string;
   deliveryFee: number;
   taxPercent: number;
+  isStoreOpen?: boolean; // Store opening/closing controller
 }
