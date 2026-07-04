@@ -37,6 +37,7 @@ export interface Customer {
   totalOrders: number;
   totalSpent: number;
   membershipCode?: string; // Subscription/Membership code
+  customerCode?: string; // Sequential subscriber code (e.g., 1001)
 }
 
 export interface OrderItem {
@@ -72,7 +73,7 @@ export interface SMSCampaign {
   title: string;
   message: string;
   recipientCount: number;
-  targetGroup: 'all' | 'loyal' | 'inactive';
+  targetGroup: 'all' | 'loyal' | 'inactive' | 'churn';
   sentAt: string;
   status: 'sent' | 'pending';
 }

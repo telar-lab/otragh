@@ -42,7 +42,7 @@ export default function App() {
     const saved = localStorage.getItem('pachini_customers');
     const parsed: Customer[] = saved ? JSON.parse(saved) : INITIAL_CUSTOMERS;
     
-    // Auto-migrate to make sure every customer has a membershipCode
+    // Auto-migrate to make sure every customer has a membershipCode and customerCode
     let nextCode = 1001;
     const withCodes = parsed.map(c => {
       if (c.membershipCode) {
@@ -54,13 +54,44 @@ export default function App() {
       return c;
     });
 
-    return withCodes.map(c => {
+    const migrated = withCodes.map(c => {
       if (!c.membershipCode) {
         const codeStr = String(nextCode++);
         return { ...c, membershipCode: codeStr };
       }
       return c;
     });
+
+    // Ensure every customer also has the sequential customerCode field (just raw number, no OTR prefix)
+    let maxNum = 1000;
+    const finalCustomers = migrated.map(c => {
+      let numericPart = parseInt(c.membershipCode || '1000', 10);
+      if (isNaN(numericPart)) {
+        numericPart = 1000;
+      }
+      if (numericPart > maxNum) {
+        maxNum = numericPart;
+      }
+      
+      // Clean up any old customerCode containing 'OTR-' prefix
+      let cleanedCode = c.customerCode;
+      if (cleanedCode && cleanedCode.startsWith('OTR-')) {
+        cleanedCode = cleanedCode.replace('OTR-', '');
+      }
+      
+      return {
+        ...c,
+        customerCode: cleanedCode || String(numericPart)
+      };
+    });
+
+    // Store next sequential counter in localStorage
+    const storedCounter = localStorage.getItem('pachini_next_customer_code');
+    if (!storedCounter || parseInt(storedCounter, 10) <= maxNum) {
+      localStorage.setItem('pachini_next_customer_code', String(maxNum + 1));
+    }
+
+    return finalCustomers;
   });
 
   const [orders, setOrders] = useState<Order[]>(() => {

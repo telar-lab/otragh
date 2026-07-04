@@ -290,7 +290,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium"
-                  placeholder="مثال: admin یا 09121112233"
+                  placeholder="مثال: محمد گلی یا 09119561327"
                 />
               </div>
 
@@ -364,7 +364,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium"
-                    placeholder="مثال: علیرضا حسینی"
+                    placeholder="مثال: محمد گلی"
                   />
                 </div>
               </div>
@@ -391,7 +391,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       }
                     }}
                     className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono"
-                    placeholder="مثال: 09112223344"
+                    placeholder="مثال: 09119561327"
                   />
                 </div>
 

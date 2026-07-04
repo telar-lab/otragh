@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { MenuItem, Customer, Order, SMSCampaign, StoreSettings, OrderItem } from '../types';
 import { 
-  Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, Plus, Search, 
+  Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
   Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu
@@ -32,6 +32,15 @@ interface AdminDashboardProps {
 }
 
 type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'settings';
+
+// Helper to parse "YYYY/MM/DD" Persian dates to approximate standard JS Dates for relative day differences
+const parsePersianDateToDate = (persianDateStr: string): Date => {
+  const parts = persianDateStr.substring(0, 10).split('/');
+  const year = parseInt(parts[0], 10) || 1405;
+  const month = (parseInt(parts[1], 10) || 1) - 1;
+  const day = parseInt(parts[2], 10) || 1;
+  return new Date(year, month, day);
+};
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   menuItems, setMenuItems,
@@ -84,12 +93,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<Customer | null>(null);
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
+  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetConfirmInput, setResetConfirmInput] = useState('');
-  const [customerSortField, setCustomerSortField] = useState<'membershipCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('membershipCode');
+  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('newest');
   const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('desc');
   const [customerPage, setCustomerPage] = useState(1);
   const [dashboardDateFilter, setDashboardDateFilter] = useState<'all' | 'today' | 'yesterday' | 'last7' | 'last30'>('all');
+  const [customerFilter, setCustomerFilter] = useState<'all' | 'churn'>('all');
   const [feedbackStarFilter, setFeedbackStarFilter] = useState<'all' | 'low' | 'high'>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileShowCart, setMobileShowCart] = useState(false);
@@ -112,7 +123,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // SMS Panel State
   const [smsTitle, setSmsTitle] = useState('');
   const [smsMessage, setSmsMessage] = useState('');
-  const [smsTargetGroup, setSmsTargetGroup] = useState<'all' | 'loyal' | 'inactive'>('all');
+  const [smsTargetGroup, setSmsTargetGroup] = useState<'all' | 'loyal' | 'inactive' | 'churn'>('all');
   const [isSendingSMS, setIsSendingSMS] = useState(false);
   const [smsSuccessMessage, setSmsSuccessMessage] = useState('');
 
@@ -128,6 +139,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // SMS Notification Simulation Toast state
   const [smsToast, setSmsToast] = useState<{ phone: string; message: string } | null>(null);
+
+  // Auto-dismiss the live simulated SMS modal toast after 5 seconds
+  useEffect(() => {
+    if (smsToast) {
+      const timer = setTimeout(() => {
+        setSmsToast(null);
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [smsToast]);
 
   // --- CUSTOMER EDITING STATE ---
   const [isEditingCustomer, setIsEditingCustomer] = useState(false);
@@ -147,15 +168,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editingOrderPaymentMethod, setEditingOrderPaymentMethod] = useState<'cash' | 'pos' | 'online'>('pos');
   const [editingOrderStatus, setEditingOrderStatus] = useState<Order['status']>('pending');
   const [editingOrderSearchItem, setEditingOrderSearchItem] = useState('');
+  const [showOrderDeleteConfirm, setShowOrderDeleteConfirm] = useState<boolean>(false);
+  const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItem | null>(null);
+
+  // --- ADMIN SYSTEM TOAST ---
+  const [adminToast, setAdminToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  useEffect(() => {
+    if (adminToast) {
+      const timer = setTimeout(() => {
+        setAdminToast(null);
+      }, 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [adminToast]);
 
   // Helper function to recalculate statistics for all customers
   const handleRecalculateCustomerStats = (currentOrders: Order[], currentCustomers: Customer[]) => {
+    if (!Array.isArray(currentCustomers)) return [];
+    const safeOrders = Array.isArray(currentOrders) ? currentOrders : [];
     return currentCustomers.map(cust => {
-      const customerOrders = currentOrders.filter(o => 
-        (o.customerId === cust.id || o.customerPhone === cust.phone) && o.status !== 'cancelled'
-      );
+      if (!cust) return cust;
+      const customerOrders = safeOrders.filter(o => {
+        if (!o) return false;
+        const phoneMatch = o.customerPhone && cust.phone && o.customerPhone === cust.phone;
+        const idMatch = o.customerId && cust.id && o.customerId === cust.id;
+        return (idMatch || phoneMatch) && o.status !== 'cancelled';
+      });
       const totalOrders = customerOrders.length;
-      const totalSpent = customerOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+      const totalSpent = customerOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
       return {
         ...cust,
         totalOrders,
@@ -183,11 +224,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const orderNumMatch = normalizePersianString(order.orderNumber).includes(query);
         const itemsMatch = order.items.some(i => normalizePersianString(i.name).includes(query));
         
-        // Find customer and match membershipCode
+        // Find customer and match membershipCode or customerCode
         const customer = customers.find(c => c.id === order.customerId);
         const membershipCodeMatch = customer?.membershipCode && normalizePersianString(customer.membershipCode).includes(query);
+        const customerCodeMatch = customer?.customerCode && normalizePersianString(customer.customerCode).includes(query);
 
-        if (!nameMatch && !phoneMatch && !orderNumMatch && !itemsMatch && !membershipCodeMatch) {
+        if (!nameMatch && !phoneMatch && !orderNumMatch && !itemsMatch && !membershipCodeMatch && !customerCodeMatch) {
           return false;
         }
       }
@@ -260,6 +302,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrderPaymentMethod(order.paymentMethod);
     setEditingOrderStatus(order.status);
     setEditingOrderSearchItem('');
+    setShowOrderDeleteConfirm(false);
   };
 
   const handleUpdateEditingItemQty = (menuItemId: string, newQty: number) => {
@@ -294,9 +337,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrderItems(prev => prev.filter(item => item.menuItemId !== menuItemId));
   };
 
-  const editingOrderSubtotal = editingOrderItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
-  const editingOrderCalculatedTax = Math.round((editingOrderSubtotal - editingOrderDiscount) * (settings.taxPercent / 100));
-  const editingOrderCalculatedTotal = Math.max(0, editingOrderSubtotal - editingOrderDiscount + editingOrderCalculatedTax + (editingOrderItems.length > 0 ? editingOrderDeliveryFee : 0));
+  const { subtotal: editingOrderSubtotal, tax: editingOrderCalculatedTax, total: editingOrderCalculatedTotal } = useMemo(() => {
+    return calculateOrderTotals(
+      editingOrderItems,
+      editingOrderDiscount,
+      settings.taxPercent,
+      editingOrderItems.length > 0 ? editingOrderDeliveryFee : 0
+    );
+  }, [editingOrderItems, editingOrderDiscount, settings.taxPercent, editingOrderDeliveryFee]);
 
   // Function to dynamically update order statuses & send simulated SMS updates
   const handleUpdateOrderStatus = (orderId: string, newStatus: Order['status']) => {
@@ -324,6 +372,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return o;
     }));
   };
+
+  // --- COMPUTED EOD DATA ---
+  const todayEODData = useMemo(() => {
+    const todayStr = getPersianDate(); // YYYY/MM/DD (English numerals)
+    const todayOrders = orders.filter(o => o.createdAt.startsWith(todayStr));
+    const completedToday = todayOrders.filter(o => o.status === 'completed');
+    
+    const invoiceCount = completedToday.length;
+    
+    // Aggregated sales by payment method
+    const cashSales = completedToday.filter(o => o.paymentMethod === 'cash').reduce((sum, o) => sum + o.totalAmount, 0);
+    const posSales = completedToday.filter(o => o.paymentMethod === 'pos').reduce((sum, o) => sum + o.totalAmount, 0);
+    const onlineSales = completedToday.filter(o => o.paymentMethod === 'online').reduce((sum, o) => sum + o.totalAmount, 0);
+    const snappFoodSales = completedToday.filter(o => o.paymentMethod === 'snappfood').reduce((sum, o) => sum + o.totalAmount, 0);
+    
+    const totalSales = cashSales + posSales + onlineSales + snappFoodSales;
+    
+    // Total discounts
+    const totalDiscounts = completedToday.reduce((sum, o) => sum + o.discount, 0);
+    
+    // Dish quantities sold today
+    const dishCounts: { [key: string]: { name: string; quantity: number; revenue: number } } = {};
+    completedToday.forEach(o => {
+      o.items.forEach(it => {
+        if (!dishCounts[it.menuItemId]) {
+          dishCounts[it.menuItemId] = { name: it.name, quantity: 0, revenue: 0 };
+        }
+        dishCounts[it.menuItemId].quantity += it.quantity;
+        dishCounts[it.menuItemId].revenue += it.quantity * it.price;
+      });
+    });
+    
+    const popularDishes = Object.values(dishCounts).sort((a, b) => b.quantity - a.quantity);
+    
+    return {
+      date: todayStr,
+      invoiceCount,
+      cashSales,
+      posSales,
+      onlineSales,
+      snappFoodSales,
+      totalSales,
+      totalDiscounts,
+      popularDishes
+    };
+  }, [orders]);
 
   // --- COMPUTED STATS ---
   const stats = useMemo(() => {
@@ -393,7 +487,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       completedOrdersCount,
       pendingOrdersCount,
       totalCustomersCount,
-      topItems: categoryPopularity.slice(0, 4)
+      topItems: categoryPopularity.slice(0, 4),
+      filteredOrders
     };
   }, [orders, customers, menuItems, dashboardDateFilter]);
 
@@ -404,11 +499,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleCreateCustomer = (name: string, phone: string, address: string, isQuick = false) => {
     if (!name || !phone) return null;
     
-    // Generate next membership code
-    const numericCodes = customers
-      .map(c => Number(c.membershipCode))
-      .filter(code => !isNaN(code) && code > 0);
-    const nextCode = numericCodes.length > 0 ? Math.max(...numericCodes) + 1 : 1006;
+    // Dynamically calculate the next customer code to ensure no duplicates and perfect sequential continuity
+    const numericCodes = (customers || [])
+      .map(c => parseInt(c.customerCode || c.membershipCode || '0', 10))
+      .filter(num => !isNaN(num) && num > 0);
+    const maxCode = numericCodes.length > 0 ? Math.max(...numericCodes) : 1000;
+    const nextCode = maxCode + 1;
 
     const newCust: Customer = {
       id: 'c_' + Date.now(),
@@ -418,9 +514,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       joinDate: getPersianDate(),
       totalOrders: 0,
       totalSpent: 0,
-      membershipCode: String(nextCode)
+      membershipCode: String(nextCode),
+      customerCode: String(nextCode)
     };
-    setCustomers(prev => [newCust, ...prev]);
+
+    // Save next counter increment to localStorage for redundancy
+    localStorage.setItem('pachini_next_customer_code', String(nextCode + 1));
+
+    setCustomers(prev => [...prev, newCust]);
     if (isQuick) {
       setSelectedCustomerId(newCust.id);
       setQuickCustName('');
@@ -440,6 +541,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const addToCart = (item: MenuItem) => {
     if (!item.isAvailable) return;
     const existing = posCart.find(i => i.menuItemId === item.id);
+    const currentQty = existing ? existing.quantity : 0;
+    if (item.dailyStock !== undefined && item.dailyStock >= 0 && currentQty >= item.dailyStock) {
+      alert(`موجودی روزانه برای ${item.name} کافی نیست. (موجودی باقیمانده: ${item.dailyStock} عدد)`);
+      return;
+    }
     if (existing) {
       setPosCart(posCart.map(i => i.menuItemId === item.id ? { ...i, quantity: i.quantity + 1 } : i));
     } else {
@@ -456,12 +562,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       removeFromCart(id);
       return;
     }
+    const menuItem = menuItems.find(m => m.id === id);
+    if (menuItem && menuItem.dailyStock !== undefined && menuItem.dailyStock >= 0 && qty > menuItem.dailyStock) {
+      alert(`موجودی روزانه برای ${menuItem.name} کافی نیست. (حداکثر موجودی قابل سفارش: ${menuItem.dailyStock} عدد)`);
+      return;
+    }
     setPosCart(posCart.map(i => i.menuItemId === id ? { ...i, quantity: qty } : i));
   };
 
-  const cartSubtotal = posCart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
-  const cartTax = Math.round((cartSubtotal - posDiscount) * (settings.taxPercent / 100));
-  const cartTotal = Math.max(0, cartSubtotal - posDiscount + cartTax + (posCart.length > 0 ? settings.deliveryFee : 0));
+  const { subtotal: cartSubtotal, tax: cartTax, total: cartTotal } = useMemo(() => {
+    return calculateOrderTotals(posCart, posDiscount, settings.taxPercent, posCart.length > 0 ? settings.deliveryFee : 0);
+  }, [posCart, posDiscount, settings.taxPercent, settings.deliveryFee]);
 
   const handlePlaceOrder = () => {
     if (!selectedCustomerId) {
@@ -509,6 +620,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     // Save order
     setOrders(prev => [newOrder, ...prev]);
+
+    // Decrement daily stock for ordered items
+    setMenuItems(prev => prev.map(m => {
+      const orderedItem = posCart.find(item => item.menuItemId === m.id);
+      if (orderedItem && m.dailyStock !== undefined && m.dailyStock >= 0) {
+        const remainingStock = Math.max(0, m.dailyStock - orderedItem.quantity);
+        return {
+          ...m,
+          dailyStock: remainingStock,
+          isAvailable: remainingStock > 0 ? m.isAvailable : false
+        };
+      }
+      return m;
+    }));
     
     // Open thermal print modal immediately
     setSelectedInvoiceOrder(newOrder);
@@ -622,12 +747,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormStock(item.dailyStock !== undefined ? String(item.dailyStock) : '');
   };
 
-  const handleDeleteMenuItem = (id: string) => {
-    if (confirm('آیا از حذف این غذا مطمئن هستید؟ این مورد از منوی مشتریان حذف خواهد شد.')) {
-      setMenuItems(prev => prev.filter(item => item.id !== id));
-    }
-  };
-
   // 4. MOCK SMS BROADCAST
   const handleSendSMS = (e: React.FormEvent) => {
     e.preventDefault();
@@ -641,6 +760,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       filteredRecipients = customers.filter(c => c.totalOrders >= 5);
     } else if (smsTargetGroup === 'inactive') {
       filteredRecipients = customers.filter(c => c.totalOrders <= 1);
+    } else if (smsTargetGroup === 'churn') {
+      filteredRecipients = customers.filter(isCustomerChurnRisk);
     }
 
     setTimeout(() => {
@@ -683,17 +804,63 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // --- UTILITY FILTERS ---
+  const isCustomerChurnRisk = (c: Customer) => {
+    const customerOrders = orders.filter(
+      o => o.status === 'completed' && (o.customerId === c.id || o.customerPhone === c.phone)
+    );
+    if (customerOrders.length <= 3) return false;
+
+    const sortedCompleted = [...customerOrders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const latestOrder = sortedCompleted[0];
+    if (!latestOrder) return false;
+
+    const lastOrderDate = parsePersianDateToDate(latestOrder.createdAt);
+    const todayDate = parsePersianDateToDate(getPersianDate());
+    const diffTime = todayDate.getTime() - lastOrderDate.getTime();
+    const diffDays = diffTime / (1000 * 60 * 60 * 24);
+
+    return diffDays > 14;
+  };
+
   const filteredCustomers = customers.filter(c => {
+    // 1. Search term match
     const term = normalizePersianString(customerSearch);
     const name = normalizePersianString(c.name);
     const phone = normalizePersianString(c.phone);
     const code = normalizePersianString(c.membershipCode || '');
-    return name.includes(term) || phone.includes(term) || code.includes(term);
+    const custCode = normalizePersianString(c.customerCode || '');
+    const matchesText = name.includes(term) || phone.includes(term) || code.includes(term) || custCode.includes(term);
+    if (!matchesText) return false;
+
+    // 2. Churn filter matching (placed > 3 completed orders, and last order was > 14 days ago)
+    if (customerFilter === 'churn') {
+      return isCustomerChurnRisk(c);
+    }
+
+    return true;
   });
 
   const sortedCustomers = useMemo(() => {
     const list = [...filteredCustomers];
     list.sort((a, b) => {
+      if (customerSortField === 'newest') {
+        const isA_New = a.id.startsWith('c_');
+        const isB_New = b.id.startsWith('c_');
+        if (isA_New && isB_New) {
+          const timeA = parseInt(a.id.replace('c_', ''), 10) || 0;
+          const timeB = parseInt(b.id.replace('c_', ''), 10) || 0;
+          return customerSortOrder === 'asc' ? timeA - timeB : timeB - timeA;
+        } else if (isA_New) {
+          return customerSortOrder === 'asc' ? 1 : -1;
+        } else if (isB_New) {
+          return customerSortOrder === 'asc' ? -1 : 1;
+        } else {
+          const numA = parseInt(a.id.replace('c', ''), 10) || 0;
+          const numB = parseInt(b.id.replace('c', ''), 10) || 0;
+          return customerSortOrder === 'asc' ? numA - numB : numB - numA;
+        }
+      }
+
       let valA: any = a[customerSortField];
       let valB: any = b[customerSortField];
 
@@ -731,8 +898,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return name.includes(term) || desc.includes(term);
   });
 
+  const isAnyModalOpen = !!(
+    selectedCustomerDetail ||
+    editingCustomer ||
+    isAddingCustomer ||
+    editingOrder ||
+    orderToDelete ||
+    isAddingMenuItem ||
+    isEditingMenuItem ||
+    menuItemToDelete ||
+    selectedInvoiceOrder ||
+    showResetConfirm ||
+    showEODModal ||
+    showQuickCustomerModal
+  );
+
+  useEffect(() => {
+    if (isAnyModalOpen) {
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
+  }, [isAnyModalOpen]);
+
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row font-sans" style={{ direction: 'rtl' }}>
+    <div className={`min-h-screen bg-slate-100 flex flex-col md:flex-row font-sans ${isAnyModalOpen ? 'max-h-screen overflow-hidden' : ''}`} style={{ direction: 'rtl' }}>
       
       {/* Sticky Mobile Header */}
       <div className="md:hidden sticky top-0 left-0 right-0 bg-slate-950 text-white p-4 flex items-center justify-between z-40 shadow-md no-print">
@@ -764,8 +960,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Sidebar Navigation */}
       <aside 
-        className={`no-print fixed md:static inset-y-0 right-0 z-50 w-64 bg-slate-950 text-white shrink-0 flex flex-col justify-between shadow-xl transition-transform duration-300 transform md:transform-none ${
-          mobileMenuOpen ? 'translate-x-0' : 'translate-x-full md:translate-x-0'
+        className={`no-print fixed md:static inset-y-0 z-50 w-60 bg-slate-950 text-white shrink-0 flex flex-col justify-between shadow-xl transition-all duration-300 ${
+          mobileMenuOpen ? 'right-0' : '-right-60 md:right-0'
         }`}
       >
         <div className="p-6 space-y-6">
@@ -874,7 +1070,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </aside>
 
       {/* Main Workspace */}
-      <main className="flex-1 overflow-y-auto p-4 md:p-8 space-y-6 max-h-screen">
+      <main className={`flex-1 p-4 md:p-8 space-y-6 max-h-screen ${isAnyModalOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
         
         {smsToast && (
           <div className="fixed top-4 left-4 z-[999] bg-slate-900 text-white rounded-2xl shadow-2xl p-4 border border-slate-800 flex items-start gap-3 max-w-sm" style={{ direction: 'rtl' }}>
@@ -884,7 +1080,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-1.5 flex-1 text-right">
               <div className="flex justify-between items-center gap-2">
                 <span className="font-extrabold text-[10px] text-orange-400 bg-orange-950/40 px-2 py-0.5 rounded-md">✉️ مخابره پیامک زنده (شبیه‌ساز)</span>
-                <span className="text-[9px] font-mono text-slate-400 shrink-0">{smsToast.phone}</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[9px] font-mono text-slate-400 shrink-0">{smsToast.phone}</span>
+                  <button 
+                    onClick={() => setSmsToast(null)} 
+                    className="p-0.5 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition-colors cursor-pointer border-none bg-transparent flex items-center justify-center"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
               <p className="text-[10px] text-slate-200 leading-relaxed font-semibold whitespace-pre-wrap">{smsToast.message}</p>
             </div>
@@ -907,9 +1111,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-slate-400 text-xs font-mono bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-xs">
-              امروز: ۱۴۰۵/۰۴/۲۴
+            <span className="text-slate-500 text-xs font-bold font-mono bg-white px-3 py-1.5 rounded-xl border border-slate-200/60 shadow-xs">
+              امروز: {getPersianDate()}
             </span>
+            {activeTab === 'reports' && (
+              <button
+                type="button"
+                onClick={() => setShowEODModal(true)}
+                className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white hover:text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
+              >
+                <FileText className="w-4 h-4" />
+                گزارش پایان روز (Z-Report)
+              </button>
+            )}
           </div>
         </div>
 
@@ -1115,7 +1329,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {orders.slice(0, 10).map((order) => (
+                    {stats.filteredOrders.slice(0, 10).map((order) => (
                       <tr key={order.id} className="hover:bg-slate-50">
                         <td className="p-4 font-bold text-slate-900">{order.orderNumber}</td>
                         <td className="p-4">
@@ -1173,30 +1387,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             
                             <button
                               type="button"
-                              onClick={() => handleStartEditOrder(order)}
-                              className="p-1 hover:bg-sky-50 text-sky-700 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 text-[9px] font-bold border-none"
-                              title="ویرایش اقلام سفارش"
+                              onClick={() => setSelectedInvoiceOrder(order)}
+                              className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:bg-orange-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
+                              title="چاپ فاکتور"
                             >
-                              <Edit2 className="w-3 h-3" />
-                              <span>ویرایش سفارش</span>
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>فاکتور</span>
                             </button>
 
                             <button
                               type="button"
-                              onClick={() => setSelectedInvoiceOrder(order)}
-                              className="p-1 hover:bg-orange-50 text-orange-600 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 text-[9px] font-bold border-none"
-                              title="چاپ فاکتور"
+                              onClick={() => handleStartEditOrder(order)}
+                              className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
+                              title="ویرایش اقلام سفارش"
                             >
-                              <Printer className="w-3 h-3" />
-                              <span>فاکتور</span>
+                              <Edit2 className="w-3.5 h-3.5" />
+                              <span>ویرایش</span>
                             </button>
                           </div>
                         </td>
                       </tr>
                     ))}
-                    {orders.length === 0 && (
+                    {stats.filteredOrders.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="p-8 text-center text-slate-400">تاکنون فاکتوری ثبت نشده است.</td>
+                        <td colSpan={7} className="p-8 text-center text-slate-400">فاکتوری در این بازه زمانی یافت نشد.</td>
                       </tr>
                     )}
                   </tbody>
@@ -1370,13 +1584,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div className="flex items-center gap-2">
                     <h3 className="font-extrabold text-sm text-slate-900">۱. افزودن غذا به سفارش</h3>
-                    <button
-                      type="button"
-                      onClick={() => setShowEODModal(true)}
-                      className="px-2.5 py-1.5 bg-orange-50 hover:bg-orange-100 text-orange-700 hover:text-orange-800 rounded-xl text-[10px] font-black transition-all flex items-center gap-1 cursor-pointer border-none shadow-xs"
-                    >
-                      📊 گزارش پایان روز (EOD)
-                    </button>
                   </div>
                   
                   <div className="relative w-full sm:w-64">
@@ -1481,10 +1688,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 const name = normalizePersianString(c.name);
                                 const phone = normalizePersianString(c.phone);
                                 const code = normalizePersianString(c.membershipCode || '');
-                                return name.includes(term) || phone.includes(term) || code.includes(term);
+                                const custCode = normalizePersianString(c.customerCode || '');
+                                return name.includes(term) || phone.includes(term) || code.includes(term) || custCode.includes(term);
                               });
                               
-                              if (filtered.length === 0) {
+                              const sortedFiltered = [...filtered].sort((a, b) => {
+                                const codeA = parseInt(a.customerCode || a.membershipCode || '', 10) || 999999;
+                                const codeB = parseInt(b.customerCode || b.membershipCode || '', 10) || 999999;
+                                if (codeA !== codeB) {
+                                  return codeA - codeB;
+                                }
+                                return a.name.localeCompare(b.name, 'fa');
+                              });
+                              
+                              if (sortedFiltered.length === 0) {
                                 return (
                                   <div className="p-3.5 text-center text-slate-400 text-[11px]">
                                     مشتری با این نام، تلفن یا کد اشتراک یافت نشد.
@@ -1492,7 +1709,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 );
                               }
                               
-                              return filtered.map((c) => (
+                              return sortedFiltered.map((c) => (
                                 <button
                                   key={c.id}
                                   type="button"
@@ -1505,7 +1722,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 >
                                   <div className="flex items-center gap-2">
                                     <span className="text-orange-600 font-mono font-bold bg-orange-50 px-1.5 py-0.5 rounded text-[10px]">
-                                      #{c.membershipCode || '—'}
+                                      {c.customerCode || c.membershipCode || '—'}
                                     </span>
                                     <span className="font-extrabold text-slate-800">{c.name}</span>
                                   </div>
@@ -1528,7 +1745,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <div className="font-bold text-slate-800 flex justify-between items-center pr-1">
                               <span className="flex items-center gap-1.5">
                                 <span className="bg-orange-100 text-orange-800 font-mono font-black px-2 py-0.5 rounded-md text-[10px]">
-                                  اشتراک #{cust.membershipCode ? cust.membershipCode.toLocaleString('fa-IR') : '—'}
+                                  اشتراک {cust.customerCode || cust.membershipCode || '—'}
                                 </span>
                                 <span className="font-extrabold">{cust.name}</span>
                               </span>
@@ -1704,6 +1921,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
             </div>
+
+            {/* Mobile Sticky Floating Cart Bar */}
+            {!mobileShowCart && posCart.length > 0 && (
+              <div className="lg:hidden fixed bottom-4 left-4 right-4 bg-slate-900 text-white p-4 rounded-2xl shadow-xl flex justify-between items-center z-30 border border-slate-800 animate-fade-in no-print">
+                <div className="flex flex-col">
+                  <span className="text-[10px] text-slate-400 font-bold">مجموع فاکتور ({posCart.reduce((sum, i) => sum + i.quantity, 0).toLocaleString('fa-IR')} قلم):</span>
+                  <span className="text-xs font-black text-orange-500 mt-0.5">{cartTotal.toLocaleString('fa-IR')} تومان</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileShowCart(true)}
+                  className="bg-orange-600 hover:bg-orange-700 text-white font-black text-[10px] px-3.5 py-2 rounded-xl border-none cursor-pointer flex items-center gap-1 transition-all shadow-md active:scale-95"
+                >
+                  مشاهده سبد و تسویه
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
           </div>
         </div>
         )}
@@ -1741,67 +1977,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
-            {/* Quick Add Form Collapse */}
-            {isAddingCustomer && (
-              <form 
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleCreateCustomer(newCustName, newCustPhone, newCustAddress);
-                }}
-                className="bg-slate-50 border-b border-slate-150 p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end"
-              >
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام و نام خانوادگی مشتری: *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newCustName}
-                    onChange={(e) => setNewCustName(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
-                    placeholder="مثال: علی محمدی"
-                  />
-                </div>
+            {/* Filter segments */}
+            <div className="px-6 py-3 bg-slate-50/50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
+                <button
+                  type="button"
+                  onClick={() => { setCustomerFilter('all'); setCustomerPage(1); }}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-black transition-all border-none cursor-pointer ${
+                    customerFilter === 'all' 
+                      ? 'bg-white text-slate-800 shadow-sm' 
+                      : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                  }`}
+                >
+                  👥 همه مشتریان ({customers.length.toLocaleString('fa-IR')} نفر)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setCustomerFilter('churn'); setCustomerPage(1); }}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-black transition-all border-none cursor-pointer flex items-center gap-1.5 ${
+                    customerFilter === 'churn' 
+                      ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/10' 
+                      : 'text-rose-600 hover:text-rose-800 hover:bg-rose-50'
+                  }`}
+                >
+                  ⚠️ در خطر ریزش (خرید {" > "} ۳ و بدون سفارش {" > "} ۱۴ روز)
+                </button>
+              </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تلفن تماس همراه: *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newCustPhone}
-                    onChange={(e) => setNewCustPhone(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right"
-                    placeholder="مثال: 09121112233"
-                  />
+              {customerFilter === 'churn' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-100 px-2.5 py-1 rounded-lg font-bold">
+                    تعداد مشتریان در خطر ریزش: {filteredCustomers.length.toLocaleString('fa-IR')} نفر
+                  </span>
+                  {filteredCustomers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSmsTargetGroup('churn');
+                        setSmsTitle('فراخوان مشتریان در خطر ریزش اتراق');
+                        setSmsMessage('سلام {نام} عزیز، دلمان برای حضور گرمتان در اتراق بسیار تنگ شده است! به پاس روزهای خوش وفاداری، آفر ویژه ۲۰٪ تخفیف روی سفارش بعدی برای شما فعال شد. کدتخفیف: WINBACK. تلفن تماس: ' + settings.phone);
+                        setActiveTab('sms');
+                        setSelectedCustomerDetail(null);
+                        setMobileMenuOpen(false);
+                      }}
+                      className="bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-black px-3 py-1 rounded-lg transition-all border-none cursor-pointer flex items-center gap-1.5 shadow-sm shadow-orange-600/10 active:scale-[0.98]"
+                    >
+                      📢 انتقال این گروه به پنل SMS جهت ارسال کمپین بازگشت
+                    </button>
+                  )}
                 </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">آدرس کامل جهت ارسال با پیک:</label>
-                  <input
-                    type="text"
-                    value={newCustAddress}
-                    onChange={(e) => setNewCustAddress(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
-                    placeholder="خیابان، کوچه، پلاک، واحد"
-                  />
-                </div>
-
-                <div className="md:col-span-3 flex justify-end gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddingCustomer(false)}
-                    className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-xs font-bold rounded-xl text-slate-600 cursor-pointer"
-                  >
-                    انصراف
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl cursor-pointer"
-                  >
-                    ثبت مشتری در دیتابیس
-                  </button>
-                </div>
-              </form>
-            )}
+              )}
+            </div>
 
             {/* Full-width Client list table */}
             <div className="overflow-x-auto">
@@ -1863,10 +2089,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {paginatedCustomers.map((cust) => (
-                    <tr key={cust.id} className="hover:bg-slate-50">
-                      <td className="p-4 font-bold text-orange-600 font-mono">#{cust.membershipCode ? cust.membershipCode.toLocaleString('fa-IR') : '—'}</td>
-                      <td className="p-4 font-bold text-slate-900">{cust.name}</td>
+                  {paginatedCustomers.map((cust) => {
+                    const isCustomerChurnRisk = (() => {
+                      const customerOrders = orders.filter(
+                        o => o.status === 'completed' && (o.customerId === cust.id || o.customerPhone === cust.phone)
+                      );
+                      if (customerOrders.length <= 3) return false;
+
+                      const sortedCompleted = [...customerOrders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+                      const latestOrder = sortedCompleted[0];
+                      if (!latestOrder) return false;
+
+                      const lastOrderDate = parsePersianDateToDate(latestOrder.createdAt);
+                      const todayDate = parsePersianDateToDate(getPersianDate());
+                      const diffTime = todayDate.getTime() - lastOrderDate.getTime();
+                      const diffDays = diffTime / (1000 * 60 * 60 * 24);
+
+                      return diffDays > 14;
+                    })();
+
+                    return (
+                      <tr key={cust.id} className="hover:bg-slate-50">
+                        <td className="p-4 font-bold text-orange-600 font-mono">{cust.customerCode || cust.membershipCode || '—'}</td>
+                        <td className="p-4 font-bold text-slate-900">
+                          <div className="flex flex-col gap-1 items-start">
+                            <span>{cust.name}</span>
+                            {isCustomerChurnRisk && (
+                              <span className="inline-flex items-center gap-1 text-[8px] text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded-md font-black animate-pulse">
+                                ⚠️ مشتری غیرفعال (خطر ریزش)
+                              </span>
+                            )}
+                          </div>
+                        </td>
                       <td className="p-4 font-mono">{cust.phone}</td>
                       <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} بار سفارش</td>
                       <td className="p-4 font-bold text-slate-900">{cust.totalSpent.toLocaleString('fa-IR')} تومان</td>
@@ -1905,7 +2159,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {sortedCustomers.length === 0 && (
                     <tr>
                       <td colSpan={7} className="p-8 text-center text-slate-400">مشتری با این مشخصات یافت نشد.</td>
@@ -2024,19 +2279,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <Calendar className="w-5 h-5 text-orange-500" />
                   <h3 className="font-extrabold text-sm text-slate-900">جستجو و فیلتر پیشرفته گزارشات فروش</h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleExportCSV}
-                  disabled={filteredHistoryOrders.length === 0}
-                  className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black transition-all border-none cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-emerald-600/10 active:scale-[0.98]"
-                >
-                  <span>خروجی اکسل (CSV) 📊</span>
-                </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                 {/* Search query input */}
-                <div className="md:col-span-4">
+                <div className="w-full">
                   <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">جستجو بر اساس نام، تلفن یا شماره سفارش:</label>
                   <div className="relative">
                     <input
@@ -2051,7 +2298,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Quick Date Range Select */}
-                <div className="md:col-span-3">
+                <div className="w-full">
                   <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">فیلتر زمانی سفارشات:</label>
                   <select
                     value={historyDateFilter}
@@ -2067,7 +2314,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Status Filter */}
-                <div className="md:col-span-2.5 md:col-start-8">
+                <div className="w-full">
                   <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">وضعیت سفارش:</label>
                   <select
                     value={historyStatusFilter}
@@ -2084,7 +2331,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Payment Filter */}
-                <div className="md:col-span-2.5">
+                <div className="w-full">
                   <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">روش پرداخت:</label>
                   <select
                     value={historyPaymentFilter}
@@ -2152,16 +2399,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span>{order.customerName}</span>
                             {(() => {
                               const cust = customers.find(c => c.id === order.customerId);
-                              return cust?.membershipCode ? (
-                                <span className="text-[10px] text-orange-600 font-mono font-bold mt-0.5">#{cust.membershipCode.toLocaleString('fa-IR')}</span>
+                              return cust ? (
+                                <span className="text-[10px] text-orange-600 font-mono font-bold mt-0.5">{cust.customerCode || cust.membershipCode || '—'}</span>
                               ) : null;
                             })()}
                           </div>
                         </td>
                         <td className="p-4 font-mono">{order.customerPhone}</td>
                         <td className="p-4 font-mono text-slate-500">{order.createdAt}</td>
-                        <td className="p-4 text-slate-500 max-w-xs truncate" title={order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}>
-                          {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
+                        <td className="p-4 text-slate-500">
+                          <div className="max-w-[140px] truncate" title={order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}>
+                            {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
+                          </div>
                         </td>
                         <td className="p-4 font-black text-slate-900">{order.totalAmount.toLocaleString('fa-IR')} تومان</td>
                         <td className="p-4 font-semibold text-slate-600">
@@ -2202,57 +2451,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           )}
                         </td>
                         <td className="p-4 text-center">
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
                             {/* Fast status state update action triggers */}
                             {order.status === 'pending' && (
-                              <>
+                              <div className="flex items-center gap-1">
                                 <button
                                   onClick={() => handleUpdateOrderStatus(order.id, 'preparing')}
-                                  className="px-2 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-md transition-all font-black text-[9px] cursor-pointer border-none"
+                                  className="px-2 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-lg transition-all font-bold text-[9px] cursor-pointer border-none"
                                 >
-                                  👨‍🍳 شروع پخت
+                                  👨‍🍳 پخت
                                 </button>
                                 <button
                                   onClick={() => handleUpdateOrderStatus(order.id, 'cancelled')}
-                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-md transition-all font-black text-[9px] cursor-pointer border-none"
+                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg transition-all font-bold text-[9px] cursor-pointer border-none"
                                 >
                                   لغو
                                 </button>
-                              </>
+                              </div>
                             )}
                             {order.status === 'preparing' && (
                               <button
                                 onClick={() => handleUpdateOrderStatus(order.id, 'sent')}
-                                className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-md transition-all font-black text-[9px] cursor-pointer border-none"
+                                className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-lg transition-all font-bold text-[9px] cursor-pointer border-none"
                               >
-                                🛵 تحویل پیک
+                                🛵 پیک
                               </button>
                             )}
                             {order.status === 'sent' && (
                               <button
                                 onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
-                                className="px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-md transition-all font-black text-[9px] cursor-pointer border-none"
+                                className="px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-lg transition-all font-bold text-[9px] cursor-pointer border-none"
                               >
-                                ✓ تحویل شد
+                                ✓ تحویل
                               </button>
                             )}
-
-                            <button
-                              onClick={() => handleStartEditOrder(order)}
-                              className="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-md transition-all font-black text-[9px] flex items-center gap-1 cursor-pointer border-none"
-                              title="ویرایش اقلام سفارش"
-                            >
-                              <Edit2 className="w-2.5 h-2.5" />
-                              <span>ویرایش</span>
-                            </button>
 
                             {/* View / Print thermal invoice popup */}
                             <button
                               onClick={() => setSelectedInvoiceOrder(order)}
-                              className="px-2 py-1 bg-orange-50 hover:bg-orange-100 text-orange-700 rounded-md transition-all font-black text-[9px] flex items-center gap-1 cursor-pointer border-none"
+                              className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:bg-orange-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
+                              title="پیش‌نمایش و چاپ فاکتور"
                             >
-                              <Printer className="w-2.5 h-2.5" />
+                              <Printer className="w-3.5 h-3.5" />
                               <span>فاکتور</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleStartEditOrder(order)}
+                              className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
+                              title="ویرایش اقلام سفارش"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                              <span>ویرایش</span>
+                            </button>
+
+                            {/* Delete order */}
+                            <button
+                              onClick={() => setOrderToDelete(order)}
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer flex items-center justify-center border-none bg-transparent"
+                              title="حذف فاکتور"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </td>
@@ -2279,134 +2538,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="bg-white rounded-2xl border border-slate-200/60 p-6 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div>
                 <h3 className="font-extrabold text-sm text-slate-900">
-                  {isEditingMenuItem ? 'ویرایش آیتم غذایی منو' : 'افزودن آیتم جدید به منوی رستوران'}
+                  اصلاح و بارگذاری آیتم‌های منو
                 </h3>
                 <p className="text-slate-400 text-[11px] mt-0.5">قیمت‌ها، موجودی، عکس و توضیحات غذاهای فروشی را اصلاح کنید.</p>
               </div>
 
-              {!isAddingMenuItem && !isEditingMenuItem && (
-                <button
-                  onClick={() => setIsAddingMenuItem(true)}
-                  className="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  تعریف غذای جدید منو
-                </button>
-              )}
+              <button
+                onClick={() => {
+                  setMenuFormName('');
+                  setMenuFormPrice(0);
+                  setMenuFormDesc('');
+                  setMenuFormAvailable(true);
+                  setMenuFormStock('');
+                  setIsAddingMenuItem(true);
+                }}
+                className="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer border-none shadow-md"
+              >
+                <Plus className="w-4 h-4" />
+                تعریف غذای جدید منو
+              </button>
             </div>
-
-            {/* Menu Form Add/Edit Collapse */}
-            {(isAddingMenuItem || isEditingMenuItem) && (
-              <form onSubmit={handleSaveMenuItem} className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">عنوان آیتم غذایی: *</label>
-                    <input
-                      type="text"
-                      required
-                      value={menuFormName}
-                      onChange={(e) => setMenuFormName(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
-                      placeholder="مثال: پاچینی طعم لیمویی (۸ تایی)"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">قیمت محصول (به تومان): *</label>
-                    <input
-                      type="number"
-                      required
-                      value={menuFormPrice || ''}
-                      onChange={(e) => setMenuFormPrice(Number(e.target.value))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono"
-                      placeholder="مثال: 195000"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">دسته‌بندی محصول: *</label>
-                    <select
-                      value={menuFormCategory}
-                      onChange={(e) => setMenuFormCategory(e.target.value as any)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer"
-                    >
-                      <option value="roasted">برشته و زغالی (پاچینی)</option>
-                      <option value="crispy">سوخاری و کرانچی</option>
-                      <option value="combos">پکیج‌های اقتصادی و خانواده</option>
-                      <option value="sides">پیش‌غذا و دورچین</option>
-                      <option value="drinks">نوشیدنی‌ها</option>
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">توضیحات و ترکیبات غذا:</label>
-                    <input
-                      type="text"
-                      value={menuFormDesc}
-                      onChange={(e) => setMenuFormDesc(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
-                      placeholder="مثال: کتف و بال سوخاری تند به همراه سیب زمینی سرخ کرده دورچین و سس فلفل تند"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">وضعیت موجودی در آشپزخانه:</label>
-                    <div className="flex items-center gap-3 h-10">
-                      <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-                        <input
-                          type="radio"
-                          checked={menuFormAvailable === true}
-                          onChange={() => setMenuFormAvailable(true)}
-                          className="accent-orange-600"
-                        />
-                        موجود در منو
-                      </label>
-                      <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-                        <input
-                          type="radio"
-                          checked={menuFormAvailable === false}
-                          onChange={() => setMenuFormAvailable(false)}
-                          className="accent-orange-600"
-                        />
-                        ناموجود موقت
-                      </label>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تعداد قابل سفارش امروز (موجودی روزانه):</label>
-                    <input
-                      type="number"
-                      value={menuFormStock}
-                      onChange={(e) => setMenuFormStock(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-mono"
-                      placeholder="خالی برای نامحدود"
-                      min="0"
-                    />
-                    <p className="text-[9px] text-slate-400 mt-1">پس از ثبت سفارشات کم می‌شود. با رسیدن به صفر کالا غیرفعال می‌گردد.</p>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAddingMenuItem(false);
-                      setIsEditingMenuItem(null);
-                    }}
-                    className="px-4 py-2 border border-slate-200 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-50 cursor-pointer"
-                  >
-                    انصراف
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md shadow-orange-600/10"
-                  >
-                    {isEditingMenuItem ? 'بروزرسانی تغییرات محصول' : 'ذخیره و ثبت غذا'}
-                  </button>
-                </div>
-              </form>
-            )}
 
             {/* List of active menu items with inline availability switch and action buttons */}
             <div className="bg-white rounded-2xl border border-slate-200/60 shadow-xs overflow-hidden">
@@ -2459,18 +2610,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           )}
                         </td>
                         <td className="p-4 text-center">
-                          <div className="flex justify-center gap-1.5">
+                          <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
                             <button
                               onClick={() => handleEditMenuClick(item)}
-                              className="text-orange-600 hover:text-orange-700 font-bold text-[11px] border border-orange-200 hover:bg-orange-50 px-2 py-1 rounded-md cursor-pointer"
+                              className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
+                              title="ویرایش آیتم غذایی"
                             >
-                              ویرایش
+                              <Edit2 className="w-3.5 h-3.5" />
+                              <span>ویرایش</span>
                             </button>
                             <button
-                              onClick={() => handleDeleteMenuItem(item.id)}
-                              className="text-red-500 hover:text-red-700 font-bold text-[11px] border border-red-100 hover:bg-red-50 px-2 py-1 rounded-md cursor-pointer"
+                              onClick={() => setMenuItemToDelete(item)}
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer flex items-center justify-center border-none bg-transparent"
+                              title="حذف آیتم غذایی"
                             >
-                              حذف
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </td>
@@ -2528,6 +2682,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <option value="all">ارسال به همه مشتریان ({customers.length} شماره)</option>
                     <option value="loyal">مشتریان وفادار (بیشتر از ۵ خرید) ({customers.filter(c => c.totalOrders >= 5).length} شماره)</option>
                     <option value="inactive">مشتریان کم‌فعالیت (کمتر از ۲ خرید) ({customers.filter(c => c.totalOrders <= 1).length} شماره)</option>
+                    <option value="churn">⚠️ مشتریان در خطر ریزش (بیشتر از ۳ خرید و بدون خرید در ۱۴ روز اخیر) ({customers.filter(isCustomerChurnRisk).length} شماره)</option>
                   </select>
                 </div>
 
@@ -2573,12 +2728,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setSmsTitle('فراخوان مشتریان قدیمی');
-                        setSmsMessage('سلام {نام} عزیز، دلمان برای حضور پرمهر شما در فروشگاه تنگ شده است! کدتخفیف ۲۰ درصدی مخصوص شما: WE_MISS_YOU');
+                        setSmsTitle('فراخوان مشتریان قدیمی (ریزش)');
+                        setSmsTargetGroup('churn');
+                        setSmsMessage('سلام {نام} عزیز، دلمان برای حضور پرمهر شما در اتراق تنگ شده است! به پاس وفاداری قبلی شما، کدتخفیف ویژه ۲۰ درصدی برای سفارش بعدی شما صادر شد: WINBACK. تلفن تماس: ' + settings.phone);
                       }}
                       className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all"
                     >
-                      💔 بازگشت مشتری
+                      💔 بازگشت مشتری (ریزش)
                     </button>
                   </div>
                 </div>
@@ -2808,32 +2964,125 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       </main>
 
+      {/* MODAL: ADD NEW CUSTOMER FROM CUSTOMERS TAB */}
+      {isAddingCustomer && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <User className="w-5 h-5 text-orange-500 animate-pulse-slow" />
+                <span className="font-extrabold text-sm text-white">ثبت مشتری جدید</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAddingCustomer(false);
+                  setNewCustName('');
+                  setNewCustPhone('');
+                  setNewCustAddress('');
+                }}
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors border-none bg-transparent"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCreateCustomer(newCustName, newCustPhone, newCustAddress);
+              }}
+              className="flex-1 flex flex-col overflow-hidden"
+            >
+              {/* Modal Scrollable Body */}
+              <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام و نام خانوادگی مشتری: *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newCustName}
+                    onChange={(e) => setNewCustName(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-bold"
+                    placeholder="مثال: محمد گلی"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تلفن تماس همراه: *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newCustPhone}
+                    onChange={(e) => setNewCustPhone(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
+                    placeholder="مثال: 09119561327"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">آدرس کامل جهت ارسال با پیک:</label>
+                  <textarea
+                    rows={3}
+                    value={newCustAddress}
+                    onChange={(e) => setNewCustAddress(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-medium resize-none"
+                    placeholder="خیابان، کوچه، پلاک، واحد"
+                  />
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddingCustomer(false);
+                    setNewCustName('');
+                    setNewCustPhone('');
+                    setNewCustAddress('');
+                  }}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 transition-colors text-xs bg-transparent"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold cursor-pointer shadow-md shadow-orange-600/10 transition-colors text-xs border-none"
+                >
+                  ثبت مشتری در دیتابیس
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: CUSTOMER HISTORY & PROFILE */}
       {selectedCustomerDetail && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 space-y-5 text-xs flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden">
             
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
-              <div className="flex items-center gap-3 text-orange-600">
-                <div className="p-2.5 bg-orange-50 rounded-full">
-                  <User className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-black text-sm text-slate-900">سوابق خرید و پرونده مشتری</h4>
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <User className="w-5 h-5 text-orange-500 animate-pulse-slow" />
+                <div className="text-right">
+                  <h4 className="font-extrabold text-sm text-white">سوابق خرید و پرونده مشتری</h4>
                   <p className="text-slate-400 text-[10px] mt-0.5">مشاهده جزئیات خرید، فاکتورها و مشخصات کامل مشتری</p>
                 </div>
               </div>
               <button
                 onClick={() => { setSelectedCustomerDetail(null); setIsEditingCustomer(false); }}
-                className="text-slate-400 hover:text-slate-600 p-1.5 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Scrollable Body */}
-            <div className="flex-1 overflow-y-auto space-y-5 pr-1 pl-1">
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 text-xs bg-slate-50">
               
               {/* Customer Profile Card */}
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-150/80 shadow-xs">
@@ -2841,7 +3090,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-orange-700 font-mono font-black shrink-0 bg-orange-100/70 border border-orange-200 px-2.5 py-0.5 rounded-lg text-xs">
-                        اشتراک #{selectedCustomerDetail.membershipCode ? selectedCustomerDetail.membershipCode.toLocaleString('fa-IR') : '—'}
+                        اشتراک {selectedCustomerDetail.customerCode || selectedCustomerDetail.membershipCode || '—'}
                       </span>
                       <h5 className="font-black text-sm text-slate-900">
                         {selectedCustomerDetail.name}
@@ -2927,64 +3176,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </span>
                 </div>
 
-                <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1 pl-1">
+                <div className="space-y-2.5 pr-1 pl-1">
                   {orders
                     .filter(o => o.customerId === selectedCustomerDetail.id || o.customerPhone === selectedCustomerDetail.phone)
                     .map(order => (
-                      <div key={order.id} className="bg-slate-50/50 p-3.5 rounded-xl border border-slate-150/80 flex items-center justify-between text-xs hover:border-slate-300 transition-all">
-                        <div className="space-y-1 text-right">
-                          <div className="flex items-center gap-2">
+                      <div key={order.id} className="bg-slate-50/50 p-3.5 rounded-xl border border-slate-150/80 flex flex-col sm:flex-row sm:items-center justify-between text-xs hover:border-slate-300 transition-all gap-3">
+                        <div className="space-y-1 text-right flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-black text-slate-900">{order.orderNumber}</span>
                             <span className="text-[10px] text-slate-400 font-mono">{order.createdAt}</span>
                             {/* Order Status Badge */}
-                            <span className={`text-[9px] px-2 py-0.5 rounded-md font-black ${
-                              order.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' :
-                              order.status === 'pending' ? 'bg-amber-50 text-amber-700 border border-amber-100 animate-pulse' :
-                              order.status === 'preparing' ? 'bg-sky-50 text-sky-700 border border-sky-100' :
-                              order.status === 'sent' ? 'bg-indigo-50 text-indigo-700 border border-indigo-100' :
-                              'bg-rose-50 text-rose-700 border border-rose-100'
-                            }`}>
-                              {order.status === 'completed' ? 'تکمیل شده' :
-                               order.status === 'pending' ? 'در انتظار تایید' :
-                               order.status === 'preparing' ? 'در حال آماده‌سازی' :
-                               order.status === 'sent' ? 'ارسال شده با پیک' : 'لغو شده'}
-                            </span>
+                            <OrderStatusBadge status={order.status} />
                           </div>
-                          <p className="text-[10px] text-slate-500 font-semibold">
+                          <p className="text-[10px] text-slate-500 font-semibold break-words">
                             {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
                           </p>
                           {order.notes && (
-                            <p className="text-[9px] text-orange-600 bg-orange-50/40 px-2 py-1 rounded-md border border-dashed border-orange-100/60 inline-block">
+                            <p className="text-[9px] text-orange-600 bg-orange-50/40 px-2 py-1 rounded-md border border-dashed border-orange-100/60 inline-block break-words">
                               📝 یادداشت فاکتور: {order.notes}
                             </p>
                           )}
                           {order.rating && (
-                            <div className="flex items-center gap-1.5 text-[9px] text-amber-600 font-bold mt-1">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[9px] text-amber-600 font-bold mt-1">
                               <span>⭐ امتیاز ثبت شده: {order.rating.toLocaleString('fa-IR')} از ۵</span>
                               {order.feedback && <span className="text-slate-400">({order.feedback})</span>}
                             </div>
                           )}
                         </div>
 
-                        <div className="text-left space-y-1.5">
-                          <span className="font-black text-slate-800 block text-left">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
-                          <div className="flex items-center gap-2 justify-end">
+                        <div className="text-right sm:text-left space-y-1.5 shrink-0 flex flex-row sm:flex-col justify-between sm:justify-start items-center sm:items-end gap-2 sm:gap-1.5 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-slate-100 w-full sm:w-auto">
+                          <span className="font-black text-slate-800 block text-right">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                          <div className="flex items-center gap-1.5">
                             <button
                               onClick={() => {
-                                setSelectedCustomerDetail(null);
                                 handleStartEditOrder(order);
                               }}
-                              className="text-[10px] text-sky-600 hover:text-sky-700 font-bold bg-sky-50 hover:bg-sky-100 px-2 py-1 rounded-lg border border-sky-100 cursor-pointer flex items-center gap-0.5 transition-all"
+                              className="text-[10px] text-sky-600 hover:text-sky-700 font-bold bg-sky-50 hover:bg-sky-100 px-2 py-1.5 rounded-lg border border-sky-100 cursor-pointer flex items-center gap-1 transition-all whitespace-nowrap shrink-0"
                             >
-                              <Edit2 className="w-2.5 h-2.5" />
-                              ویرایش سفارش
+                              <Edit2 className="w-2.5 h-2.5 shrink-0" />
+                              <span className="whitespace-nowrap">ویرایش سفارش</span>
                             </button>
                             <button
                               onClick={() => setSelectedInvoiceOrder(order)}
-                              className="text-[10px] text-orange-600 hover:text-orange-700 font-bold bg-orange-50 hover:bg-orange-100 px-2 py-1 rounded-lg border border-orange-100 cursor-pointer flex items-center gap-0.5 transition-all"
+                              className="text-[10px] text-orange-600 hover:text-orange-700 font-bold bg-orange-50 hover:bg-orange-100 px-2 py-1.5 rounded-lg border border-orange-100 cursor-pointer flex items-center gap-1 transition-all whitespace-nowrap shrink-0"
                             >
-                              <Printer className="w-2.5 h-2.5" />
-                              فاکتور چاپی
+                              <Printer className="w-2.5 h-2.5 shrink-0" />
+                              <span className="whitespace-nowrap">فاکتور چاپی</span>
                             </button>
                           </div>
                         </div>
@@ -3001,6 +3238,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             </div>
 
+            {/* Modal Footer */}
+            <div className="p-4 bg-white border-t border-slate-150 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => { setSelectedCustomerDetail(null); setIsEditingCustomer(false); }}
+                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-950 text-white rounded-xl text-xs font-extrabold cursor-pointer transition-all border-none"
+              >
+                بستن پرونده
+              </button>
+            </div>
+
           </div>
         </div>
       )}
@@ -3008,57 +3256,284 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* MODAL: POS QUICK ADD NEW CUSTOMER */}
       {showQuickCustomerModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print">
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 text-xs">
-            <h4 className="font-extrabold text-sm text-slate-900 border-b border-slate-100 pb-2">ثبت سریع مشتری جدید</h4>
-            
-            <div className="space-y-3">
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <User className="w-5 h-5 text-orange-500" />
+                <span className="font-extrabold text-sm text-white">ثبت سریع مشتری جدید</span>
+              </div>
+              <button
+                onClick={() => setShowQuickCustomerModal(false)}
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-3.5 bg-slate-50 text-xs">
               <div>
-                <label className="block text-[10px] text-slate-500 mb-1">نام و نام خانوادگی: *</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">نام و نام خانوادگی: *</label>
                 <input
                   type="text"
                   value={quickCustName}
                   onChange={(e) => setQuickCustName(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 outline-none"
-                  placeholder="مثال: سهراب سپهری"
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-bold"
+                  placeholder="مثال: محمد گلی"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 mb-1">شماره تلفن همراه: *</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">شماره تلفن همراه: *</label>
                 <input
                   type="text"
                   value={quickCustPhone}
                   onChange={(e) => setQuickCustPhone(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 outline-none font-mono text-right"
-                  placeholder="مثال: 09123456789"
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
+                  placeholder="مثال: 09119561327"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 mb-1">آدرس پستی جهت ارسال پیک:</label>
-                <input
-                  type="text"
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">آدرس پستی جهت ارسال پیک:</label>
+                <textarea
+                  rows={2}
                   value={quickCustAddress}
                   onChange={(e) => setQuickCustAddress(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 outline-none"
-                  placeholder="مثال: میدان ونک، خ ملاصدرا، پ ۵"
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-medium resize-none"
+                  placeholder="مثال: خیابان، کوچه، پلاک، واحد"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            {/* Modal Footer */}
+            <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
               <button
                 onClick={() => setShowQuickCustomerModal(false)}
-                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer"
+                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 transition-colors text-xs"
               >
                 انصراف
               </button>
               <button
                 onClick={() => handleCreateCustomer(quickCustName, quickCustPhone, quickCustAddress, true)}
-                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold cursor-pointer"
+                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold cursor-pointer shadow-md shadow-orange-600/10 transition-colors text-xs border-none"
               >
                 ثبت و انتخاب مشتری
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: END OF DAY REPORT */}
+      {showEODModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-orange-500" />
+                <span className="font-bold text-sm">گزارش انتهای روز صندوق‌دار (Z-Report)</span>
+              </div>
+              <button 
+                onClick={() => setShowEODModal(false)}
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="p-6 overflow-y-auto space-y-5 text-xs text-slate-700 bg-slate-50 flex-1">
+              <div className="bg-white p-4 rounded-xl border border-slate-200/60 flex justify-between items-center shadow-xs">
+                <div>
+                  <p className="text-slate-400 text-[10px] font-bold">تاریخ گزارش انتهای روز:</p>
+                  <p className="font-extrabold text-slate-800 text-sm mt-1">{todayEODData.date}</p>
+                </div>
+                <div className="text-left">
+                  <p className="text-slate-400 text-[10px] font-bold">فاکتورهای تسویه شده:</p>
+                  <p className="font-extrabold text-orange-600 text-sm mt-1">{todayEODData.invoiceCount.toLocaleString('fa-IR')} فاکتور</p>
+                </div>
+              </div>
+
+              {/* Total sales grid */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-orange-50/50 p-4 rounded-xl border border-orange-100 flex flex-col justify-between">
+                  <span className="text-[10px] text-orange-800 font-bold">جمع کل فروش خالص</span>
+                  <span className="text-base font-black text-orange-600 mt-2">{todayEODData.totalSales.toLocaleString('fa-IR')} تومان</span>
+                </div>
+                <div className="bg-slate-100/50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between">
+                  <span className="text-[10px] text-slate-500 font-bold">کل تخفیف‌های ثبت شده</span>
+                  <span className="text-base font-black text-slate-800 mt-2">{todayEODData.totalDiscounts.toLocaleString('fa-IR')} تومان</span>
+                </div>
+              </div>
+
+              {/* Payment Method Breakdown */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200/60 space-y-3.5 shadow-xs">
+                <h5 className="font-extrabold text-slate-800 border-b border-slate-100 pb-2 text-[11px]">تفکیک صندوق و درگاه‌های مالی</h5>
+                
+                <div className="space-y-2.5">
+                  <div className="flex justify-between items-center">
+                    <span className="flex items-center gap-2 text-slate-500 font-semibold">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                      صندوق نقدی (Cash)
+                    </span>
+                    <span className="font-extrabold text-slate-800">{todayEODData.cashSales.toLocaleString('fa-IR')} تومان</span>
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="flex items-center gap-2 text-slate-500 font-semibold">
+                      <span className="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                      کارتخوان فروشگاه (POS)
+                    </span>
+                    <span className="font-extrabold text-slate-800">{todayEODData.posSales.toLocaleString('fa-IR')} تومان</span>
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="flex items-center gap-2 text-slate-500 font-semibold">
+                      <span className="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                      سفارشات اسنپ‌فود (SnappFood)
+                    </span>
+                    <span className="font-extrabold text-slate-800">{todayEODData.snappFoodSales.toLocaleString('fa-IR')} تومان</span>
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="flex items-center gap-2 text-slate-500 font-semibold">
+                      <span className="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                      درگاه پرداخت آنلاین (Online)
+                    </span>
+                    <span className="font-extrabold text-slate-800">{todayEODData.onlineSales.toLocaleString('fa-IR')} تومان</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Dish sales */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200/60 space-y-3 shadow-xs">
+                <h5 className="font-extrabold text-slate-800 border-b border-slate-100 pb-2 text-[11px]">فروش غذاها به ترتیب تعداد</h5>
+                
+                {todayEODData.popularDishes.length > 0 ? (
+                  <div className="space-y-2.5 pr-1 pl-1">
+                    {todayEODData.popularDishes.map((dish, index) => (
+                      <div key={index} className="flex justify-between items-center text-[11px] border-b border-slate-50 pb-2 last:border-0 last:pb-0">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-5 h-5 bg-slate-100 rounded-lg flex items-center justify-center font-bold text-slate-500 text-[10px]">
+                            {(index + 1).toLocaleString('fa-IR')}
+                          </span>
+                          <span className="font-bold text-slate-800">{dish.name}</span>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <span className="text-slate-500"><strong className="text-slate-800 font-black">{dish.quantity.toLocaleString('fa-IR')}</strong> عدد</span>
+                          <span className="font-extrabold text-slate-700 font-mono text-[10px]">{dish.revenue.toLocaleString('fa-IR')} تومان</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-center py-4 text-slate-400 font-medium">هیچ فروشی برای امروز ثبت نشده است.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Actions Footer */}
+            <div className="p-4 bg-white border-t border-slate-150 flex gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowEODModal(false)}
+                className="flex-1 border border-slate-300 hover:bg-slate-50 text-slate-700 py-3 px-4 rounded-xl font-bold transition-all cursor-pointer text-center text-xs"
+              >
+                بستن
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-[2] bg-slate-900 hover:bg-slate-950 text-white py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg active:scale-[0.99] text-xs border-none"
+              >
+                <Printer className="w-4.5 h-4.5 text-orange-500" />
+                چاپ گزارش (Z)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Z-REPORT PRINT ONLY CONTAINER */}
+      {showEODModal && (
+        <div className="print-only-container">
+          <div className="w-[80mm] bg-white text-black p-4 font-sans text-xs" style={{ direction: 'rtl' }}>
+            <div className="text-center mb-4 flex flex-col items-center">
+              <h1 className="text-sm font-extrabold mb-1">{settings.name}</h1>
+              <p className="text-[10px] text-slate-500 font-bold">گزارش انتهای روز صندوق‌دار (Z-Report)</p>
+              <p className="text-[9px] mt-0.5">تاریخ گزارش: {todayEODData.date}</p>
+            </div>
+            
+            <div className="border-t border-dashed border-slate-400 my-3"></div>
+            
+            <div className="space-y-1.5 text-[10px]">
+              <div className="flex justify-between">
+                <span>تعداد فاکتورهای تسویه شده:</span>
+                <span className="font-bold">{todayEODData.invoiceCount.toLocaleString('fa-IR')} عدد</span>
+              </div>
+              <div className="flex justify-between">
+                <span>کل تخفیف‌های اعطا شده:</span>
+                <span className="font-bold">{todayEODData.totalDiscounts.toLocaleString('fa-IR')} تومان</span>
+              </div>
+              <div className="border-t border-dotted border-slate-300 my-1"></div>
+              <div className="flex justify-between font-black text-xs">
+                <span>جمع کل فروش خالص:</span>
+                <span>{todayEODData.totalSales.toLocaleString('fa-IR')} تومان</span>
+              </div>
+            </div>
+            
+            <div className="border-t border-dashed border-slate-400 my-3"></div>
+            
+            <p className="text-[9px] font-black mb-1.5 text-right">تفکیک صندوق و درگاه‌های پرداخت:</p>
+            <div className="space-y-1 text-[10px]">
+              <div className="flex justify-between">
+                <span>صندوق نقدی (Cash):</span>
+                <span>{todayEODData.cashSales.toLocaleString('fa-IR')} تومان</span>
+              </div>
+              <div className="flex justify-between">
+                <span>کارتخوان فروشگاه (POS):</span>
+                <span>{todayEODData.posSales.toLocaleString('fa-IR')} تومان</span>
+              </div>
+              <div className="flex justify-between">
+                <span>سفارشات اسنپ‌فود (SnappFood):</span>
+                <span>{todayEODData.snappFoodSales.toLocaleString('fa-IR')} تومان</span>
+              </div>
+              <div className="flex justify-between">
+                <span>درگاه پرداخت آنلاین (Online):</span>
+                <span>{todayEODData.onlineSales.toLocaleString('fa-IR')} تومان</span>
+              </div>
+            </div>
+            
+            <div className="border-t border-dashed border-slate-400 my-3"></div>
+            
+            <p className="text-[9px] font-black mb-1.5 text-right">آمار فروش غذاها به ترتیب تعداد:</p>
+            <table className="w-full text-right text-[9px]">
+              <thead>
+                <tr className="border-b border-dashed border-slate-300 font-bold">
+                  <th className="pb-1 text-right">نام غذا</th>
+                  <th className="pb-1 text-center">تعداد</th>
+                  <th className="pb-1 text-left">مجموع فروش</th>
+                </tr>
+              </thead>
+              <tbody>
+                {todayEODData.popularDishes.map((dish, index) => (
+                  <tr key={index} className="border-b border-dotted border-slate-200">
+                    <td className="py-1 text-right">{dish.name}</td>
+                    <td className="py-1 text-center font-bold">{dish.quantity.toLocaleString('fa-IR')}</td>
+                    <td className="py-1 text-left">{dish.revenue.toLocaleString('fa-IR')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            
+            <div className="border-t border-dashed border-slate-400 my-4"></div>
+            
+            <div className="text-center space-y-1 text-[8px] text-slate-500">
+              <p>سیستم یکپارچه مدیریت فروش اتراق</p>
+              <p>امضا صندوقدار: .........................</p>
             </div>
           </div>
         </div>
@@ -3069,315 +3544,311 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         order={selectedInvoiceOrder}
         settings={settings}
         onClose={() => setSelectedInvoiceOrder(null)}
+        onSendSMS={(phone, message) => setSmsToast({ phone, message })}
       />
 
       {/* MODAL: EDIT EXISTING ORDER */}
       {editingOrder && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-3 text-sky-700">
-                <div className="p-2 bg-sky-50 rounded-full">
-                  <Edit className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-extrabold text-sm">ویرایش جزئیات سفارش {editingOrder.orderNumber}</h4>
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-[60] no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-3xl w-full flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Header: Fixed */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <Edit className="w-5 h-5 text-sky-500 animate-pulse-slow" />
+                <div className="text-right">
+                  <h4 className="font-extrabold text-sm text-white">ویرایش جزئیات سفارش {editingOrder.orderNumber}</h4>
                   <p className="text-slate-400 text-[10px] mt-0.5">مشتری: {editingOrder.customerName} | تلفن: {editingOrder.customerPhone}</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setEditingOrder(null)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Main content body of order editor */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              
-              {/* Right panel: Current items in order */}
-              <div className="space-y-3 border-l border-slate-100 pl-4">
-                <h5 className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
-                  <ShoppingCart className="w-4 h-4 text-sky-600" />
-                  لیست اقلام سفارش
-                </h5>
+            {/* Scrollable Main Content */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* Right panel: Current items in order */}
+                <div className="space-y-3 border-l border-slate-100 pl-4">
+                  <h5 className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
+                    <ShoppingCart className="w-4 h-4 text-sky-600" />
+                    لیست اقلام سفارش
+                  </h5>
 
-                <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
-                  {editingOrderItems.map((item) => (
-                    <div key={item.menuItemId} className="bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between">
-                      <div className="space-y-0.5 max-w-[50%]">
-                        <span className="font-bold text-slate-900 truncate block">{item.name}</span>
-                        <span className="text-[10px] text-slate-400 block font-mono">{item.price.toLocaleString('fa-IR')} تومان</span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {/* Minus/Reduce Button */}
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity - 1)}
-                          className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
-                        >
-                          <Minus className="w-3 h-3" />
-                        </button>
-                        
-                        {/* Quantity display */}
-                        <span className="font-extrabold font-mono text-slate-800 text-xs w-6 text-center">
-                          {item.quantity.toLocaleString('fa-IR')}
-                        </span>
-
-                        {/* Plus/Add Button */}
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity + 1)}
-                          className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-
-                        {/* Delete Button */}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveEditingOrderItem(item.menuItemId)}
-                          className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer mr-2"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-
-                  {editingOrderItems.length === 0 && (
-                    <div className="text-center py-8 text-slate-400">
-                      اقلامی در فاکتور وجود ندارد. لطفاً از پنل چپ آیتم اضافه کنید یا سفارش را حذف نمایید.
-                    </div>
-                  )}
-                </div>
-
-                {/* Additional parameters: discount, deliveryFee, paymentMethod, status */}
-                <div className="space-y-3 pt-2 border-t border-slate-100">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-1">مبلغ تخفیف (تومان):</label>
-                      <input
-                        type="number"
-                        value={editingOrderDiscount}
-                        onChange={(e) => setEditingOrderDiscount(Math.max(0, parseInt(e.target.value) || 0))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 font-mono text-xs text-left outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-1">هزینه ارسال پیک (تومان):</label>
-                      <input
-                        type="number"
-                        value={editingOrderDeliveryFee}
-                        onChange={(e) => setEditingOrderDeliveryFee(Math.max(0, parseInt(e.target.value) || 0))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 font-mono text-xs text-left outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-1">روش پرداخت:</label>
-                      <select
-                        value={editingOrderPaymentMethod}
-                        onChange={(e) => setEditingOrderPaymentMethod(e.target.value as any)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
-                      >
-                        <option value="pos">کارتخوان</option>
-                        <option value="cash">نقدی / حضوری</option>
-                        <option value="online">آنلاین</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-1">وضعیت سفارش:</label>
-                      <select
-                        value={editingOrderStatus}
-                        onChange={(e) => setEditingOrderStatus(e.target.value as any)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
-                      >
-                        <option value="pending">در انتظار تایید</option>
-                        <option value="preparing">در حال پخت</option>
-                        <option value="sent">ارسال با پیک</option>
-                        <option value="completed">تحویل شده</option>
-                        <option value="cancelled">لغو شده</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Left panel: Add new items to order */}
-              <div className="space-y-3">
-                <h5 className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
-                  <Plus className="w-4 h-4 text-emerald-600" />
-                  افزودن آیتم جدید به سفارش
-                </h5>
-
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="جستجو در بین اقلام منو..."
-                    value={editingOrderSearchItem}
-                    onChange={(e) => setEditingOrderSearchItem(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pr-9 pl-3 text-xs outline-none focus:border-emerald-500 font-semibold"
-                  />
-                  <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
-                </div>
-
-                <div className="space-y-1.5 max-h-[350px] overflow-y-auto pr-1">
-                  {menuItems
-                    .filter(item => item.isAvailable && item.name.toLowerCase().includes(editingOrderSearchItem.toLowerCase()))
-                    .map(item => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleAddEditingOrderItem(item)}
-                        className="w-full text-right bg-white hover:bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between text-xs transition-colors cursor-pointer"
-                      >
-                        <div className="space-y-0.5">
-                          <span className="font-bold text-slate-800">{item.name}</span>
-                          <span className="text-[10px] text-slate-400 block font-mono font-bold">{item.price.toLocaleString('fa-IR')} تومان</span>
+                  <div className="space-y-2 pr-1">
+                    {editingOrderItems.map((item) => (
+                      <div key={item.menuItemId} className="bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between">
+                        <div className="space-y-0.5 max-w-[50%]">
+                          <span className="font-bold text-slate-900 truncate block">{item.name}</span>
+                          <span className="text-[10px] text-slate-400 block font-mono">{item.price.toLocaleString('fa-IR')} تومان</span>
                         </div>
-                        <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-extrabold rounded-lg text-[10px] transition-colors flex items-center gap-0.5">
-                          <Plus className="w-3 h-3" />
-                          افزودن
-                        </span>
-                      </button>
+
+                        <div className="flex items-center gap-2">
+                          {/* Minus/Reduce Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity - 1)}
+                            className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          
+                          {/* Quantity display */}
+                          <span className="font-extrabold font-mono text-slate-800 text-xs w-6 text-center">
+                            {item.quantity.toLocaleString('fa-IR')}
+                          </span>
+
+                          {/* Plus/Add Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity + 1)}
+                            className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+
+                          {/* Delete Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveEditingOrderItem(item.menuItemId)}
+                            className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer mr-2"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
                     ))}
+
+                    {editingOrderItems.length === 0 && (
+                      <div className="text-center py-8 text-slate-400">
+                        اقلامی در فاکتور وجود ندارد. لطفاً از پنل چپ آیتم اضافه کنید.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Additional parameters: discount, deliveryFee, paymentMethod, status */}
+                  <div className="space-y-3 pt-2 border-t border-slate-100">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">مبلغ تخفیف (تومان):</label>
+                        <input
+                          type="number"
+                          value={editingOrderDiscount}
+                          onChange={(e) => setEditingOrderDiscount(Math.max(0, parseInt(e.target.value) || 0))}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 font-mono text-xs text-left outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">هزینه ارسال پیک (تومان):</label>
+                        <input
+                          type="number"
+                          value={editingOrderDeliveryFee}
+                          onChange={(e) => setEditingOrderDeliveryFee(Math.max(0, parseInt(e.target.value) || 0))}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 font-mono text-xs text-left outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">روش پرداخت:</label>
+                        <select
+                          value={editingOrderPaymentMethod}
+                          onChange={(e) => setEditingOrderPaymentMethod(e.target.value as any)}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
+                        >
+                          <option value="pos">کارتخوان</option>
+                          <option value="cash">نقدی / حضوری</option>
+                          <option value="online">آنلاین</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">وضعیت سفارش:</label>
+                        <select
+                          value={editingOrderStatus}
+                          onChange={(e) => setEditingOrderStatus(e.target.value as any)}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
+                        >
+                          <option value="pending">در انتظار تایید</option>
+                          <option value="preparing">در حال پخت</option>
+                          <option value="sent">ارسال با پیک</option>
+                          <option value="completed">تحویل شده</option>
+                          <option value="cancelled">لغو شده</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Left panel: Add new items to order */}
+                <div className="space-y-3">
+                  <h5 className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
+                    <Plus className="w-4 h-4 text-emerald-600" />
+                    افزودن آیتم جدید به سفارش
+                  </h5>
+
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="جستجو در بین اقلام منو..."
+                      value={editingOrderSearchItem}
+                      onChange={(e) => setEditingOrderSearchItem(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pr-9 pl-3 text-xs outline-none focus:border-emerald-500 font-semibold"
+                    />
+                    <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
+                  </div>
+
+                  <div className="space-y-1.5 pr-1">
+                    {menuItems
+                      .filter(item => item.isAvailable && item.name.toLowerCase().includes(editingOrderSearchItem.toLowerCase()))
+                      .map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleAddEditingOrderItem(item)}
+                          className="w-full text-right bg-white hover:bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between text-xs transition-colors cursor-pointer"
+                        >
+                          <div className="space-y-0.5">
+                            <span className="font-bold text-slate-800">{item.name}</span>
+                            <span className="text-[10px] text-slate-400 block font-mono font-bold">{item.price.toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                          <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-extrabold rounded-lg text-[10px] transition-colors flex items-center gap-0.5">
+                            <Plus className="w-3 h-3" />
+                            افزودن
+                          </span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Calculation summary section */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-150 space-y-2 text-xs">
+                <div className="flex justify-between items-center text-slate-600">
+                  <span>جمع اقلام سفارش:</span>
+                  <span className="font-bold font-mono">{editingOrderSubtotal.toLocaleString('fa-IR')} تومان</span>
+                </div>
+                <div className="flex justify-between items-center text-slate-600">
+                  <span>تخفیف:</span>
+                  <span className="font-bold font-mono text-red-600">{editingOrderDiscount.toLocaleString('fa-IR')} تومان</span>
+                </div>
+                <div className="flex justify-between items-center text-slate-600">
+                  <span>مالیات و عوارض ({settings.taxPercent}%):</span>
+                  <span className="font-bold font-mono">{editingOrderCalculatedTax.toLocaleString('fa-IR')} تومان</span>
+                </div>
+                <div className="flex justify-between items-center text-slate-600">
+                  <span>هزینه پیک:</span>
+                  <span className="font-bold font-mono">{editingOrderDeliveryFee.toLocaleString('fa-IR')} تومان</span>
+                </div>
+                <div className="flex justify-between items-center text-slate-900 border-t border-slate-200 pt-2 font-extrabold text-[13px]">
+                  <span>مبلغ کل فاکتور نهایی:</span>
+                  <span className="text-orange-600 font-mono font-black">{editingOrderCalculatedTotal.toLocaleString('fa-IR')} تومان</span>
                 </div>
               </div>
-
             </div>
 
-            {/* Calculation summary section & confirmation footer */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-150 space-y-2 text-xs">
-              <div className="flex justify-between items-center text-slate-600">
-                <span>جمع اقلام سفارش:</span>
-                <span className="font-bold font-mono">{editingOrderSubtotal.toLocaleString('fa-IR')} تومان</span>
-              </div>
-              <div className="flex justify-between items-center text-slate-600">
-                <span>تخفیف:</span>
-                <span className="font-bold font-mono text-red-600">{editingOrderDiscount.toLocaleString('fa-IR')} تومان</span>
-              </div>
-              <div className="flex justify-between items-center text-slate-600">
-                <span>مالیات و عوارض ({settings.taxPercent}%):</span>
-                <span className="font-bold font-mono">{editingOrderCalculatedTax.toLocaleString('fa-IR')} تومان</span>
-              </div>
-              <div className="flex justify-between items-center text-slate-600">
-                <span>هزینه پیک:</span>
-                <span className="font-bold font-mono">{editingOrderDeliveryFee.toLocaleString('fa-IR')} تومان</span>
-              </div>
-              <div className="flex justify-between items-center text-slate-900 border-t border-slate-200 pt-2 font-extrabold text-[13px]">
-                <span>مبلغ کل فاکتور نهایی:</span>
-                <span className="text-orange-600 font-mono font-black">{editingOrderCalculatedTotal.toLocaleString('fa-IR')} تومان</span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
-              {/* Left Action: Fully Delete Order option */}
+            {/* Footer: Fixed */}
+            <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setEditingOrder(null)}
+                className="px-4 py-2 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer hover:bg-slate-50 text-xs transition-colors"
+              >
+                انصراف
+              </button>
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm('آیا از حذف کامل این سفارش از سیستم مطمئن هستید؟ این عمل غیرقابل بازگشت است.')) {
-                    const updatedOrders = orders.filter(o => o.id !== editingOrder.id);
-                    const updatedCustomers = handleRecalculateCustomerStats(updatedOrders, customers);
-                    setCustomers(updatedCustomers);
-                    setOrders(updatedOrders);
-                    if (selectedCustomerDetail) {
-                      setSelectedCustomerDetail(updatedCustomers.find(c => c.id === selectedCustomerDetail.id) || null);
+                  // Save edits
+                  const updatedOrders = orders.map(o => {
+                    if (o.id === editingOrder.id) {
+                      return {
+                        ...o,
+                        items: editingOrderItems,
+                        subtotal: editingOrderSubtotal,
+                        discount: editingOrderDiscount,
+                        tax: editingOrderCalculatedTax,
+                        deliveryFee: editingOrderDeliveryFee,
+                        totalAmount: editingOrderCalculatedTotal,
+                        paymentMethod: editingOrderPaymentMethod,
+                        status: editingOrderStatus
+                      };
                     }
-                    setEditingOrder(null);
+                    return o;
+                  });
+                  const updatedCustomers = handleRecalculateCustomerStats(updatedOrders, customers);
+                  setCustomers(updatedCustomers);
+                  setOrders(updatedOrders);
+                  if (selectedCustomerDetail) {
+                    setSelectedCustomerDetail(updatedCustomers.find(c => c.id === selectedCustomerDetail.id) || null);
                   }
+                  setEditingOrder(null);
                 }}
-                className="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold rounded-xl cursor-pointer flex items-center gap-1 transition-all"
+                className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl cursor-pointer shadow-lg shadow-sky-600/10 text-xs border-none transition-colors flex items-center gap-1"
               >
-                <Trash2 className="w-4 h-4" />
-                <span>حذف کامل سفارش</span>
+                <Check className="w-4 h-4" />
+                <span>ثبت تغییرات سفارش</span>
               </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingOrder(null)}
-                  className="px-4 py-2.5 border border-slate-200 hover:bg-slate-100 text-xs text-slate-600 rounded-xl font-bold cursor-pointer"
-                >
-                  انصراف
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Save edits
-                    const updatedOrders = orders.map(o => {
-                      if (o.id === editingOrder.id) {
-                        return {
-                          ...o,
-                          items: editingOrderItems,
-                          subtotal: editingOrderSubtotal,
-                          discount: editingOrderDiscount,
-                          tax: editingOrderCalculatedTax,
-                          deliveryFee: editingOrderDeliveryFee,
-                          totalAmount: editingOrderCalculatedTotal,
-                          paymentMethod: editingOrderPaymentMethod,
-                          status: editingOrderStatus
-                        };
-                      }
-                      return o;
-                    });
-                    const updatedCustomers = handleRecalculateCustomerStats(updatedOrders, customers);
-                    setCustomers(updatedCustomers);
-                    setOrders(updatedOrders);
-                    if (selectedCustomerDetail) {
-                      setSelectedCustomerDetail(updatedCustomers.find(c => c.id === selectedCustomerDetail.id) || null);
-                    }
-                    setEditingOrder(null);
-                  }}
-                  className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-xs rounded-xl font-bold cursor-pointer flex items-center gap-1 shadow-lg shadow-sky-600/10 transition-all"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>ثبت تغییرات سفارش</span>
-                </button>
-              </div>
             </div>
+
           </div>
         </div>
       )}
 
       {/* MODAL: CONFIRM CUSTOMER DELETION */}
       {customerToDelete && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" style={{ direction: 'rtl' }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 text-xs">
-            <div className="flex items-center gap-3 text-red-600 border-b border-slate-100 pb-3">
-              <div className="p-2 bg-red-50 rounded-full">
-                <Trash2 className="w-5 h-5 animate-pulse" />
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <Trash2 className="w-5 h-5 text-red-500 animate-pulse-slow" />
+                <span className="font-extrabold text-sm text-white">حذف دائمی اطلاعات مشتری</span>
               </div>
-              <h4 className="font-extrabold text-sm">حذف دائمی اطلاعات مشتری</h4>
-            </div>
-            
-            <p className="text-slate-600 text-[11px] leading-relaxed">
-              آیا از حذف مشتری با مشخصات زیر مطمئن هستید؟
-            </p>
-
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-150 space-y-1 font-sans">
-              <p className="font-extrabold text-slate-800 text-[11px]">نام: {customerToDelete.name}</p>
-              <p className="font-mono text-slate-500 text-[10px]">تلفن: {customerToDelete.phone}</p>
-              {customerToDelete.address && <p className="text-slate-500 text-[10px] leading-relaxed">آدرس: {customerToDelete.address}</p>}
-            </div>
-
-            <div className="bg-amber-50 text-amber-800 p-3 rounded-xl text-[10px] leading-relaxed border border-amber-200">
-              <strong className="block mb-1">توجه:</strong>
-              سوابق خرید قبلی این مشتری در پایگاه‌داده آرشیو می‌ماند اما پروفایل مشتری از لیست حذف خواهد شد.
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
               <button
+                type="button"
                 onClick={() => setCustomerToDelete(null)}
-                className="px-4 py-2.5 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer"
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
+              <p className="text-slate-600 text-[11px] leading-relaxed">
+                آیا از حذف مشتری با مشخصات زیر مطمئن هستید؟
+              </p>
+
+              <div className="bg-white p-3.5 rounded-xl border border-slate-200/60 space-y-1 font-sans">
+                <p className="font-extrabold text-slate-800 text-[11px]">نام: {customerToDelete.name}</p>
+                <p className="font-mono text-slate-500 text-[10px]">تلفن: {customerToDelete.phone}</p>
+                {customerToDelete.address && <p className="text-slate-500 text-[10px] leading-relaxed">آدرس: {customerToDelete.address}</p>}
+              </div>
+
+              <div className="bg-amber-50 text-amber-800 p-3 rounded-xl text-[10px] leading-relaxed border border-amber-200">
+                <strong className="block mb-1">توجه:</strong>
+                سوابق خرید قبلی این مشتری در پایگاه‌داده آرشیو می‌ماند اما پروفایل مشتری از لیست حذف خواهد شد.
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCustomerToDelete(null)}
+                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 text-xs transition-colors"
               >
                 انصراف
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setCustomers(prev => prev.filter(c => c.id !== customerToDelete.id));
                   if (selectedCustomerDetail?.id === customerToDelete.id) {
@@ -3388,7 +3859,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }
                   setCustomerToDelete(null);
                 }}
-                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 transition-all"
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors"
               >
                 تأیید و حذف مشتری
               </button>
@@ -3400,20 +3871,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* MODAL: EDIT CUSTOMER DETAILS */}
       {editingCustomer && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-3 text-sky-700">
-                <div className="p-2 bg-sky-50 rounded-full">
-                  <Edit className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-extrabold text-sm">ویرایش مشخصات مشتری</h4>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <Edit className="w-5 h-5 text-sky-500 animate-pulse-slow" />
+                <div className="text-right">
+                  <h4 className="font-extrabold text-sm text-white">ویرایش مشخصات مشتری</h4>
                   <p className="text-slate-400 text-[10px] mt-0.5">در حال ویرایش پرونده: {editingCustomer.name}</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setEditingCustomer(null)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3486,19 +3957,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 
                 setEditingCustomer(null);
               }}
-              className="space-y-4"
+              className="flex-1 flex flex-col overflow-hidden"
             >
-              <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی مشتری: *</label>
-                <input
-                  type="text"
-                  required
-                  value={editCustName}
-                  onChange={(e) => setEditCustName(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 font-bold"
-                  placeholder="مثال: علی محمدی"
-                />
-              </div>
+              {/* Modal Scrollable Body */}
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 bg-slate-50 text-xs">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی مشتری: *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editCustName}
+                    onChange={(e) => setEditCustName(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 font-bold"
+                    placeholder="مثال: محمد گلی"
+                  />
+                </div>
 
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-bold text-slate-600">شماره تلفن همراه تماس: *</label>
@@ -3508,7 +3981,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={editCustPhone}
                   onChange={(e) => setEditCustPhone(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 font-mono font-bold text-right"
-                  placeholder="مثال: 09121112233"
+                  placeholder="مثال: 09119561327"
                 />
               </div>
 
@@ -3519,7 +3992,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={editCustAddress}
                   onChange={(e) => setEditCustAddress(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 font-bold resize-none"
-                  placeholder="مثال: خیابان قارن، کوچه ارم، پلاک ۱۰"
+                  placeholder="مثال: خیابان، کوچه، پلاک، واحد"
                 />
               </div>
 
@@ -3588,18 +4061,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <strong className="block mb-0.5">تطبیق فاکتورها:</strong>
                 با ویرایش نام یا تلفن، فاکتورهای قبلی و جدید متصل به این شماره به طور خودکار همگام خواهند شد.
               </div>
+              </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              {/* Modal Footer */}
+              <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setEditingCustomer(null)}
-                  className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-slate-600 font-bold rounded-xl cursor-pointer"
+                  className="px-4 py-2.5 border border-slate-200 hover:bg-slate-100 text-slate-600 font-bold rounded-xl cursor-pointer text-xs transition-colors"
                 >
                   انصراف
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl cursor-pointer flex items-center gap-1 shadow-lg shadow-sky-600/10 transition-all"
+                  className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl cursor-pointer flex items-center gap-1 shadow-lg shadow-sky-600/10 transition-colors text-xs border-none"
                 >
                   <Save className="w-4 h-4" />
                   <span>ثبت تغییرات اطلاعات</span>
@@ -3612,47 +4087,59 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: CONFIRM DATABASE RESET */}
       {showResetConfirm && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" style={{ direction: 'rtl' }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 text-xs">
-            <div className="flex items-center gap-3 text-red-600 border-b border-slate-100 pb-3">
-              <div className="p-2 bg-red-50 rounded-full">
-                <AlertCircle className="w-5 h-5 text-red-600" />
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-red-500 animate-pulse-slow" />
+                <span className="font-extrabold text-sm text-white">بازنشانی کامل پایگاه‌داده به کدهای سورس جدید</span>
               </div>
-              <h4 className="font-extrabold text-sm">بازنشانی کامل پایگاه‌داده به کدهای سورس جدید</h4>
-            </div>
-            
-            <p className="text-slate-600 text-[11px] leading-relaxed">
-              با این کار تمام تغییرات کش‌شده در مرورگر شما (LocalStorage) به طور کامل پاک شده و مقادیر تازه از کدهای سورس جدید بارگذاری خواهند شد:
-            </p>
-
-            <ul className="list-disc list-inside space-y-1 text-slate-500 pr-2 leading-relaxed text-[10px]">
-              <li>لیست مشتریان جدید شما (محمد گلی، احمد ایلالی، یاسر فرد و...) بارگذاری خواهند شد</li>
-              <li>تمامی قیمت‌ها و منو به کدهای سورس نوسازی می‌شوند</li>
-              <li>تنظیمات هویت شعبه و تلفن‌ها با مقادیر جدید همگام می‌شوند</li>
-            </ul>
-
-            <div className="bg-red-50 text-red-800 p-3.5 rounded-xl text-[10px] leading-relaxed border border-red-150 font-bold">
-              هشدار: تمام داده‌های قبلی ثبت‌شده روی مرورگر شما پاک شده و مجدداً لود می‌شوند. این عمل غیرقابل بازگشت است.
-            </div>
-
-            <div className="space-y-1.5 text-right">
-              <label className="block text-[10px] font-bold text-slate-700">
-                جهت تایید، لطفاً کلمه <span className="text-red-600 font-extrabold font-mono select-all">RESET</span> یا <span className="text-red-600 font-extrabold select-all">ریست</span> را در کادر زیر تایپ کنید:
-              </label>
-              <input
-                type="text"
-                value={resetConfirmInput}
-                onChange={(e) => setResetConfirmInput(e.target.value)}
-                placeholder="تایپ کلمه تایید..."
-                className="w-full bg-slate-50 border border-slate-200 focus:border-red-500 rounded-xl py-2 px-3 text-center text-xs font-bold outline-none transition-all"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(false)}
-                className="px-4 py-2.5 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer"
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
+              <p className="text-slate-600 text-[11px] leading-relaxed">
+                با این کار تمام تغییرات کش‌شده در مرورگر شما (LocalStorage) به طور کامل پاک شده و مقادیر تازه از کدهای سورس جدید بارگذاری خواهند شد:
+              </p>
+
+              <ul className="list-disc list-inside space-y-1 text-slate-500 pr-2 leading-relaxed text-[10px]">
+                <li>لیست مشتریان جدید شما (محمد گلی، احمد ایلالی، یاسر فرد و...) بارگذاری خواهند شد</li>
+                <li>تمامی قیمت‌ها و منو به کدهای سورس نوسازی می‌شوند</li>
+                <li>تنظیمات هویت شعبه و تلفن‌ها با مقادیر جدید همگام می‌شوند</li>
+              </ul>
+
+              <div className="bg-red-50 text-red-800 p-3.5 rounded-xl text-[10px] leading-relaxed border border-red-150 font-bold font-sans">
+                هشدار: تمام داده‌های قبلی ثبت‌شده روی مرورگر شما پاک شده و مجدداً لود می‌شوند. این عمل غیرقابل بازگشت است.
+              </div>
+
+              <div className="space-y-1.5 text-right">
+                <label className="block text-[10px] font-bold text-slate-700">
+                  جهت تایید، لطفاً کلمه <span className="text-red-600 font-extrabold font-mono select-all">RESET</span> یا <span className="text-red-600 font-extrabold select-all">ریست</span> را در کادر زیر تایپ کنید:
+                </label>
+                <input
+                  type="text"
+                  value={resetConfirmInput}
+                  onChange={(e) => setResetConfirmInput(e.target.value)}
+                  placeholder="تایپ کلمه تایید..."
+                  className="w-full bg-white border border-slate-200 focus:border-red-500 rounded-xl py-2 px-3 text-center text-xs font-bold outline-none transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowResetConfirm(false)}
+                className="px-4 py-2.5 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer text-xs transition-colors hover:bg-slate-50"
               >
                 انصراف و لغو
               </button>
@@ -3667,12 +4154,323 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setShowResetConfirm(false);
                   window.location.reload();
                 }}
-                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 transition-all"
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors"
               >
                 بله، دیتابیس ریست شود
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* MODAL: CONFIRM ORDER DELETION */}
+      {orderToDelete && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <Trash2 className="w-5 h-5 text-red-500 animate-pulse-slow" />
+                <span className="font-extrabold text-sm text-white">حذف دائمی فاکتور فروش</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOrderToDelete(null)}
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
+              <p className="text-slate-600 text-[11px] leading-relaxed">
+                آیا از حذف کامل فاکتور شماره <strong className="text-slate-900">{orderToDelete.orderNumber}</strong> با مشخصات زیر مطمئن هستید؟ این عمل غیرقابل بازگشت است.
+              </p>
+
+              <div className="bg-white p-3.5 rounded-xl border border-slate-200/60 space-y-1 font-sans">
+                <p className="font-extrabold text-slate-800 text-[11px]">مشتری: {orderToDelete.customerName}</p>
+                <p className="font-mono text-slate-500 text-[10px]">تلفن: {orderToDelete.customerPhone}</p>
+                <p className="text-slate-500 text-[10px]">مبلغ: {orderToDelete.totalAmount.toLocaleString('fa-IR')} تومان</p>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setOrderToDelete(null)}
+                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 text-xs transition-colors"
+              >
+                انصراف
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    const updatedOrders = orders.filter(o => o.id !== orderToDelete.id);
+                    const updatedCustomers = handleRecalculateCustomerStats(updatedOrders, customers);
+                    setCustomers(updatedCustomers);
+                    setOrders(updatedOrders);
+                    if (selectedCustomerDetail) {
+                      setSelectedCustomerDetail(updatedCustomers.find(c => c.id === selectedCustomerDetail.id) || null);
+                    }
+                    setAdminToast({
+                      message: `فاکتور شماره ${orderToDelete.orderNumber} با موفقیت حذف گردید.`,
+                      type: 'success'
+                    });
+                    setOrderToDelete(null);
+                  } catch (err: any) {
+                    console.error(err);
+                    setAdminToast({
+                      message: `خطا در حذف فاکتور: ${err?.message || err}`,
+                      type: 'error'
+                    });
+                  }
+                }}
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors"
+              >
+                تأیید و حذف فاکتور
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ADD/EDIT MENU ITEM */}
+      {(isAddingMenuItem || isEditingMenuItem) && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-xl w-full flex flex-col max-h-[90vh] overflow-hidden">
+            
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <Plus className="w-5 h-5 text-orange-500 animate-pulse-slow" />
+                <div className="text-right">
+                  <h4 className="font-extrabold text-sm text-white">
+                    {isEditingMenuItem ? 'ویرایش آیتم غذایی منو' : 'افزودن آیتم جدید به منو'}
+                  </h4>
+                  <p className="text-slate-400 text-[10px] mt-0.5">مشخصات، دسته‌بندی، موجودی و قیمت آیتم را تعیین کنید</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAddingMenuItem(false);
+                  setIsEditingMenuItem(null);
+                  setMenuFormName('');
+                  setMenuFormPrice(0);
+                  setMenuFormDesc('');
+                  setMenuFormAvailable(true);
+                  setMenuFormStock('');
+                }}
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Scrollable Body */}
+            <form onSubmit={handleSaveMenuItem} className="flex-1 flex flex-col overflow-hidden">
+              <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50">
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">عنوان آیتم غذایی: *</label>
+                    <input
+                      type="text"
+                      required
+                      value={menuFormName}
+                      onChange={(e) => setMenuFormName(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-bold text-slate-800"
+                      placeholder="مثال: پاچینی طعم لیمویی (۸ تایی)"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">قیمت محصول (به تومان): *</label>
+                      <input
+                        type="number"
+                        required
+                        value={menuFormPrice || ''}
+                        onChange={(e) => setMenuFormPrice(Number(e.target.value))}
+                        className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono text-slate-800"
+                        placeholder="مثال: 195000"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">دسته‌بندی محصول: *</label>
+                      <select
+                        value={menuFormCategory}
+                        onChange={(e) => setMenuFormCategory(e.target.value as any)}
+                        className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer text-slate-800"
+                      >
+                        <option value="roasted">برشته و زغالی (پاچینی)</option>
+                        <option value="crispy">سوخاری و کرانچی</option>
+                        <option value="combos">پکیج‌های اقتصادی و خانواده</option>
+                        <option value="sides">پیش‌غذا و دورچین</option>
+                        <option value="drinks">نوشیدنی‌ها</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">توضیحات و ترکیبات غذا:</label>
+                    <textarea
+                      rows={2}
+                      value={menuFormDesc}
+                      onChange={(e) => setMenuFormDesc(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-slate-700"
+                      placeholder="مثال: کتف و بال سوخاری تند به همراه سیب زمینی سرخ کرده دورچین و سس فلفل تند"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white p-4 rounded-xl border border-slate-150">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">وضعیت موجودی در آشپزخانه:</label>
+                      <div className="flex items-center gap-3 h-10">
+                        <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                          <input
+                            type="radio"
+                            checked={menuFormAvailable === true}
+                            onChange={() => setMenuFormAvailable(true)}
+                            className="accent-orange-600"
+                          />
+                          موجود در منو
+                        </label>
+                        <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                          <input
+                            type="radio"
+                            checked={menuFormAvailable === false}
+                            onChange={() => setMenuFormAvailable(false)}
+                            className="accent-orange-600"
+                          />
+                          ناموجود موقت
+                        </label>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تعداد قابل سفارش امروز (موجودی روزانه):</label>
+                      <input
+                        type="number"
+                        value={menuFormStock}
+                        onChange={(e) => setMenuFormStock(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-mono text-slate-800"
+                        placeholder="خالی برای نامحدود"
+                        min="0"
+                      />
+                      <p className="text-[9px] text-slate-400 mt-1">پس از ثبت سفارشات کم می‌شود.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex justify-end gap-2 border-t border-slate-100 p-4 bg-white shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddingMenuItem(false);
+                    setIsEditingMenuItem(null);
+                    setMenuFormName('');
+                    setMenuFormPrice(0);
+                    setMenuFormDesc('');
+                    setMenuFormAvailable(true);
+                    setMenuFormStock('');
+                  }}
+                  className="px-4 py-2.5 border border-slate-200 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md shadow-orange-600/10 border-none animate-pulse-slow"
+                >
+                  {isEditingMenuItem ? 'ثبت و بروزرسانی تغییرات' : 'ذخیره و افزودن به منو'}
+                </button>
+              </div>
+            </form>
+
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: CONFIRM MENU ITEM DELETION */}
+      {menuItemToDelete && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2">
+                <Trash2 className="w-5 h-5 text-red-500 animate-pulse-slow" />
+                <span className="font-extrabold text-sm text-white">حذف غذا از منو</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuItemToDelete(null)}
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
+              <p className="text-slate-600 text-[11px] leading-relaxed">
+                آیا از حذف کامل غذای <strong className="text-slate-900">{menuItemToDelete.name}</strong> از منوی رستوران مطمئن هستید؟ این عمل غیرقابل بازگشت است.
+              </p>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMenuItemToDelete(null)}
+                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 text-xs transition-colors"
+              >
+                انصراف
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuItems(prev => prev.filter(m => m.id !== menuItemToDelete.id));
+                  setAdminToast({
+                    message: `غذای "${menuItemToDelete.name}" با موفقیت از منوی رستوران حذف شد.`,
+                    type: 'success'
+                  });
+                  setMenuItemToDelete(null);
+                }}
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors"
+              >
+                بله، حذف شود
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING SYSTEM TOAST */}
+      {adminToast && (
+        <div 
+          className={`fixed bottom-6 left-6 max-w-sm w-full p-4 rounded-2xl shadow-2xl z-50 flex items-center gap-3 animate-slide-up no-print border ${
+            adminToast.type === 'success' 
+              ? 'bg-emerald-950 border-emerald-800 text-white' 
+              : 'bg-red-950 border-red-800 text-white'
+          }`} 
+          style={{ direction: 'rtl' }}
+        >
+          {adminToast.type === 'success' ? (
+            <div className="p-1.5 bg-emerald-900/50 rounded-lg text-emerald-400">
+              <Check className="w-4 h-4 shrink-0" />
+            </div>
+          ) : (
+            <div className="p-1.5 bg-red-900/50 rounded-lg text-red-400">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            </div>
+          )}
+          <span className="text-xs font-bold leading-relaxed">{adminToast.message}</span>
         </div>
       )}
 

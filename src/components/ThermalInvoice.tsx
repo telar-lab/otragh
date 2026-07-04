@@ -13,22 +13,44 @@ interface ThermalInvoiceProps {
   order: Order | null;
   settings: StoreSettings;
   onClose: () => void;
+  onSendSMS?: (phone: string, message: string) => void;
 }
 
-export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings, onClose }) => {
+export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings, onClose, onSendSMS }) => {
+  const [smsSentSuccess, setSmsSentSuccess] = React.useState(false);
+
   React.useEffect(() => {
-    if (order?.id) {
-      const timer = setTimeout(() => {
-        window.print();
-      }, 500);
-      return () => clearTimeout(timer);
+    if (order) {
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
     }
-  }, [order?.id]);
+    return () => {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
+  }, [order]);
 
   if (!order) return null;
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleSendSMS = () => {
+    if (!order || !onSendSMS) return;
+
+    const itemsSummary = order.items
+      .map(item => `- ${item.name} (${item.quantity.toLocaleString('fa-IR')} عدد)`)
+      .join('\n');
+
+    const smsMessage = `مشتری گرامی ${order.customerName}،\nفاکتور شماره ${order.orderNumber} به تاریخ ${order.createdAt} صادر شد.\n\nاقلام سفارش:\n${itemsSummary}\n\nجمع کل پرداخت: ${order.totalAmount.toLocaleString('fa-IR')} تومان\n\nبا تشکر از خرید بدون کاغذ شما، در راستای حفظ محیط‌زیست 🌱\nپاچینی اتراق ساری\nتلفن: ${settings.phone}`;
+
+    onSendSMS(order.customerPhone, smsMessage);
+    
+    setSmsSentSuccess(true);
+    setTimeout(() => {
+      setSmsSentSuccess(false);
+    }, 4000);
   };
 
   // Helper to format currency
@@ -37,11 +59,12 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[90vh]">
+    <>
+      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in">
+        <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col">
         
         {/* Header bar (no-print) */}
-        <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center">
+        <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-2">
             <Printer className="w-5 h-5 text-orange-500" />
             <span className="font-bold">پیش‌نمایش فاکتور چاپی (POS)</span>
@@ -54,15 +77,24 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
           </button>
         </div>
 
+        {/* Visual Toast Feedback for simulated SMS */}
+        {smsSentSuccess && (
+          <div className="bg-green-600 text-white px-4 py-2 text-center text-[11px] font-black animate-fade-in flex items-center justify-center gap-1.5 shadow-md shrink-0">
+            <Check className="w-3.5 h-3.5" />
+            پیامک فاکتور با موفقیت شبیه‌سازی و ارسال شد! 📱🌱
+          </div>
+        )}
+
         {/* Scrollable container for the preview */}
-        <div className="p-6 overflow-y-auto bg-slate-100 flex-1 flex justify-center">
-          
-          {/* Thermal Receipt Body (This gets styled via CSS for print too) */}
-          <div 
-            id="thermal-print-area"
-            className="w-[80mm] min-h-[120mm] bg-white text-black p-5 border border-dashed border-slate-300 shadow-md font-sans text-xs select-all text-slate-800"
-            style={{ direction: 'rtl' }}
-          >
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100">
+          <div className="flex justify-center">
+            
+            {/* Thermal Receipt Body (This gets styled via CSS for print too) */}
+            <div 
+              id="thermal-print-area"
+              className="w-full max-w-[80mm] min-h-fit bg-white text-black p-4 sm:p-5 border border-dashed border-slate-300 shadow-md font-sans text-xs select-all text-slate-800 break-words"
+              style={{ direction: 'rtl' }}
+            >
             <div className="text-center mb-4 flex flex-col items-center">
               <img
                 src={logo}
@@ -80,27 +112,27 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             <div className="border-t border-dashed border-slate-400 my-3"></div>
 
             {/* Order Meta Info */}
-            <div className="space-y-1 mb-3 text-[10px]">
-              <div className="flex justify-between">
-                <span>شماره فاکتور:</span>
-                <span className="font-bold">{order.orderNumber}</span>
+            <div className="space-y-1.5 mb-3 text-[10px]">
+              <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                <span className="text-slate-500">شماره فاکتور:</span>
+                <span className="font-bold text-slate-900">{order.orderNumber}</span>
               </div>
-              <div className="flex justify-between">
-                <span>تاریخ و ساعت:</span>
-                <span>{order.createdAt}</span>
+              <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                <span className="text-slate-500">تاریخ و ساعت:</span>
+                <span className="font-medium text-slate-800">{order.createdAt}</span>
               </div>
-              <div className="flex justify-between">
-                <span>نام مشتری:</span>
-                <span className="font-bold">{order.customerName}</span>
+              <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                <span className="text-slate-500">نام مشتری:</span>
+                <span className="font-bold text-slate-900 break-all">{order.customerName}</span>
               </div>
-              <div className="flex justify-between">
-                <span>تلفن تماس:</span>
-                <span>{order.customerPhone}</span>
+              <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                <span className="text-slate-500">تلفن تماس:</span>
+                <span className="font-bold text-slate-800">{order.customerPhone}</span>
               </div>
               {order.customerAddress && (
-                <div className="flex justify-between text-right gap-4">
-                  <span className="shrink-0">آدرس ارسال:</span>
-                  <span className="font-medium text-[9px] line-clamp-2">{order.customerAddress}</span>
+                <div className="flex flex-col text-right gap-1 pt-1">
+                  <span className="shrink-0 text-slate-400">آدرس ارسال:</span>
+                  <span className="font-medium text-[9px] break-words text-slate-700 leading-relaxed whitespace-pre-wrap bg-slate-50 p-1.5 rounded border border-slate-100">{order.customerAddress}</span>
                 </div>
               )}
             </div>
@@ -109,61 +141,61 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             <div className="border-t border-dashed border-slate-400 my-3"></div>
 
             {/* Items Table */}
-            <table className="w-full text-right mb-3 text-[10px]">
+            <table className="w-full text-right mb-3 text-[10px] table-fixed">
               <thead>
-                <tr className="border-b border-dashed border-slate-300 font-bold">
-                  <th className="pb-1 text-right">آیتم</th>
-                  <th className="pb-1 text-center">تعداد</th>
-                  <th className="pb-1 text-left">فی</th>
-                  <th className="pb-1 text-left">جمع کل</th>
+                <tr className="border-b border-dashed border-slate-300 font-bold text-slate-500">
+                  <th className="pb-1 text-right w-[42%]">آیتم</th>
+                  <th className="pb-1 text-center w-[16%]">تعداد</th>
+                  <th className="pb-1 text-left w-[21%]">فی</th>
+                  <th className="pb-1 text-left w-[21%]">جمع</th>
                 </tr>
               </thead>
               <tbody>
                 {order.items.map((item, index) => (
-                  <tr key={index} className="border-b border-dashed border-slate-200">
-                    <td className="py-2 text-right font-medium">{item.name}</td>
-                    <td className="py-2 text-center">{item.quantity.toLocaleString('fa-IR')}</td>
-                    <td className="py-2 text-left">{item.price.toLocaleString('fa-IR')}</td>
-                    <td className="py-2 text-left font-bold">{(item.price * item.quantity).toLocaleString('fa-IR')}</td>
+                  <tr key={index} className="border-b border-dashed border-slate-200 text-slate-700">
+                    <td className="py-2 text-right font-medium break-words leading-tight pl-1">{item.name}</td>
+                    <td className="py-2 text-center font-bold">{item.quantity.toLocaleString('fa-IR')}</td>
+                    <td className="py-2 text-left font-medium">{item.price.toLocaleString('fa-IR')}</td>
+                    <td className="py-2 text-left font-black text-slate-950">{(item.price * item.quantity).toLocaleString('fa-IR')}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
 
             {/* Summary */}
-            <div className="space-y-1 text-[10px] border-t border-dashed border-slate-300 pt-2">
-              <div className="flex justify-between">
-                <span>جمع کل خرید:</span>
-                <span>{order.subtotal.toLocaleString('fa-IR')} تومان</span>
+            <div className="space-y-1.5 text-[10px] border-t border-dashed border-slate-300 pt-2">
+              <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                <span className="text-slate-500">جمع کل خرید:</span>
+                <span className="font-medium text-slate-950">{order.subtotal.toLocaleString('fa-IR')} تومان</span>
               </div>
               {order.discount > 0 && (
-                <div className="flex justify-between text-red-600">
+                <div className="flex flex-wrap justify-between gap-x-2 items-baseline text-red-600">
                   <span>تخفیف ویژه:</span>
-                  <span>- {order.discount.toLocaleString('fa-IR')} تومان</span>
+                  <span className="font-bold">- {order.discount.toLocaleString('fa-IR')} تومان</span>
                 </div>
               )}
               {order.tax > 0 && (
-                <div className="flex justify-between">
-                  <span>مالیات بر ارزش افزوده ({settings.taxPercent}٪):</span>
-                  <span>{order.tax.toLocaleString('fa-IR')} تومان</span>
+                <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                  <span className="text-slate-500">مالیات ارزش افزوده ({settings.taxPercent}٪):</span>
+                  <span className="font-medium text-slate-950">{order.tax.toLocaleString('fa-IR')} تومان</span>
                 </div>
               )}
               {order.deliveryFee > 0 && (
-                <div className="flex justify-between">
-                  <span>هزینه پیک / ارسال:</span>
-                  <span>{order.deliveryFee.toLocaleString('fa-IR')} تومان</span>
+                <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                  <span className="text-slate-500">هزینه پیک / ارسال:</span>
+                  <span className="font-medium text-slate-950">{order.deliveryFee.toLocaleString('fa-IR')} تومان</span>
                 </div>
               )}
               
               <div className="border-t border-dashed border-slate-400 my-2 pt-1"></div>
               
-              <div className="flex justify-between text-xs font-black">
+              <div className="flex flex-wrap justify-between gap-x-2 items-baseline text-xs font-black text-slate-950">
                 <span>مبلغ قابل پرداخت:</span>
                 <span>{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
               </div>
-              <div className="flex justify-between text-[10px] mt-1 text-slate-500">
+              <div className="flex flex-wrap justify-between gap-x-2 items-baseline text-[10px] mt-1 text-slate-500">
                 <span>روش پرداخت:</span>
-                <span className="font-bold">
+                <span className="font-bold text-slate-800">
                   {order.paymentMethod === 'pos' ? 'کارتخوان فروشگاهی' : 
                    order.paymentMethod === 'cash' ? 'نقدی / پرداخت در محل' : 'پرداخت آنلاین'}
                 </span>
@@ -192,30 +224,42 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               </div>
             </div>
           </div>
-
         </div>
 
+      </div>
+
         {/* Footer print action (no-print) */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex gap-3 no-print">
-          <button
-            onClick={handlePrint}
-            className="flex-1 bg-orange-600 hover:bg-orange-700 text-white py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-orange-600/20 active:scale-[0.98] transition-all"
-          >
-            <Printer className="w-5 h-5" />
-            ارسال به پرینتر (چاپ فاکتور)
-          </button>
+        <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col gap-2.5 no-print shrink-0">
+          <div className="flex gap-2.5">
+            <button
+              onClick={handlePrint}
+              className="flex-1 bg-orange-600 hover:bg-orange-700 text-white py-3.5 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-lg shadow-orange-600/20 active:scale-[0.98] transition-all text-xs border-none cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              چاپ فاکتور
+            </button>
+            {onSendSMS && (
+              <button
+                onClick={handleSendSMS}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 px-3 rounded-xl font-black flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/10 active:scale-[0.98] transition-all text-xs border-none cursor-pointer"
+              >
+                ارسال پیامکی فاکتور 📱
+              </button>
+            )}
+          </div>
           <button
             onClick={onClose}
-            className="px-5 py-3 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl font-bold transition-all"
+            className="w-full py-2.5 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl font-bold transition-all text-xs cursor-pointer"
           >
             بستن پیش‌نمایش
           </button>
         </div>
       </div>
+    </div>
 
       {/* Hidden print-only clone outside the modal for neat systemic print triggering */}
-      <div className="print-only-container">
-        <div className="w-[80mm] min-h-[120mm] bg-white text-black p-4 font-sans text-xs">
+      <div className="print-only-container hidden">
+        <div className="min-h-fit bg-white text-black p-4 font-sans text-xs">
           <div className="text-center mb-4">
             <h1 className="text-sm font-bold mb-1">{settings.name}</h1>
             <p className="text-[9px] text-slate-500 mb-1">فاکتور فروشگاهی (پاچینی و سوخاری)</p>
@@ -248,18 +292,18 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             )}
           </div>
           <div className="border-t border-dashed border-black my-2"></div>
-          <table className="w-full text-right mb-2 text-[9px]">
+          <table className="w-full text-right mb-2 text-[9px] table-fixed">
             <thead>
               <tr className="border-b border-dashed border-black font-bold">
-                <th className="pb-1 text-right">آیتم</th>
-                <th className="pb-1 text-center">تعداد</th>
-                <th className="pb-1 text-left">قیمت</th>
+                <th className="pb-1 text-right w-[55%]">آیتم</th>
+                <th className="pb-1 text-center w-[15%]">تعداد</th>
+                <th className="pb-1 text-left w-[30%]">قیمت</th>
               </tr>
             </thead>
             <tbody>
               {order.items.map((item, index) => (
                 <tr key={index} className="border-b border-dashed border-slate-300">
-                  <td className="py-1 text-right">{item.name}</td>
+                  <td className="py-1 text-right break-words leading-tight pl-1">{item.name}</td>
                   <td className="py-1 text-center">{item.quantity}</td>
                   <td className="py-1 text-left">{(item.price * item.quantity).toLocaleString('fa-IR')}</td>
                 </tr>
@@ -302,6 +346,6 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 };

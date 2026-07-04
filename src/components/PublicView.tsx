@@ -1101,7 +1101,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               value={deliveryAddress}
                               onChange={(e) => setDeliveryAddress(e.target.value)}
                               className="w-full bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-orange-200 font-medium transition-all"
-                              placeholder="مثال: ساری، خیابان مهدیه، کوچه فردوس..."
+                              placeholder="مثال: خیابان، کوچه، پلاک، واحد"
                               rows={2}
                             />
                           </div>
@@ -1823,7 +1823,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       value={profileName}
                       onChange={(e) => setProfileName(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-sky-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-sky-200 font-bold transition-all"
-                      placeholder="مثال: سینا محمدی"
+                      placeholder="مثال: محمد گلی"
                     />
                   </div>
 
@@ -1836,7 +1836,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       value={profilePhone}
                       onChange={(e) => setProfilePhone(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-sky-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-sky-200 font-mono font-bold text-right transition-all"
-                      placeholder="مثال: 09112223344"
+                      placeholder="مثال: 09119561327"
                     />
                     <span className="block text-[9px] text-slate-400 leading-relaxed">
                       💡 تلفن همراه شما برای ورود به حساب و تطبیق فاکتورهای تلفنی/حضوری قبلی شما استفاده می‌شود.
@@ -1850,7 +1850,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       value={profileAddress}
                       onChange={(e) => setProfileAddress(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-sky-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-sky-200 font-medium transition-all"
-                      placeholder="مثال: ساری، خیابان قارن، کوچه ارم، پلاک ۱۰"
+                      placeholder="مثال: خیابان، کوچه، پلاک، واحد"
                       rows={2}
                     />
                   </div>
