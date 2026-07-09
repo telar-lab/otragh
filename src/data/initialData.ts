@@ -8,7 +8,7 @@ import { MenuItem, Customer, Order, StoreSettings } from '../types';
 export const INITIAL_MENU_ITEMS: MenuItem[] = [
   {
     id: 'm1',
-    name: 'پاچینی ویژه زغالی (۶ عدد)',
+    name: 'بریونی ویژه زغالی (۶ عدد)',
     price: 185000,
     category: 'roasted',
     description: 'کتف و بال مرغ طعم‌دار شده با سس مخصوص، برشته شده روی زغال داغ به همراه دورچین خیارشور، گوجه و پیاز و جعفری',
@@ -40,18 +40,18 @@ export const INITIAL_MENU_ITEMS: MenuItem[] = [
   },
   {
     id: 'm5',
-    name: 'پکیج اقتصادی پاچینی دو نفره',
+    name: 'پکیج اقتصادی بریونی دو نفره',
     price: 320000,
     category: 'combos',
-    description: '۱۰ عدد کتف و بال پاچینی زغالی + سیب زمینی سرخ کرده خانواده + ۲ عدد نوشابه قوطی',
+    description: '۱۰ عدد کتف و بال بریونی زغالی + سیب زمینی سرخ کرده خانواده + ۲ عدد نوشابه قوطی',
     isAvailable: true,
   },
   {
     id: 'm6',
-    name: 'سیب‌زمینی سرخ‌کرده ویژه با ادویه پاچینی',
+    name: 'سیب‌زمینی سرخ‌کرده ویژه با ادویه بریونی',
     price: 85000,
     category: 'sides',
-    description: 'سیب‌زمینی خلالی ضخیم و ترد، طعم‌دار شده با ترکیب ادویه‌جات مخصوص پاچینی',
+    description: 'سیب‌زمینی خلالی ضخیم و ترد، طعم‌دار شده با ترکیب ادویه‌جات مخصوص بریونی',
     isAvailable: true,
   },
   {
@@ -191,8 +191,8 @@ export const INITIAL_ORDERS: Order[] = [
     customerPhone: '09118500400',
     customerAddress: 'ساری ، راهبند ، بعد از بالادزا ، مازند صنعت',
     items: [
-      { menuItemId: 'm1', name: 'پاچینی ویژه زغالی (۶ عدد)', price: 185000, quantity: 2 },
-      { menuItemId: 'm6', name: 'سیب‌زمینی سرخ‌کرده ویژه با ادویه پاچینی', price: 85000, quantity: 1 },
+      { menuItemId: 'm1', name: 'بریونی ویژه زغالی (۶ عدد)', price: 185000, quantity: 2 },
+      { menuItemId: 'm6', name: 'سیب‌زمینی سرخ‌کرده ویژه با ادویه بریونی', price: 85000, quantity: 1 },
       { menuItemId: 'm9', name: 'نوشابه قوطی (کوکا کولا / فانتا)', price: 25000, quantity: 2 }
     ],
     subtotal: 505000,
@@ -235,7 +235,7 @@ export const INITIAL_ORDERS: Order[] = [
     customerAddress: 'قائم شهر ، خیابان نیما',
     items: [
       { menuItemId: 'm3', name: 'فیله سوخاری اسپایسی (۴ تکه)', price: 210000, quantity: 1 },
-      { menuItemId: 'm6', name: 'سیب‌زمینی سرخ‌کرده ویژه با ادویه پاچینی', price: 85000, quantity: 1 },
+      { menuItemId: 'm6', name: 'سیب‌زمینی سرخ‌کرده ویژه با ادویه بریونی', price: 85000, quantity: 1 },
       { menuItemId: 'm9', name: 'نوشابه قوطی (کوکا کولا / فانتا)', price: 25000, quantity: 1 }
     ],
     subtotal: 320000,
@@ -250,7 +250,7 @@ export const INITIAL_ORDERS: Order[] = [
 ];
 
 export const INITIAL_SETTINGS: StoreSettings = {
-  name: 'پاچینی اتراق ساری (برشته و سوخاری)',
+  name: 'بریونی اتراق ساری',
   phone: '0911-740-0281',
   address: 'ساری - خیابان مهدیه - قبل از چهار راه',
   workingHours: 'همه‌روزه از ساعت 16 الی 24',

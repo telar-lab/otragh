@@ -23,6 +23,7 @@ export interface MenuItem {
   description: string;
   isAvailable: boolean;
   image?: string;
+  imageUrl?: string;
   dailyStock?: number; // portion count available today, undefined or negative for unlimited
 }
 
@@ -61,7 +62,7 @@ export interface Order {
   deliveryFee: number;
   totalAmount: number;
   paymentMethod: 'cash' | 'pos' | 'online';
-  status: 'pending' | 'preparing' | 'sent' | 'completed' | 'cancelled';
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
   createdAt: string;
   notes?: string; // Optional driver/chef instructions
   rating?: number; // Customer star rating 1-5

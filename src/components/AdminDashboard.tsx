@@ -56,8 +56,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [smsCampaigns, setSmsCampaigns] = useState<SMSCampaign[]>([
     {
       id: 'sms-1',
-      title: 'تخفیف آخر هفته پاچینی اتراق',
-      message: 'سلام جناب {نام}، آخر هفته را با پاچینی اتراق بگذرانید! ۲۰ درصد تخفیف ویژه برای خرید بالای ۲۰۰ هزار تومان با کد: PACHINI_WEEK',
+      title: 'تخفیف آخر هفته بریونی اتراق',
+      message: 'سلام جناب {نام}، آخر هفته را با بریونی اتراق بگذرانید! ۲۰ درصد تخفیف ویژه برای خرید بالای ۲۰۰ هزار تومان با کد: BERYOON_WEEK',
       recipientCount: 5,
       targetGroup: 'all',
       sentAt: getPersianDateTime(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)),
@@ -66,7 +66,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     {
       id: 'sms-2',
       title: 'تبریک عید نوروز',
-      message: 'سال نو مبارک {نام} عزیز! پاچینی اتراق سالی سرشار از برکت و سلامتی را برای شما آرزومند است. تخفیف ویژه نوروزی در شعب ما منتظر شماست.',
+      message: 'سال نو مبارک {نام} عزیز! بریونی اتراق سالی سرشار از برکت و سلامتی را برای شما آرزومند است. تخفیف ویژه نوروزی در شعب ما منتظر شماست.',
       recipientCount: 3,
       targetGroup: 'loyal',
       sentAt: getPersianDateTime(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
@@ -119,6 +119,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [menuFormDesc, setMenuFormDesc] = useState('');
   const [menuFormAvailable, setMenuFormAvailable] = useState(true);
   const [menuFormStock, setMenuFormStock] = useState<string>('');
+  const [menuFormImageUrl, setMenuFormImageUrl] = useState<string>('');
+  const [imageSourceTab, setImageSourceTab] = useState<'upload' | 'url'>('upload');
 
   // SMS Panel State
   const [smsTitle, setSmsTitle] = useState('');
@@ -350,22 +352,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleUpdateOrderStatus = (orderId: string, newStatus: Order['status']) => {
     setOrders(prev => prev.map(o => {
       if (o.id === orderId) {
-        // Trigger simulated SMS notification
-        let statusText = '';
-        if (newStatus === 'preparing') statusText = 'تایید شده و در حال پخت است';
-        else if (newStatus === 'sent') statusText = 'تحویل پیک موتوری شد و در مسیر ارسال به شماست';
-        else if (newStatus === 'completed') statusText = 'تحویل گردید و فاکتور نهایی با موفقیت تسویه شد';
-        else if (newStatus === 'cancelled') statusText = 'متاسفانه لغو گردید. جهت پیگیری تماس بگیرید';
-
-        const smsContent = `مشتری گرامی ${o.customerName}، سفارش شما به شماره فاکتور ${o.orderNumber} ${statusText}.\nباتشکر، پاچینی اتراق ساری\nتلفن تماس: ${settings.phone}`;
-        
-        // Show simulated SMS alert on screen
-        setSmsToast({ phone: o.customerPhone, message: smsContent });
-        
-        // Clear toast after 4 seconds
-        setTimeout(() => {
-          setSmsToast(null);
-        }, 4500);
+        if (newStatus === 'confirmed') {
+          // Trigger simulated SMS notification only on confirmation
+          const smsContent = `مشتری گرامی ${o.customerName}، سفارش شما به شماره فاکتور ${o.orderNumber} تایید شد و در حال آماده‌سازی است. تخمین تحویل: ۴۵ دقیقه.\nباتشکر، بریونی اتراق ساری\nتلفن تماس: ${settings.phone}`;
+          
+          // Show simulated SMS alert on screen
+          setSmsToast({ phone: o.customerPhone, message: smsContent });
+          
+          // Clear toast after 4.5 seconds
+          setTimeout(() => {
+            setSmsToast(null);
+          }, 4500);
+        }
 
         return { ...o, status: newStatus };
       }
@@ -519,7 +517,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
 
     // Save next counter increment to localStorage for redundancy
-    localStorage.setItem('pachini_next_customer_code', String(nextCode + 1));
+    localStorage.setItem('beryoon_next_customer_code', String(nextCode + 1));
 
     setCustomers(prev => [...prev, newCust]);
     if (isQuick) {
@@ -671,7 +669,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       order.items.map(it => `${it.name} (${it.quantity}x)`).join(' - '),
       order.totalAmount || 0,
       order.paymentMethod === 'pos' ? 'کارتخوان' : order.paymentMethod === 'cash' ? 'نقدی/محل' : 'آنلاین',
-      order.status === 'pending' ? 'در انتظار تایید' : order.status === 'preparing' ? 'در حال پخت' : order.status === 'sent' ? 'ارسال با پیک' : order.status === 'completed' ? 'تحویل شده' : 'لغو شده'
+      order.status === 'pending' ? 'در انتظار تایید' : order.status === 'confirmed' ? 'تایید شده و در حال پخت' : order.status === 'completed' ? 'تحویل شده' : 'لغو شده'
     ]);
 
     // Build CSV Content (with UTF-8 BOM so Persian characters render correctly in Excel)
@@ -708,7 +706,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             category: menuFormCategory,
             description: menuFormDesc,
             isAvailable: menuFormAvailable,
-            dailyStock: parsedStock
+            dailyStock: parsedStock,
+            imageUrl: menuFormImageUrl || undefined,
+            image: menuFormImageUrl || undefined
           };
         }
         return item;
@@ -723,7 +723,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         category: menuFormCategory,
         description: menuFormDesc,
         isAvailable: menuFormAvailable,
-        dailyStock: parsedStock
+        dailyStock: parsedStock,
+        imageUrl: menuFormImageUrl || undefined,
+        image: menuFormImageUrl || undefined
       };
       setMenuItems(prev => [...prev, newItem]);
       setIsAddingMenuItem(false);
@@ -735,6 +737,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormDesc('');
     setMenuFormAvailable(true);
     setMenuFormStock('');
+    setMenuFormImageUrl('');
   };
 
   const handleEditMenuClick = (item: MenuItem) => {
@@ -745,6 +748,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormDesc(item.description);
     setMenuFormAvailable(item.isAvailable);
     setMenuFormStock(item.dailyStock !== undefined ? String(item.dailyStock) : '');
+    setMenuFormImageUrl(item.imageUrl || item.image || '');
   };
 
   // 4. MOCK SMS BROADCAST
@@ -1098,7 +1102,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Workspace Title */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 no-print">
           <div>
-            <span className="text-slate-400 text-xs">مدیریت پاچینی اتراق</span>
+            <span className="text-slate-400 text-xs">مدیریت بریونی اتراق</span>
             <h1 className="text-xl md:text-2xl font-black text-slate-800">
               {activeTab === 'reports' && 'داشبورد، گزارش مالی و آمار فروش'}
               {activeTab === 'pos' && 'میز فروشگاهی (صندوق ثبت سفارشات)'}
@@ -1352,10 +1356,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <>
                                 <button
                                   type="button"
-                                  onClick={() => handleUpdateOrderStatus(order.id, 'preparing')}
+                                  onClick={() => handleUpdateOrderStatus(order.id, 'confirmed')}
                                   className="px-2 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-md transition-colors font-extrabold text-[9px] border-none cursor-pointer"
                                 >
-                                  👨‍🍳 شروع پخت
+                                  👨‍🍳 تایید سفارش
                                 </button>
                                 <button
                                   type="button"
@@ -1366,16 +1370,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </button>
                               </>
                             )}
-                            {order.status === 'preparing' && (
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateOrderStatus(order.id, 'sent')}
-                                className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-md transition-colors font-extrabold text-[9px] border-none cursor-pointer"
-                              >
-                                🛵 تحویل به پیک
-                              </button>
-                            )}
-                            {order.status === 'sent' && (
+                            {order.status === 'confirmed' && (
                               <button
                                 type="button"
                                 onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
@@ -2323,8 +2318,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   >
                     <option value="all">همه وضعیت‌ها</option>
                     <option value="pending">در انتظار تایید</option>
-                    <option value="preparing">در حال پخت</option>
-                    <option value="sent">ارسال شده با پیک</option>
+                    <option value="confirmed">تایید شده</option>
                     <option value="completed">تحویل شده (تکمیل شده)</option>
                     <option value="cancelled">لغو شده</option>
                   </select>
@@ -2425,16 +2419,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               در انتظار تایید
                             </span>
                           )}
-                          {order.status === 'preparing' && (
+                          {order.status === 'confirmed' && (
                             <span className="inline-flex items-center gap-1 text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-sky-200">
                               <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
-                              در حال پخت
-                            </span>
-                          )}
-                          {order.status === 'sent' && (
-                            <span className="inline-flex items-center gap-1 text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-purple-200">
-                              <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-bounce"></span>
-                              ارسال با پیک
+                              تایید شده و در حال پخت
                             </span>
                           )}
                           {order.status === 'completed' && (
@@ -2456,10 +2444,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {order.status === 'pending' && (
                               <div className="flex items-center gap-1">
                                 <button
-                                  onClick={() => handleUpdateOrderStatus(order.id, 'preparing')}
+                                  onClick={() => handleUpdateOrderStatus(order.id, 'confirmed')}
                                   className="px-2 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-lg transition-all font-bold text-[9px] cursor-pointer border-none"
                                 >
-                                  👨‍🍳 پخت
+                                  👨‍🍳 تایید
                                 </button>
                                 <button
                                   onClick={() => handleUpdateOrderStatus(order.id, 'cancelled')}
@@ -2469,15 +2457,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </button>
                               </div>
                             )}
-                            {order.status === 'preparing' && (
-                              <button
-                                onClick={() => handleUpdateOrderStatus(order.id, 'sent')}
-                                className="px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-lg transition-all font-bold text-[9px] cursor-pointer border-none"
-                              >
-                                🛵 پیک
-                              </button>
-                            )}
-                            {order.status === 'sent' && (
+                            {order.status === 'confirmed' && (
                               <button
                                 onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
                                 className="px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-lg transition-all font-bold text-[9px] cursor-pointer border-none"
@@ -2581,7 +2561,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     {menuItems.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50">
-                        <td className="p-4 font-bold text-slate-900">{item.name}</td>
+                        <td className="p-4 font-bold text-slate-900">
+                          <div className="flex items-center gap-2.5 text-right">
+                            <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
+                              {item.imageUrl || item.image ? (
+                                <img
+                                  src={item.imageUrl || item.image}
+                                  alt={item.name}
+                                  className="w-full h-full object-cover"
+                                  referrerPolicy="no-referrer"
+                                />
+                              ) : (
+                                <span className="text-sm">🍗</span>
+                              )}
+                            </div>
+                            <span>{item.name}</span>
+                          </div>
+                        </td>
                         <td className="p-4 font-semibold text-slate-600">
                           {item.category === 'roasted' && 'برشته و زغالی'}
                           {item.category === 'crispy' && 'سوخاری'}
@@ -2697,7 +2693,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     value={smsMessage}
                     onChange={(e) => setSmsMessage(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 leading-relaxed"
-                    placeholder="از تگ {نام} برای جاگذاری پویای اسم مشتری می‌توانید استفاده کنید.&#10;مثال: سلام جناب {نام} عزیز، پاچینی ویژه داغ فقط امروز با ارسال رایگان!"
+                    placeholder="از تگ {نام} برای جاگذاری پویای اسم مشتری می‌توانید استفاده کنید.&#10;مثال: سلام جناب {نام} عزیز، بریونی ویژه داغ فقط امروز با ارسال رایگان!"
                   />
                 </div>
 
@@ -2708,8 +2704,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setSmsTitle('تخفیف پاچینی زغالی آخر هفته');
-                        setSmsMessage('سلام جناب {نام}، پایان هفته‌تان را با پاچینی داغ زغالی اتراق عطرآگین کنید! ۱۵٪ تخفیف روی کل فاکتور برای شما. تلفن: ' + settings.phone);
+                        setSmsTitle('تخفیف بریونی زغالی آخر هفته');
+                        setSmsMessage('سلام جناب {نام}، پایان هفته‌تان را با بریونی داغ زغالی اتراق عطرآگین کنید! ۱۵٪ تخفیف روی کل فاکتور برای شما. تلفن: ' + settings.phone);
                       }}
                       className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all"
                     >
@@ -2718,8 +2714,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setSmsTitle('جشن تولد مشتری پاچینی');
-                        setSmsMessage('{نام} عزیز، تولدت مبارک! هدیه پاچینی اتراق به شما یک سیب زمینی سرخ کرده خانواده و دوغ محلی تگری رایگان در خرید امروز شماست.');
+                        setSmsTitle('جشن تولد مشتری بریونی');
+                        setSmsMessage('{نام} عزیز، تولدت مبارک! هدیه بریونی اتراق به شما یک سیب زمینی سرخ کرده خانواده و دوغ محلی تگری رایگان در خرید امروز شماست.');
                       }}
                       className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all"
                     >
@@ -2866,7 +2862,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام کامل فروشگاه (پاچینی):</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام کامل فروشگاه (بریونی):</label>
                 <input
                   type="text"
                   required
@@ -3675,8 +3671,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
                         >
                           <option value="pending">در انتظار تایید</option>
-                          <option value="preparing">در حال پخت</option>
-                          <option value="sent">ارسال با پیک</option>
+                          <option value="confirmed">تایید شده</option>
                           <option value="completed">تحویل شده</option>
                           <option value="cancelled">لغو شده</option>
                         </select>
@@ -3910,8 +3905,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 setCustomers(finalCustomers);
                 setOrders(updatedOrders);
 
-                // Synchronize with pachini_users if registered online
-                const savedUsersStr = localStorage.getItem('pachini_users');
+                // Synchronize with beryoon_users if registered online
+                const savedUsersStr = localStorage.getItem('beryoon_users');
                 if (savedUsersStr) {
                   try {
                     const usersList = JSON.parse(savedUsersStr);
@@ -3927,14 +3922,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }
                       return u;
                     });
-                    localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
+                    localStorage.setItem('beryoon_users', JSON.stringify(updatedUsersList));
                   } catch (err) {
                     console.error('Error synchronizing admin edits to users list', err);
                   }
                 }
 
                 // If currently logged in user matches, update their session too!
-                const currentUserStr = localStorage.getItem('pachini_current_user');
+                const currentUserStr = localStorage.getItem('beryoon_current_user');
                 if (currentUserStr) {
                   try {
                     const curr = JSON.parse(currentUserStr);
@@ -3946,7 +3941,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         address: editCustAddress,
                         addresses: editCustAddresses
                       };
-                      localStorage.setItem('pachini_current_user', JSON.stringify(updatedCurr));
+                      localStorage.setItem('beryoon_current_user', JSON.stringify(updatedCurr));
                     }
                   } catch (e) {}
                 }
@@ -4147,10 +4142,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 type="button"
                 disabled={resetConfirmInput.trim().toUpperCase() !== 'RESET' && resetConfirmInput.trim() !== 'ریست'}
                 onClick={() => {
-                  localStorage.removeItem('pachini_menu');
-                  localStorage.removeItem('pachini_customers');
-                  localStorage.removeItem('pachini_orders');
-                  localStorage.removeItem('pachini_settings');
+                  localStorage.removeItem('beryoon_menu');
+                  localStorage.removeItem('beryoon_customers');
+                  localStorage.removeItem('beryoon_orders');
+                  localStorage.removeItem('beryoon_settings');
                   setShowResetConfirm(false);
                   window.location.reload();
                 }}
@@ -4263,6 +4258,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setMenuFormDesc('');
                   setMenuFormAvailable(true);
                   setMenuFormStock('');
+                  setMenuFormImageUrl('');
                 }}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
               >
@@ -4282,7 +4278,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       value={menuFormName}
                       onChange={(e) => setMenuFormName(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-bold text-slate-800"
-                      placeholder="مثال: پاچینی طعم لیمویی (۸ تایی)"
+                      placeholder="مثال: بریونی طعم لیمویی (۸ تایی)"
                     />
                   </div>
 
@@ -4306,7 +4302,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onChange={(e) => setMenuFormCategory(e.target.value as any)}
                         className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer text-slate-800"
                       >
-                        <option value="roasted">برشته و زغالی (پاچینی)</option>
+                        <option value="roasted">برشته و زغالی (بریونی)</option>
                         <option value="crispy">سوخاری و کرانچی</option>
                         <option value="combos">پکیج‌های اقتصادی و خانواده</option>
                         <option value="sides">پیش‌غذا و دورچین</option>
@@ -4324,6 +4320,99 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-slate-700"
                       placeholder="مثال: کتف و بال سوخاری تند به همراه سیب زمینی سرخ کرده دورچین و سس فلفل تند"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تصویر غذا:</label>
+                    <div className="flex bg-slate-100 p-0.5 rounded-xl mb-3 w-fit">
+                      <button
+                        type="button"
+                        onClick={() => setImageSourceTab('upload')}
+                        className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                          imageSourceTab === 'upload'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                      >
+                        آپلود از دستگاه
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setImageSourceTab('url')}
+                        className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                          imageSourceTab === 'url'
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                      >
+                        لینک اینترنتی
+                      </button>
+                    </div>
+
+                    <div className="flex gap-3 items-center">
+                      {imageSourceTab === 'upload' ? (
+                        <div className="flex-1 bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs relative flex items-center justify-between min-h-[40px]">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                const reader = new FileReader();
+                                reader.onloadend = () => {
+                                  if (typeof reader.result === 'string') {
+                                    setMenuFormImageUrl(reader.result);
+                                  }
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            }}
+                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                          />
+                          <span className="text-slate-500">
+                            {menuFormImageUrl && menuFormImageUrl.startsWith('data:') 
+                              ? 'تصویر جدید انتخاب کنید...' 
+                              : 'انتخاب تصویر یا گرفتن عکس با دوربین...'}
+                          </span>
+                          <span className="bg-slate-100 px-2.5 py-1 rounded-lg text-[10px] font-bold text-slate-600">انتخاب فایل</span>
+                        </div>
+                      ) : (
+                        <input
+                          type="url"
+                          value={menuFormImageUrl.startsWith('data:') ? '' : menuFormImageUrl}
+                          onChange={(e) => setMenuFormImageUrl(e.target.value)}
+                          className="flex-1 bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-slate-700"
+                          placeholder="https://example.com/food-image.jpg"
+                        />
+                      )}
+
+                      {menuFormImageUrl && (
+                        <div className="w-12 h-12 rounded-xl border border-slate-200 overflow-hidden shrink-0 bg-white relative group">
+                          <img
+                            src={menuFormImageUrl}
+                            alt="پیش‌نمایش"
+                            className="w-full h-full object-cover"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              (e.target as any).src = 'https://placehold.co/100x100?text=Error';
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setMenuFormImageUrl('')}
+                            className="absolute inset-0 bg-black/60 text-white text-[9px] font-bold opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
+                          >
+                            حذف
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-[9px] text-slate-400 mt-1">
+                      {imageSourceTab === 'upload' 
+                        ? 'تصویر به صورت مستقیم از دوربین گوشی یا گالری لود می‌شود.' 
+                        : 'یک آدرس اینترنتی از تصویر غذا برای نمایش وارد کنید.'}
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white p-4 rounded-xl border border-slate-150">
@@ -4379,6 +4468,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setMenuFormDesc('');
                     setMenuFormAvailable(true);
                     setMenuFormStock('');
+                    setMenuFormImageUrl('');
                   }}
                   className="px-4 py-2.5 border border-slate-200 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >

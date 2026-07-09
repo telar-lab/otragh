@@ -38,6 +38,13 @@
   --color-brand-primary: var(--color-orange-500);
   --color-brand-secondary: var(--color-yellow-400);
   --color-brand-dark: var(--color-indigo-950);
+  --color-brand-light: var(--color-orange-50);
+
+  /* Design Tokens from Logo */
+  --brand-primary: var(--color-brand-primary);
+  --brand-secondary: var(--color-brand-secondary);
+  --brand-dark: var(--color-brand-dark);
+  --brand-light: var(--color-brand-light);
 
   /* Glowing Custom Shadows */
   --shadow-vibrant: 0 10px 30px -5px rgba(254, 78, 0, 0.25);

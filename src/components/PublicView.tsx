@@ -3,13 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+// Design System: Brand-extracted color palette
+// Primary: #fe4e00 | Background: white/brand-light
+// Typography: slate-900/slate-500 | Single accent: brand-primary
+// No generic orange, no unrelated colors
+
 import React, { useState, useEffect } from 'react';
 import { MenuItem, StoreSettings, User, Order, Customer } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
   User as UserIcon, LogOut, CheckCircle, CreditCard, X, Printer, Check, FileText,
-  Edit, UserCheck, Settings
+  Edit, UserCheck, Settings, Copy, Instagram, Send, Share2, Menu, MessageCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
@@ -45,6 +50,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [favoriteItems, setFavoriteItems] = useState<string[]>([]);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   // Custom interactive UX states
   const [selectedDetailItem, setSelectedDetailItem] = useState<MenuItem | null>(null);
@@ -84,6 +90,33 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [profileAddress, setProfileAddress] = useState('');
   const [profileAddresses, setProfileAddresses] = useState<string[]>([]);
   const [newAddressInput, setNewAddressInput] = useState('');
+  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+
+  // Added item button text state
+  const [addedItemId, setAddedItemId] = useState<string | null>(null);
+  const [copiedOrder, setCopiedOrder] = useState(false);
+  // Checkout progress steps
+  const [checkoutStep, setCheckoutStep] = useState<'cart' | 'delivery'>('cart');
+
+  // Cart toast state
+  const [cartToast, setCartToast] = useState<string | null>(null);
+
+  // Auto-dismiss cart toast after 2 seconds
+  useEffect(() => {
+    if (cartToast) {
+      const timer = setTimeout(() => {
+        setCartToast(null);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [cartToast]);
+
+  // Reset checkout step to 'cart' when drawer is closed
+  useEffect(() => {
+    if (!isCartOpen) {
+      setCheckoutStep('cart');
+    }
+  }, [isCartOpen]);
 
   // Reset customization options when selected detail item changes
   useEffect(() => {
@@ -98,6 +131,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
   useEffect(() => {
     if (currentUser) {
       setDeliveryAddress(currentUser.address || '');
+      setProfileAddresses(currentUser.addresses || []);
+    } else {
+      setProfileAddresses([]);
     }
   }, [currentUser]);
 
@@ -131,12 +167,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
     };
 
     // 2. Save/Update users directory list in localStorage
-    const savedUsersStr = localStorage.getItem('pachini_users');
+    const savedUsersStr = localStorage.getItem('beryoon_users');
     if (savedUsersStr) {
       try {
         const usersList: User[] = JSON.parse(savedUsersStr);
         const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
-        localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
+        localStorage.setItem('beryoon_users', JSON.stringify(updatedUsersList));
       } catch (err) {
         console.error('Error parsing/saving users list', err);
       }
@@ -195,7 +231,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
   const categories = [
     { id: 'all', name: 'همه آیتم‌ها' },
-    { id: 'roasted', name: 'برشته و زغالی (پاچینی)' },
+    { id: 'roasted', name: 'برشته و زغالی (بریونی)' },
     { id: 'crispy', name: 'سوخاری و کرانچی' },
     { id: 'combos', name: 'پکیج‌های اقتصادی' },
     { id: 'sides', name: 'پیش‌غذا و دورچین' },
@@ -219,6 +255,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
   // Cart operations
   const addToCart = (item: MenuItem) => {
+    const baseId = item.id.split('-')[0];
+    setAddedItemId(baseId);
+    setTimeout(() => {
+      setAddedItemId(null);
+    }, 1000);
+
     setCart(prev => {
       const existing = prev.find(i => i.menuItem.id === item.id);
       if (existing) {
@@ -226,7 +268,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       }
       return [...prev, { menuItem: item, quantity: 1 }];
     });
-    setIsCartOpen(true);
+    setCartToast(`✓ ${item.name} به سبد اضافه شد`);
   };
 
   const updateCartQty = (id: string, qty: number) => {
@@ -246,7 +288,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   
   // Calculate promo discount
   let cartPromoDiscount = 0;
-  if (activeCoupon === 'PACHINI1405') {
+  if (activeCoupon === 'BERYOON1405') {
     cartPromoDiscount = Math.round(cartSubtotal * 0.15); // 15% discount
   } else if (activeCoupon === 'SARI_CITY') {
     cartPromoDiscount = Math.round(cartSubtotal * 0.10); // 10% discount
@@ -299,12 +341,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
       };
 
       // Sync user back to users list in localStorage
-      const savedUsersStr = localStorage.getItem('pachini_users');
+      const savedUsersStr = localStorage.getItem('beryoon_users');
       if (savedUsersStr) {
         try {
           const usersList: User[] = JSON.parse(savedUsersStr);
           const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
-          localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
+          localStorage.setItem('beryoon_users', JSON.stringify(updatedUsersList));
         } catch (e) {
           console.error(e);
         }
@@ -398,192 +440,403 @@ export const PublicView: React.FC<PublicViewProps> = ({
     window.print();
   };
 
+  // Check if total items in menu that are available is less than 5, or if any available item has dailyStock < 5
+  const availableCount = menuItems.filter(item => item.isAvailable && (item.dailyStock === undefined || item.dailyStock > 0)).length;
+  const isLowStock = availableCount < 5 || menuItems.some(item => item.isAvailable && item.dailyStock !== undefined && item.dailyStock > 0 && item.dailyStock < 5);
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans relative" style={{ direction: 'rtl' }}>
       
-      {/* Top sticky banner informing user auth state */}
-      <div className="bg-orange-600 text-white text-xs py-2 px-4 text-center flex flex-col sm:flex-row justify-between items-center gap-2 no-print relative z-30">
-        <div className="mx-auto flex items-center gap-2">
-          <Flame className="w-4 h-4 animate-pulse text-yellow-300" />
-          <span>به منوی آنلاین {settings.name} خوش آمدید! هم‌اکنون می‌توانید آنلاین سفارش خود را ثبت کنید.</span>
-        </div>
-        
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-center">
-          {currentUser ? (
-            <div className="flex items-center gap-2 bg-white/10 py-1 px-3 rounded-xl border border-white/10 text-[11px]">
-              <span className="font-bold">
-                👤 {currentUser.role === 'admin' ? 'مدیر:' : 'کاربر:'} {currentUser.name}
-              </span>
-              {currentUser.role !== 'admin' && (
-                <span className="bg-amber-400 text-slate-900 font-extrabold px-1.5 py-0.5 rounded-lg text-[9px] animate-pulse shrink-0 flex items-center gap-0.5">
-                  🎁 {(currentUser.loyaltyPoints || 0).toLocaleString('fa-IR')} امتیاز اتراق
-                </span>
-              )}
-              {currentUser.role !== 'admin' && (
-                <>
-                  <button
-                    onClick={() => setShowOrderHistory(true)}
-                    className="bg-yellow-400 hover:bg-yellow-500 text-slate-950 font-black py-0.5 px-2 rounded-lg transition-all cursor-pointer mr-0.5 ml-0.5 text-[10px] flex items-center gap-1 border-none"
-                  >
-                    <span>📋 سفارش‌ها</span>
-                  </button>
-                  <button
-                    onClick={() => setShowProfileModal(true)}
-                    className="bg-sky-500 hover:bg-sky-600 text-white font-black py-0.5 px-2 rounded-lg transition-all cursor-pointer mr-0.5 ml-0.5 text-[10px] flex items-center gap-1 border-none"
-                  >
-                    <Settings className="w-3 h-3" />
-                    <span>آدرس‌ها و پروفایل</span>
-                  </button>
-                </>
-              )}
-              {currentUser.role === 'admin' && (
-                <button
-                  onClick={onEnterAdmin}
-                  className="bg-yellow-400 hover:bg-yellow-500 text-slate-950 font-black py-0.5 px-2 rounded-lg transition-all cursor-pointer ml-1"
-                >
-                  پنل مدیریت
-                </button>
-              )}
+      {/* Real Responsive Sticky Navbar */}
+      <nav className="bg-white/80 backdrop-blur-md border-b border-brand-primary/10 sticky top-0 z-50 no-print shadow-xs" style={{ direction: 'rtl' }}>
+        <div className="w-full px-4 md:px-8 py-3 flex items-center justify-between">
+          
+          {/* Logo & Links (Desktop) / Hamburger & Logo (Mobile) */}
+          <div className="flex items-center gap-3">
+            {/* Hamburger Button (Mobile) */}
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="p-1.5 md:hidden rounded-lg hover:bg-brand-primary/5 text-slate-550 transition-colors border-none bg-transparent cursor-pointer"
+              title="منو"
+            >
+              <div className="w-5 h-4 flex flex-col justify-between">
+                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-transform duration-200 ${isMobileMenuOpen ? 'rotate-45 translate-y-1.5' : ''}`}></span>
+                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-opacity duration-200 ${isMobileMenuOpen ? 'opacity-0' : ''}`}></span>
+                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-transform duration-200 ${isMobileMenuOpen ? '-rotate-45 -translate-y-1.5' : ''}`}></span>
+              </div>
+            </button>
+ 
+            {/* Brand Logo and Name */}
+            <div 
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} 
+              className="flex items-center gap-2 cursor-pointer"
+            >
+              <div className="p-0.5 bg-gradient-to-tr from-brand-primary to-brand-secondary rounded-full shrink-0">
+                <img
+                  src={logo}
+                  alt={settings.name}
+                  className="w-8 h-8 rounded-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+              <span className="font-black text-slate-900 text-sm md:text-base tracking-tight">{settings.name}</span>
+            </div>
+ 
+            {/* Navigation Links (Desktop only) */}
+            <div className="hidden md:flex items-center gap-6 mr-6 text-xs font-black text-slate-600">
               <button
-                onClick={() => setCurrentUser(null)}
-                className="text-red-200 hover:text-white font-extrabold flex items-center gap-0.5 cursor-pointer ml-1 mr-1"
-                title="خروج از حساب کاربری"
+                onClick={() => {
+                  const element = document.getElementById('menu-section');
+                  if (element) element.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="hover:text-brand-primary transition-colors border-none bg-transparent cursor-pointer"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>خروج</span>
+                منوی غذاها
+              </button>
+              <button
+                onClick={() => {
+                  const element = document.getElementById('footer-section');
+                  if (element) element.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="hover:text-brand-primary transition-colors border-none bg-transparent cursor-pointer"
+              >
+                تماس با ما
               </button>
             </div>
-          ) : (
-            <button 
-              onClick={() => setShowAuthModalInPublic(true)}
-              className="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold py-1 px-3 rounded-lg flex items-center gap-1 transition-all cursor-pointer"
+          </div>
+ 
+          {/* Actions & Profiles */}
+          <div className="flex items-center gap-2.5">
+            {/* User Profile / Login */}
+            {currentUser ? (
+              <div className="relative">
+                {/* Backdrop Click Catcher when open */}
+                {isProfileDropdownOpen && (
+                  <div 
+                    className="fixed inset-0 z-40 bg-transparent" 
+                    onClick={() => setIsProfileDropdownOpen(false)}
+                  />
+                )}
+                
+                {/* Profile Circle Icon Button */}
+                <button
+                  onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+                  className="relative z-50 w-9 h-9 rounded-full bg-brand-primary text-white flex items-center justify-center cursor-pointer border-none shadow-md shadow-brand-primary/15 hover:scale-[1.03] active:scale-[0.97] transition-all select-none focus:outline-none"
+                  title={currentUser.name || 'حساب کاربری'}
+                >
+                  <UserIcon className="w-4.5 h-4.5" />
+                </button>
+
+                {/* Dropdown Menu Panel */}
+                <AnimatePresence>
+                  {isProfileDropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                      transition={{ duration: 0.15, ease: 'easeOut' }}
+                      className="absolute left-0 mt-2 w-56 bg-white border border-slate-100 rounded-2xl shadow-xl z-50 overflow-hidden text-right py-1"
+                      style={{ direction: 'rtl' }}
+                    >
+                      {/* Dropdown Header: Name & Phone */}
+                      <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/50 shrink-0">
+                        <p className="font-black text-slate-900 text-xs">{currentUser.name || 'مشتری عزیز'}</p>
+                        <p className="font-mono text-slate-400 text-[10px] mt-0.5 select-all">{currentUser.phone}</p>
+                      </div>
+
+                      {/* Loyalty Badge (if not admin) */}
+                      {currentUser.role !== 'admin' && (
+                        <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-amber-50/40 shrink-0">
+                          <span className="text-[10px] text-slate-500 font-bold">باشگاه وفاداری:</span>
+                          <span className="bg-amber-100 text-amber-800 font-black px-2.5 py-0.5 rounded-lg text-[10px] flex items-center gap-1">
+                            <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
+                            {currentUser.loyaltyPoints ? currentUser.loyaltyPoints.toLocaleString('fa-IR') : '۰'} امتیاز
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Menu Actions */}
+                      <div className="py-1">
+                        {currentUser.role === 'admin' && (
+                          <button
+                            onClick={() => {
+                              onEnterAdmin();
+                              setIsProfileDropdownOpen(false);
+                            }}
+                            className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
+                          >
+                            <Settings className="w-4 h-4 text-brand-primary shrink-0" />
+                            <span>پنل مدیریت سیستم</span>
+                          </button>
+                        )}
+
+                        {currentUser.role !== 'admin' && (
+                          <>
+                            <button
+                              onClick={() => {
+                                setShowOrderHistory(true);
+                                setIsProfileDropdownOpen(false);
+                              }}
+                              className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
+                            >
+                              <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span>سفارشات من</span>
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                setShowProfileModal(true);
+                                setIsProfileDropdownOpen(false);
+                              }}
+                              className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
+                            >
+                              <Settings className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span>آدرس‌ها و تنظیمات</span>
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          onClick={() => {
+                            setCurrentUser(null);
+                            setIsProfileDropdownOpen(false);
+                          }}
+                          className="w-full text-right px-4 py-2.5 hover:bg-red-50 text-red-600 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer border-t border-slate-100"
+                        >
+                          <LogOut className="w-4 h-4 text-red-500 shrink-0" />
+                          <span>خروج از حساب</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ) : (
+              <button 
+                onClick={() => setShowAuthModalInPublic(true)}
+                className="bg-brand-primary hover:bg-brand-primary/95 text-white text-xs font-black py-2 px-4 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer border-none shadow-md shadow-brand-primary/10"
+              >
+                <UserIcon className="w-4 h-4" />
+                <span className="hidden sm:inline">ورود / عضویت مشتریان</span>
+              </button>
+            )}
+ 
+            {/* Shopping Cart Badge Trigger */}
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="relative p-2.5 bg-brand-light hover:bg-brand-light/85 text-brand-primary rounded-xl transition-all border-none bg-transparent cursor-pointer flex items-center justify-center gap-1"
+              title="سبد خرید"
             >
-              <UserIcon className="w-3.5 h-3.5" />
-              <span>ورود / عضویت مشتریان</span>
+              <ShoppingCart className="w-4.5 h-4.5" />
+              {cart.length > 0 && (
+                <span className="absolute -top-1.5 -left-1.5 w-5 h-5 bg-red-600 text-white text-[9px] font-mono font-black rounded-full flex items-center justify-center ring-2 ring-white animate-scale-in">
+                  {cart.reduce((acc, curr) => acc + curr.quantity, 0).toLocaleString('fa-IR')}
+                </span>
+              )}
             </button>
-          )}
+          </div>
         </div>
-      </div>
+ 
+        {/* Mobile menu slider/drawer links */}
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="md:hidden border-t border-slate-100 bg-white px-4 py-3 flex flex-col gap-3.5 text-xs font-black text-slate-600"
+            >
+              <button
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  const element = document.getElementById('menu-section');
+                  if (element) element.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="hover:text-brand-primary text-right py-1 border-none bg-transparent cursor-pointer"
+              >
+                منوی غذاها
+              </button>
+              <button
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  const element = document.getElementById('footer-section');
+                  if (element) element.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="hover:text-brand-primary text-right py-1 border-none bg-transparent cursor-pointer"
+              >
+                تماس با ما
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </nav>
 
       {/* Hero Header Section */}
-      <div className="relative bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 text-white py-16 md:py-24 overflow-hidden px-4 no-print">
-        {/* Abstract design blobs */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-orange-600/10 rounded-full blur-3xl -mr-32 -mt-32"></div>
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-yellow-500/10 rounded-full blur-3xl -ml-32 -mb-32"></div>
+      <div className="relative w-full bg-gradient-to-t from-brand-dark via-brand-dark/95 to-brand-dark/85 text-white py-20 md:py-32 overflow-hidden px-4 no-print flex flex-col items-center justify-center">
+        {/* Abstract design blobs/overlays to mimic a high-end photo background feel */}
+        <div className="absolute inset-0 bg-radial-gradient from-transparent via-brand-dark/80 to-brand-dark/95 mix-blend-multiply opacity-90"></div>
+        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-brand-primary/10 rounded-full blur-3xl -mr-48 -mt-48"></div>
+        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-brand-secondary/10 rounded-full blur-3xl -ml-48 -mb-48"></div>
 
-        <div className="max-w-6xl mx-auto text-center relative z-10 space-y-6">
+        <div className="max-w-4xl mx-auto text-center relative z-10 space-y-8 flex flex-col items-center">
+          
+          {/* Logo container */}
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.6, type: 'spring' }}
-            className="flex justify-center mb-2"
+            className="flex justify-center"
           >
-            <div className="relative p-1.5 bg-gradient-to-tr from-orange-600 to-yellow-400 rounded-3xl shadow-2xl shadow-orange-600/30">
+            <div className="relative p-1 bg-gradient-to-tr from-brand-primary to-brand-secondary rounded-full shadow-2xl shadow-brand-primary/20">
               <img
                 src={logo}
                 alt="لوگوی اتراق"
-                className="w-24 h-24 md:w-32 md:h-32 rounded-2xl object-cover"
+                className="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover border-2 border-brand-dark"
                 referrerPolicy="no-referrer"
               />
             </div>
           </motion.div>
 
+          {/* Slogan */}
           <motion.div 
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-500/30 text-orange-400 px-4 py-2 rounded-full text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 bg-brand-primary/15 border border-brand-primary/30 text-brand-primary px-3.5 py-1.5 rounded-full text-xs font-black tracking-wide"
           >
-            <Star className="w-4 h-4 fill-orange-400" />
-            <span>بهترین پاچینی زغالی و مرغ سوخاری ساری</span>
+            <Star className="w-3.5 h-3.5 fill-brand-primary" />
+            <span>بهترین بریونی زغالی و مرغ سوخاری ساری</span>
           </motion.div>
-
+ 
+          {/* Large Main Title */}
           <motion.h1 
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="text-3xl md:text-5xl font-extrabold tracking-tight leading-tight"
+            className="text-4xl md:text-6xl font-black tracking-tight leading-tight max-w-3xl"
           >
-            طعم بی‌نظیر <span className="text-orange-500">پاچینی زغالی</span> و مرغ سوخاری برشته
+            بهترین مرغ بریون ساری
           </motion.h1>
-
+ 
+          {/* Subtitle */}
           <motion.p 
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="text-slate-300 max-w-2xl mx-auto text-sm md:text-base leading-relaxed"
+            className="text-slate-300 max-w-2xl mx-auto text-xs md:text-base leading-relaxed font-medium"
           >
-            با استفاده از مرغ کشتار روز، ادویه‌های ارگانیک و دست ساز و پخت تخصصی زغالی و کرانچی. به ما بپیوندید تا لذت واقعی یک غذای ترد و لذیذ را تجربه کنید.
+            تازه‌ترین مرغ روز، پخته روی زغال طبیعی — آماده تحویل در ساری
           </motion.p>
-
-          {/* Quick info badges */}
+ 
+          {/* SINGLE STRONG CTA */}
           <motion.div 
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="w-full max-w-sm"
+          >
+            <button
+              onClick={() => {
+                const element = document.getElementById('menu-section');
+                if (element) {
+                  element.scrollIntoView({ behavior: 'smooth' });
+                }
+              }}
+              className="w-full py-4 px-8 bg-gradient-to-l from-brand-primary to-brand-secondary hover:brightness-110 text-slate-950 font-black text-xs md:text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-xl shadow-brand-primary/30 hover:scale-[1.03] active:scale-97 border-none"
+            >
+              <ShoppingCart className="w-5 h-5 text-slate-950 shrink-0" />
+              <span>سفارش آنلاین و مشاهده منوی غذاها</span>
+            </button>
+          </motion.div>
+
+          {/* Small Store Status Bar below CTA Buttons */}
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-            className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto pt-6"
+            transition={{ duration: 0.5, delay: 0.4 }}
+            className="inline-flex items-center gap-2 bg-slate-900/60 backdrop-blur-xs border border-white/10 px-4 py-2 rounded-full text-[11px] font-bold text-slate-200 shadow-lg"
           >
-            <div className="bg-white/5 backdrop-blur-xs border border-white/10 p-4 rounded-xl flex items-center gap-3 text-right">
-              <div className="p-2.5 bg-orange-500/20 text-orange-400 rounded-lg">
-                <Phone className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-400">تلفن سفارشات مستقیم</p>
-                <p className="text-sm font-bold text-white font-mono">{settings.phone}</p>
-              </div>
-            </div>
+            {settings.isStoreOpen ? (
+              <>
+                <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>امروز باز است (ساعت کاری: {settings.workingHours})</span>
+              </>
+            ) : (
+              <>
+                <span className="flex h-2 w-2 rounded-full bg-red-500"></span>
+                <span>فعلاً تعطیل است</span>
+              </>
+            )}
+          </motion.div>
 
-            <div className="bg-white/5 backdrop-blur-xs border border-white/10 p-4 rounded-xl flex items-center gap-3 text-right">
-              <div className="p-2.5 bg-yellow-500/20 text-yellow-400 rounded-lg">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-400">ساعات کاری مجموعه</p>
-                <p className="text-xs font-bold text-white">{settings.workingHours}</p>
-              </div>
+          {/* Trust Builders Badges below everything */}
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.5 }}
+            className="flex flex-row flex-wrap items-center justify-center gap-3 md:gap-6 text-slate-300 font-extrabold text-[10px] md:text-xs pt-4 w-full"
+          >
+            <div className="bg-white/5 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+              <span>🐔</span>
+              <span>مرغ کشتار روز</span>
             </div>
-
-            <div className="bg-white/5 backdrop-blur-xs border border-white/10 p-4 rounded-xl flex items-center gap-3 text-right">
-              <div className="p-3 bg-indigo-500/20 text-indigo-300 rounded-lg">
-                <MapPin className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-400">آدرس فروشگاه</p>
-                <p className="text-xs font-bold text-white truncate max-w-[180px]">{settings.address}</p>
-              </div>
+            <div className="bg-white/5 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+              <span>🔥</span>
+              <span>پخت زغالی تخصصی</span>
+            </div>
+            <div className="bg-white/5 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+              <span>🛵</span>
+              <span>تحویل داغ در ساری</span>
             </div>
           </motion.div>
+
         </div>
       </div>
 
       {/* Main Container - Food Menu Catalog */}
-      <div className="max-w-6xl mx-auto px-4 py-12 flex-1 w-full space-y-8 no-print">
+      <div id="menu-section" className="max-w-6xl mx-auto px-4 py-12 flex-1 w-full space-y-8 no-print">
         
-        {/* Store Closed Banner */}
-        {settings.isStoreOpen === false && (
+        {/* Intelligent Inventory & Status Notification Banner */}
+        {settings.isStoreOpen === false ? (
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-red-50 border border-red-200 rounded-3xl p-6 text-right flex flex-col md:flex-row items-center gap-4 shadow-xs"
+            className="bg-red-50 border border-red-200 rounded-3xl p-5 text-right flex flex-col md:flex-row items-center gap-4 shadow-xs"
           >
             <div className="w-12 h-12 bg-red-100 rounded-2xl flex items-center justify-center shrink-0">
-              <Clock className="w-6 h-6 text-red-600 animate-pulse" />
+              <Phone className="w-6 h-6 text-red-600 animate-pulse" />
             </div>
             <div className="space-y-1">
-              <h4 className="font-black text-sm text-red-950">مجموعه موقتاً سفارش آنلاین نمی‌پذیرد</h4>
-              <p className="text-xs text-red-700 leading-relaxed font-medium">
-                مشتری گرامی، در حال حاضر امکان ثبت سفارش آنلاین جدید به دلیل تراکم کاری یا اتمام ساعات پخت وجود ندارد. شما می‌توانید همچنان منو و آدرس‌های خود را مدیریت کنید. پس از بازگشایی مجدد، دکمه ارسال سفارش فعال خواهد شد.
+              <h4 className="font-black text-sm text-red-950">سفارشگیری آنلاین فعلاً متوقف است. برای پیشسفارش با ما تماس بگیرید</h4>
+              <p className="text-xs text-red-700 leading-relaxed font-black font-mono">
+                📞 شماره تماس مستقیم: {settings.phone}
               </p>
             </div>
           </motion.div>
-        )}
+        ) : isLowStock ? (
+          <motion.div 
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-amber-50 border border-amber-200 rounded-3xl p-5 text-right flex flex-col md:flex-row items-center gap-4 shadow-xs"
+          >
+            <div className="w-12 h-12 bg-amber-100 rounded-2xl flex items-center justify-center shrink-0">
+              <Flame className="w-6 h-6 text-amber-600 animate-pulse" />
+            </div>
+            <div className="space-y-1">
+              <h4 className="font-black text-sm text-amber-950">🔥 ظرفیت پذیرش سفارش محدود است!</h4>
+              <p className="text-xs text-amber-700 leading-relaxed font-bold">
+                همین حالا سفارش خود را ثبت کنید تا طعم پچینی داغ ساری را از دست ندهید!
+              </p>
+            </div>
+          </motion.div>
+        ) : null}
 
         {/* Title & Filters */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
           <div>
             <h2 className="text-xl md:text-2xl font-black flex items-center gap-2">
               <ShoppingBag className="w-6 h-6 text-orange-600" />
-              منوی محصولات پاچینی اتراق
+              منوی محصولات بریونی اتراق
             </h2>
             <p className="text-slate-500 text-xs mt-1">غذاهای برشته، ترد، تازه و داغ آماده سفارش آنلاین</p>
           </div>
@@ -626,184 +879,139 @@ export const PublicView: React.FC<PublicViewProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredItems.map((item) => (
-              <motion.div
-                key={item.id}
-                layout
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.2 }}
-                onClick={() => setSelectedDetailItem(item)}
-                className="bg-white rounded-2xl border border-slate-200/60 overflow-hidden shadow-xs hover:shadow-lg hover:border-slate-300/80 transition-all flex flex-col group relative cursor-pointer"
-              >
-                {/* Hot item tag */}
-                {item.category === 'roasted' && (
-                  <span className="absolute top-3 right-3 z-10 bg-orange-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
-                    <Flame className="w-3 h-3 text-yellow-300" />
-                    زغالی داغ
-                  </span>
-                )}
-                {item.category === 'crispy' && (
-                  <span className="absolute top-3 right-3 z-10 bg-yellow-500 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">
-                    کرانچی ترد
-                  </span>
-                )}
+            {filteredItems.map((item) => {
+              const cartQty = cart.reduce((sum, i) => (i.menuItem.id === item.id || i.menuItem.id.startsWith(item.id + '-')) ? sum + i.quantity : sum, 0);
 
-                {/* Heart like button */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFavorite(item.id);
-                  }}
-                  className="absolute top-3 left-3 z-10 p-2 bg-white/80 hover:bg-white backdrop-blur-xs rounded-full shadow-xs text-slate-400 hover:text-red-500 transition-all active:scale-90 border-none"
+              return (
+                <motion.div
+                  key={item.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  whileHover={item.isAvailable ? { scale: 1.02, y: -4, transition: { duration: 0.2 } } : {}}
+                  onClick={() => item.isAvailable && setSelectedDetailItem(item)}
+                  className={`bg-white rounded-3xl border border-slate-200/60 overflow-hidden shadow-xs hover:shadow-xl hover:border-slate-300/80 transition-all flex flex-col group relative ${item.isAvailable ? 'cursor-pointer' : 'cursor-not-allowed'}`}
                 >
-                  <Heart className={`w-4 h-4 ${favoriteItems.includes(item.id) ? 'fill-red-500 text-red-500' : ''}`} />
-                </button>
+                  {/* Out of stock overlay */}
+                  {!item.isAvailable && (
+                    <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs flex flex-col items-center justify-center z-20 rounded-3xl select-none">
+                      <div className="bg-red-600/95 text-white text-[11px] font-black uppercase py-2 px-8 rounded-full shadow-lg border border-red-500/30 tracking-wider rotate-[-5deg] scale-110 flex items-center gap-1.5 animate-pulse">
+                        <span className="text-sm">🚫</span>
+                        <span>موجودی تمام شد</span>
+                      </div>
+                    </div>
+                  )}
 
-                {/* Simulated appetising abstract container background */}
-                <div className="h-44 bg-gradient-to-br from-orange-400/10 via-yellow-400/5 to-slate-100 flex items-center justify-center p-6 border-b border-slate-100 group-hover:from-orange-400/15 transition-all">
-                  <div className="text-center space-y-2">
-                    <span className="text-3xl">🍗</span>
-                    <p className="text-[10px] font-mono tracking-wider text-orange-600/60 uppercase font-black">OTRAGH SARIDARAB</p>
-                  </div>
-                </div>
+                  {/* Cart Quantity Badge */}
+                  {cartQty > 0 && (
+                    <span className="absolute top-3 left-12 z-10 bg-emerald-600 text-white text-[10px] font-black px-2.5 py-1.5 rounded-full flex items-center gap-1 shadow-md border border-emerald-500/20">
+                      <span className="w-1.5 h-1.5 bg-white rounded-full animate-ping"></span>
+                      <span>{cartQty.toLocaleString('fa-IR')} عدد در سبد</span>
+                    </span>
+                  )}
 
-                {/* Content */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-1.5 text-right">
-                    <h3 className="font-bold text-slate-900 group-hover:text-orange-600 transition-colors text-sm md:text-base">
-                      {item.name}
-                    </h3>
-                    <p className="text-slate-500 text-xs line-clamp-2 leading-relaxed h-10">
-                      {item.description}
-                    </p>
-                    {item.dailyStock !== undefined && item.isAvailable && (
-                      <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-lg w-fit">
-                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse"></span>
-                        <span>باقی‌مانده امروز: {item.dailyStock.toLocaleString('fa-IR')} عدد</span>
+                  {/* Hot item tag */}
+                  {item.category === 'roasted' && (
+                    <span className="absolute top-3 right-3 z-10 bg-orange-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
+                      <Flame className="w-3 h-3 text-yellow-300" />
+                      زغالی داغ
+                    </span>
+                  )}
+                  {item.category === 'crispy' && (
+                    <span className="absolute top-3 right-3 z-10 bg-yellow-500 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">
+                      کرانچی ترد
+                    </span>
+                  )}
+
+                  {/* Heart like button */}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFavorite(item.id);
+                    }}
+                    className="absolute top-3 left-3 z-10 p-2 bg-white/80 hover:bg-white backdrop-blur-xs rounded-full shadow-xs text-slate-400 hover:text-red-500 transition-all active:scale-90 border-none"
+                  >
+                    <Heart className={`w-4 h-4 ${favoriteItems.includes(item.id) ? 'fill-red-500 text-red-500' : ''}`} />
+                  </button>
+
+                  {/* Simulated appetising abstract container background / Real image rendering */}
+                  <div className="h-44 bg-gradient-to-br from-orange-400/10 via-yellow-400/5 to-slate-100 flex items-center justify-center border-b border-slate-100 group-hover:from-orange-400/15 transition-all overflow-hidden relative">
+                    {item.imageUrl || item.image ? (
+                      <img
+                        src={item.imageUrl || item.image}
+                        alt={item.name}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="text-center space-y-2">
+                        <span className="text-3xl">🍗</span>
+                        <p className="text-[10px] font-mono tracking-wider text-orange-600/60 uppercase font-black">BERYOON OTRAGH</p>
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                    <div className="text-right">
-                      <span className="text-slate-400 text-[10px] block">قیمت محصول</span>
-                      <span className="text-slate-950 font-black text-sm">
-                        {item.price.toLocaleString('fa-IR')} <span className="text-[10px] font-medium text-slate-500">تومان</span>
-                      </span>
-                    </div>
-
-                    <div>
-                      {item.isAvailable ? (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            addToCart(item);
-                          }}
-                          className="px-3.5 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-orange-600/10 hover:shadow-orange-600/20 active:scale-95 border-none"
-                        >
-                          <ShoppingCart className="w-3.5 h-3.5" />
-                          افزودن به سبد
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold border border-slate-200 select-none">
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                          ناموجود موقت
-                        </span>
+                  {/* Content */}
+                  <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                    <div className="space-y-1.5 text-right">
+                      <h3 className="font-bold text-slate-900 group-hover:text-orange-600 transition-colors text-base">
+                        {item.name}
+                      </h3>
+                      <p className="text-slate-500 text-xs line-clamp-2 leading-relaxed h-10">
+                        {item.description}
+                      </p>
+                      {item.dailyStock !== undefined && item.isAvailable && (
+                        <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-lg w-fit">
+                          <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse"></span>
+                          <span>باقی‌مانده امروز: {item.dailyStock.toLocaleString('fa-IR')} عدد</span>
+                        </div>
                       )}
                     </div>
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                      <div className="text-right flex sm:flex-col justify-between items-center sm:items-start w-full sm:w-auto">
+                        <span className="text-slate-400 text-[10px] block font-bold">قیمت محصول</span>
+                        <span className="text-slate-950 font-black text-base sm:text-lg">
+                          {item.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-orange-600">تومان</span>
+                        </span>
+                      </div>
+
+                      <div className="w-full sm:w-auto">
+                        {item.isAvailable ? (
+                          addedItemId === item.id ? (
+                            <span className="w-full sm:w-auto justify-center px-3.5 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-emerald-600/10 select-none">
+                              <Check className="w-3.5 h-3.5" />
+                              اضافه شد
+                            </span>
+                          ) : (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                addToCart(item);
+                              }}
+                              className="w-full sm:w-auto justify-center px-3.5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-orange-600/10 hover:shadow-orange-600/20 active:scale-95 border-none"
+                            >
+                              <ShoppingCart className="w-3.5 h-3.5" />
+                              افزودن به سبد
+                            </button>
+                          )
+                        ) : (
+                          <span className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold border border-slate-200 select-none">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+                            ناموجود موقت
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </motion.div>
-            ))}
+                </motion.div>
+              );
+            })}
           </div>
         )}
 
-        {/* Contact Us Bento Layout */}
-        <div className="bg-white rounded-3xl border border-slate-200/60 shadow-xs overflow-hidden mt-12">
-          <div className="grid grid-cols-1 lg:grid-cols-2">
-            
-            {/* Info details */}
-            <div className="p-8 md:p-12 space-y-8 flex flex-col justify-center">
-              <div className="space-y-2">
-                <span className="text-xs text-orange-600 font-extrabold tracking-widest uppercase">موقعیت و تماس با فروشگاه</span>
-                <h3 className="text-2xl font-black text-slate-900">از کجا و چطور سفارش دهیم؟</h3>
-                <p className="text-slate-500 text-xs leading-relaxed">
-                  ما آماده دریافت سفارشات شما به صورت آنلاین، تلفنی و یا حضوری هستیم. سفارشات محدوده به صورت کاملاً داغ با پیک موتوری ارسال می‌شوند.
-                </p>
-              </div>
 
-              <div className="space-y-4">
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-slate-100 rounded-2xl text-slate-700">
-                    <MapPin className="w-5 h-5 text-orange-600" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-900">نشانی فیزیکی فروشگاه</h4>
-                    <p className="text-slate-600 text-xs mt-1">{settings.address}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-slate-100 rounded-2xl text-slate-700">
-                    <Phone className="w-5 h-5 text-orange-600" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-900">تلفن پشتیبانی و پیک سریع</h4>
-                    <p className="text-slate-600 text-xs mt-1 font-mono">{settings.phone}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-slate-100 rounded-2xl text-slate-700">
-                    <Clock className="w-5 h-5 text-orange-600" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-900">ساعت کار آشپزخانه</h4>
-                    <p className="text-slate-600 text-xs mt-1">{settings.workingHours}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Simulated Map View with Pin */}
-            <div className="bg-slate-100 h-80 lg:h-auto min-h-[300px] relative flex items-center justify-center overflow-hidden border-t lg:border-t-0 lg:border-r border-slate-200">
-              <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#ea580c_1px,transparent_1px)] [background-size:16px_16px]"></div>
-              
-              <div className="absolute inset-0 flex flex-col justify-between p-6">
-                <div className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-slate-200 shadow-sm inline-self-start text-xs font-semibold">
-                  📌 موقعیت ما در نقشه ساری
-                </div>
-                
-                <div className="bg-white p-4 rounded-xl shadow-lg border border-slate-100 space-y-2 max-w-sm ml-auto text-xs">
-                  <h5 className="font-bold text-slate-900">پاچینی زغالی اتراق</h5>
-                  <p className="text-slate-500 text-[10px]">دسترسی آسان از بلوار داراب و خیابان مهدیه</p>
-                  <a 
-                    href={`https://maps.google.com/?q=${encodeURIComponent(settings.address)}`} 
-                    target="_blank" 
-                    rel="noreferrer"
-                    className="text-orange-600 hover:text-orange-700 font-bold block text-[10px] mt-1"
-                  >
-                    مسیریابی با گوگل مپ ↗
-                  </a>
-                </div>
-              </div>
-
-              {/* Pin representation */}
-              <div className="relative z-10 flex flex-col items-center">
-                <div className="absolute -top-12 bg-orange-600 text-white font-bold px-3 py-1 rounded-lg shadow-md text-[10px] whitespace-nowrap animate-bounce">
-                  اینجا هستیم! 🔥
-                </div>
-                <div className="w-12 h-12 rounded-full bg-orange-600/25 flex items-center justify-center animate-ping absolute"></div>
-                <div className="w-10 h-10 rounded-full bg-orange-600 flex items-center justify-center shadow-lg relative border-2 border-white">
-                  <Flame className="w-5 h-5 text-yellow-300" />
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
 
       </div>
 
@@ -825,417 +1033,645 @@ export const PublicView: React.FC<PublicViewProps> = ({
         </div>
       )}
 
-      {/* Cart Drawer / Sidebar Panel */}
+      {/* Full-screen Modal Checkout */}
       <AnimatePresence>
         {isCartOpen && (
-          <div className="fixed inset-0 z-50 no-print flex justify-end">
+          <div className="fixed inset-0 z-50 no-print flex items-center justify-center p-0 md:p-6">
             {/* Backdrop */}
             <motion.div 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsCartOpen(false)}
-              className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
+              className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
             ></motion.div>
 
-            {/* Sidebar container */}
+            {/* Modal Box */}
             <motion.div 
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col z-10 border-r border-slate-100"
+              initial={{ opacity: 0, scale: 0.95, y: 30 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 30 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+              className="relative w-full max-w-4xl bg-white h-full md:h-[90vh] md:rounded-3xl shadow-2xl flex flex-col z-10 overflow-hidden border border-slate-100"
             >
               {/* Header */}
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 bg-orange-100 text-orange-700 rounded-xl">
-                    <ShoppingCart className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-black text-sm text-slate-900">سبد خرید آنلاین شما</h3>
-                    <p className="text-[10px] text-slate-400">فرایند ثبت آنی فاکتور در آشپزخانه ساری</p>
-                  </div>
-                </div>
+              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-white shrink-0" style={{ direction: 'rtl' }}>
+                <h3 className="font-black text-xl text-slate-900">سبد خرید</h3>
                 
                 <button 
+                  type="button"
                   onClick={() => setIsCartOpen(false)}
-                  className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                  className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all cursor-pointer border-none bg-transparent"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Items List */}
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {/* Progress Bar and Steps */}
+              {cart.length > 0 && (
+                <div className="px-6 py-4 bg-white border-b border-slate-100 shrink-0">
+                  <div className="relative flex items-center justify-between w-full max-w-xs mx-auto py-1 no-print" style={{ direction: 'rtl' }}>
+                    
+                    {/* Line between 1 and 2 */}
+                    <div className="absolute top-[16px] right-[15%] left-[15%] h-[2px] z-0 bg-slate-200">
+                      <div className={`h-full transition-all duration-300 bg-brand-primary ${
+                        checkoutStep === 'delivery' ? 'w-full' : 'w-0'
+                      }`}></div>
+                    </div>
+
+                    {/* Step 1 Circle */}
+                    <button 
+                      type="button"
+                      onClick={() => setCheckoutStep('cart')}
+                      className="relative z-10 flex flex-col items-center gap-1.5 focus:outline-none border-none bg-transparent cursor-pointer group"
+                    >
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all ${
+                        checkoutStep === 'cart' || checkoutStep === 'delivery'
+                          ? 'bg-brand-primary text-white' 
+                          : 'bg-white border-2 border-slate-200 text-slate-400'
+                      }`}>
+                        ۱
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-bold">سبد خرید</span>
+                    </button>
+
+                    {/* Step 2 Circle */}
+                    <button 
+                      type="button"
+                      onClick={() => cart.length > 0 && setCheckoutStep('delivery')}
+                      disabled={cart.length === 0}
+                      className="relative z-10 flex flex-col items-center gap-1.5 focus:outline-none border-none bg-transparent cursor-pointer group"
+                    >
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all ${
+                        checkoutStep === 'delivery' 
+                          ? 'bg-brand-primary text-white' 
+                          : 'bg-white border-2 border-slate-200 text-slate-400'
+                      }`}>
+                        ۲
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-bold">تحویل و پرداخت</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Items / Forms List container */}
+              <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
                 {cart.length === 0 ? (
-                  <div className="h-64 flex flex-col items-center justify-center text-center space-y-3">
-                    <span className="text-4xl">🛒</span>
-                    <h4 className="font-bold text-slate-800 text-xs">سبد خرید شما در حال حاضر خالی است</h4>
-                    <p className="text-[11px] text-slate-400 max-w-xs leading-relaxed">
-                      از میان گزینه‌های خوشمزه و داغ منوی پاچینی اتراق، گزینه‌های مورد علاقه خود را انتخاب کرده و به سبد خرید اضافه کنید.
+                  <div className="flex-1 h-64 flex flex-col items-center justify-center text-center p-6 space-y-3">
+                    <span className="text-5xl">🛒</span>
+                    <h4 className="font-bold text-slate-800 text-sm">سبد خرید شما در حال حاضر خالی است</h4>
+                    <p className="text-xs text-slate-400 max-w-sm leading-relaxed">
+                      از میان گزینه‌های خوشمزه و داغ منوی بریونی اتراق، گزینه‌های مورد علاقه خود را انتخاب کرده و به سبد خرید اضافه کنید.
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {cart.map((item) => (
-                      <div key={item.menuItem.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition-colors">
-                        <div className="space-y-1.5 flex-1">
-                          <h4 className="font-bold text-slate-900 text-xs leading-tight">{item.menuItem.name}</h4>
-                          <p className="text-[10px] text-slate-400 font-medium">فی: {item.menuItem.price.toLocaleString('fa-IR')} تومان</p>
-                        </div>
+                  <>
+                    {/* Content Section - Left Side on Desktop (2/3 width) */}
+                    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                    {/* STEP 1: CART OVERVIEW */}
+                    {checkoutStep === 'cart' && (
+                      <div className="space-y-4">
+                        <div className="flex flex-col">
+                          <h4 className="font-black text-xs text-slate-800 border-r-2 border-orange-500 pr-2 mb-3">اقلام سفارش</h4>
+                          <div className="bg-white rounded-2xl overflow-hidden border border-slate-100 divide-y divide-slate-100">
+                            {cart.map((item, idx) => (
+                              <div 
+                                key={item.menuItem.id} 
+                                className={`flex items-center justify-between gap-4 p-4 bg-white ${
+                                  idx === cart.length - 1 ? 'border-b-0' : 'border-b border-slate-100'
+                                }`}
+                              >
+                                <div className="space-y-1 text-right flex-1 min-w-0">
+                                  <h4 className="font-bold text-slate-900 text-sm truncate">{item.menuItem.name}</h4>
+                                  <div className="text-xs text-slate-400">
+                                    قیمت واحد: {item.menuItem.price.toLocaleString('fa-IR')} تومان
+                                  </div>
+                                </div>
 
-                        <div className="flex items-center gap-2">
-                          {/* Qty control */}
-                          <div className="flex items-center border border-slate-200 bg-white rounded-lg overflow-hidden">
-                            <button
-                              onClick={() => updateCartQty(item.menuItem.id, item.quantity - 1)}
-                              className="px-2 py-1 hover:bg-slate-50 text-slate-500 font-bold text-xs cursor-pointer"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="px-3 text-xs font-bold font-mono text-slate-800">
-                              {item.quantity.toLocaleString('fa-IR')}
-                            </span>
-                            <button
-                              onClick={() => updateCartQty(item.menuItem.id, item.quantity + 1)}
-                              className="px-2 py-1 hover:bg-slate-50 text-slate-500 font-bold text-xs cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
+                                <div className="flex items-center gap-3 shrink-0">
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => updateCartQty(item.menuItem.id, item.quantity - 1)}
+                                      className="w-7 h-7 rounded-full bg-white border border-slate-200 hover:border-orange-500 hover:text-orange-600 text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
+                                    >
+                                      <Minus className="w-3 h-3" />
+                                    </button>
+                                    <span className="w-5 text-center text-xs font-black font-mono text-slate-800">
+                                      {item.quantity.toLocaleString('fa-IR')}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateCartQty(item.menuItem.id, item.quantity + 1)}
+                                      className="w-7 h-7 rounded-full bg-white border border-slate-200 hover:border-orange-500 hover:text-orange-600 text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
+                                    >
+                                      <Plus className="w-3 h-3" />
+                                    </button>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => removeFromCart(item.menuItem.id)}
+                                    className="p-1 rounded-md text-slate-300 hover:text-red-500 transition-colors cursor-pointer border-none bg-transparent"
+                                    title="حذف از سبد"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
                           </div>
-
-                          <button
-                            onClick={() => removeFromCart(item.menuItem.id)}
-                            className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors cursor-pointer"
-                            title="حذف از سبد"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
                         </div>
-                      </div>
-                    ))}
 
-                    {/* Loyalty & Free Delivery Progress Bar */}
-                    <div className="bg-orange-50/70 border border-orange-100 rounded-2xl p-4 space-y-2.5">
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="font-bold text-orange-850">🏆 آفر ارسال رایگان پاچینی</span>
-                        <span className="font-bold text-orange-600 font-mono text-[11px]">
-                          {isFreeDelivery ? 'فعال شد! 🎉' : `${(freeDeliveryThreshold - cartSubtotal).toLocaleString('fa-IR')} تومان دیگر`}
-                        </span>
-                      </div>
-                      
-                      <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden relative">
-                        <div 
-                          className="h-full bg-gradient-to-l from-orange-500 to-amber-400 rounded-full transition-all duration-500" 
-                          style={{ width: `${Math.min(100, (cartSubtotal / freeDeliveryThreshold) * 100)}%` }}
-                        ></div>
-                      </div>
-                      
-                      <p className="text-[10px] text-slate-500 leading-normal">
-                        {isFreeDelivery 
-                          ? 'سفارش شما شامل طرح ارسال کاملاً رایگان اتراق ساری گردید!' 
-                          : 'با خرید بالای ۴۵۰ هزار تومان، هزینه پیک موتوری کاملاً رایگان خواهد بود!'}
-                      </p>
-                    </div>
+                        {/* Loyalty & Free Delivery Progress Bar */}
+                        <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2.5">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="font-bold text-slate-900">🏆 آفر ارسال رایگان بریونی</span>
+                            <span className="font-bold text-orange-600 font-mono text-[11px]">
+                              {isFreeDelivery ? 'فعال شد! 🎉' : `${(freeDeliveryThreshold - cartSubtotal).toLocaleString('fa-IR')} تومان دیگر`}
+                            </span>
+                          </div>
+                          
+                          <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden relative">
+                            <div 
+                              className="h-full bg-orange-600 rounded-full transition-all duration-500" 
+                              style={{ width: `${Math.min(100, (cartSubtotal / freeDeliveryThreshold) * 100)}%` }}
+                            ></div>
+                          </div>
+                          
+                          <p className="text-[10px] text-slate-500 leading-normal">
+                            {isFreeDelivery 
+                              ? 'سفارش شما شامل طرح ارسال کاملاً رایگان اتراق ساری گردید!' 
+                              : 'با خرید بالای ۴۵۰ هزار تومان، هزینه پیک موتوری کاملاً رایگان خواهد بود!'}
+                          </p>
+                        </div>
 
-                    {/* Loyalty Points Redemption Box */}
-                    {currentUser && currentUser.role !== 'admin' && (
-                      <div className="bg-amber-50/60 border border-amber-200 rounded-2xl p-4 space-y-2 text-right">
-                        <div className="flex items-center justify-between">
+                        {/* Loyalty Points Redemption Box */}
+                        {currentUser && currentUser.role !== 'admin' && (
+                          <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2 text-right">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-sm">🎁</span>
+                                <span className="font-extrabold text-xs text-slate-900">صندوق وفاداری اتراق ساری</span>
+                              </div>
+                              <span className="bg-slate-100 text-slate-700 text-[10px] px-2.5 py-0.5 rounded-lg font-black font-mono">
+                                {userPoints.toLocaleString('fa-IR')} امتیاز
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-500 leading-relaxed">
+                              با استفاده از امتیازهای خود تخفیف نقدی بگیرید (هر امتیاز = ۱,۰۰۰ تومان تخفیف روی فاکتور).
+                            </p>
+                            {userPoints > 0 ? (
+                              <label className="flex items-center gap-2 pt-1.5 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={useLoyaltyPoints}
+                                  onChange={(e) => setUseLoyaltyPoints(e.target.checked)}
+                                  className="w-4 h-4 accent-orange-600 rounded cursor-pointer shrink-0"
+                                />
+                                <span className="text-[10px] font-black text-slate-900 leading-tight">
+                                  کسر تخفیف امتیازی (حداکثر {maxRedeemablePoints.toLocaleString('fa-IR')} امتیاز = {(maxRedeemablePoints * 1000).toLocaleString('fa-IR')} تومان)
+                                </span>
+                              </label>
+                            ) : (
+                              <div className="text-[9px] text-slate-500 bg-slate-100 p-2 rounded-xl border border-dashed border-slate-200 font-bold">
+                                با اولین ثبت سفارش، به ازای هر ۱۰ هزار تومان ۱ امتیاز وفاداری هدیه بگیرید!
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Coupon Promo Codes Box (No test codes listed) */}
+                        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 text-right">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-sm">🎁</span>
-                            <span className="font-extrabold text-xs text-slate-900">صندوق وفاداری اتراق ساری</span>
+                            <span className="text-sm">🎫</span>
+                            <span className="font-extrabold text-xs text-slate-900">کد تخفیف دارید؟</span>
                           </div>
-                          <span className="bg-amber-100 text-amber-950 text-[10px] px-2.5 py-0.5 rounded-lg font-black font-mono">
-                            {userPoints.toLocaleString('fa-IR')} امتیاز
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-slate-500 leading-relaxed">
-                          با استفاده از امتیازهای خود تخفیف نقدی بگیرید (هر امتیاز = ۱,۰۰۰ تومان تخفیف روی فاکتور).
-                        </p>
-                        {userPoints > 0 ? (
-                          <label className="flex items-center gap-2 pt-1.5 cursor-pointer">
+                          
+                          <div className="flex gap-2">
                             <input
-                              type="checkbox"
-                              checked={useLoyaltyPoints}
-                              onChange={(e) => setUseLoyaltyPoints(e.target.checked)}
-                              className="w-4 h-4 accent-amber-600 rounded cursor-pointer shrink-0"
+                              type="text"
+                              value={promoInput}
+                              onChange={(e) => {
+                                setPromoInput(e.target.value.toUpperCase());
+                                setCouponError('');
+                                setCouponSuccess('');
+                              }}
+                              className="flex-1 bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-1.5 px-3 text-xs font-mono outline-none uppercase font-bold"
+                              placeholder="کد تخفیف را وارد کنید"
                             />
-                            <span className="text-[10px] font-black text-amber-950 leading-tight">
-                              کسر تخفیف امتیازی (حداکثر {maxRedeemablePoints.toLocaleString('fa-IR')} امتیاز = {(maxRedeemablePoints * 1000).toLocaleString('fa-IR')} تومان)
-                            </span>
-                          </label>
-                        ) : (
-                          <div className="text-[9px] text-amber-800 bg-amber-200/10 p-2 rounded-xl border border-dashed border-amber-200 font-bold">
-                            با اولین ثبت سفارش، به ازای هر ۱۰ هزار تومان ۱ امتیاز وفاداری هدیه بگیرید!
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const trimmed = promoInput.trim().toUpperCase();
+                                if (trimmed === 'BERYOON1405' || trimmed === 'SARI_CITY' || trimmed === 'WELCOME_OTRAGH') {
+                                  setActiveCoupon(trimmed);
+                                  setCouponSuccess('کد تخفیف با موفقیت اعمال شد! 🎉');
+                                  setCouponError('');
+                                } else {
+                                  setCouponError('کد تخفیف نامعتبر است ❌');
+                                  setCouponSuccess('');
+                                }
+                              }}
+                              className="px-4 py-1.5 bg-orange-600 hover:bg-orange-700 text-white font-black text-xs rounded-xl cursor-pointer transition-colors border-none"
+                            >
+                              اعمال کد
+                            </button>
+                          </div>
+                          
+                          {couponError && <p className="text-[9px] text-red-600 font-bold">{couponError}</p>}
+                          {couponSuccess && <p className="text-[9px] text-emerald-600 font-bold">{couponSuccess}</p>}
+                        </div>
+
+                        {/* Invoice Summary */}
+                        <div className="bg-slate-50 rounded-2xl p-4 space-y-3">
+                          <div className="flex justify-between text-sm text-slate-500">
+                            <span>جمع اقلام سبد:</span>
+                            <span className="font-mono font-bold">{cartSubtotal.toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                          {cartPromoDiscount > 0 && (
+                            <div className="flex justify-between text-sm text-emerald-600 font-bold">
+                              <span>تخفیف کد ({activeCoupon}):</span>
+                              <span className="font-mono">-{cartPromoDiscount.toLocaleString('fa-IR')} تومان</span>
+                            </div>
+                          )}
+                          {cartLoyaltyDiscount > 0 && (
+                            <div className="flex justify-between text-sm text-emerald-600 font-bold">
+                              <span>تخفیف صندوق وفاداری:</span>
+                              <span className="font-mono">-{cartLoyaltyDiscount.toLocaleString('fa-IR')} تومان</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between text-sm text-slate-500">
+                            <span>مالیات و عوارض ({settings.taxPercent}٪):</span>
+                            <span className="font-mono">{cartTax.toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                          <div className="flex justify-between text-sm text-slate-500">
+                            <span>هزینه ارسال با پیک موتوری:</span>
+                            <span className="font-mono">{cartDeliveryFee.toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-900 font-black pt-3 border-t border-dashed border-slate-200 mt-2 text-base">
+                            <span>مبلغ کل قابل پرداخت:</span>
+                            <span className="font-mono text-orange-600 font-black">{cartTotal.toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* STEP 2: DELIVERY & PAYMENT DETAILS */}
+                    {checkoutStep === 'delivery' && (
+                      <div className="space-y-6 text-right">
+                        
+                        {/* Section 1: Address & Notes */}
+                        <div className="space-y-4">
+                          <h4 className="font-black text-xs text-slate-900 flex items-center gap-1.5 border-r-2 border-brand-primary pr-2">
+                            <MapPin className="w-4 h-4 text-brand-primary" />
+                            آدرس و یادداشت تحویل
+                          </h4>
+
+                          {currentUser ? (
+                            <div className="space-y-4">
+                              {/* Saved Address Cards Selection */}
+                              {(currentUser.address || (profileAddresses && profileAddresses.length > 0)) && (
+                                <div className="space-y-1.5">
+                                  <span className="block text-[10px] font-black text-slate-500">انتخاب از آدرس‌های ذخیره‌شده:</span>
+                                  <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
+                                    {currentUser.address && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setDeliveryAddress(currentUser.address)}
+                                        className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
+                                          deliveryAddress === currentUser.address
+                                            ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black scale-[1.01]'
+                                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
+                                        }`}
+                                      >
+                                        <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${deliveryAddress === currentUser.address ? 'text-brand-primary' : 'text-slate-400'}`} />
+                                        <div className="flex-1">
+                                          <p className="font-black text-[9px] text-brand-primary">📍 آدرس اصلی حساب کاربری:</p>
+                                          <p className="leading-relaxed mt-0.5">{currentUser.address}</p>
+                                        </div>
+                                      </button>
+                                    )}
+                                    {profileAddresses && profileAddresses.map((addr, idx) => (
+                                      <button
+                                        key={idx}
+                                        type="button"
+                                        onClick={() => setDeliveryAddress(addr)}
+                                        className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
+                                          deliveryAddress === addr
+                                            ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black scale-[1.01]'
+                                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
+                                        }`}
+                                      >
+                                        <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${deliveryAddress === addr ? 'text-brand-primary' : 'text-slate-400'}`} />
+                                        <div className="flex-1">
+                                          <p className="font-black text-[9px] text-slate-500">📍 آدرس ذخیره شده {idx + 1}:</p>
+                                          <p className="leading-relaxed mt-0.5">{addr}</p>
+                                        </div>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Add Address Inline */}
+                              <div className="space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                <label className="text-[10px] font-bold text-slate-600 block">افزودن و انتخاب آدرس جدید:</label>
+                                <div className="flex gap-2">
+                                  <input
+                                    type="text"
+                                    value={newAddressInput}
+                                    onChange={(e) => setNewAddressInput(e.target.value)}
+                                    className="flex-1 bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-medium"
+                                    placeholder="خیابان، کوچه، پلاک، واحد..."
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (newAddressInput.trim()) {
+                                        const updatedAddresses = [...profileAddresses, newAddressInput.trim()];
+                                        setProfileAddresses(updatedAddresses);
+                                        setDeliveryAddress(newAddressInput.trim());
+                                        setNewAddressInput('');
+
+                                        const storedUsers = localStorage.getItem('beryoon_users');
+                                        if (storedUsers && currentUser) {
+                                          try {
+                                            const parsed: User[] = JSON.parse(storedUsers);
+                                            const index = parsed.findIndex(u => u.id === currentUser.id);
+                                            if (index !== -1) {
+                                              parsed[index].addresses = updatedAddresses;
+                                              localStorage.setItem('beryoon_users', JSON.stringify(parsed));
+                                            }
+                                          } catch (e) {
+                                            console.error(e);
+                                          }
+                                        }
+                                      }
+                                    }}
+                                    className="px-3.5 py-2 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-xl text-xs font-black transition-all cursor-pointer border-none"
+                                  >
+                                    ثبت
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Delivery notes & explicit input */}
+                              <div className="space-y-2">
+                                <label className="text-xs font-bold text-slate-700 block">نشانی دقیق نهایی برای ارسال پیک: *</label>
+                                <textarea
+                                  required
+                                  value={deliveryAddress}
+                                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                                  className="w-full bg-white border border-slate-200 focus:border-brand-primary rounded-2xl py-3 px-4 text-base md:text-sm outline-none font-medium h-20 resize-none transition-all focus:ring-1 focus:ring-brand-primary/20"
+                                  placeholder="خیابان، کوچه، پلاک، واحد..."
+                                />
+                              </div>
+
+                              <div className="space-y-2">
+                                <label className="text-xs font-bold text-slate-700 block">یادداشت برای پیک یا آشپزخانه:</label>
+                                <textarea
+                                  value={orderNotes}
+                                  onChange={(e) => setOrderNotes(e.target.value)}
+                                  className="w-full bg-white border border-slate-200 focus:border-brand-primary rounded-2xl py-3 px-4 text-base md:text-sm outline-none font-medium h-20 resize-none transition-all focus:ring-1 focus:ring-brand-primary/20"
+                                  placeholder="مثلاً: زنگ خراب است، قاشق چنگال نگذارید و..."
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6 text-center space-y-4">
+                              <p className="text-xs text-slate-600 font-bold leading-relaxed">
+                                جهت تکمیل فرآیند آدرس‌دهی و خرید آنلاین، ابتدا باید وارد حساب خود شوید یا ثبت‌نام کنید.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIsCartOpen(false);
+                                  setShowAuthModalInPublic(true);
+                                }}
+                                className="py-2 px-4 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-xl text-xs font-black transition-all cursor-pointer inline-flex items-center gap-1 shadow-md shadow-brand-primary/10 border-none"
+                              >
+                                <UserIcon className="w-3.5 h-3.5" />
+                                ورود یا عضویت سریع
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Section 2: Payment Method Selection */}
+                        {currentUser && (
+                          <div className="space-y-4 border-t border-slate-100 pt-5">
+                            <h4 className="font-black text-xs text-slate-900 flex items-center gap-1.5 border-r-2 border-brand-primary pr-2">
+                              <CreditCard className="w-4 h-4 text-brand-primary" />
+                              روش پرداخت سفارش
+                            </h4>
+
+                            <div className="space-y-2">
+                              <label className="text-[10px] font-black text-slate-600 block">انتخاب روش پرداخت سفارش: *</label>
+                              <div className="grid grid-cols-3 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setPaymentMethod('online')}
+                                  className={`py-3 px-1 text-[10px] font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                                    paymentMethod === 'online' 
+                                      ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
+                                      : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
+                                  }`}
+                                >
+                                  <CreditCard className="w-4 h-4" />
+                                  <span>درگاه آنلاین</span>
+                                </button>
+                                
+                                <button
+                                  type="button"
+                                  onClick={() => setPaymentMethod('pos')}
+                                  className={`py-3 px-1 text-[10px] font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                                    paymentMethod === 'pos' 
+                                      ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
+                                      : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
+                                  }`}
+                                >
+                                  <Printer className="w-4 h-4" />
+                                  <span>کارت‌خوان پیک</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setPaymentMethod('cash')}
+                                  className={`py-3 px-1 text-[10px] font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                                    paymentMethod === 'cash' 
+                                      ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
+                                      : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
+                                  }`}
+                                >
+                                  <Phone className="w-4 h-4" />
+                                  <span>نقدی / پیک</span>
+                                </button>
+                              </div>
+                            </div>
                           </div>
                         )}
                       </div>
                     )}
+                  </div>
 
-                    {/* Coupon Promo Codes Box */}
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 text-right">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm">🎫</span>
-                        <span className="font-extrabold text-xs text-slate-900">کد تخفیف دارید؟</span>
-                      </div>
+                    {/* Billing Panel - Right Side on Desktop (1/3 width, persistent background) */}
+                    <div className="w-full lg:w-85 bg-slate-50 border-t lg:border-t-0 lg:border-r border-slate-150 p-6 flex flex-col justify-between shrink-0 overflow-y-auto">
                       
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={promoInput}
-                          onChange={(e) => {
-                            setPromoInput(e.target.value.toUpperCase());
-                            setCouponError('');
-                            setCouponSuccess('');
-                          }}
-                          className="flex-1 bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-1.5 px-3 text-xs font-mono outline-none uppercase font-bold"
-                          placeholder="کد تخفیف (مثال: PACHINI1405)"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const trimmed = promoInput.trim().toUpperCase();
-                            if (trimmed === 'PACHINI1405' || trimmed === 'SARI_CITY' || trimmed === 'WELCOME_OTRAGH') {
-                              setActiveCoupon(trimmed);
-                              setCouponSuccess('کد تخفیف با موفقیت اعمال شد! 🎉');
-                              setCouponError('');
-                            } else {
-                              setCouponError('کد تخفیف نامعتبر است ❌');
-                              setCouponSuccess('');
-                            }
-                          }}
-                          className="px-4 py-1.5 bg-orange-600 hover:bg-orange-700 text-white font-black text-xs rounded-xl cursor-pointer transition-colors border-none"
-                        >
-                          اعمال کد
-                        </button>
-                      </div>
-                      
-                      {couponError && <p className="text-[9px] text-red-600 font-bold">{couponError}</p>}
-                      {couponSuccess && <p className="text-[9px] text-emerald-600 font-bold">{couponSuccess}</p>}
-
-                      {/* Display available codes to copy/click */}
-                      <div className="pt-2 border-t border-slate-200 space-y-1">
-                        <p className="text-[9px] text-slate-400 font-extrabold">کدهای فعال امروز (کلیک برای کپی سریع):</p>
-                        <div className="flex flex-wrap gap-1">
-                          {[
-                            { code: 'PACHINI1405', desc: '۱۵٪ تخفیف' },
-                            { code: 'SARI_CITY', desc: '۱۰٪ تخفیف' },
-                            { code: 'WELCOME_OTRAGH', desc: '۲۵ هزار ت' }
-                          ].map(c => (
-                            <button
-                              type="button"
-                              key={c.code}
-                              onClick={() => {
-                                setPromoInput(c.code);
-                                setCouponError('');
-                                setCouponSuccess('');
-                              }}
-                              className="bg-white border border-slate-200 hover:border-orange-300 px-2 py-1 rounded-lg text-[9px] font-mono font-black text-slate-700 transition-all flex items-center gap-1 cursor-pointer"
-                            >
-                              <span>{c.code}</span>
-                              <span className="text-orange-600">({c.desc})</span>
-                            </button>
-                          ))}
+                      {/* Top Billing Details */}
+                      <div className="space-y-5 text-right">
+                        
+                        {/* Title */}
+                        <div className="flex items-center gap-1.5 border-b border-slate-200/60 pb-3">
+                          <FileText className="w-4 h-4 text-brand-primary" />
+                          <h4 className="font-black text-xs text-slate-900">خلاصه فاکتور خرید</h4>
                         </div>
-                      </div>
-                    </div>
 
-                    {/* Pre-purchase Receipt Summary */}
-                    <div className="pt-4 border-t border-slate-100 space-y-2 text-xs">
-                      <div className="flex justify-between text-slate-500">
-                        <span>جمع اقلام سبد:</span>
-                        <span className="font-mono">{cartSubtotal.toLocaleString('fa-IR')} تومان</span>
-                      </div>
-                      {cartPromoDiscount > 0 && (
-                        <div className="flex justify-between text-emerald-600 font-bold">
-                          <span>تخفیف کد ({activeCoupon}):</span>
-                          <span className="font-mono">-{cartPromoDiscount.toLocaleString('fa-IR')} تومان</span>
-                        </div>
-                      )}
-                      {cartLoyaltyDiscount > 0 && (
-                        <div className="flex justify-between text-emerald-600 font-bold">
-                          <span>تخفیف صندوق وفاداری:</span>
-                          <span className="font-mono">-{cartLoyaltyDiscount.toLocaleString('fa-IR')} تومان</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between text-slate-500">
-                        <span>مالیات و عوارض ({settings.taxPercent}٪):</span>
-                        <span className="font-mono">{cartTax.toLocaleString('fa-IR')} تومان</span>
-                      </div>
-                      <div className="flex justify-between text-slate-500">
-                        <span>هزینه ارسال با پیک موتوری:</span>
-                        <span className="font-mono">{cartDeliveryFee.toLocaleString('fa-IR')} تومان</span>
-                      </div>
-                      <div className="flex justify-between text-slate-950 font-black text-sm pt-2 border-t border-dashed border-slate-200">
-                        <span>مبلغ کل قابل پرداخت:</span>
-                        <span className="font-mono text-orange-600">{cartTotal.toLocaleString('fa-IR')} تومان</span>
-                      </div>
-                    </div>
-
-                    {/* Checkout Details Form */}
-                    <div className="pt-4 border-t border-slate-100 space-y-4">
-                      <h4 className="font-black text-xs text-slate-900 flex items-center gap-1.5">
-                        <MapPin className="w-4 h-4 text-orange-600" />
-                        اطلاعات و روش دریافت سفارش
-                      </h4>
-
-                      {currentUser ? (
-                        <div className="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                          <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-500">
-                            <div>
-                              <span className="block text-[9px] text-slate-400">تحویل‌گیرنده:</span>
-                              <span className="font-bold text-slate-800">{currentUser.name}</span>
+                        {/* Loyalty Points Redemption Box */}
+                        {currentUser && currentUser.role !== 'admin' && checkoutStep === 'cart' && (
+                          <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3.5 space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-extrabold text-[11px] text-slate-900">باشگاه وفاداری اتراق</span>
+                              <span className="bg-slate-100 text-slate-700 text-[9px] px-2 py-0.5 rounded-lg font-black font-mono">
+                                {userPoints.toLocaleString('fa-IR')} امتیاز
+                              </span>
                             </div>
-                            <div>
-                              <span className="block text-[9px] text-slate-400">تلفن همراه:</span>
-                              <span className="font-bold font-mono text-slate-800">{currentUser.phone}</span>
-                            </div>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-[10px] font-bold text-slate-600">نشانی دقیق جهت ارسال پیک: *</label>
-                            <textarea
-                              required
-                              value={deliveryAddress}
-                              onChange={(e) => setDeliveryAddress(e.target.value)}
-                              className="w-full bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-orange-200 font-medium transition-all"
-                              placeholder="مثال: خیابان، کوچه، پلاک، واحد"
-                              rows={2}
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-[10px] font-bold text-slate-600">یادداشت ارسال و پیک (طبقه، زنگ، آیفون خراب است و...):</label>
-                            <input
-                              type="text"
-                              value={orderNotes}
-                              onChange={(e) => setOrderNotes(e.target.value)}
-                              className="w-full bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-orange-200 font-medium transition-all"
-                              placeholder="مثال: زنگ شماره ۳، ترجیحاً زنگ نزنید و تماس بگیرید"
-                            />
-                          </div>
-
-                          {/* Saved Addresses Quick Select */}
-                          {currentUser && (currentUser.address || (currentUser.addresses && currentUser.addresses.length > 0)) && (
-                            <div className="space-y-1.5 pt-1">
-                              <span className="block text-[10px] font-bold text-slate-500">انتخاب سریع از آدرس‌های ذخیره‌شده شما:</span>
-                              <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
-                                {currentUser.address && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeliveryAddress(currentUser.address)}
-                                    className={`w-full text-right p-2 rounded-xl text-[10px] border transition-all flex items-start gap-1.5 cursor-pointer ${
-                                      deliveryAddress === currentUser.address
-                                        ? 'bg-orange-50 border-orange-300 text-orange-900 font-bold shadow-xs'
-                                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                                    }`}
-                                  >
-                                    <MapPin className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${deliveryAddress === currentUser.address ? 'text-orange-600' : 'text-slate-400'}`} />
-                                    <span className="line-clamp-2">📍 آدرس اصلی: {currentUser.address}</span>
-                                  </button>
-                                )}
-                                {currentUser.addresses && currentUser.addresses.map((addr, idx) => (
-                                  <button
-                                    key={idx}
-                                    type="button"
-                                    onClick={() => setDeliveryAddress(addr)}
-                                    className={`w-full text-right p-2 rounded-xl text-[10px] border transition-all flex items-start gap-1.5 cursor-pointer ${
-                                      deliveryAddress === addr
-                                        ? 'bg-orange-50 border-orange-300 text-orange-900 font-bold shadow-xs'
-                                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                                    }`}
-                                  >
-                                    <MapPin className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${deliveryAddress === addr ? 'text-orange-600' : 'text-slate-400'}`} />
-                                    <span className="line-clamp-2">📍 آدرس فرعی {idx + 1}: {addr}</span>
-                                  </button>
-                                ))}
+                            <p className="text-[10px] text-slate-500 leading-relaxed">
+                              کاهش هزینه فاکتور با کسر امتیاز (هر امتیاز = ۱,۰۰۰ تومان).
+                            </p>
+                            {userPoints > 0 ? (
+                              <label className="flex items-center gap-2 pt-1 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={useLoyaltyPoints}
+                                  onChange={(e) => setUseLoyaltyPoints(e.target.checked)}
+                                  className="w-3.5 h-3.5 accent-brand-primary rounded cursor-pointer shrink-0"
+                                />
+                                <span className="text-[10px] font-black text-slate-900">
+                                  استفاده از تخفیف ({maxRedeemablePoints.toLocaleString('fa-IR')} امتیاز)
+                                </span>
+                              </label>
+                            ) : (
+                              <div className="text-[9px] text-slate-500 font-bold">
+                                با ثبت اولین سفارش صاحب امتیاز وفاداری شوید!
                               </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Coupon Promo Codes Box */}
+                        {checkoutStep === 'cart' && (
+                          <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                            <span className="font-extrabold text-[11px] text-slate-900 block">🎫 ثبت کد تخفیف:</span>
+                            <div className="flex gap-1.5">
+                              <input
+                                type="text"
+                                value={promoInput}
+                                onChange={(e) => {
+                                  setPromoInput(e.target.value.toUpperCase());
+                                  setCouponError('');
+                                  setCouponSuccess('');
+                                }}
+                                className="flex-1 bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-1.5 px-2.5 text-xs font-mono outline-none uppercase font-bold text-center"
+                                placeholder="کد تخفیف"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const trimmed = promoInput.trim().toUpperCase();
+                                  if (trimmed === 'BERYOON1405' || trimmed === 'SARI_CITY' || trimmed === 'WELCOME_OTRAGH') {
+                                    setActiveCoupon(trimmed);
+                                    setCouponSuccess('کد ثبت شد! 🎉');
+                                    setCouponError('');
+                                  } else {
+                                    setCouponError('کد نامعتبر ❌');
+                                    setCouponSuccess('');
+                                  }
+                                }}
+                                className="px-3 py-1.5 bg-brand-primary hover:bg-brand-primary/90 text-white font-black text-xs rounded-xl cursor-pointer border-none shrink-0"
+                              >
+                                اعمال
+                              </button>
+                            </div>
+                            {couponError && <p className="text-[9px] text-red-650 font-bold">{couponError}</p>}
+                            {couponSuccess && <p className="text-[9px] text-emerald-650 font-bold">{couponSuccess}</p>}
+                          </div>
+                        )}
+
+                        {/* Invoice Breakdown */}
+                        <div className="bg-slate-50 rounded-2xl p-4 space-y-3">
+                          <div className="flex justify-between text-sm text-slate-500">
+                            <span>جمع کل خرید:</span>
+                            <span className="font-mono font-bold">{cartSubtotal.toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                          {cartPromoDiscount > 0 && (
+                            <div className="flex justify-between text-sm text-emerald-600 font-bold">
+                              <span>کد تخفیف ({activeCoupon}):</span>
+                              <span className="font-mono">-{cartPromoDiscount.toLocaleString('fa-IR')} تومان</span>
                             </div>
                           )}
-
-                          {/* Payment selector */}
-                          <div className="space-y-1.5">
-                            <label className="text-[10px] font-bold text-slate-600">روش پرداخت مورد نظر شما: *</label>
-                            <div className="grid grid-cols-3 gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setPaymentMethod('online')}
-                                className={`py-2 px-1 text-[10px] font-black rounded-lg border transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                                  paymentMethod === 'online' 
-                                    ? 'bg-orange-50 border-orange-500 text-orange-700' 
-                                    : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
-                                }`}
-                              >
-                                <CreditCard className="w-4 h-4" />
-                                <span>آنلاین</span>
-                              </button>
-                              
-                              <button
-                                type="button"
-                                onClick={() => setPaymentMethod('pos')}
-                                className={`py-2 px-1 text-[10px] font-black rounded-lg border transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                                  paymentMethod === 'pos' 
-                                    ? 'bg-orange-50 border-orange-500 text-orange-700' 
-                                    : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
-                                }`}
-                              >
-                                <ShoppingCart className="w-4 h-4" />
-                                <span>کارت‌خوان در محل</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => setPaymentMethod('cash')}
-                                className={`py-2 px-1 text-[10px] font-black rounded-lg border transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                                  paymentMethod === 'cash' 
-                                    ? 'bg-orange-50 border-orange-500 text-orange-700' 
-                                    : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
-                                }`}
-                              >
-                                <Phone className="w-4 h-4" />
-                                <span>نقدی / پیک</span>
-                              </button>
+                          {cartLoyaltyDiscount > 0 && (
+                            <div className="flex justify-between text-sm text-emerald-600 font-bold">
+                              <span>تخفیف وفاداری:</span>
+                              <span className="font-mono">-{cartLoyaltyDiscount.toLocaleString('fa-IR')} تومان</span>
                             </div>
+                          )}
+                          <div className="flex justify-between text-sm text-slate-500">
+                            <span>مالیات ({settings.taxPercent}٪):</span>
+                            <span className="font-mono">{cartTax.toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                          <div className="flex justify-between text-sm text-slate-500">
+                            <span>هزینه پیک موتوری:</span>
+                            <span className="font-mono">{cartDeliveryFee.toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                          <div className="flex justify-between items-center text-slate-900 font-black pt-3 border-t border-dashed border-slate-200 mt-2 text-base">
+                            <span>مبلغ نهایی پرداخت:</span>
+                            <span className="font-mono text-brand-primary font-black">{cartTotal.toLocaleString('fa-IR')} تومان</span>
                           </div>
                         </div>
-                      ) : (
-                        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center space-y-3">
-                          <p className="text-[11px] text-amber-800 font-bold leading-relaxed">
-                            جهت تکمیل فرآیند آدرس‌دهی و خرید آنلاین، ابتدا باید وارد حساب خود شوید یا ثبت‌نام کنید.
-                          </p>
+                      </div>
+
+                      {/* Bottom Dynamic CTA Buttons */}
+                      <div className="space-y-3 pt-6 border-t border-slate-200 mt-6 shrink-0">
+                        {checkoutStep === 'cart' && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setIsCartOpen(false);
-                              setShowAuthModalInPublic(true);
-                            }}
-                            className="py-2 px-4 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-black transition-all cursor-pointer inline-flex items-center gap-1 shadow-md shadow-orange-600/10"
+                            onClick={() => setCheckoutStep('delivery')}
+                            className="w-full h-14 bg-brand-primary hover:bg-brand-primary/90 text-white font-black text-sm rounded-2xl transition-all hover:scale-[1.01] active:scale-98 flex items-center justify-center gap-2 cursor-pointer border-none"
                           >
-                            <UserIcon className="w-3.5 h-3.5" />
-                            ورود یا عضویت سریع
+                            <span>ثبت اطلاعات تحویل و پرداخت</span>
+                            <ArrowLeft className="w-5 h-5 text-white shrink-0 rotate-180" />
                           </button>
-                        </div>
-                      )}
+                        )}
+
+                        {checkoutStep === 'delivery' && (
+                          <div className="flex flex-col gap-2.5 w-full">
+                            <button
+                              type="button"
+                              disabled={isPlacingOrder || (currentUser && !deliveryAddress.trim())}
+                              onClick={handlePlaceOrder}
+                              className="w-full h-14 bg-brand-primary hover:bg-brand-primary/90 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-sm rounded-2xl cursor-pointer transition-all hover:scale-[1.01] active:scale-98 border-none flex items-center justify-center gap-2"
+                            >
+                              <CheckCircle className="w-5 h-5" />
+                              <span>
+                                {isPlacingOrder ? 'در حال ارسال سفارش...' : `ثبت سفارش و پرداخت`}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCheckoutStep('cart')}
+                              className="w-full py-2 bg-transparent hover:bg-slate-100 text-slate-550 font-bold text-xs rounded-xl cursor-pointer transition-all border-none"
+                            >
+                              برگشت به سبد خرید
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
-
-              {/* Drawer Footer Actions */}
-              {cart.length > 0 && (
-                <div className="p-5 border-t border-slate-100 bg-slate-50">
-                  <button
-                    onClick={handlePlaceOrder}
-                    disabled={isPlacingOrder || (currentUser && !deliveryAddress.trim())}
-                    className="w-full py-3.5 bg-gradient-to-l from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 disabled:from-slate-200 disabled:to-slate-300 disabled:text-slate-400 text-white font-black text-xs md:text-sm rounded-2xl shadow-xl shadow-orange-600/10 transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    {isPlacingOrder ? 'در حال ارتباط با درگاه...' : 'ثبت نهایی سفارش و ارسال به آشپزخانه'}
-                  </button>
-                </div>
-              )}
             </motion.div>
           </div>
         )}
@@ -1262,17 +1698,52 @@ export const PublicView: React.FC<PublicViewProps> = ({
               <div className="p-6 overflow-y-auto max-h-[85vh] space-y-6">
                 
                 {/* Success Header */}
-                <div className="text-center space-y-2 no-print">
+                <div className="text-center space-y-3 no-print">
                   <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-md">
                     <Check className="w-8 h-8 font-black" />
                   </div>
                   <h3 className="font-black text-base text-slate-900">سفارش شما با موفقیت دریافت شد!</h3>
-                  <p className="text-[11px] text-slate-500">
-                    شماره فاکتور: <span className="font-mono font-bold text-slate-900">{orderSuccessDetails.orderNumber}</span>
-                  </p>
-                  <p className="text-[10px] text-emerald-600 font-bold bg-emerald-50 py-1.5 px-3 rounded-lg border border-emerald-100 max-w-xs mx-auto">
-                    فاکتور شما در حال آماده‌سازی و ارسال است.
-                  </p>
+                  
+                  {/* Copy Order Number Button */}
+                  <div className="text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+                    <span>شماره فاکتور:</span>
+                    <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">{orderSuccessDetails.orderNumber}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(orderSuccessDetails.orderNumber);
+                        setCopiedOrder(true);
+                        setTimeout(() => setCopiedOrder(false), 2000);
+                      }}
+                      className="text-slate-500 hover:text-orange-600 font-extrabold flex items-center gap-1 transition-all cursor-pointer text-[10px] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200"
+                    >
+                      <span>{copiedOrder ? 'کپی شد! ✓' : '📋 کپی شماره'}</span>
+                    </button>
+                  </div>
+
+                  {/* Elegant Estimated Delivery Time Card */}
+                  <div className="bg-orange-50/70 border border-orange-100 rounded-2xl p-3.5 space-y-1 text-right max-w-xs mx-auto">
+                    <div className="flex items-center gap-1.5 text-orange-800 font-black text-xs">
+                      <Clock className="w-4 h-4 text-orange-600 animate-pulse animate-duration-1000" />
+                      <span>زمان تقریبی تحویل سفارش:</span>
+                    </div>
+                    <p className="text-[11px] text-orange-950 font-extrabold leading-relaxed">
+                      بین ۳۵ تا ۵۰ دقیقه دیگر (پیک اتراق در راه است!) 🛵
+                    </p>
+                  </div>
+
+                  {/* Live Order Tracking Action Button */}
+                  <div className="max-w-xs mx-auto">
+                    <a
+                      href={`tel:${settings.phone}`}
+                      className="w-full py-2.5 bg-gradient-to-l from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white font-black text-xs rounded-xl shadow-md shadow-orange-600/10 transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer no-underline"
+                    >
+                      <span className="flex items-center gap-1">
+                        <span>🛵 پیگیری زنده سفارش</span>
+                      </span>
+                      <span className="text-[9px] text-orange-100 font-normal">کلیک برای تماس مستقیم با پشتیبانی و پیک</span>
+                    </a>
+                  </div>
                 </div>
 
                 {/* Printable Invoice Block */}
@@ -1393,7 +1864,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       {/* Product Detail Modal */}
       <AnimatePresence>
         {selectedDetailItem && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4">
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -1405,75 +1876,85 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
             {/* Modal Card */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-100 max-w-lg w-full relative z-10"
+              initial={{ opacity: 0, y: '100%' }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+              className="bg-white rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl max-w-lg w-full relative z-10 max-h-[90vh] md:max-h-[85vh] flex flex-col"
             >
-              {/* Cover representation */}
-              <div className="h-56 bg-gradient-to-br from-orange-500 to-amber-400 relative p-6 flex flex-col justify-between">
-                <button
-                  onClick={() => setSelectedDetailItem(null)}
-                  className="self-end p-2 bg-white/20 hover:bg-white/30 text-white rounded-full transition-all cursor-pointer border-none"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-                <div className="text-center pb-4">
-                  <span className="text-6xl filter drop-shadow-md">🍗</span>
-                </div>
-              </div>
+              {/* Mobile Swipe Handle */}
+              <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto my-3 md:hidden shrink-0"></div>
 
-              {/* Content */}
-              <div className="p-6 space-y-5 max-h-[60vh] overflow-y-auto" style={{ direction: 'rtl' }}>
+              {/* Close Button */}
+              <button
+                type="button"
+                onClick={() => setSelectedDetailItem(null)}
+                className="absolute top-3 left-3 md:top-4 md:left-4 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all cursor-pointer border-none bg-transparent z-20"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              {/* Body Content */}
+              <div className="p-5 md:p-6 space-y-5 overflow-y-auto flex-1" style={{ direction: 'rtl' }}>
+                
+                {/* Product Image */}
+                <div className="w-full h-48 md:h-56 rounded-2xl overflow-hidden bg-gradient-to-br from-slate-100 via-orange-50 to-slate-200 relative shrink-0">
+                  {selectedDetailItem.image ? (
+                    <img
+                      src={selectedDetailItem.image}
+                      alt={selectedDetailItem.name}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center">
+                      <span className="text-5xl">🍗</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Name, Price & Description */}
                 <div className="space-y-2 text-right">
                   <div className="flex justify-between items-start gap-4">
-                    <h3 className="text-xl font-black text-slate-950">{selectedDetailItem.name}</h3>
-                    <span className="bg-orange-50 text-orange-700 font-extrabold px-3 py-1 rounded-xl text-xs border border-orange-100 font-mono shrink-0">
-                      {selectedDetailItem.price.toLocaleString('fa-IR')} تومان
+                    <h3 className="text-2xl font-black text-slate-900 mb-1">{selectedDetailItem.name}</h3>
+                    <span className="text-orange-600 font-black text-3xl font-mono shrink-0">
+                      {selectedDetailItem.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-orange-600">تومان</span>
                     </span>
                   </div>
-                  <p className="text-slate-500 text-xs leading-relaxed">{selectedDetailItem.description}</p>
-                </div>
-
-                {/* Dynamic tags / ingredients */}
-                <div className="space-y-2 pt-2 border-t border-slate-100 text-right">
-                  <span className="text-[10px] text-slate-400 font-extrabold block">ویژگی‌ها و محتویات استاندارد:</span>
-                  <div className="flex flex-wrap gap-1.5 justify-start">
-                    <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-lg">🍗 مرغ کشتار روز گرم</span>
-                    <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-lg">🌿 ادویه‌جات ارگانیک دست‌ساز</span>
-                    <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-lg">🔥 پخت تخصصی زغالی</span>
-                    <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-lg">⏱️ آماده‌سازی زیر ۱۵ دقیقه</span>
-                  </div>
+                  <p className="text-sm text-slate-400 font-normal leading-relaxed">{selectedDetailItem.description}</p>
                 </div>
 
                 {/* Customizations Section */}
                 {selectedDetailItem.isAvailable && (
-                  <div className="space-y-4 pt-3 border-t border-slate-100 text-right">
+                  <div className="space-y-6 text-right">
                     {/* Roasted Options */}
-                    <div className="space-y-1.5">
-                      <label className="text-[10px] text-slate-400 font-extrabold block">۱. درجه برشتگی پاچینی (انتخابی):</label>
-                      <div className="flex gap-2">
-                        {['معمولی', 'بسیار برشته و ترد', 'آبدار و مغزپخت'].map((option) => (
-                          <button
-                            key={option}
-                            type="button"
-                            onClick={() => setCustomRoasted(option)}
-                            className={`flex-1 py-1.5 px-2 text-[10px] font-bold rounded-lg border transition-all cursor-pointer border-solid ${
-                              customRoasted === option
-                                ? 'bg-orange-50 border-orange-500 text-orange-700 font-black'
-                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                            }`}
-                          >
-                            {option}
-                          </button>
-                        ))}
+                    <div className="space-y-2">
+                      <label className="text-xs text-slate-450 font-medium block">درجه برشتگی (انتخابی):</label>
+                      <div className="flex flex-wrap gap-2">
+                        {['معمولی', 'بسیار برشته و ترد', 'آبدار و مغزپخت'].map((option) => {
+                          const isSelected = customRoasted === option;
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => setCustomRoasted(option)}
+                              className={`py-1.5 px-4 text-xs font-medium rounded-full border transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'border-orange-600 text-orange-600 font-bold bg-orange-50/20'
+                                  : 'border-slate-200 text-slate-500 bg-white hover:border-slate-300'
+                              }`}
+                            >
+                              {option}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
                     {/* Extra Addons Options */}
-                    <div className="space-y-1.5">
-                      <label className="text-[10px] text-slate-400 font-extrabold block">۲. چاشنی و مخلفات دلخواه شما:</label>
-                      <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-2">
+                      <label className="text-xs text-slate-450 font-medium block">افزودنی‌ها و چاشنی‌ها:</label>
+                      <div className="grid grid-cols-2 gap-3">
                         {[
                           { id: 'sauce', label: 'سس سیر دست‌ساز اضافه' },
                           { id: 'bread', label: 'نان اضافه داغ' },
@@ -1482,75 +1963,72 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         ].map((addon) => {
                           const isSelected = customAddons.includes(addon.label);
                           return (
-                            <button
+                            <label
                               key={addon.id}
-                              type="button"
-                              onClick={() => {
-                                if (isSelected) {
-                                  setCustomAddons(customAddons.filter(a => a !== addon.label));
-                                } else {
-                                  setCustomAddons([...customAddons, addon.label]);
-                                }
-                              }}
-                              className={`py-1.5 px-3 text-[10px] font-bold rounded-lg border text-right transition-all cursor-pointer flex items-center justify-between border-solid ${
-                                isSelected
-                                  ? 'bg-orange-50 border-orange-500 text-orange-700 font-black'
-                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                              }`}
+                              className="flex items-center gap-2.5 p-1 cursor-pointer select-none group"
                             >
-                              <span>{addon.label}</span>
-                              <span className="text-[9px] text-slate-400">{isSelected ? '✓' : '+'}</span>
-                            </button>
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => {
+                                  if (isSelected) {
+                                    setCustomAddons(customAddons.filter(a => a !== addon.label));
+                                  } else {
+                                    setCustomAddons([...customAddons, addon.label]);
+                                  }
+                                }}
+                                className="w-4 h-4 rounded border-slate-200 text-orange-600 focus:ring-orange-500 accent-orange-600 cursor-pointer"
+                              />
+                              <span className={`text-xs transition-colors ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-500'}`}>
+                                {addon.label}
+                              </span>
+                            </label>
                           );
                         })}
                       </div>
                     </div>
 
                     {/* Custom Chef Notes */}
-                    <div className="space-y-1.5">
-                      <label className="text-[10px] text-slate-400 font-extrabold block">۳. یادداشت ویژه برای سرآشپز اتراق (سس تند نباشد و...):</label>
-                      <input
-                        type="text"
+                    <div className="space-y-2">
+                      <label className="text-xs text-slate-450 font-medium block">یادداشت برای سرآشپز:</label>
+                      <textarea
                         value={customNotes}
                         onChange={(e) => setCustomNotes(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 text-[10px] font-medium outline-none transition-all focus:ring-1 focus:ring-orange-200"
-                        placeholder="مثال: سس تند نباشد، پیاز خام نگذارید، بدون جعفری و..."
+                        rows={2}
+                        className="w-full bg-white border border-slate-200 focus:border-orange-600 rounded-xl py-2 px-3 text-xs outline-none transition-all placeholder-slate-400 focus:ring-1 focus:ring-orange-200 resize-none"
+                        placeholder="مثال: سس تند نباشد، بدون جعفری و..."
                       />
                     </div>
                   </div>
                 )}
 
-                {/* Action buttons */}
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
+                {/* Add Button: Full-width, h-14, bg-orange-600, text-white font-black text-base, rounded-2xl, with ShoppingCart icon */}
+                <div className="pt-2">
                   {selectedDetailItem.isAvailable ? (
-                    <>
-                      <div className="text-slate-500 text-xs font-bold text-right">
-                        آماده ثبت در سبد خرید آنلاین
-                      </div>
-                      <button
-                        onClick={() => {
-                          const addonsStr = customAddons.length > 0 ? ` [${customAddons.join('، ')}]` : '';
-                          const notesStr = customNotes.trim() ? ` (یادداشت: ${customNotes.trim()})` : '';
-                          const roastedStr = customRoasted !== 'معمولی' ? ` (${customRoasted})` : '';
-                          const customItemName = `${selectedDetailItem.name}${roastedStr}${addonsStr}${notesStr}`;
-                          
-                          const customizedItem: MenuItem = {
-                            ...selectedDetailItem,
-                            id: `${selectedDetailItem.id}-${customRoasted}-${customAddons.join('-')}-${customNotes.trim()}`,
-                            name: customItemName
-                          };
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const addonsStr = customAddons.length > 0 ? ` [${customAddons.join('، ')}]` : '';
+                        const notesStr = customNotes.trim() ? ` (یادداشت: ${customNotes.trim()})` : '';
+                        const roastedStr = customRoasted !== 'معمولی' ? ` (${customRoasted})` : '';
+                        const customItemName = `${selectedDetailItem.name}${roastedStr}${addonsStr}${notesStr}`;
+                        
+                        const customizedItem: MenuItem = {
+                          ...selectedDetailItem,
+                          id: `${selectedDetailItem.id}-${customRoasted}-${customAddons.join('-')}-${customNotes.trim()}`,
+                          name: customItemName
+                        };
 
-                          addToCart(customizedItem);
-                          setSelectedDetailItem(null);
-                        }}
-                        className="px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 shadow-lg shadow-orange-600/10 active:scale-95 border-none"
-                      >
-                        <ShoppingCart className="w-4 h-4" />
-                        <span>افزودن با سفارش سفارشی</span>
-                      </button>
-                    </>
+                        addToCart(customizedItem);
+                        setSelectedDetailItem(null);
+                      }}
+                      className="w-full h-14 bg-orange-600 hover:bg-orange-700 text-white font-black text-base rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98 border-none"
+                    >
+                      <ShoppingCart className="w-5 h-5 text-white" />
+                      <span>افزودن به سبد خرید</span>
+                    </button>
                   ) : (
-                    <div className="w-full text-center py-2 text-slate-400 font-bold bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                    <div className="w-full text-center py-4 text-slate-400 font-bold bg-slate-50 rounded-2xl border border-slate-200 text-xs">
                       این آیتم در حال حاضر به اتمام رسیده است.
                     </div>
                   )}
@@ -1618,8 +2096,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         // Status timeline tracking details
                         const steps = [
                           { id: 'pending', label: '⏳ در انتظار تایید', desc: 'سفارش در صف تایید مدیر' },
-                          { id: 'preparing', label: '👨‍🍳 در حال آماده‌سازی', desc: 'پاچینی در حال پخت زغالی' },
-                          { id: 'sent', label: '🛵 تحویل به پیک', desc: 'پیک موتوری در راه ساری' },
+                          { id: 'confirmed', label: '👨‍🍳 تایید شده', desc: 'بریونی در حال آماده‌سازی' },
                           { id: 'completed', label: '✅ تحویل شده', desc: 'سفارش با موفقیت تحویل شد' }
                         ];
 
@@ -1965,34 +2442,135 @@ export const PublicView: React.FC<PublicViewProps> = ({
       `}</style>
 
       {/* Footer */}
-      <footer className="bg-slate-950 text-slate-400 py-12 px-4 border-t border-slate-900 mt-auto no-print">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
-          <div className="space-y-2 text-center md:text-right">
-            <h3 className="text-white font-black text-base">{settings.name}</h3>
-            <p className="text-xs text-slate-500">طعم اصیل پاچینی بریان و غذاهای مرغ کرانچی در ساری</p>
-          </div>
-          
-          <div className="flex flex-col items-center gap-2">
-            {currentUser ? (
-              <span className="text-[11px] text-slate-400">
-                حساب کاربری فعال: <span className="text-orange-500 font-bold">{currentUser.name}</span>
-              </span>
-            ) : (
-              <button
-                onClick={() => setShowAuthModalInPublic(true)}
-                className="px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-lg shadow-orange-600/10 cursor-pointer"
+      <footer id="footer-section" className="bg-brand-dark text-slate-400 pt-16 pb-8 px-6 border-t border-slate-900 mt-auto no-print">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10 text-right">
+          {/* Column 1: Branding & Description */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="p-1 bg-gradient-to-tr from-brand-primary to-brand-secondary rounded-full">
+                <img
+                  src={logo}
+                  alt={settings.name}
+                  className="w-10 h-10 rounded-full object-cover border border-brand-dark"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+              <h3 className="text-white font-black text-lg">{settings.name}</h3>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              ارائه دهنده باکیفیت‌ترین و تازه‌ترین بریونی بریان شده روی زغال طبیعی درختان جنگلی، همراه با ادویه‌جات کاملاً طبیعی و سس سیر اختصاصی اتراق در شهر ساری.
+            </p>
+            <div className="flex gap-3 pt-2 justify-start md:justify-end items-center">
+              <a 
+                href={`tel:${settings.phone}`} 
+                className="p-2 bg-slate-900 hover:bg-brand-primary text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer flex items-center justify-center border-none"
+                title="تماس مستقیم"
               >
-                <UserIcon className="w-4 h-4" />
-                ورود یا ثبت‌نام مشتریان آنلاین
-              </button>
-            )}
-            <span className="text-[10px] text-slate-600">پذیرش آنلاین، تلفنی و تحویل با پیک سریع در ساری</span>
+                <Phone className="w-4 h-4" />
+              </a>
+              <a 
+                href="https://www.instagram.com/beryoon.otragh/" 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="p-2 bg-slate-900 hover:bg-brand-primary text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer flex items-center justify-center border-none"
+                title="اینستاگرام"
+              >
+                <Instagram className="w-4 h-4" />
+              </a>
+              <a 
+                href={`https://wa.me/${settings.phone.replace(/\D/g, '').startsWith('0') ? '98' + settings.phone.replace(/\D/g, '').slice(1) : settings.phone.replace(/\D/g, '')}`} 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="p-2 bg-slate-900 hover:bg-brand-primary text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer flex items-center justify-center border-none"
+                title="واتساپ"
+              >
+                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+                  <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
+                  <path d="M12 0C5.373 0 0 5.373 0 12c0 2.124.554 4.118 1.528 5.849L0 24l6.335-1.508A11.945 11.945 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 01-5.006-1.371l-.36-.214-3.722.885.916-3.62-.235-.373A9.818 9.818 0 012.182 12C2.182 6.578 6.578 2.182 12 2.182S21.818 6.578 21.818 12 17.422 21.818 12 21.818z"/>
+                </svg>
+              </a>
+            </div>
           </div>
-        </div>
-        <div className="border-t border-slate-900 mt-8 pt-8 text-center text-[10px] text-slate-600">
-          © {new Date().getFullYear()} {settings.name}. کلیه حقوق محفوظ است. پیاده‌سازی شده با ❤️ برای سینای عزیزم   .
+
+          {/* Column 2: Contact Information & Hours */}
+          <div className="space-y-4">
+            <h4 className="text-white font-black text-xs border-r-2 border-brand-primary pr-2.5">اطلاعات تماس و ساعت کاری</h4>
+            <div className="space-y-3 text-xs">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-brand-primary mt-0.5 shrink-0" />
+                <span>{settings.address}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-brand-primary shrink-0" />
+                <span className="font-mono">تلفن سفارشات: {settings.phone}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Clock className="w-4 h-4 text-brand-primary shrink-0" />
+                <span>ساعت پذیرش سفارش: {settings.workingHours}</span>
+              </div>
+              <div className="pt-2">
+                <a 
+                  href={`https://maps.google.com/?q=${encodeURIComponent(settings.address)}`} 
+                  target="_blank" 
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-brand-primary hover:bg-brand-primary/90 text-white font-black text-xs rounded-xl transition-all cursor-pointer border-none no-underline shadow-md shadow-brand-primary/10 hover:shadow-brand-primary/20 active:scale-95"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>مسیریابی در گوگل مپ</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Column 3: Quick Links & Actions */}
+          <div className="space-y-4">
+            <h4 className="text-white font-black text-xs border-r-2 border-brand-primary pr-2.5">بخش مشتریان و میانبرها</h4>
+            <div className="flex flex-col gap-2.5 text-xs">
+              {currentUser ? (
+                <div className="bg-slate-900/50 p-3 rounded-xl border border-slate-900 flex items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="text-[10px] text-slate-500 font-bold">کاربر فعال فاکتور:</p>
+                    <p className="font-extrabold text-brand-primary">{currentUser.name}</p>
+                  </div>
+                  <button
+                    onClick={() => setCurrentUser(null)}
+                    className="py-1 px-2.5 bg-red-600/10 hover:bg-red-600 text-red-500 hover:text-white transition-all rounded-lg text-[10px] font-bold cursor-pointer border-none"
+                  >
+                    خروج از حساب
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setShowAuthModalInPublic(true)}
+                  className="w-full py-2.5 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-brand-primary/10 cursor-pointer border-none"
+                >
+                  <UserIcon className="w-4 h-4" />
+                  <span>ورود یا ثبت‌نام مشتریان آنلاین</span>
+                </button>
+              )}
+              <div className="text-[10px] text-slate-500 leading-normal pt-1.5">
+                💡 شما می‌توانید با شماره همراه خود وارد شوید تا تخفیف‌های باشگاه مشتریان اتراق به صورت خودکار روی فاکتور شما لحاظ گردد.
+              </div>
+            </div>
+          </div>
         </div>
       </footer>
+
+      {/* Add to Cart Toast Notification */}
+      <AnimatePresence>
+        {cartToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 50, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.9 }}
+            className="fixed bottom-6 right-6 z-[999] bg-slate-900/95 backdrop-blur-md text-white rounded-2xl shadow-2xl px-4 py-3.5 border border-slate-800 flex items-center gap-2 text-xs font-black"
+            style={{ direction: 'rtl' }}
+          >
+            <span className="text-emerald-500 text-sm font-black">✓</span>
+            <span>{cartToast}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

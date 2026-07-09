@@ -43,7 +43,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
       .map(item => `- ${item.name} (${item.quantity.toLocaleString('fa-IR')} عدد)`)
       .join('\n');
 
-    const smsMessage = `مشتری گرامی ${order.customerName}،\nفاکتور شماره ${order.orderNumber} به تاریخ ${order.createdAt} صادر شد.\n\nاقلام سفارش:\n${itemsSummary}\n\nجمع کل پرداخت: ${order.totalAmount.toLocaleString('fa-IR')} تومان\n\nبا تشکر از خرید بدون کاغذ شما، در راستای حفظ محیط‌زیست 🌱\nپاچینی اتراق ساری\nتلفن: ${settings.phone}`;
+    const smsMessage = `مشتری گرامی ${order.customerName}،\nفاکتور شماره ${order.orderNumber} به تاریخ ${order.createdAt} صادر شد.\n\nاقلام سفارش:\n${itemsSummary}\n\nجمع کل پرداخت: ${order.totalAmount.toLocaleString('fa-IR')} تومان\n\nبا تشکر از خرید بدون کاغذ شما، در راستای حفظ محیط‌زیست 🌱\nبریونی اتراق ساری\nتلفن: ${settings.phone}`;
 
     onSendSMS(order.customerPhone, smsMessage);
     
@@ -103,7 +103,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                 referrerPolicy="no-referrer"
               />
               <h1 className="text-base font-bold mb-1">{settings.name}</h1>
-              <p className="text-[10px] text-slate-500 mb-1">فاکتور فروشگاهی (پاچینی و سوخاری)</p>
+              <p className="text-[10px] text-slate-500 mb-1">فاکتور فروشگاهی (بریونی و سوخاری)</p>
               <p className="text-[10px] mb-2">{settings.address}</p>
               <p className="text-[10px] font-bold">تلفن سفارشات: {settings.phone}</p>
             </div>
@@ -208,7 +208,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             {/* Footer with barcode mockup */}
             <div className="text-center space-y-2 mt-2">
               <p className="text-[9px] font-medium">از خرید و اعتماد شما سپاسگزاریم!</p>
-              <p className="text-[8px] text-slate-400">لذت طعم بی‌نظیر پاچینی اتراق</p>
+              <p className="text-[8px] text-slate-400">لذت طعم بی‌نظیر بریونی اتراق</p>
               
               {/* Fake barcode block */}
               <div className="flex flex-col items-center justify-center gap-1 mt-3">
@@ -262,7 +262,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
         <div className="min-h-fit bg-white text-black p-4 font-sans text-xs">
           <div className="text-center mb-4">
             <h1 className="text-sm font-bold mb-1">{settings.name}</h1>
-            <p className="text-[9px] text-slate-500 mb-1">فاکتور فروشگاهی (پاچینی و سوخاری)</p>
+            <p className="text-[9px] text-slate-500 mb-1">فاکتور فروشگاهی (بریونی و سوخاری)</p>
             <p className="text-[9px] mb-1">{settings.address}</p>
             <p className="text-[9px] font-bold">تلفن سفارشات: {settings.phone}</p>
           </div>

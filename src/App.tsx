@@ -20,26 +20,26 @@ import logo from './assets/images/otragh.jpg';
 export default function App() {
   // --- AUTOMATIC DATABASE VERSION SYNC (Forcing update to new Sari initial data) ---
   if (typeof window !== 'undefined') {
-    const DB_VERSION = 'v5_otragh_sari_history_dates';
-    const currentDbVersion = localStorage.getItem('pachini_db_version');
+    const DB_VERSION = 'v6_otragh_sari_clean_brand';
+    const currentDbVersion = localStorage.getItem('beryoon_db_version');
     if (currentDbVersion !== DB_VERSION) {
-      localStorage.removeItem('pachini_menu');
-      localStorage.removeItem('pachini_customers');
-      localStorage.removeItem('pachini_orders');
-      localStorage.removeItem('pachini_settings');
-      localStorage.removeItem('pachini_current_user');
-      localStorage.setItem('pachini_db_version', DB_VERSION);
+      localStorage.removeItem('beryoon_menu');
+      localStorage.removeItem('beryoon_customers');
+      localStorage.removeItem('beryoon_orders');
+      localStorage.removeItem('beryoon_settings');
+      localStorage.removeItem('beryoon_current_user');
+      localStorage.setItem('beryoon_db_version', DB_VERSION);
     }
   }
 
   // --- ROBUST LOCAL STORAGE INTEGRATION ---
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
-    const saved = localStorage.getItem('pachini_menu');
+    const saved = localStorage.getItem('beryoon_menu');
     return saved ? JSON.parse(saved) : INITIAL_MENU_ITEMS;
   });
 
   const [customers, setCustomers] = useState<Customer[]>(() => {
-    const saved = localStorage.getItem('pachini_customers');
+    const saved = localStorage.getItem('beryoon_customers');
     const parsed: Customer[] = saved ? JSON.parse(saved) : INITIAL_CUSTOMERS;
     
     // Auto-migrate to make sure every customer has a membershipCode and customerCode
@@ -86,27 +86,27 @@ export default function App() {
     });
 
     // Store next sequential counter in localStorage
-    const storedCounter = localStorage.getItem('pachini_next_customer_code');
+    const storedCounter = localStorage.getItem('beryoon_next_customer_code');
     if (!storedCounter || parseInt(storedCounter, 10) <= maxNum) {
-      localStorage.setItem('pachini_next_customer_code', String(maxNum + 1));
+      localStorage.setItem('beryoon_next_customer_code', String(maxNum + 1));
     }
 
     return finalCustomers;
   });
 
   const [orders, setOrders] = useState<Order[]>(() => {
-    const saved = localStorage.getItem('pachini_orders');
+    const saved = localStorage.getItem('beryoon_orders');
     return saved ? JSON.parse(saved) : INITIAL_ORDERS;
   });
 
   const [settings, setSettings] = useState<StoreSettings>(() => {
-    const saved = localStorage.getItem('pachini_settings');
+    const saved = localStorage.getItem('beryoon_settings');
     return saved ? JSON.parse(saved) : INITIAL_SETTINGS;
   });
 
   // Current logged in user state
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    const saved = localStorage.getItem('pachini_current_user');
+    const saved = localStorage.getItem('beryoon_current_user');
     return saved ? JSON.parse(saved) : null;
   });
 
@@ -118,26 +118,26 @@ export default function App() {
 
   // Save state to localStorage whenever changed
   useEffect(() => {
-    localStorage.setItem('pachini_menu', JSON.stringify(menuItems));
+    localStorage.setItem('beryoon_menu', JSON.stringify(menuItems));
   }, [menuItems]);
 
   useEffect(() => {
-    localStorage.setItem('pachini_customers', JSON.stringify(customers));
+    localStorage.setItem('beryoon_customers', JSON.stringify(customers));
   }, [customers]);
 
   useEffect(() => {
-    localStorage.setItem('pachini_orders', JSON.stringify(orders));
+    localStorage.setItem('beryoon_orders', JSON.stringify(orders));
   }, [orders]);
 
   useEffect(() => {
-    localStorage.setItem('pachini_settings', JSON.stringify(settings));
+    localStorage.setItem('beryoon_settings', JSON.stringify(settings));
   }, [settings]);
 
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem('pachini_current_user', JSON.stringify(currentUser));
+      localStorage.setItem('beryoon_current_user', JSON.stringify(currentUser));
     } else {
-      localStorage.removeItem('pachini_current_user');
+      localStorage.removeItem('beryoon_current_user');
     }
   }, [currentUser]);
 
