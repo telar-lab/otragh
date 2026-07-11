@@ -20,7 +20,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
 
-import logo from '../assets/images/otragh.jpg';
+import heroImage from '../assets/images/Hero.png';
+import logoImage from '../assets/images/otragh.jpg';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -54,7 +55,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
   
   // Custom interactive UX states
   const [selectedDetailItem, setSelectedDetailItem] = useState<MenuItem | null>(null);
-  const [showOrderHistory, setShowOrderHistory] = useState(false);
+  const [showMyAccountModal, setShowMyAccountModal] = useState(false);
+  const [myAccountActiveTab, setMyAccountActiveTab] = useState<'orders' | 'loyalty' | 'addresses' | 'profile'>('orders');
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
   // Item customization states
   const [customRoasted, setCustomRoasted] = useState<string>('معمولی'); // معمولی, بسیار برشته, آبدار
@@ -84,12 +87,13 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [activeFeedbackComments, setActiveFeedbackComments] = useState<Record<string, string>>({});
 
   // Profile & Address management states
-  const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [profileAddress, setProfileAddress] = useState('');
   const [profileAddresses, setProfileAddresses] = useState<string[]>([]);
   const [newAddressInput, setNewAddressInput] = useState('');
+  const [confirmDeleteAddress, setConfirmDeleteAddress] = useState(false);
+  const [confirmDeleteSubAddressIdx, setConfirmDeleteSubAddressIdx] = useState<number | null>(null);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
 
   // Added item button text state
@@ -139,31 +143,25 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
   // Sync profile modal fields on open
   useEffect(() => {
-    if (currentUser && showProfileModal) {
+    if (currentUser && showMyAccountModal) {
       setProfileName(currentUser.name || '');
       setProfilePhone(currentUser.phone || '');
       setProfileAddress(currentUser.address || '');
       setProfileAddresses(currentUser.addresses || []);
       setNewAddressInput('');
     }
-  }, [currentUser, showProfileModal]);
+  }, [currentUser, showMyAccountModal]);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
+  const persistUserProfileData = (name: string, phone: string, primaryAddr: string, extraAddrs: string[]) => {
     if (!currentUser) return;
-
-    if (!profileName.trim() || !profilePhone.trim()) {
-      alert('لطفاً نام و شماره تلفن همراه خود را وارد کنید.');
-      return;
-    }
 
     // 1. Update currentUser object
     const updatedUser: User = {
       ...currentUser,
-      name: profileName,
-      phone: profilePhone,
-      address: profileAddress,
-      addresses: profileAddresses
+      name,
+      phone,
+      address: primaryAddr,
+      addresses: extraAddrs
     };
 
     // 2. Save/Update users directory list in localStorage
@@ -185,18 +183,18 @@ export const PublicView: React.FC<PublicViewProps> = ({
         return prev.map((c, idx) => idx === existsIdx ? {
           ...c,
           id: currentUser.id,
-          name: profileName,
-          phone: profilePhone,
-          address: profileAddress,
-          addresses: profileAddresses
+          name: name,
+          phone: phone,
+          address: primaryAddr,
+          addresses: extraAddrs
         } : c);
       } else {
         const newCust: Customer = {
           id: currentUser.id,
-          name: profileName,
-          phone: profilePhone,
-          address: profileAddress,
-          addresses: profileAddresses,
+          name: name,
+          phone: phone,
+          address: primaryAddr,
+          addresses: extraAddrs,
           joinDate: getPersianDate(new Date()),
           totalOrders: 0,
           totalSpent: 0
@@ -211,9 +209,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
         return {
           ...o,
           customerId: currentUser.id,
-          customerName: profileName,
-          customerPhone: profilePhone,
-          customerAddress: o.customerAddress === currentUser.address ? profileAddress : o.customerAddress
+          customerName: name,
+          customerPhone: phone,
+          customerAddress: o.customerAddress === currentUser.address ? primaryAddr : o.customerAddress
         };
       }
       return o;
@@ -223,10 +221,22 @@ export const PublicView: React.FC<PublicViewProps> = ({
     setCurrentUser(updatedUser);
 
     // 6. Set current delivery address to the updated primary address
-    setDeliveryAddress(profileAddress);
+    setDeliveryAddress(primaryAddr);
+  };
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+
+    if (!profileName.trim() || !profilePhone.trim()) {
+      alert('لطفاً نام و شماره تلفن همراه خود را وارد کنید.');
+      return;
+    }
+
+    persistUserProfileData(profileName, profilePhone, profileAddress, profileAddresses);
 
     alert('تغییرات مشخصات و آدرس‌های شما با موفقیت ثبت شد!');
-    setShowProfileModal(false);
+    setShowMyAccountModal(false);
   };
 
   const categories = [
@@ -471,14 +481,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} 
               className="flex items-center gap-2 cursor-pointer"
             >
-              <div className="p-0.5 bg-gradient-to-tr from-brand-primary to-brand-secondary rounded-full shrink-0">
-                <img
-                  src={logo}
-                  alt={settings.name}
-                  className="w-8 h-8 rounded-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
+              <img 
+                src={logoImage}
+                alt="بریونی اتراق ساری"
+                className="w-10 h-10 rounded-xl object-cover border border-brand-primary/30"
+                referrerPolicy="no-referrer"
+              />
               <span className="font-black text-slate-900 text-sm md:text-base tracking-tight">{settings.name}</span>
             </div>
  
@@ -546,10 +554,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                       {/* Loyalty Badge (if not admin) */}
                       {currentUser.role !== 'admin' && (
-                        <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-amber-50/40 shrink-0">
+                        <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-brand-light/30 shrink-0">
                           <span className="text-[10px] text-slate-500 font-bold">باشگاه وفاداری:</span>
-                          <span className="bg-amber-100 text-amber-800 font-black px-2.5 py-0.5 rounded-lg text-[10px] flex items-center gap-1">
-                            <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
+                          <span className="bg-brand-light text-brand-primary font-black px-2.5 py-0.5 rounded-lg text-[10px] flex items-center gap-1">
+                            <Star className="w-3.5 h-3.5 fill-brand-primary text-brand-primary shrink-0" />
                             {currentUser.loyaltyPoints ? currentUser.loyaltyPoints.toLocaleString('fa-IR') : '۰'} امتیاز
                           </span>
                         </div>
@@ -574,24 +582,50 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           <>
                             <button
                               onClick={() => {
-                                setShowOrderHistory(true);
+                                setMyAccountActiveTab('orders');
+                                setShowMyAccountModal(true);
                                 setIsProfileDropdownOpen(false);
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
                             >
                               <FileText className="w-4 h-4 text-slate-400 shrink-0" />
-                              <span>سفارشات من</span>
+                              <span>📋 سفارشات من</span>
                             </button>
 
                             <button
                               onClick={() => {
-                                setShowProfileModal(true);
+                                setMyAccountActiveTab('loyalty');
+                                setShowMyAccountModal(true);
                                 setIsProfileDropdownOpen(false);
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
                             >
-                              <Settings className="w-4 h-4 text-slate-400 shrink-0" />
-                              <span>آدرس‌ها و تنظیمات</span>
+                              <Star className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span>⭐ امتیازها و وفاداری</span>
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                setMyAccountActiveTab('addresses');
+                                setShowMyAccountModal(true);
+                                setIsProfileDropdownOpen(false);
+                              }}
+                              className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
+                            >
+                              <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span>📍 آدرس‌های من</span>
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                setMyAccountActiveTab('profile');
+                                setShowMyAccountModal(true);
+                                setIsProfileDropdownOpen(false);
+                              }}
+                              className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
+                            >
+                              <UserIcon className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span>👤 اطلاعات پروفایل</span>
                             </button>
                           </>
                         )}
@@ -672,67 +706,33 @@ export const PublicView: React.FC<PublicViewProps> = ({
       </nav>
 
       {/* Hero Header Section */}
-      <div className="relative w-full bg-gradient-to-t from-brand-dark via-brand-dark/95 to-brand-dark/85 text-white py-20 md:py-32 overflow-hidden px-4 no-print flex flex-col items-center justify-center">
-        {/* Abstract design blobs/overlays to mimic a high-end photo background feel */}
-        <div className="absolute inset-0 bg-radial-gradient from-transparent via-brand-dark/80 to-brand-dark/95 mix-blend-multiply opacity-90"></div>
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-brand-primary/10 rounded-full blur-3xl -mr-48 -mt-48"></div>
-        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-brand-secondary/10 rounded-full blur-3xl -ml-48 -mb-48"></div>
-
-        <div className="max-w-4xl mx-auto text-center relative z-10 space-y-8 flex flex-col items-center">
+      <div 
+        className="relative w-full min-h-[75vh] md:min-h-[85vh] flex items-center justify-center overflow-hidden no-print"
+        style={{
+          backgroundImage: `url(${heroImage})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center 20%',
+          backgroundRepeat: 'no-repeat'
+        }}
+      >
+        {/* overlay برای خوانایی متن روی تصویر */}
+        <div className="absolute inset-0 bg-black/50" />
+        
+        {/* محتوای hero */}
+        <div className="relative z-10 text-center px-4 max-w-4xl mx-auto space-y-6 flex flex-col items-center">
           
-          {/* Logo container */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.6, type: 'spring' }}
-            className="flex justify-center"
-          >
-            <div className="relative p-1 bg-gradient-to-tr from-brand-primary to-brand-secondary rounded-full shadow-2xl shadow-brand-primary/20">
-              <img
-                src={logo}
-                alt="لوگوی اتراق"
-                className="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover border-2 border-brand-dark"
-                referrerPolicy="no-referrer"
-              />
-            </div>
-          </motion.div>
-
-          {/* Slogan */}
-          <motion.div 
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-1.5 bg-brand-primary/15 border border-brand-primary/30 text-brand-primary px-3.5 py-1.5 rounded-full text-xs font-black tracking-wide"
-          >
-            <Star className="w-3.5 h-3.5 fill-brand-primary" />
-            <span>بهترین بریونی زغالی و مرغ سوخاری ساری</span>
-          </motion.div>
- 
-          {/* Large Main Title */}
-          <motion.h1 
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="text-4xl md:text-6xl font-black tracking-tight leading-tight max-w-3xl"
-          >
+          <h1 className="text-4xl md:text-6xl font-black text-white leading-tight">
             بهترین مرغ بریون ساری
-          </motion.h1>
- 
-          {/* Subtitle */}
-          <motion.p 
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="text-slate-300 max-w-2xl mx-auto text-xs md:text-base leading-relaxed font-medium"
-          >
-            تازه‌ترین مرغ روز، پخته روی زغال طبیعی — آماده تحویل در ساری
-          </motion.p>
- 
+          </h1>
+          <p className="text-lg text-white/80 mt-3 font-medium">
+            تازه ترین مرغ روز، پخته روی زغال طبیعی
+          </p>
+          
           {/* SINGLE STRONG CTA */}
           <motion.div 
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
             className="w-full max-w-sm"
           >
             <button
@@ -742,9 +742,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   element.scrollIntoView({ behavior: 'smooth' });
                 }
               }}
-              className="w-full py-4 px-8 bg-gradient-to-l from-brand-primary to-brand-secondary hover:brightness-110 text-slate-950 font-black text-xs md:text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-xl shadow-brand-primary/30 hover:scale-[1.03] active:scale-97 border-none"
+              className="w-full py-4 px-8 bg-gradient-to-l from-brand-primary to-brand-secondary hover:brightness-110 text-white font-black text-xs md:text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-xl shadow-brand-primary/30 hover:scale-[1.03] active:scale-97 border-none"
             >
-              <ShoppingCart className="w-5 h-5 text-slate-950 shrink-0" />
+              <ShoppingCart className="w-5 h-5 text-white shrink-0" />
               <span>سفارش آنلاین و مشاهده منوی غذاها</span>
             </button>
           </motion.div>
@@ -753,8 +753,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-            className="inline-flex items-center gap-2 bg-slate-900/60 backdrop-blur-xs border border-white/10 px-4 py-2 rounded-full text-[11px] font-bold text-slate-200 shadow-lg"
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="inline-flex items-center gap-2 bg-slate-950/70 backdrop-blur-xs border border-white/10 px-4 py-2 rounded-full text-[11px] font-bold text-slate-200 shadow-lg"
           >
             {settings.isStoreOpen ? (
               <>
@@ -773,18 +773,18 @@ export const PublicView: React.FC<PublicViewProps> = ({
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.5 }}
-            className="flex flex-row flex-wrap items-center justify-center gap-3 md:gap-6 text-slate-300 font-extrabold text-[10px] md:text-xs pt-4 w-full"
+            transition={{ duration: 0.5, delay: 0.4 }}
+            className="flex flex-row flex-wrap items-center justify-center gap-3 md:gap-6 text-slate-200 font-extrabold text-[10px] md:text-xs pt-4 w-full"
           >
-            <div className="bg-white/5 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+            <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <span>🐔</span>
               <span>مرغ کشتار روز</span>
             </div>
-            <div className="bg-white/5 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+            <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <span>🔥</span>
               <span>پخت زغالی تخصصی</span>
             </div>
-            <div className="bg-white/5 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+            <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <span>🛵</span>
               <span>تحویل داغ در ساری</span>
             </div>
@@ -817,14 +817,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-amber-50 border border-amber-200 rounded-3xl p-5 text-right flex flex-col md:flex-row items-center gap-4 shadow-xs"
+            className="bg-brand-light border border-brand-primary/20 rounded-3xl p-5 text-right flex flex-col md:flex-row items-center gap-4 shadow-xs"
           >
-            <div className="w-12 h-12 bg-amber-100 rounded-2xl flex items-center justify-center shrink-0">
-              <Flame className="w-6 h-6 text-amber-600 animate-pulse" />
+            <div className="w-12 h-12 bg-brand-primary/10 rounded-2xl flex items-center justify-center shrink-0">
+              <Flame className="w-6 h-6 text-brand-primary animate-pulse" />
             </div>
             <div className="space-y-1">
-              <h4 className="font-black text-sm text-amber-950">🔥 ظرفیت پذیرش سفارش محدود است!</h4>
-              <p className="text-xs text-amber-700 leading-relaxed font-bold">
+              <h4 className="font-black text-sm text-brand-primary">🔥 ظرفیت پذیرش سفارش محدود است!</h4>
+              <p className="text-xs text-brand-primary leading-relaxed font-bold">
                 همین حالا سفارش خود را ثبت کنید تا طعم پچینی داغ ساری را از دست ندهید!
               </p>
             </div>
@@ -835,12 +835,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
           <div>
             <h2 className="text-xl md:text-2xl font-black flex items-center gap-2">
-              <ShoppingBag className="w-6 h-6 text-orange-600" />
+              <ShoppingBag className="w-6 h-6 text-brand-primary" />
               منوی محصولات بریونی اتراق
             </h2>
             <p className="text-slate-500 text-xs mt-1">غذاهای برشته، ترد، تازه و داغ آماده سفارش آنلاین</p>
           </div>
-
+ 
           {/* Search bar */}
           <div className="relative w-full md:w-80">
             <input
@@ -848,12 +848,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
               placeholder="جستجو در بین غذاها..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white border border-slate-200 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 rounded-xl py-2.5 pr-10 pl-4 text-xs font-medium transition-all outline-none"
+              className="w-full bg-white border border-slate-200 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-10 pl-4 text-xs font-medium transition-all outline-none"
             />
             <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5" />
           </div>
         </div>
-
+ 
         {/* Categories Tab Bar */}
         <div className="flex items-center gap-2 overflow-x-auto pb-3 -mx-4 px-4 scrollbar-none">
           {categories.map((cat) => (
@@ -862,7 +862,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               onClick={() => setSelectedCategory(cat.id)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 selectedCategory === cat.id
-                  ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10'
+                  ? 'bg-brand-primary text-white shadow-lg shadow-brand-primary/10'
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -870,7 +870,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             </button>
           ))}
         </div>
-
+ 
         {/* Menu Items Grid */}
         {filteredItems.length === 0 ? (
           <div className="text-center py-12 bg-white rounded-2xl border border-slate-200/60 p-8">
@@ -881,7 +881,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredItems.map((item) => {
               const cartQty = cart.reduce((sum, i) => (i.menuItem.id === item.id || i.menuItem.id.startsWith(item.id + '-')) ? sum + i.quantity : sum, 0);
-
+ 
               return (
                 <motion.div
                   key={item.id}
@@ -902,7 +902,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       </div>
                     </div>
                   )}
-
+ 
                   {/* Cart Quantity Badge */}
                   {cartQty > 0 && (
                     <span className="absolute top-3 left-12 z-10 bg-emerald-600 text-white text-[10px] font-black px-2.5 py-1.5 rounded-full flex items-center gap-1 shadow-md border border-emerald-500/20">
@@ -910,20 +910,20 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <span>{cartQty.toLocaleString('fa-IR')} عدد در سبد</span>
                     </span>
                   )}
-
+ 
                   {/* Hot item tag */}
                   {item.category === 'roasted' && (
-                    <span className="absolute top-3 right-3 z-10 bg-orange-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
-                      <Flame className="w-3 h-3 text-yellow-300" />
+                    <span className="absolute top-3 right-3 z-10 bg-brand-primary text-white text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
+                      <Flame className="w-3 h-3 text-white" />
                       زغالی داغ
                     </span>
                   )}
                   {item.category === 'crispy' && (
-                    <span className="absolute top-3 right-3 z-10 bg-yellow-500 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">
+                    <span className="absolute top-3 right-3 z-10 bg-brand-light text-brand-primary border border-brand-primary/20 text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">
                       کرانچی ترد
                     </span>
                   )}
-
+ 
                   {/* Heart like button */}
                   <button
                     onClick={(e) => {
@@ -934,9 +934,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   >
                     <Heart className={`w-4 h-4 ${favoriteItems.includes(item.id) ? 'fill-red-500 text-red-500' : ''}`} />
                   </button>
-
+ 
                   {/* Simulated appetising abstract container background / Real image rendering */}
-                  <div className="h-44 bg-gradient-to-br from-orange-400/10 via-yellow-400/5 to-slate-100 flex items-center justify-center border-b border-slate-100 group-hover:from-orange-400/15 transition-all overflow-hidden relative">
+                  <div className="h-44 bg-gradient-to-br from-brand-light/30 via-slate-50 to-slate-100 flex items-center justify-center border-b border-slate-100 group-hover:from-brand-light/50 transition-all overflow-hidden relative">
                     {item.imageUrl || item.image ? (
                       <img
                         src={item.imageUrl || item.image}
@@ -947,36 +947,36 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     ) : (
                       <div className="text-center space-y-2">
                         <span className="text-3xl">🍗</span>
-                        <p className="text-[10px] font-mono tracking-wider text-orange-600/60 uppercase font-black">BERYOON OTRAGH</p>
+                        <p className="text-[10px] font-mono tracking-wider text-brand-primary/60 uppercase font-black">BERYOON OTRAGH</p>
                       </div>
                     )}
                   </div>
-
+ 
                   {/* Content */}
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                     <div className="space-y-1.5 text-right">
-                      <h3 className="font-bold text-slate-900 group-hover:text-orange-600 transition-colors text-base">
+                      <h3 className="font-bold text-slate-900 group-hover:text-brand-primary transition-colors text-base">
                         {item.name}
                       </h3>
                       <p className="text-slate-500 text-xs line-clamp-2 leading-relaxed h-10">
                         {item.description}
                       </p>
                       {item.dailyStock !== undefined && item.isAvailable && (
-                        <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-lg w-fit">
-                          <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse"></span>
+                        <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-brand-primary bg-brand-light px-2 py-0.5 rounded-lg w-fit">
+                          <span className="w-1.5 h-1.5 rounded-full bg-brand-primary animate-pulse"></span>
                           <span>باقی‌مانده امروز: {item.dailyStock.toLocaleString('fa-IR')} عدد</span>
                         </div>
                       )}
                     </div>
-
+ 
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
                       <div className="text-right flex sm:flex-col justify-between items-center sm:items-start w-full sm:w-auto">
                         <span className="text-slate-400 text-[10px] block font-bold">قیمت محصول</span>
                         <span className="text-slate-950 font-black text-base sm:text-lg">
-                          {item.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-orange-600">تومان</span>
+                          {item.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-brand-primary">تومان</span>
                         </span>
                       </div>
-
+ 
                       <div className="w-full sm:w-auto">
                         {item.isAvailable ? (
                           addedItemId === item.id ? (
@@ -990,7 +990,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 e.stopPropagation();
                                 addToCart(item);
                               }}
-                              className="w-full sm:w-auto justify-center px-3.5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-orange-600/10 hover:shadow-orange-600/20 active:scale-95 border-none"
+                              className="w-full sm:w-auto justify-center px-3.5 py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-brand-primary/10 hover:shadow-brand-primary/20 active:scale-95 border-none"
                             >
                               <ShoppingCart className="w-3.5 h-3.5" />
                               افزودن به سبد
@@ -1020,11 +1020,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
         <div className="fixed bottom-6 left-6 z-40 no-print animate-slide-up">
           <button
             onClick={() => setIsCartOpen(true)}
-            className="flex items-center gap-2.5 px-6 py-4 bg-gradient-to-l from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white rounded-full shadow-2xl shadow-orange-600/40 font-black text-xs md:text-sm transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
+            className="flex items-center gap-2.5 px-6 py-4 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-full shadow-2xl shadow-brand-primary/40 font-black text-xs md:text-sm transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer border-none"
           >
-            <ShoppingCart className="w-5 h-5 animate-bounce text-yellow-300" />
+            <ShoppingCart className="w-5 h-5 animate-bounce text-white" />
             <span>مشاهده سبد خرید شما</span>
-            <span className="bg-white text-orange-600 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black">
+            <span className="bg-white text-brand-primary w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black">
               {cart.reduce((sum, i) => sum + i.quantity, 0)}
             </span>
             <span className="border-r border-white/20 h-5 mx-1"></span>
@@ -1133,7 +1133,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     {checkoutStep === 'cart' && (
                       <div className="space-y-4">
                         <div className="flex flex-col">
-                          <h4 className="font-black text-xs text-slate-800 border-r-2 border-orange-500 pr-2 mb-3">اقلام سفارش</h4>
+                          <h4 className="font-black text-xs text-slate-800 border-r-2 border-brand-primary pr-2 mb-3">اقلام سفارش</h4>
                           <div className="bg-white rounded-2xl overflow-hidden border border-slate-100 divide-y divide-slate-100">
                             {cart.map((item, idx) => (
                               <div 
@@ -1154,7 +1154,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => updateCartQty(item.menuItem.id, item.quantity - 1)}
-                                      className="w-7 h-7 rounded-full bg-white border border-slate-200 hover:border-orange-500 hover:text-orange-600 text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
+                                      className="w-7 h-7 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
                                     >
                                       <Minus className="w-3 h-3" />
                                     </button>
@@ -1164,7 +1164,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => updateCartQty(item.menuItem.id, item.quantity + 1)}
-                                      className="w-7 h-7 rounded-full bg-white border border-slate-200 hover:border-orange-500 hover:text-orange-600 text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
+                                      className="w-7 h-7 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
                                     >
                                       <Plus className="w-3 h-3" />
                                     </button>
@@ -1188,14 +1188,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2.5">
                           <div className="flex justify-between items-center text-xs">
                             <span className="font-bold text-slate-900">🏆 آفر ارسال رایگان بریونی</span>
-                            <span className="font-bold text-orange-600 font-mono text-[11px]">
+                            <span className="font-bold text-brand-primary font-mono text-[11px]">
                               {isFreeDelivery ? 'فعال شد! 🎉' : `${(freeDeliveryThreshold - cartSubtotal).toLocaleString('fa-IR')} تومان دیگر`}
                             </span>
                           </div>
                           
                           <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden relative">
                             <div 
-                              className="h-full bg-orange-600 rounded-full transition-all duration-500" 
+                              className="h-full bg-brand-primary rounded-full transition-all duration-500" 
                               style={{ width: `${Math.min(100, (cartSubtotal / freeDeliveryThreshold) * 100)}%` }}
                             ></div>
                           </div>
@@ -1228,7 +1228,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   type="checkbox"
                                   checked={useLoyaltyPoints}
                                   onChange={(e) => setUseLoyaltyPoints(e.target.checked)}
-                                  className="w-4 h-4 accent-orange-600 rounded cursor-pointer shrink-0"
+                                  className="w-4 h-4 accent-brand-primary rounded cursor-pointer shrink-0"
                                 />
                                 <span className="text-[10px] font-black text-slate-900 leading-tight">
                                   کسر تخفیف امتیازی (حداکثر {maxRedeemablePoints.toLocaleString('fa-IR')} امتیاز = {(maxRedeemablePoints * 1000).toLocaleString('fa-IR')} تومان)
@@ -1258,7 +1258,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 setCouponError('');
                                 setCouponSuccess('');
                               }}
-                              className="flex-1 bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-1.5 px-3 text-xs font-mono outline-none uppercase font-bold"
+                              className="flex-1 bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-1.5 px-3 text-xs font-mono outline-none uppercase font-bold"
                               placeholder="کد تخفیف را وارد کنید"
                             />
                             <button
@@ -1274,7 +1274,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   setCouponSuccess('');
                                 }
                               }}
-                              className="px-4 py-1.5 bg-orange-600 hover:bg-orange-700 text-white font-black text-xs rounded-xl cursor-pointer transition-colors border-none"
+                              className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl cursor-pointer transition-colors border-none"
                             >
                               اعمال کد
                             </button>
@@ -1312,7 +1312,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           </div>
                           <div className="flex justify-between items-center text-slate-900 font-black pt-3 border-t border-dashed border-slate-200 mt-2 text-base">
                             <span>مبلغ کل قابل پرداخت:</span>
-                            <span className="font-mono text-orange-600 font-black">{cartTotal.toLocaleString('fa-IR')} تومان</span>
+                            <span className="font-mono text-brand-primary font-black">{cartTotal.toLocaleString('fa-IR')} تومان</span>
                           </div>
                         </div>
                       </div>
@@ -1631,47 +1631,56 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           </div>
                         </div>
                       </div>
-
-                      {/* Bottom Dynamic CTA Buttons */}
-                      <div className="space-y-3 pt-6 border-t border-slate-200 mt-6 shrink-0">
-                        {checkoutStep === 'cart' && (
-                          <button
-                            type="button"
-                            onClick={() => setCheckoutStep('delivery')}
-                            className="w-full h-14 bg-brand-primary hover:bg-brand-primary/90 text-white font-black text-sm rounded-2xl transition-all hover:scale-[1.01] active:scale-98 flex items-center justify-center gap-2 cursor-pointer border-none"
-                          >
-                            <span>ثبت اطلاعات تحویل و پرداخت</span>
-                            <ArrowLeft className="w-5 h-5 text-white shrink-0 rotate-180" />
-                          </button>
-                        )}
-
-                        {checkoutStep === 'delivery' && (
-                          <div className="flex flex-col gap-2.5 w-full">
-                            <button
-                              type="button"
-                              disabled={isPlacingOrder || (currentUser && !deliveryAddress.trim())}
-                              onClick={handlePlaceOrder}
-                              className="w-full h-14 bg-brand-primary hover:bg-brand-primary/90 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-sm rounded-2xl cursor-pointer transition-all hover:scale-[1.01] active:scale-98 border-none flex items-center justify-center gap-2"
-                            >
-                              <CheckCircle className="w-5 h-5" />
-                              <span>
-                                {isPlacingOrder ? 'در حال ارسال سفارش...' : `ثبت سفارش و پرداخت`}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setCheckoutStep('cart')}
-                              className="w-full py-2 bg-transparent hover:bg-slate-100 text-slate-550 font-bold text-xs rounded-xl cursor-pointer transition-all border-none"
-                            >
-                              برگشت به سبد خرید
-                            </button>
-                          </div>
-                        )}
-                      </div>
                     </div>
                   </>
                 )}
               </div>
+
+              {/* Footer — ثابت */}
+              {cart.length > 0 && (
+                <div className="p-4 border-t border-slate-150 bg-slate-50 shrink-0 flex gap-3 z-20" style={{ direction: 'rtl' }}>
+                  {checkoutStep === 'cart' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setIsCartOpen(false)}
+                        className="flex-1 h-12 border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 font-bold rounded-xl text-xs cursor-pointer transition-all"
+                      >
+                        انصراف و بستن
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutStep('delivery')}
+                        className="flex-1 h-12 bg-brand-primary hover:bg-brand-primary/95 text-white font-black text-xs rounded-xl cursor-pointer transition-all flex items-center justify-center gap-1.5 border-none shadow-md shadow-brand-primary/10"
+                      >
+                        <span>اطلاعات تحویل و پرداخت</span>
+                        <ArrowLeft className="w-4 h-4 text-white shrink-0 rotate-180" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutStep('cart')}
+                        className="flex-1 h-12 border border-slate-200 bg-white hover:bg-slate-100 text-slate-650 font-bold rounded-xl text-xs cursor-pointer transition-all"
+                      >
+                        بازگشت به سبد
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPlacingOrder || (currentUser && !deliveryAddress.trim())}
+                        onClick={handlePlaceOrder}
+                        className="flex-1 h-12 bg-brand-primary hover:bg-brand-primary/95 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-xs rounded-xl cursor-pointer transition-all border-none flex items-center justify-center gap-1.5 shadow-md shadow-brand-primary/10"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                        <span>
+                          {isPlacingOrder ? 'در حال ارسال سفارش...' : `ثبت سفارش و پرداخت`}
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
             </motion.div>
           </div>
         )}
@@ -1694,8 +1703,22 @@ export const PublicView: React.FC<PublicViewProps> = ({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 relative flex flex-col z-10"
+              style={{ maxHeight: '85vh' }}
             >
-              <div className="p-6 overflow-y-auto max-h-[85vh] space-y-6">
+              {/* Header — ثابت */}
+              <div className="shrink-0 p-4 border-b border-slate-100 flex items-center justify-between" style={{ direction: 'rtl' }}>
+                <h3 className="font-black text-slate-900 text-sm">سفارش ثبت شد ✓</h3>
+                <button 
+                  type="button"
+                  onClick={() => setOrderSuccessDetails(null)}
+                  className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all cursor-pointer border-none bg-transparent"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Main — اسکرول */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-6" style={{ direction: 'rtl' }}>
                 
                 {/* Success Header */}
                 <div className="text-center space-y-3 no-print">
@@ -1715,33 +1738,114 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         setCopiedOrder(true);
                         setTimeout(() => setCopiedOrder(false), 2000);
                       }}
-                      className="text-slate-500 hover:text-orange-600 font-extrabold flex items-center gap-1 transition-all cursor-pointer text-[10px] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200"
+                      className="text-slate-500 hover:text-brand-primary font-extrabold flex items-center gap-1 transition-all cursor-pointer text-[10px] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200"
                     >
                       <span>{copiedOrder ? 'کپی شد! ✓' : '📋 کپی شماره'}</span>
                     </button>
                   </div>
 
-                  {/* Elegant Estimated Delivery Time Card */}
-                  <div className="bg-orange-50/70 border border-orange-100 rounded-2xl p-3.5 space-y-1 text-right max-w-xs mx-auto">
-                    <div className="flex items-center gap-1.5 text-orange-800 font-black text-xs">
-                      <Clock className="w-4 h-4 text-orange-600 animate-pulse animate-duration-1000" />
-                      <span>زمان تقریبی تحویل سفارش:</span>
+                  {/* Elegant Live Progress Stepper */}
+                  <div className="bg-slate-50 border border-slate-150 rounded-2xl p-4 text-right space-y-4 max-w-sm mx-auto no-print">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[11px] text-slate-800 font-extrabold flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-brand-primary animate-pulse" />
+                        <span>پیگیری زنده وضعیت سفارش</span>
+                      </span>
+                      <span className="text-[10px] bg-brand-light text-brand-primary px-2 py-0.5 rounded-lg border border-brand-primary/10 font-bold font-mono">
+                        {orderSuccessDetails.status === 'pending' ? 'در انتظار تایید' : orderSuccessDetails.status === 'confirmed' ? 'تایید شده' : 'تحویل شده'}
+                      </span>
                     </div>
-                    <p className="text-[11px] text-orange-950 font-extrabold leading-relaxed">
-                      بین ۳۵ تا ۵۰ دقیقه دیگر (پیک اتراق در راه است!) 🛵
+
+                    {/* Stepper Steps Row */}
+                    <div className="relative flex justify-between items-center pt-2 px-2">
+                      {/* Grey Connector Track */}
+                      <div className="absolute top-[18px] left-6 right-6 h-0.5 bg-slate-200 z-0" />
+                      
+                      {/* Active Color Connector Track */}
+                      <div 
+                        className="absolute top-[18px] right-6 h-0.5 bg-brand-primary z-0 transition-all duration-1000" 
+                        style={{ 
+                          left: orderSuccessDetails.status === 'pending' ? '75%' : orderSuccessDetails.status === 'confirmed' ? '25%' : '24px',
+                          direction: 'rtl'
+                        }} 
+                      />
+
+                      {/* Step 1: Registered */}
+                      <div className="flex flex-col items-center gap-2 z-10">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition-all ${
+                          orderSuccessDetails.status === 'pending'
+                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/10 animate-pulse'
+                            : 'bg-emerald-500 text-white shadow-md'
+                        }`}>
+                          {orderSuccessDetails.status === 'pending' ? '⏱️' : '✓'}
+                        </div>
+                        <span className="text-[9px] font-black text-slate-900">ثبت سفارش</span>
+                      </div>
+
+                      {/* Step 2: Preparing */}
+                      <div className="flex flex-col items-center gap-2 z-10">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition-all ${
+                          orderSuccessDetails.status === 'pending'
+                            ? 'bg-slate-100 text-slate-400 border border-slate-200'
+                            : orderSuccessDetails.status === 'confirmed'
+                              ? 'bg-brand-primary text-white ring-4 ring-brand-primary/10 animate-pulse'
+                              : 'bg-emerald-500 text-white shadow-md'
+                        }`}>
+                          {orderSuccessDetails.status === 'pending' ? '🍳' : orderSuccessDetails.status === 'confirmed' ? '🔥' : '✓'}
+                        </div>
+                        <span className={`text-[9px] font-black ${
+                          orderSuccessDetails.status === 'pending' ? 'text-slate-400' : 'text-slate-900'
+                        }`}>آماده‌سازی</span>
+                      </div>
+
+                      {/* Step 3: Courier */}
+                      <div className="flex flex-col items-center gap-2 z-10">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition-all ${
+                          orderSuccessDetails.status === 'completed'
+                            ? 'bg-emerald-500 text-white shadow-md'
+                            : orderSuccessDetails.status === 'confirmed'
+                              ? 'bg-brand-light text-brand-primary border border-brand-primary/30 animate-pulse'
+                              : 'bg-slate-100 text-slate-400 border border-slate-200'
+                        }`}>
+                          🛵
+                        </div>
+                        <span className={`text-[9px] font-black ${
+                          orderSuccessDetails.status === 'pending' ? 'text-slate-400' : 'text-slate-900'
+                        }`}>ارسال پیک</span>
+                      </div>
+
+                      {/* Step 4: Completed */}
+                      <div className="flex flex-col items-center gap-2 z-10">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition-all ${
+                          orderSuccessDetails.status === 'completed'
+                            ? 'bg-emerald-500 text-white shadow-md'
+                            : 'bg-slate-100 text-slate-400 border border-slate-200'
+                        }`}>
+                          ✓
+                        </div>
+                        <span className={`text-[9px] font-black ${
+                          orderSuccessDetails.status === 'completed' ? 'text-slate-900' : 'text-slate-400'
+                        }`}>تحویل نهایی</span>
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-slate-500 leading-relaxed text-center font-bold">
+                      {orderSuccessDetails.status === 'pending' && '📝 سفارش ثبت شده و منتظر تایید توسط مدیریت بریونی اتراق است.'}
+                      {orderSuccessDetails.status === 'confirmed' && '🔥 بریونی لذیذ شما روی زغال داغ درختان جنگلی در حال طبخ و بسته‌بندی است! پیک به زودی اعزام می‌شود.'}
+                      {orderSuccessDetails.status === 'completed' && '🎉 نوش جان! سفارش شما با موفقیت تحویل داده شده است.'}
                     </p>
                   </div>
 
                   {/* Live Order Tracking Action Button */}
-                  <div className="max-w-xs mx-auto">
+                  <div className="max-w-xs mx-auto no-print">
                     <a
                       href={`tel:${settings.phone}`}
-                      className="w-full py-2.5 bg-gradient-to-l from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white font-black text-xs rounded-xl shadow-md shadow-orange-600/10 transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer no-underline"
+                      className="w-full py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-md shadow-brand-primary/10 transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer no-underline border-none"
                     >
                       <span className="flex items-center gap-1">
-                        <span>🛵 پیگیری زنده سفارش</span>
+                        <span>🛵 پیگیری تلفنی مستقیم</span>
                       </span>
-                      <span className="text-[9px] text-orange-100 font-normal">کلیک برای تماس مستقیم با پشتیبانی و پیک</span>
+                      <span className="text-[9px] text-brand-light font-normal">کلیک برای تماس مستقیم با پشتیبانی و پیک</span>
                     </a>
                   </div>
                 </div>
@@ -1804,7 +1908,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     </div>
                     <div className="flex justify-between text-slate-950 font-black text-xs border-t border-dashed border-slate-200 pt-2">
                       <span>جمع نهایی فاکتور:</span>
-                      <span className="text-orange-600">{orderSuccessDetails.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                      <span className="text-brand-primary">{orderSuccessDetails.totalAmount.toLocaleString('fa-IR')} تومان</span>
                     </div>
                     <div className="flex justify-between text-[10px] text-slate-500 mt-2">
                       <span>روش پرداخت:</span>
@@ -1821,23 +1925,23 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <span>از سفارش آنلاین شما بسیار سپاسگزاریم!</span>
                   </div>
                 </div>
+              </div>
 
-                {/* Footer Buttons */}
-                <div className="flex gap-2 text-xs no-print pt-2">
-                  <button
-                    onClick={triggerPrint}
-                    className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <Printer className="w-4 h-4" />
-                    چاپ و ذخیره فاکتور
-                  </button>
-                  <button
-                    onClick={() => setOrderSuccessDetails(null)}
-                    className="flex-1 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold transition-all cursor-pointer shadow-md shadow-orange-600/10 text-center"
-                  >
-                    تایید و بازگشت به منو
-                  </button>
-                </div>
+              {/* Footer — ثابت */}
+              <div className="shrink-0 p-4 border-t border-slate-100 flex gap-3 bg-slate-50" style={{ direction: 'rtl' }}>
+                <button 
+                  onClick={triggerPrint} 
+                  className="flex-1 h-12 border border-slate-200 rounded-xl text-slate-600 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer bg-white hover:bg-slate-50 transition-colors"
+                >
+                  <Printer className="w-4 h-4" />
+                  چاپ فاکتور
+                </button>
+                <button 
+                  onClick={() => setOrderSuccessDetails(null)} 
+                  className="flex-1 h-12 bg-red-700 hover:bg-red-800 text-white rounded-xl font-black text-sm border-none cursor-pointer transition-all"
+                >
+                  بازگشت به منو
+                </button>
               </div>
             </motion.div>
           </div>
@@ -1885,20 +1989,23 @@ export const PublicView: React.FC<PublicViewProps> = ({
               {/* Mobile Swipe Handle */}
               <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto my-3 md:hidden shrink-0"></div>
 
-              {/* Close Button */}
-              <button
-                type="button"
-                onClick={() => setSelectedDetailItem(null)}
-                className="absolute top-3 left-3 md:top-4 md:left-4 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all cursor-pointer border-none bg-transparent z-20"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              {/* Header — ثابت */}
+              <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-white shrink-0" style={{ direction: 'rtl' }}>
+                <h3 className="font-black text-sm text-slate-900">جزئیات و سفارشی‌سازی محصول</h3>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDetailItem(null)}
+                  className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all cursor-pointer border-none bg-transparent"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-              {/* Body Content */}
-              <div className="p-5 md:p-6 space-y-5 overflow-y-auto flex-1" style={{ direction: 'rtl' }}>
+              {/* Main — اسکرول میکنه */}
+              <div className="p-5 md:p-6 space-y-5 overflow-y-auto flex-1 text-right" style={{ direction: 'rtl' }}>
                 
                 {/* Product Image */}
-                <div className="w-full h-48 md:h-56 rounded-2xl overflow-hidden bg-gradient-to-br from-slate-100 via-orange-50 to-slate-200 relative shrink-0">
+                <div className="w-full h-48 md:h-56 rounded-2xl overflow-hidden bg-gradient-to-br from-slate-100 via-brand-light/30 to-slate-200 relative shrink-0">
                   {selectedDetailItem.image ? (
                     <img
                       src={selectedDetailItem.image}
@@ -1914,22 +2021,22 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 </div>
 
                 {/* Name, Price & Description */}
-                <div className="space-y-2 text-right">
+                <div className="space-y-2">
                   <div className="flex justify-between items-start gap-4">
-                    <h3 className="text-2xl font-black text-slate-900 mb-1">{selectedDetailItem.name}</h3>
-                    <span className="text-orange-600 font-black text-3xl font-mono shrink-0">
-                      {selectedDetailItem.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-orange-600">تومان</span>
+                    <h3 className="text-xl font-black text-slate-900 mb-1">{selectedDetailItem.name}</h3>
+                    <span className="text-brand-primary font-black text-2xl font-mono shrink-0">
+                      {selectedDetailItem.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-brand-primary">تومان</span>
                     </span>
                   </div>
-                  <p className="text-sm text-slate-400 font-normal leading-relaxed">{selectedDetailItem.description}</p>
+                  <p className="text-xs text-slate-500 font-normal leading-relaxed">{selectedDetailItem.description}</p>
                 </div>
 
                 {/* Customizations Section */}
                 {selectedDetailItem.isAvailable && (
-                  <div className="space-y-6 text-right">
+                  <div className="space-y-6">
                     {/* Roasted Options */}
                     <div className="space-y-2">
-                      <label className="text-xs text-slate-450 font-medium block">درجه برشتگی (انتخابی):</label>
+                      <label className="text-xs text-slate-450 font-bold block">درجه برشتگی (انتخابی):</label>
                       <div className="flex flex-wrap gap-2">
                         {['معمولی', 'بسیار برشته و ترد', 'آبدار و مغزپخت'].map((option) => {
                           const isSelected = customRoasted === option;
@@ -1940,7 +2047,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               onClick={() => setCustomRoasted(option)}
                               className={`py-1.5 px-4 text-xs font-medium rounded-full border transition-all cursor-pointer ${
                                 isSelected
-                                  ? 'border-orange-600 text-orange-600 font-bold bg-orange-50/20'
+                                  ? 'border-brand-primary text-brand-primary font-bold bg-brand-light'
                                   : 'border-slate-200 text-slate-500 bg-white hover:border-slate-300'
                               }`}
                             >
@@ -1953,7 +2060,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                     {/* Extra Addons Options */}
                     <div className="space-y-2">
-                      <label className="text-xs text-slate-450 font-medium block">افزودنی‌ها و چاشنی‌ها:</label>
+                      <label className="text-xs text-slate-450 font-bold block">افزودنی‌ها و چاشنی‌ها:</label>
                       <div className="grid grid-cols-2 gap-3">
                         {[
                           { id: 'sauce', label: 'سس سیر دست‌ساز اضافه' },
@@ -1977,9 +2084,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     setCustomAddons([...customAddons, addon.label]);
                                   }
                                 }}
-                                className="w-4 h-4 rounded border-slate-200 text-orange-600 focus:ring-orange-500 accent-orange-600 cursor-pointer"
+                                className="w-4 h-4 rounded border-slate-200 text-brand-primary focus:ring-brand-primary focus:ring-offset-0 cursor-pointer accent-brand-primary"
                               />
-                              <span className={`text-xs transition-colors ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-500'}`}>
+                              <span className={`text-xs transition-colors ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-500 hover:text-slate-700'}`}>
                                 {addon.label}
                               </span>
                             </label>
@@ -1990,20 +2097,29 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                     {/* Custom Chef Notes */}
                     <div className="space-y-2">
-                      <label className="text-xs text-slate-450 font-medium block">یادداشت برای سرآشپز:</label>
+                      <label className="text-xs text-slate-450 font-bold block">یادداشت برای سرآشپز:</label>
                       <textarea
                         value={customNotes}
                         onChange={(e) => setCustomNotes(e.target.value)}
                         rows={2}
-                        className="w-full bg-white border border-slate-200 focus:border-orange-600 rounded-xl py-2 px-3 text-xs outline-none transition-all placeholder-slate-400 focus:ring-1 focus:ring-orange-200 resize-none"
+                        className="w-full bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none transition-all placeholder-slate-400 focus:ring-1 focus:ring-brand-primary/20 resize-none"
                         placeholder="مثال: سس تند نباشد، بدون جعفری و..."
                       />
                     </div>
                   </div>
                 )}
+              </div>
 
-                {/* Add Button: Full-width, h-14, bg-orange-600, text-white font-black text-base, rounded-2xl, with ShoppingCart icon */}
-                <div className="pt-2">
+              {/* Footer — ثابت */}
+              <div className="p-4 border-t border-slate-100 bg-slate-50 shrink-0 flex gap-3" style={{ direction: 'rtl' }}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDetailItem(null)}
+                  className="flex-1 h-12 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold rounded-xl text-xs cursor-pointer transition-colors"
+                >
+                  انصراف
+                </button>
+                <div className="flex-1">
                   {selectedDetailItem.isAvailable ? (
                     <button
                       type="button"
@@ -2022,14 +2138,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         addToCart(customizedItem);
                         setSelectedDetailItem(null);
                       }}
-                      className="w-full h-14 bg-orange-600 hover:bg-orange-700 text-white font-black text-base rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98 border-none"
+                      className="w-full h-12 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-98 border-none"
                     >
-                      <ShoppingCart className="w-5 h-5 text-white" />
-                      <span>افزودن به سبد خرید</span>
+                      <ShoppingCart className="w-4 h-4 text-white" />
+                      <span>افزودن به سبد</span>
                     </button>
                   ) : (
-                    <div className="w-full text-center py-4 text-slate-400 font-bold bg-slate-50 rounded-2xl border border-slate-200 text-xs">
-                      این آیتم در حال حاضر به اتمام رسیده است.
+                    <div className="w-full h-12 flex items-center justify-center text-slate-400 font-bold bg-slate-100 rounded-xl border border-slate-200 text-xs">
+                      اتمام موجودی
                     </div>
                   )}
                 </div>
@@ -2039,379 +2155,702 @@ export const PublicView: React.FC<PublicViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Customer Order History Tracker */}
+      {/* 4-Tab Unified Customer Account & Loyalty Modal */}
       <AnimatePresence>
-        {showOrderHistory && currentUser && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        {showMyAccountModal && currentUser && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setShowOrderHistory(false)}
+              onClick={() => setShowMyAccountModal(false)}
               className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
             />
 
-            {/* History Card */}
+            {/* Unified Account Card */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              initial={{ opacity: 0, scale: 0.95, y: 50 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-100 max-w-2xl w-full relative z-10 flex flex-col max-h-[85vh]"
-            >
-              {/* Header */}
-              <div className="p-5 border-b border-slate-150 flex items-center justify-between bg-slate-50" style={{ direction: 'rtl' }}>
-                <div className="flex items-center gap-2">
-                  <div className="p-2 bg-orange-100 text-orange-700 rounded-xl">
-                    <FileText className="w-5 h-5" />
-                  </div>
-                  <div className="text-right">
-                    <h3 className="font-black text-sm text-slate-900">سفارش‌ها و وضعیت پیگیری</h3>
-                    <p className="text-[10px] text-slate-400">پیگیری زنده وضعیت فاکتورها در آشپزخانه اتراق</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowOrderHistory(false)}
-                  className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Content List */}
-              <div className="p-6 overflow-y-auto space-y-6 flex-1" style={{ direction: 'rtl' }}>
-                {orders.filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone).length === 0 ? (
-                  <div className="text-center py-16 space-y-3">
-                    <span className="text-4xl">🧾</span>
-                    <p className="text-slate-500 font-bold text-xs">تاکنون سفارشی از سمت شما ثبت نشده است.</p>
-                    <p className="text-slate-400 text-[10px] max-w-xs mx-auto leading-relaxed">
-                      به محض اینکه اولین سفارش خود را ثبت کنید (یا فاکتوری با شماره همراه شما ثبت شود)، سابقه و پیگیری زنده آن در این بخش ظاهر خواهد شد.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-6">
-                    {orders
-                      .filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone)
-                      .map((order) => {
-                        // Status timeline tracking details
-                        const steps = [
-                          { id: 'pending', label: '⏳ در انتظار تایید', desc: 'سفارش در صف تایید مدیر' },
-                          { id: 'confirmed', label: '👨‍🍳 تایید شده', desc: 'بریونی در حال آماده‌سازی' },
-                          { id: 'completed', label: '✅ تحویل شده', desc: 'سفارش با موفقیت تحویل شد' }
-                        ];
-
-                        const currentStepIndex = steps.findIndex(s => s.id === order.status);
-                        const isCancelled = order.status === 'cancelled';
-
-                        return (
-                          <div key={order.id} className="p-5 rounded-2xl border border-slate-150 bg-slate-50/30 hover:bg-slate-50 transition-colors space-y-4 text-right">
-                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-150 pb-3">
-                              <div>
-                                <span className="text-[10px] bg-slate-150 text-slate-700 font-black px-2 py-0.5 rounded-md font-mono">{order.orderNumber}</span>
-                                <span className="text-[10px] text-slate-400 mr-2 font-mono">{order.createdAt}</span>
-                              </div>
-                              <div className="font-black text-xs text-slate-950">
-                                کل فاکتور: <span className="text-orange-600">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
-                              </div>
-                            </div>
-
-                            {/* Items ordered snippet */}
-                            <div className="text-[11px] text-slate-600 flex flex-wrap gap-2 items-center">
-                              <span className="text-slate-400 font-bold">اقلام سفارش:</span>
-                              {order.items.map((it, i) => (
-                                <span key={i} className="bg-white border border-slate-200 px-2 py-0.5 rounded-lg font-bold">
-                                  {it.name} ({it.quantity.toLocaleString('fa-IR')}x)
-                                </span>
-                              ))}
-                            </div>
-
-                            {/* Status timeline progress visual */}
-                            {isCancelled ? (
-                              <div className="bg-red-50 text-red-700 text-xs p-3 rounded-xl border border-red-200 font-semibold flex items-center gap-1.5">
-                                <span>❌ این سفارش به دلایل فنی یا اتمام موجودی لغو گردید. لطفاً جهت بازگشت وجه یا پیگیری با شماره تلفن {settings.phone} تماس بگیرید.</span>
-                              </div>
-                            ) : (
-                              <div className="pt-2 space-y-4">
-                                <div className="relative flex justify-between items-center w-full">
-                                  {/* Connecting lines */}
-                                  <div className="absolute top-3 left-6 right-6 h-0.5 bg-slate-200 -z-0">
-                                    <div 
-                                      className="h-full bg-gradient-to-l from-orange-500 to-amber-400 transition-all duration-500" 
-                                      style={{ width: `${currentStepIndex >= 0 ? (currentStepIndex / (steps.length - 1)) * 100 : 0}%` }}
-                                    ></div>
-                                  </div>
-
-                                  {steps.map((st, sIdx) => {
-                                    const isDone = sIdx <= currentStepIndex;
-                                    const isActive = sIdx === currentStepIndex;
-
-                                    return (
-                                      <div key={st.id} className="relative z-10 flex flex-col items-center">
-                                        <div 
-                                          className={`w-6 h-6 rounded-full flex items-center justify-center border-2 transition-all font-bold text-[10px] ${
-                                            isDone 
-                                              ? 'bg-orange-600 border-orange-600 text-white shadow-md shadow-orange-600/20' 
-                                              : 'bg-white border-slate-200 text-slate-400'
-                                          } ${isActive ? 'ring-4 ring-orange-100 animate-pulse scale-110' : ''}`}
-                                        >
-                                          {isDone ? '✓' : sIdx + 1}
-                                        </div>
-                                        <span className={`text-[9px] font-black mt-1 ${isActive ? 'text-orange-600' : isDone ? 'text-slate-800' : 'text-slate-400'}`}>
-                                          {st.label.replace(/⏳ |👨‍🍳 |🛵 |✅ /, '')}
-                                        </span>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-
-                                {/* Helper text block based on current status */}
-                                <div className="bg-orange-50/50 border border-orange-100/60 p-3 rounded-xl text-[10px] text-orange-800">
-                                  <span className="font-extrabold block mb-0.5">💬 آخرین پیام سیستم:</span>
-                                  <span>{steps[Math.max(0, currentStepIndex)]?.desc}</span>
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Past order Rating & Feedback system */}
-                            {order.status === 'completed' && (
-                              <div className="pt-3 border-t border-dashed border-slate-200 mt-3 space-y-3">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[10px] text-slate-400 font-extrabold flex items-center gap-1">
-                                    ⭐ ثبت امتیاز و کیفیت غذا:
-                                  </span>
-                                  <div className="flex gap-1">
-                                    {[1, 2, 3, 4, 5].map((star) => (
-                                      <button
-                                        key={star}
-                                        type="button"
-                                        onClick={() => {
-                                          setOrders(prev => prev.map(o => o.id === order.id ? { ...o, rating: star } : o));
-                                        }}
-                                        className="text-amber-400 hover:scale-120 transition-transform cursor-pointer text-base bg-transparent border-none p-0"
-                                      >
-                                        {star <= (order.rating || 0) ? '★' : '☆'}
-                                      </button>
-                                    ))}
-                                  </div>
-                                  {(order.rating || 0) > 0 && (
-                                    <span className="text-[9px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded-lg border border-amber-100 font-extrabold">
-                                      امتیاز شما: {(order.rating || 0).toLocaleString('fa-IR')} از ۵
-                                    </span>
-                                  )}
-                                </div>
-
-                                {order.rating && !order.feedback && (
-                                  <div className="flex gap-2">
-                                    <input
-                                      type="text"
-                                      value={activeFeedbackComments[order.id] || ''}
-                                      onChange={(e) => setActiveFeedbackComments({ ...activeFeedbackComments, [order.id]: e.target.value })}
-                                      className="flex-1 bg-white border border-slate-250 focus:border-orange-500 rounded-xl py-1.5 px-3 text-[10px] font-medium outline-none"
-                                      placeholder="مثال: مرغ‌ها بسیار برشته و خوش‌طعم بودند، پیک هم سریع رسید..."
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const comment = activeFeedbackComments[order.id] || '';
-                                        setOrders(prev => prev.map(o => o.id === order.id ? { ...o, feedback: comment } : o));
-                                        alert('مشتری گرامی، دیدگاه شما ثبت گردید و در داشبورد مدیریت قرار گرفت. سپاس از شما! ❤️');
-                                      }}
-                                      className="px-4 py-1.5 bg-orange-600 hover:bg-orange-700 text-white font-black text-[10px] rounded-xl cursor-pointer border-none"
-                                    >
-                                      ثبت دیدگاه
-                                    </button>
-                                  </div>
-                                )}
-
-                                {order.feedback && (
-                                  <div className="bg-slate-100/70 p-2.5 rounded-xl border border-slate-200 text-[10px] text-slate-600 leading-relaxed font-medium">
-                                    <span className="font-extrabold text-slate-800 block mb-0.5">💬 دیدگاه ثبت شده شما:</span>
-                                    <span>{order.feedback}</span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                  </div>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="p-4 bg-slate-50 border-t border-slate-150 text-center text-[10px] text-slate-400">
-                <span>وضعیت‌های سفارش به صورت کاملاً زنده همگام‌سازی می‌شوند.</span>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* CUSTOMER PROFILE & ADDRESSES MODAL */}
-      <AnimatePresence>
-        {showProfileModal && currentUser && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowProfileModal(false)}
-              className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
-            />
-
-            {/* Profile Card */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-100 max-w-lg w-full relative z-10 flex flex-col max-h-[90vh]"
+              exit={{ opacity: 0, scale: 0.95, y: 50 }}
+              className="bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-slate-100 w-full max-w-2xl h-[90vh] sm:h-auto sm:max-h-[85vh] relative z-10 flex flex-col"
               style={{ direction: 'rtl' }}
             >
               {/* Header */}
-              <div className="p-5 border-b border-slate-150 flex items-center justify-between bg-slate-50">
+              <div className="p-5 border-b border-slate-150 flex items-center justify-between bg-slate-50 shrink-0">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 bg-sky-100 text-sky-700 rounded-xl">
+                  <div className="p-2 bg-brand-primary/10 text-brand-primary rounded-xl">
                     <UserIcon className="w-5 h-5" />
                   </div>
                   <div className="text-right">
-                    <h3 className="font-black text-sm text-slate-900">تنظیمات حساب کاربری و مدیریت آدرس‌ها</h3>
-                    <p className="text-[10px] text-slate-400">ویرایش مشخصات شخصی و افزودن چند آدرس جهت ارسال با پیک</p>
+                    <h3 className="font-black text-sm text-slate-900">حساب کاربری من — اتراق ساری</h3>
+                    <p className="text-[10px] text-slate-400">مدیریت سفارش‌ها، آدرس‌ها، امتیازها و مشخصات حساب کاربری</p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowProfileModal(false)}
+                  onClick={() => setShowMyAccountModal(false)}
                   className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Form Content */}
-              <form onSubmit={handleSaveProfile} className="flex-1 overflow-y-auto p-6 space-y-5">
-                <div className="space-y-4 text-right">
-                  {/* Name field */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی: *</label>
-                    <input
-                      type="text"
-                      required
-                      value={profileName}
-                      onChange={(e) => setProfileName(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-sky-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-sky-200 font-bold transition-all"
-                      placeholder="مثال: محمد گلی"
-                    />
-                  </div>
+              {/* Tabs Navigation */}
+              <div className="flex border-b border-slate-100 overflow-x-auto whitespace-nowrap bg-slate-50 scrollbar-none shrink-0">
+                {[
+                  { id: 'orders', label: '📋 سفارشات', icon: FileText },
+                  { id: 'loyalty', label: '⭐ امتیازها', icon: Star },
+                  { id: 'addresses', label: '📍 آدرس‌ها', icon: MapPin },
+                  { id: 'profile', label: '👤 پروفایل', icon: UserIcon }
+                ].map(t => {
+                  const isActive = myAccountActiveTab === t.id;
+                  const Icon = t.icon;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => setMyAccountActiveTab(t.id as any)}
+                      className={`flex-1 py-3 px-4 text-xs font-black flex items-center justify-center gap-1.5 transition-all border-b-2 cursor-pointer ${
+                        isActive 
+                          ? 'border-brand-primary text-brand-primary bg-white font-extrabold' 
+                          : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-brand-primary' : 'text-slate-400'}`} />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-                  {/* Phone field */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold text-slate-600">شماره تلفن همراه (تطبیق فاکتورها): *</label>
-                    <input
-                      type="text"
-                      required
-                      value={profilePhone}
-                      onChange={(e) => setProfilePhone(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-sky-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-sky-200 font-mono font-bold text-right transition-all"
-                      placeholder="مثال: 09119561327"
-                    />
-                    <span className="block text-[9px] text-slate-400 leading-relaxed">
-                      💡 تلفن همراه شما برای ورود به حساب و تطبیق فاکتورهای تلفنی/حضوری قبلی شما استفاده می‌شود.
-                    </span>
-                  </div>
+              {/* Tab Content Area */}
+              <div className="p-5 overflow-y-auto flex-1 space-y-4">
+                {myAccountActiveTab === 'orders' && (() => {
+                  const userOrders = orders.filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone);
+                  const totalSpent = userOrders.reduce((sum, o) => sum + o.totalAmount, 0);
 
-                  {/* Primary Address */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold text-slate-600">نشانی اصلی (آدرس پیش‌فرض جهت ارسال):</label>
-                    <textarea
-                      value={profileAddress}
-                      onChange={(e) => setProfileAddress(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-sky-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-sky-200 font-medium transition-all"
-                      placeholder="مثال: خیابان، کوچه، پلاک، واحد"
-                      rows={2}
-                    />
-                  </div>
+                  return (
+                    <div className="space-y-4 text-right">
+                      {/* Stats Row */}
+                      <div className="grid grid-cols-2 gap-3 mb-4 shrink-0">
+                        <div className="bg-slate-50 border border-slate-150 p-3 rounded-2xl text-right">
+                          <p className="text-[10px] text-slate-400 font-bold">تعداد کل سفارشات</p>
+                          <p className="text-sm font-black text-slate-800 mt-1">{userOrders.length.toLocaleString('fa-IR')} سفارش</p>
+                        </div>
+                        <div className="bg-slate-50 border border-slate-150 p-3 rounded-2xl text-right">
+                          <p className="text-[10px] text-slate-400 font-bold">مجموع خریدها</p>
+                          <p className="text-sm font-black text-brand-primary mt-1">{totalSpent.toLocaleString('fa-IR')} تومان</p>
+                        </div>
+                      </div>
 
-                  {/* Multi-address feature */}
-                  <div className="pt-4 border-t border-slate-100 space-y-3">
-                    <div className="flex justify-between items-center">
-                      <label className="block text-[11px] font-extrabold text-slate-800">نشانی‌های فرعی و دیگر محل‌های تحویل:</label>
-                      <span className="bg-sky-50 text-sky-700 font-bold px-2 py-0.5 rounded-lg text-[9px] border border-sky-100 font-mono">
-                        {profileAddresses.length.toLocaleString('fa-IR')} آدرس اضافی
-                      </span>
+                      {/* Orders list */}
+                      {userOrders.length === 0 ? (
+                        <div className="text-center py-16 space-y-3 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+                          <span className="text-4xl block">🧾</span>
+                          <p className="text-slate-500 font-bold text-xs">تاکنون سفارشی از سمت شما ثبت نشده است.</p>
+                          <p className="text-slate-400 text-[10px] max-w-xs mx-auto leading-relaxed">
+                            به محض اینکه اولین سفارش خود را ثبت کنید، سابقه و پیگیری زنده آن در این بخش ظاهر خواهد شد.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3 pr-0.5">
+                          {userOrders.map((order) => {
+                            const isExpanded = expandedOrderId === order.id;
+                            
+                            // Status badge mapping
+                            let statusBadgeColor = 'bg-slate-100 text-slate-700 border-slate-200';
+                            let statusText = 'در انتظار تایید';
+                            if (order.status === 'confirmed') {
+                              statusBadgeColor = 'bg-sky-50 text-sky-700 border-sky-200';
+                              statusText = 'در حال آماده‌سازی ⏱️';
+                            } else if (order.status === 'completed') {
+                              statusBadgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                              statusText = 'تحویل شده ✓';
+                            } else if (order.status === 'cancelled') {
+                              statusBadgeColor = 'bg-red-50 text-red-700 border-red-200';
+                              statusText = 'لغو شده';
+                            }
+
+                            // Summary of items names
+                            const itemsSummary = order.items.map(it => `${it.name} (${it.quantity.toLocaleString('fa-IR')}x)`).join('، ');
+
+                            return (
+                              <div key={order.id} className="p-4 rounded-2xl border border-slate-150 bg-white shadow-xs hover:border-slate-300 transition-colors space-y-3">
+                                <div className="flex justify-between items-center">
+                                  {/* Right: Order number & Date */}
+                                  <div className="space-y-0.5 text-right">
+                                    <span className="text-[10px] bg-slate-100 text-slate-700 font-black px-2 py-0.5 rounded-md font-mono">{order.orderNumber}</span>
+                                    <span className="text-[10px] text-slate-400 block font-mono">{order.createdAt}</span>
+                                  </div>
+                                  {/* Left: Status badge */}
+                                  <span className={`text-[10px] font-black border px-2 py-1 rounded-lg ${statusBadgeColor}`}>
+                                    {statusText}
+                                  </span>
+                                </div>
+
+                                {/* Items summary */}
+                                <p className="text-xs text-slate-500 text-right line-clamp-1 leading-relaxed">
+                                  <span className="font-bold text-slate-600">اقلام سفارش: </span>
+                                  {itemsSummary}
+                                </p>
+
+                                <div className="flex justify-between items-center pt-2 border-t border-slate-100">
+                                  {/* Bold and Brand color amount */}
+                                  <span className="text-xs font-black text-slate-900">
+                                    مبلغ نهایی: <span className="text-brand-primary font-extrabold">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                                  </span>
+                                  
+                                  {/* View details accordion toggle button */}
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                                    className="text-slate-500 hover:text-brand-primary font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors border-none bg-transparent"
+                                  >
+                                    <span>{isExpanded ? 'بستن جزئیات ▲' : 'مشاهده جزئیات ▼'}</span>
+                                  </button>
+                                </div>
+
+                                {/* If status is confirmed, show simple progress bar */}
+                                {(order.status === 'pending' || order.status === 'confirmed') && (
+                                  <div className="space-y-3 pt-3 border-t border-slate-100">
+                                    <div className="relative flex justify-between items-center pt-2 px-2">
+                                      {/* Connector Line */}
+                                      <div className="absolute top-[14px] left-5 right-5 h-0.5 bg-slate-100 z-0" />
+                                      <div 
+                                        className="absolute top-[14px] right-5 h-0.5 bg-brand-primary z-0 transition-all duration-750" 
+                                        style={{ 
+                                          left: order.status === 'pending' ? '75%' : '25%',
+                                          direction: 'rtl'
+                                        }} 
+                                      />
+
+                                      {/* Step 1: Placed */}
+                                      <div className="flex flex-col items-center gap-1 z-10">
+                                        <div className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-[10px] transition-all ${
+                                          order.status === 'pending'
+                                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/10 animate-pulse'
+                                            : 'bg-emerald-500 text-white'
+                                        }`}>
+                                          {order.status === 'pending' ? '⏱️' : '✓'}
+                                        </div>
+                                        <span className="text-[9px] font-black text-slate-800">ثبت</span>
+                                      </div>
+
+                                      {/* Step 2: Preparing */}
+                                      <div className="flex flex-col items-center gap-1 z-10">
+                                        <div className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-[10px] transition-all ${
+                                          order.status === 'pending'
+                                            ? 'bg-slate-50 text-slate-400 border border-slate-200'
+                                            : 'bg-brand-primary text-white ring-4 ring-brand-primary/10 animate-pulse'
+                                        }`}>
+                                          {order.status === 'pending' ? '🍳' : '🔥'}
+                                        </div>
+                                        <span className={`text-[9px] font-black ${order.status === 'pending' ? 'text-slate-400' : 'text-slate-800'}`}>آماده‌سازی</span>
+                                      </div>
+
+                                      {/* Step 3: Sent */}
+                                      <div className="flex flex-col items-center gap-1 z-10">
+                                        <div className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-[10px] transition-all ${
+                                          order.status === 'confirmed'
+                                            ? 'bg-brand-light text-brand-primary border border-brand-primary/20 animate-pulse'
+                                            : 'bg-slate-50 text-slate-400 border border-slate-200'
+                                        }`}>
+                                          🛵
+                                        </div>
+                                        <span className={`text-[9px] font-black ${order.status === 'pending' ? 'text-slate-400' : 'text-slate-800'}`}>ارسال پیک</span>
+                                      </div>
+
+                                      {/* Step 4: Complete */}
+                                      <div className="flex flex-col items-center gap-1 z-10">
+                                        <div className="w-7 h-7 rounded-full bg-slate-50 text-slate-400 border border-slate-200 flex items-center justify-center font-black text-[10px]">
+                                          ✓
+                                        </div>
+                                        <span className="text-[9px] font-black text-slate-400">تحویل</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Accordion content */}
+                                {isExpanded && (
+                                  <div className="mt-2 pt-3 border-t border-slate-150 space-y-2 text-right">
+                                    <p className="font-bold text-[11px] text-slate-700 mb-1">ریز فاکتور اقلام:</p>
+                                    <div className="space-y-1.5">
+                                      {order.items.map((it, idx) => (
+                                        <div key={idx} className="flex justify-between items-center p-2 bg-slate-50 rounded-xl border border-slate-100 text-[11px]">
+                                          <span className="text-slate-800 font-semibold">{it.name} <span className="text-slate-400 font-bold">({it.quantity.toLocaleString('fa-IR')}x)</span></span>
+                                          <span className="font-bold text-slate-700 font-mono">{(it.price * it.quantity).toLocaleString('fa-IR')} تومان</span>
+                                        </div>
+                                      ))}
+                                    </div>
+
+                                    {/* Extra order info */}
+                                    <div className="mt-3 p-2.5 bg-slate-50 rounded-xl border border-slate-100 space-y-1 text-[10px] text-slate-500">
+                                      <div className="flex justify-between">
+                                        <span>روش پرداخت:</span>
+                                        <span className="font-bold text-slate-700">
+                                          {order.paymentMethod === 'online' ? '💳 آنلاین بانکی' : order.paymentMethod === 'pos' ? '📟 کارتخوان پیک' : '💵 نقدی در محل'}
+                                        </span>
+                                      </div>
+                                      {order.customerAddress && (
+                                        <div className="flex justify-between gap-4">
+                                          <span className="shrink-0">نشانی تحویل:</span>
+                                          <span className="font-medium text-slate-700 text-left line-clamp-1">{order.customerAddress}</span>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {/* Past order Rating & Feedback system inside the accordion */}
+                                    {order.status === 'completed' && (
+                                      <div className="pt-3 border-t border-dashed border-slate-200 mt-3 space-y-3">
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-[10px] text-slate-500 font-extrabold flex items-center gap-1">
+                                            ⭐ امتیازدهی کیفیت غذا:
+                                          </span>
+                                          <div className="flex gap-1">
+                                            {[1, 2, 3, 4, 5].map((star) => (
+                                              <button
+                                                key={star}
+                                                type="button"
+                                                onClick={() => {
+                                                  setOrders(prev => prev.map(o => o.id === order.id ? { ...o, rating: star } : o));
+                                                }}
+                                                className="text-amber-400 hover:scale-120 transition-transform cursor-pointer text-base bg-transparent border-none p-0"
+                                              >
+                                                {star <= (order.rating || 0) ? '★' : '☆'}
+                                              </button>
+                                            ))}
+                                          </div>
+                                          {(order.rating || 0) > 0 && (
+                                            <span className="text-[9px] bg-brand-light text-brand-primary px-2 py-0.5 rounded-lg border border-brand-primary/10 font-extrabold">
+                                              امتیاز شما: {(order.rating || 0).toLocaleString('fa-IR')} از ۵
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        {order.rating && !order.feedback && (
+                                          <div className="flex gap-2">
+                                            <input
+                                              type="text"
+                                              value={activeFeedbackComments[order.id] || ''}
+                                              onChange={(e) => setActiveFeedbackComments({ ...activeFeedbackComments, [order.id]: e.target.value })}
+                                              className="flex-1 bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-1.5 px-3 text-[10px] font-medium outline-none"
+                                              placeholder="دیدگاه خود را بنویسید..."
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const comment = activeFeedbackComments[order.id] || '';
+                                                setOrders(prev => prev.map(o => o.id === order.id ? { ...o, feedback: comment } : o));
+                                                alert('دیدگاه ارزشمند شما ثبت شد. ممنون از بازخورد شما! ❤️');
+                                              }}
+                                              className="px-3 py-1.5 bg-brand-primary hover:bg-brand-primary/95 text-white font-black text-[10px] rounded-xl cursor-pointer border-none"
+                                            >
+                                              ثبت دیدگاه
+                                            </button>
+                                          </div>
+                                        )}
+
+                                        {order.feedback && (
+                                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-150 text-[10px] text-slate-600 leading-relaxed font-medium">
+                                            <span className="font-extrabold text-slate-800 block mb-0.5">💬 دیدگاه ثبت شده شما:</span>
+                                            <span>{order.feedback}</span>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {myAccountActiveTab === 'loyalty' && (() => {
+                  const userOrders = orders.filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone);
+                  const currentPoints = currentUser.loyaltyPoints || 0;
+                  const milestones = [50, 100, 200, 500, 1000];
+                  const nextMilestone = milestones.find(m => m > currentPoints) || 1000;
+                  const prevMilestone = milestones[milestones.indexOf(nextMilestone) - 1] || 0;
+                  const pointsForThisLevel = nextMilestone - prevMilestone;
+                  const pointsEarnedInThisLevel = currentPoints - prevMilestone;
+                  const progressPercent = Math.min(100, Math.max(0, Math.round((pointsEarnedInThisLevel / pointsForThisLevel) * 100)));
+
+                  return (
+                    <div className="space-y-5 text-right">
+                      {/* Large card with current points */}
+                      <div className="bg-gradient-to-br from-brand-light/30 to-slate-50 border border-brand-primary/10 p-5 rounded-3xl text-center space-y-4">
+                        <div className="inline-block p-3 bg-brand-light text-brand-primary rounded-full">
+                          <Star className="w-6 h-6 fill-brand-primary text-brand-primary" />
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-slate-400 font-extrabold">امتیاز باشگاه وفاداری شما</p>
+                          <p className="text-5xl font-black text-brand-primary mt-1 font-mono">{(currentPoints).toLocaleString('fa-IR')}</p>
+                          <p className="text-xs text-slate-500 font-bold mt-2">
+                            معادل <span className="text-emerald-600 font-black">{(currentPoints * 1000).toLocaleString('fa-IR')} تومان</span> تخفیف نقدی
+                          </p>
+                        </div>
+
+                        {/* Progress bar to next prize/milestone */}
+                        <div className="space-y-1.5 pt-2 max-w-sm mx-auto">
+                          <div className="flex justify-between items-center text-[10px] text-slate-500 font-bold">
+                            <span>سطح بعدی: {nextMilestone.toLocaleString('fa-IR')} امتیاز</span>
+                            <span>{progressPercent.toLocaleString('fa-IR')}% به سمت جایزه جدید</span>
+                          </div>
+                          <div className="w-full bg-slate-200/70 h-2 rounded-full overflow-hidden">
+                            <div 
+                              className="bg-brand-primary h-full rounded-full transition-all duration-500" 
+                              style={{ width: `${progressPercent}%` }}
+                            />
+                          </div>
+                          <p className="text-[9px] text-slate-400 leading-relaxed">
+                            💡 با کسب {(nextMilestone - currentPoints).toLocaleString('fa-IR')} امتیاز دیگر، هدیه ویژه سطح {nextMilestone.toLocaleString('fa-IR')} اتراق برای شما فعال می‌شود!
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Earning History */}
+                      <div className="space-y-3">
+                        <h4 className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
+                          <span>🕒 تاریخچه امتیازات شما</span>
+                          <span className="text-[9px] bg-slate-100 text-slate-550 px-2 py-0.5 rounded-lg border border-slate-200 font-normal">
+                            با هر ۱۰,۰۰۰ تومان خرید، ۱ امتیاز
+                          </span>
+                        </h4>
+                        
+                        {userOrders.length === 0 ? (
+                          <p className="text-[10px] text-slate-400 text-center py-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                            تاریخچه‌ای ثبت نشده است. پس از اولین خرید، امتیازات در اینجا لیست می‌شوند.
+                          </p>
+                        ) : (
+                          <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
+                            {userOrders.map((order) => {
+                              const earned = Math.floor(order.totalAmount / 10000);
+                              return (
+                                <div key={order.id} className="flex justify-between items-center p-3 bg-white border border-slate-150 rounded-2xl text-[11px]">
+                                  <div className="space-y-0.5">
+                                    <p className="font-bold text-slate-800">کسب امتیاز بابت سفارش {order.orderNumber}</p>
+                                    <p className="text-[9px] text-slate-400 font-mono">{order.createdAt}</p>
+                                  </div>
+                                  <span className="bg-emerald-50 text-emerald-700 font-extrabold px-2 py-1 rounded-lg border border-emerald-100 text-[10px] font-mono">
+                                    +{earned.toLocaleString('fa-IR')} امتیاز
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Guide Section */}
+                      <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-2 leading-relaxed">
+                        <p className="font-black text-slate-800 text-[11px] border-b pb-1.5">💡 راهنمای کامل استفاده از باشگاه وفاداری اتراق ساری</p>
+                        <div className="space-y-1.5 text-[10px] text-slate-500">
+                          <p>
+                            <span className="font-bold text-slate-800">چطور امتیاز بگیرم؟</span> با هر بار خرید آنلاین یا ثبت سفارش با شماره همراه شما، به ازای هر ۱۰,۰۰۰ تومان مبلغ نهایی فاکتور، ۱ امتیاز مستقیماً به حساب کاربری شما اضافه می‌گردد.
+                          </p>
+                          <p>
+                            <span className="font-bold text-slate-800">چطور امتیاز خرج کنم؟</span> در مرحله تسویه حساب (سبد خرید دو مرحله‌ای)، تیک کسر امتیاز را فعال کنید. هر ۱ امتیاز شما معادل ۱,۰۰۰ تومان تخفیف بدون سقف روی مبلغ سفارش جاری شما خواهد بود!
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {myAccountActiveTab === 'addresses' && (
+                  <div className="space-y-4 text-right">
+                    {/* Add new address section */}
+                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-150 space-y-3">
+                      <label className="block text-[11px] font-extrabold text-slate-700">➕ افزودن نشانی جدید جهت ارسال با پیک:</label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newAddressInput}
+                          onChange={(e) => setNewAddressInput(e.target.value)}
+                          className="flex-1 bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-medium transition-all"
+                          placeholder="آدرس جدید (مثال: محل کار، خانه پدری، باغ...)"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newAddressInput.trim()) return;
+                            const updatedAddresses = [...profileAddresses, newAddressInput.trim()];
+                            setProfileAddresses(updatedAddresses);
+                            persistUserProfileData(profileName, profilePhone, profileAddress, updatedAddresses);
+                            setNewAddressInput('');
+                            alert('نشانی فرعی جدید با موفقیت اضافه و ذخیره شد!');
+                          }}
+                          className="px-4 py-2 bg-brand-primary hover:bg-brand-primary/95 text-white rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border-none"
+                        >
+                          + افزودن آدرس
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={newAddressInput}
-                        onChange={(e) => setNewAddressInput(e.target.value)}
-                        className="flex-1 bg-slate-50 border border-slate-200 focus:border-sky-500 rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-sky-200 font-medium transition-all"
-                        placeholder="آدرس جدید (مثال: محل کار، خانه پدری، باغ...)"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newAddressInput.trim()) return;
-                          setProfileAddresses(prev => [...prev, newAddressInput.trim()]);
-                          setNewAddressInput('');
-                        }}
-                        className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 border-none"
-                      >
-                        + افزودن آدرس
-                      </button>
-                    </div>
+                    {/* Addresses Cards list */}
+                    <div className="space-y-2.5">
+                      <h4 className="font-extrabold text-xs text-slate-800">📍 نشانی‌های ذخیره شده شما:</h4>
 
-                    {/* Display existing extra addresses */}
-                    {profileAddresses.length > 0 ? (
-                      <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
-                        {profileAddresses.map((addr, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between p-2.5 bg-slate-50/50 rounded-xl border border-slate-150 text-[11px] gap-3"
-                          >
-                            <span className="text-slate-700 font-medium text-right line-clamp-2">
-                              📍 {addr}
-                            </span>
+                      {/* Primary default address */}
+                      {profileAddress ? (
+                        <div className="p-3.5 rounded-2xl border-2 border-brand-primary/20 bg-brand-primary/5 space-y-3 relative overflow-hidden">
+                          <div className="flex justify-between items-start gap-4">
+                            <p className="text-xs text-slate-800 font-extrabold leading-relaxed">
+                              🏠 {profileAddress}
+                            </p>
+                            <div className="flex items-center gap-3 shrink-0">
+                              <span className="bg-brand-primary text-white text-[9px] font-black px-2 py-0.5 rounded-md shrink-0">پیش‌فرض</span>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteAddress(true)}
+                                className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer border-none bg-transparent shrink-0"
+                                title="حذف"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {confirmDeleteAddress && (
+                            <div className="mt-2 p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-right">
+                              <p className="text-red-700 font-bold mb-2">آیا از حذف این آدرس مطمئن هستید؟</p>
+                              <div className="flex gap-2 justify-end">
+                                <button 
+                                  type="button"
+                                  onClick={() => { 
+                                    setProfileAddress('');
+                                    persistUserProfileData(profileName, profilePhone, '', profileAddresses);
+                                    setConfirmDeleteAddress(false); 
+                                  }}
+                                  className="px-3 py-1.5 bg-red-700 text-white rounded-lg font-bold text-xs cursor-pointer border-none"
+                                >
+                                  بله، حذف شود
+                                </button>
+                                <button 
+                                  type="button"
+                                  onClick={() => setConfirmDeleteAddress(false)}
+                                  className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-xs cursor-pointer text-slate-650 font-medium"
+                                >
+                                  انصراف
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex gap-2 justify-end pt-2 border-t border-brand-primary/10">
                             <button
                               type="button"
                               onClick={() => {
-                                setProfileAddresses(prev => prev.filter((_, i) => i !== idx));
+                                setDeliveryAddress(profileAddress);
+                                alert('این نشانی برای سفارش فعلی شما انتخاب گردید.');
                               }}
-                              className="p-1.5 hover:bg-red-50 text-slate-400 hover:text-red-600 rounded-lg transition-all cursor-pointer shrink-0 border-none bg-transparent"
-                              title="حذف این آدرس"
+                              className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold transition-all border-none ${
+                                deliveryAddress === profileAddress
+                                  ? 'bg-brand-primary text-white'
+                                  : 'bg-white hover:bg-slate-100 text-slate-600 shadow-xs'
+                              }`}
                             >
-                              <Trash2 className="w-4 h-4" />
+                              {deliveryAddress === profileAddress ? '✓ انتخاب شده برای سفارش فعلی' : 'انتخاب برای سفارش فعلی'}
                             </button>
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-[10px] text-slate-400 text-center py-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                        آدرس اضافی ثبت نشده است. می‌توانید نشانی‌های پرکاربرد دیگر را اضافه کنید.
-                      </p>
-                    )}
-                  </div>
-                </div>
+                        </div>
+                      ) : (
+                        <div className="p-4 text-center rounded-2xl bg-brand-light border border-brand-primary/10 text-[11px] text-brand-primary leading-relaxed font-semibold">
+                          ⚠️ نشانی اصلی (پیش‌فرض) ثبت نشده است. لطفاً یک آدرس را به عنوان آدرس اصلی تعریف کنید.
+                        </div>
+                      )}
 
-                {/* Submit buttons */}
-                <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
-                  <button
+                      {/* Extra sub addresses */}
+                      {profileAddresses.map((addr, idx) => {
+                        return (
+                          <div key={idx} className="p-3.5 rounded-2xl border border-slate-150 bg-white hover:border-slate-300 transition-all space-y-3">
+                            <div className="flex justify-between items-start gap-4">
+                              <p className="text-xs text-slate-700 font-medium leading-relaxed">
+                                📍 {addr}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSubAddressIdx(idx)}
+                                className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer border-none bg-transparent shrink-0"
+                                title="حذف"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            {confirmDeleteSubAddressIdx === idx && (
+                              <div className="mt-2 p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-right">
+                                <p className="text-red-700 font-bold mb-2">آیا از حذف این آدرس مطمئن هستید؟</p>
+                                <div className="flex gap-2 justify-end">
+                                  <button 
+                                    type="button"
+                                    onClick={() => { 
+                                      const updated = profileAddresses.filter((_, i) => i !== idx);
+                                      setProfileAddresses(updated);
+                                      persistUserProfileData(profileName, profilePhone, profileAddress, updated);
+                                      setConfirmDeleteSubAddressIdx(null); 
+                                    }}
+                                    className="px-3 py-1.5 bg-red-700 text-white rounded-lg font-bold text-xs cursor-pointer border-none"
+                                  >
+                                    بله، حذف شود
+                                  </button>
+                                  <button 
+                                    type="button"
+                                    onClick={() => setConfirmDeleteSubAddressIdx(null)}
+                                    className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-xs cursor-pointer text-slate-650 font-medium"
+                                  >
+                                    انصراف
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="flex gap-2 justify-end pt-2 border-t border-slate-100">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const oldPrimary = profileAddress;
+                                  const newPrimary = addr;
+                                  const filteredSubs = profileAddresses.filter((_, i) => i !== idx);
+                                  const updatedSubs = oldPrimary ? [...filteredSubs, oldPrimary] : filteredSubs;
+                                  
+                                  setProfileAddress(newPrimary);
+                                  setProfileAddresses(updatedSubs);
+                                  persistUserProfileData(profileName, profilePhone, newPrimary, updatedSubs);
+                                  alert('نشانی اصلی شما با موفقیت به این آدرس تغییر کرد!');
+                                }}
+                                className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold border-none transition-colors"
+                              >
+                                ⭐ قرار دادن به عنوان پیش‌فرض
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDeliveryAddress(addr);
+                                  alert('این نشانی برای سفارش فعلی شما انتخاب گردید.');
+                                }}
+                                className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold transition-all border-none ${
+                                  deliveryAddress === addr
+                                    ? 'bg-brand-primary text-white'
+                                    : 'bg-slate-50 hover:bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {deliveryAddress === addr ? '✓ انتخاب شده برای سفارش فعلی' : 'انتخاب برای سفارش فعلی'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {myAccountActiveTab === 'profile' && (
+                  <form id="profileForm" onSubmit={handleSaveProfile} className="space-y-4 text-right">
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی: *</label>
+                      <input
+                        type="text"
+                        required
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2.5 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-bold transition-all text-right"
+                        placeholder="مثال: محمد گلی"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-slate-600">شماره تلفن همراه (تطبیق فاکتورها): *</label>
+                      <input
+                        type="text"
+                        required
+                        value={profilePhone}
+                        onChange={(e) => setProfilePhone(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2.5 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-mono font-bold text-right transition-all"
+                        placeholder="مثال: 09119561327"
+                      />
+                      <span className="block text-[9px] text-slate-400 leading-relaxed">
+                        💡 تلفن همراه شما برای ورود به حساب و تطبیق فاکتورهای قبلی شما استفاده می‌شود. تغییر آن باعث تغییر شماره کاربری شما خواهد شد.
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-slate-600">نشانی اصلی (پیش‌فرض):</label>
+                      <textarea
+                        value={profileAddress}
+                        onChange={(e) => setProfileAddress(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-medium transition-all text-right"
+                        placeholder="خیابان مهدیه، کوچه..."
+                        rows={2}
+                      />
+                    </div>
+
+                    {/* داخل Main، آخر فرم پروفایل */}
+                    <div className="mt-6 pt-4 border-t border-slate-100 text-right">
+                      <button 
+                        type="button"
+                        onClick={() => {
+                          if (confirm('آیا از حذف حساب کاربری خود مطمئن هستید؟ این عمل غیرقابل بازگشت است.')) {
+                            setCustomers(prev => prev.filter(c => c.id !== currentUser.id && c.phone !== currentUser.phone));
+                            const savedUsersStr = localStorage.getItem('beryoon_users');
+                            if (savedUsersStr) {
+                              try {
+                                const usersList = JSON.parse(savedUsersStr);
+                                const updated = usersList.filter((u: any) => u.id !== currentUser.id && u.phone !== currentUser.phone);
+                                localStorage.setItem('beryoon_users', JSON.stringify(updated));
+                              } catch (e) {
+                                console.error(e);
+                              }
+                            }
+                            setCurrentUser(null);
+                            setShowMyAccountModal(false);
+                            alert('حساب کاربری شما با موفقیت حذف شد.');
+                          }
+                        }}
+                        className="text-xs text-red-400 hover:text-red-600 font-medium cursor-pointer border-none bg-transparent"
+                      >
+                        حذف حساب کاربری
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+
+              {/* Footer — ثابت */}
+              <div className="shrink-0 p-4 border-t border-slate-100 bg-slate-50 z-20" style={{ direction: 'rtl' }}>
+                {myAccountActiveTab === 'profile' ? (
+                  <div className="flex gap-3">
+                    <button 
+                      type="button"
+                      onClick={() => setShowMyAccountModal(false)}
+                      className="flex-1 h-12 border border-slate-200 bg-white hover:bg-slate-550 text-slate-600 font-bold rounded-xl text-sm cursor-pointer transition-colors"
+                    >
+                      انصراف
+                    </button>
+                    <button 
+                      form="profileForm" 
+                      type="submit" 
+                      className="flex-1 h-12 bg-red-700 hover:bg-red-800 text-white rounded-xl font-black text-sm border-none cursor-pointer transition-all"
+                    >
+                      ذخیره تغییرات
+                    </button>
+                  </div>
+                ) : (
+                  <button 
                     type="button"
-                    onClick={() => setShowProfileModal(false)}
-                    className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-slate-600 font-bold rounded-xl text-xs cursor-pointer transition-colors bg-transparent"
+                    onClick={() => setShowMyAccountModal(false)}
+                    className="w-full h-12 border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 font-bold rounded-xl text-sm cursor-pointer transition-colors"
                   >
-                    انصراف
+                    بستن
                   </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-extrabold rounded-xl text-xs cursor-pointer flex items-center gap-1 shadow-lg shadow-sky-600/10 transition-all active:scale-95 border-none"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    <span>ثبت و ذخیره نهایی مشخصات</span>
-                  </button>
-                </div>
-              </form>
+                )}
+              </div>
             </motion.div>
           </div>
         )}
@@ -2442,52 +2881,37 @@ export const PublicView: React.FC<PublicViewProps> = ({
       `}</style>
 
       {/* Footer */}
-      <footer id="footer-section" className="bg-brand-dark text-slate-400 pt-16 pb-8 px-6 border-t border-slate-900 mt-auto no-print">
+      <footer id="footer-section" className="bg-gray-900 text-slate-400 pt-16 pb-8 px-6 border-t border-slate-800 mt-auto no-print">
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10 text-right">
           {/* Column 1: Branding & Description */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-1 bg-gradient-to-tr from-brand-primary to-brand-secondary rounded-full">
-                <img
-                  src={logo}
-                  alt={settings.name}
-                  className="w-10 h-10 rounded-full object-cover border border-brand-dark"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
+              <img 
+                src={logoImage}
+                alt="بریونی اتراق ساری"
+                className="w-10 h-10 rounded-xl object-cover"
+                referrerPolicy="no-referrer"
+              />
               <h3 className="text-white font-black text-lg">{settings.name}</h3>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
               ارائه دهنده باکیفیت‌ترین و تازه‌ترین بریونی بریان شده روی زغال طبیعی درختان جنگلی، همراه با ادویه‌جات کاملاً طبیعی و سس سیر اختصاصی اتراق در شهر ساری.
             </p>
-            <div className="flex gap-3 pt-2 justify-start md:justify-end items-center">
-              <a 
-                href={`tel:${settings.phone}`} 
-                className="p-2 bg-slate-900 hover:bg-brand-primary text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer flex items-center justify-center border-none"
-                title="تماس مستقیم"
-              >
-                <Phone className="w-4 h-4" />
+            <div className="flex gap-4 pt-2 justify-start items-center">
+              <a href="https://www.instagram.com/beryoon.otragh/" target="_blank" rel="noopener noreferrer" 
+                 className="text-gray-400 hover:text-white transition-colors">
+                <Instagram className="w-5 h-5" />
               </a>
-              <a 
-                href="https://www.instagram.com/beryoon.otragh/" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                className="p-2 bg-slate-900 hover:bg-brand-primary text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer flex items-center justify-center border-none"
-                title="اینستاگرام"
-              >
-                <Instagram className="w-4 h-4" />
-              </a>
-              <a 
-                href={`https://wa.me/${settings.phone.replace(/\D/g, '').startsWith('0') ? '98' + settings.phone.replace(/\D/g, '').slice(1) : settings.phone.replace(/\D/g, '')}`} 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                className="p-2 bg-slate-900 hover:bg-brand-primary text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer flex items-center justify-center border-none"
-                title="واتساپ"
-              >
-                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+              <a href={`https://wa.me/${settings.phone.replace(/\D/g, '').startsWith('0') ? '98' + settings.phone.replace(/\D/g, '').slice(1) : settings.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
+                 className="text-gray-400 hover:text-white transition-colors">
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
                   <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
                   <path d="M12 0C5.373 0 0 5.373 0 12c0 2.124.554 4.118 1.528 5.849L0 24l6.335-1.508A11.945 11.945 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 01-5.006-1.371l-.36-.214-3.722.885.916-3.62-.235-.373A9.818 9.818 0 012.182 12C2.182 6.578 6.578 2.182 12 2.182S21.818 6.578 21.818 12 17.422 21.818 12 21.818z"/>
                 </svg>
+              </a>
+              <a href={`tel:${settings.phone}`}
+                 className="text-gray-400 hover:text-white transition-colors">
+                <Phone className="w-5 h-5" />
               </a>
             </div>
           </div>
@@ -2495,62 +2919,56 @@ export const PublicView: React.FC<PublicViewProps> = ({
           {/* Column 2: Contact Information & Hours */}
           <div className="space-y-4">
             <h4 className="text-white font-black text-xs border-r-2 border-brand-primary pr-2.5">اطلاعات تماس و ساعت کاری</h4>
-            <div className="space-y-3 text-xs">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-brand-primary mt-0.5 shrink-0" />
-                <span>{settings.address}</span>
+            <div className="space-y-3.5 mt-1">
+              <div className="flex items-center gap-2 text-sm">
+                <MapPin className="w-4 h-4 text-red-400 shrink-0" />
+                <span className="text-gray-400">{settings.address}</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-brand-primary shrink-0" />
-                <span className="font-mono">تلفن سفارشات: {settings.phone}</span>
+              <div className="flex items-center gap-2 text-sm">
+                <Phone className="w-4 h-4 text-red-400 shrink-0" />
+                <span className="text-gray-400">{settings.phone}</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-brand-primary shrink-0" />
-                <span>ساعت پذیرش سفارش: {settings.workingHours}</span>
+              <div className="flex items-center gap-2 text-sm">
+                <Clock className="w-4 h-4 text-red-400 shrink-0" />
+                <span className="text-gray-400">{settings.workingHours}</span>
               </div>
-              <div className="pt-2">
-                <a 
-                  href={`https://maps.google.com/?q=${encodeURIComponent(settings.address)}`} 
-                  target="_blank" 
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-brand-primary hover:bg-brand-primary/90 text-white font-black text-xs rounded-xl transition-all cursor-pointer border-none no-underline shadow-md shadow-brand-primary/10 hover:shadow-brand-primary/20 active:scale-95"
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>مسیریابی در گوگل مپ</span>
-                </a>
-              </div>
+
+              <a 
+                href={`https://maps.google.com/?q=${encodeURIComponent(settings.address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 mt-3 text-xs border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 px-3 py-2 rounded-lg transition-colors bg-transparent"
+              >
+                <MapPin className="w-3.5 h-3.5 text-red-400" />
+                مسیریابی در گوگل مپ
+              </a>
             </div>
           </div>
 
-          {/* Column 3: Quick Links & Actions */}
+          {/* Column 3: Links & Customer Account */}
           <div className="space-y-4">
-            <h4 className="text-white font-black text-xs border-r-2 border-brand-primary pr-2.5">بخش مشتریان و میانبرها</h4>
-            <div className="flex flex-col gap-2.5 text-xs">
+            <h4 className="text-white font-black text-xs border-r-2 border-brand-primary pr-2.5 font-bold">بخش مشتریان</h4>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              با شماره همراه خود وارد شوید تا سوابق سفارشات و تخفیف‌های باشگاه مشتریان اتراق به صورت خودکار برای شما فعال شود.
+            </p>
+            <div className="flex gap-4 text-xs font-bold text-white pt-2">
               {currentUser ? (
-                <div className="bg-slate-900/50 p-3 rounded-xl border border-slate-900 flex items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <p className="text-[10px] text-slate-500 font-bold">کاربر فعال فاکتور:</p>
-                    <p className="font-extrabold text-brand-primary">{currentUser.name}</p>
-                  </div>
-                  <button
-                    onClick={() => setCurrentUser(null)}
-                    className="py-1 px-2.5 bg-red-600/10 hover:bg-red-600 text-red-500 hover:text-white transition-all rounded-lg text-[10px] font-bold cursor-pointer border-none"
-                  >
-                    خروج از حساب
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setCurrentUser(null)}
+                  className="text-red-500 hover:text-red-400 transition-colors bg-transparent border-none p-0 text-xs font-bold cursor-pointer"
+                >
+                  خروج از حساب کاربری
+                </button>
               ) : (
                 <button
+                  type="button"
                   onClick={() => setShowAuthModalInPublic(true)}
-                  className="w-full py-2.5 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-brand-primary/10 cursor-pointer border-none"
+                  className="text-brand-primary hover:text-brand-primary-hover transition-colors bg-transparent border-none p-0 text-xs font-bold cursor-pointer"
                 >
-                  <UserIcon className="w-4 h-4" />
-                  <span>ورود یا ثبت‌نام مشتریان آنلاین</span>
+                  ورود مشتریان به باشگاه اتراق
                 </button>
               )}
-              <div className="text-[10px] text-slate-500 leading-normal pt-1.5">
-                💡 شما می‌توانید با شماره همراه خود وارد شوید تا تخفیف‌های باشگاه مشتریان اتراق به صورت خودکار روی فاکتور شما لحاظ گردد.
-              </div>
             </div>
           </div>
         </div>

@@ -15,8 +15,6 @@ import { PublicView } from './components/PublicView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthModal } from './components/AuthModal';
 
-import logo from './assets/images/otragh.jpg';
-
 export default function App() {
   // --- AUTOMATIC DATABASE VERSION SYNC (Forcing update to new Sari initial data) ---
   if (typeof window !== 'undefined') {

@@ -17,7 +17,7 @@ import { OrderStatusBadge } from './OrderStatusBadge';
 import { normalizePersianString, calculateOrderTotals, storageHelper } from '../utils';
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 
-import logo from '../assets/images/otragh.jpg';
+import logoImage from '../assets/images/otragh.jpg';
 
 interface AdminDashboardProps {
   menuItems: MenuItem[];
@@ -350,21 +350,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Function to dynamically update order statuses & send simulated SMS updates
   const handleUpdateOrderStatus = (orderId: string, newStatus: Order['status']) => {
+    const targetOrder = orders.find(o => o.id === orderId);
+    if (targetOrder && newStatus === 'confirmed') {
+      // Trigger simulated SMS notification only on confirmation
+      const smsContent = `مشتری گرامی ${targetOrder.customerName}، سفارش شما به شماره فاکتور ${targetOrder.orderNumber} تایید شد و در حال آماده‌سازی است. تخمین تحویل: ۴۵ دقیقه.\nباتشکر، بریونی اتراق ساری\nتلفن تماس: ${settings.phone}`;
+      
+      // Show simulated SMS alert on screen
+      setSmsToast({ phone: targetOrder.customerPhone, message: smsContent });
+      
+      // Clear toast after 4.5 seconds
+      setTimeout(() => {
+        setSmsToast(null);
+      }, 4500);
+    }
+
     setOrders(prev => prev.map(o => {
       if (o.id === orderId) {
-        if (newStatus === 'confirmed') {
-          // Trigger simulated SMS notification only on confirmation
-          const smsContent = `مشتری گرامی ${o.customerName}، سفارش شما به شماره فاکتور ${o.orderNumber} تایید شد و در حال آماده‌سازی است. تخمین تحویل: ۴۵ دقیقه.\nباتشکر، بریونی اتراق ساری\nتلفن تماس: ${settings.phone}`;
-          
-          // Show simulated SMS alert on screen
-          setSmsToast({ phone: o.customerPhone, message: smsContent });
-          
-          // Clear toast after 4.5 seconds
-          setTimeout(() => {
-            setSmsToast(null);
-          }, 4500);
-        }
-
         return { ...o, status: newStatus };
       }
       return o;
@@ -937,10 +938,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Sticky Mobile Header */}
       <div className="md:hidden sticky top-0 left-0 right-0 bg-slate-950 text-white p-4 flex items-center justify-between z-40 shadow-md no-print">
         <div className="flex items-center gap-2.5">
-          <img
-            src={logo}
+          <img 
+            src={logoImage}
             alt="لوگوی اتراق"
-            className="w-8 h-8 rounded-lg object-cover border border-orange-500/30"
+            className="w-8 h-8 rounded-lg object-cover border border-brand-primary/30 shrink-0"
             referrerPolicy="no-referrer"
           />
           <span className="font-extrabold text-xs">مدیریت اتراق</span>
@@ -971,10 +972,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="p-6 space-y-6">
           {/* Logo Brand / Heading */}
           <div className="flex items-center gap-3 border-b border-white/10 pb-5">
-            <img
-              src={logo}
+            <img 
+              src={logoImage}
               alt="لوگوی اتراق"
-              className="w-10 h-10 rounded-xl object-cover border border-orange-500/30"
+              className="w-10 h-10 rounded-xl object-cover border border-brand-primary/30 shrink-0"
               referrerPolicy="no-referrer"
             />
             <div>

@@ -250,44 +250,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             referrerPolicy="no-referrer"
           />
           {/* Brand Gradient Overlays */}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-orange-600/50 mix-blend-multiply"></div>
-          <div className="absolute inset-0 bg-gradient-to-b from-orange-600/15 via-transparent to-slate-950"></div>
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-brand-primary/50 mix-blend-multiply"></div>
+          <div className="absolute inset-0 bg-gradient-to-b from-brand-primary/15 via-transparent to-slate-950"></div>
           
           <div className="relative z-10 flex flex-col items-center justify-center h-full text-center space-y-6 my-auto">
             <div className="p-3 bg-white/10 backdrop-blur-md rounded-full shadow-lg border border-white/20">
-              <Sparkles className="w-10 h-10 text-yellow-300 animate-pulse" />
+              <Sparkles className="w-10 h-10 text-white animate-pulse" />
             </div>
             
             <div className="space-y-2">
-              <h4 className="font-black text-xl leading-relaxed text-yellow-300">بریونی زغالی اتراق ساری</h4>
-              <p className="text-xs text-orange-100 font-extrabold leading-relaxed max-w-xs">
+              <h4 className="font-black text-xl leading-relaxed text-white">بریونی زغالی اتراق ساری</h4>
+              <p className="text-xs text-slate-100 font-extrabold leading-relaxed max-w-xs">
                 طعم اصیل و لذت‌بخش بریونی بریان‌شده روی زغال طبیعی زنده درختان جنگلی! 🔥
               </p>
             </div>
 
             <div className="bg-slate-950/60 backdrop-blur-md border border-white/10 rounded-2xl p-4 text-[11px] leading-relaxed max-w-xs text-right space-y-2 shadow-sm">
-              <p className="font-black text-yellow-300 flex items-center gap-1">
+              <p className="font-black text-white flex items-center gap-1">
                 <span>🎁</span>
                 <span>مزایای عضویت در باشگاه مشتریان:</span>
               </p>
-              <ul className="space-y-1 text-orange-50 list-inside text-[10px]">
+              <ul className="space-y-1 text-slate-200 list-inside text-[10px]">
                 <li className="flex items-center gap-1">
-                  <span className="text-yellow-300">•</span>
-                  <span>کسب امتیاز در هر خرید و دریافت غذای رایگان</span>
+                  <span className="text-brand-light">•</span>
+                  <span>کسب امتیاز در هر خرید و دریافت تخفیف نقدی</span>
                 </li>
                 <li className="flex items-center gap-1">
-                  <span className="text-yellow-300">•</span>
+                  <span className="text-brand-light">•</span>
                   <span>ثبت آدرس‌های متعدد برای ارسال سریع با پیک</span>
                 </li>
                 <li className="flex items-center gap-1">
-                  <span className="text-yellow-300">•</span>
+                  <span className="text-brand-light">•</span>
                   <span>دسترسی به تخفیف‌های ویژه و کدهای پروموشن</span>
                 </li>
               </ul>
             </div>
           </div>
           
-          <div className="relative z-10 text-center text-[10px] text-orange-200 font-semibold bg-slate-950/40 py-1 px-3 rounded-full mx-auto backdrop-blur-xs">
+          <div className="relative z-10 text-center text-[10px] text-slate-200 font-semibold bg-slate-950/40 py-1 px-3 rounded-full mx-auto backdrop-blur-xs">
             بریونی زغالی اتراق ساری - کیفیت، اصالت و سرعت
           </div>
         </div>
@@ -304,9 +304,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
 
           {/* Top brand accent for mobile view */}
-          <div className="bg-gradient-to-l from-orange-600 to-amber-500 p-6 text-white text-center relative overflow-hidden md:hidden">
+          <div className="bg-brand-primary p-6 text-white text-center relative overflow-hidden md:hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-xl -mr-10 -mt-10"></div>
-            <Sparkles className="w-8 h-8 mx-auto mb-2 text-yellow-300 animate-pulse" />
+            <Sparkles className="w-8 h-8 mx-auto mb-2 text-white animate-pulse" />
             <h3 className="font-black text-lg">
               {mode === 'signin' ? 'ورود به حساب کاربری' : 'ثبت‌نام و عضویت سریع'}
             </h3>
@@ -319,7 +319,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Desktop Title Header */}
           <div className="hidden md:block p-6 pb-2 text-right">
-            <h3 className="font-black text-lg text-slate-900 border-r-4 border-orange-500 pr-2">
+            <h3 className="font-black text-lg text-slate-900 border-r-4 border-brand-primary pr-2">
               {mode === 'signin' ? 'ورود به حساب کاربری' : 'ثبت‌نام و عضویت سریع'}
             </h3>
             <p className="text-[11px] text-slate-500 mt-1">
@@ -355,7 +355,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
                     placeholder="مثال: admin یا 09119561327"
                   />
                 </div>
@@ -371,7 +371,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 pr-3 pl-10 text-xs outline-none transition-all font-mono text-right"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-xs outline-none transition-all font-mono text-right"
                       placeholder="رمز ورود شما"
                     />
                     <button
@@ -386,7 +386,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white font-black text-xs rounded-xl shadow-lg shadow-orange-600/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
+                  className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
                 >
                   ورود ایمن به حساب
                 </button>
@@ -395,7 +395,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => { setMode('signup'); setError(''); }}
-                    className="text-xs text-orange-600 hover:text-orange-700 font-extrabold transition-all cursor-pointer border-none bg-transparent"
+                    className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
                   >
                     هنوز حساب کاربری ندارید؟ ثبت‌نام و عضویت سریع
                   </button>
@@ -414,7 +414,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       required
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
                       placeholder="فقط حروف انگلیسی یا اعداد"
                     />
                   </div>
@@ -429,7 +429,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
                       placeholder="مثال: محمد گلی"
                     />
                   </div>
@@ -456,7 +456,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           }
                         }
                       }}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
                       placeholder="مثال: 09119561327"
                     />
                   </div>
@@ -471,7 +471,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
                       placeholder="حداقل ۴ کاراکتر"
                     />
                   </div>
@@ -498,7 +498,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <textarea
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 px-3 text-xs outline-none transition-all leading-relaxed text-right"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-xs outline-none transition-all leading-relaxed text-right"
                     placeholder="ساری، میدان ساعت، خیابان..."
                     rows={2}
                   />
@@ -506,7 +506,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white font-black text-xs rounded-xl shadow-lg shadow-orange-600/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
+                  className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
                 >
                   ثبت نام و ایجاد حساب کاربری
                 </button>
@@ -515,7 +515,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => { setMode('signin'); setError(''); }}
-                    className="text-xs text-orange-600 hover:text-orange-700 font-extrabold transition-all cursor-pointer border-none bg-transparent"
+                    className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
                   >
                     قبلاً ثبت‌نام کرده‌اید؟ ورود به حساب کاربری
                   </button>
