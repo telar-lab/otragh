@@ -94,7 +94,31 @@ export default function App() {
 
   const [orders, setOrders] = useState<Order[]>(() => {
     const saved = localStorage.getItem('beryoon_orders');
-    return saved ? JSON.parse(saved) : INITIAL_ORDERS;
+    const parsed: Order[] = saved ? JSON.parse(saved) : INITIAL_ORDERS;
+    
+    // Determine the highest order number in parsed to set the next order number counter
+    let maxOrderNum = 1044;
+    parsed.forEach(o => {
+      if (o.orderNumber && o.orderNumber.startsWith('PA-')) {
+        const numPart = parseInt(o.orderNumber.replace('PA-', ''), 10);
+        if (!isNaN(numPart) && numPart > maxOrderNum) {
+          maxOrderNum = numPart;
+        }
+      }
+    });
+    const storedOrderNumCounter = localStorage.getItem('beryoon_next_order_number');
+    if (!storedOrderNumCounter || parseInt(storedOrderNumCounter, 10) <= maxOrderNum) {
+      localStorage.setItem('beryoon_next_order_number', String(maxOrderNum + 1));
+    }
+
+    // Auto-migrate old statuses ('preparing', 'sent') to 'confirmed' for new 3-stage flow compatibility
+    return parsed.map(o => {
+      const statusStr = o.status as string;
+      if (statusStr === 'preparing' || statusStr === 'sent') {
+        return { ...o, status: 'confirmed' as const };
+      }
+      return o;
+    });
   });
 
   const [settings, setSettings] = useState<StoreSettings>(() => {
@@ -105,7 +129,24 @@ export default function App() {
   // Current logged in user state
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('beryoon_current_user');
-    return saved ? JSON.parse(saved) : null;
+    const user: User | null = saved ? JSON.parse(saved) : null;
+    if (user && user.role === 'customer') {
+      const customersSaved = localStorage.getItem('beryoon_customers');
+      if (customersSaved) {
+        try {
+          const custs: Customer[] = JSON.parse(customersSaved);
+          const match = custs.find(c => c.id === user.id || c.phone === user.phone);
+          if (match) {
+            return {
+              ...user,
+              membershipCode: match.membershipCode || user.membershipCode,
+              customerCode: match.customerCode || user.customerCode
+            };
+          }
+        } catch (e) {}
+      }
+    }
+    return user;
   });
 
   // Track if user is in 'public' view or 'admin' view

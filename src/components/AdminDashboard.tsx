@@ -35,7 +35,7 @@ type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | '
 
 // Helper to parse "YYYY/MM/DD" Persian dates to approximate standard JS Dates for relative day differences
 const parsePersianDateToDate = (persianDateStr: string): Date => {
-  const parts = persianDateStr.substring(0, 10).split('/');
+  const parts = persianDateStr.split(' ')[0].split('/');
   const year = parseInt(parts[0], 10) || 1405;
   const month = (parseInt(parts[1], 10) || 1) - 1;
   const day = parseInt(parts[2], 10) || 1;
@@ -99,6 +99,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('newest');
   const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('desc');
   const [customerPage, setCustomerPage] = useState(1);
+  const [dashboardOrdersPage, setDashboardOrdersPage] = useState(1);
   const [dashboardDateFilter, setDashboardDateFilter] = useState<'all' | 'today' | 'yesterday' | 'last7' | 'last30'>('all');
   const [customerFilter, setCustomerFilter] = useState<'all' | 'churn'>('all');
   const [feedbackStarFilter, setFeedbackStarFilter] = useState<'all' | 'low' | 'high'>('all');
@@ -214,6 +215,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [historyStatusFilter, setHistoryStatusFilter] = useState<string>('all');
   const [historyPaymentFilter, setHistoryPaymentFilter] = useState<string>('all');
   const [historySearchQuery, setHistorySearchQuery] = useState('');
+  const [historyOrdersPage, setHistoryOrdersPage] = useState(1);
 
   // Computed filtered history orders
   const filteredHistoryOrders = useMemo(() => {
@@ -247,7 +249,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
 
       // 4. Date filter
-      const orderDate = order.createdAt.substring(0, 10); // e.g. "1405/04/24"
+      const orderDate = order.createdAt.split(' ')[0]; // e.g. "1405/04/24"
       const todayStr = getPersianDate(); // e.g. "1405/04/24"
       
       if (historyDateFilter === 'today') {
@@ -421,7 +423,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- COMPUTED STATS ---
   const stats = useMemo(() => {
     const filteredOrders = orders.filter(order => {
-      const orderDate = order.createdAt.substring(0, 10);
+      const orderDate = order.createdAt.split(' ')[0];
       const todayStr = getPersianDate();
       
       if (dashboardDateFilter === 'today') {
@@ -463,7 +465,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const totalOrdersCount = filteredOrders.length;
     const completedOrdersCount = filteredOrders.filter(o => o.status === 'completed').length;
-    const pendingOrdersCount = filteredOrders.filter(o => o.status === 'pending').length;
+    const pendingOrdersCount = orders.filter(o => o.status === 'pending' || o.status === 'confirmed').length;
     const totalCustomersCount = customers.length;
 
     // Daily distribution calculation helper (last 7 days simulation)
@@ -490,6 +492,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       filteredOrders
     };
   }, [orders, customers, menuItems, dashboardDateFilter]);
+
+  // --- DASHBOARD ORDERS TO SHOW (ALL PENDING/CONFIRMED ORDERS + DATE FILTERED ORDERS) ---
+  const dashboardOrdersToShow = useMemo(() => {
+    // 1. Get all pending and confirmed orders in the entire system (kitchen orders)
+    const activeOrders = orders.filter(o => o.status === 'pending' || o.status === 'confirmed');
+    // 2. Get the date-filtered orders
+    const dateFilteredOrders = stats.filteredOrders;
+
+    // 3. Combine them using Map to ensure unique records by ID
+    const combinedMap = new Map<string, Order>();
+    dateFilteredOrders.forEach(o => combinedMap.set(o.id, o));
+    activeOrders.forEach(o => combinedMap.set(o.id, o));
+
+    // 4. Return as list sorted descending by createdAt date
+    return Array.from(combinedMap.values())
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [orders, stats.filteredOrders]);
+
+  const dashboardOrdersPageSize = 10;
+  const totalDashboardOrdersPages = Math.ceil(dashboardOrdersToShow.length / dashboardOrdersPageSize);
+  const activeDashboardOrdersPage = Math.max(1, Math.min(dashboardOrdersPage, totalDashboardOrdersPages));
+
+  const paginatedDashboardOrders = useMemo(() => {
+    const startIndex = (activeDashboardOrdersPage - 1) * dashboardOrdersPageSize;
+    return dashboardOrdersToShow.slice(startIndex, startIndex + dashboardOrdersPageSize);
+  }, [dashboardOrdersToShow, activeDashboardOrdersPage]);
+
+  const historyOrdersPageSize = 15;
+  const totalHistoryOrdersPages = Math.ceil(filteredHistoryOrders.length / historyOrdersPageSize);
+  const activeHistoryOrdersPage = Math.max(1, Math.min(historyOrdersPage, totalHistoryOrdersPages));
+
+  const paginatedHistoryOrders = useMemo(() => {
+    const startIndex = (activeHistoryOrdersPage - 1) * historyOrdersPageSize;
+    const reversed = [...filteredHistoryOrders].reverse();
+    return reversed.slice(startIndex, startIndex + historyOrdersPageSize);
+  }, [filteredHistoryOrders, activeHistoryOrdersPage]);
+
+  // Reset page states on filter changes
+  useEffect(() => {
+    setDashboardOrdersPage(1);
+  }, [dashboardDateFilter]);
+
+  useEffect(() => {
+    setHistoryOrdersPage(1);
+  }, [historyDateFilter, historyStartDate, historyEndDate, historyStatusFilter, historyPaymentFilter, historySearchQuery]);
 
 
   // --- HANDLERS & OPERATIONS ---
@@ -586,7 +633,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const customer = customers.find(c => c.id === selectedCustomerId);
     if (!customer) return;
 
-    const orderNum = 'PA-' + (1000 + orders.length + 1);
+    let nextOrderNum = 1045;
+    const storedVal = localStorage.getItem('beryoon_next_order_number');
+    if (storedVal) {
+      nextOrderNum = parseInt(storedVal, 10);
+    } else {
+      const maxNum = orders.reduce((max, o) => {
+        if (o.orderNumber && o.orderNumber.startsWith('PA-')) {
+          const num = parseInt(o.orderNumber.replace('PA-', ''), 10);
+          return num > max ? num : max;
+        }
+        return max;
+      }, 1044);
+      nextOrderNum = maxNum + 1;
+    }
+    localStorage.setItem('beryoon_next_order_number', String(nextOrderNum + 1));
+
+    const orderNum = `PA-${nextOrderNum}`;
     const newOrder: Order = {
       id: 'o_' + Date.now(),
       orderNumber: orderNum,
@@ -1334,7 +1397,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {stats.filteredOrders.slice(0, 10).map((order) => (
+                    {paginatedDashboardOrders.map((order) => (
                       <tr key={order.id} className="hover:bg-slate-50">
                         <td className="p-4 font-bold text-slate-900">{order.orderNumber}</td>
                         <td className="p-4">
@@ -1404,7 +1467,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </td>
                       </tr>
                     ))}
-                    {stats.filteredOrders.length === 0 && (
+                    {dashboardOrdersToShow.length === 0 && (
                       <tr>
                         <td colSpan={7} className="p-8 text-center text-slate-400">فاکتوری در این بازه زمانی یافت نشد.</td>
                       </tr>
@@ -1412,6 +1475,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              {totalDashboardOrdersPages > 1 && (
+                <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 no-print">
+                  <div className="text-slate-500 text-[11px] font-bold">
+                    نمایش {((activeDashboardOrdersPage - 1) * dashboardOrdersPageSize + 1).toLocaleString('fa-IR')} تا {Math.min(activeDashboardOrdersPage * dashboardOrdersPageSize, dashboardOrdersToShow.length).toLocaleString('fa-IR')} از {dashboardOrdersToShow.length.toLocaleString('fa-IR')} سفارش اخیر
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={activeDashboardOrdersPage === 1}
+                      onClick={() => setDashboardOrdersPage(prev => Math.max(1, prev - 1))}
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer inline-flex items-center"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    
+                    {Array.from({ length: totalDashboardOrdersPages }).map((_, idx) => {
+                      const pageNum = idx + 1;
+                      if (totalDashboardOrdersPages > 6 && Math.abs(activeDashboardOrdersPage - pageNum) > 2 && pageNum !== 1 && pageNum !== totalDashboardOrdersPages) {
+                        if (pageNum === 2 || pageNum === totalDashboardOrdersPages - 1) {
+                          return <span key={idx} className="px-1 py-1 text-slate-400 text-[10px]">...</span>;
+                        }
+                        return null;
+                      }
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setDashboardOrdersPage(pageNum)}
+                          className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-extrabold transition-all border-none cursor-pointer ${
+                            activeDashboardOrdersPage === pageNum
+                              ? 'bg-orange-600 text-white shadow-xs font-black'
+                              : 'bg-white text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {pageNum.toLocaleString('fa-IR')}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      disabled={activeDashboardOrdersPage === totalDashboardOrdersPages}
+                      onClick={() => setDashboardOrdersPage(prev => Math.min(totalDashboardOrdersPages, prev + 1))}
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer inline-flex items-center"
+                    >
+                      <ChevronRight className="w-4 h-4 rotate-180" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-center">
                 <button
@@ -2386,7 +2500,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {filteredHistoryOrders.map((order) => (
+                    {paginatedHistoryOrders.map((order) => (
                       <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="p-4 font-black text-slate-900">{order.orderNumber}</td>
                         <td className="p-4 font-bold text-slate-800">
@@ -2506,6 +2620,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              {totalHistoryOrdersPages > 1 && (
+                <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 no-print">
+                  <div className="text-slate-500 text-[11px] font-bold">
+                    نمایش {((activeHistoryOrdersPage - 1) * historyOrdersPageSize + 1).toLocaleString('fa-IR')} تا {Math.min(activeHistoryOrdersPage * historyOrdersPageSize, filteredHistoryOrders.length).toLocaleString('fa-IR')} از {filteredHistoryOrders.length.toLocaleString('fa-IR')} فاکتور فیلتر شده
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={activeHistoryOrdersPage === 1}
+                      onClick={() => setHistoryOrdersPage(prev => Math.max(1, prev - 1))}
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer inline-flex items-center"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    
+                    {Array.from({ length: totalHistoryOrdersPages }).map((_, idx) => {
+                      const pageNum = idx + 1;
+                      if (totalHistoryOrdersPages > 6 && Math.abs(activeHistoryOrdersPage - pageNum) > 2 && pageNum !== 1 && pageNum !== totalHistoryOrdersPages) {
+                        if (pageNum === 2 || pageNum === totalHistoryOrdersPages - 1) {
+                          return <span key={idx} className="px-1 py-1 text-slate-400 text-[10px]">...</span>;
+                        }
+                        return null;
+                      }
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setHistoryOrdersPage(pageNum)}
+                          className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-extrabold transition-all border-none cursor-pointer ${
+                            activeHistoryOrdersPage === pageNum
+                              ? 'bg-orange-600 text-white shadow-xs font-black'
+                              : 'bg-white text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {pageNum.toLocaleString('fa-IR')}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      disabled={activeHistoryOrdersPage === totalHistoryOrdersPages}
+                      onClick={() => setHistoryOrdersPage(prev => Math.min(totalHistoryOrdersPages, prev + 1))}
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer inline-flex items-center"
+                    >
+                      <ChevronRight className="w-4 h-4 rotate-180" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
           </div>
@@ -2963,7 +3128,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: ADD NEW CUSTOMER FROM CUSTOMERS TAB */}
       {isAddingCustomer && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setIsAddingCustomer(false);
+              setNewCustName('');
+              setNewCustPhone('');
+              setNewCustAddress('');
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -3058,7 +3234,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: CUSTOMER HISTORY & PROFILE */}
       {selectedCustomerDetail && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSelectedCustomerDetail(null);
+              setIsEditingCustomer(false);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden">
             
             {/* Modal Header */}
@@ -3252,7 +3437,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: POS QUICK ADD NEW CUSTOMER */}
       {showQuickCustomerModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print">
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowQuickCustomerModal(false);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -3325,7 +3517,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: END OF DAY REPORT */}
       {showEODModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowEODModal(false);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
             {/* Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -3546,7 +3746,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: EDIT EXISTING ORDER */}
       {editingOrder && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-[60] no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-[60] no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setEditingOrder(null);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-3xl w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Header: Fixed */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -3799,7 +4007,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: CONFIRM CUSTOMER DELETION */}
       {customerToDelete && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setCustomerToDelete(null);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -3866,7 +4082,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: EDIT CUSTOMER DETAILS */}
       {editingCustomer && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setEditingCustomer(null);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -4083,7 +4307,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: CONFIRM DATABASE RESET */}
       {showResetConfirm && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowResetConfirm(false);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -4161,7 +4393,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: CONFIRM ORDER DELETION */}
       {orderToDelete && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setOrderToDelete(null);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -4235,7 +4475,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: ADD/EDIT MENU ITEM */}
       {(isAddingMenuItem || isEditingMenuItem) && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setIsAddingMenuItem(false);
+              setIsEditingMenuItem(null);
+              setMenuFormName('');
+              setMenuFormPrice(0);
+              setMenuFormDesc('');
+              setMenuFormAvailable(true);
+              setMenuFormStock('');
+              setMenuFormImageUrl('');
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-xl w-full flex flex-col max-h-[90vh] overflow-hidden">
             
             {/* Modal Header */}
@@ -4490,7 +4745,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: CONFIRM MENU ITEM DELETION */}
       {menuItemToDelete && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" style={{ direction: 'rtl' }}>
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
+          style={{ direction: 'rtl' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setMenuItemToDelete(null);
+            }
+          }}
+        >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">

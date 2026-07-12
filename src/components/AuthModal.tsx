@@ -97,9 +97,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    setSuccess(`خوش آمدید، جناب ${user.name}!`);
+    // Attach membership and customer codes if available in the customer DB
+    const userCopy = { ...user };
+    if (userCopy.role === 'customer') {
+      const customersList = getSavedCustomers();
+      const customerInfo = customersList.find(c => c.phone === userCopy.phone || c.id === userCopy.id);
+      if (customerInfo) {
+        userCopy.membershipCode = customerInfo.membershipCode;
+        userCopy.customerCode = customerInfo.customerCode;
+      }
+    }
+
+    setSuccess(`خوش آمدید، جناب ${userCopy.name}!`);
     setTimeout(() => {
-      onSuccess(user);
+      onSuccess(userCopy);
       onClose();
     }, 1000);
   };
@@ -149,9 +160,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       role
     };
 
-    const updatedUsers = [...users, newUser];
-    localStorage.setItem('beryoon_users', JSON.stringify(updatedUsers));
-
     let isMerged = false;
 
     // Also add to customers database in localStorage if it's a customer
@@ -160,6 +168,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       
       const existsIndex = customersList.findIndex((c: any) => c.phone === phone);
       if (existsIndex === -1) {
+        // Generate new membership/customer code sequentially
+        let nextCodeNum = 1001;
+        const storedCounter = localStorage.getItem('beryoon_next_customer_code');
+        if (storedCounter) {
+          nextCodeNum = parseInt(storedCounter, 10);
+        } else {
+          const maxCode = customersList.reduce((max, c: any) => {
+            const num = parseInt(c.customerCode || c.membershipCode || '0', 10);
+            return num > max ? num : max;
+          }, 1000);
+          nextCodeNum = maxCode + 1;
+        }
+        localStorage.setItem('beryoon_next_customer_code', String(nextCodeNum + 1));
+
+        const codeStr = String(nextCodeNum);
+        newUser.membershipCode = codeStr;
+        newUser.customerCode = codeStr;
+
         const newCustomerData = {
           id: newUser.id,
           name: newUser.name,
@@ -168,7 +194,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           loyaltyPoints: 10, // 10 points signup bonus!
           joinDate: '۱۴۰۵/۰۴/۲۴',
           totalOrders: 0,
-          totalSpent: 0
+          totalSpent: 0,
+          membershipCode: codeStr,
+          customerCode: codeStr
         };
         const nextCustomers = [...customersList, newCustomerData];
         localStorage.setItem('beryoon_customers', JSON.stringify(nextCustomers));
@@ -180,6 +208,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const existingCust = customersList[existsIndex];
         const oldId = existingCust.id;
         
+        // Copy existing codes to user object
+        newUser.membershipCode = existingCust.membershipCode;
+        newUser.customerCode = existingCust.customerCode;
+
         // Update customer in list: map their ID to newUser.id, update name and address if provided
         const updatedCust = {
           ...existingCust,
@@ -224,6 +256,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
     }
 
+    // Save user to localStorage (with their generated/copied codes)
+    const updatedUsers = [...users, newUser];
+    localStorage.setItem('beryoon_users', JSON.stringify(updatedUsers));
+
     if (isMerged) {
       setSuccess('ثبت‌نام شما با موفقیت انجام شد و سوابق خرید قبلی شما متصل گردید! 🎉');
     } else {
@@ -237,7 +273,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[999]" style={{ direction: 'rtl' }}>
+    <div 
+      className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[999]" 
+      style={{ direction: 'rtl' }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+    >
       <div className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-150 grid grid-cols-1 md:grid-cols-2 relative animate-fade-in">
         
         {/* Right side: food/brand gradient with image (hidden on mobile) */}

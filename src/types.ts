@@ -13,6 +13,8 @@ export interface User {
   loyaltyPoints?: number; // Loyalty club points (e.g. 1 point per 10,000 Tomans)
   password?: string;
   role: 'admin' | 'customer';
+  membershipCode?: string; // Subscription/Membership code
+  customerCode?: string; // Sequential subscriber code (e.g., 1001)
 }
 
 export interface MenuItem {

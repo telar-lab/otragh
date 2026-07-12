@@ -8,13 +8,14 @@
 // Typography: slate-900/slate-500 | Single accent: brand-primary
 // No generic orange, no unrelated colors
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MenuItem, StoreSettings, User, Order, Customer } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
   User as UserIcon, LogOut, CheckCircle, CreditCard, X, Printer, Check, FileText,
-  Edit, UserCheck, Settings, Copy, Instagram, Send, Share2, Menu, MessageCircle
+  Edit, UserCheck, Settings, Copy, Instagram, Send, Share2, Menu, MessageCircle,
+  Banknote
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
@@ -57,6 +58,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [selectedDetailItem, setSelectedDetailItem] = useState<MenuItem | null>(null);
   const [showMyAccountModal, setShowMyAccountModal] = useState(false);
   const [myAccountActiveTab, setMyAccountActiveTab] = useState<'orders' | 'loyalty' | 'addresses' | 'profile'>('orders');
+  const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
   // Item customization states
@@ -95,6 +97,22 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [confirmDeleteAddress, setConfirmDeleteAddress] = useState(false);
   const [confirmDeleteSubAddressIdx, setConfirmDeleteSubAddressIdx] = useState<number | null>(null);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+  const profileDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close profile dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target as Node)) {
+        setIsProfileDropdownOpen(false);
+      }
+    };
+    if (isProfileDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isProfileDropdownOpen]);
 
   // Added item button text state
   const [addedItemId, setAddedItemId] = useState<string | null>(null);
@@ -149,22 +167,77 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setProfileAddress(currentUser.address || '');
       setProfileAddresses(currentUser.addresses || []);
       setNewAddressInput('');
+      setShowDeleteAccountConfirm(false);
     }
   }, [currentUser, showMyAccountModal]);
 
   const persistUserProfileData = (name: string, phone: string, primaryAddr: string, extraAddrs: string[]) => {
     if (!currentUser) return;
 
-    // 1. Update currentUser object
+    let codeToUse = currentUser.membershipCode || currentUser.customerCode;
+
+    // 1. Update customers directory state & localStorage
+    let nextCodeNum = 1001;
+    setCustomers(prev => {
+      const existsIdx = prev.findIndex(c => c.id === currentUser.id || c.phone === currentUser.phone);
+      if (existsIdx > -1) {
+        const existingCust = prev[existsIdx];
+        if (!codeToUse) {
+          codeToUse = existingCust.membershipCode || existingCust.customerCode;
+        }
+        return prev.map((c, idx) => idx === existsIdx ? {
+          ...c,
+          id: currentUser.id,
+          name: name,
+          phone: phone,
+          address: primaryAddr,
+          addresses: extraAddrs
+        } : c);
+      } else {
+        // If they don't have a code, generate one
+        if (!codeToUse) {
+          const storedCounter = localStorage.getItem('beryoon_next_customer_code');
+          if (storedCounter) {
+            nextCodeNum = parseInt(storedCounter, 10);
+          } else {
+            const maxCode = prev.reduce((max, c) => {
+              const num = parseInt(c.customerCode || c.membershipCode || '0', 10);
+              return num > max ? num : max;
+            }, 1000);
+            nextCodeNum = maxCode + 1;
+          }
+          localStorage.setItem('beryoon_next_customer_code', String(nextCodeNum + 1));
+          codeToUse = String(nextCodeNum);
+        }
+
+        const newCust: Customer = {
+          id: currentUser.id,
+          name: name,
+          phone: phone,
+          address: primaryAddr,
+          addresses: extraAddrs,
+          joinDate: getPersianDate(new Date()),
+          totalOrders: 0,
+          totalSpent: 0,
+          membershipCode: codeToUse,
+          customerCode: codeToUse
+        };
+        return [...prev, newCust];
+      }
+    });
+
+    // 2. Update currentUser object
     const updatedUser: User = {
       ...currentUser,
       name,
       phone,
       address: primaryAddr,
-      addresses: extraAddrs
+      addresses: extraAddrs,
+      membershipCode: codeToUse,
+      customerCode: codeToUse
     };
 
-    // 2. Save/Update users directory list in localStorage
+    // 3. Save/Update users directory list in localStorage
     const savedUsersStr = localStorage.getItem('beryoon_users');
     if (savedUsersStr) {
       try {
@@ -175,33 +248,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
         console.error('Error parsing/saving users list', err);
       }
     }
-
-    // 3. Update customers directory state & localStorage
-    setCustomers(prev => {
-      const existsIdx = prev.findIndex(c => c.id === currentUser.id || c.phone === currentUser.phone);
-      if (existsIdx > -1) {
-        return prev.map((c, idx) => idx === existsIdx ? {
-          ...c,
-          id: currentUser.id,
-          name: name,
-          phone: phone,
-          address: primaryAddr,
-          addresses: extraAddrs
-        } : c);
-      } else {
-        const newCust: Customer = {
-          id: currentUser.id,
-          name: name,
-          phone: phone,
-          address: primaryAddr,
-          addresses: extraAddrs,
-          joinDate: getPersianDate(new Date()),
-          totalOrders: 0,
-          totalSpent: 0
-        };
-        return [...prev, newCust];
-      }
-    });
 
     // 4. Update orders state so past orders match their new info
     setOrders(prev => prev.map(o => {
@@ -365,7 +411,23 @@ export const PublicView: React.FC<PublicViewProps> = ({
       // Sync back to current user session
       setCurrentUser(updatedUser);
 
-      const orderNumber = `PA-${1045 + orders.length}`;
+      let nextOrderNum = 1045;
+      const storedVal = localStorage.getItem('beryoon_next_order_number');
+      if (storedVal) {
+        nextOrderNum = parseInt(storedVal, 10);
+      } else {
+        const maxNum = orders.reduce((max, o) => {
+          if (o.orderNumber && o.orderNumber.startsWith('PA-')) {
+            const num = parseInt(o.orderNumber.replace('PA-', ''), 10);
+            return num > max ? num : max;
+          }
+          return max;
+        }, 1044);
+        nextOrderNum = maxNum + 1;
+      }
+      localStorage.setItem('beryoon_next_order_number', String(nextOrderNum + 1));
+
+      const orderNumber = `PA-${nextOrderNum}`;
       const newOrder: Order = {
         id: `o-${Date.now()}`,
         orderNumber,
@@ -461,21 +523,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
       <nav className="bg-white/80 backdrop-blur-md border-b border-brand-primary/10 sticky top-0 z-50 no-print shadow-xs" style={{ direction: 'rtl' }}>
         <div className="w-full px-4 md:px-8 py-3 flex items-center justify-between">
           
-          {/* Logo & Links (Desktop) / Hamburger & Logo (Mobile) */}
+          {/* Logo & Links (Desktop) / Logo (Mobile) - Right Side */}
           <div className="flex items-center gap-3">
-            {/* Hamburger Button (Mobile) */}
-            <button
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-1.5 md:hidden rounded-lg hover:bg-brand-primary/5 text-slate-550 transition-colors border-none bg-transparent cursor-pointer"
-              title="منو"
-            >
-              <div className="w-5 h-4 flex flex-col justify-between">
-                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-transform duration-200 ${isMobileMenuOpen ? 'rotate-45 translate-y-1.5' : ''}`}></span>
-                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-opacity duration-200 ${isMobileMenuOpen ? 'opacity-0' : ''}`}></span>
-                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-transform duration-200 ${isMobileMenuOpen ? '-rotate-45 -translate-y-1.5' : ''}`}></span>
-              </div>
-            </button>
- 
             {/* Brand Logo and Name */}
             <div 
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} 
@@ -512,12 +561,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
               </button>
             </div>
           </div>
- 
+  
           {/* Actions & Profiles */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 md:gap-2.5">
             {/* User Profile / Login */}
             {currentUser ? (
-              <div className="relative">
+              <div className="relative" ref={profileDropdownRef}>
                 {/* Backdrop Click Catcher when open */}
                 {isProfileDropdownOpen && (
                   <div 
@@ -534,7 +583,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 >
                   <UserIcon className="w-4.5 h-4.5" />
                 </button>
-
+ 
                 {/* Dropdown Menu Panel */}
                 <AnimatePresence>
                   {isProfileDropdownOpen && (
@@ -546,39 +595,50 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       className="absolute left-0 mt-2 w-56 bg-white border border-slate-100 rounded-2xl shadow-xl z-50 overflow-hidden text-right py-1"
                       style={{ direction: 'rtl' }}
                     >
-                      {/* Dropdown Header: Name & Phone */}
-                      <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/50 shrink-0">
-                        <p className="font-black text-slate-900 text-xs">{currentUser.name || 'مشتری عزیز'}</p>
-                        <p className="font-mono text-slate-400 text-[10px] mt-0.5 select-all">{currentUser.phone}</p>
+                      {/* Dropdown Header: Name & Membership Code (non-clickable) */}
+                      <div className="px-4 py-3 bg-slate-50/50 flex flex-col gap-1 shrink-0 select-none border-b border-slate-100">
+                        <p className="font-black text-slate-900 text-xs">{currentUser.name || (currentUser.role === 'admin' ? 'مدیر سیستم' : 'مشتری عزیز')}</p>
+                        {currentUser.membershipCode && (
+                          <p className="text-brand-primary font-bold text-[9px] bg-brand-primary/5 px-1.5 py-0.5 rounded-sm inline-block w-fit">
+                            کد اشتراک: {currentUser.membershipCode}
+                          </p>
+                        )}
+                        {!currentUser.membershipCode && currentUser.role === 'admin' && (
+                          <p className="text-slate-400 font-bold text-[9px]">
+                            نقش: مدیر سیستم
+                          </p>
+                        )}
                       </div>
-
-                      {/* Loyalty Badge (if not admin) */}
-                      {currentUser.role !== 'admin' && (
-                        <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-brand-light/30 shrink-0">
-                          <span className="text-[10px] text-slate-500 font-bold">باشگاه وفاداری:</span>
-                          <span className="bg-brand-light text-brand-primary font-black px-2.5 py-0.5 rounded-lg text-[10px] flex items-center gap-1">
-                            <Star className="w-3.5 h-3.5 fill-brand-primary text-brand-primary shrink-0" />
-                            {currentUser.loyaltyPoints ? currentUser.loyaltyPoints.toLocaleString('fa-IR') : '۰'} امتیاز
-                          </span>
-                        </div>
-                      )}
 
                       {/* Menu Actions */}
                       <div className="py-1">
-                        {currentUser.role === 'admin' && (
-                          <button
-                            onClick={() => {
-                              onEnterAdmin();
-                              setIsProfileDropdownOpen(false);
-                            }}
-                            className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
-                          >
-                            <Settings className="w-4 h-4 text-brand-primary shrink-0" />
-                            <span>پنل مدیریت سیستم</span>
-                          </button>
-                        )}
+                        {currentUser.role === 'admin' ? (
+                          <>
+                            <button
+                              onClick={() => {
+                                onEnterAdmin();
+                                setIsProfileDropdownOpen(false);
+                              }}
+                              className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
+                            >
+                              <Settings className="w-4 h-4 text-brand-primary shrink-0" />
+                              <span>پنل مدیریت</span>
+                            </button>
 
-                        {currentUser.role !== 'admin' && (
+                            <div className="border-t border-slate-100 my-1" />
+
+                            <button
+                              onClick={() => {
+                                setCurrentUser(null);
+                                setIsProfileDropdownOpen(false);
+                              }}
+                              className="w-full text-right px-4 py-2.5 hover:bg-red-50 text-red-600 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
+                            >
+                              <LogOut className="w-4 h-4 text-red-500 shrink-0" />
+                              <span>خروج</span>
+                            </button>
+                          </>
+                        ) : (
                           <>
                             <button
                               onClick={() => {
@@ -588,32 +648,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
                             >
-                              <FileText className="w-4 h-4 text-slate-400 shrink-0" />
-                              <span>📋 سفارشات من</span>
-                            </button>
-
-                            <button
-                              onClick={() => {
-                                setMyAccountActiveTab('loyalty');
-                                setShowMyAccountModal(true);
-                                setIsProfileDropdownOpen(false);
-                              }}
-                              className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
-                            >
-                              <Star className="w-4 h-4 text-slate-400 shrink-0" />
-                              <span>⭐ امتیازها و وفاداری</span>
-                            </button>
-
-                            <button
-                              onClick={() => {
-                                setMyAccountActiveTab('addresses');
-                                setShowMyAccountModal(true);
-                                setIsProfileDropdownOpen(false);
-                              }}
-                              className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
-                            >
-                              <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-                              <span>📍 آدرس‌های من</span>
+                              <ShoppingBag className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span>سفارشات من</span>
                             </button>
 
                             <button
@@ -625,21 +661,23 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
                             >
                               <UserIcon className="w-4 h-4 text-slate-400 shrink-0" />
-                              <span>👤 اطلاعات پروفایل</span>
+                              <span>حساب کاربری</span>
+                            </button>
+
+                            <div className="border-t border-slate-100 my-1" />
+
+                            <button
+                              onClick={() => {
+                                setCurrentUser(null);
+                                setIsProfileDropdownOpen(false);
+                              }}
+                              className="w-full text-right px-4 py-2.5 hover:bg-red-50 text-red-600 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
+                            >
+                              <LogOut className="w-4 h-4 text-red-500 shrink-0" />
+                              <span>خروج</span>
                             </button>
                           </>
                         )}
-
-                        <button
-                          onClick={() => {
-                            setCurrentUser(null);
-                            setIsProfileDropdownOpen(false);
-                          }}
-                          className="w-full text-right px-4 py-2.5 hover:bg-red-50 text-red-600 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer border-t border-slate-100"
-                        >
-                          <LogOut className="w-4 h-4 text-red-500 shrink-0" />
-                          <span>خروج از حساب</span>
-                        </button>
                       </div>
                     </motion.div>
                   )}
@@ -648,7 +686,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             ) : (
               <button 
                 onClick={() => setShowAuthModalInPublic(true)}
-                className="bg-brand-primary hover:bg-brand-primary/95 text-white text-xs font-black py-2 px-4 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer border-none shadow-md shadow-brand-primary/10"
+                className="bg-brand-primary hover:bg-brand-primary/95 text-white text-xs font-black py-2 px-3 md:px-4 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer border-none shadow-md shadow-brand-primary/10"
               >
                 <UserIcon className="w-4 h-4" />
                 <span className="hidden sm:inline">ورود / عضویت مشتریان</span>
@@ -658,7 +696,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             {/* Shopping Cart Badge Trigger */}
             <button
               onClick={() => setIsCartOpen(true)}
-              className="relative p-2.5 bg-brand-light hover:bg-brand-light/85 text-brand-primary rounded-xl transition-all border-none bg-transparent cursor-pointer flex items-center justify-center gap-1"
+              className="relative p-2.5 bg-brand-light hover:bg-brand-light/85 text-brand-primary rounded-xl transition-all border-none bg-transparent cursor-pointer flex items-center justify-center gap-1 min-w-[44px] min-h-[44px]"
               title="سبد خرید"
             >
               <ShoppingCart className="w-4.5 h-4.5" />
@@ -668,46 +706,83 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 </span>
               )}
             </button>
+
+            {/* Hamburger Button (Mobile - Left end) */}
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="p-2.5 md:hidden rounded-xl hover:bg-brand-primary/5 text-slate-550 transition-colors border-none bg-transparent cursor-pointer flex items-center justify-center min-w-[44px] min-h-[44px]"
+              title="منو"
+            >
+              <div className="w-5 h-4 flex flex-col justify-between">
+                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-transform duration-200 ${isMobileMenuOpen ? 'rotate-45 translate-y-1.5' : ''}`}></span>
+                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-opacity duration-200 ${isMobileMenuOpen ? 'opacity-0' : ''}`}></span>
+                <span className={`h-0.5 w-full bg-slate-700 rounded-sm transition-transform duration-200 ${isMobileMenuOpen ? '-rotate-45 -translate-y-1.5' : ''}`}></span>
+              </div>
+            </button>
           </div>
         </div>
  
-        {/* Mobile menu slider/drawer links */}
+        {/* Mobile menu overlay & links */}
         <AnimatePresence>
           {isMobileMenuOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              className="md:hidden border-t border-slate-100 bg-white px-4 py-3 flex flex-col gap-3.5 text-xs font-black text-slate-600"
-            >
-              <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  const element = document.getElementById('menu-section');
-                  if (element) element.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="hover:text-brand-primary text-right py-1 border-none bg-transparent cursor-pointer"
+            <>
+              {/* Dark backdrop overlay */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 0.5 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="fixed inset-0 top-[64px] bg-black z-40 md:hidden"
+              />
+
+              {/* Dropdown Menu Panel (top to bottom) */}
+              <motion.div
+                initial={{ y: -100, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: -100, opacity: 0 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+                className="absolute left-0 right-0 top-[64px] bg-white border-b border-slate-150 shadow-xl z-50 md:hidden flex flex-col w-full text-right"
               >
-                منوی غذاها
-              </button>
-              <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  const element = document.getElementById('footer-section');
-                  if (element) element.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="hover:text-brand-primary text-right py-1 border-none bg-transparent cursor-pointer"
-              >
-                تماس با ما
-              </button>
-            </motion.div>
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    const element = document.getElementById('menu-section');
+                    if (element) element.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="h-12 px-6 flex items-center justify-start border-b border-slate-100 hover:text-brand-primary text-slate-800 font-extrabold text-sm bg-transparent cursor-pointer border-none text-right w-full"
+                >
+                  منوی غذاها
+                </button>
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    const element = document.getElementById('footer-section');
+                    if (element) element.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="h-12 px-6 flex items-center justify-start border-b border-slate-100 hover:text-brand-primary text-slate-800 font-extrabold text-sm bg-transparent cursor-pointer border-none text-right w-full"
+                >
+                  تماس با ما
+                </button>
+                {currentUser && (
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setShowMyAccountModal(true);
+                    }}
+                    className="h-12 px-6 flex items-center justify-start border-b border-slate-100 hover:text-brand-primary text-slate-800 font-extrabold text-sm bg-transparent cursor-pointer border-none text-right w-full"
+                  >
+                    حساب کاربری من
+                  </button>
+                )}
+              </motion.div>
+            </>
           )}
         </AnimatePresence>
       </nav>
 
       {/* Hero Header Section */}
       <div 
-        className="relative w-full min-h-[75vh] md:min-h-[85vh] flex items-center justify-center overflow-hidden no-print"
+        className="relative w-full min-h-[60vh] md:min-h-[85vh] flex items-center justify-center overflow-hidden no-print"
         style={{
           backgroundImage: `url(${heroImage})`,
           backgroundSize: 'cover',
@@ -721,7 +796,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         {/* محتوای hero */}
         <div className="relative z-10 text-center px-4 max-w-4xl mx-auto space-y-6 flex flex-col items-center">
           
-          <h1 className="text-4xl md:text-6xl font-black text-white leading-tight">
+          <h1 className="text-2xl md:text-6xl font-black text-white leading-tight">
             بهترین مرغ بریون ساری
           </h1>
           <p className="text-lg text-white/80 mt-3 font-medium">
@@ -1335,14 +1410,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               {(currentUser.address || (profileAddresses && profileAddresses.length > 0)) && (
                                 <div className="space-y-1.5">
                                   <span className="block text-[10px] font-black text-slate-500">انتخاب از آدرس‌های ذخیره‌شده:</span>
-                                  <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
+                                  <div className="space-y-2 max-h-[160px] overflow-y-auto overflow-x-hidden pr-1 w-full">
                                     {currentUser.address && (
                                       <button
                                         type="button"
                                         onClick={() => setDeliveryAddress(currentUser.address)}
                                         className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
                                           deliveryAddress === currentUser.address
-                                            ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black scale-[1.01]'
+                                            ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black'
                                             : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
                                         }`}
                                       >
@@ -1360,7 +1435,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                         onClick={() => setDeliveryAddress(addr)}
                                         className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
                                           deliveryAddress === addr
-                                            ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black scale-[1.01]'
+                                            ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black'
                                             : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
                                         }`}
                                       >
@@ -1505,7 +1580,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                       : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
                                   }`}
                                 >
-                                  <Phone className="w-4 h-4" />
+                                  <Banknote className="w-4 h-4" />
                                   <span>نقدی / پیک</span>
                                 </button>
                               </div>
@@ -2183,7 +2258,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <UserIcon className="w-5 h-5" />
                   </div>
                   <div className="text-right">
-                    <h3 className="font-black text-sm text-slate-900">حساب کاربری من — اتراق ساری</h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-black text-sm text-slate-900">حساب کاربری من — اتراق ساری</h3>
+                      {currentUser.membershipCode && (
+                        <span className="bg-brand-primary/10 text-brand-primary text-[10px] font-bold px-2 py-0.5 rounded-lg">
+                          کد اشتراک: {currentUser.membershipCode}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[10px] text-slate-400">مدیریت سفارش‌ها، آدرس‌ها، امتیازها و مشخصات حساب کاربری</p>
                   </div>
                 </div>
@@ -2793,30 +2875,52 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                     {/* داخل Main، آخر فرم پروفایل */}
                     <div className="mt-6 pt-4 border-t border-slate-100 text-right">
-                      <button 
-                        type="button"
-                        onClick={() => {
-                          if (confirm('آیا از حذف حساب کاربری خود مطمئن هستید؟ این عمل غیرقابل بازگشت است.')) {
-                            setCustomers(prev => prev.filter(c => c.id !== currentUser.id && c.phone !== currentUser.phone));
-                            const savedUsersStr = localStorage.getItem('beryoon_users');
-                            if (savedUsersStr) {
-                              try {
-                                const usersList = JSON.parse(savedUsersStr);
-                                const updated = usersList.filter((u: any) => u.id !== currentUser.id && u.phone !== currentUser.phone);
-                                localStorage.setItem('beryoon_users', JSON.stringify(updated));
-                              } catch (e) {
-                                console.error(e);
-                              }
-                            }
-                            setCurrentUser(null);
-                            setShowMyAccountModal(false);
-                            alert('حساب کاربری شما با موفقیت حذف شد.');
-                          }
-                        }}
-                        className="text-xs text-red-400 hover:text-red-600 font-medium cursor-pointer border-none bg-transparent"
-                      >
-                        حذف حساب کاربری
-                      </button>
+                      {showDeleteAccountConfirm ? (
+                        <div className="bg-red-50 border border-red-100 rounded-xl p-4 text-right space-y-3">
+                          <p className="text-[11px] font-black text-red-800 leading-relaxed">
+                            ⚠️ آیا از حذف حساب کاربری خود مطمئن هستید؟ این عمل غیرقابل بازگشت است و تمامی سوابق خرید و امتیازهای شما حذف خواهد شد.
+                          </p>
+                          <div className="flex gap-2 justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setShowDeleteAccountConfirm(false)}
+                              className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg text-[10px] font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                            >
+                              انصراف
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCustomers(prev => prev.filter(c => c.id !== currentUser.id && c.phone !== currentUser.phone));
+                                const savedUsersStr = localStorage.getItem('beryoon_users');
+                                if (savedUsersStr) {
+                                  try {
+                                    const usersList = JSON.parse(savedUsersStr);
+                                    const updated = usersList.filter((u: any) => u.id !== currentUser.id && u.phone !== currentUser.phone);
+                                    localStorage.setItem('beryoon_users', JSON.stringify(updated));
+                                  } catch (e) {
+                                    console.error(e);
+                                  }
+                                }
+                                setCurrentUser(null);
+                                setShowMyAccountModal(false);
+                                alert('حساب کاربری شما با موفقیت حذف شد.');
+                              }}
+                              className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-[10px] font-black hover:bg-red-700 transition-colors cursor-pointer border-none"
+                            >
+                              بله، حذف قطعی حساب
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button 
+                          type="button"
+                          onClick={() => setShowDeleteAccountConfirm(true)}
+                          className="text-xs text-red-400 hover:text-red-600 font-medium cursor-pointer border-none bg-transparent"
+                        >
+                          حذف حساب کاربری
+                        </button>
+                      )}
                     </div>
                   </form>
                 )}
