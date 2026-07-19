@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { User, Customer, Order } from '../types';
-import { Shield, User as UserIcon, Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles } from 'lucide-react';
+import { Shield, User as UserIcon, Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -36,6 +36,39 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  // OTP Login states
+  const [otpMode, setOtpMode] = useState(false);
+  const [otpStep, setOtpStep] = useState<1 | 2>(1);
+  const [otpPhone, setOtpPhone] = useState('');
+  const [generatedOtp, setGeneratedOtp] = useState<string | null>(null);
+  const [userOtpInput, setUserOtpInput] = useState('');
+  const [timer, setTimer] = useState(120);
+  const [otpUser, setOtpUser] = useState<User | null>(null);
+  const [smsToast, setSmsToast] = useState<{ phone: string; message: string } | null>(null);
+
+  // Auto-dismiss the live simulated SMS modal toast after 5 seconds
+  useEffect(() => {
+    if (smsToast) {
+      const t = setTimeout(() => {
+        setSmsToast(null);
+      }, 5000);
+      return () => clearTimeout(t);
+    }
+  }, [smsToast]);
+
+  // Countdown timer for OTP
+  useEffect(() => {
+    let intervalId: any;
+    if (otpMode && otpStep === 2 && timer > 0) {
+      intervalId = setInterval(() => {
+        setTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [otpMode, otpStep, timer]);
+
   const resetForm = () => {
     setUsername('');
     setPassword('');
@@ -45,6 +78,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError('');
     setSuccess('');
     setMode('signin');
+    setOtpMode(false);
+    setOtpStep(1);
+    setOtpPhone('');
+    setGeneratedOtp(null);
+    setUserOtpInput('');
+    setTimer(120);
+    setOtpUser(null);
+    setSmsToast(null);
   };
 
   const handleClose = () => {
@@ -141,6 +182,90 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       resetForm();
       onClose();
     }, 1000);
+  };
+
+  const handleSendOtp = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    const phoneInput = otpPhone.trim();
+    if (!phoneInput) {
+      setError('لطفاً شماره موبایل خود را وارد کنید.');
+      return;
+    }
+
+    const users = getSavedUsers();
+    const foundUser = users.find(u => (u.phone || '').trim() === phoneInput);
+
+    if (!foundUser) {
+      setError('کاربری با این شماره موبایل در سیستم یافت نشد.');
+      return;
+    }
+
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    setGeneratedOtp(code);
+    setOtpUser(foundUser);
+    setTimer(120);
+    setOtpStep(2);
+    setUserOtpInput('');
+
+    setSmsToast({
+      phone: phoneInput,
+      message: `کد ورود شما: ${code}`
+    });
+  };
+
+  const handleVerifyOtp = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (timer <= 0) {
+      setError('کد ورود منقضی شده است. لطفا مجددا ارسال کنید.');
+      return;
+    }
+
+    if (userOtpInput.trim() !== generatedOtp) {
+      setError('کد وارد شده اشتباه است.');
+      return;
+    }
+
+    if (!otpUser) {
+      setError('خطایی رخ داده است. لطفا دوباره تلاش کنید.');
+      return;
+    }
+
+    const userCopy = { ...otpUser };
+    if (userCopy.role === 'customer') {
+      const customersList = getSavedCustomers();
+      const customerInfo = customersList.find(c => c.phone === userCopy.phone || c.id === userCopy.id);
+      if (customerInfo) {
+        userCopy.membershipCode = customerInfo.membershipCode;
+        userCopy.customerCode = customerInfo.customerCode;
+      }
+    }
+
+    setSuccess(`خوش آمدید، جناب ${userCopy.name}!`);
+    setTimeout(() => {
+      onSuccess(userCopy);
+      resetForm();
+      onClose();
+    }, 1000);
+  };
+
+  const handleResendOtp = () => {
+    setError('');
+    setSuccess('');
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    setGeneratedOtp(code);
+    setTimer(120);
+    setUserOtpInput('');
+
+    setSmsToast({
+      phone: otpPhone.trim(),
+      message: `کد ورود شما: ${code}`
+    });
   };
 
   const handleSignUp = (e: React.FormEvent) => {
@@ -276,11 +401,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     <div 
       className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[999]" 
       style={{ direction: 'rtl' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          handleClose();
-        }
-      }}
     >
       <div className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-150 grid grid-cols-1 md:grid-cols-2 relative animate-fade-in">
         
@@ -388,84 +508,200 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             )}
 
             {mode === 'signin' ? (
-              <form onSubmit={handleSignIn} className="space-y-4">
-                <div className="space-y-1.5 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <UserIcon className="w-3.5 h-3.5 text-slate-400" />
-                    شماره همراه یا نام کاربری: *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    autoComplete="username tel"
-                    name="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
-                    placeholder="مثال: admin یا 09119561327"
-                  />
-                </div>
+              otpMode ? (
+                otpStep === 1 ? (
+                  <form onSubmit={handleSendOtp} className="space-y-4">
+                    <div className="space-y-1.5 text-right">
+                      <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                        <Phone className="w-3.5 h-3.5 text-slate-400" />
+                        شماره موبایل: *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        autoComplete="tel"
+                        name="otpPhone"
+                        value={otpPhone}
+                        onChange={(e) => setOtpPhone(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
+                        placeholder="مثال: 09123456789"
+                      />
+                    </div>
 
-                <div className="space-y-1.5 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                    رمز ورود (کد اشتراک): *
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      autoComplete="current-password"
-                      name="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-xs outline-none transition-all font-mono text-right"
-                      placeholder="رمز ورود شما"
-                    />
+                    <button
+                      type="submit"
+                      className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
+                    >
+                      ارسال کد
+                    </button>
+
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute left-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer border-none bg-transparent"
+                      onClick={() => {
+                        setOtpMode(false);
+                        setError('');
+                        setSuccess('');
+                      }}
+                      className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl cursor-pointer transition-all active:scale-[0.98] mt-2 border-none"
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      ورود با رمز عبور (کد اشتراک)
+                    </button>
+
+                    <div className="text-center pt-3 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => { setMode('signup'); setError(''); }}
+                        className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
+                      >
+                        هنوز حساب کاربری ندارید؟ ثبت‌نام و عضویت سریع
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyOtp} className="space-y-4">
+                    <div className="bg-slate-50 p-3 rounded-2xl text-[11px] text-slate-650 leading-relaxed text-right space-y-1 border border-slate-100">
+                      <p>کد تایید ۴ رقمی به شماره همراه <strong>{otpPhone}</strong> ارسال شد.</p>
+                    </div>
+
+                    <div className="space-y-1.5 text-right">
+                      <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                        <Lock className="w-3.5 h-3.5 text-slate-400" />
+                        کد ۴ رقمی ورود: *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={4}
+                        disabled={timer <= 0}
+                        value={userOtpInput}
+                        onChange={(e) => setUserOtpInput(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-center text-sm font-mono tracking-widest outline-none transition-all font-bold disabled:opacity-50"
+                        placeholder="----"
+                      />
+                    </div>
+
+                    {timer > 0 ? (
+                      <div className="text-right flex justify-between items-center px-1 text-[11px] text-slate-500 font-bold">
+                        <span className="flex items-center gap-1">⏱️ زمان باقی‌مانده:</span>
+                        <span className="font-mono text-brand-primary">
+                          {Math.floor(timer / 60)}:{(timer % 60).toString().padStart(2, '0')}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-right space-y-2">
+                        <p className="text-[11px] font-bold text-red-600">❌ کد منقضی شد</p>
+                        <button
+                          type="button"
+                          onClick={handleResendOtp}
+                          className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl cursor-pointer transition-all active:scale-[0.98] border-none"
+                        >
+                          🔄 ارسال مجدد کد
+                        </button>
+                      </div>
+                    )}
+
+                    {timer > 0 && (
+                      <button
+                        type="submit"
+                        className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
+                      >
+                        تایید و ورود به حساب
+                      </button>
+                    )}
+
+                    <div className="text-center pt-3 border-t border-slate-100 flex flex-col gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpStep(1);
+                          setGeneratedOtp(null);
+                          setUserOtpInput('');
+                          setError('');
+                          setSuccess('');
+                        }}
+                        className="text-xs text-slate-500 hover:text-slate-850 font-bold transition-all cursor-pointer border-none bg-transparent"
+                      >
+                        تغییر شماره موبایل
+                      </button>
+                    </div>
+                  </form>
+                )
+              ) : (
+                <form onSubmit={handleSignIn} className="space-y-4">
+                  <div className="space-y-1.5 text-right">
+                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                      <UserIcon className="w-3.5 h-3.5 text-slate-400" />
+                      شماره همراه یا نام کاربری: *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoComplete="username tel"
+                      name="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
+                      placeholder="مثال: admin یا 09119561327"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 text-right">
+                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                      رمز ورود (کد اشتراک): *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        name="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-xs outline-none transition-all font-mono text-right"
+                        placeholder="رمز ورود شما"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute left-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer border-none bg-transparent"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
+                  >
+                    ورود ایمن به حساب
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpMode(true);
+                      setOtpStep(1);
+                      setError('');
+                      setSuccess('');
+                    }}
+                    className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl cursor-pointer transition-all active:scale-[0.98] mt-2 border-none"
+                  >
+                    ورود با رمز یکبار مصرف
+                  </button>
+                  
+                  <div className="text-center pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => { setMode('signup'); setError(''); }}
+                      className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
+                    >
+                      هنوز حساب کاربری ندارید؟ ثبت‌نام و عضویت سریع
                     </button>
                   </div>
-                </div>
-
-                <div className="text-right">
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotMsg(!showForgotMsg)}
-                    className="text-[11px] text-slate-400 hover:text-slate-600 font-semibold cursor-pointer border-none bg-transparent underline decoration-dashed"
-                  >
-                    رمز خود را فراموش کرده‌اید؟
-                  </button>
-                </div>
-
-                {showForgotMsg && (
-                  <div className="bg-amber-50 text-amber-950 border border-amber-150 p-3 rounded-2xl text-[11px] leading-relaxed animate-fade-in text-right">
-                    رمز ورود شما همان کد اشتراکتان است. کد اشتراک خود را از فروشگاه دریافت کنید یا با ما تماس بگیرید:{' '}
-                    <strong className="font-mono">{settings?.phone || '۰۹۱۱۷۴۰۰۲۸۱'}</strong>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
-                >
-                  ورود ایمن به حساب
-                </button>
-                
-                <div className="text-center pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => { setMode('signup'); setError(''); setShowForgotMsg(false); }}
-                    className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
-                  >
-                    هنوز حساب کاربری ندارید؟ ثبت‌نام و عضویت سریع
-                  </button>
-                </div>
-              </form>
+                </form>
+              )
             ) : (
               <form onSubmit={handleSignUp} className="space-y-4">
                 <div className="space-y-1.5 text-right">
@@ -566,6 +802,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         </div>
       </div>
+      {smsToast && (
+        <div className="fixed top-4 left-4 z-[9999] bg-slate-900 text-white rounded-2xl shadow-2xl p-4 border border-slate-800 flex items-start gap-3 max-w-sm" style={{ direction: 'rtl' }}>
+          <div className="p-2 bg-orange-500/20 text-orange-400 rounded-xl shrink-0">
+            <Smartphone className="w-5 h-5 animate-pulse" />
+          </div>
+          <div className="space-y-1.5 flex-1 text-right">
+            <div className="flex justify-between items-center gap-2">
+              <span className="font-extrabold text-[10px] text-orange-400 bg-orange-950/40 px-2 py-0.5 rounded-md">✉️ مخابره پیامک زنده (شبیه‌ساز)</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[9px] font-mono text-slate-400 shrink-0">{smsToast.phone}</span>
+                <button 
+                  onClick={() => setSmsToast(null)} 
+                  className="p-0.5 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition-colors cursor-pointer border-none bg-transparent flex items-center justify-center"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            <p className="text-[10px] text-slate-200 leading-relaxed font-semibold whitespace-pre-wrap">{smsToast.message}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

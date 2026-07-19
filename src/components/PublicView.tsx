@@ -648,20 +648,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
                             >
-                              <ShoppingBag className="w-4 h-4 text-slate-400 shrink-0" />
-                              <span>سفارشات من</span>
-                            </button>
-
-                            <button
-                              onClick={() => {
-                                setMyAccountActiveTab('profile');
-                                setShowMyAccountModal(true);
-                                setIsProfileDropdownOpen(false);
-                              }}
-                              className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
-                            >
                               <UserIcon className="w-4 h-4 text-slate-400 shrink-0" />
-                              <span>حساب کاربری</span>
+                              <span>حساب کاربری من</span>
                             </button>
 
                             <div className="border-t border-slate-100 my-1" />
@@ -686,10 +674,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
             ) : (
               <button 
                 onClick={() => setShowAuthModalInPublic(true)}
-                className="bg-brand-primary hover:bg-brand-primary/95 text-white text-xs font-black py-2 px-3 md:px-4 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer border-none shadow-md shadow-brand-primary/10"
+                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-650 flex items-center justify-center cursor-pointer border-none shadow-sm transition-all focus:outline-none"
+                title="ورود / عضویت"
               >
-                <UserIcon className="w-4 h-4" />
-                <span className="hidden sm:inline">ورود / عضویت مشتریان</span>
+                <UserIcon className="w-4.5 h-4.5" />
               </button>
             )}
  
@@ -763,17 +751,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 >
                   تماس با ما
                 </button>
-                {currentUser && (
-                  <button
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      setShowMyAccountModal(true);
-                    }}
-                    className="h-12 px-6 flex items-center justify-start border-b border-slate-100 hover:text-brand-primary text-slate-800 font-extrabold text-sm bg-transparent cursor-pointer border-none text-right w-full"
-                  >
-                    حساب کاربری من
-                  </button>
-                )}
+
               </motion.div>
             </>
           )}
@@ -1117,7 +1095,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setIsCartOpen(false)}
               className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
             ></motion.div>
 
@@ -1127,7 +1104,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 30 }}
               transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-              className="relative w-full max-w-4xl bg-white h-full md:h-[90vh] md:rounded-3xl shadow-2xl flex flex-col z-10 overflow-hidden border border-slate-100"
+              className="relative w-full max-w-md bg-white h-full md:h-[90vh] md:rounded-3xl shadow-2xl flex flex-col z-10 overflow-hidden border border-slate-100"
             >
               {/* Header */}
               <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-white shrink-0" style={{ direction: 'rtl' }}>
@@ -1191,7 +1168,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               )}
 
               {/* Items / Forms List container */}
-              <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
+              <div className="flex-1 overflow-hidden flex flex-col">
                 {cart.length === 0 ? (
                   <div className="flex-1 h-64 flex flex-col items-center justify-center text-center p-6 space-y-3">
                     <span className="text-5xl">🛒</span>
@@ -1503,39 +1480,25 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   placeholder="خیابان، کوچه، پلاک، واحد..."
                                 />
                               </div>
-
-                              <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-700 block">یادداشت برای پیک یا آشپزخانه:</label>
-                                <textarea
-                                  value={orderNotes}
-                                  onChange={(e) => setOrderNotes(e.target.value)}
-                                  className="w-full bg-white border border-slate-200 focus:border-brand-primary rounded-2xl py-3 px-4 text-base md:text-sm outline-none font-medium h-20 resize-none transition-all focus:ring-1 focus:ring-brand-primary/20"
-                                  placeholder="مثلاً: زنگ خراب است، قاشق چنگال نگذارید و..."
-                                />
-                              </div>
                             </div>
                           ) : (
-                            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6 text-center space-y-4">
-                              <p className="text-xs text-slate-600 font-bold leading-relaxed">
-                                جهت تکمیل فرآیند آدرس‌دهی و خرید آنلاین، ابتدا باید وارد حساب خود شوید یا ثبت‌نام کنید.
+                            <div className="bg-amber-50/50 border border-amber-200/60 rounded-2xl p-5 text-center space-y-3">
+                              <p className="text-amber-800 text-xs font-black">
+                                برای تکمیل سفارش و ثبت نشانی، لطفاً ابتدا وارد حساب کاربری خود شوید.
                               </p>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setIsCartOpen(false);
-                                  setShowAuthModalInPublic(true);
-                                }}
-                                className="py-2 px-4 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-xl text-xs font-black transition-all cursor-pointer inline-flex items-center gap-1 shadow-md shadow-brand-primary/10 border-none"
+                                onClick={() => setShowAuthModalInPublic(true)}
+                                className="mx-auto h-10 px-5 bg-brand-primary hover:bg-brand-primary/90 text-white font-black text-xs rounded-xl cursor-pointer transition-all border-none shadow-md shadow-brand-primary/10 flex items-center justify-center gap-1.5 animate-pulse"
                               >
-                                <UserIcon className="w-3.5 h-3.5" />
-                                ورود یا عضویت سریع
+                                <UserIcon className="w-4 h-4" />
+                                <span>ورود / عضویت مشتریان</span>
                               </button>
                             </div>
                           )}
-                        </div>
 
-                        {/* Section 2: Payment Method Selection */}
-                        {currentUser && (
+                          {/* Section 2: Payment Method Selection */}
+                          {currentUser && (
                           <div className="space-y-4 border-t border-slate-100 pt-5">
                             <h4 className="font-black text-xs text-slate-900 flex items-center gap-1.5 border-r-2 border-brand-primary pr-2">
                               <CreditCard className="w-4 h-4 text-brand-primary" />
@@ -1543,173 +1506,94 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             </h4>
 
                             <div className="space-y-2">
-                              <label className="text-[10px] font-black text-slate-600 block">انتخاب روش پرداخت سفارش: *</label>
+                              <label className="text-[11px] font-bold text-slate-600 block">انتخاب روش پرداخت سفارش: *</label>
                               <div className="grid grid-cols-3 gap-2">
                                 <button
                                   type="button"
                                   onClick={() => setPaymentMethod('online')}
-                                  className={`py-3 px-1 text-[10px] font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                                  className={`py-4 px-2 text-xs font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
                                     paymentMethod === 'online' 
                                       ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
                                       : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
                                   }`}
                                 >
-                                  <CreditCard className="w-4 h-4" />
+                                  <CreditCard className="w-5 h-5 shrink-0" />
                                   <span>درگاه آنلاین</span>
                                 </button>
                                 
                                 <button
                                   type="button"
                                   onClick={() => setPaymentMethod('pos')}
-                                  className={`py-3 px-1 text-[10px] font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                                  className={`py-4 px-2 text-xs font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
                                     paymentMethod === 'pos' 
                                       ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
                                       : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
                                   }`}
                                 >
-                                  <Printer className="w-4 h-4" />
+                                  <Printer className="w-5 h-5 shrink-0" />
                                   <span>کارت‌خوان پیک</span>
                                 </button>
 
                                 <button
                                   type="button"
                                   onClick={() => setPaymentMethod('cash')}
-                                  className={`py-3 px-1 text-[10px] font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                                  className={`py-4 px-2 text-xs font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
                                     paymentMethod === 'cash' 
                                       ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
                                       : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
                                   }`}
                                 >
-                                  <Banknote className="w-4 h-4" />
+                                  <Banknote className="w-5 h-5 shrink-0" />
                                   <span>نقدی / پیک</span>
                                 </button>
                               </div>
                             </div>
                           </div>
                         )}
-                      </div>
-                    )}
-                  </div>
 
-                    {/* Billing Panel - Right Side on Desktop (1/3 width, persistent background) */}
-                    <div className="w-full lg:w-85 bg-slate-50 border-t lg:border-t-0 lg:border-r border-slate-150 p-6 flex flex-col justify-between shrink-0 overflow-y-auto">
-                      
-                      {/* Top Billing Details */}
-                      <div className="space-y-5 text-right">
-                        
-                        {/* Title */}
-                        <div className="flex items-center gap-1.5 border-b border-slate-200/60 pb-3">
-                          <FileText className="w-4 h-4 text-brand-primary" />
-                          <h4 className="font-black text-xs text-slate-900">خلاصه فاکتور خرید</h4>
-                        </div>
-
-                        {/* Loyalty Points Redemption Box */}
-                        {currentUser && currentUser.role !== 'admin' && checkoutStep === 'cart' && (
-                          <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3.5 space-y-1.5">
-                            <div className="flex items-center justify-between">
-                              <span className="font-extrabold text-[11px] text-slate-900">باشگاه وفاداری اتراق</span>
-                              <span className="bg-slate-100 text-slate-700 text-[9px] px-2 py-0.5 rounded-lg font-black font-mono">
-                                {userPoints.toLocaleString('fa-IR')} امتیاز
-                              </span>
-                            </div>
-                            <p className="text-[10px] text-slate-500 leading-relaxed">
-                              کاهش هزینه فاکتور با کسر امتیاز (هر امتیاز = ۱,۰۰۰ تومان).
-                            </p>
-                            {userPoints > 0 ? (
-                              <label className="flex items-center gap-2 pt-1 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={useLoyaltyPoints}
-                                  onChange={(e) => setUseLoyaltyPoints(e.target.checked)}
-                                  className="w-3.5 h-3.5 accent-brand-primary rounded cursor-pointer shrink-0"
-                                />
-                                <span className="text-[10px] font-black text-slate-900">
-                                  استفاده از تخفیف ({maxRedeemablePoints.toLocaleString('fa-IR')} امتیاز)
-                                </span>
-                              </label>
-                            ) : (
-                              <div className="text-[9px] text-slate-500 font-bold">
-                                با ثبت اولین سفارش صاحب امتیاز وفاداری شوید!
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Coupon Promo Codes Box */}
-                        {checkoutStep === 'cart' && (
-                          <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
-                            <span className="font-extrabold text-[11px] text-slate-900 block">🎫 ثبت کد تخفیف:</span>
-                            <div className="flex gap-1.5">
-                              <input
-                                type="text"
-                                value={promoInput}
-                                onChange={(e) => {
-                                  setPromoInput(e.target.value.toUpperCase());
-                                  setCouponError('');
-                                  setCouponSuccess('');
-                                }}
-                                className="flex-1 bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-1.5 px-2.5 text-xs font-mono outline-none uppercase font-bold text-center"
-                                placeholder="کد تخفیف"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const trimmed = promoInput.trim().toUpperCase();
-                                  if (trimmed === 'BERYOON1405' || trimmed === 'SARI_CITY' || trimmed === 'WELCOME_OTRAGH') {
-                                    setActiveCoupon(trimmed);
-                                    setCouponSuccess('کد ثبت شد! 🎉');
-                                    setCouponError('');
-                                  } else {
-                                    setCouponError('کد نامعتبر ❌');
-                                    setCouponSuccess('');
-                                  }
-                                }}
-                                className="px-3 py-1.5 bg-brand-primary hover:bg-brand-primary/90 text-white font-black text-xs rounded-xl cursor-pointer border-none shrink-0"
-                              >
-                                اعمال
-                              </button>
-                            </div>
-                            {couponError && <p className="text-[9px] text-red-650 font-bold">{couponError}</p>}
-                            {couponSuccess && <p className="text-[9px] text-emerald-650 font-bold">{couponSuccess}</p>}
-                          </div>
-                        )}
-
-                        {/* Invoice Breakdown */}
-                        <div className="bg-slate-50 rounded-2xl p-4 space-y-3">
+                        {/* Invoice Summary */}
+                        <div className="bg-slate-50 rounded-2xl p-4 space-y-3 mt-4 border border-slate-100">
                           <div className="flex justify-between text-sm text-slate-500">
-                            <span>جمع کل خرید:</span>
+                            <span>جمع اقلام سبد:</span>
                             <span className="font-mono font-bold">{cartSubtotal.toLocaleString('fa-IR')} تومان</span>
                           </div>
                           {cartPromoDiscount > 0 && (
                             <div className="flex justify-between text-sm text-emerald-600 font-bold">
-                              <span>کد تخفیف ({activeCoupon}):</span>
+                              <span>تخفیف کد ({activeCoupon}):</span>
                               <span className="font-mono">-{cartPromoDiscount.toLocaleString('fa-IR')} تومان</span>
                             </div>
                           )}
                           {cartLoyaltyDiscount > 0 && (
                             <div className="flex justify-between text-sm text-emerald-600 font-bold">
-                              <span>تخفیف وفاداری:</span>
+                              <span>تخفیف صندوق وفاداری:</span>
                               <span className="font-mono">-{cartLoyaltyDiscount.toLocaleString('fa-IR')} تومان</span>
                             </div>
                           )}
                           <div className="flex justify-between text-sm text-slate-500">
-                            <span>مالیات ({settings.taxPercent}٪):</span>
+                            <span>مالیات و عوارض ({settings.taxPercent}٪):</span>
                             <span className="font-mono">{cartTax.toLocaleString('fa-IR')} تومان</span>
                           </div>
                           <div className="flex justify-between text-sm text-slate-500">
-                            <span>هزینه پیک موتوری:</span>
+                            <span>هزینه ارسال با پیک موتوری:</span>
                             <span className="font-mono">{cartDeliveryFee.toLocaleString('fa-IR')} تومان</span>
                           </div>
                           <div className="flex justify-between items-center text-slate-900 font-black pt-3 border-t border-dashed border-slate-200 mt-2 text-base">
-                            <span>مبلغ نهایی پرداخت:</span>
+                            <span>مبلغ کل قابل پرداخت:</span>
                             <span className="font-mono text-brand-primary font-black">{cartTotal.toLocaleString('fa-IR')} تومان</span>
                           </div>
                         </div>
                       </div>
                     </div>
-                  </>
-                )}
-              </div>
+                  )}
+                  </div>
+                </>
+              )}
+            </div>
+
+
+
+
+
 
               {/* Footer — ثابت */}
               {cart.length > 0 && (
@@ -1728,7 +1612,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         onClick={() => setCheckoutStep('delivery')}
                         className="flex-1 h-12 bg-brand-primary hover:bg-brand-primary/95 text-white font-black text-xs rounded-xl cursor-pointer transition-all flex items-center justify-center gap-1.5 border-none shadow-md shadow-brand-primary/10"
                       >
-                        <span>اطلاعات تحویل و پرداخت</span>
+                        <span>ادامه — تحویل و پرداخت</span>
                         <ArrowLeft className="w-4 h-4 text-white shrink-0 rotate-180" />
                       </button>
                     </>
@@ -1749,7 +1633,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       >
                         <CheckCircle className="w-4 h-4" />
                         <span>
-                          {isPlacingOrder ? 'در حال ارسال سفارش...' : `ثبت سفارش و پرداخت`}
+                          {isPlacingOrder ? 'در حال ارسال سفارش...' : `ثبت سفارش`}
                         </span>
                       </button>
                     </>
@@ -1769,7 +1653,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setOrderSuccessDetails(null)}
               className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs"
             ></motion.div>
 
@@ -2049,7 +1932,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setSelectedDetailItem(null)}
               className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
             />
 
@@ -2239,7 +2121,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setShowMyAccountModal(false)}
               className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
             />
 
@@ -2259,14 +2140,18 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   </div>
                   <div className="text-right">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-black text-sm text-slate-900">حساب کاربری من — اتراق ساری</h3>
-                      {currentUser.membershipCode && (
+                      <h3 className="font-black text-sm text-slate-900">{currentUser.name}</h3>
+                      {currentUser.membershipCode ? (
                         <span className="bg-brand-primary/10 text-brand-primary text-[10px] font-bold px-2 py-0.5 rounded-lg">
-                          کد اشتراک: {currentUser.membershipCode}
+                          کد عضویت: {currentUser.membershipCode}
+                        </span>
+                      ) : (
+                        <span className="bg-slate-100 text-slate-500 text-[10px] font-bold px-2 py-0.5 rounded-lg">
+                          کاربر عمومی
                         </span>
                       )}
                     </div>
-                    <p className="text-[10px] text-slate-400">مدیریت سفارش‌ها، آدرس‌ها، امتیازها و مشخصات حساب کاربری</p>
+                    <p className="text-[10px] text-slate-400 font-bold mt-0.5">مدیریت سفارش‌ها، آدرس‌ها، امتیازها و مشخصات حساب کاربری</p>
                   </div>
                 </div>
                 <button
@@ -2281,38 +2166,37 @@ export const PublicView: React.FC<PublicViewProps> = ({
               {/* Tabs Navigation */}
               <div className="flex border-b border-slate-100 overflow-x-auto whitespace-nowrap bg-slate-50 scrollbar-none shrink-0">
                 {[
-                  { id: 'orders', label: '📋 سفارشات', icon: FileText },
-                  { id: 'loyalty', label: '⭐ امتیازها', icon: Star },
-                  { id: 'addresses', label: '📍 آدرس‌ها', icon: MapPin },
-                  { id: 'profile', label: '👤 پروفایل', icon: UserIcon }
+                  { id: 'orders', label: 'سفارشات', emoji: '📋' },
+                  { id: 'loyalty', label: 'امتیاز', emoji: '⭐' },
+                  { id: 'addresses', label: 'آدرس‌ها', emoji: '📍' },
+                  { id: 'profile', label: 'پروفایل', emoji: '👤' }
                 ].map(t => {
                   const isActive = myAccountActiveTab === t.id;
-                  const Icon = t.icon;
                   return (
                     <button
                       key={t.id}
                       onClick={() => setMyAccountActiveTab(t.id as any)}
-                      className={`flex-1 py-3 px-4 text-xs font-black flex items-center justify-center gap-1.5 transition-all border-b-2 cursor-pointer ${
+                      className={`flex-1 py-2.5 px-2 flex flex-col items-center justify-center transition-all border-b-2 cursor-pointer ${
                         isActive 
-                          ? 'border-brand-primary text-brand-primary bg-white font-extrabold' 
-                          : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50'
+                          ? 'border-red-700 text-red-750 bg-white font-black' 
+                          : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50 font-bold'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 ${isActive ? 'text-brand-primary' : 'text-slate-400'}`} />
-                      <span>{t.label}</span>
+                      <span className="text-xl mb-1 select-none">{t.emoji}</span>
+                      <span className="text-[10px] md:text-xs tracking-tight">{t.label}</span>
                     </button>
                   );
                 })}
               </div>
 
               {/* Tab Content Area */}
-              <div className="p-5 overflow-y-auto flex-1 space-y-4">
+              <div className="p-5 overflow-y-auto flex-1 flex flex-col">
                 {myAccountActiveTab === 'orders' && (() => {
                   const userOrders = orders.filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone);
                   const totalSpent = userOrders.reduce((sum, o) => sum + o.totalAmount, 0);
 
                   return (
-                    <div className="space-y-4 text-right">
+                    <div className="space-y-4 text-right flex flex-col flex-1">
                       {/* Stats Row */}
                       <div className="grid grid-cols-2 gap-3 mb-4 shrink-0">
                         <div className="bg-slate-50 border border-slate-150 p-3 rounded-2xl text-right">
@@ -2563,7 +2447,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   const progressPercent = Math.min(100, Math.max(0, Math.round((pointsEarnedInThisLevel / pointsForThisLevel) * 100)));
 
                   return (
-                    <div className="space-y-5 text-right">
+                    <div className="space-y-5 text-right flex flex-col flex-1">
                       {/* Large card with current points */}
                       <div className="bg-gradient-to-br from-brand-light/30 to-slate-50 border border-brand-primary/10 p-5 rounded-3xl text-center space-y-4">
                         <div className="inline-block p-3 bg-brand-light text-brand-primary rounded-full">
@@ -2645,7 +2529,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 })()}
 
                 {myAccountActiveTab === 'addresses' && (
-                  <div className="space-y-4 text-right">
+                  <div className="space-y-4 text-right flex flex-col flex-1">
                     {/* Add new address section */}
                     <div className="bg-slate-50 p-4 rounded-2xl border border-slate-150 space-y-3">
                       <label className="block text-[11px] font-extrabold text-slate-700">➕ افزودن نشانی جدید جهت ارسال با پیک:</label>
@@ -2834,7 +2718,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 )}
 
                 {myAccountActiveTab === 'profile' && (
-                  <form id="profileForm" onSubmit={handleSaveProfile} className="space-y-4 text-right">
+                  <form id="profileForm" onSubmit={handleSaveProfile} className="space-y-4 text-right flex flex-col flex-1">
                     <div className="space-y-1.5">
                       <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی: *</label>
                       <input

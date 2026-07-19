@@ -132,8 +132,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetConfirmInput, setResetConfirmInput] = useState('');
-  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('newest');
-  const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('customerCode');
+  const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('asc');
   const [customerPage, setCustomerPage] = useState(1);
   const [dashboardOrdersPage, setDashboardOrdersPage] = useState(1);
   const [dashboardDateFilter, setDashboardDateFilter] = useState<'all' | 'today' | 'yesterday' | 'last7' | 'last30'>('all');
@@ -257,7 +257,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Computed filtered history orders
   const filteredHistoryOrders = useMemo(() => {
-    return orders.filter(order => {
+    const res = orders.filter(order => {
       // 1. Text search
       if (historySearchQuery) {
         const query = normalizePersianString(historySearchQuery);
@@ -309,6 +309,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       return true;
     });
+    return [...res].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [orders, customers, historyDateFilter, historyStartDate, historyEndDate, historyStatusFilter, historyPaymentFilter, historySearchQuery]);
 
   // Totals for filtered history orders
@@ -1008,13 +1009,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
       }
 
-      let valA: any = a[customerSortField];
-      let valB: any = b[customerSortField];
+      if (customerSortField === 'customerCode' || customerSortField === 'membershipCode') {
+        const codeA = parseInt(a.customerCode?.replace(/\D/g, '') || a.membershipCode?.replace(/\D/g, '') || '0', 10);
+        const codeB = parseInt(b.customerCode?.replace(/\D/g, '') || b.membershipCode?.replace(/\D/g, '') || '0', 10);
+        return customerSortOrder === 'asc' ? codeA - codeB : codeB - codeA;
+      }
 
-      if (customerSortField === 'membershipCode') {
-        valA = Number(a.membershipCode) || 0;
-        valB = Number(b.membershipCode) || 0;
-      } else if (customerSortField === 'name' || customerSortField === 'joinDate') {
+      let valA: any = a[customerSortField as any];
+      let valB: any = b[customerSortField as any];
+
+      if (customerSortField === 'name' || customerSortField === 'joinDate') {
         valA = valA || '';
         valB = valB || '';
         return customerSortOrder === 'asc' 
@@ -2139,14 +2143,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200/60 shadow-xs overflow-hidden no-print">
             
             {/* Header / Search Controls */}
-            <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div>
+            <div className="p-6 border-b border-slate-100 flex flex-col gap-4">
+              <div className="flex flex-col">
                 <h3 className="font-extrabold text-sm text-slate-900">لیست مشتریان ثبت شده در سیستم</h3>
                 <p className="text-slate-400 text-[11px] mt-0.5">افزودن، ویرایش و مشاهده سوابق خرید تک تک مشتریان</p>
               </div>
 
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <div className="relative w-full sm:w-64">
+              <div className="flex flex-col md:flex-row md:items-center gap-3 w-full md:w-auto">
+                <div className="relative w-full md:w-64">
                   <input
                     type="text"
                     placeholder="جستجو نام یا تلفن مشتری..."
@@ -2159,7 +2163,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   onClick={() => setIsAddingCustomer(!isAddingCustomer)}
-                  className="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="w-full md:w-auto justify-center px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 border-none"
                 >
                   <Plus className="w-4 h-4" />
                   مشتری جدید
@@ -2227,11 +2231,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <th className="p-4 font-bold">
                       <button
                         type="button"
-                        onClick={() => toggleCustomerSort('membershipCode')}
+                        onClick={() => toggleCustomerSort('customerCode')}
                         className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
                       >
                         <span>کد اشتراک</span>
-                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'membershipCode' ? 'text-orange-600' : 'text-slate-300'}`} />
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'membershipCode' || customerSortField === 'customerCode' ? 'text-orange-600' : 'text-slate-300'}`} />
                       </button>
                     </th>
                     <th className="p-4 font-bold">
@@ -2588,9 +2592,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div className="flex flex-col">
                             <span>{order.customerName}</span>
                             {(() => {
-                              const cust = customers.find(c => c.id === order.customerId);
-                              return cust ? (
-                                <span className="text-[10px] text-orange-600 font-mono font-bold mt-0.5">{cust.customerCode || cust.membershipCode || '—'}</span>
+                              const cust = customers.find(c => 
+                                (order.customerId && c.id === order.customerId) || 
+                                (order.customerPhone && c.phone === order.customerPhone)
+                              );
+                              const code = cust?.customerCode || cust?.membershipCode;
+                              return code ? (
+                                <span className="text-[10px] text-orange-600 font-bold mt-0.5">کد: {code}</span>
                               ) : null;
                             })()}
                           </div>
@@ -3245,15 +3253,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setIsAddingCustomer(false);
-              setNewCustName('');
-              setNewCustPhone('');
-              setNewCustAddress('');
-              setNewCustBirthDate('');
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
@@ -3365,12 +3364,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setSelectedCustomerDetail(null);
-              setIsEditingCustomer(false);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden">
             
@@ -3568,11 +3561,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {showQuickCustomerModal && (
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setShowQuickCustomerModal(false);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
@@ -3649,11 +3637,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setShowEODModal(false);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
             {/* Header */}
@@ -3878,11 +3861,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-[60] no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setEditingOrder(null);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-3xl w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Header: Fixed */}
@@ -4139,11 +4117,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setCustomerToDelete(null);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
@@ -4214,11 +4187,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setEditingCustomer(null);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
@@ -4452,11 +4420,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setShowResetConfirm(false);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
@@ -4538,11 +4501,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setOrderToDelete(null);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
@@ -4620,18 +4578,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setIsAddingMenuItem(false);
-              setIsEditingMenuItem(null);
-              setMenuFormName('');
-              setMenuFormPrice(0);
-              setMenuFormDesc('');
-              setMenuFormAvailable(true);
-              setMenuFormStock('');
-              setMenuFormImageUrl('');
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-xl w-full flex flex-col max-h-[90vh] overflow-hidden">
             
@@ -4890,11 +4836,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setMenuItemToDelete(null);
-            }
-          }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
