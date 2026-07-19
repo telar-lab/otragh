@@ -10,6 +10,7 @@ interface AuthModalProps {
   setCustomers?: React.Dispatch<React.SetStateAction<Customer[]>>;
   orders?: Order[];
   setOrders?: React.Dispatch<React.SetStateAction<Order[]>>;
+  settings?: any;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ 
@@ -19,7 +20,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   customers,
   setCustomers,
   orders,
-  setOrders
+  setOrders,
+  settings
 }) => {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [username, setUsername] = useState('');
@@ -30,14 +32,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   
   // UI states
   const [showPassword, setShowPassword] = useState(false);
+  const [showForgotMsg, setShowForgotMsg] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const resetForm = () => {
+    setUsername('');
+    setPassword('');
+    setName('');
+    setPhone('');
+    setAddress('');
+    setError('');
+    setSuccess('');
+    setMode('signin');
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
 
   if (!isOpen) return null;
 
   // Retrieve existing users from localStorage
   const getSavedUsers = (): User[] => {
-    const saved = localStorage.getItem('beryoon_users');
+    const saved = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -57,13 +76,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         role: 'admin'
       }
     ];
-    localStorage.setItem('beryoon_users', JSON.stringify(defaultUsers));
+    localStorage.setItem('pachini_users', JSON.stringify(defaultUsers));
     return defaultUsers;
   };
 
   const getSavedCustomers = (): Customer[] => {
     if (customers && customers.length > 0) return customers;
-    const saved = localStorage.getItem('beryoon_customers');
+    const saved = localStorage.getItem('pachini_customers') || localStorage.getItem('beryoon_customers');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -85,15 +104,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     const users = getSavedUsers();
-    const user = users.find(u => u.username.toLowerCase() === username.toLowerCase() || u.phone === username);
+    const inputVal = username.trim().toLowerCase();
+    
+    // Find user by phone, name or username
+    const user = users.find(u => {
+      const uPhone = (u.phone || '').trim();
+      const uName = (u.name || '').trim().toLowerCase();
+      const uUsername = (u.username || '').trim().toLowerCase();
+      return uPhone === username.trim() || uName === inputVal || uUsername === inputVal;
+    });
 
     if (!user) {
-      setError('کاربری با این نام کاربری یا شماره همراه یافت نشد.');
+      setError('حسابی با این مشخصات یافت نشد.');
       return;
     }
 
-    if (user.password !== password) {
-      setError('رمز عبور وارد شده نادرست است.');
+    if (user.password !== password.trim()) {
+      setError('رمز ورود اشتباه است. رمز ورود شما کد اشتراکتان است.');
       return;
     }
 
@@ -111,6 +138,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccess(`خوش آمدید، جناب ${userCopy.name}!`);
     setTimeout(() => {
       onSuccess(userCopy);
+      resetForm();
       onClose();
     }, 1000);
   };
@@ -120,156 +148,128 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError('');
     setSuccess('');
 
-    if (!username || !password || !name || !phone) {
+    if (!name || !phone) {
       setError('لطفاً فیلدهای ضروری ستاره‌دار را تکمیل کنید.');
       return;
     }
 
     // Phone validation (simple iranian mobile check)
-    if (!/^09\d{9}$/.test(phone)) {
+    if (!/^09\d{9}$/.test(phone.trim())) {
       setError('شماره همراه وارد شده نامعتبر است. نمونه صحیح: 09123456789');
       return;
     }
 
     const users = getSavedUsers();
     
-    // Check duplication
-    const isDupUsername = users.some(u => u.username.toLowerCase() === username.toLowerCase());
-    const isDupPhone = users.some(u => u.phone === phone);
+    // Check duplication in pachini_users
+    const existingUser = users.find(u => u.phone === phone.trim());
 
-    if (isDupUsername) {
-      setError('این نام کاربری قبلاً ثبت شده است.');
-      return;
+    if (existingUser) {
+      if (existingUser.createdByAdmin === true) {
+        setError('شما قبلاً توسط فروشگاه ثبت شده‌اید. می‌توانید با شماره موبایل و کد اشتراک خود وارد شوید.');
+        setTimeout(() => {
+          resetForm();
+          onClose();
+        }, 3000);
+        return;
+      } else {
+        setError('این شماره موبایل قبلاً ثبت‌نام کرده است.');
+        return;
+      }
     }
 
-    if (isDupPhone) {
-      setError('این شماره همراه قبلاً در سیستم ثبت شده است.');
-      return;
+    const customersList = getSavedCustomers();
+    
+    // Generate new membership/customer code sequentially
+    let nextCodeNum = 1001;
+    const storedCounter = localStorage.getItem('beryoon_next_customer_code');
+    if (storedCounter) {
+      nextCodeNum = parseInt(storedCounter, 10);
+    } else {
+      const maxCode = customersList.reduce((max, c: any) => {
+        const num = parseInt(c.customerCode || c.membershipCode || '0', 10);
+        return num > max ? num : max;
+      }, 1000);
+      nextCodeNum = maxCode + 1;
     }
+    localStorage.setItem('beryoon_next_customer_code', String(nextCodeNum + 1));
 
-    const role: 'admin' | 'customer' = 'customer';
+    const codeStr = String(nextCodeNum);
 
+    const newUserId = `u-${Date.now()}`;
     const newUser: User = {
-      id: `u-${Date.now()}`,
-      username,
-      name,
-      phone,
-      address,
-      loyaltyPoints: 10, // 10 points signup bonus!
-      password,
-      role
+      id: newUserId,
+      username: phone.trim(),
+      name: name.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      customerCode: codeStr,
+      password: codeStr,
+      role: 'customer',
+      createdByAdmin: false
     };
 
-    let isMerged = false;
+    // Add to customers database in localStorage
+    const newCustomerData: Customer = {
+      id: newUserId,
+      name: name.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      loyaltyPoints: 10, // 10 points signup bonus!
+      joinDate: '۱۴۰۵/۰۴/۲۴',
+      totalOrders: 0,
+      totalSpent: 0,
+      membershipCode: codeStr,
+      customerCode: codeStr
+    };
 
-    // Also add to customers database in localStorage if it's a customer
-    if (role === 'customer') {
-      const customersList = getSavedCustomers();
-      
-      const existsIndex = customersList.findIndex((c: any) => c.phone === phone);
-      if (existsIndex === -1) {
-        // Generate new membership/customer code sequentially
-        let nextCodeNum = 1001;
-        const storedCounter = localStorage.getItem('beryoon_next_customer_code');
-        if (storedCounter) {
-          nextCodeNum = parseInt(storedCounter, 10);
-        } else {
-          const maxCode = customersList.reduce((max, c: any) => {
-            const num = parseInt(c.customerCode || c.membershipCode || '0', 10);
-            return num > max ? num : max;
-          }, 1000);
-          nextCodeNum = maxCode + 1;
-        }
-        localStorage.setItem('beryoon_next_customer_code', String(nextCodeNum + 1));
+    const nextCustomers = [...customersList, newCustomerData];
+    localStorage.setItem('pachini_customers', JSON.stringify(nextCustomers));
+    if (setCustomers) {
+      setCustomers(nextCustomers);
+    }
 
-        const codeStr = String(nextCodeNum);
-        newUser.membershipCode = codeStr;
-        newUser.customerCode = codeStr;
-
-        const newCustomerData = {
-          id: newUser.id,
-          name: newUser.name,
-          phone: newUser.phone,
-          address: newUser.address,
-          loyaltyPoints: 10, // 10 points signup bonus!
-          joinDate: '۱۴۰۵/۰۴/۲۴',
-          totalOrders: 0,
-          totalSpent: 0,
-          membershipCode: codeStr,
-          customerCode: codeStr
-        };
-        const nextCustomers = [...customersList, newCustomerData];
-        localStorage.setItem('beryoon_customers', JSON.stringify(nextCustomers));
-        if (setCustomers) {
-          setCustomers(nextCustomers);
-        }
-      } else {
-        isMerged = true;
-        const existingCust = customersList[existsIndex];
-        const oldId = existingCust.id;
-        
-        // Copy existing codes to user object
-        newUser.membershipCode = existingCust.membershipCode;
-        newUser.customerCode = existingCust.customerCode;
-
-        // Update customer in list: map their ID to newUser.id, update name and address if provided
-        const updatedCust = {
-          ...existingCust,
-          id: newUser.id, // match user ID
-          name: newUser.name, // update to their registration name
-          address: newUser.address || existingCust.address // use new address if provided, fallback to old
-        };
-        
-        const nextCustomers = customersList.map((c: any) => c.id === oldId ? updatedCust : c);
-        localStorage.setItem('beryoon_customers', JSON.stringify(nextCustomers));
-        if (setCustomers) {
-          setCustomers(nextCustomers);
-        }
-
-        // Now cascade to update orders so their past orders are visible to them online!
-        let ordersList = [];
-        if (orders) {
-          ordersList = [...orders];
-        } else {
-          const savedOrdersStr = localStorage.getItem('beryoon_orders');
-          if (savedOrdersStr) {
-            try { ordersList = JSON.parse(savedOrdersStr); } catch (e) {}
-          }
-        }
-        
-        const nextOrders = ordersList.map((o: any) => {
-          if (o.customerId === oldId || o.customerPhone === phone) {
-            return {
-              ...o,
-              customerId: newUser.id,
-              customerName: newUser.name,
-              customerPhone: newUser.phone,
-              customerAddress: newUser.address || o.customerAddress
-            };
-          }
-          return o;
-        });
-        localStorage.setItem('beryoon_orders', JSON.stringify(nextOrders));
-        if (setOrders) {
-          setOrders(nextOrders);
-        }
+    // Now cascade to update orders so their past orders are visible to them online!
+    let ordersList: Order[] = [];
+    if (orders) {
+      ordersList = [...orders];
+    } else {
+      const savedOrdersStr = localStorage.getItem('beryoon_orders');
+      if (savedOrdersStr) {
+        try { ordersList = JSON.parse(savedOrdersStr); } catch (e) {}
       }
+    }
+    
+    const nextOrders = ordersList.map((o: any) => {
+      if (o.customerPhone === phone.trim()) {
+        return {
+          ...o,
+          customerId: newUser.id,
+          customerName: newUser.name,
+          customerPhone: newUser.phone,
+          customerAddress: newUser.address || o.customerAddress
+        };
+      }
+      return o;
+    });
+    localStorage.setItem('beryoon_orders', JSON.stringify(nextOrders));
+    if (setOrders) {
+      setOrders(nextOrders);
     }
 
     // Save user to localStorage (with their generated/copied codes)
     const updatedUsers = [...users, newUser];
-    localStorage.setItem('beryoon_users', JSON.stringify(updatedUsers));
+    localStorage.setItem('pachini_users', JSON.stringify(updatedUsers));
 
-    if (isMerged) {
-      setSuccess('ثبت‌نام شما با موفقیت انجام شد و سوابق خرید قبلی شما متصل گردید! 🎉');
-    } else {
-      setSuccess('حساب کاربری شما با موفقیت ایجاد شد! ۱۰ امتیاز هدیه عضویت به شما تعلق گرفت. 🎁');
-    }
+    setSuccess(`ثبت‌نام شما با موفقیت انجام شد!
+کد اشتراک شما: ${codeStr}
+این کد، رمز ورود شما به حساب کاربری است. آن را نزد خود نگه دارید.`);
 
     setTimeout(() => {
       onSuccess(newUser);
+      resetForm();
       onClose();
-    }, 1500);
+    }, 3000);
   };
 
   return (
@@ -278,7 +278,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       style={{ direction: 'rtl' }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          onClose();
+          handleClose();
         }
       }}
     >
@@ -341,7 +341,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           
           {/* Close Button */}
           <button 
-            onClick={onClose}
+            onClick={handleClose}
             className="absolute top-4 left-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer z-10 border-none bg-transparent"
           >
             <X className="w-5 h-5" />
@@ -392,11 +392,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="space-y-1.5 text-right">
                   <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
                     <UserIcon className="w-3.5 h-3.5 text-slate-400" />
-                    نام کاربری یا شماره همراه: *
+                    شماره همراه یا نام کاربری: *
                   </label>
                   <input
                     type="text"
                     required
+                    autoComplete="username tel"
+                    name="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
@@ -407,12 +409,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="space-y-1.5 text-right">
                   <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
                     <Lock className="w-3.5 h-3.5 text-slate-400" />
-                    رمز عبور: *
+                    رمز ورود (کد اشتراک): *
                   </label>
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
+                      autoComplete="current-password"
+                      name="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-xs outline-none transition-all font-mono text-right"
@@ -428,6 +432,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                 </div>
 
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotMsg(!showForgotMsg)}
+                    className="text-[11px] text-slate-400 hover:text-slate-600 font-semibold cursor-pointer border-none bg-transparent underline decoration-dashed"
+                  >
+                    رمز خود را فراموش کرده‌اید؟
+                  </button>
+                </div>
+
+                {showForgotMsg && (
+                  <div className="bg-amber-50 text-amber-950 border border-amber-150 p-3 rounded-2xl text-[11px] leading-relaxed animate-fade-in text-right">
+                    رمز ورود شما همان کد اشتراکتان است. کد اشتراک خود را از فروشگاه دریافت کنید یا با ما تماس بگیرید:{' '}
+                    <strong className="font-mono">{settings?.phone || '۰۹۱۱۷۴۰۰۲۸۱'}</strong>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
@@ -438,7 +459,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="text-center pt-3 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => { setMode('signup'); setError(''); }}
+                    onClick={() => { setMode('signup'); setError(''); setShowForgotMsg(false); }}
                     className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
                   >
                     هنوز حساب کاربری ندارید؟ ثبت‌نام و عضویت سریع
@@ -447,78 +468,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </form>
             ) : (
               <form onSubmit={handleSignUp} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5 text-right">
-                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                      <UserIcon className="w-3.5 h-3.5 text-slate-400" />
-                      نام کاربری انتخابی: *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
-                      placeholder="فقط حروف انگلیسی یا اعداد"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5 text-right">
-                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                      <UserIcon className="w-3.5 h-3.5 text-slate-400" />
-                      نام و نام خانوادگی: *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
-                      placeholder="مثال: محمد گلی"
-                    />
-                  </div>
+                <div className="space-y-1.5 text-right">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                    <UserIcon className="w-3.5 h-3.5 text-slate-400" />
+                    نام و نام خانوادگی: *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="name"
+                    name="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
+                    placeholder="مثال: محمد گلی"
+                  />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5 text-right">
-                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                      <Phone className="w-3.5 h-3.5 text-slate-400" />
-                      شماره همراه: *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={phone}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setPhone(val);
-                        if (val.length >= 10) {
-                          const match = getSavedCustomers().find((c: any) => c.phone === val);
-                          if (match) {
-                            if (!name) setName(match.name);
-                            if (!address && match.address) setAddress(match.address);
-                          }
+                <div className="space-y-1.5 text-right">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                    <Phone className="w-3.5 h-3.5 text-slate-400" />
+                    شماره همراه: *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    autoComplete="tel"
+                    name="phone"
+                    value={phone}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPhone(val);
+                      if (val.length >= 10) {
+                        const match = getSavedCustomers().find((c: any) => c.phone === val);
+                        if (match) {
+                          if (!name) setName(match.name);
+                          if (!address && match.address) setAddress(match.address);
                         }
-                      }}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
-                      placeholder="مثال: 09119561327"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5 text-right">
-                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                      <Lock className="w-3.5 h-3.5 text-slate-400" />
-                      رمز عبور دلخواه: *
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
-                      placeholder="حداقل ۴ کاراکتر"
-                    />
-                  </div>
+                      }
+                    }}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
+                    placeholder="مثال: 09123456789"
+                  />
                 </div>
 
                 {(() => {
@@ -537,9 +528,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="space-y-1.5 text-right">
                   <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
                     <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    آدرس دقیق پیش‌فرض جهت تحویل سفارش:
+                    آدرس دقیق پیش‌فرض جهت تحویل سفارش (اختیاری):
                   </label>
                   <textarea
+                    autoComplete="street-address"
+                    name="address"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-xs outline-none transition-all leading-relaxed text-right"
@@ -552,7 +545,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="submit"
                   className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
                 >
-                  ثبت نام و ایجاد حساب کاربری
+                  ثبت نام و عضویت سریع
                 </button>
 
                 <div className="text-center pt-3 border-t border-slate-100">

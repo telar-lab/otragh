@@ -15,6 +15,7 @@ export interface User {
   role: 'admin' | 'customer';
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)
+  createdByAdmin?: boolean;
 }
 
 export interface MenuItem {
@@ -41,6 +42,7 @@ export interface Customer {
   totalSpent: number;
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)
+  birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵)
 }
 
 export interface OrderItem {
@@ -76,7 +78,7 @@ export interface SMSCampaign {
   title: string;
   message: string;
   recipientCount: number;
-  targetGroup: 'all' | 'loyal' | 'inactive' | 'churn';
+  targetGroup: 'all' | 'loyal' | 'inactive' | 'churn' | 'birthday_today';
   sentAt: string;
   status: 'sent' | 'pending';
 }

@@ -21,7 +21,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
 
-import heroImage from '../assets/images/hero.png';
+import heroImage from '../assets/images/Hero.png';
 import logoImage from '../assets/images/otragh.jpg';
 
 interface PublicViewProps {
@@ -238,12 +238,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
     };
 
     // 3. Save/Update users directory list in localStorage
-    const savedUsersStr = localStorage.getItem('beryoon_users');
+    const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
     if (savedUsersStr) {
       try {
         const usersList: User[] = JSON.parse(savedUsersStr);
         const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
-        localStorage.setItem('beryoon_users', JSON.stringify(updatedUsersList));
+        localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
       } catch (err) {
         console.error('Error parsing/saving users list', err);
       }
@@ -397,12 +397,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
       };
 
       // Sync user back to users list in localStorage
-      const savedUsersStr = localStorage.getItem('beryoon_users');
+      const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
       if (savedUsersStr) {
         try {
           const usersList: User[] = JSON.parse(savedUsersStr);
           const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
-          localStorage.setItem('beryoon_users', JSON.stringify(updatedUsersList));
+          localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
         } catch (e) {
           console.error(e);
         }
@@ -1470,14 +1470,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                         setDeliveryAddress(newAddressInput.trim());
                                         setNewAddressInput('');
 
-                                        const storedUsers = localStorage.getItem('beryoon_users');
+                                        const storedUsers = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
                                         if (storedUsers && currentUser) {
                                           try {
                                             const parsed: User[] = JSON.parse(storedUsers);
                                             const index = parsed.findIndex(u => u.id === currentUser.id);
                                             if (index !== -1) {
                                               parsed[index].addresses = updatedAddresses;
-                                              localStorage.setItem('beryoon_users', JSON.stringify(parsed));
+                                              localStorage.setItem('pachini_users', JSON.stringify(parsed));
                                             }
                                           } catch (e) {
                                             console.error(e);
@@ -2892,12 +2892,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               type="button"
                               onClick={() => {
                                 setCustomers(prev => prev.filter(c => c.id !== currentUser.id && c.phone !== currentUser.phone));
-                                const savedUsersStr = localStorage.getItem('beryoon_users');
+                                const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
                                 if (savedUsersStr) {
                                   try {
                                     const usersList = JSON.parse(savedUsersStr);
                                     const updated = usersList.filter((u: any) => u.id !== currentUser.id && u.phone !== currentUser.phone);
-                                    localStorage.setItem('beryoon_users', JSON.stringify(updated));
+                                    localStorage.setItem('pachini_users', JSON.stringify(updated));
                                   } catch (e) {
                                     console.error(e);
                                   }

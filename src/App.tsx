@@ -22,11 +22,27 @@ export default function App() {
     const currentDbVersion = localStorage.getItem('beryoon_db_version');
     if (currentDbVersion !== DB_VERSION) {
       localStorage.removeItem('beryoon_menu');
+      localStorage.removeItem('pachini_customers');
       localStorage.removeItem('beryoon_customers');
       localStorage.removeItem('beryoon_orders');
       localStorage.removeItem('beryoon_settings');
+      localStorage.removeItem('pachini_current_user');
       localStorage.removeItem('beryoon_current_user');
       localStorage.setItem('beryoon_db_version', DB_VERSION);
+    }
+
+    // Migrate old local storage keys to new pachini_ keys
+    const oldUsers = localStorage.getItem('beryoon_users');
+    if (oldUsers && !localStorage.getItem('pachini_users')) {
+      localStorage.setItem('pachini_users', oldUsers);
+    }
+    const oldCustomers = localStorage.getItem('beryoon_customers');
+    if (oldCustomers && !localStorage.getItem('pachini_customers')) {
+      localStorage.setItem('pachini_customers', oldCustomers);
+    }
+    const oldCurrentUser = localStorage.getItem('beryoon_current_user');
+    if (oldCurrentUser && !localStorage.getItem('pachini_current_user')) {
+      localStorage.setItem('pachini_current_user', oldCurrentUser);
     }
   }
 
@@ -37,7 +53,7 @@ export default function App() {
   });
 
   const [customers, setCustomers] = useState<Customer[]>(() => {
-    const saved = localStorage.getItem('beryoon_customers');
+    const saved = localStorage.getItem('pachini_customers') || localStorage.getItem('beryoon_customers');
     const parsed: Customer[] = saved ? JSON.parse(saved) : INITIAL_CUSTOMERS;
     
     // Auto-migrate to make sure every customer has a membershipCode and customerCode
@@ -128,10 +144,10 @@ export default function App() {
 
   // Current logged in user state
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    const saved = localStorage.getItem('beryoon_current_user');
+    const saved = localStorage.getItem('pachini_current_user') || localStorage.getItem('beryoon_current_user');
     const user: User | null = saved ? JSON.parse(saved) : null;
     if (user && user.role === 'customer') {
-      const customersSaved = localStorage.getItem('beryoon_customers');
+      const customersSaved = localStorage.getItem('pachini_customers') || localStorage.getItem('beryoon_customers');
       if (customersSaved) {
         try {
           const custs: Customer[] = JSON.parse(customersSaved);
@@ -161,7 +177,7 @@ export default function App() {
   }, [menuItems]);
 
   useEffect(() => {
-    localStorage.setItem('beryoon_customers', JSON.stringify(customers));
+    localStorage.setItem('pachini_customers', JSON.stringify(customers));
   }, [customers]);
 
   useEffect(() => {
@@ -174,9 +190,9 @@ export default function App() {
 
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem('beryoon_current_user', JSON.stringify(currentUser));
+      localStorage.setItem('pachini_current_user', JSON.stringify(currentUser));
     } else {
-      localStorage.removeItem('beryoon_current_user');
+      localStorage.removeItem('pachini_current_user');
     }
   }, [currentUser]);
 
@@ -234,6 +250,7 @@ export default function App() {
         orders={orders}
         setOrders={setOrders}
         onSuccess={handleAuthSuccess}
+        settings={settings}
       />
 
     </div>

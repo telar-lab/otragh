@@ -42,6 +42,42 @@ const parsePersianDateToDate = (persianDateStr: string): Date => {
   return new Date(year, month, day);
 };
 
+// Helper to check if a solar/persian date matches today's month and day (ignoring year)
+const isBirthdayToday = (birthDateStr?: string): boolean => {
+  if (!birthDateStr) return false;
+  
+  // 1. Convert Persian digits to English digits
+  let clean = birthDateStr.replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776));
+  // 2. Replace common separators with /
+  clean = clean.replace(/[-.\s]/g, '/');
+  
+  const birthParts = clean.split('/').map(p => p.trim());
+  const todayParts = getPersianDate().split('/').map(p => p.trim());
+  
+  if (birthParts.length < 2 || todayParts.length < 3) return false;
+  
+  let bMonth = '';
+  let bDay = '';
+  
+  if (birthParts.length === 2) {
+    bMonth = birthParts[0];
+    bDay = birthParts[1];
+  } else if (birthParts.length >= 3) {
+    // birthDate is usually YYYY/MM/DD, so month is at index 1, day at index 2.
+    bMonth = birthParts[1];
+    bDay = birthParts[2];
+  } else {
+    return false;
+  }
+  
+  const tMonth = todayParts[1];
+  const tDay = todayParts[2];
+  
+  const pad = (s: string) => s.padStart(2, '0');
+  
+  return pad(bMonth) === pad(tMonth) && pad(bDay) === pad(tDay);
+};
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   menuItems, setMenuItems,
   customers, setCustomers,
@@ -109,6 +145,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
   const [newCustAddress, setNewCustAddress] = useState('');
+  const [newCustBirthDate, setNewCustBirthDate] = useState('');
 
   // Menu Manager State
   const [menuSearch, setMenuSearch] = useState('');
@@ -159,6 +196,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editCustPhone, setEditCustPhone] = useState('');
   const [editCustAddress, setEditCustAddress] = useState('');
   const [editCustAddresses, setEditCustAddresses] = useState<string[]>([]);
+  const [editCustBirthDate, setEditCustBirthDate] = useState('');
   const [adminNewAddressInput, setAdminNewAddressInput] = useState('');
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
@@ -542,7 +580,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- HANDLERS & OPERATIONS ---
 
   // 1. ADD / EDIT CUSTOMERS
-  const handleCreateCustomer = (name: string, phone: string, address: string, isQuick = false) => {
+  const handleCreateCustomer = (name: string, phone: string, address: string, isQuick = false, birthDate = '') => {
     if (!name || !phone) return null;
     
     // Dynamically calculate the next customer code to ensure no duplicates and perfect sequential continuity
@@ -561,11 +599,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       totalOrders: 0,
       totalSpent: 0,
       membershipCode: String(nextCode),
-      customerCode: String(nextCode)
+      customerCode: String(nextCode),
+      birthDate: birthDate ? birthDate.trim() : undefined
     };
 
     // Save next counter increment to localStorage for redundancy
     localStorage.setItem('beryoon_next_customer_code', String(nextCode + 1));
+
+    // Save to pachini_users list so the customer has an account from the moment they are added
+    const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
+    let usersList: any[] = [];
+    if (savedUsersStr) {
+      try {
+        usersList = JSON.parse(savedUsersStr);
+      } catch (e) {
+        usersList = [];
+      }
+    }
+
+    const existsIndex = usersList.findIndex(u => u.phone === phone.trim());
+    const newUserRecord = {
+      id: newCust.id,
+      username: phone.trim(),
+      name: name.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      customerCode: String(nextCode),
+      password: String(nextCode),
+      role: 'customer',
+      createdByAdmin: true
+    };
+
+    if (existsIndex === -1) {
+      usersList.push(newUserRecord);
+    } else {
+      usersList[existsIndex] = {
+        ...usersList[existsIndex],
+        name: name.trim(),
+        address: address.trim(),
+        customerCode: String(nextCode),
+        password: usersList[existsIndex].password || String(nextCode)
+      };
+    }
+    localStorage.setItem('pachini_users', JSON.stringify(usersList));
 
     setCustomers(prev => [...prev, newCust]);
     if (isQuick) {
@@ -578,6 +654,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setNewCustName('');
       setNewCustPhone('');
       setNewCustAddress('');
+      setNewCustBirthDate('');
       setIsAddingCustomer(false);
     }
     return newCust;
@@ -830,6 +907,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       filteredRecipients = customers.filter(c => c.totalOrders <= 1);
     } else if (smsTargetGroup === 'churn') {
       filteredRecipients = customers.filter(isCustomerChurnRisk);
+    } else if (smsTargetGroup === 'birthday_today') {
+      filteredRecipients = customers.filter(c => isBirthdayToday(c.birthDate));
     }
 
     setTimeout(() => {
@@ -1888,6 +1967,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setEditCustPhone(cust.phone);
                                   setEditCustAddress(cust.address);
                                   setEditCustAddresses(cust.addresses || []);
+                                  setEditCustBirthDate(cust.birthDate || '');
                                   setAdminNewAddressInput('');
                                 }}
                                 className="text-[10px] text-sky-600 hover:text-sky-700 hover:underline font-bold flex items-center gap-0.5 border-none cursor-pointer p-0 bg-transparent"
@@ -2251,6 +2331,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setEditCustPhone(cust.phone);
                               setEditCustAddress(cust.address);
                               setEditCustAddresses(cust.addresses || []);
+                              setEditCustBirthDate(cust.birthDate || '');
                               setAdminNewAddressInput('');
                             }}
                             className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1"
@@ -2814,6 +2895,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <p className="text-slate-400 text-[11px] mt-0.5">در مناسبت‌های مختلف برای مشتری‌ها تخفیف یا خبرنامه بفرستید</p>
               </div>
 
+              {/* Today's Birthday alert */}
+              {(() => {
+                const bdayCustomers = (customers || []).filter(c => isBirthdayToday(c.birthDate));
+                if (bdayCustomers.length > 0) {
+                  return (
+                    <div className="bg-green-50 border border-green-200 text-green-800 rounded-xl p-4 space-y-3">
+                      <div className="flex items-center gap-2 text-green-900 font-extrabold text-xs">
+                        <span>🎂 امروز تولد {bdayCustomers.length.toLocaleString('fa-IR')} مشتری است!</span>
+                      </div>
+                      <p className="text-[10px] text-green-700 font-bold leading-relaxed">
+                        {bdayCustomers.map(c => c.name).join(' | ')}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSmsTargetGroup('birthday_today');
+                          setSmsTitle('تبریک تولد مشتریان اتراق');
+                          setSmsMessage(
+                            `{نام} عزیز، تولدت مبارک! 🎂\nاز طرف تیم بریونی اتراق ساری برایت آرزوی سلامتی و شادی داریم.\nبه مناسبت تولدت یک تخفیف ویژه منتظرته، همین الان سفارش بده!\nتلفن: ${settings.phone}`
+                          );
+                        }}
+                        className="w-full bg-green-600 hover:bg-green-700 text-white text-[11px] font-black py-2 px-3 rounded-lg border-none cursor-pointer transition-colors shadow-xs"
+                      >
+                        ارسال تبریک تولد
+                      </button>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+
               {smsSuccessMessage && (
                 <div className="bg-green-50 text-green-700 text-xs p-4 rounded-xl border border-green-200 flex items-start gap-2 animate-bounce">
                   <Check className="w-4 h-4 shrink-0 mt-0.5" />
@@ -2845,6 +2957,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <option value="loyal">مشتریان وفادار (بیشتر از ۵ خرید) ({customers.filter(c => c.totalOrders >= 5).length} شماره)</option>
                     <option value="inactive">مشتریان کم‌فعالیت (کمتر از ۲ خرید) ({customers.filter(c => c.totalOrders <= 1).length} شماره)</option>
                     <option value="churn">⚠️ مشتریان در خطر ریزش (بیشتر از ۳ خرید و بدون خرید در ۱۴ روز اخیر) ({customers.filter(isCustomerChurnRisk).length} شماره)</option>
+                    <option value="birthday_today">🎂 مشتریان تولدی امروز ({customers.filter(c => isBirthdayToday(c.birthDate)).length} شماره)</option>
                   </select>
                 </div>
 
@@ -2940,7 +3053,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span>مخاطبین: ارسال به {camp.recipientCount} نفر</span>
                       <span>گروه هدف: {
                         camp.targetGroup === 'all' ? 'همه مشتریان' :
-                        camp.targetGroup === 'loyal' ? 'مشتریان وفادار' : 'مشتریان کم‌کار'
+                        camp.targetGroup === 'loyal' ? 'مشتریان وفادار' :
+                        camp.targetGroup === 'birthday_today' ? 'مشتریان تولدی امروز' : 'مشتریان کم‌کار'
                       }</span>
                     </div>
                   </div>
@@ -3137,6 +3251,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               setNewCustName('');
               setNewCustPhone('');
               setNewCustAddress('');
+              setNewCustBirthDate('');
             }
           }}
         >
@@ -3154,6 +3269,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setNewCustName('');
                   setNewCustPhone('');
                   setNewCustAddress('');
+                  setNewCustBirthDate('');
                 }}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors border-none bg-transparent"
               >
@@ -3164,7 +3280,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleCreateCustomer(newCustName, newCustPhone, newCustAddress);
+                handleCreateCustomer(newCustName, newCustPhone, newCustAddress, false, newCustBirthDate);
               }}
               className="flex-1 flex flex-col overflow-hidden"
             >
@@ -3195,6 +3311,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تاریخ تولد (شمسی):</label>
+                  <input
+                    type="text"
+                    value={newCustBirthDate}
+                    onChange={(e) => setNewCustBirthDate(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-right font-bold"
+                    placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1.5">آدرس کامل جهت ارسال با پیک:</label>
                   <textarea
                     rows={3}
@@ -3215,6 +3342,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setNewCustName('');
                     setNewCustPhone('');
                     setNewCustAddress('');
+                    setNewCustBirthDate('');
                   }}
                   className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 transition-colors text-xs bg-transparent"
                 >
@@ -3295,6 +3423,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setEditCustPhone(selectedCustomerDetail.phone);
                         setEditCustAddress(selectedCustomerDetail.address);
                         setEditCustAddresses(selectedCustomerDetail.addresses || []);
+                        setEditCustBirthDate(selectedCustomerDetail.birthDate || '');
                         setAdminNewAddressInput('');
                       }}
                       className="text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-150 px-3 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 cursor-pointer transition-all shadow-xs"
@@ -4115,7 +4244,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 e.preventDefault();
                 const updatedCustomers = customers.map(c => 
                   c.id === editingCustomer.id 
-                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses } 
+                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses, birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined } 
                     : c
                 );
                 
@@ -4130,8 +4259,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 setCustomers(finalCustomers);
                 setOrders(updatedOrders);
 
-                // Synchronize with beryoon_users if registered online
-                const savedUsersStr = localStorage.getItem('beryoon_users');
+                // Synchronize with pachini_users if registered online
+                const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
                 if (savedUsersStr) {
                   try {
                     const usersList = JSON.parse(savedUsersStr);
@@ -4142,19 +4271,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           name: editCustName,
                           phone: editCustPhone,
                           address: editCustAddress,
-                          addresses: editCustAddresses
+                          addresses: editCustAddresses,
+                          birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined
                         };
                       }
                       return u;
                     });
-                    localStorage.setItem('beryoon_users', JSON.stringify(updatedUsersList));
+                    localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
                   } catch (err) {
                     console.error('Error synchronizing admin edits to users list', err);
                   }
                 }
 
                 // If currently logged in user matches, update their session too!
-                const currentUserStr = localStorage.getItem('beryoon_current_user');
+                const currentUserStr = localStorage.getItem('pachini_current_user') || localStorage.getItem('beryoon_current_user');
                 if (currentUserStr) {
                   try {
                     const curr = JSON.parse(currentUserStr);
@@ -4164,9 +4294,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         name: editCustName,
                         phone: editCustPhone,
                         address: editCustAddress,
-                        addresses: editCustAddresses
+                        addresses: editCustAddresses,
+                        birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined
                       };
-                      localStorage.setItem('beryoon_current_user', JSON.stringify(updatedCurr));
+                      localStorage.setItem('pachini_current_user', JSON.stringify(updatedCurr));
                     }
                   } catch (e) {}
                 }
@@ -4202,6 +4333,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onChange={(e) => setEditCustPhone(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 font-mono font-bold text-right"
                   placeholder="مثال: 09119561327"
+                />
+              </div>
+
+              <div className="space-y-1.5 text-right">
+                <label className="block text-[11px] font-bold text-slate-600">تاریخ تولد (شمسی):</label>
+                <input
+                  type="text"
+                  value={editCustBirthDate}
+                  onChange={(e) => setEditCustBirthDate(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 text-right font-bold"
+                  placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
                 />
               </div>
 
