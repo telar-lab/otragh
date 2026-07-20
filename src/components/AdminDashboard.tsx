@@ -2159,60 +2159,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Filter segments & Search Bar */}
-            <div className="px-6 py-4 bg-slate-50/50 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto">
-                <div className="flex bg-slate-100 p-1 rounded-xl gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => { setCustomerFilter('all'); setCustomerPage(1); }}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all border-none cursor-pointer whitespace-nowrap ${
-                      customerFilter === 'all' 
-                        ? 'bg-white text-slate-800 shadow-xs' 
-                        : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
-                    }`}
-                  >
-                    👥 همه مشتریان ({customers.length.toLocaleString('fa-IR')} نفر)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setCustomerFilter('churn'); setCustomerPage(1); }}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all border-none cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                      customerFilter === 'churn' 
-                        ? 'bg-rose-500 text-white shadow-xs' 
-                        : 'text-rose-600 hover:text-rose-800 hover:bg-rose-50'
-                    }`}
-                  >
-                    ⚠️ در خطر ریزش
-                  </button>
-                </div>
-
-                {customerFilter === 'churn' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-100 px-2.5 py-1 rounded-lg font-bold">
-                      {filteredCustomers.length.toLocaleString('fa-IR')} نفر
-                    </span>
-                    {filteredCustomers.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSmsTargetGroup('churn');
-                          setSmsTitle('فراخوان مشتریان در خطر ریزش اتراق');
-                          setSmsMessage('سلام {نام} عزیز، دلمان برای حضور گرمتان در اتراق بسیار تنگ شده است! به پاس روزهای خوش وفاداری، آفر ویژه ۲۰٪ تخفیف روی سفارش بعدی برای شما فعال شد. کدتخفیف: WINBACK. تلفن تماس: ' + settings.phone);
-                          setActiveTab('sms');
-                          setSelectedCustomerDetail(null);
-                          setMobileMenuOpen(false);
-                        }}
-                        className="bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-bold px-2 py-1 rounded-lg transition-all border-none cursor-pointer flex items-center gap-1.5 shadow-xs active:scale-[0.98] whitespace-nowrap"
-                      >
-                        📢 انتقال به پنل SMS
-                      </button>
-                    )}
-                  </div>
-                )}
+            <div className="px-6 py-4 bg-slate-50/50 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-start gap-4">
+              <div className="flex bg-slate-100 p-1 rounded-xl gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => { setCustomerFilter('all'); setCustomerPage(1); }}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all border-none cursor-pointer whitespace-nowrap ${
+                    customerFilter === 'all' 
+                      ? 'bg-white text-slate-800 shadow-xs' 
+                      : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                  }`}
+                >
+                  👥 همه مشتریان ({customers.length.toLocaleString('fa-IR')} نفر)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setCustomerFilter('churn'); setCustomerPage(1); }}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all border-none cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+                    customerFilter === 'churn' 
+                      ? 'bg-rose-500 text-white shadow-xs' 
+                      : 'text-rose-600 hover:text-rose-800 hover:bg-rose-50'
+                  }`}
+                >
+                  ⚠️ در خطر ریزش
+                </button>
               </div>
 
               {/* Elegant, slim search bar */}
-              <div className="relative w-full lg:w-64 shrink-0">
+              <div className="relative w-full md:w-64 shrink-0">
                 <input
                   type="text"
                   placeholder="جستجو نام یا تلفن مشتری..."
@@ -2222,6 +2196,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3.5 top-2.5" />
               </div>
+
+              {customerFilter === 'churn' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-100 px-2.5 py-1 rounded-lg font-bold">
+                    {filteredCustomers.length.toLocaleString('fa-IR')} نفر
+                  </span>
+                  {filteredCustomers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSmsTargetGroup('churn');
+                        setSmsTitle('فراخوان مشتریان در خطر ریزش اتراق');
+                        setSmsMessage('سلام {نام} عزیز، دلمان برای حضور گرمتان در اتراق بسیار تنگ شده است! به پاس روزهای خوش وفاداری، آفر ویژه ۲۰٪ تخفیف روی سفارش بعدی برای شما فعال شد. کدتخفیف: WINBACK. تلفن تماس: ' + settings.phone);
+                        setActiveTab('sms');
+                        setSelectedCustomerDetail(null);
+                        setMobileMenuOpen(false);
+                      }}
+                      className="bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-bold px-2 py-1 rounded-lg transition-all border-none cursor-pointer flex items-center gap-1.5 shadow-xs active:scale-[0.98] whitespace-nowrap"
+                    >
+                      📢 انتقال به پنل SMS
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Full-width Client list table */}

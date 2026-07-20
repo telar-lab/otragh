@@ -2129,7 +2129,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               initial={{ opacity: 0, scale: 0.95, y: 50 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 50 }}
-              className="bg-white rounded-t-3xl sm:rounded-3xl rounded-b-none sm:rounded-b-3xl overflow-hidden shadow-2xl border border-slate-100 w-full max-w-2xl max-h-[92vh] sm:max-h-[85vh] h-full sm:h-auto relative z-10 flex flex-col"
+              className="bg-white rounded-t-3xl sm:rounded-3xl rounded-b-none sm:rounded-b-3xl overflow-hidden shadow-2xl border border-slate-100 w-full max-w-2xl max-h-[92vh] sm:max-h-[85vh] h-full sm:h-[650px] relative z-10 flex flex-col"
               style={{ direction: 'rtl' }}
             >
               {/* Header */}
@@ -2164,7 +2164,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               </div>
 
               {/* Tabs Navigation */}
-              <div className="flex border-b border-slate-100 overflow-x-auto whitespace-nowrap bg-slate-50 scrollbar-none shrink-0">
+              <div className="grid grid-cols-4 border-b border-slate-100 bg-slate-50 shrink-0 h-16 w-full">
                 {[
                   { id: 'orders', label: 'سفارشات', emoji: '📋' },
                   { id: 'loyalty', label: 'امتیاز', emoji: '⭐' },
@@ -2176,14 +2176,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <button
                       key={t.id}
                       onClick={() => setMyAccountActiveTab(t.id as any)}
-                      className={`flex-1 min-w-[72px] sm:min-w-0 py-2.5 px-2 flex flex-col items-center justify-center transition-all border-b-2 cursor-pointer ${
+                      className={`h-full w-full flex flex-col items-center justify-center transition-all border-b-2 cursor-pointer ${
                         isActive 
                           ? 'border-red-700 text-red-750 bg-white font-black' 
                           : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50 font-bold'
                       }`}
                     >
                       <span className="text-xl mb-1 select-none">{t.emoji}</span>
-                      <span className="text-[10px] md:text-xs tracking-tight">{t.label}</span>
+                      <span className="text-[10px] md:text-xs tracking-tight text-center whitespace-nowrap">{t.label}</span>
                     </button>
                   );
                 })}
@@ -2538,7 +2538,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           type="text"
                           value={newAddressInput}
                           onChange={(e) => setNewAddressInput(e.target.value)}
-                          className="flex-1 bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-medium transition-all"
+                          className="flex-1 bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2.5 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-bold transition-all"
                           placeholder="آدرس جدید (مثال: محل کار، خانه پدری، باغ...)"
                         />
                         <button
@@ -2751,7 +2751,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <textarea
                         value={profileAddress}
                         onChange={(e) => setProfileAddress(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-medium transition-all text-right"
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2.5 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-bold transition-all text-right"
                         placeholder="خیابان مهدیه، کوچه..."
                         rows={2}
                       />
