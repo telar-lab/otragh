@@ -520,8 +520,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans relative" style={{ direction: 'rtl' }}>
       
       {/* Real Responsive Sticky Navbar */}
-      <nav className="bg-white/80 backdrop-blur-md border-b border-brand-primary/10 sticky top-0 z-50 no-print shadow-xs" style={{ direction: 'rtl' }}>
-        <div className="w-full px-4 md:px-8 py-3 flex items-center justify-between">
+      <nav className="bg-white/80 backdrop-blur-md border-b border-brand-primary/10 sticky top-0 z-50 no-print shadow-xs h-14 md:h-18 flex items-center" style={{ direction: 'rtl' }}>
+        <div className="w-full px-4 md:px-8 flex items-center justify-between">
           
           {/* Logo & Links (Desktop) / Logo (Mobile) - Right Side */}
           <div className="flex items-center gap-3">
@@ -720,7 +720,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 animate={{ opacity: 0.5 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="fixed inset-0 top-[64px] bg-black z-40 md:hidden"
+                className="fixed inset-0 top-14 bg-black z-40 md:hidden"
               />
 
               {/* Dropdown Menu Panel (top to bottom) */}
@@ -729,7 +729,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: -100, opacity: 0 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
-                className="absolute left-0 right-0 top-[64px] bg-white border-b border-slate-150 shadow-xl z-50 md:hidden flex flex-col w-full text-right"
+                className="absolute left-0 right-0 top-14 bg-white border-b border-slate-150 shadow-xl z-50 md:hidden flex flex-col w-full text-right"
               >
                 <button
                   onClick={() => {
@@ -760,7 +760,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
       {/* Hero Header Section */}
       <div 
-        className="relative w-full min-h-[60vh] md:min-h-[85vh] flex items-center justify-center overflow-hidden no-print"
+        className="relative w-full min-h-[55vh] md:min-h-[70vh] lg:min-h-[85vh] flex items-center justify-center overflow-hidden no-print"
         style={{
           backgroundImage: `url(${heroImage})`,
           backgroundSize: 'cover',
@@ -774,10 +774,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
         {/* محتوای hero */}
         <div className="relative z-10 text-center px-4 max-w-4xl mx-auto space-y-6 flex flex-col items-center">
           
-          <h1 className="text-2xl md:text-6xl font-black text-white leading-tight">
+          <h1 className="text-2xl md:text-4xl lg:text-6xl font-black text-white leading-tight">
             بهترین مرغ بریون ساری
           </h1>
-          <p className="text-lg text-white/80 mt-3 font-medium">
+          <p className="text-sm md:text-base lg:text-lg text-white/80 mt-3 font-medium">
             تازه ترین مرغ روز، پخته روی زغال طبیعی
           </p>
           
@@ -786,7 +786,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="w-full max-w-sm"
+            className="w-full sm:w-auto max-w-sm"
           >
             <button
               onClick={() => {
@@ -795,7 +795,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   element.scrollIntoView({ behavior: 'smooth' });
                 }
               }}
-              className="w-full py-4 px-8 bg-gradient-to-l from-brand-primary to-brand-secondary hover:brightness-110 text-white font-black text-xs md:text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-xl shadow-brand-primary/30 hover:scale-[1.03] active:scale-97 border-none"
+              className="w-full sm:w-auto py-4 px-8 bg-gradient-to-l from-brand-primary to-brand-secondary hover:brightness-110 text-white font-black text-xs md:text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-xl shadow-brand-primary/30 hover:scale-[1.03] active:scale-97 border-none whitespace-nowrap"
             >
               <ShoppingCart className="w-5 h-5 text-white shrink-0" />
               <span>سفارش آنلاین و مشاهده منوی غذاها</span>
@@ -819,7 +819,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 <span className="flex h-2 w-2 rounded-full bg-red-500"></span>
                 <span>فعلاً تعطیل است</span>
               </>
-            )}
+            )
+            }
           </motion.div>
 
           {/* Trust Builders Badges below everything */}
@@ -827,7 +828,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.4 }}
-            className="flex flex-row flex-wrap items-center justify-center gap-3 md:gap-6 text-slate-200 font-extrabold text-[10px] md:text-xs pt-4 w-full"
+            className="flex flex-col sm:flex-row items-center justify-center gap-3 md:gap-6 text-slate-200 font-extrabold text-[10px] md:text-xs pt-4 w-full"
           >
             <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <span>🐔</span>
@@ -931,7 +932,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             <p className="text-slate-500 text-xs">لطفاً عبارت دیگری را جستجو کنید یا دسته‌بندی دیگری انتخاب نمایید.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredItems.map((item) => {
               const cartQty = cart.reduce((sum, i) => (i.menuItem.id === item.id || i.menuItem.id.startsWith(item.id + '-')) ? sum + i.quantity : sum, 0);
  
@@ -1006,7 +1007,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   </div>
  
                   {/* Content */}
-                  <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                  <div className="p-3 sm:p-5 flex-1 flex flex-col justify-between space-y-4">
                     <div className="space-y-1.5 text-right">
                       <h3 className="font-bold text-slate-900 group-hover:text-brand-primary transition-colors text-base">
                         {item.name}
@@ -1033,7 +1034,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <div className="w-full sm:w-auto">
                         {item.isAvailable ? (
                           addedItemId === item.id ? (
-                            <span className="w-full sm:w-auto justify-center px-3.5 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-emerald-600/10 select-none">
+                            <span className="w-full sm:w-auto h-11 sm:h-10 justify-center px-3.5 py-2.5 sm:py-2 bg-emerald-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-emerald-600/10 select-none">
                               <Check className="w-3.5 h-3.5" />
                               اضافه شد
                             </span>
@@ -1043,14 +1044,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 e.stopPropagation();
                                 addToCart(item);
                               }}
-                              className="w-full sm:w-auto justify-center px-3.5 py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-brand-primary/10 hover:shadow-brand-primary/20 active:scale-95 border-none"
+                              className="w-full sm:w-auto h-11 sm:h-10 justify-center px-3.5 py-2.5 sm:py-2 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-brand-primary/10 hover:shadow-brand-primary/20 active:scale-95 border-none"
                             >
                               <ShoppingCart className="w-3.5 h-3.5" />
                               افزودن به سبد
                             </button>
                           )
                         ) : (
-                          <span className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold border border-slate-200 select-none">
+                          <span className="w-full sm:w-auto h-11 sm:h-10 justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold border border-slate-200 select-none">
                             <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
                             ناموجود موقت
                           </span>
@@ -1089,7 +1090,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       {/* Full-screen Modal Checkout */}
       <AnimatePresence>
         {isCartOpen && (
-          <div className="fixed inset-0 z-50 no-print flex items-center justify-center p-0 md:p-6">
+          <div className="fixed inset-0 z-50 no-print flex items-center justify-center p-0 sm:p-6">
             {/* Backdrop */}
             <motion.div 
               initial={{ opacity: 0 }}
@@ -1104,7 +1105,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 30 }}
               transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-              className="relative w-full max-w-md bg-white h-full md:h-[90vh] md:rounded-3xl shadow-2xl flex flex-col z-10 overflow-hidden border border-slate-100"
+              className="relative w-full sm:max-w-md bg-white h-full sm:h-[90vh] sm:rounded-2xl shadow-2xl flex flex-col z-10 overflow-hidden border border-slate-100"
             >
               {/* Header */}
               <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-white shrink-0" style={{ direction: 'rtl' }}>
@@ -1206,19 +1207,19 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => updateCartQty(item.menuItem.id, item.quantity - 1)}
-                                      className="w-7 h-7 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
+                                      className="w-11 h-11 sm:w-7 sm:h-7 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
                                     >
-                                      <Minus className="w-3 h-3" />
+                                      <Minus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                                     </button>
-                                    <span className="w-5 text-center text-xs font-black font-mono text-slate-800">
+                                    <span className="w-6 text-center text-sm sm:text-xs font-black font-mono text-slate-800">
                                       {item.quantity.toLocaleString('fa-IR')}
                                     </span>
                                     <button
                                       type="button"
                                       onClick={() => updateCartQty(item.menuItem.id, item.quantity + 1)}
-                                      className="w-7 h-7 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
+                                      className="w-11 h-11 sm:w-7 sm:h-7 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
                                     >
-                                      <Plus className="w-3 h-3" />
+                                      <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                                     </button>
                                   </div>
 
@@ -1507,43 +1508,43 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                             <div className="space-y-2">
                               <label className="text-[11px] font-bold text-slate-600 block">انتخاب روش پرداخت سفارش: *</label>
-                              <div className="grid grid-cols-3 gap-2">
+                              <div className="flex flex-col sm:flex-row gap-2">
                                 <button
                                   type="button"
                                   onClick={() => setPaymentMethod('online')}
-                                  className={`py-4 px-2 text-xs font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
+                                  className={`py-3.5 sm:py-4 px-4 text-xs font-black rounded-xl border transition-all flex flex-row sm:flex-col items-center justify-center gap-2 cursor-pointer w-full sm:flex-1 ${
                                     paymentMethod === 'online' 
                                       ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
                                       : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
                                   }`}
                                 >
-                                  <CreditCard className="w-5 h-5 shrink-0" />
+                                  <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                                   <span>درگاه آنلاین</span>
                                 </button>
                                 
                                 <button
                                   type="button"
                                   onClick={() => setPaymentMethod('pos')}
-                                  className={`py-4 px-2 text-xs font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
+                                  className={`py-3.5 sm:py-4 px-4 text-xs font-black rounded-xl border transition-all flex flex-row sm:flex-col items-center justify-center gap-2 cursor-pointer w-full sm:flex-1 ${
                                     paymentMethod === 'pos' 
                                       ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
                                       : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
                                   }`}
                                 >
-                                  <Printer className="w-5 h-5 shrink-0" />
+                                  <Printer className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                                   <span>کارت‌خوان پیک</span>
                                 </button>
 
                                 <button
                                   type="button"
                                   onClick={() => setPaymentMethod('cash')}
-                                  className={`py-4 px-2 text-xs font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
+                                  className={`py-3.5 sm:py-4 px-4 text-xs font-black rounded-xl border transition-all flex flex-row sm:flex-col items-center justify-center gap-2 cursor-pointer w-full sm:flex-1 ${
                                     paymentMethod === 'cash' 
                                       ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary font-black' 
                                       : 'bg-white border-slate-200 text-slate-550 hover:border-brand-primary hover:text-brand-primary'
                                   }`}
                                 >
-                                  <Banknote className="w-5 h-5 shrink-0" />
+                                  <Banknote className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                                   <span>نقدی / پیک</span>
                                 </button>
                               </div>
@@ -1647,70 +1648,54 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
       {/* Invoice / Order Receipt Success Modal */}
       <AnimatePresence>
-        {orderSuccessDetails && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs"
-            ></motion.div>
+        {orderSuccessDetails && (() => {
+          const currentActiveOrder = orders.find(o => o.id === orderSuccessDetails.id || o.orderNumber === orderSuccessDetails.orderNumber) || orderSuccessDetails;
+          return (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs no-print"
+              ></motion.div>
 
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 relative flex flex-col z-10"
-              style={{ maxHeight: '85vh' }}
-            >
-              {/* Header — ثابت */}
-              <div className="shrink-0 p-4 border-b border-slate-100 flex items-center justify-between" style={{ direction: 'rtl' }}>
-                <h3 className="font-black text-slate-900 text-sm">سفارش ثبت شد ✓</h3>
-                <button 
-                  type="button"
-                  onClick={() => setOrderSuccessDetails(null)}
-                  className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all cursor-pointer border-none bg-transparent"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Main — اسکرول */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-6" style={{ direction: 'rtl' }}>
-                
-                {/* Success Header */}
-                <div className="text-center space-y-3 no-print">
-                  <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-md">
-                    <Check className="w-8 h-8 font-black" />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 relative flex flex-col z-10 max-h-[85vh]"
+              >
+                {/* Header — ثابت */}
+                <div className="shrink-0 p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 no-print" style={{ direction: 'rtl' }}>
+                  <div className="text-right">
+                    <h3 className="font-black text-emerald-600 text-sm flex items-center gap-1">
+                      <span>✓ سفارش شما ثبت شد</span>
+                    </h3>
+                    <p className="text-[10px] text-slate-500 font-bold font-mono mt-0.5">
+                      شماره فاکتور: {currentActiveOrder.orderNumber}
+                    </p>
                   </div>
-                  <h3 className="font-black text-base text-slate-900">سفارش شما با موفقیت دریافت شد!</h3>
+                  <button 
+                    type="button"
+                    onClick={() => setOrderSuccessDetails(null)}
+                    className="p-1.5 rounded-full hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-all cursor-pointer border-none bg-transparent"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Main — اسکرول */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-5 no-print" style={{ direction: 'rtl' }}>
                   
-                  {/* Copy Order Number Button */}
-                  <div className="text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
-                    <span>شماره فاکتور:</span>
-                    <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">{orderSuccessDetails.orderNumber}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(orderSuccessDetails.orderNumber);
-                        setCopiedOrder(true);
-                        setTimeout(() => setCopiedOrder(false), 2000);
-                      }}
-                      className="text-slate-500 hover:text-brand-primary font-extrabold flex items-center gap-1 transition-all cursor-pointer text-[10px] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200"
-                    >
-                      <span>{copiedOrder ? 'کپی شد! ✓' : '📋 کپی شماره'}</span>
-                    </button>
-                  </div>
-
-                  {/* Elegant Live Progress Stepper */}
-                  <div className="bg-slate-50 border border-slate-150 rounded-2xl p-4 text-right space-y-4 max-w-sm mx-auto no-print">
-                    <div className="flex justify-between items-center">
+                  {/* بخش اول — وضعیت زنده */}
+                  <div className="bg-slate-50 border border-slate-150 rounded-2xl p-4 text-right space-y-4">
+                    <div className="flex justify-between items-center border-b border-slate-100 pb-2">
                       <span className="text-[11px] text-slate-800 font-extrabold flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-brand-primary animate-pulse" />
                         <span>پیگیری زنده وضعیت سفارش</span>
                       </span>
                       <span className="text-[10px] bg-brand-light text-brand-primary px-2 py-0.5 rounded-lg border border-brand-primary/10 font-bold font-mono">
-                        {orderSuccessDetails.status === 'pending' ? 'در انتظار تایید' : orderSuccessDetails.status === 'confirmed' ? 'تایید شده' : 'تحویل شده'}
+                        {currentActiveOrder.status === 'pending' ? 'در انتظار تایید' : currentActiveOrder.status === 'confirmed' ? 'تایید شده' : currentActiveOrder.status === 'completed' ? 'تحویل شده' : 'لغو شده'}
                       </span>
                     </div>
 
@@ -1721,116 +1706,131 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       
                       {/* Active Color Connector Track */}
                       <div 
-                        className="absolute top-[18px] right-6 h-0.5 bg-brand-primary z-0 transition-all duration-1000" 
+                        className="absolute top-[18px] right-6 h-0.5 bg-brand-primary z-0 transition-all duration-700" 
                         style={{ 
-                          left: orderSuccessDetails.status === 'pending' ? '75%' : orderSuccessDetails.status === 'confirmed' ? '25%' : '24px',
+                          left: currentActiveOrder.status === 'pending' ? '75%' : currentActiveOrder.status === 'confirmed' ? '25%' : '24px',
                           direction: 'rtl'
                         }} 
                       />
 
-                      {/* Step 1: Registered */}
-                      <div className="flex flex-col items-center gap-2 z-10">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition-all ${
-                          orderSuccessDetails.status === 'pending'
-                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/10 animate-pulse'
-                            : 'bg-emerald-500 text-white shadow-md'
+                      {/* Step 1: Pending */}
+                      <div className="flex flex-col items-center gap-1.5 z-10">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                          currentActiveOrder.status === 'pending'
+                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/20 animate-pulse shadow-md'
+                            : (currentActiveOrder.status === 'confirmed' || currentActiveOrder.status === 'completed' ? 'bg-emerald-500 text-white shadow-xs' : 'bg-slate-100 text-slate-400 border border-slate-200')
                         }`}>
-                          {orderSuccessDetails.status === 'pending' ? '⏱️' : '✓'}
+                          {currentActiveOrder.status === 'pending' ? '⏳' : '✓'}
                         </div>
-                        <span className="text-[9px] font-black text-slate-900">ثبت سفارش</span>
+                        <span className={`text-[9px] font-bold ${currentActiveOrder.status === 'pending' ? 'text-brand-primary font-black' : 'text-slate-500'}`}>در انتظار تایید</span>
                       </div>
 
-                      {/* Step 2: Preparing */}
-                      <div className="flex flex-col items-center gap-2 z-10">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition-all ${
-                          orderSuccessDetails.status === 'pending'
-                            ? 'bg-slate-100 text-slate-400 border border-slate-200'
-                            : orderSuccessDetails.status === 'confirmed'
-                              ? 'bg-brand-primary text-white ring-4 ring-brand-primary/10 animate-pulse'
-                              : 'bg-emerald-500 text-white shadow-md'
+                      {/* Step 2: Confirmed / Preparing */}
+                      <div className="flex flex-col items-center gap-1.5 z-10">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                          currentActiveOrder.status === 'confirmed'
+                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/20 animate-pulse shadow-md'
+                            : (currentActiveOrder.status === 'completed' ? 'bg-emerald-500 text-white shadow-xs' : 'bg-slate-100 text-slate-400 border border-slate-200')
                         }`}>
-                          {orderSuccessDetails.status === 'pending' ? '🍳' : orderSuccessDetails.status === 'confirmed' ? '🔥' : '✓'}
+                          {currentActiveOrder.status === 'completed' ? '✓' : '👨‍🍳'}
                         </div>
-                        <span className={`text-[9px] font-black ${
-                          orderSuccessDetails.status === 'pending' ? 'text-slate-400' : 'text-slate-900'
-                        }`}>آماده‌سازی</span>
+                        <span className={`text-[9px] font-bold ${currentActiveOrder.status === 'confirmed' ? 'text-brand-primary font-black' : 'text-slate-500'}`}>در حال آماده‌سازی</span>
                       </div>
 
-                      {/* Step 3: Courier */}
-                      <div className="flex flex-col items-center gap-2 z-10">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition-all ${
-                          orderSuccessDetails.status === 'completed'
-                            ? 'bg-emerald-500 text-white shadow-md'
-                            : orderSuccessDetails.status === 'confirmed'
-                              ? 'bg-brand-light text-brand-primary border border-brand-primary/30 animate-pulse'
-                              : 'bg-slate-100 text-slate-400 border border-slate-200'
-                        }`}>
-                          🛵
-                        </div>
-                        <span className={`text-[9px] font-black ${
-                          orderSuccessDetails.status === 'pending' ? 'text-slate-400' : 'text-slate-900'
-                        }`}>ارسال پیک</span>
-                      </div>
-
-                      {/* Step 4: Completed */}
-                      <div className="flex flex-col items-center gap-2 z-10">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition-all ${
-                          orderSuccessDetails.status === 'completed'
-                            ? 'bg-emerald-500 text-white shadow-md'
+                      {/* Step 3: Completed */}
+                      <div className="flex flex-col items-center gap-1.5 z-10">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                          currentActiveOrder.status === 'completed'
+                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/20 animate-pulse shadow-md'
                             : 'bg-slate-100 text-slate-400 border border-slate-200'
                         }`}>
-                          ✓
+                          ✅
                         </div>
-                        <span className={`text-[9px] font-black ${
-                          orderSuccessDetails.status === 'completed' ? 'text-slate-900' : 'text-slate-400'
-                        }`}>تحویل نهایی</span>
+                        <span className={`text-[9px] font-bold ${currentActiveOrder.status === 'completed' ? 'text-brand-primary font-black' : 'text-slate-500'}`}>تحویل شد</span>
                       </div>
                     </div>
 
-                    <p className="text-[10px] text-slate-500 leading-relaxed text-center font-bold">
-                      {orderSuccessDetails.status === 'pending' && '📝 سفارش ثبت شده و منتظر تایید توسط مدیریت بریونی اتراق است.'}
-                      {orderSuccessDetails.status === 'confirmed' && '🔥 بریونی لذیذ شما روی زغال داغ درختان جنگلی در حال طبخ و بسته‌بندی است! پیک به زودی اعزام می‌شود.'}
-                      {orderSuccessDetails.status === 'completed' && '🎉 نوش جان! سفارش شما با موفقیت تحویل داده شده است.'}
+                    {/* Dynamic Status Text */}
+                    <p className="text-[11px] text-slate-700 leading-relaxed text-center font-extrabold pt-2 border-t border-slate-150/50">
+                      {currentActiveOrder.status === 'pending' && "سفارش شما دریافت شد و در انتظار تایید آشپزخانه است"}
+                      {currentActiveOrder.status === 'confirmed' && "سفارش شما تایید شد و در حال آماده‌سازی است — تخمین تحویل: ۴۵ دقیقه"}
+                      {currentActiveOrder.status === 'completed' && "سفارش شما تحویل داده شد"}
+                      {currentActiveOrder.status === 'cancelled' && "این سفارش توسط مدیریت یا سیستم لغو شده است."}
                     </p>
                   </div>
 
-                  {/* Live Order Tracking Action Button */}
-                  <div className="max-w-xs mx-auto no-print">
-                    <a
-                      href={`tel:${settings.phone}`}
-                      className="w-full py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-md shadow-brand-primary/10 transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer no-underline border-none"
-                    >
-                      <span className="flex items-center gap-1">
-                        <span>🛵 پیگیری تلفنی مستقیم</span>
+                  {/* بخش دوم — خلاصه فاکتور */}
+                  <div className="border border-slate-150 rounded-2xl p-4 bg-slate-50/40 space-y-3">
+                    <h4 className="font-black text-xs text-slate-800 border-b border-slate-100 pb-2">📋 خلاصه سفارش</h4>
+                    <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
+                      {currentActiveOrder.items.map((it, idx) => (
+                        <div key={idx} className="flex justify-between text-xs text-slate-700">
+                          <span className="font-semibold text-slate-800">{it.name}</span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-slate-400 font-bold">{it.quantity.toLocaleString('fa-IR')} عدد</span>
+                            <span className="font-mono font-bold">{(it.price * it.quantity).toLocaleString('fa-IR')} تومان</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="border-t border-dashed border-slate-200 pt-3 flex justify-between items-center text-xs font-black">
+                      <span className="text-slate-800">مبلغ نهایی پرداخت شده:</span>
+                      <span className="text-brand-primary text-sm font-extrabold">{currentActiveOrder.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[10px] text-slate-500 mt-1">
+                      <span>روش پرداخت:</span>
+                      <span className="font-extrabold text-slate-700 bg-slate-150/60 px-2 py-0.5 rounded-md">
+                        {currentActiveOrder.paymentMethod === 'online' && 'پرداخت آنلاین'}
+                        {currentActiveOrder.paymentMethod === 'pos' && 'کارت‌خوان در محل'}
+                        {currentActiveOrder.paymentMethod === 'cash' && 'نقدی / پیک'}
                       </span>
-                      <span className="text-[9px] text-brand-light font-normal">کلیک برای تماس مستقیم با پشتیبانی و پیک</span>
-                    </a>
+                    </div>
+                  </div>
+
+                  {/* بخش سوم — اطلاعات تحویل */}
+                  <div className="border border-slate-150 rounded-2xl p-4 bg-slate-50/40 space-y-3">
+                    <h4 className="font-black text-xs text-slate-800 border-b border-slate-100 pb-2">🛵 اطلاعات تحویل و پیگیری</h4>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-start gap-2 text-slate-600">
+                        <span className="font-bold shrink-0 text-slate-700">آدرس تحویل:</span>
+                        <span className="font-semibold text-slate-800 text-right leading-relaxed">{currentActiveOrder.customerAddress || 'دریافت حضوری از رستوران'}</span>
+                      </div>
+                      <div className="flex justify-between items-center text-slate-600 border-t border-slate-100/70 pt-2">
+                        <span className="font-bold text-slate-700">تلفن پشتیبانی فروشگاه:</span>
+                        <a 
+                          href={`tel:${settings.phone}`}
+                          className="font-black text-brand-primary font-mono bg-brand-light hover:bg-brand-primary/10 px-2.5 py-1 rounded-lg border border-brand-primary/10 transition-all text-xs no-underline flex items-center gap-1"
+                        >
+                          <span>📞</span>
+                          <span>{settings.phone}</span>
+                        </a>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Printable Invoice Block */}
-                <div className="border border-slate-200 rounded-2xl p-5 bg-white space-y-4 text-[11px] text-slate-800 font-mono printable-invoice">
-                  
+                {/* Printable Invoice Block — Hidden on screen, visible on print */}
+                <div className="hidden print:block border border-slate-200 rounded-2xl p-5 bg-white space-y-4 text-[11px] text-slate-800 font-mono printable-invoice">
                   {/* Shop details */}
                   <div className="text-center space-y-1 pb-3 border-b border-dashed border-slate-200">
                     <h4 className="font-black text-xs text-slate-900">{settings.name}</h4>
                     <p className="text-[10px] text-slate-400">فاکتور سفارش آنلاین مشتری</p>
-                    <p className="text-[9px] text-slate-500">تاریخ ثبت: {orderSuccessDetails.createdAt}</p>
+                    <p className="text-[9px] text-slate-500 font-mono">تاریخ ثبت: {currentActiveOrder.createdAt}</p>
                   </div>
 
                   {/* Customer details */}
                   <div className="space-y-1.5 text-slate-600 pb-3 border-b border-dashed border-slate-200">
                     <div className="flex justify-between">
                       <span>نام خریدار:</span>
-                      <span className="font-bold text-slate-900">{orderSuccessDetails.customerName}</span>
+                      <span className="font-bold text-slate-900">{currentActiveOrder.customerName}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>شماره همراه:</span>
-                      <span className="font-bold text-slate-900">{orderSuccessDetails.customerPhone}</span>
+                      <span className="font-bold text-slate-900">{currentActiveOrder.customerPhone}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>آدرس ارسال:</span>
-                      <span className="font-bold text-slate-900 text-left max-w-[240px] truncate">{orderSuccessDetails.customerAddress}</span>
+                      <span className="font-bold text-slate-900 text-left max-w-[240px] truncate">{currentActiveOrder.customerAddress}</span>
                     </div>
                   </div>
 
@@ -1841,7 +1841,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <span className="w-16 text-center">تعداد</span>
                       <span>مبلغ</span>
                     </div>
-                    {orderSuccessDetails.items.map((it, idx) => (
+                    {currentActiveOrder.items.map((it, idx) => (
                       <div key={idx} className="flex justify-between text-slate-700">
                         <span className="max-w-[180px] truncate">{it.name}</span>
                         <span className="w-16 text-center">{it.quantity.toLocaleString('fa-IR')}</span>
@@ -1854,26 +1854,26 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <div className="space-y-1.5 pt-1">
                     <div className="flex justify-between text-slate-500">
                       <span>جمع اقلام:</span>
-                      <span>{orderSuccessDetails.subtotal.toLocaleString('fa-IR')} تومان</span>
+                      <span>{currentActiveOrder.subtotal.toLocaleString('fa-IR')} تومان</span>
                     </div>
                     <div className="flex justify-between text-slate-500">
                       <span>هزینه پیک موتوری:</span>
-                      <span>{orderSuccessDetails.deliveryFee.toLocaleString('fa-IR')} تومان</span>
+                      <span>{currentActiveOrder.deliveryFee.toLocaleString('fa-IR')} تومان</span>
                     </div>
                     <div className="flex justify-between text-slate-500">
                       <span>مالیات و عوارض:</span>
-                      <span>{orderSuccessDetails.tax.toLocaleString('fa-IR')} تومان</span>
+                      <span>{currentActiveOrder.tax.toLocaleString('fa-IR')} تومان</span>
                     </div>
                     <div className="flex justify-between text-slate-950 font-black text-xs border-t border-dashed border-slate-200 pt-2">
                       <span>جمع نهایی فاکتور:</span>
-                      <span className="text-brand-primary">{orderSuccessDetails.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                      <span className="text-brand-primary">{currentActiveOrder.totalAmount.toLocaleString('fa-IR')} تومان</span>
                     </div>
                     <div className="flex justify-between text-[10px] text-slate-500 mt-2">
                       <span>روش پرداخت:</span>
                       <span className="font-bold">
-                        {orderSuccessDetails.paymentMethod === 'online' && 'پرداخت آنلاین'}
-                        {orderSuccessDetails.paymentMethod === 'pos' && 'کارت‌خوان در محل'}
-                        {orderSuccessDetails.paymentMethod === 'cash' && 'نقدی / پیک'}
+                        {currentActiveOrder.paymentMethod === 'online' && 'پرداخت آنلاین'}
+                        {currentActiveOrder.paymentMethod === 'pos' && 'کارت‌خوان در محل'}
+                        {currentActiveOrder.paymentMethod === 'cash' && 'نقدی / پیک'}
                       </span>
                     </div>
                   </div>
@@ -1883,27 +1883,27 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <span>از سفارش آنلاین شما بسیار سپاسگزاریم!</span>
                   </div>
                 </div>
-              </div>
 
-              {/* Footer — ثابت */}
-              <div className="shrink-0 p-4 border-t border-slate-100 flex gap-3 bg-slate-50" style={{ direction: 'rtl' }}>
-                <button 
-                  onClick={triggerPrint} 
-                  className="flex-1 h-12 border border-slate-200 rounded-xl text-slate-600 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer bg-white hover:bg-slate-50 transition-colors"
-                >
-                  <Printer className="w-4 h-4" />
-                  چاپ فاکتور
-                </button>
-                <button 
-                  onClick={() => setOrderSuccessDetails(null)} 
-                  className="flex-1 h-12 bg-red-700 hover:bg-red-800 text-white rounded-xl font-black text-sm border-none cursor-pointer transition-all"
-                >
-                  بازگشت به منو
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
+                {/* Footer — ثابت */}
+                <div className="shrink-0 p-4 border-t border-slate-100 flex gap-3 bg-slate-50 no-print" style={{ direction: 'rtl' }}>
+                  <button 
+                    onClick={triggerPrint} 
+                    className="flex-1 py-2 border border-slate-200 hover:bg-slate-100 text-slate-600 font-bold rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer bg-white"
+                  >
+                    <Printer className="w-4 h-4" />
+                    چاپ فاکتور 🖨️
+                  </button>
+                  <button 
+                    onClick={() => setOrderSuccessDetails(null)} 
+                    className="flex-1 py-2 bg-brand-primary hover:bg-brand-primary-hover text-white font-black rounded-lg text-xs border-none cursor-pointer transition-all shadow-md shadow-brand-primary/10 active:scale-[0.98]"
+                  >
+                    بازگشت به منو
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          );
+        })()}
       </AnimatePresence>
 
       {/* Auth Modal Trigger */}
@@ -1944,7 +1944,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               className="bg-white rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl max-w-lg w-full relative z-10 max-h-[90vh] md:max-h-[85vh] flex flex-col"
             >
               {/* Mobile Swipe Handle */}
-              <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto my-3 md:hidden shrink-0"></div>
+              <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-3 md:hidden shrink-0"></div>
 
               {/* Header — ثابت */}
               <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-white shrink-0" style={{ direction: 'rtl' }}>
@@ -2059,7 +2059,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         value={customNotes}
                         onChange={(e) => setCustomNotes(e.target.value)}
                         rows={2}
-                        className="w-full bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none transition-all placeholder-slate-400 focus:ring-1 focus:ring-brand-primary/20 resize-none"
+                        className="w-full bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all placeholder-slate-400 focus:ring-1 focus:ring-brand-primary/20 resize-none"
                         placeholder="مثال: سس تند نباشد، بدون جعفری و..."
                       />
                     </div>
@@ -2068,7 +2068,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               </div>
 
               {/* Footer — ثابت */}
-              <div className="p-4 border-t border-slate-100 bg-slate-50 shrink-0 flex gap-3" style={{ direction: 'rtl' }}>
+              <div className="sticky bottom-0 bg-white md:bg-slate-50 p-4 pt-3 pb-4 md:py-4 border-t border-slate-100 md:border-none shrink-0 flex gap-3 z-20 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] md:shadow-none md:relative" style={{ direction: 'rtl' }}>
                 <button
                   type="button"
                   onClick={() => setSelectedDetailItem(null)}
@@ -2129,7 +2129,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               initial={{ opacity: 0, scale: 0.95, y: 50 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 50 }}
-              className="bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-slate-100 w-full max-w-2xl h-[90vh] sm:h-auto sm:max-h-[85vh] relative z-10 flex flex-col"
+              className="bg-white rounded-t-3xl sm:rounded-3xl rounded-b-none sm:rounded-b-3xl overflow-hidden shadow-2xl border border-slate-100 w-full max-w-2xl max-h-[92vh] sm:max-h-[85vh] h-full sm:h-auto relative z-10 flex flex-col"
               style={{ direction: 'rtl' }}
             >
               {/* Header */}
@@ -2176,7 +2176,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <button
                       key={t.id}
                       onClick={() => setMyAccountActiveTab(t.id as any)}
-                      className={`flex-1 py-2.5 px-2 flex flex-col items-center justify-center transition-all border-b-2 cursor-pointer ${
+                      className={`flex-1 min-w-[72px] sm:min-w-0 py-2.5 px-2 flex flex-col items-center justify-center transition-all border-b-2 cursor-pointer ${
                         isActive 
                           ? 'border-red-700 text-red-750 bg-white font-black' 
                           : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50 font-bold'
@@ -2241,7 +2241,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             const itemsSummary = order.items.map(it => `${it.name} (${it.quantity.toLocaleString('fa-IR')}x)`).join('، ');
 
                             return (
-                              <div key={order.id} className="p-4 rounded-2xl border border-slate-150 bg-white shadow-xs hover:border-slate-300 transition-colors space-y-3">
+                              <div key={order.id} className="p-3 sm:p-4 rounded-2xl border border-slate-150 bg-white shadow-xs hover:border-slate-300 transition-colors space-y-3">
                                 <div className="flex justify-between items-center">
                                   {/* Right: Order number & Date */}
                                   <div className="space-y-0.5 text-right">
@@ -2255,14 +2255,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 </div>
 
                                 {/* Items summary */}
-                                <p className="text-xs text-slate-500 text-right line-clamp-1 leading-relaxed">
+                                <p className="text-[11px] sm:text-xs text-slate-500 text-right line-clamp-1 leading-relaxed">
                                   <span className="font-bold text-slate-600">اقلام سفارش: </span>
                                   {itemsSummary}
                                 </p>
 
                                 <div className="flex justify-between items-center pt-2 border-t border-slate-100">
                                   {/* Bold and Brand color amount */}
-                                  <span className="text-xs font-black text-slate-900">
+                                  <span className="text-[11px] sm:text-xs font-black text-slate-900">
                                     مبلغ نهایی: <span className="text-brand-primary font-extrabold">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
                                   </span>
                                   
@@ -2870,10 +2870,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
       {/* Footer */}
       <footer id="footer-section" className="bg-gray-900 text-slate-400 pt-16 pb-8 px-6 border-t border-slate-800 mt-auto no-print">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10 text-right">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10 text-center md:text-right">
           {/* Column 1: Branding & Description */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
+          <div className="space-y-4 flex flex-col items-center md:items-start">
+            <div className="flex flex-col md:flex-row items-center gap-3">
               <img 
                 src={logoImage}
                 alt="بریونی اتراق ساری"
@@ -2882,32 +2882,32 @@ export const PublicView: React.FC<PublicViewProps> = ({
               />
               <h3 className="text-white font-black text-lg">{settings.name}</h3>
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-400 leading-relaxed max-w-md">
               ارائه دهنده باکیفیت‌ترین و تازه‌ترین بریونی بریان شده روی زغال طبیعی درختان جنگلی، همراه با ادویه‌جات کاملاً طبیعی و سس سیر اختصاصی اتراق در شهر ساری.
             </p>
-            <div className="flex gap-4 pt-2 justify-start items-center">
+            <div className="flex gap-4 pt-2 justify-center md:justify-start items-center">
               <a href="https://www.instagram.com/beryoon.otragh/" target="_blank" rel="noopener noreferrer" 
                  className="text-gray-400 hover:text-white transition-colors">
-                <Instagram className="w-5 h-5" />
+                <Instagram className="w-6 h-6 md:w-5 md:h-5" />
               </a>
               <a href={`https://wa.me/${settings.phone.replace(/\D/g, '').startsWith('0') ? '98' + settings.phone.replace(/\D/g, '').slice(1) : settings.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
                  className="text-gray-400 hover:text-white transition-colors">
-                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
+                <svg viewBox="0 0 24 24" className="w-6 h-6 md:w-5 md:h-5" fill="currentColor">
                   <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
                   <path d="M12 0C5.373 0 0 5.373 0 12c0 2.124.554 4.118 1.528 5.849L0 24l6.335-1.508A11.945 11.945 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 01-5.006-1.371l-.36-.214-3.722.885.916-3.62-.235-.373A9.818 9.818 0 012.182 12C2.182 6.578 6.578 2.182 12 2.182S21.818 6.578 21.818 12 17.422 21.818 12 21.818z"/>
                 </svg>
               </a>
               <a href={`tel:${settings.phone}`}
                  className="text-gray-400 hover:text-white transition-colors">
-                <Phone className="w-5 h-5" />
+                <Phone className="w-6 h-6 md:w-5 md:h-5" />
               </a>
             </div>
           </div>
 
           {/* Column 2: Contact Information & Hours */}
-          <div className="space-y-4">
+          <div className="space-y-4 flex flex-col items-center md:items-start">
             <h4 className="text-white font-black text-xs border-r-2 border-brand-primary pr-2.5">اطلاعات تماس و ساعت کاری</h4>
-            <div className="space-y-3.5 mt-1">
+            <div className="space-y-3.5 mt-1 flex flex-col items-center md:items-start text-center md:text-right">
               <div className="flex items-center gap-2 text-sm">
                 <MapPin className="w-4 h-4 text-red-400 shrink-0" />
                 <span className="text-gray-400">{settings.address}</span>
@@ -2925,7 +2925,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 href={`https://maps.google.com/?q=${encodeURIComponent(settings.address)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 mt-3 text-xs border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 px-3 py-2 rounded-lg transition-colors bg-transparent"
+                className="inline-flex items-center justify-center gap-2 mt-3 text-xs border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 px-3 py-2 rounded-lg transition-colors bg-transparent w-full sm:w-auto"
               >
                 <MapPin className="w-3.5 h-3.5 text-red-400" />
                 مسیریابی در گوگل مپ

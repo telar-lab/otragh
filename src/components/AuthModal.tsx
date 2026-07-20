@@ -399,10 +399,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-[999]" 
+      className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-[999]" 
       style={{ direction: 'rtl' }}
     >
-      <div className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-150 grid grid-cols-1 md:grid-cols-2 relative animate-fade-in">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl rounded-b-none sm:rounded-b-3xl shadow-2xl max-w-3xl w-full max-h-[92vh] sm:max-h-none overflow-hidden border border-slate-150 grid grid-cols-1 md:grid-cols-2 relative animate-fade-in">
         
         {/* Right side: food/brand gradient with image (hidden on mobile) */}
         <div className="hidden md:flex flex-col justify-between p-8 text-white relative overflow-hidden min-h-[500px]">
@@ -523,7 +523,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         name="otpPhone"
                         value={otpPhone}
                         onChange={(e) => setOtpPhone(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
                         placeholder="مثال: 09123456789"
                       />
                     </div>
@@ -575,7 +575,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         disabled={timer <= 0}
                         value={userOtpInput}
                         onChange={(e) => setUserOtpInput(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-center text-sm font-mono tracking-widest outline-none transition-all font-bold disabled:opacity-50"
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-center text-base md:text-sm tracking-widest outline-none transition-all font-bold disabled:opacity-50"
                         placeholder="----"
                       />
                     </div>
@@ -640,7 +640,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       name="username"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-medium text-right"
                       placeholder="مثال: admin یا 09119561327"
                     />
                   </div>
@@ -658,7 +658,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         name="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-xs outline-none transition-all font-mono text-right"
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-base md:text-xs outline-none transition-all font-mono text-right"
                         placeholder="رمز ورود شما"
                       />
                       <button
@@ -716,7 +716,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     name="name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-medium text-right"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-medium text-right"
                     placeholder="مثال: محمد گلی"
                   />
                 </div>
@@ -743,7 +743,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         }
                       }
                     }}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-xs outline-none transition-all font-mono text-right"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
                     placeholder="مثال: 09123456789"
                   />
                 </div>
@@ -771,7 +771,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     name="address"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-xs outline-none transition-all leading-relaxed text-right"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all leading-relaxed text-right"
                     placeholder="ساری، میدان ساعت، خیابان..."
                     rows={2}
                   />

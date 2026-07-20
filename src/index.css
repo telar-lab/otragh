@@ -71,6 +71,7 @@
     background-color: #faf9f6; /* Warm cream background for an appetizing, premium feel */
     color: #171210; /* Dark chocolate instead of harsh black */
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
   }
 }
 
