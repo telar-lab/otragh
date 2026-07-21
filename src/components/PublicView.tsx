@@ -21,7 +21,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
 
-import heroImage from '../assets/images/Hero.png';
+import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
 
 interface PublicViewProps {
