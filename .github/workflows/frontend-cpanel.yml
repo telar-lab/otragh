@@ -1,0 +1,60 @@
+name: Frontend CI and cPanel release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frontend-cpanel-release
+  cancel-in-progress: false
+
+env:
+  DEPLOY_BRANCH: deploy/frontend
+
+jobs:
+  build-and-publish:
+    name: Build and publish deploy branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run lint
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Test cPanel packaging, deployment, and pull trigger
+        run: bash ops/ci/test-frontend-deployment.sh
+
+      - name: Reject high-severity production dependency findings
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Package cPanel release
+        env:
+          RELEASE_SOURCE_COMMIT: ${{ github.sha }}
+          RELEASE_SOURCE_REF: ${{ github.ref_name }}
+          RELEASE_RUN_ID: ${{ github.run_id }}
+        run: bash ops/ci/package-frontend-release.sh dist "$RUNNER_TEMP/frontend-release"
+
+      - name: Publish fast-forward deploy branch
+        run: bash ops/ci/publish-frontend-release.sh "$RUNNER_TEMP/frontend-release" "$DEPLOY_BRANCH"
