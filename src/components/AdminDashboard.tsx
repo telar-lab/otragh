@@ -1911,7 +1911,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {item.isAvailable ? (
                           <div className="flex flex-col items-end gap-0.5">
                             {item.dailyStock !== undefined && (
-                              <span className="text-[8px] text-orange-600 font-black bg-orange-50 px-1.5 py-0.2 rounded-md">موجودی: {item.dailyStock.toLocaleString('fa-IR')}</span>
+                              (() => {
+                                const itemInPosCart = posCart.find(i => i.menuItemId === item.id);
+                                const qtyInPosCart = itemInPosCart ? itemInPosCart.quantity : 0;
+                                const effectiveStock = Math.max(0, item.dailyStock - qtyInPosCart);
+                                return (
+                                  <span className={`text-[8px] font-black px-1.5 py-0.2 rounded-md ${effectiveStock > 0 ? 'text-orange-600 bg-orange-50' : 'text-red-700 bg-red-50 border border-red-100'}`}>
+                                    موجودی: {effectiveStock.toLocaleString('fa-IR')}
+                                    {qtyInPosCart > 0 && ` (${qtyInPosCart.toLocaleString('fa-IR')} در سبد)`}
+                                  </span>
+                                );
+                              })()
                             )}
                             <span className="text-[9px] bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-md font-bold">آماده افزودن +</span>
                           </div>
@@ -2089,10 +2099,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* POS Cart items summaries */}
               <div className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs flex-1 flex flex-col justify-between space-y-6">
                 <div>
-                  <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5 mb-4">
-                    <ShoppingCart className="w-4 h-4 text-orange-600" />
-                    ۳. خلاصه اقلام سفارش
-                  </h3>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
+                      <ShoppingCart className="w-4 h-4 text-orange-600" />
+                      ۳. خلاصه اقلام سفارش
+                    </h3>
+                    {posCart.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm('آیا از انصراف و خالی کردن سبد سفارش مطمئن هستید؟ (موجودی اقلام مجدداً آزاد خواهد شد)')) {
+                            setPosCart([]);
+                          }
+                        }}
+                        className="text-[10px] text-red-600 hover:text-red-700 font-bold bg-red-50 hover:bg-red-100 px-2 py-1 rounded-lg transition-all border-none cursor-pointer flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>خالی کردن سبد</span>
+                      </button>
+                    )}
+                  </div>
 
                   {/* Cart items list */}
                   <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">

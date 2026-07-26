@@ -21,7 +21,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
 
-import heroImage from '../assets/images/hero.png';
+import heroImage from '../assets/images/Hero.png';
 import logoImage from '../assets/images/otragh.jpg';
 
 interface PublicViewProps {
@@ -1152,17 +1152,46 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <p className="text-slate-500 text-xs line-clamp-2 leading-relaxed h-10">
                         {item.description}
                       </p>
-                      {item.dailyStock !== undefined && item.isAvailable ? (
-                        <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-brand-primary bg-brand-light px-2 py-0.5 rounded-lg w-fit">
-                          <span className="w-1.5 h-1.5 rounded-full bg-brand-primary animate-pulse"></span>
-                          <span>باقی‌مانده امروز: {item.dailyStock.toLocaleString('fa-IR')} عدد</span>
-                        </div>
-                      ) : !item.isAvailable ? (
-                        <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg w-fit border border-amber-200/60">
-                          <Calendar className="w-3 h-3 text-amber-600" />
-                          <span>موجود برای پیش‌سفارش روزهای آینده</span>
-                        </div>
-                      ) : null}
+                      {(() => {
+                        const baseId = item.id.split('-')[0];
+                        const qtyInCart = cart
+                          .filter(c => c.menuItem.id === baseId || c.menuItem.id.startsWith(baseId + '-'))
+                          .reduce((sum, c) => sum + c.quantity, 0);
+
+                        if (item.dailyStock !== undefined && item.isAvailable) {
+                          const effectiveStock = Math.max(0, item.dailyStock - qtyInCart);
+                          if (effectiveStock > 0) {
+                            return (
+                              <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-brand-primary bg-brand-light px-2 py-0.5 rounded-lg w-fit">
+                                <span className="w-1.5 h-1.5 rounded-full bg-brand-primary animate-pulse"></span>
+                                <span>
+                                  باقی‌مانده امروز: {effectiveStock.toLocaleString('fa-IR')} عدد
+                                  {qtyInCart > 0 && ` (${qtyInCart.toLocaleString('fa-IR')} در سبد)`}
+                                </span>
+                              </div>
+                            );
+                          } else {
+                            return (
+                              <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg w-fit border border-amber-200">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                <span>
+                                  {qtyInCart > 0
+                                    ? `تکمیل موجودی امروز (${qtyInCart.toLocaleString('fa-IR')} عدد در سبد)`
+                                    : 'موجودی امروز به پایان رسید'}
+                                </span>
+                              </div>
+                            );
+                          }
+                        } else if (!item.isAvailable) {
+                          return (
+                            <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg w-fit border border-amber-200/60">
+                              <Calendar className="w-3 h-3 text-amber-600" />
+                              <span>موجود برای پیش‌سفارش روزهای آینده</span>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
@@ -2258,6 +2287,28 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 font-normal leading-relaxed">{selectedDetailItem.description}</p>
+                  
+                  {/* Real-time remaining stock indicator */}
+                  {selectedDetailItem.dailyStock !== undefined && selectedDetailItem.isAvailable && (
+                    (() => {
+                      const baseId = selectedDetailItem.id.split('-')[0];
+                      const qtyInCart = cart
+                        .filter(c => c.menuItem.id === baseId || c.menuItem.id.startsWith(baseId + '-'))
+                        .reduce((sum, c) => sum + c.quantity, 0);
+                      const effectiveStock = Math.max(0, selectedDetailItem.dailyStock - qtyInCart);
+                      return (
+                        <div className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl w-fit mt-2 ${effectiveStock > 0 ? 'text-brand-primary bg-brand-light' : 'text-amber-800 bg-amber-50 border border-amber-200'}`}>
+                          <span className={`w-2 h-2 rounded-full ${effectiveStock > 0 ? 'bg-brand-primary animate-pulse' : 'bg-amber-500'}`}></span>
+                          <span>
+                            {effectiveStock > 0
+                              ? `موجودی باقی‌مانده امروز: ${effectiveStock.toLocaleString('fa-IR')} عدد`
+                              : `تمام موجودی امروز (${selectedDetailItem.dailyStock.toLocaleString('fa-IR')} عدد) در سبد خرید شماست`}
+                            {qtyInCart > 0 && effectiveStock > 0 && ` (${qtyInCart.toLocaleString('fa-IR')} عدد هم‌اکنون در سبد شماست)`}
+                          </span>
+                        </div>
+                      );
+                    })()
+                  )}
                 </div>
 
                 {/* Pre-Order Notice when item is out of stock today */}
