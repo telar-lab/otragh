@@ -8,14 +8,14 @@
 // Typography: slate-900/slate-500 | Single accent: brand-primary
 // No generic orange, no unrelated colors
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { MenuItem, StoreSettings, User, Order, Customer } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
   User as UserIcon, LogOut, CheckCircle, CreditCard, X, Printer, Check, FileText,
   Edit, UserCheck, Settings, Copy, Instagram, Send, Share2, Menu, MessageCircle,
-  Banknote
+  Banknote, Calendar
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
@@ -75,6 +75,59 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [orderSuccessDetails, setOrderSuccessDetails] = useState<Order | null>(null);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderNotes, setOrderNotes] = useState(''); // Overall order delivery/kitchen notes
+
+  // Pre-Order States
+  const [isPreOrder, setIsPreOrder] = useState<boolean>(false);
+  const preOrderDates = useMemo(() => {
+    const tomorrow = new Date(Date.now() + 86400000);
+    const dayAfter = new Date(Date.now() + 86400000 * 2);
+    const threeDaysLater = new Date(Date.now() + 86400000 * 3);
+    return [
+      { label: 'فردا', dateStr: getPersianDate(tomorrow) },
+      { label: 'پس‌فردا', dateStr: getPersianDate(dayAfter) },
+      { label: '۳ روز دیگر', dateStr: getPersianDate(threeDaysLater) },
+    ];
+  }, []);
+  const [preOrderDate, setPreOrderDate] = useState<string>(preOrderDates[0].dateStr);
+  const [preOrderSlot, setPreOrderSlot] = useState<string>('۱۹:۰۰ الی ۲۰:۳۰');
+
+  // Compute today's capacity status
+  const todayStr = getPersianDate();
+  const todayOrdersCount = useMemo(() => {
+    return orders.filter(o => !o.isPreOrder && o.createdAt.startsWith(todayStr) && o.status !== 'cancelled').length;
+  }, [orders, todayStr]);
+
+  const isTodayCapacityFull = settings.dailyCapacity !== undefined && (settings.dailyCapacity === 0 || todayOrdersCount >= settings.dailyCapacity);
+
+  // Check if cart contains any items that are out of stock today OR exceed daily stock for today
+  const hasOutOfStockItemsInCart = useMemo(() => {
+    return cart.some(i => {
+      const baseId = i.menuItem.id.split('-')[0];
+      const originalItem = menuItems.find(m => m.id === baseId || m.id === i.menuItem.id);
+      if (!originalItem) return !i.menuItem.isAvailable;
+      
+      if (!originalItem.isAvailable || (originalItem.dailyStock !== undefined && originalItem.dailyStock <= 0)) {
+        return true;
+      }
+      
+      if (originalItem.dailyStock !== undefined) {
+        const totalQty = cart
+          .filter(c => c.menuItem.id === baseId || c.menuItem.id.startsWith(baseId + '-'))
+          .reduce((sum, c) => sum + c.quantity, 0);
+        if (totalQty > originalItem.dailyStock) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }, [cart, menuItems]);
+
+  // Auto switch to pre-order if today's capacity is full, store is closed, or cart contains out-of-stock items
+  useEffect(() => {
+    if (isCartOpen && (isTodayCapacityFull || !settings.isStoreOpen || hasOutOfStockItemsInCart)) {
+      setIsPreOrder(true);
+    }
+  }, [isCartOpen, isTodayCapacityFull, settings.isStoreOpen, hasOutOfStockItemsInCart]);
 
   // Coupon Engine states
   const [promoInput, setPromoInput] = useState('');
@@ -240,13 +293,13 @@ export const PublicView: React.FC<PublicViewProps> = ({
     // 3. Save/Update users directory list in localStorage
     const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
     if (savedUsersStr) {
-      try {
-        const usersList: User[] = JSON.parse(savedUsersStr);
-        const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
-        localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
-      } catch (err) {
-        console.error('Error parsing/saving users list', err);
-      }
+        try {
+          const usersList: User[] = JSON.parse(savedUsersStr);
+          const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
+          localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
+        } catch (_) {
+          // ignore error
+        }
     }
 
     // 4. Update orders state so past orders match their new info
@@ -312,6 +365,32 @@ export const PublicView: React.FC<PublicViewProps> = ({
   // Cart operations
   const addToCart = (item: MenuItem) => {
     const baseId = item.id.split('-')[0];
+    const originalItem = menuItems.find(m => m.id === baseId || m.id === item.id) || item;
+
+    // 1. If item is completely unavailable today (out of stock today)
+    if (!originalItem.isAvailable || (originalItem.dailyStock !== undefined && originalItem.dailyStock <= 0)) {
+      setIsPreOrder(true);
+      setCartToast(`📅 ${item.name} به عنوان «پیش‌سفارش روزهای آینده» به سبد اضافه شد`);
+    } else if (!isPreOrder && originalItem.dailyStock !== undefined) {
+      // 2. If item is available today, but user is ordering for TODAY (!isPreOrder) and item has dailyStock limit
+      const currentCartQty = cart
+        .filter(i => i.menuItem.id === baseId || i.menuItem.id.startsWith(baseId + '-'))
+        .reduce((sum, i) => sum + i.quantity, 0);
+
+      if (currentCartQty + 1 > originalItem.dailyStock) {
+        if (confirm(`موجودی آماده تحویل امروز برای «${originalItem.name}» فقط ${originalItem.dailyStock} عدد است (که هم‌اکنون ${currentCartQty} عدد آن در سبد خرید شماست).\n\nامکان سفارش بیش از موجودی امروز وجود ندارد.\n\nآیا مایلید نوع سفارش به «پیش‌سفارش روزهای آینده» تغییر یابد تا بتوانید تعداد بیشتری سفارش دهید؟`)) {
+          setIsPreOrder(true);
+          setCartToast(`📅 نوع سفارش به پیش‌سفارش تغییر یافت و ${item.name} به سبد اضافه شد`);
+        } else {
+          return; // Cancel adding
+        }
+      } else {
+        setCartToast(`✓ ${item.name} به سبد اضافه شد`);
+      }
+    } else {
+      setCartToast(isPreOrder ? `📅 ${item.name} به پیش‌سفارش اضافه شد` : `✓ ${item.name} به سبد اضافه شد`);
+    }
+
     setAddedItemId(baseId);
     setTimeout(() => {
       setAddedItemId(null);
@@ -324,7 +403,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
       }
       return [...prev, { menuItem: item, quantity: 1 }];
     });
-    setCartToast(`✓ ${item.name} به سبد اضافه شد`);
   };
 
   const updateCartQty = (id: string, qty: number) => {
@@ -332,6 +410,31 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setCart(prev => prev.filter(i => i.menuItem.id !== id));
       return;
     }
+
+    const targetCartItem = cart.find(i => i.menuItem.id === id);
+    if (targetCartItem) {
+      const baseId = targetCartItem.menuItem.id.split('-')[0];
+      const originalMenuItem = menuItems.find(m => m.id === baseId || m.id === targetCartItem.menuItem.id);
+
+      if (!isPreOrder && originalMenuItem && originalMenuItem.dailyStock !== undefined) {
+        const otherQtyInCart = cart
+          .filter(i => i.menuItem.id !== id && (i.menuItem.id === baseId || i.menuItem.id.startsWith(baseId + '-')))
+          .reduce((sum, i) => sum + i.quantity, 0);
+
+        const newTotal = otherQtyInCart + qty;
+
+        if (newTotal > originalMenuItem.dailyStock) {
+          const maxAllowedForThisItem = Math.max(0, originalMenuItem.dailyStock - otherQtyInCart);
+          alert(`موجودی آماده تحویل امروز برای «${originalMenuItem.name}» حداکثر ${originalMenuItem.dailyStock} عدد است.\n\nبرای سفارش تعداد بیشتر (${newTotal} عدد)، لطفاً نوع سفارش را به «پیش‌سفارش روزهای آینده» تغییر دهید.`);
+          
+          if (maxAllowedForThisItem > 0) {
+            setCart(prev => prev.map(i => i.menuItem.id === id ? { ...i, quantity: maxAllowedForThisItem } : i));
+          }
+          return;
+        }
+      }
+    }
+
     setCart(prev => prev.map(i => i.menuItem.id === id ? { ...i, quantity: qty } : i));
   };
 
@@ -372,9 +475,19 @@ export const PublicView: React.FC<PublicViewProps> = ({
       return;
     }
 
-    // Check if store is closed
-    if (settings.isStoreOpen === false) {
-      alert('مشتری گرامی، در حال حاضر سفارش‌گیری آنلاین مجموعه متوقف شده است. لطفاً ساعات دیگری مراجعه بفرمایید.');
+    // Check if store is closed or today capacity is full when placing non-preorder
+    if (!isPreOrder && settings.isStoreOpen === false) {
+      alert('مشتری گرامی، در حال حاضر سفارش‌گیری برای امروز متوقف است. لطفاً حالت پیش‌سفارش را برای روزهای آینده انتخاب بفرمایید.');
+      return;
+    }
+
+    if (!isPreOrder && isTodayCapacityFull) {
+      alert('مشتری گرامی، ظرفیت سفارش‌گیری امروز تکمیل شده است. لطفاً گزینه «پیش‌سفارش» را برای روزهای آینده انتخاب بفرمایید.');
+      return;
+    }
+
+    if (isPreOrder && !preOrderDate) {
+      alert('لطفاً تاریخ تحویل پیش‌سفارش را انتخاب نمایید.');
       return;
     }
 
@@ -403,8 +516,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
           const usersList: User[] = JSON.parse(savedUsersStr);
           const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
           localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
-        } catch (e) {
-          console.error(e);
+        } catch (_) {
+          // ignore error
         }
       }
 
@@ -449,14 +562,17 @@ export const PublicView: React.FC<PublicViewProps> = ({
         paymentMethod: paymentMethod,
         status: 'pending',
         createdAt: getPersianDateTime(new Date()),
-        notes: orderNotes.trim() || undefined
+        notes: orderNotes.trim() || undefined,
+        isPreOrder: isPreOrder,
+        preOrderTargetDate: isPreOrder ? preOrderDate : undefined,
+        preOrderTargetSlot: isPreOrder ? preOrderSlot : undefined
       };
 
       // Update orders in parent state / local storage
       setOrders(prev => [newOrder, ...prev]);
 
-      // Decrease dailyStock of ordered menu items
-      if (setMenuItems) {
+      // Decrease dailyStock of ordered menu items ONLY if it is an immediate order for today (!isPreOrder)
+      if (setMenuItems && !isPreOrder) {
         setMenuItems(prev => prev.map(item => {
           const orderedItem = cart.find(cartItem => cartItem.menuItem.id === item.id);
           if (orderedItem && item.dailyStock !== undefined) {
@@ -534,6 +650,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 src={logoImage}
                 alt="بریونی اتراق ساری"
                 className="w-10 h-10 rounded-xl object-cover border border-brand-primary/30"
+                loading="eager"
                 referrerPolicy="no-referrer"
               />
               <span className="font-black text-slate-900 text-sm md:text-base tracking-tight">{settings.name}</span>
@@ -778,7 +895,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             بهترین مرغ بریون ساری
           </h1>
           <p className="text-sm md:text-base lg:text-lg text-white/80 mt-3 font-medium">
-            تازه ترین مرغ روز، پخته روی زغال طبیعی
+            تازه ترین مرغ روز، پخت با دستور اختصاصی
           </p>
           
           {/* SINGLE STRONG CTA */}
@@ -836,7 +953,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             </div>
             <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <span>🔥</span>
-              <span>پخت زغالی تخصصی</span>
+              <span>پخت تخصصی</span>
             </div>
             <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <span>🛵</span>
@@ -851,21 +968,36 @@ export const PublicView: React.FC<PublicViewProps> = ({
       <div id="menu-section" className="max-w-6xl mx-auto px-4 py-12 flex-1 w-full space-y-8 no-print">
         
         {/* Intelligent Inventory & Status Notification Banner */}
-        {settings.isStoreOpen === false ? (
+        {(!settings.isStoreOpen || isTodayCapacityFull) ? (
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-red-50 border border-red-200 rounded-3xl p-5 text-right flex flex-col md:flex-row items-center gap-4 shadow-xs"
+            className="bg-amber-50 border border-amber-200/80 rounded-3xl p-5 text-right flex flex-col md:flex-row items-center justify-between gap-4 shadow-xs"
           >
-            <div className="w-12 h-12 bg-red-100 rounded-2xl flex items-center justify-center shrink-0">
-              <Phone className="w-6 h-6 text-red-600 animate-pulse" />
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-amber-100 rounded-2xl flex items-center justify-center shrink-0">
+                <Calendar className="w-6 h-6 text-amber-600 animate-pulse" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-black text-sm text-amber-950">
+                  ⚠️ موجودی و ظرفیت ثبت سفارش امروز تکمیـل است
+                </h4>
+                <p className="text-xs text-amber-800 leading-relaxed font-bold">
+                  ظرفیت پخت امروز به پایان رسیده است؛ اما شما می‌توانید همین الان برای روزهای آینده پیش‌سفارش ثبت کنید!
+                </p>
+              </div>
             </div>
-            <div className="space-y-1">
-              <h4 className="font-black text-sm text-red-950">سفارشگیری آنلاین فعلاً متوقف است. برای پیشسفارش با ما تماس بگیرید</h4>
-              <p className="text-xs text-red-700 leading-relaxed font-black font-mono">
-                📞 شماره تماس مستقیم: {settings.phone}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsPreOrder(true);
+                setIsCartOpen(true);
+              }}
+              className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-md shadow-amber-600/10 cursor-pointer transition-all shrink-0 border-none flex items-center gap-1.5"
+            >
+              <Calendar className="w-4 h-4" />
+              <span>📅 ثبت پیش‌سفارش جدید</span>
+            </button>
           </motion.div>
         ) : isLowStock ? (
           <motion.div 
@@ -879,7 +1011,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             <div className="space-y-1">
               <h4 className="font-black text-sm text-brand-primary">🔥 ظرفیت پذیرش سفارش محدود است!</h4>
               <p className="text-xs text-brand-primary leading-relaxed font-bold">
-                همین حالا سفارش خود را ثبت کنید تا طعم پچینی داغ ساری را از دست ندهید!
+                همین حالا سفارش خود را ثبت کنید تا طعم بریونی اتراق را از دست ندهید!
               </p>
             </div>
           </motion.div>
@@ -924,7 +1056,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             </button>
           ))}
         </div>
- 
+
         {/* Menu Items Grid */}
         {filteredItems.length === 0 ? (
           <div className="text-center py-12 bg-white rounded-2xl border border-slate-200/60 p-8">
@@ -935,7 +1067,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredItems.map((item) => {
               const cartQty = cart.reduce((sum, i) => (i.menuItem.id === item.id || i.menuItem.id.startsWith(item.id + '-')) ? sum + i.quantity : sum, 0);
- 
+
               return (
                 <motion.div
                   key={item.id}
@@ -943,20 +1075,24 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  whileHover={item.isAvailable ? { scale: 1.02, y: -4, transition: { duration: 0.2 } } : {}}
-                  onClick={() => item.isAvailable && setSelectedDetailItem(item)}
-                  className={`bg-white rounded-3xl border border-slate-200/60 overflow-hidden shadow-xs hover:shadow-xl hover:border-slate-300/80 transition-all flex flex-col group relative ${item.isAvailable ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+                  whileHover={{ scale: 1.02, y: -4, transition: { duration: 0.2 } }}
+                  onClick={() => setSelectedDetailItem(item)}
+                  className="bg-white rounded-3xl border border-slate-200/60 overflow-hidden shadow-xs hover:shadow-xl hover:border-slate-300/80 transition-all flex flex-col group relative cursor-pointer"
                 >
-                  {/* Out of stock overlay */}
+                  {/* Out of stock today notice banner on top of card */}
                   {!item.isAvailable && (
-                    <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs flex flex-col items-center justify-center z-20 rounded-3xl select-none">
-                      <div className="bg-red-600/95 text-white text-[11px] font-black uppercase py-2 px-8 rounded-full shadow-lg border border-red-500/30 tracking-wider rotate-[-5deg] scale-110 flex items-center gap-1.5 animate-pulse">
-                        <span className="text-sm">🚫</span>
-                        <span>موجودی تمام شد</span>
-                      </div>
+                    <div className="absolute top-2 right-2 left-2 z-10 bg-slate-900/90 text-white p-2 rounded-2xl backdrop-blur-xs flex items-center justify-between px-3 shadow-lg border border-amber-500/30">
+                      <span className="text-[10px] font-black text-rose-400 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>
+                        اتمام موجودی امروز
+                      </span>
+                      <span className="text-[10px] font-black text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-lg border border-amber-500/30 flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-amber-400" />
+                        امکان پیش‌سفارش
+                      </span>
                     </div>
                   )}
- 
+
                   {/* Cart Quantity Badge */}
                   {cartQty > 0 && (
                     <span className="absolute top-3 left-12 z-10 bg-emerald-600 text-white text-[10px] font-black px-2.5 py-1.5 rounded-full flex items-center gap-1 shadow-md border border-emerald-500/20">
@@ -964,7 +1100,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <span>{cartQty.toLocaleString('fa-IR')} عدد در سبد</span>
                     </span>
                   )}
- 
+
                   {/* Hot item tag */}
                   {item.category === 'roasted' && (
                     <span className="absolute top-3 right-3 z-10 bg-brand-primary text-white text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
@@ -977,7 +1113,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       کرانچی ترد
                     </span>
                   )}
- 
+
                   {/* Heart like button */}
                   <button
                     onClick={(e) => {
@@ -988,7 +1124,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   >
                     <Heart className={`w-4 h-4 ${favoriteItems.includes(item.id) ? 'fill-red-500 text-red-500' : ''}`} />
                   </button>
- 
+
                   {/* Simulated appetising abstract container background / Real image rendering */}
                   <div className="h-44 bg-gradient-to-br from-brand-light/30 via-slate-50 to-slate-100 flex items-center justify-center border-b border-slate-100 group-hover:from-brand-light/50 transition-all overflow-hidden relative">
                     {item.imageUrl || item.image ? (
@@ -996,6 +1132,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         src={item.imageUrl || item.image}
                         alt={item.name}
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        loading="lazy"
                         referrerPolicy="no-referrer"
                       />
                     ) : (
@@ -1005,7 +1142,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       </div>
                     )}
                   </div>
- 
+
                   {/* Content */}
                   <div className="p-3 sm:p-5 flex-1 flex flex-col justify-between space-y-4">
                     <div className="space-y-1.5 text-right">
@@ -1015,14 +1152,19 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <p className="text-slate-500 text-xs line-clamp-2 leading-relaxed h-10">
                         {item.description}
                       </p>
-                      {item.dailyStock !== undefined && item.isAvailable && (
+                      {item.dailyStock !== undefined && item.isAvailable ? (
                         <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-brand-primary bg-brand-light px-2 py-0.5 rounded-lg w-fit">
                           <span className="w-1.5 h-1.5 rounded-full bg-brand-primary animate-pulse"></span>
                           <span>باقی‌مانده امروز: {item.dailyStock.toLocaleString('fa-IR')} عدد</span>
                         </div>
-                      )}
+                      ) : !item.isAvailable ? (
+                        <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg w-fit border border-amber-200/60">
+                          <Calendar className="w-3 h-3 text-amber-600" />
+                          <span>موجود برای پیش‌سفارش روزهای آینده</span>
+                        </div>
+                      ) : null}
                     </div>
- 
+
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
                       <div className="text-right flex sm:flex-col justify-between items-center sm:items-start w-full sm:w-auto">
                         <span className="text-slate-400 text-[10px] block font-bold">قیمت محصول</span>
@@ -1030,7 +1172,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           {item.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-brand-primary">تومان</span>
                         </span>
                       </div>
- 
+
                       <div className="w-full sm:w-auto">
                         {item.isAvailable ? (
                           addedItemId === item.id ? (
@@ -1051,10 +1193,23 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             </button>
                           )
                         ) : (
-                          <span className="w-full sm:w-auto h-11 sm:h-10 justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold border border-slate-200 select-none">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                            ناموجود موقت
-                          </span>
+                          addedItemId === item.id ? (
+                            <span className="w-full sm:w-auto h-11 sm:h-10 justify-center px-3.5 py-2.5 sm:py-2 bg-amber-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-amber-600/10 select-none">
+                              <Check className="w-3.5 h-3.5" />
+                              پیش‌سفارش شد
+                            </span>
+                          ) : (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                addToCart(item);
+                              }}
+                              className="w-full sm:w-auto h-11 sm:h-10 justify-center px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-amber-600/10 active:scale-95 border-none"
+                            >
+                              <Calendar className="w-3.5 h-3.5" />
+                              <span>پیش‌سفارش روزهای آینده</span>
+                            </button>
+                          )
                         )}
                       </div>
                     </div>
@@ -1375,6 +1530,109 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     {checkoutStep === 'delivery' && (
                       <div className="space-y-6 text-right">
                         
+                        {/* Pre-Order & Timing Selector */}
+                        <div className="space-y-3 bg-slate-50/80 p-4 rounded-2xl border border-slate-200/60">
+                          <label className="text-xs font-black text-slate-800 flex items-center gap-1.5 border-r-2 border-brand-primary pr-2">
+                            <Calendar className="w-4 h-4 text-brand-primary" />
+                            <span>نوع و زمان‌بندی تحویل سفارش: *</span>
+                          </label>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (hasOutOfStockItemsInCart) {
+                                  alert('سبد خرید شما شامل محصولاتی است که موجودی امروز آن‌ها تمام شده و فقط به صورت پیش‌سفارش ثبت می‌شوند.');
+                                  return;
+                                }
+                                if (!settings.isStoreOpen || isTodayCapacityFull) {
+                                  alert('ظرفیت سفارش‌گیری امروز تکمیل است. لطفاً پیش‌سفارش ثبت بفرمایید.');
+                                  return;
+                                }
+                                setIsPreOrder(false);
+                              }}
+                              className={`py-3 px-3 rounded-xl text-xs font-black border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                                !isPreOrder
+                                  ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-brand-primary shadow-xs'
+                                  : 'bg-white/60 border-slate-200 text-slate-500 hover:bg-white'
+                              } ${(!settings.isStoreOpen || isTodayCapacityFull || hasOutOfStockItemsInCart) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            >
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>سفارش همین الان (امروز)</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setIsPreOrder(true)}
+                              className={`py-3 px-3 rounded-xl text-xs font-black border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                                isPreOrder
+                                  ? 'bg-amber-500 border-amber-500 text-white shadow-xs'
+                                  : 'bg-white/60 border-slate-200 text-slate-500 hover:bg-white'
+                              }`}
+                            >
+                              <Calendar className="w-3.5 h-3.5 shrink-0" />
+                              <span>پیش‌سفارش (روزهای آینده)</span>
+                            </button>
+                          </div>
+
+                          {hasOutOfStockItemsInCart ? (
+                            <p className="text-[10px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200/60 font-bold leading-relaxed">
+                              📅 سبد خرید شما شامل آیتم‌های اتمام موجودی امروز است؛ این سفارش به‌صورت «پیش‌سفارش روزهای آینده» ثبت می‌گردد.
+                            </p>
+                          ) : (!settings.isStoreOpen || isTodayCapacityFull) && (
+                            <p className="text-[10px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200/60 font-bold leading-relaxed">
+                              ⚠️ ظرفیت پذیرش سفارش امروز تکمیـل است؛ سفارشات جدید به عنوان پیش‌سفارش ثبت می‌شوند.
+                            </p>
+                          )}
+
+                          {isPreOrder && (
+                            <div className="space-y-3 pt-3 border-t border-slate-200/60">
+                              {/* Date picker */}
+                              <div className="space-y-1.5">
+                                <label className="text-[10px] font-bold text-slate-600 block">انتخاب روز تحویل سفارش:</label>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {preOrderDates.map((d) => (
+                                    <button
+                                      key={d.dateStr}
+                                      type="button"
+                                      onClick={() => setPreOrderDate(d.dateStr)}
+                                      className={`py-2 px-1 text-[11px] font-black rounded-xl border transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                                        preOrderDate === d.dateStr
+                                          ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                                          : 'bg-white border-slate-200 text-slate-700 hover:border-amber-300'
+                                      }`}
+                                    >
+                                      <span>{d.label}</span>
+                                      <span className="text-[9px] opacity-80 font-mono">{d.dateStr}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {/* Time slot picker */}
+                              <div className="space-y-1.5">
+                                <label className="text-[10px] font-bold text-slate-600 block">انتخاب بازه زمانی تحویل:</label>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {['۱۷:۰۰ الی ۱۸:۳۰', '۱۸:۳۰ الی ۲۰:۰۰', '۲۰:۰۰ الی ۲۱:۳۰'].map((slot) => (
+                                    <button
+                                      key={slot}
+                                      type="button"
+                                      onClick={() => setPreOrderSlot(slot)}
+                                      className={`py-2 px-1 text-[10px] font-extrabold rounded-xl border transition-all text-center cursor-pointer ${
+                                        preOrderSlot === slot
+                                          ? 'bg-amber-100 border-amber-400 text-amber-950 font-black ring-1 ring-amber-400/30'
+                                          : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                                      }`}
+                                    >
+                                      {slot}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
                         {/* Section 1: Address & Notes */}
                         <div className="space-y-4">
                           <h4 className="font-black text-xs text-slate-900 flex items-center gap-1.5 border-r-2 border-brand-primary pr-2">
@@ -1457,8 +1715,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                               parsed[index].addresses = updatedAddresses;
                                               localStorage.setItem('pachini_users', JSON.stringify(parsed));
                                             }
-                                          } catch (e) {
-                                            console.error(e);
+                                          } catch (_) {
+                                            // ignore error
                                           }
                                         }
                                       }
@@ -1687,6 +1945,19 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 {/* Main — اسکرول */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-5 no-print" style={{ direction: 'rtl' }}>
                   
+                  {/* Pre-Order Details Callout */}
+                  {currentActiveOrder.isPreOrder && (
+                    <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-right space-y-1">
+                      <div className="flex items-center gap-1.5 text-amber-950 font-black text-xs">
+                        <Calendar className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>📅 پیش‌سفارش ثبت گردید</span>
+                      </div>
+                      <p className="text-xs text-amber-900 font-bold leading-relaxed">
+                        پیش‌سفارش برای <span className="font-mono underline">{currentActiveOrder.preOrderTargetDate}</span> — بازه <span className="font-mono underline">{currentActiveOrder.preOrderTargetSlot}</span>
+                      </p>
+                    </div>
+                  )}
+
                   {/* بخش اول — وضعیت زنده */}
                   <div className="bg-slate-50 border border-slate-150 rounded-2xl p-4 text-right space-y-4">
                     <div className="flex justify-between items-center border-b border-slate-100 pb-2">
@@ -1968,6 +2239,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       src={selectedDetailItem.image}
                       alt={selectedDetailItem.name}
                       className="w-full h-full object-cover"
+                      loading="lazy"
                       referrerPolicy="no-referrer"
                     />
                   ) : (
@@ -1988,83 +2260,94 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <p className="text-xs text-slate-500 font-normal leading-relaxed">{selectedDetailItem.description}</p>
                 </div>
 
-                {/* Customizations Section */}
-                {selectedDetailItem.isAvailable && (
-                  <div className="space-y-6">
-                    {/* Roasted Options */}
-                    <div className="space-y-2">
-                      <label className="text-xs text-slate-450 font-bold block">درجه برشتگی (انتخابی):</label>
-                      <div className="flex flex-wrap gap-2">
-                        {['معمولی', 'بسیار برشته و ترد', 'آبدار و مغزپخت'].map((option) => {
-                          const isSelected = customRoasted === option;
-                          return (
-                            <button
-                              key={option}
-                              type="button"
-                              onClick={() => setCustomRoasted(option)}
-                              className={`py-1.5 px-4 text-xs font-medium rounded-full border transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'border-brand-primary text-brand-primary font-bold bg-brand-light'
-                                  : 'border-slate-200 text-slate-500 bg-white hover:border-slate-300'
-                              }`}
-                            >
-                              {option}
-                            </button>
-                          );
-                        })}
-                      </div>
+                {/* Pre-Order Notice when item is out of stock today */}
+                {!selectedDetailItem.isAvailable && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-right space-y-1">
+                    <div className="flex items-center gap-1.5 text-amber-950 font-black text-xs">
+                      <Calendar className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>موجودی امروز این محصول به پایان رسیده است</span>
                     </div>
-
-                    {/* Extra Addons Options */}
-                    <div className="space-y-2">
-                      <label className="text-xs text-slate-450 font-bold block">افزودنی‌ها و چاشنی‌ها:</label>
-                      <div className="grid grid-cols-2 gap-3">
-                        {[
-                          { id: 'sauce', label: 'سس سیر دست‌ساز اضافه' },
-                          { id: 'bread', label: 'نان اضافه داغ' },
-                          { id: 'sesame', label: 'کنجد زغالی فراوان روی مرغ' },
-                          { id: 'potato', label: 'سیب‌زمینی برشته اضافه' }
-                        ].map((addon) => {
-                          const isSelected = customAddons.includes(addon.label);
-                          return (
-                            <label
-                              key={addon.id}
-                              className="flex items-center gap-2.5 p-1 cursor-pointer select-none group"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() => {
-                                  if (isSelected) {
-                                    setCustomAddons(customAddons.filter(a => a !== addon.label));
-                                  } else {
-                                    setCustomAddons([...customAddons, addon.label]);
-                                  }
-                                }}
-                                className="w-4 h-4 rounded border-slate-200 text-brand-primary focus:ring-brand-primary focus:ring-offset-0 cursor-pointer accent-brand-primary"
-                              />
-                              <span className={`text-xs transition-colors ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-500 hover:text-slate-700'}`}>
-                                {addon.label}
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Custom Chef Notes */}
-                    <div className="space-y-2">
-                      <label className="text-xs text-slate-450 font-bold block">یادداشت برای سرآشپز:</label>
-                      <textarea
-                        value={customNotes}
-                        onChange={(e) => setCustomNotes(e.target.value)}
-                        rows={2}
-                        className="w-full bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all placeholder-slate-400 focus:ring-1 focus:ring-brand-primary/20 resize-none"
-                        placeholder="مثال: سس تند نباشد، بدون جعفری و..."
-                      />
-                    </div>
+                    <p className="text-xs text-amber-900 font-medium leading-relaxed">
+                      با افزودن این محصول به سبد خرید، سفارش شما به‌صورت خودکار به حالت <strong>«پیش‌سفارش روزهای آینده»</strong> تغییر خواهد کرد تا بتوانید تاریخ و ساعت تحویل دلخواه را انتخاب نمایید.
+                    </p>
                   </div>
                 )}
+
+                {/* Customizations Section */}
+                <div className="space-y-6">
+                  {/* Roasted Options */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-slate-450 font-bold block">درجه برشتگی (انتخابی):</label>
+                    <div className="flex flex-wrap gap-2">
+                      {['معمولی', 'بسیار برشته و ترد', 'آبدار و مغزپخت'].map((option) => {
+                        const isSelected = customRoasted === option;
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => setCustomRoasted(option)}
+                            className={`py-1.5 px-4 text-xs font-medium rounded-full border transition-all cursor-pointer ${
+                              isSelected
+                                ? 'border-brand-primary text-brand-primary font-bold bg-brand-light'
+                                : 'border-slate-200 text-slate-500 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Extra Addons Options */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-slate-450 font-bold block">افزودنی‌ها و چاشنی‌ها:</label>
+                    <div className="grid grid-cols-2 gap-3">
+                      {[
+                        { id: 'sauce', label: 'سس سیر دست‌ساز اضافه' },
+                        { id: 'bread', label: 'نان اضافه داغ' },
+                        { id: 'sesame', label: 'کنجد زغالی فراوان روی مرغ' },
+                        { id: 'potato', label: 'سیب‌زمینی برشته اضافه' }
+                      ].map((addon) => {
+                        const isSelected = customAddons.includes(addon.label);
+                        return (
+                          <label
+                            key={addon.id}
+                            className="flex items-center gap-2.5 p-1 cursor-pointer select-none group"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => {
+                                if (isSelected) {
+                                  setCustomAddons(customAddons.filter(a => a !== addon.label));
+                                } else {
+                                  setCustomAddons([...customAddons, addon.label]);
+                                }
+                              }}
+                              className="w-4 h-4 rounded border-slate-200 text-brand-primary focus:ring-brand-primary focus:ring-offset-0 cursor-pointer accent-brand-primary"
+                            />
+                            <span className={`text-xs transition-colors ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-500 hover:text-slate-700'}`}>
+                              {addon.label}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Custom Chef Notes */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-slate-450 font-bold block">یادداشت برای سرآشپز:</label>
+                    <textarea
+                      value={customNotes}
+                      onChange={(e) => setCustomNotes(e.target.value)}
+                      rows={2}
+                      className="w-full bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all placeholder-slate-400 focus:ring-1 focus:ring-brand-primary/20 resize-none"
+                      placeholder="مثال: سس تند نباشد، بدون جعفری و..."
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Footer — ثابت */}
@@ -2077,34 +2360,41 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   انصراف
                 </button>
                 <div className="flex-1">
-                  {selectedDetailItem.isAvailable ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const addonsStr = customAddons.length > 0 ? ` [${customAddons.join('، ')}]` : '';
-                        const notesStr = customNotes.trim() ? ` (یادداشت: ${customNotes.trim()})` : '';
-                        const roastedStr = customRoasted !== 'معمولی' ? ` (${customRoasted})` : '';
-                        const customItemName = `${selectedDetailItem.name}${roastedStr}${addonsStr}${notesStr}`;
-                        
-                        const customizedItem: MenuItem = {
-                          ...selectedDetailItem,
-                          id: `${selectedDetailItem.id}-${customRoasted}-${customAddons.join('-')}-${customNotes.trim()}`,
-                          name: customItemName
-                        };
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const addonsStr = customAddons.length > 0 ? ` [${customAddons.join('، ')}]` : '';
+                      const notesStr = customNotes.trim() ? ` (یادداشت: ${customNotes.trim()})` : '';
+                      const roastedStr = customRoasted !== 'معمولی' ? ` (${customRoasted})` : '';
+                      const customItemName = `${selectedDetailItem.name}${roastedStr}${addonsStr}${notesStr}`;
+                      
+                      const customizedItem: MenuItem = {
+                        ...selectedDetailItem,
+                        id: `${selectedDetailItem.id}-${customRoasted}-${customAddons.join('-')}-${customNotes.trim()}`,
+                        name: customItemName
+                      };
 
-                        addToCart(customizedItem);
-                        setSelectedDetailItem(null);
-                      }}
-                      className="w-full h-12 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-98 border-none"
-                    >
-                      <ShoppingCart className="w-4 h-4 text-white" />
-                      <span>افزودن به سبد</span>
-                    </button>
-                  ) : (
-                    <div className="w-full h-12 flex items-center justify-center text-slate-400 font-bold bg-slate-100 rounded-xl border border-slate-200 text-xs">
-                      اتمام موجودی
-                    </div>
-                  )}
+                      addToCart(customizedItem);
+                      setSelectedDetailItem(null);
+                    }}
+                    className={`w-full h-12 text-white font-black text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-98 border-none ${
+                      selectedDetailItem.isAvailable
+                        ? 'bg-brand-primary hover:bg-brand-primary-hover shadow-md shadow-brand-primary/10'
+                        : 'bg-amber-600 hover:bg-amber-700 shadow-md shadow-amber-600/10'
+                    }`}
+                  >
+                    {selectedDetailItem.isAvailable ? (
+                      <>
+                        <ShoppingCart className="w-4 h-4 text-white" />
+                        <span>افزودن به سبد</span>
+                      </>
+                    ) : (
+                      <>
+                        <Calendar className="w-4 h-4 text-white" />
+                        <span>ثبت به عنوان پیش‌سفارش</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
             </motion.div>
@@ -2779,11 +3069,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
                                 if (savedUsersStr) {
                                   try {
-                                    const usersList = JSON.parse(savedUsersStr);
-                                    const updated = usersList.filter((u: any) => u.id !== currentUser.id && u.phone !== currentUser.phone);
+                                    const usersList: User[] = JSON.parse(savedUsersStr);
+                                    const updated = usersList.filter((u: User) => u.id !== currentUser.id && u.phone !== currentUser.phone);
                                     localStorage.setItem('pachini_users', JSON.stringify(updated));
-                                  } catch (e) {
-                                    console.error(e);
+                                  } catch (_) {
+                                    // ignore error
                                   }
                                 }
                                 setCurrentUser(null);
@@ -2878,6 +3168,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 src={logoImage}
                 alt="بریونی اتراق ساری"
                 className="w-10 h-10 rounded-xl object-cover"
+                loading="lazy"
                 referrerPolicy="no-referrer"
               />
               <h3 className="text-white font-black text-lg">{settings.name}</h3>

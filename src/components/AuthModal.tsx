@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Customer, Order } from '../types';
+import { User, Customer, Order, StoreSettings } from '../types';
 import { Shield, User as UserIcon, Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone } from 'lucide-react';
 
 interface AuthModalProps {
@@ -10,7 +10,7 @@ interface AuthModalProps {
   setCustomers?: React.Dispatch<React.SetStateAction<Customer[]>>;
   orders?: Order[];
   setOrders?: React.Dispatch<React.SetStateAction<Order[]>>;
-  settings?: any;
+  settings?: StoreSettings;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ 
@@ -58,7 +58,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   // Countdown timer for OTP
   useEffect(() => {
-    let intervalId: any;
+    let intervalId: ReturnType<typeof setInterval> | undefined;
     if (otpMode && otpStep === 2 && timer > 0) {
       intervalId = setInterval(() => {
         setTimer((prev) => prev - 1);
@@ -112,7 +112,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         username: 'admin',
         name: 'مدیریت اتراق',
         phone: '09117400281',
-        address: 'ساری، دفتر مرکزی',
+        address: 'ساری، خیابان مهدیه ، قبل از چهار راه',
         password: '1234',
         role: 'admin'
       }
@@ -311,7 +311,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (storedCounter) {
       nextCodeNum = parseInt(storedCounter, 10);
     } else {
-      const maxCode = customersList.reduce((max, c: any) => {
+      const maxCode = customersList.reduce((max, c: Customer) => {
         const num = parseInt(c.customerCode || c.membershipCode || '0', 10);
         return num > max ? num : max;
       }, 1000);
@@ -365,7 +365,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
     }
     
-    const nextOrders = ordersList.map((o: any) => {
+    const nextOrders = ordersList.map((o: Order) => {
       if (o.customerPhone === phone.trim()) {
         return {
           ...o,
@@ -411,6 +411,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             src="https://images.unsplash.com/photo-1598103442097-8b74394b98c6?auto=format&fit=crop&w=600&q=80" 
             alt="بریونی زغالی داغ" 
             className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none"
+            loading="lazy"
             referrerPolicy="no-referrer"
           />
           {/* Brand Gradient Overlays */}
@@ -736,7 +737,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       const val = e.target.value;
                       setPhone(val);
                       if (val.length >= 10) {
-                        const match = getSavedCustomers().find((c: any) => c.phone === val);
+                        const match = getSavedCustomers().find((c: Customer) => c.phone === val);
                         if (match) {
                           if (!name) setName(match.name);
                           if (!address && match.address) setAddress(match.address);
@@ -749,7 +750,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
 
                 {(() => {
-                  const match = phone.length >= 10 ? getSavedCustomers().find((c: any) => c.phone === phone) : null;
+                  const match = phone.length >= 10 ? getSavedCustomers().find((c: Customer) => c.phone === phone) : null;
                   if (match) {
                     return (
                       <div className="bg-sky-50 text-sky-800 border border-sky-100 p-3 rounded-2xl text-[10px] leading-relaxed animate-fade-in text-right">

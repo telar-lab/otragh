@@ -4,12 +4,12 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, StoreSettings, OrderItem } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, StoreSettings, OrderItem, User as UserType } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
-  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu
+  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
@@ -175,6 +175,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [settingsDelivery, setSettingsDelivery] = useState(settings.deliveryFee);
   const [settingsTax, setSettingsTax] = useState(settings.taxPercent);
   const [isStoreOpen, setIsStoreOpen] = useState(settings.isStoreOpen ?? true);
+  const [dailyCapacity, setDailyCapacity] = useState<number>(settings.dailyCapacity ?? 50);
   const [settingsSaveSuccess, setSettingsSaveSuccess] = useState(false);
 
   // SMS Notification Simulation Toast state
@@ -252,6 +253,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [historyEndDate, setHistoryEndDate] = useState(getPersianDate());
   const [historyStatusFilter, setHistoryStatusFilter] = useState<string>('all');
   const [historyPaymentFilter, setHistoryPaymentFilter] = useState<string>('all');
+  const [historyOrderTypeFilter, setHistoryOrderTypeFilter] = useState<'all' | 'normal' | 'preorder'>('all');
   const [historySearchQuery, setHistorySearchQuery] = useState('');
   const [historyOrdersPage, setHistoryOrdersPage] = useState(1);
 
@@ -286,6 +288,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         return false;
       }
 
+      // 3.5. Order Type Filter (Pre-Order vs Instant)
+      if (historyOrderTypeFilter === 'preorder' && !order.isPreOrder) {
+        return false;
+      }
+      if (historyOrderTypeFilter === 'normal' && order.isPreOrder) {
+        return false;
+      }
+
       // 4. Date filter
       const orderDate = order.createdAt.split(' ')[0]; // e.g. "1405/04/24"
       const todayStr = getPersianDate(); // e.g. "1405/04/24"
@@ -310,7 +320,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return true;
     });
     return [...res].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [orders, customers, historyDateFilter, historyStartDate, historyEndDate, historyStatusFilter, historyPaymentFilter, historySearchQuery]);
+  }, [orders, customers, historyDateFilter, historyStartDate, historyEndDate, historyStatusFilter, historyPaymentFilter, historyOrderTypeFilter, historySearchQuery]);
 
   // Totals for filtered history orders
   const filteredHistoryTotals = useMemo(() => {
@@ -609,7 +619,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     // Save to pachini_users list so the customer has an account from the moment they are added
     const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
-    let usersList: any[] = [];
+    let usersList: UserType[] = [];
     if (savedUsersStr) {
       try {
         usersList = JSON.parse(savedUsersStr);
@@ -619,7 +629,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     const existsIndex = usersList.findIndex(u => u.phone === phone.trim());
-    const newUserRecord = {
+    const newUserRecord: UserType = {
       id: newCust.id,
       username: phone.trim(),
       name: name.trim(),
@@ -836,6 +846,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!menuFormName || menuFormPrice <= 0) return;
 
     const parsedStock = menuFormStock.trim() === '' ? undefined : Number(menuFormStock);
+    const finalIsAvailable = (parsedStock !== undefined) ? (parsedStock > 0) : menuFormAvailable;
 
     if (isEditingMenuItem) {
       // Edit mode
@@ -847,7 +858,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             price: menuFormPrice,
             category: menuFormCategory,
             description: menuFormDesc,
-            isAvailable: menuFormAvailable,
+            isAvailable: finalIsAvailable,
             dailyStock: parsedStock,
             imageUrl: menuFormImageUrl || undefined,
             image: menuFormImageUrl || undefined
@@ -864,7 +875,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         price: menuFormPrice,
         category: menuFormCategory,
         description: menuFormDesc,
-        isAvailable: menuFormAvailable,
+        isAvailable: finalIsAvailable,
         dailyStock: parsedStock,
         imageUrl: menuFormImageUrl || undefined,
         image: menuFormImageUrl || undefined
@@ -888,7 +899,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormPrice(item.price);
     setMenuFormCategory(item.category);
     setMenuFormDesc(item.description);
-    setMenuFormAvailable(item.isAvailable);
+    // If dailyStock > 0, automatically consider item available
+    const isAvail = (item.dailyStock !== undefined && item.dailyStock > 0) ? true : item.isAvailable;
+    setMenuFormAvailable(isAvail);
     setMenuFormStock(item.dailyStock !== undefined ? String(item.dailyStock) : '');
     setMenuFormImageUrl(item.imageUrl || item.image || '');
   };
@@ -946,6 +959,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       deliveryFee: Number(settingsDelivery),
       taxPercent: Number(settingsTax),
       isStoreOpen: isStoreOpen,
+      dailyCapacity: Number(dailyCapacity),
     });
     setSettingsSaveSuccess(true);
     setTimeout(() => setSettingsSaveSuccess(false), 4000);
@@ -1015,15 +1029,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         return customerSortOrder === 'asc' ? codeA - codeB : codeB - codeA;
       }
 
-      let valA: any = a[customerSortField as any];
-      let valB: any = b[customerSortField as any];
+      const key = customerSortField as keyof Customer;
+      let valA = (a[key] ?? '') as string | number;
+      let valB = (b[key] ?? '') as string | number;
 
       if (customerSortField === 'name' || customerSortField === 'joinDate') {
-        valA = valA || '';
-        valB = valB || '';
+        const strA = String(valA || '');
+        const strB = String(valB || '');
         return customerSortOrder === 'asc' 
-          ? valA.localeCompare(valB, 'fa')
-          : valB.localeCompare(valA, 'fa');
+          ? strA.localeCompare(strB, 'fa')
+          : strB.localeCompare(strA, 'fa');
       }
 
       if (valA < valB) return customerSortOrder === 'asc' ? -1 : 1;
@@ -1088,6 +1103,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             src={logoImage}
             alt="لوگوی اتراق"
             className="w-8 h-8 rounded-lg object-cover border border-brand-primary/30 shrink-0"
+            loading="eager"
             referrerPolicy="no-referrer"
           />
           <span className="font-extrabold text-xs">مدیریت اتراق</span>
@@ -1122,6 +1138,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               src={logoImage}
               alt="لوگوی اتراق"
               className="w-10 h-10 rounded-xl object-cover border border-brand-primary/30 shrink-0"
+              loading="eager"
               referrerPolicy="no-referrer"
             />
             <div>
@@ -1355,6 +1372,82 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
+            {/* Future Pre-Orders Section (Grouped by target date) */}
+            {(() => {
+              const futurePreOrders = orders.filter(o => o.isPreOrder && o.status !== 'cancelled');
+              if (futurePreOrders.length === 0) return null;
+
+              const preOrdersByDate = futurePreOrders.reduce((acc, order) => {
+                const dateKey = order.preOrderTargetDate || 'تاریخ نامشخص';
+                if (!acc[dateKey]) acc[dateKey] = [];
+                acc[dateKey].push(order);
+                return acc;
+              }, {} as Record<string, Order[]>);
+
+              return (
+                <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-amber-200/60 pb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="p-2 bg-amber-500 text-white rounded-xl shadow-xs">
+                        <Calendar className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-black text-sm text-slate-900">📅 پیش‌سفارش‌های رزرو شده روزهای آینده</h3>
+                        <p className="text-slate-500 text-[11px] font-medium">سفارش‌های برنامه‌ریزی‌شده برای آینده جهت تدارک مواد اولیه و آشپزخانه</p>
+                      </div>
+                    </div>
+                    <span className="text-xs bg-amber-100 text-amber-900 font-extrabold px-3 py-1 rounded-xl border border-amber-200">
+                      مجموع: {futurePreOrders.length.toLocaleString('fa-IR')} پیش‌سفارش
+                    </span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {(Object.entries(preOrdersByDate) as [string, Order[]][]).map(([dateStr, dateOrders]) => (
+                      <div key={dateStr} className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                          <span className="font-black text-xs text-slate-800 flex items-center gap-1.5">
+                            <Calendar className="w-4 h-4 text-amber-600" />
+                            <span>تحویل: {dateStr}</span>
+                          </span>
+                          <span className="text-[11px] font-extrabold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-lg border border-amber-100 font-mono">
+                            {dateOrders.length.toLocaleString('fa-IR')} سفارش
+                          </span>
+                        </div>
+
+                        <div className="space-y-2">
+                          {dateOrders.map(order => (
+                            <div key={order.id} className="flex flex-col md:flex-row md:items-center justify-between p-3 bg-slate-50/80 rounded-xl border border-slate-100 gap-2 text-xs">
+                              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                                <span className="font-black text-slate-900">{order.customerName}</span>
+                                <span className="font-mono text-slate-500">({order.customerPhone})</span>
+                                <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md font-bold text-[10px] flex items-center gap-1 border border-amber-200/60">
+                                  <Clock className="w-3 h-3 text-amber-600" />
+                                  {order.preOrderTargetSlot || 'بازه عمومی'}
+                                </span>
+                                <span className="text-slate-600 font-medium">
+                                  اقلام: {order.items.map(i => `${i.name} (${i.quantity})`).join('، ')}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-3 shrink-0 self-end md:self-auto">
+                                <span className="font-black text-slate-900 font-mono">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                                <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-black ${
+                                  order.status === 'pending' ? 'bg-amber-100 text-amber-800' :
+                                  order.status === 'confirmed' ? 'bg-sky-100 text-sky-800' :
+                                  order.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                                }`}>
+                                  {order.status === 'pending' ? 'در انتظار تایید' : order.status === 'confirmed' ? 'تایید شده' : order.status === 'completed' ? 'تکمیل شده' : 'لغو شده'}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Split Sales and Hot items charts */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
@@ -1390,7 +1483,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             ))}
                           </Pie>
                           <Tooltip 
-                            formatter={(value: any) => [`${value.toLocaleString('fa-IR')} تومان`, 'درآمد']} 
+                            formatter={(value: number | string | Array<number | string>) => [`${Number(value || 0).toLocaleString('fa-IR')} تومان`, 'درآمد']} 
                             contentStyle={{ direction: 'rtl', borderRadius: '12px', fontSize: '11px', fontFamily: 'Inter' }}
                           />
                         </PieChart>
@@ -2523,6 +2616,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </select>
                 </div>
 
+                {/* Order Type Filter */}
+                <div className="w-full">
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">نوع سفارش:</label>
+                  <select
+                    value={historyOrderTypeFilter}
+                    onChange={(e) => setHistoryOrderTypeFilter(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 transition-all font-bold"
+                  >
+                    <option value="all">همه انواع سفارشات</option>
+                    <option value="normal">سفارشات عادی امروز</option>
+                    <option value="preorder">پیش‌سفارش‌های رزرو شده</option>
+                  </select>
+                </div>
+
                 {/* Payment Filter */}
                 <div className="w-full">
                   <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">روش پرداخت:</label>
@@ -2586,7 +2693,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     {paginatedHistoryOrders.map((order) => (
                       <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="p-4 font-black text-slate-900">{order.orderNumber}</td>
+                        <td className="p-4 font-black text-slate-900">
+                          <div className="flex flex-col gap-1">
+                            <span>{order.orderNumber}</span>
+                            {order.isPreOrder && (
+                              <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 border border-amber-200 text-[9px] font-black px-1.5 py-0.5 rounded-md w-fit">
+                                📅 پیش‌سفارش
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="p-4 font-bold text-slate-800">
                           <div className="flex flex-col">
                             <span>{order.customerName}</span>
@@ -2603,7 +2719,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
                         </td>
                         <td className="p-4 font-mono">{order.customerPhone}</td>
-                        <td className="p-4 font-mono text-slate-500">{order.createdAt}</td>
+                        <td className="p-4 font-mono text-slate-500">
+                          <div className="flex flex-col gap-0.5">
+                            <span>{order.createdAt}</span>
+                            {order.isPreOrder && (
+                              <span className="text-[10px] text-amber-800 font-bold">
+                                تحویل: {order.preOrderTargetDate || '-'} ({order.preOrderTargetSlot || '-'})
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="p-4 text-slate-500">
                           <div className="max-w-[140px] truncate" title={order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}>
                             {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
@@ -2823,6 +2948,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   src={item.imageUrl || item.image}
                                   alt={item.name}
                                   className="w-full h-full object-cover"
+                                  loading="lazy"
                                   referrerPolicy="no-referrer"
                                 />
                               ) : (
@@ -3194,7 +3320,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1.5">هزینه ثابت پیک موتوری (تومان):</label>
                   <input
@@ -3207,13 +3333,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">درصد مالیات بر ارزش افزوده فاکتور (٪):</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">درصد مالیات بر ارزش افزوده (٪):</label>
                   <input
                     type="number"
                     required
                     value={settingsTax}
                     onChange={(e) => setSettingsTax(Number(e.target.value))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">ظرفیت سفارش‌گیری امروز (تعداد):</label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    value={dailyCapacity}
+                    onChange={(e) => setDailyCapacity(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono"
+                    placeholder="مثلاً 50"
                   />
                 </div>
               </div>
@@ -4230,8 +4369,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
                 if (savedUsersStr) {
                   try {
-                    const usersList = JSON.parse(savedUsersStr);
-                    const updatedUsersList = usersList.map((u: any) => {
+                    const usersList: UserType[] = JSON.parse(savedUsersStr);
+                    const updatedUsersList = usersList.map((u: UserType) => {
                       if (u.id === editingCustomer.id || u.phone === editingCustomer.phone) {
                         return {
                           ...u,
@@ -4245,8 +4384,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       return u;
                     });
                     localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
-                  } catch (err) {
-                    console.error('Error synchronizing admin edits to users list', err);
+                  } catch (_) {
+                    // ignore error
                   }
                 }
 
@@ -4555,10 +4694,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type: 'success'
                     });
                     setOrderToDelete(null);
-                  } catch (err: any) {
-                    console.error(err);
+                  } catch (err: unknown) {
+                    const errMsg = err instanceof Error ? err.message : String(err);
                     setAdminToast({
-                      message: `خطا در حذف فاکتور: ${err?.message || err}`,
+                      message: `خطا در حذف فاکتور: ${errMsg}`,
                       type: 'error'
                     });
                   }
@@ -4736,9 +4875,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             src={menuFormImageUrl}
                             alt="پیش‌نمایش"
                             className="w-full h-full object-cover"
+                            loading="lazy"
                             referrerPolicy="no-referrer"
                             onError={(e) => {
-                              (e.target as any).src = 'https://placehold.co/100x100?text=Error';
+                              (e.target as HTMLImageElement).src = 'https://placehold.co/100x100?text=Error';
                             }}
                           />
                           <button
@@ -4788,7 +4928,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <input
                         type="number"
                         value={menuFormStock}
-                        onChange={(e) => setMenuFormStock(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setMenuFormStock(val);
+                          if (val !== '') {
+                            const num = Number(val);
+                            if (!isNaN(num) && num > 0) {
+                              setMenuFormAvailable(true);
+                            } else if (num === 0) {
+                              setMenuFormAvailable(false);
+                            }
+                          }
+                        }}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-mono text-slate-800"
                         placeholder="خالی برای نامحدود"
                         min="0"

@@ -42,23 +42,22 @@ export const storageHelper = {
     try {
       const item = localStorage.getItem(key);
       return item ? JSON.parse(item) : defaultValue;
-    } catch (e) {
-      console.error(`Error reading localStorage key "${key}":`, e);
+    } catch (_) {
       return defaultValue;
     }
   },
   set: <T,>(key: string, value: T): void => {
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch (e) {
-      console.error(`Error writing localStorage key "${key}":`, e);
+    } catch (_) {
+      // ignore
     }
   },
   remove: (key: string): void => {
     try {
       localStorage.removeItem(key);
-    } catch (e) {
-      console.error(`Error removing localStorage key "${key}":`, e);
+    } catch (_) {
+      // ignore
     }
   }
 };

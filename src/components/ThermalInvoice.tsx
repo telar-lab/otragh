@@ -102,6 +102,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                 src={logoImage}
                 alt="بریونی اتراق"
                 className="w-12 h-12 rounded-xl mb-2 object-cover border border-slate-200 grayscale"
+                loading="lazy"
                 referrerPolicy="no-referrer"
               />
               <h1 className="text-base font-bold mb-1">{settings.name}</h1>

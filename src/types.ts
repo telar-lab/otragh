@@ -71,6 +71,9 @@ export interface Order {
   notes?: string; // Optional driver/chef instructions
   rating?: number; // Customer star rating 1-5
   feedback?: string; // Customer optional feedback message
+  isPreOrder?: boolean;
+  preOrderTargetDate?: string; // e.g. "1405/04/16"
+  preOrderTargetSlot?: string; // e.g. "19:00 الی 20:30"
 }
 
 export interface SMSCampaign {
@@ -91,4 +94,5 @@ export interface StoreSettings {
   deliveryFee: number;
   taxPercent: number;
   isStoreOpen?: boolean; // Store opening/closing controller
+  dailyCapacity?: number; // Daily order capacity limit (0 means capacity full)
 }

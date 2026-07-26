@@ -18,7 +18,7 @@ import { AuthModal } from './components/AuthModal';
 export default function App() {
   // --- AUTOMATIC DATABASE VERSION SYNC (Forcing update to new Sari initial data) ---
   if (typeof window !== 'undefined') {
-    const DB_VERSION = 'v6_otragh_sari_clean_brand';
+    const DB_VERSION = 'v7_otragh_final';
     const currentDbVersion = localStorage.getItem('beryoon_db_version');
     if (currentDbVersion !== DB_VERSION) {
       localStorage.removeItem('beryoon_menu');

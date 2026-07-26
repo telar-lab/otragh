@@ -256,4 +256,6 @@ export const INITIAL_SETTINGS: StoreSettings = {
   workingHours: 'همه‌روزه از ساعت 16 الی 24',
   deliveryFee: 35000,
   taxPercent: 9,
+  isStoreOpen: true,
+  dailyCapacity: 50,
 };
