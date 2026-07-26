@@ -642,7 +642,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-medium text-right"
-                      placeholder="مثال: admin یا 09119561327"
+                      placeholder="مثال: محمد گلی یا 09119561327"
                     />
                   </div>
 
