@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+gitlab-deploy-key*
+keys/

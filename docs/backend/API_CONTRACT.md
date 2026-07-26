@@ -1,0 +1,177 @@
+# Otragh API v1 — Proposed Contract
+
+Status: Proposed. Final OpenAPI 3.1 schemas will be generated and contract-tested during implementation after owner approval.
+
+Base URL: `/api/v1`
+
+## Conventions
+
+- JSON request and response bodies use `snake_case`.
+- Success: `{ "data": ..., "meta": { ... } }`.
+- Validation/error: `{ "message": "...", "code": "VALIDATION_FAILED", "errors": { "field": ["..."] }, "request_id": "..." }`.
+- List query parameters: `page` (default 1), `per_page` (default 25, max 100), `sort`, `direction`, and resource-specific filters.
+- Mutating order/payment/sync endpoints require `Idempotency-Key` UUID header.
+- Admin updates send `If-Match: <version>` or a body `version`; stale updates return `409 CONFLICT`.
+- Dates are ISO-8601 UTC. Money is integer Tomans.
+- `401` means unauthenticated, `403` unauthorized, `409` conflict/out of stock, `422` invalid input, and `429` rate limited.
+
+## Authentication and session
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /sanctum/csrf-cookie` | None; framework route outside `/api/v1` | Empty response plus CSRF cookie |
+| `POST /auth/admin/login` | `username`, `password`, optional `remember` | Authenticated admin `user`, `role` |
+| `POST /auth/logout` | None | `{ "logged_out": true }` |
+| `POST /auth/customer/otp/request` | `phone`, `purpose=login|register|change_phone`; changing phone requires customer auth | Generic accepted result, `challenge_id`, `expires_at`, `resend_at`, masked destination; never returns the code |
+| `POST /auth/customer/otp/verify` | `challenge_id`, six-digit `code`; for registration also `name`, optional `address`, `consents[]` | Login/register returns authenticated customer; registration claims an existing admin-created record with the same normalized phone; phone change returns a short-lived verification token |
+| `POST /auth/admin/password/otp/request` | `username` or verified `phone` | Generic accepted result and challenge metadata |
+| `POST /auth/admin/password/reset` | `challenge_id`, six-digit `code`, `password`, `password_confirmation` | `{ "reset": true }`; revokes other admin sessions |
+| `GET /me` | Authenticated | `user`, `role`, `customer` |
+| `PATCH /me` | Customer: optional `name`, `birth_date`, `address`, or `new_phone` plus its OTP `verification_token` | Updated `user` and `customer` |
+
+## Public storefront
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /storefront` | Optional `include=categories,featured` | Public store settings, categories, available menu items, server time |
+| `GET /menu/categories` | Optional `active` | Category collection |
+| `GET /menu/items` | Query `category_id`, `search`, `available`, pagination | Paginated menu item summaries including current sellable stock flag |
+| `GET /menu/items/{item}` | Path item ID | Menu item, option groups, images, availability |
+| `GET /store/status` | None | `is_open`, working hours, message, next opening time |
+| `POST /checkout/quote` | `items[{menu_item_id,quantity,options[]}]`, optional `address_id|delivery_address`, `coupon_code`, `payment_method` | Server-priced quote, warnings, stock expiry, discount/tax/delivery lines and current terms version |
+| `POST /coupons/validate` | `code`, `items[]`, optional `customer_id` inferred from session | `valid`, coupon summary, discount preview, rejection reason |
+
+## Customer profile and addresses
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /customer/profile` | Customer auth | Customer profile and aggregates |
+| `PATCH /customer/profile` | Optional `name`, `phone`, `birth_date` (`YYYY-MM-DD` Gregorian); phone change requires OTP | Updated customer; UI may render `birth_date` in the Persian calendar |
+| `GET /customer/addresses` | Pagination | Address collection |
+| `POST /customer/addresses` | `label`, `recipient_name`, `recipient_phone`, `address_line`, optional `postal_code`, `latitude`, `longitude`, `is_default` | Created address |
+| `GET /customer/addresses/{address}` | Owned address ID | Address |
+| `PATCH /customer/addresses/{address}` | Any address fields plus `version` | Updated address |
+| `DELETE /customer/addresses/{address}` | Owned address ID | `{ "deleted": true }`; default reassigned if needed |
+
+## Customer orders and feedback
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `POST /orders` | `quote_token`, `address_id|delivery_address`, `payment_method=online|pos|cash`, `accepted_terms_version`, optional `notes`; `Idempotency-Key` | Created order; Zarinpal next action only for `online` |
+| `GET /orders` | Customer auth; `status`, date range, pagination | Customer's paginated orders |
+| `GET /orders/{order}` | Owned order ID/number | Order, item snapshots, totals, status history, payment summary |
+| `POST /orders/{order}/cancel` | `reason`; only allowed states | Updated order and reversal summary |
+| `PUT /orders/{order}/feedback` | `rating` 1–5, optional `comment` max 2000 | Feedback record and order reference |
+| `GET /orders/{order}/status` | Owned order; supports `If-None-Match` | Lightweight status/version/timestamps for polling |
+
+## Payments and provider webhooks
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `POST /orders/{order}/payments` | `provider=zarinpal`, optional allow-listed `return_url`; idempotent | Payment attempt, amount, redirect URL/authority, expiry |
+| `GET /payments/{payment}` | Owned payment ID | Status, amount, provider reference, paid/refunded timestamps |
+| `GET /payments/zarinpal/callback` | Zarinpal browser-return parameters such as authority/status | Server verifies the stored amount/order with Zarinpal, records the result idempotently, then redirects to the same-origin payment result page |
+| `POST /webhooks/payments/{provider}` | Reserved for a future provider that documents signed server webhooks; not assumed for Zarinpal | Provider-required acknowledgement; event stored idempotently |
+
+## Admin dashboard and orders
+
+All endpoints require an authenticated `admin`. Version 1 has no separate staff permission levels.
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /admin/dashboard` | `range=today|yesterday|7d|30d|custom`, optional `from`, `to` | Sales/payment/order/customer/top-item summaries |
+| `GET /admin/orders` | `search`, `status`, `payment_method`, `customer_id`, `from`, `to`, pagination/sort | Paginated order summaries and aggregate `meta` |
+| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method`, optional `delivery_fee`, `notes`; idempotent | Transactionally created order and printable invoice payload |
+| `GET /admin/orders/{order}` | Order ID | Full order, histories, payments, audit references |
+| `PATCH /admin/orders/{order}` | `version`; optional `items[]`, `manual_discount`, `delivery_fee`, `payment_method`, `notes`; `reason` required for financial edits | Repriced order, inventory adjustments, new version |
+| `POST /admin/orders/{order}/transitions` | `to_status`, optional `reason`, `estimated_ready_at` | Updated order and status event |
+| `POST /admin/orders/{order}/void` | `reason`, optional `refund_method` | Voided order, payment/refund and inventory reversal status |
+| `GET /admin/orders/{order}/invoice` | Optional `format=json|pdf` | Printable invoice JSON or PDF stream |
+
+## Admin customers
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /admin/customers` | `search`, `segment=all|birthday_today|inactive|churn`, date filters, pagination/sort | Paginated customer summaries |
+| `POST /admin/customers` | `name`, `phone`, optional `birth_date`, `address`, `addresses[]`, `notes` | Created unclaimed customer and membership/customer codes |
+| `GET /admin/customers/{customer}` | Customer ID, membership code, or customer code | Profile, addresses, aggregates, claim state, recent orders |
+| `PATCH /admin/customers/{customer}` | `version`; editable fields including `birth_date` | Updated customer |
+| `DELETE /admin/customers/{customer}` | `reason`; archive/anonymize policy, never delete financial records | Archive/anonymization result |
+| `POST /admin/customers/{customer}/merge` | `source_customer_id`, conflict choices for profile/address | Canonical customer, moved orders, audit ID |
+| `GET /admin/customers/{customer}/orders` | Status/date/pagination | Paginated orders |
+
+## Admin menu, options, media, and inventory
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /admin/menu/categories` | Pagination/sort | Categories |
+| `POST /admin/menu/categories` | `name`, `slug`, `sort_order`, `is_active` | Created category |
+| `PATCH /admin/menu/categories/{category}` | Fields plus `version` | Updated category |
+| `DELETE /admin/menu/categories/{category}` | `reason`; rejected if active dependencies exist | Archive result |
+| `GET /admin/menu/items` | Search/category/availability/pagination | Menu items |
+| `POST /admin/menu/items` | `name`, `category_id`, `price`, `description`, `is_available`, optional `daily_stock`, `media_id`, `option_groups[]` | Created item |
+| `GET /admin/menu/items/{item}` | Item ID | Item and options/inventory |
+| `PATCH /admin/menu/items/{item}` | Editable fields plus `version` | Updated item |
+| `DELETE /admin/menu/items/{item}` | `reason`; soft delete | Archive result |
+| `POST /admin/media` | `multipart/form-data`: `file`, optional `alt_text` | Media ID, dimensions, MIME, URL |
+| `DELETE /admin/media/{media}` | Media ID; only if not referenced | Deletion result |
+| `GET /admin/inventory` | `date`, optional `menu_item_id`, pagination | Daily inventory and reserved/available quantities |
+| `PUT /admin/inventory/{date}/{item}` | `opening_quantity`, optional `reason`, `version` | Updated inventory and movement |
+| `POST /admin/inventory/{date}/{item}/adjustments` | Signed `quantity_delta`, `reason`; idempotent | Inventory balance and movement |
+| `GET /admin/inventory/movements` | Item/date/type/pagination | Movement ledger |
+
+## Coupon administration
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /admin/coupons` | Search/status/date/pagination | Coupons and redemption counts |
+| `POST /admin/coupons` | `code`, `type=percent|fixed|free_delivery`, `value`, validity dates, optional limits/minimum/categories/items/customer_segment | Created coupon |
+| `GET /admin/coupons/{coupon}` | Coupon ID | Coupon and usage summary |
+| `PATCH /admin/coupons/{coupon}` | Editable fields plus `version` | Updated coupon |
+| `DELETE /admin/coupons/{coupon}` | `reason`; deactivate/archive | Archive result |
+
+## SMS campaigns and notifications
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /admin/sms/campaigns` | Status/segment/date/pagination | Campaigns |
+| `POST /admin/sms/campaigns` | `title`, `message|smsir_template_id`, `segment=all|birthday_today|inactive|churn`, optional `scheduled_at`, `dry_run`; idempotent | Campaign, estimated recipients/cost, status |
+| `GET /admin/sms/campaigns/{campaign}` | Campaign ID | Campaign summary and delivery aggregates |
+| `POST /admin/sms/campaigns/{campaign}/cancel` | Optional `reason` | Cancellation status |
+| `GET /admin/sms/messages` | Campaign/customer/status/pagination | Per-recipient delivery records |
+| `POST /webhooks/sms/smsir` | Signed delivery payload if enabled by the SMS.ir account; otherwise delivery state is reconciled by queued provider-status queries | Provider acknowledgement |
+
+## Settings, admin account, audit, reports, and shifts
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /admin/settings` | None | Full typed store settings |
+| `PATCH /admin/settings` | `version`; store identity, hours, tax, delivery and ordering configuration | Updated settings/version |
+| `PATCH /admin/account` | Name/username/verified phone/password fields plus `version` | Updated admin account |
+| `POST /admin/account/revoke-other-sessions` | Current password or recently verified recovery token | Revocation result |
+| `GET /admin/audit-logs` | Actor/action/resource/date/request ID/pagination | Immutable audit events |
+| `GET /admin/reports/sales` | `from`, `to`, group interval, payment/status filters | Sales totals and series |
+| `GET /admin/reports/items` | `from`, `to`, category, pagination | Quantity/revenue/item margin-ready data |
+| `GET /admin/reports/customers` | `from`, `to`, segment | Acquisition, repeat, churn, spend metrics |
+| `POST /admin/reports/exports` | `report_type`, filters, `format=csv|xlsx`; idempotent | Export job/status URL |
+| `GET /admin/shifts` | Status/cashier/date/pagination | Register shifts |
+| `POST /admin/shifts` | `opening_cash`, register identifier | Open shift |
+| `POST /admin/shifts/{shift}/close` | `counted_cash`, `notes`, `version`; idempotent | Z-report, expected/actual cash, variance |
+| `GET /admin/shifts/{shift}/z-report` | Optional `format=json|pdf` | Z-report or PDF |
+
+## Offline POS synchronization
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `POST /sync/register` | `device_uuid`, `name`, app version | `sync_client_id`, credentials/scope, cursor |
+| `POST /sync/push` | `client_id`, `mutations[{mutation_id,type,occurred_at,payload}]`; each mutation idempotent | Per-mutation accepted/rejected/conflict result and server IDs |
+| `GET /sync/pull` | `client_id`, `cursor`, optional `limit` | Ordered changes, tombstones, next cursor, `has_more` |
+| `POST /sync/conflicts/{conflict}/resolve` | Authorized staff; `resolution`, optional merged payload | Resolution and resulting version |
+
+## Operations
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /up` | Public shallow health | Framework health result; no secrets |
+| `GET /api/v1/health/ready` | Protected by monitoring token/IP | Database, cache, queue freshness, storage checks |
+| `GET /api/v1/meta` | None | API version, minimum frontend version, server time, timezone |

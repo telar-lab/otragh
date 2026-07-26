@@ -17,6 +17,9 @@
 3. 🎨 **[وایرفریم تعاملی سیستم (WIREFRAME.html)](/docs/WIREFRAME.html):**  
    یک فایل شبیه‌ساز تعاملی شکیل مبتنی بر Tailwind CSS جهت بررسی نحوه چینش لایه‌ها و رفتار مودال‌های تو در تو.
 
+4. 🚀 **[راهنمای CI/CD فرانت‌اند روی cPanel](/docs/deployment/CPANEL_FRONTEND.md):**
+   ساخت خودکار در GitHub Actions و Pull/Deploy زمان‌بندی‌شده از داخل cPanel بدون دسترسی ورودی به سرور.
+
 ### 🧠 تصمیمات کلیدی معماری (Architectural Decisions - ADRs)
 ما برای حفظ شفافیت پروژه، تمام تصمیم‌های مهم مهندسی را مستند کرده‌ایم:
 - 💾 **[سند ADR-001 (پایداری محلی LocalStorage)](/docs/decisions/001-localstorage-over-backend.md):** چرا LocalStorage آفلاین بر دیتابیس ریموت جهت سرعت صندوق ترجیح داده شد.
