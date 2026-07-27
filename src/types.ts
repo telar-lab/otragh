@@ -22,7 +22,7 @@ export interface MenuItem {
   id: string;
   name: string;
   price: number; // in Tomans or Rials (we will use Tomans for simplicity/standard)
-  category: 'crispy' | 'roasted' | 'sides' | 'drinks' | 'combos';
+  category: 'crispy' | 'roasted' | 'sides' | 'drinks' | 'combos' | string;
   description: string;
   isAvailable: boolean;
   image?: string;

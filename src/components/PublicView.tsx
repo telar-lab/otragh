@@ -358,14 +358,32 @@ export const PublicView: React.FC<PublicViewProps> = ({
     setShowMyAccountModal(false);
   };
 
-  const categories = [
-    { id: 'all', name: 'همه آیتم‌ها' },
-    { id: 'roasted', name: 'برشته و زغالی (بریونی)' },
-    { id: 'crispy', name: 'سوخاری و کرانچی' },
-    { id: 'combos', name: 'پکیج‌های اقتصادی' },
-    { id: 'sides', name: 'پیش‌غذا و دورچین' },
-    { id: 'drinks', name: 'نوشیدنی‌ها' },
-  ];
+  const categories = useMemo(() => {
+    const baseCategories = [
+      { id: 'all', name: 'همه آیتم‌ها' },
+      { id: 'roasted', name: 'برشته و زغالی (بریونی)' },
+      { id: 'crispy', name: 'سوخاری و کرانچی' },
+      { id: 'combos', name: 'پکیج‌های اقتصادی' },
+      { id: 'sides', name: 'پیش‌غذا و دورچین' },
+      { id: 'drinks', name: 'نوشیدنی‌ها' },
+    ];
+
+    const baseIds = new Set(baseCategories.map(c => c.id));
+    const customCats = Array.from(
+      new Set(
+        menuItems
+          .map(item => item.category)
+          .filter(cat => cat && !baseIds.has(cat))
+      )
+    );
+
+    const customCategoryObjects = customCats.map(cat => ({
+      id: cat,
+      name: cat
+    }));
+
+    return [...baseCategories, ...customCategoryObjects];
+  }, [menuItems]);
 
   const filteredItems = menuItems.filter(item => {
     const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -1122,7 +1140,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     </span>
                   )}
 
-                  {/* Hot item tag */}
+                  {/* Category tag */}
                   {item.category === 'roasted' && (
                     <span className="absolute top-3 right-3 z-10 bg-brand-primary text-white text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
                       <Flame className="w-3 h-3 text-white" />
@@ -1132,6 +1150,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   {item.category === 'crispy' && (
                     <span className="absolute top-3 right-3 z-10 bg-brand-light text-brand-primary border border-brand-primary/20 text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">
                       کرانچی ترد
+                    </span>
+                  )}
+                  {!['roasted', 'crispy', 'sides', 'drinks', 'combos'].includes(item.category) && item.category && (
+                    <span className="absolute top-3 right-3 z-10 bg-slate-900 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">
+                      {item.category}
                     </span>
                   )}
 

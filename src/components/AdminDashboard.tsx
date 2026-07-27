@@ -164,16 +164,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Menu Manager State
   const [menuSearch, setMenuSearch] = useState('');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [isEditingMenuItem, setIsEditingMenuItem] = useState<MenuItem | null>(null);
   const [isAddingMenuItem, setIsAddingMenuItem] = useState(false);
   const [menuFormName, setMenuFormName] = useState('');
   const [menuFormPrice, setMenuFormPrice] = useState<number>(0);
-  const [menuFormCategory, setMenuFormCategory] = useState<MenuItem['category']>('roasted');
+  const [menuFormCategory, setMenuFormCategory] = useState<string>('roasted');
+  const [customCategoryInput, setCustomCategoryInput] = useState<string>('');
+  const [isCustomCategoryMode, setIsCustomCategoryMode] = useState<boolean>(false);
   const [menuFormDesc, setMenuFormDesc] = useState('');
   const [menuFormAvailable, setMenuFormAvailable] = useState(true);
   const [menuFormStock, setMenuFormStock] = useState<string>('');
   const [menuFormImageUrl, setMenuFormImageUrl] = useState<string>('');
   const [imageSourceTab, setImageSourceTab] = useState<'upload' | 'url'>('upload');
+
+  // Custom categories list derived from menuItems
+  const existingCustomCategories = useMemo(() => {
+    const standardSet = new Set(['roasted', 'crispy', 'combos', 'sides', 'drinks']);
+    const customList: string[] = [];
+    menuItems.forEach(item => {
+      if (item.category && !standardSet.has(item.category) && !customList.includes(item.category)) {
+        customList.push(item.category);
+      }
+    });
+    return customList;
+  }, [menuItems]);
+
+  const allCategoriesList = useMemo(() => {
+    const base = [
+      { id: 'all', name: 'همه دسته‌ها' },
+      { id: 'roasted', name: 'برشته و زغالی' },
+      { id: 'crispy', name: 'سوخاری و کرانچی' },
+      { id: 'combos', name: 'پکیج‌های اقتصادی' },
+      { id: 'sides', name: 'پیش‌غذا و دورچین' },
+      { id: 'drinks', name: 'نوشیدنی‌ها' },
+    ];
+    const customObjs = existingCustomCategories.map(cat => ({
+      id: cat,
+      name: cat,
+    }));
+    return [...base, ...customObjs];
+  }, [existingCustomCategories]);
 
   // SMS Panel State
   const [smsTitle, setSmsTitle] = useState('');
@@ -863,6 +894,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const parsedStock = menuFormStock.trim() === '' ? undefined : Number(menuFormStock);
     const finalIsAvailable = (parsedStock !== undefined) ? (parsedStock > 0) : menuFormAvailable;
 
+    const finalCategory = (isCustomCategoryMode || menuFormCategory === 'new_custom')
+      ? (customCategoryInput.trim() || 'سایر')
+      : menuFormCategory;
+
     if (isEditingMenuItem) {
       // Edit mode
       setMenuItems(prev => prev.map(item => {
@@ -871,7 +906,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ...item,
             name: menuFormName,
             price: menuFormPrice,
-            category: menuFormCategory,
+            category: finalCategory,
             description: menuFormDesc,
             isAvailable: finalIsAvailable,
             dailyStock: parsedStock,
@@ -888,7 +923,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         id: 'm_' + Date.now(),
         name: menuFormName,
         price: menuFormPrice,
-        category: menuFormCategory,
+        category: finalCategory,
         description: menuFormDesc,
         isAvailable: finalIsAvailable,
         dailyStock: parsedStock,
@@ -906,13 +941,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormAvailable(true);
     setMenuFormStock('');
     setMenuFormImageUrl('');
+    setMenuFormCategory('roasted');
+    setCustomCategoryInput('');
+    setIsCustomCategoryMode(false);
   };
 
   const handleEditMenuClick = (item: MenuItem) => {
     setIsEditingMenuItem(item);
     setMenuFormName(item.name);
     setMenuFormPrice(item.price);
-    setMenuFormCategory(item.category);
+    
+    const standardCats = ['roasted', 'crispy', 'combos', 'sides', 'drinks'];
+    if (standardCats.includes(item.category) || existingCustomCategories.includes(item.category)) {
+      setMenuFormCategory(item.category);
+      setIsCustomCategoryMode(false);
+      setCustomCategoryInput('');
+    } else {
+      setMenuFormCategory('new_custom');
+      setIsCustomCategoryMode(true);
+      setCustomCategoryInput(item.category);
+    }
+
     setMenuFormDesc(item.description);
     // If dailyStock > 0, automatically consider item available
     const isAvail = (item.dailyStock !== undefined && item.dailyStock > 0) ? true : item.isAvailable;
@@ -1076,7 +1125,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const term = normalizePersianString(menuSearch);
     const name = normalizePersianString(m.name);
     const desc = normalizePersianString(m.description || '');
-    return name.includes(term) || desc.includes(term);
+    const cat = normalizePersianString(m.category || '');
+    const matchesSearch = name.includes(term) || desc.includes(term) || cat.includes(term);
+    const matchesCategory = selectedCategoryFilter === 'all' || m.category === selectedCategoryFilter;
+    return matchesSearch && matchesCategory;
   });
 
   const isAnyModalOpen = !!(
@@ -1899,6 +1951,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
+                {/* POS Category filter pills */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                  {allCategoriesList.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategoryFilter(cat.id)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border cursor-pointer ${
+                        selectedCategoryFilter === cat.id
+                          ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
+
                 {/* Food Catalog selection */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto max-h-[550px] pr-1">
                   {filteredMenuItems.map((item) => (
@@ -1913,10 +1983,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }`}
                     >
                       <div className="w-full">
-                        <div className="flex justify-between items-start">
+                        <div className="flex justify-between items-start gap-1">
                           <span className="font-bold text-slate-900 text-xs line-clamp-1">{item.name}</span>
-                          {item.category === 'roasted' && <span className="text-[9px] bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-md font-bold">زغالی</span>}
-                          {item.category === 'crispy' && <span className="text-[9px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded-md font-bold">سوخاری</span>}
+                          {item.category === 'roasted' && <span className="text-[9px] bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-md font-bold shrink-0">زغالی</span>}
+                          {item.category === 'crispy' && <span className="text-[9px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded-md font-bold shrink-0">سوخاری</span>}
+                          {item.category === 'combos' && <span className="text-[9px] bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-md font-bold shrink-0">پکیج</span>}
+                          {item.category === 'sides' && <span className="text-[9px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-md font-bold shrink-0">پیش‌غذا</span>}
+                          {item.category === 'drinks' && <span className="text-[9px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-md font-bold shrink-0">نوشیدنی</span>}
+                          {!['roasted', 'crispy', 'combos', 'sides', 'drinks'].includes(item.category) && item.category && (
+                            <span className="text-[9px] bg-orange-50 text-orange-800 border border-orange-200 px-1.5 py-0.5 rounded-md font-bold shrink-0">{item.category}</span>
+                          )}
                         </div>
                         <p className="text-[10px] text-slate-400 line-clamp-1 mt-1">{item.description}</p>
                       </div>
@@ -2961,9 +3037,53 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* List of active menu items with inline availability switch and action buttons */}
             <div className="bg-white rounded-2xl border border-slate-200/60 shadow-xs overflow-hidden">
-              <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                <span className="text-slate-800 text-xs font-bold">نمای کلی کاتالوگ غذاها</span>
-                <span className="text-slate-400 text-[10px]">تعداد محصولات ثبت شده: {menuItems.length} غذا</span>
+              <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <span className="text-slate-800 text-xs font-bold">نمای کلی کاتالوگ غذاها</span>
+                  <span className="text-slate-400 text-[10px] mr-2">({filteredMenuItems.length} از {menuItems.length} غذا)</span>
+                </div>
+
+                {/* Filter and search bar */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="جستجو در نام و دسته‌بندی..."
+                      value={menuSearch}
+                      onChange={(e) => setMenuSearch(e.target.value)}
+                      className="bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl py-1.5 pr-8 pl-3 text-xs outline-none w-48 sm:w-56 text-slate-800 font-medium"
+                    />
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5" />
+                  </div>
+
+                  <select
+                    value={selectedCategoryFilter}
+                    onChange={(e) => setSelectedCategoryFilter(e.target.value)}
+                    className="bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl py-1.5 px-3 text-xs font-bold outline-none cursor-pointer text-slate-700"
+                  >
+                    {allCategoriesList.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Horizontal Category Pill Bar */}
+              <div className="flex items-center gap-1.5 p-3 bg-slate-50/70 border-b border-slate-100 overflow-x-auto scrollbar-none">
+                {allCategoriesList.map(cat => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategoryFilter(cat.id)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                      selectedCategoryFilter === cat.id
+                        ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
               </div>
 
               <div className="overflow-x-auto">
@@ -2979,7 +3099,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {menuItems.map((item) => (
+                    {filteredMenuItems.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50">
                         <td className="p-4 font-bold text-slate-900">
                           <div className="flex items-center gap-2.5 text-right">
@@ -3005,6 +3125,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {item.category === 'sides' && 'پیش‌غذا و دورچین'}
                           {item.category === 'drinks' && 'نوشیدنی'}
                           {item.category === 'combos' && 'پکیج خانواده'}
+                          {!['roasted', 'crispy', 'sides', 'drinks', 'combos'].includes(item.category) && (
+                            <span className="bg-orange-50 text-orange-700 px-2 py-0.5 rounded-md font-bold text-[11px] border border-orange-200 inline-block">
+                              {item.category}
+                            </span>
+                          )}
                         </td>
                         <td className="p-4 font-bold text-slate-900">{item.price.toLocaleString('fa-IR')} تومان</td>
                         <td className="p-4 text-slate-500 max-w-xs truncate">{item.description}</td>
@@ -4782,6 +4907,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setMenuFormAvailable(true);
                   setMenuFormStock('');
                   setMenuFormImageUrl('');
+                  setMenuFormCategory('roasted');
+                  setCustomCategoryInput('');
+                  setIsCustomCategoryMode(false);
                 }}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
               >
@@ -4819,18 +4947,77 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">دسته‌بندی محصول: *</label>
-                      <select
-                        value={menuFormCategory}
-                        onChange={(e) => setMenuFormCategory(e.target.value as any)}
-                        className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer text-slate-800"
-                      >
-                        <option value="roasted">برشته و زغالی (بریونی)</option>
-                        <option value="crispy">سوخاری و کرانچی</option>
-                        <option value="combos">پکیج‌های اقتصادی و خانواده</option>
-                        <option value="sides">پیش‌غذا و دورچین</option>
-                        <option value="drinks">نوشیدنی‌ها</option>
-                      </select>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-[11px] font-bold text-slate-600">دسته‌بندی محصول: *</label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextMode = !isCustomCategoryMode;
+                            setIsCustomCategoryMode(nextMode);
+                            if (nextMode) {
+                              setMenuFormCategory('new_custom');
+                            } else {
+                              setMenuFormCategory('roasted');
+                            }
+                          }}
+                          className="text-[10px] text-orange-600 hover:text-orange-700 font-bold flex items-center gap-1 border-none bg-transparent cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>{isCustomCategoryMode ? 'انتخاب از لیست دسته‌ها' : '➕ ساخت دسته‌بندی جدید'}</span>
+                        </button>
+                      </div>
+
+                      {!isCustomCategoryMode ? (
+                        <select
+                          value={menuFormCategory}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === 'new_custom') {
+                              setIsCustomCategoryMode(true);
+                              setMenuFormCategory('new_custom');
+                            } else {
+                              setMenuFormCategory(val);
+                            }
+                          }}
+                          className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer text-slate-800"
+                        >
+                          <optgroup label="دسته‌بندی‌های پیش‌فرض">
+                            <option value="roasted">برشته و زغالی (بریونی)</option>
+                            <option value="crispy">سوخاری و کرانچی</option>
+                            <option value="combos">پکیج‌های اقتصادی و خانواده</option>
+                            <option value="sides">پیش‌غذا و دورچین</option>
+                            <option value="drinks">نوشیدنی‌ها</option>
+                          </optgroup>
+
+                          {existingCustomCategories.length > 0 && (
+                            <optgroup label="دسته‌بندی‌های ایجاد شده شما">
+                              {existingCustomCategories.map(cat => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+
+                          <optgroup label="افزودن">
+                            <option value="new_custom" className="font-extrabold text-orange-600">
+                              ➕ + ساخت دسته‌بندی دلخواه جدید...
+                            </option>
+                          </optgroup>
+                        </select>
+                      ) : (
+                        <div className="space-y-1">
+                          <input
+                            type="text"
+                            required
+                            value={customCategoryInput}
+                            onChange={(e) => setCustomCategoryInput(e.target.value)}
+                            placeholder="نام دسته‌بندی دلخواه (مثلاً: برگر، پیتزا، دسر...)"
+                            className="w-full bg-orange-50/60 border-2 border-orange-500/80 rounded-xl py-2 px-3 text-xs font-bold outline-none focus:border-orange-600 text-slate-900 placeholder:text-slate-400"
+                          />
+                          <p className="text-[10px] text-orange-600 font-bold">با ذخیره محصول، این دسته‌بندی به منو اضافه خواهد شد.</p>
+                        </div>
+                      )}
                     </div>
                   </div>
 
