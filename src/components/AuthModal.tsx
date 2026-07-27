@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, Customer, Order, StoreSettings } from '../types';
-import { Shield, User as UserIcon, Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone } from 'lucide-react';
+import { Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone } from 'lucide-react';
+import logoImage from '../assets/images/otragh.jpg';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -19,8 +20,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
   customers,
   setCustomers,
-  orders,
-  setOrders,
   settings
 }) => {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -44,6 +43,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [userOtpInput, setUserOtpInput] = useState('');
   const [timer, setTimer] = useState(120);
   const [otpUser, setOtpUser] = useState<User | null>(null);
+
+  // SMS Notification Simulation Toast state
   const [smsToast, setSmsToast] = useState<{ phone: string; message: string } | null>(null);
 
   // Auto-dismiss the live simulated SMS modal toast after 5 seconds
@@ -145,18 +146,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     const users = getSavedUsers();
-    const inputVal = username.trim().toLowerCase();
+    const inputVal = username.trim();
     
-    // Find user by phone, name or username
+    // Find user by phone number (or admin username for admin access)
     const user = users.find(u => {
       const uPhone = (u.phone || '').trim();
-      const uName = (u.name || '').trim().toLowerCase();
       const uUsername = (u.username || '').trim().toLowerCase();
-      return uPhone === username.trim() || uName === inputVal || uUsername === inputVal;
+      if (inputVal.toLowerCase() === 'admin' || (u.role === 'admin' && uUsername === inputVal.toLowerCase())) {
+        return true;
+      }
+      return uPhone === inputVal;
     });
 
     if (!user) {
-      setError('حسابی با این مشخصات یافت نشد.');
+      setError('حسابی با این شماره همراه یافت نشد.');
       return;
     }
 
@@ -330,398 +333,124 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       address: address.trim(),
       customerCode: codeStr,
       password: codeStr,
-      role: 'customer',
-      createdByAdmin: false
+      role: 'customer'
     };
 
-    // Add to customers database in localStorage
-    const newCustomerData: Customer = {
+    // Save user to pachini_users
+    const updatedUsers = [...users, newUser];
+    localStorage.setItem('pachini_users', JSON.stringify(updatedUsers));
+
+    // Save customer record to customers state & localStorage
+    const newCustomer: Customer = {
       id: newUserId,
       name: name.trim(),
       phone: phone.trim(),
-      address: address.trim(),
-      loyaltyPoints: 10, // 10 points signup bonus!
-      joinDate: '۱۴۰۵/۰۴/۲۴',
+      address: address.trim() || 'ثبت نشده',
+      joinDate: new Date().toLocaleDateString('fa-IR'),
       totalOrders: 0,
       totalSpent: 0,
       membershipCode: codeStr,
       customerCode: codeStr
     };
 
-    const nextCustomers = [...customersList, newCustomerData];
-    localStorage.setItem('pachini_customers', JSON.stringify(nextCustomers));
     if (setCustomers) {
-      setCustomers(nextCustomers);
-    }
-
-    // Now cascade to update orders so their past orders are visible to them online!
-    let ordersList: Order[] = [];
-    if (orders) {
-      ordersList = [...orders];
+      setCustomers(prev => [...prev, newCustomer]);
     } else {
-      const savedOrdersStr = localStorage.getItem('beryoon_orders');
-      if (savedOrdersStr) {
-        try { ordersList = JSON.parse(savedOrdersStr); } catch (e) {}
-      }
-    }
-    
-    const nextOrders = ordersList.map((o: Order) => {
-      if (o.customerPhone === phone.trim()) {
-        return {
-          ...o,
-          customerId: newUser.id,
-          customerName: newUser.name,
-          customerPhone: newUser.phone,
-          customerAddress: newUser.address || o.customerAddress
-        };
-      }
-      return o;
-    });
-    localStorage.setItem('beryoon_orders', JSON.stringify(nextOrders));
-    if (setOrders) {
-      setOrders(nextOrders);
+      const updatedCustomers = [...customersList, newCustomer];
+      localStorage.setItem('pachini_customers', JSON.stringify(updatedCustomers));
     }
 
-    // Save user to localStorage (with their generated/copied codes)
-    const updatedUsers = [...users, newUser];
-    localStorage.setItem('pachini_users', JSON.stringify(updatedUsers));
-
-    setSuccess(`ثبت‌نام شما با موفقیت انجام شد!
-کد اشتراک شما: ${codeStr}
-این کد، رمز ورود شما به حساب کاربری است. آن را نزد خود نگه دارید.`);
-
+    setSuccess(`حساب شما با موفقیت ساخته شد! کد اشتراک شما: ${codeStr}`);
     setTimeout(() => {
       onSuccess(newUser);
       resetForm();
       onClose();
-    }, 3000);
+    }, 1500);
   };
 
   return (
-    <div 
-      className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-[999]" 
-      style={{ direction: 'rtl' }}
-    >
-      <div className="bg-white rounded-t-3xl sm:rounded-3xl rounded-b-none sm:rounded-b-3xl shadow-2xl max-w-3xl w-full max-h-[92vh] sm:max-h-none overflow-hidden border border-slate-150 grid grid-cols-1 md:grid-cols-2 relative animate-fade-in">
-        
-        {/* Right side: food/brand gradient with image (hidden on mobile) */}
-        <div className="hidden md:flex flex-col justify-between p-8 text-white relative overflow-hidden min-h-[500px]">
-          {/* Background image */}
-          <img 
-            src="https://images.unsplash.com/photo-1598103442097-8b74394b98c6?auto=format&fit=crop&w=600&q=80" 
-            alt="بریونی زغالی داغ" 
-            className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-          />
-          {/* Brand Gradient Overlays */}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-brand-primary/50 mix-blend-multiply"></div>
-          <div className="absolute inset-0 bg-gradient-to-b from-brand-primary/15 via-transparent to-slate-950"></div>
-          
-          <div className="relative z-10 flex flex-col items-center justify-center h-full text-center space-y-6 my-auto">
-            <div className="p-3 bg-white/10 backdrop-blur-md rounded-full shadow-lg border border-white/20">
-              <Sparkles className="w-10 h-10 text-white animate-pulse" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in no-print">
+      {/* Simulated Live SMS Toast Notification */}
+      {smsToast && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border-2 border-brand-primary text-white p-4 rounded-2xl shadow-2xl max-w-sm w-full animate-bounce">
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+            <div className="flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-brand-primary animate-pulse" />
+              <span className="text-xs font-bold text-slate-200">پیامک شبیه‌سازی شده دریافت شد</span>
             </div>
-            
-            <div className="space-y-2">
-              <h4 className="font-black text-xl leading-relaxed text-white">بریونی زغالی اتراق ساری</h4>
-              <p className="text-xs text-slate-100 font-extrabold leading-relaxed max-w-xs">
-                طعم اصیل و لذت‌بخش بریونی بریان‌شده روی زغال طبیعی زنده درختان جنگلی! 🔥
-              </p>
-            </div>
-
-            <div className="bg-slate-950/60 backdrop-blur-md border border-white/10 rounded-2xl p-4 text-[11px] leading-relaxed max-w-xs text-right space-y-2 shadow-sm">
-              <p className="font-black text-white flex items-center gap-1">
-                <span>🎁</span>
-                <span>مزایای عضویت در باشگاه مشتریان:</span>
-              </p>
-              <ul className="space-y-1 text-slate-200 list-inside text-[10px]">
-                <li className="flex items-center gap-1">
-                  <span className="text-brand-light">•</span>
-                  <span>کسب امتیاز در هر خرید و دریافت تخفیف نقدی</span>
-                </li>
-                <li className="flex items-center gap-1">
-                  <span className="text-brand-light">•</span>
-                  <span>ثبت آدرس‌های متعدد برای ارسال سریع با پیک</span>
-                </li>
-                <li className="flex items-center gap-1">
-                  <span className="text-brand-light">•</span>
-                  <span>دسترسی به تخفیف‌های ویژه و کدهای پروموشن</span>
-                </li>
-              </ul>
-            </div>
+            <button
+              onClick={() => setSmsToast(null)}
+              className="text-slate-400 hover:text-white text-xs p-1"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
-          
-          <div className="relative z-10 text-center text-[10px] text-slate-200 font-semibold bg-slate-950/40 py-1 px-3 rounded-full mx-auto backdrop-blur-xs">
-            بریونی زغالی اتراق ساری - کیفیت، اصالت و سرعت
+          <p className="text-[11px] text-slate-300 font-mono text-right dir-rtl leading-relaxed">
+            {smsToast.message}
+          </p>
+          <div className="mt-2 text-[9px] text-slate-500 text-left dir-ltr font-mono">
+            شماره دریافت‌کننده: {smsToast.phone}
           </div>
         </div>
+      )}
 
-        {/* Left side: Form (visible on both mobile and desktop) */}
-        <div className="flex flex-col relative w-full">
-          
-          {/* Close Button */}
-          <button 
+      <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden flex flex-col max-h-[90vh] dir-rtl">
+        {/* Modal Header - Clean Minimalist Style with Otrag Logo */}
+        <div className="bg-white pt-6 pb-2 px-6 relative flex flex-col items-center justify-center text-center shrink-0">
+          <button
+            type="button"
             onClick={handleClose}
-            className="absolute top-4 left-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer z-10 border-none bg-transparent"
+            className="absolute top-4 left-4 text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 p-2 rounded-full transition-all border-none cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
 
-          {/* Top brand accent for mobile view */}
-          <div className="bg-brand-primary p-6 text-white text-center relative overflow-hidden md:hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-xl -mr-10 -mt-10"></div>
-            <Sparkles className="w-8 h-8 mx-auto mb-2 text-white animate-pulse" />
-            <h3 className="font-black text-lg">
-              {mode === 'signin' ? 'ورود به حساب کاربری' : 'ثبت‌نام و عضویت سریع'}
-            </h3>
-            <p className="text-[11px] text-white/80 mt-1">
-              {mode === 'signin' 
-                ? 'خوش آمدید! لطفا اطلاعات کاربری خود را جهت ورود ثبت نمایید.' 
-                : 'با عضویت سریع، تخفیف‌ها و جوایز ویژه اتراق را دریافت کنید.'}
-            </p>
+          <div className="w-16 h-16 rounded-2xl bg-slate-50 p-1 border border-slate-200 flex items-center justify-center mb-2 shadow-sm overflow-hidden shrink-0">
+            <img src={logoImage} alt="لوگوی اتراق" className="w-full h-full object-cover rounded-xl" />
           </div>
 
-          {/* Desktop Title Header */}
-          <div className="hidden md:block p-6 pb-2 text-right">
-            <h3 className="font-black text-lg text-slate-900 border-r-4 border-brand-primary pr-2">
-              {mode === 'signin' ? 'ورود به حساب کاربری' : 'ثبت‌نام و عضویت سریع'}
+          <h2 className="text-base font-black text-slate-900 tracking-tight">
+            {settings?.name || 'بریونی اتراق'}
+          </h2>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-6 overflow-y-auto flex-1 space-y-5">
+          {/* Contextual Title */}
+          <div className="text-center">
+            <h3 className="text-sm font-extrabold text-slate-800">
+              {otpMode
+                ? 'ورود با کد تایید یکبارمصرف'
+                : mode === 'signin'
+                ? 'ورود به حساب کاربری'
+                : 'عضویت و ثبت نام در اتراق'}
             </h3>
-            <p className="text-[11px] text-slate-500 mt-1">
-              {mode === 'signin' 
-                ? 'خوش آمدید! لطفا نام کاربری یا شماره همراه خود را جهت ورود وارد نمایید.' 
-                : 'با ثبت‌نام در سامانه، به خانواده مشتریان وفادار اتراق بپیوندید.'}
-            </p>
+            {otpMode ? (
+              <p className="text-[11px] text-slate-500 mt-1">
+                کد تایید ۴ رقمی به شماره همراه شما پیامک خواهد شد.
+              </p>
+            ) : null}
           </div>
 
-          <div className="p-6 space-y-4 max-h-[75vh] md:max-h-[60vh] overflow-y-auto">
-            {error && (
-              <div className="bg-red-50 text-red-700 text-[11px] font-bold p-3 rounded-xl border border-red-150 text-center animate-shake">
-                {error}
-              </div>
-            )}
+          {/* Feedback Messages */}
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3.5 rounded-2xl flex items-start gap-2.5 animate-shake">
+              <div className="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0" />
+              <div className="leading-relaxed font-semibold">{error}</div>
+            </div>
+          )}
 
-            {success && (
-              <div className="bg-emerald-50 text-emerald-700 text-[11px] font-bold p-3 rounded-xl border border-emerald-150 text-center flex items-center justify-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                {success}
-              </div>
-            )}
+          {success && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3.5 rounded-2xl flex items-start gap-2.5 animate-fade-in">
+              <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="leading-relaxed font-semibold">{success}</div>
+            </div>
+          )}
 
-            {mode === 'signin' ? (
-              otpMode ? (
-                otpStep === 1 ? (
-                  <form onSubmit={handleSendOtp} className="space-y-4">
-                    <div className="space-y-1.5 text-right">
-                      <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                        <Phone className="w-3.5 h-3.5 text-slate-400" />
-                        شماره موبایل: *
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        autoComplete="tel"
-                        name="otpPhone"
-                        value={otpPhone}
-                        onChange={(e) => setOtpPhone(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
-                        placeholder="مثال: 09123456789"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
-                    >
-                      ارسال کد
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpMode(false);
-                        setError('');
-                        setSuccess('');
-                      }}
-                      className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl cursor-pointer transition-all active:scale-[0.98] mt-2 border-none"
-                    >
-                      ورود با رمز عبور (کد اشتراک)
-                    </button>
-
-                    <div className="text-center pt-3 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => { setMode('signup'); setError(''); }}
-                        className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
-                      >
-                        هنوز حساب کاربری ندارید؟ ثبت‌نام و عضویت سریع
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <form onSubmit={handleVerifyOtp} className="space-y-4">
-                    <div className="bg-slate-50 p-3 rounded-2xl text-[11px] text-slate-650 leading-relaxed text-right space-y-1 border border-slate-100">
-                      <p>کد تایید ۴ رقمی به شماره همراه <strong>{otpPhone}</strong> ارسال شد.</p>
-                    </div>
-
-                    <div className="space-y-1.5 text-right">
-                      <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                        <Lock className="w-3.5 h-3.5 text-slate-400" />
-                        کد ۴ رقمی ورود: *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={4}
-                        disabled={timer <= 0}
-                        value={userOtpInput}
-                        onChange={(e) => setUserOtpInput(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-center text-base md:text-sm tracking-widest outline-none transition-all font-bold disabled:opacity-50"
-                        placeholder="----"
-                      />
-                    </div>
-
-                    {timer > 0 ? (
-                      <div className="text-right flex justify-between items-center px-1 text-[11px] text-slate-500 font-bold">
-                        <span className="flex items-center gap-1">⏱️ زمان باقی‌مانده:</span>
-                        <span className="font-mono text-brand-primary">
-                          {Math.floor(timer / 60)}:{(timer % 60).toString().padStart(2, '0')}
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="text-right space-y-2">
-                        <p className="text-[11px] font-bold text-red-600">❌ کد منقضی شد</p>
-                        <button
-                          type="button"
-                          onClick={handleResendOtp}
-                          className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl cursor-pointer transition-all active:scale-[0.98] border-none"
-                        >
-                          🔄 ارسال مجدد کد
-                        </button>
-                      </div>
-                    )}
-
-                    {timer > 0 && (
-                      <button
-                        type="submit"
-                        className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
-                      >
-                        تایید و ورود به حساب
-                      </button>
-                    )}
-
-                    <div className="text-center pt-3 border-t border-slate-100 flex flex-col gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOtpStep(1);
-                          setGeneratedOtp(null);
-                          setUserOtpInput('');
-                          setError('');
-                          setSuccess('');
-                        }}
-                        className="text-xs text-slate-500 hover:text-slate-850 font-bold transition-all cursor-pointer border-none bg-transparent"
-                      >
-                        تغییر شماره موبایل
-                      </button>
-                    </div>
-                  </form>
-                )
-              ) : (
-                <form onSubmit={handleSignIn} className="space-y-4">
-                  <div className="space-y-1.5 text-right">
-                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                      <UserIcon className="w-3.5 h-3.5 text-slate-400" />
-                      شماره همراه یا نام کاربری: *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      autoComplete="username tel"
-                      name="username"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-medium text-right"
-                      placeholder="مثال: محمد گلی یا 09119561327"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5 text-right">
-                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                      <Lock className="w-3.5 h-3.5 text-slate-400" />
-                      رمز ورود (کد اشتراک): *
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        autoComplete="current-password"
-                        name="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-base md:text-xs outline-none transition-all font-mono text-right"
-                        placeholder="رمز ورود شما"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute left-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer border-none bg-transparent"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
-                  >
-                    ورود ایمن به حساب
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpMode(true);
-                      setOtpStep(1);
-                      setError('');
-                      setSuccess('');
-                    }}
-                    className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl cursor-pointer transition-all active:scale-[0.98] mt-2 border-none"
-                  >
-                    ورود با رمز یکبار مصرف
-                  </button>
-                  
-                  <div className="text-center pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => { setMode('signup'); setError(''); }}
-                      className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
-                    >
-                      هنوز حساب کاربری ندارید؟ ثبت‌نام و عضویت سریع
-                    </button>
-                  </div>
-                </form>
-              )
-            ) : (
-              <form onSubmit={handleSignUp} className="space-y-4">
-                <div className="space-y-1.5 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <UserIcon className="w-3.5 h-3.5 text-slate-400" />
-                    نام و نام خانوادگی: *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    autoComplete="name"
-                    name="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-medium text-right"
-                    placeholder="مثال: محمد گلی"
-                  />
-                </div>
-
+          {/* OTP Mode Form */}
+          {otpMode ? (
+            otpStep === 1 ? (
+              <form onSubmit={handleSendOtp} className="space-y-4">
                 <div className="space-y-1.5 text-right">
                   <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
                     <Phone className="w-3.5 h-3.5 text-slate-400" />
@@ -731,100 +460,270 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     type="tel"
                     required
                     autoComplete="tel"
-                    name="phone"
-                    value={phone}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setPhone(val);
-                      if (val.length >= 10) {
-                        const match = getSavedCustomers().find((c: Customer) => c.phone === val);
-                        if (match) {
-                          if (!name) setName(match.name);
-                          if (!address && match.address) setAddress(match.address);
-                        }
-                      }
-                    }}
+                    value={otpPhone}
+                    onChange={(e) => setOtpPhone(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
-                    placeholder="مثال: 09123456789"
-                  />
-                </div>
-
-                {(() => {
-                  const match = phone.length >= 10 ? getSavedCustomers().find((c: Customer) => c.phone === phone) : null;
-                  if (match) {
-                    return (
-                      <div className="bg-sky-50 text-sky-800 border border-sky-100 p-3 rounded-2xl text-[10px] leading-relaxed animate-fade-in text-right">
-                        ✨ <strong>سابقه خرید قبلی با این شماره همراه یافت شد!</strong>
-                        <p className="mt-1">سیستم شما را با نام <strong>«{match.name}»</strong> شناسایی کرد. با تکمیل ثبت‌نام، تمام سفارشات قبلی و سوابق شما به این حساب آنلاین منتقل خواهد شد.</p>
-                      </div>
-                    );
-                  }
-                  return null;
-                })()}
-
-                <div className="space-y-1.5 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    آدرس دقیق پیش‌فرض جهت تحویل سفارش (اختیاری):
-                  </label>
-                  <textarea
-                    autoComplete="street-address"
-                    name="address"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all leading-relaxed text-right"
-                    placeholder="ساری، میدان ساعت، خیابان..."
-                    rows={2}
+                    placeholder="مثال: 09117400281"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full py-3 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl shadow-lg shadow-brand-primary/10 cursor-pointer transition-all active:scale-[0.98] mt-4 border-none"
+                  className="w-full bg-brand-primary hover:bg-orange-700 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
                 >
-                  ثبت نام و عضویت سریع
+                  <Smartphone className="w-4 h-4" />
+                  ارسال کد تایید یکبارمصرف
                 </button>
 
-                <div className="text-center pt-3 border-t border-slate-100">
+                <div className="text-center pt-2 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => { setMode('signin'); setError(''); }}
-                    className="text-xs text-brand-primary hover:text-brand-primary-hover font-extrabold transition-all cursor-pointer border-none bg-transparent"
+                    onClick={() => {
+                      setOtpMode(false);
+                      setMode('signin');
+                      setError('');
+                      setSuccess('');
+                    }}
+                    className="text-xs font-bold text-slate-500 hover:text-slate-800 bg-transparent border-none cursor-pointer transition-all"
                   >
-                    قبلاً ثبت‌نام کرده‌اید؟ ورود به حساب کاربری
+                    بازگشت به ورود با رمز عبور
                   </button>
                 </div>
               </form>
-            )}
-          </div>
+            ) : (
+              <form onSubmit={handleVerifyOtp} className="space-y-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1">
+                  <div className="text-[11px] text-slate-500">کد ۴ رقمی ارسال شده به شماره زیر را وارد کنید:</div>
+                  <div className="text-xs font-mono font-bold text-slate-800">{otpPhone}</div>
+                </div>
 
-          <div className="bg-slate-50 p-4 border-t border-slate-100 text-center text-[10px] text-slate-400 rounded-b-3xl mt-auto">
-            کلیه اطلاعات در حافظه محلی مرورگر (Local Storage) ذخیره می‌شوند.
-          </div>
+                <div className="space-y-1.5 text-right">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                    <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    کد تایید ۴ رقمی: *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={4}
+                    value={userOtpInput}
+                    onChange={(e) => setUserOtpInput(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-3 px-3 text-center text-lg outline-none transition-all font-mono font-black tracking-widest"
+                    placeholder="— — — —"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                  <span>زمان باقی‌مانده:</span>
+                  <span className="font-mono font-bold text-brand-primary">
+                    {Math.floor(timer / 60)}:{(timer % 60).toString().padStart(2, '0')}
+                  </span>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-brand-primary hover:bg-orange-700 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2"
+                >
+                  تایید و ورود به حساب
+                </button>
+
+                <div className="flex items-center justify-between pt-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setOtpStep(1)}
+                    className="text-slate-500 hover:text-slate-800 font-bold bg-transparent border-none cursor-pointer"
+                  >
+                    اصلاح شماره موبایل
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={timer > 0}
+                    onClick={handleResendOtp}
+                    className="text-brand-primary disabled:text-slate-400 font-bold bg-transparent border-none cursor-pointer"
+                  >
+                    ارسال مجدد کد
+                  </button>
+                </div>
+              </form>
+            )
+          ) : (
+            /* Password Mode Forms */
+            mode === 'signin' ? (
+              <form onSubmit={handleSignIn} className="space-y-4">
+                <div className="space-y-1.5 text-right">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                    <Phone className="w-3.5 h-3.5 text-slate-400" />
+                    شماره همراه: 
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    autoComplete="tel"
+                    name="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
+                    placeholder="مثال: 09117400281"
+                  />
+                </div>
+
+                <div className="space-y-1.5 text-right">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                      رمز عبور (کد اشتراک): 
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowForgotMsg(!showForgotMsg)}
+                      className="text-[10px] text-brand-primary hover:underline font-bold bg-transparent border-none cursor-pointer"
+                    >
+                      رمز عبور را فراموش کرده‌اید؟
+                    </button>
+                  </div>
+
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      name="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-base md:text-xs outline-none transition-all font-mono text-right"
+                      placeholder="رمز عبور خود را وارد کنید"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 bg-transparent border-none cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {showForgotMsg && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-800 text-[11px] p-3 rounded-xl leading-relaxed">
+                    💡 رمز عبور پیش‌فرض شما همان <strong>کد اشتراک ۴ رقمی</strong> شماست. در صورت فراموشی یا عدم دسترسی، می‌توانید از دکمه «ورود سریع با کد یکبار مصرف پیامکی» زیر استفاده کنید.
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="w-full bg-brand-primary hover:bg-orange-700 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
+                >
+                  ورود به حساب کاربری
+                </button>
+
+                <div className="pt-2 border-t border-slate-100 mt-3 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpMode(true);
+                      setOtpStep(1);
+                      setError('');
+                      setSuccess('');
+                    }}
+                    className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl transition-all text-xs border-none cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Smartphone className="w-4 h-4 text-brand-primary" />
+                    ورود سریع با کد یکبار مصرف (پیامک)
+                  </button>
+
+                  <div className="text-center pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('signup');
+                        setOtpMode(false);
+                        setError('');
+                        setSuccess('');
+                      }}
+                      className="text-xs font-bold text-slate-500 hover:text-brand-primary bg-transparent border-none cursor-pointer transition-all"
+                    >
+                      هنوز ثبت‌نام نکرده‌اید؟ <span className="text-brand-primary underline">عضویت و ثبت‌نام جدید</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              /* Sign Up Form */
+              <form onSubmit={handleSignUp} className="space-y-3.5">
+                <div className="space-y-1 text-right">
+                  <label className="text-[11px] font-bold text-slate-500">
+                    نام و نام خانوادگی: 
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-bold text-right"
+                    placeholder="مثال: سینا الطافی"
+                  />
+                </div>
+
+                <div className="space-y-1 text-right">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                    <Phone className="w-3.5 h-3.5 text-slate-400" />
+                    شماره همراه (شناسه ورود): 
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
+                    placeholder="مثال: 09117400281"
+                  />
+                </div>
+
+                <div className="space-y-1 text-right">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                    آدرس تحویل سفارش:
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all text-right resize-none"
+                    placeholder="مثال: خیابان، کوچه، پلاک، واحد"
+                  />
+                </div>
+
+                <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[11px] text-slate-600 leading-relaxed">
+                  💡 پس از ثبت‌نام، یک <strong>کد اشتراک اختصاصی</strong> برای شما صادر می‌شود که هم به عنوان کد تخفیف باشگاه مشتریان و هم به عنوان رمز عبور شما عمل خواهد کرد.
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-brand-primary hover:bg-orange-700 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
+                >
+                  ثبت‌نام و دریافت کد اشتراک
+                </button>
+
+                <div className="text-center pt-3 border-t border-slate-100 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('signin');
+                      setOtpMode(false);
+                      setError('');
+                      setSuccess('');
+                    }}
+                    className="text-xs font-bold text-slate-500 hover:text-brand-primary bg-transparent border-none cursor-pointer transition-all"
+                  >
+                    قبلاً ثبت‌نام کرده‌اید؟ <span className="text-brand-primary underline">ورود به حساب کاربری</span>
+                  </button>
+                </div>
+              </form>
+            )
+          )}
         </div>
       </div>
-      {smsToast && (
-        <div className="fixed top-4 left-4 z-[9999] bg-slate-900 text-white rounded-2xl shadow-2xl p-4 border border-slate-800 flex items-start gap-3 max-w-sm" style={{ direction: 'rtl' }}>
-          <div className="p-2 bg-orange-500/20 text-orange-400 rounded-xl shrink-0">
-            <Smartphone className="w-5 h-5 animate-pulse" />
-          </div>
-          <div className="space-y-1.5 flex-1 text-right">
-            <div className="flex justify-between items-center gap-2">
-              <span className="font-extrabold text-[10px] text-orange-400 bg-orange-950/40 px-2 py-0.5 rounded-md">✉️ مخابره پیامک زنده (شبیه‌ساز)</span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[9px] font-mono text-slate-400 shrink-0">{smsToast.phone}</span>
-                <button 
-                  onClick={() => setSmsToast(null)} 
-                  className="p-0.5 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition-colors cursor-pointer border-none bg-transparent flex items-center justify-center"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-            <p className="text-[10px] text-slate-200 leading-relaxed font-semibold whitespace-pre-wrap">{smsToast.message}</p>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

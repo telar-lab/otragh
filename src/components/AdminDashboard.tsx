@@ -2601,7 +2601,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="relative">
                     <input
                       type="text"
-                      placeholder="مثال: محمد گلی، PA-1042..."
+                      placeholder="مثال: سینا الطافی، PA-1042..."
                       value={historySearchQuery}
                       onChange={(e) => setHistorySearchQuery(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pr-9 pl-3 text-xs outline-none focus:border-orange-500 transition-all font-semibold"
@@ -3457,7 +3457,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     value={newCustName}
                     onChange={(e) => setNewCustName(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-bold"
-                    placeholder="مثال: محمد گلی"
+                    placeholder="مثال: سینا الطافی"
                   />
                 </div>
 
@@ -3469,7 +3469,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     value={newCustPhone}
                     onChange={(e) => setNewCustPhone(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
-                    placeholder="مثال: 09119561327"
+                    placeholder="مثال: 09117400281"
                   />
                 </div>
 
@@ -3750,7 +3750,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={quickCustName}
                   onChange={(e) => setQuickCustName(e.target.value)}
                   className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-orange-500 font-bold"
-                  placeholder="مثال: محمد گلی"
+                  placeholder="مثال: سینا الطافی"
                 />
               </div>
 
@@ -3761,7 +3761,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={quickCustPhone}
                   onChange={(e) => setQuickCustPhone(e.target.value)}
                   className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
-                  placeholder="مثال: 09119561327"
+                  placeholder="مثال: 09117400281"
                 />
               </div>
 
@@ -4452,7 +4452,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     value={editCustName}
                     onChange={(e) => setEditCustName(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-sky-500 font-bold"
-                    placeholder="مثال: محمد گلی"
+                    placeholder="مثال: سینا الطافی"
                   />
                 </div>
 
@@ -4464,7 +4464,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={editCustPhone}
                   onChange={(e) => setEditCustPhone(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-sky-500 font-mono font-bold text-right"
-                  placeholder="مثال: 09119561327"
+                  placeholder="مثال: 09117400281"
                 />
               </div>
 

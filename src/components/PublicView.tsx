@@ -3068,7 +3068,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         value={profileName}
                         onChange={(e) => setProfileName(e.target.value)}
                         className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2.5 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-bold transition-all text-right"
-                        placeholder="مثال: محمد گلی"
+                        placeholder="مثال: سینا الطافی"
                       />
                     </div>
 
@@ -3080,7 +3080,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         value={profilePhone}
                         onChange={(e) => setProfilePhone(e.target.value)}
                         className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2.5 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-mono font-bold text-right transition-all"
-                        placeholder="مثال: 09119561327"
+                        placeholder="مثال: 09117400281"
                       />
                       <span className="block text-[9px] text-slate-400 leading-relaxed">
                         💡 تلفن همراه شما برای ورود به حساب و تطبیق فاکتورهای قبلی شما استفاده می‌شود. تغییر آن باعث تغییر شماره کاربری شما خواهد شد.
