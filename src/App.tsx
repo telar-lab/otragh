@@ -4,12 +4,13 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { MenuItem, Customer, Order, StoreSettings, User } from './types';
+import { MenuItem, Customer, Order, StoreSettings, User, Category } from './types';
 import { 
   INITIAL_MENU_ITEMS, 
   INITIAL_CUSTOMERS, 
   INITIAL_ORDERS, 
-  INITIAL_SETTINGS 
+  INITIAL_SETTINGS,
+  INITIAL_CATEGORIES
 } from './data/initialData';
 import { PublicView } from './components/PublicView';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -48,6 +49,17 @@ export default function App() {
   }
 
   // --- ROBUST LOCAL STORAGE INTEGRATION ---
+  const [categories, setCategories] = useState<Category[]>(() => {
+    const saved = localStorage.getItem('beryoon_categories');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) {}
+    }
+    return INITIAL_CATEGORIES;
+  });
+
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
     const saved = localStorage.getItem('beryoon_menu');
     return saved ? JSON.parse(saved) : INITIAL_MENU_ITEMS;
@@ -193,6 +205,10 @@ export default function App() {
 
   // Save state to localStorage whenever changed
   useEffect(() => {
+    localStorage.setItem('beryoon_categories', JSON.stringify(categories));
+  }, [categories]);
+
+  useEffect(() => {
     localStorage.setItem('beryoon_menu', JSON.stringify(menuItems));
   }, [menuItems]);
 
@@ -251,6 +267,8 @@ export default function App() {
         <PublicView 
           menuItems={menuItems} 
           setMenuItems={setMenuItems}
+          categories={categories}
+          setCategories={setCategories}
           settings={settings} 
           onEnterAdmin={handleEnterAdminClick}
           currentUser={currentUser}
@@ -264,6 +282,8 @@ export default function App() {
         <AdminDashboard 
           menuItems={menuItems}
           setMenuItems={setMenuItems}
+          categories={categories}
+          setCategories={setCategories}
           customers={customers}
           setCustomers={setCustomers}
           orders={orders}

@@ -3,7 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MenuItem, Customer, Order, StoreSettings } from '../types';
+import { MenuItem, Customer, Order, StoreSettings, Category } from '../types';
+
+export const INITIAL_CATEGORIES: Category[] = [
+  { id: 'roasted', name: 'برشته و زغالی (بریونی)' },
+  { id: 'crispy', name: 'سوخاری و کرانچی' },
+  { id: 'combos', name: 'پکیج‌های اقتصادی' },
+  { id: 'sides', name: 'پیش‌غذا و دورچین' },
+  { id: 'drinks', name: 'نوشیدنی‌ها' },
+];
 
 export const INITIAL_MENU_ITEMS: MenuItem[] = [
   {

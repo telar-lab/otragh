@@ -3,6 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+export interface Category {
+  id: string;
+  name: string;
+}
+
 export interface User {
   id: string;
   username: string;

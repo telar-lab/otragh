@@ -9,7 +9,7 @@
 // No generic orange, no unrelated colors
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { MenuItem, StoreSettings, User, Order, Customer } from '../types';
+import { MenuItem, StoreSettings, User, Order, Customer, Category } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
@@ -28,6 +28,8 @@ import logoImage from '../assets/images/otragh.jpg';
 interface PublicViewProps {
   menuItems: MenuItem[];
   setMenuItems?: React.Dispatch<React.SetStateAction<MenuItem[]>>;
+  categories?: Category[];
+  setCategories?: React.Dispatch<React.SetStateAction<Category[]>>;
   settings: StoreSettings;
   onEnterAdmin: () => void;
   currentUser: User | null;
@@ -41,6 +43,8 @@ interface PublicViewProps {
 export const PublicView: React.FC<PublicViewProps> = ({ 
   menuItems, 
   setMenuItems,
+  categories: categoriesProp,
+  setCategories,
   settings, 
   onEnterAdmin,
   currentUser,
@@ -359,36 +363,63 @@ export const PublicView: React.FC<PublicViewProps> = ({
   };
 
   const categories = useMemo(() => {
-    const baseCategories = [
-      { id: 'all', name: 'همه آیتم‌ها' },
-      { id: 'roasted', name: 'برشته و زغالی (بریونی)' },
-      { id: 'crispy', name: 'سوخاری و کرانچی' },
-      { id: 'combos', name: 'پکیج‌های اقتصادی' },
-      { id: 'sides', name: 'پیش‌غذا و دورچین' },
-      { id: 'drinks', name: 'نوشیدنی‌ها' },
-    ];
+    const list: { id: string; name: string }[] = [{ id: 'all', name: 'همه آیتم‌ها' }];
+    const addedIds = new Set<string>();
 
-    const baseIds = new Set(baseCategories.map(c => c.id));
-    const customCats = Array.from(
-      new Set(
-        menuItems
-          .map(item => item.category)
-          .filter(cat => cat && !baseIds.has(cat))
-      )
-    );
+    if (categoriesProp && categoriesProp.length > 0) {
+      categoriesProp.forEach(c => {
+        list.push({ id: c.id, name: c.name });
+        addedIds.add(c.id);
+        addedIds.add(c.name);
+      });
+    } else {
+      const defaults = [
+        { id: 'roasted', name: 'برشته و زغالی' },
+        { id: 'crispy', name: 'سوخاری و کرانچی' },
+        { id: 'combos', name: 'پکیج‌های اقتصادی' },
+        { id: 'sides', name: 'پیش‌غذا و دورچین' },
+        { id: 'drinks', name: 'نوشیدنی‌ها' },
+      ];
+      defaults.forEach(c => {
+        list.push(c);
+        addedIds.add(c.id);
+        addedIds.add(c.name);
+      });
+    }
 
-    const customCategoryObjects = customCats.map(cat => ({
-      id: cat,
-      name: cat
-    }));
+    // Append any extra item categories
+    menuItems.forEach(item => {
+      if (item.category && !addedIds.has(item.category)) {
+        list.push({ id: item.category, name: item.category });
+        addedIds.add(item.category);
+      }
+    });
 
-    return [...baseCategories, ...customCategoryObjects];
-  }, [menuItems]);
+    return list;
+  }, [categoriesProp, menuItems]);
+
+  const getCategoryName = (catId: string) => {
+    if (!catId) return 'سایر';
+    const match = categories.find(c => c.id === catId || c.name === catId);
+    if (match && match.id !== 'all') return match.name;
+    if (catId === 'roasted') return 'برشته و زغالی';
+    if (catId === 'crispy') return 'سوخاری و کرانچی';
+    if (catId === 'combos') return 'پکیج‌های اقتصادی';
+    if (catId === 'sides') return 'پیش‌غذا و دورچین';
+    if (catId === 'drinks') return 'نوشیدنی‌ها';
+    return catId;
+  };
 
   const filteredItems = menuItems.filter(item => {
-    const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          item.description.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
+    const term = searchTerm.toLowerCase();
+    const matchesSearch = item.name.toLowerCase().includes(term) || 
+                          item.description.toLowerCase().includes(term);
+    const catName = getCategoryName(item.category);
+    const selectedObj = categories.find(c => c.id === selectedCategory);
+    const matchesCategory = selectedCategory === 'all' || 
+                            item.category === selectedCategory || 
+                            catName === selectedCategory ||
+                            (selectedObj && (item.category === selectedObj.name || catName === selectedObj.name));
     return matchesSearch && matchesCategory;
   });
 
@@ -1141,22 +1172,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   )}
 
                   {/* Category tag */}
-                  {item.category === 'roasted' && (
-                    <span className="absolute top-3 right-3 z-10 bg-brand-primary text-white text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
-                      <Flame className="w-3 h-3 text-white" />
-                      زغالی داغ
-                    </span>
-                  )}
-                  {item.category === 'crispy' && (
-                    <span className="absolute top-3 right-3 z-10 bg-brand-light text-brand-primary border border-brand-primary/20 text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">
-                      کرانچی ترد
-                    </span>
-                  )}
-                  {!['roasted', 'crispy', 'sides', 'drinks', 'combos'].includes(item.category) && item.category && (
-                    <span className="absolute top-3 right-3 z-10 bg-slate-900 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">
-                      {item.category}
-                    </span>
-                  )}
+                  <span className="absolute top-3 right-3 z-10 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm border border-white/10">
+                    {item.category === 'roasted' && <Flame className="w-3 h-3 text-orange-400" />}
+                    {getCategoryName(item.category)}
+                  </span>
 
                   {/* Heart like button */}
                   <button
