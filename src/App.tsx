@@ -14,6 +14,7 @@ import {
 import { PublicView } from './components/PublicView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthModal } from './components/AuthModal';
+import { useAppRoute, navigate } from './router';
 
 export default function App() {
   // --- AUTOMATIC DATABASE VERSION SYNC (Forcing update to new Sari initial data) ---
@@ -165,11 +166,30 @@ export default function App() {
     return user;
   });
 
+  // Router state sync
+  const [route] = useAppRoute();
+
   // Track if user is in 'public' view or 'admin' view
   const [currentView, setCurrentView] = useState<'public' | 'admin'>('public');
   
   // Auth Modal State
   const [showAuthModal, setShowAuthModal] = useState(false);
+
+  // Synchronize router path with app views and modals
+  useEffect(() => {
+    if (route.view === 'admin') {
+      if (currentUser?.role === 'admin') {
+        setCurrentView('admin');
+        setShowAuthModal(false);
+      } else {
+        setCurrentView('public');
+        setShowAuthModal(true);
+      }
+    } else {
+      setCurrentView('public');
+      setShowAuthModal(route.showAuthModal);
+    }
+  }, [route, currentUser]);
 
   // Save state to localStorage whenever changed
   useEffect(() => {
@@ -206,16 +226,21 @@ export default function App() {
       }
     }
     setCurrentUser(userToSet);
+    setShowAuthModal(false);
     if (userToSet.role === 'admin') {
-      setCurrentView('admin');
+      navigate('/admin');
+    } else {
+      if (route.path === '/login' || route.path === '/auth') {
+        navigate('/');
+      }
     }
   };
 
   const handleEnterAdminClick = () => {
     if (currentUser && currentUser.role === 'admin') {
-      setCurrentView('admin');
+      navigate('/admin');
     } else {
-      setShowAuthModal(true);
+      navigate('/login');
     }
   };
 
@@ -245,14 +270,19 @@ export default function App() {
           setOrders={setOrders}
           settings={settings}
           setSettings={setSettings}
-          onExit={() => setCurrentView('public')}
+          onExit={() => navigate('/')}
         />
       )}
 
       {/* Auth Modal (Sign In / Sign Up) */}
       <AuthModal
         isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
+        onClose={() => {
+          setShowAuthModal(false);
+          if (route.path === '/login' || route.path === '/auth' || route.path.startsWith('/admin')) {
+            navigate('/');
+          }
+        }}
         customers={customers}
         setCustomers={setCustomers}
         orders={orders}

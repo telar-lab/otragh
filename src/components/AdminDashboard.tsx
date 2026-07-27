@@ -16,6 +16,7 @@ import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { normalizePersianString, calculateOrderTotals, storageHelper } from '../utils';
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
+import { useAppRoute, navigate } from '../router';
 
 import logoImage from '../assets/images/otragh.jpg';
 
@@ -85,8 +86,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   settings, setSettings,
   onExit
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('reports');
+  const [route] = useAppRoute();
+  const [activeTab, setActiveTab] = useState<AdminTab>(route.adminTab || 'reports');
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    if (route.view === 'admin' && route.adminTab) {
+      setActiveTab(route.adminTab);
+    }
+  }, [route.view, route.adminTab]);
+
+  const handleTabChange = (tab: AdminTab) => {
+    setActiveTab(tab);
+    setSelectedCustomerDetail(null);
+    setMobileMenuOpen(false);
+    navigate('/admin/' + tab);
+  };
 
   // --- PERSISTENT MOCK STATE FOR SMS CAMPAIGNS ---
   const [smsCampaigns, setSmsCampaigns] = useState<SMSCampaign[]>([
@@ -1150,7 +1165,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* Nav Items */}
           <nav className="space-y-1">
             <button
-              onClick={() => { setActiveTab('reports'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              onClick={() => handleTabChange('reports')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'reports' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
@@ -1160,7 +1175,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('pos'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              onClick={() => handleTabChange('pos')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'pos' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
@@ -1170,7 +1185,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('customers'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              onClick={() => handleTabChange('customers')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'customers' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
@@ -1180,7 +1195,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('history'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              onClick={() => handleTabChange('history')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'history' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
@@ -1190,7 +1205,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('menu'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              onClick={() => handleTabChange('menu')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'menu' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
@@ -1200,7 +1215,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('sms'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              onClick={() => handleTabChange('sms')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'sms' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
@@ -1210,7 +1225,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => { setActiveTab('settings'); setSelectedCustomerDetail(null); setMobileMenuOpen(false); }}
+              onClick={() => handleTabChange('settings')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'settings' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}

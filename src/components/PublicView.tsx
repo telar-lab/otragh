@@ -20,6 +20,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
+import { useAppRoute, navigate } from '../router';
 
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
@@ -55,11 +56,30 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   // Custom interactive UX states
+  const [route] = useAppRoute();
   const [selectedDetailItem, setSelectedDetailItem] = useState<MenuItem | null>(null);
   const [showMyAccountModal, setShowMyAccountModal] = useState(false);
   const [myAccountActiveTab, setMyAccountActiveTab] = useState<'orders' | 'loyalty' | 'addresses' | 'profile'>('orders');
   const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+
+  // Sync route path with modals
+  useEffect(() => {
+    if (route.showAccountModal) {
+      setShowMyAccountModal(true);
+      if (route.accountTab) {
+        setMyAccountActiveTab(route.accountTab);
+      }
+    } else {
+      setShowMyAccountModal(false);
+    }
+
+    if (route.showAuthModal) {
+      setShowAuthModalInPublic(true);
+    } else {
+      setShowAuthModalInPublic(false);
+    }
+  }, [route.showAccountModal, route.accountTab, route.showAuthModal]);
 
   // Item customization states
   const [customRoasted, setCustomRoasted] = useState<string>('معمولی'); // معمولی, بسیار برشته, آبدار
@@ -748,6 +768,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               onClick={() => {
                                 setCurrentUser(null);
                                 setIsProfileDropdownOpen(false);
+                                navigate('/');
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-red-50 text-red-600 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
                             >
@@ -759,9 +780,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           <>
                             <button
                               onClick={() => {
-                                setMyAccountActiveTab('orders');
-                                setShowMyAccountModal(true);
                                 setIsProfileDropdownOpen(false);
+                                navigate('/account');
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
                             >
@@ -775,6 +795,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               onClick={() => {
                                 setCurrentUser(null);
                                 setIsProfileDropdownOpen(false);
+                                navigate('/');
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-red-50 text-red-600 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
                             >
@@ -790,7 +811,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               </div>
             ) : (
               <button 
-                onClick={() => setShowAuthModalInPublic(true)}
+                onClick={() => navigate('/login')}
                 className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-650 flex items-center justify-center cursor-pointer border-none shadow-sm transition-all focus:outline-none"
                 title="ورود / عضویت"
               >
@@ -2209,16 +2230,26 @@ export const PublicView: React.FC<PublicViewProps> = ({
       {/* Auth Modal Trigger */}
       <AuthModal
         isOpen={showAuthModalInPublic}
-        onClose={() => setShowAuthModalInPublic(false)}
+        onClose={() => {
+          setShowAuthModalInPublic(false);
+          if (route.path === '/login' || route.path === '/auth') {
+            navigate('/');
+          }
+        }}
         customers={customers}
         setCustomers={setCustomers}
         orders={orders}
         setOrders={setOrders}
         onSuccess={(user) => {
           setCurrentUser(user);
-          // If customer, auto reopen cart with their details filled
-          if (user.role === 'customer' && cart.length > 0) {
-            setIsCartOpen(true);
+          setShowAuthModalInPublic(false);
+          if (user.role === 'admin') {
+            navigate('/admin');
+          } else {
+            navigate('/');
+            if (cart.length > 0) {
+              setIsCartOpen(true);
+            }
           }
         }}
       />
@@ -2497,7 +2528,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowMyAccountModal(false)}
+                  onClick={() => {
+                    setShowMyAccountModal(false);
+                    navigate('/');
+                  }}
                   className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent"
                 >
                   <X className="w-4 h-4" />
@@ -2516,7 +2550,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   return (
                     <button
                       key={t.id}
-                      onClick={() => setMyAccountActiveTab(t.id as any)}
+                      onClick={() => {
+                        const tabId = t.id as 'orders' | 'loyalty' | 'addresses' | 'profile';
+                        setMyAccountActiveTab(tabId);
+                        if (tabId === 'orders') navigate('/orders');
+                        else if (tabId === 'loyalty') navigate('/club');
+                        else if (tabId === 'addresses') navigate('/addresses');
+                        else if (tabId === 'profile') navigate('/account');
+                      }}
                       className={`h-full w-full flex flex-col items-center justify-center transition-all border-b-2 cursor-pointer ${
                         isActive 
                           ? 'border-red-700 text-red-750 bg-white font-black' 
