@@ -715,12 +715,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       {/* Dropdown Header: Name & Membership Code (non-clickable) */}
                       <div className="px-4 py-3 bg-slate-50/50 flex flex-col gap-1 shrink-0 select-none border-b border-slate-100">
                         <p className="font-black text-slate-900 text-xs">{currentUser.name || (currentUser.role === 'admin' ? 'مدیر سیستم' : 'مشتری عزیز')}</p>
-                        {currentUser.membershipCode && (
+                        {(currentUser.membershipCode || currentUser.customerCode) && (
                           <p className="text-brand-primary font-bold text-[9px] bg-brand-primary/5 px-1.5 py-0.5 rounded-sm inline-block w-fit">
-                            کد اشتراک: {currentUser.membershipCode}
+                            کد اشتراک: {currentUser.membershipCode || currentUser.customerCode}
                           </p>
                         )}
-                        {!currentUser.membershipCode && currentUser.role === 'admin' && (
+                        {!(currentUser.membershipCode || currentUser.customerCode) && currentUser.role === 'admin' && (
                           <p className="text-slate-400 font-bold text-[9px]">
                             نقش: مدیر سیستم
                           </p>
@@ -2482,9 +2482,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <div className="text-right">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-black text-sm text-slate-900">{currentUser.name}</h3>
-                      {currentUser.membershipCode ? (
+                      {(currentUser.membershipCode || currentUser.customerCode) ? (
                         <span className="bg-brand-primary/10 text-brand-primary text-[10px] font-bold px-2 py-0.5 rounded-lg">
-                          کد عضویت: {currentUser.membershipCode}
+                          کد عضویت: {currentUser.membershipCode || currentUser.customerCode}
                         </span>
                       ) : (
                         <span className="bg-slate-100 text-slate-500 text-[10px] font-bold px-2 py-0.5 rounded-lg">

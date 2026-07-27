@@ -197,8 +197,16 @@ export default function App() {
   }, [currentUser]);
 
   const handleAuthSuccess = (user: User) => {
-    setCurrentUser(user);
-    if (user.role === 'admin') {
+    let userToSet = { ...user };
+    if (userToSet.role === 'customer') {
+      const code = userToSet.membershipCode || userToSet.customerCode;
+      if (code) {
+        userToSet.membershipCode = code;
+        userToSet.customerCode = code;
+      }
+    }
+    setCurrentUser(userToSet);
+    if (userToSet.role === 'admin') {
       setCurrentView('admin');
     }
   };

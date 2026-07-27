@@ -173,9 +173,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (userCopy.role === 'customer') {
       const customersList = getSavedCustomers();
       const customerInfo = customersList.find(c => c.phone === userCopy.phone || c.id === userCopy.id);
-      if (customerInfo) {
-        userCopy.membershipCode = customerInfo.membershipCode;
-        userCopy.customerCode = customerInfo.customerCode;
+      const code = customerInfo?.membershipCode || customerInfo?.customerCode || userCopy.membershipCode || userCopy.customerCode;
+      if (code) {
+        userCopy.membershipCode = code;
+        userCopy.customerCode = code;
       }
     }
 
@@ -243,9 +244,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (userCopy.role === 'customer') {
       const customersList = getSavedCustomers();
       const customerInfo = customersList.find(c => c.phone === userCopy.phone || c.id === userCopy.id);
-      if (customerInfo) {
-        userCopy.membershipCode = customerInfo.membershipCode;
-        userCopy.customerCode = customerInfo.customerCode;
+      const code = customerInfo?.membershipCode || customerInfo?.customerCode || userCopy.membershipCode || userCopy.customerCode;
+      if (code) {
+        userCopy.membershipCode = code;
+        userCopy.customerCode = code;
       }
     }
 
@@ -283,7 +285,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     // Phone validation (simple iranian mobile check)
     if (!/^09\d{9}$/.test(phone.trim())) {
-      setError('شماره همراه وارد شده نامعتبر است. نمونه صحیح: 09123456789');
+      setError('شماره همراه وارد شده نامعتبر است. نمونه صحیح: 09117400281');
       return;
     }
 
@@ -331,6 +333,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       name: name.trim(),
       phone: phone.trim(),
       address: address.trim(),
+      membershipCode: codeStr,
       customerCode: codeStr,
       password: codeStr,
       role: 'customer'
@@ -454,7 +457,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="space-y-1.5 text-right">
                   <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
                     <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    شماره همراه: *
+                    شماره همراه: 
                   </label>
                   <input
                     type="tel"
