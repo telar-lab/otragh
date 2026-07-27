@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, Customer, Order, StoreSettings } from '../types';
-import { Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone } from 'lucide-react';
+import { Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone, User as UserIcon } from 'lucide-react';
 import logoImage from '../assets/images/otragh.jpg';
 
 interface AuthModalProps {
@@ -388,16 +388,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <p className="text-[11px] text-slate-300 font-mono text-right dir-rtl leading-relaxed">
+          <p dir="rtl" className="text-[11px] text-slate-300 font-mono text-right leading-relaxed">
             {smsToast.message}
           </p>
-          <div className="mt-2 text-[9px] text-slate-500 text-left dir-ltr font-mono">
+          <div dir="ltr" className="mt-2 text-[9px] text-slate-500 text-left font-mono">
             شماره دریافت‌کننده: {smsToast.phone}
           </div>
         </div>
       )}
 
-      <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden flex flex-col max-h-[90vh] dir-rtl">
+      <div dir="rtl" className="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header - Clean Minimalist Style with Otrag Logo */}
         <div className="bg-white pt-6 pb-2 px-6 relative flex flex-col items-center justify-center text-center shrink-0">
           <button
@@ -454,10 +454,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {otpMode ? (
             otpStep === 1 ? (
               <form onSubmit={handleSendOtp} className="space-y-4">
-                <div className="space-y-1.5 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    شماره همراه: 
+                <div className="space-y-1.5 text-right" dir="rtl">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>شماره همراه:</span>
                   </label>
                   <input
                     type="tel"
@@ -500,10 +500,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div className="text-xs font-mono font-bold text-slate-800">{otpPhone}</div>
                 </div>
 
-                <div className="space-y-1.5 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                    کد تایید ۴ رقمی: *
+                <div className="space-y-1.5 text-right" dir="rtl">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>کد تایید ۴ رقمی: *</span>
                   </label>
                   <input
                     type="text"
@@ -554,10 +554,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             /* Password Mode Forms */
             mode === 'signin' ? (
               <form onSubmit={handleSignIn} className="space-y-4">
-                <div className="space-y-1.5 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    شماره همراه: 
+                <div className="space-y-1.5 text-right" dir="rtl">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>شماره همراه:</span>
                   </label>
                   <input
                     type="tel"
@@ -571,11 +571,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                 </div>
 
-                <div className="space-y-1.5 text-right">
+                <div className="space-y-1.5 text-right" dir="rtl">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                      <Lock className="w-3.5 h-3.5 text-slate-400" />
-                      رمز عبور (کد اشتراک): 
+                    <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                      <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>رمز عبور (کد اشتراک):</span>
                     </label>
                     <button
                       type="button"
@@ -654,9 +654,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             ) : (
               /* Sign Up Form */
               <form onSubmit={handleSignUp} className="space-y-3.5">
-                <div className="space-y-1 text-right">
-                  <label className="text-[11px] font-bold text-slate-500">
-                    نام و نام خانوادگی: 
+                <div className="space-y-1 text-right" dir="rtl">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                    <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>نام و نام خانوادگی:</span>
                   </label>
                   <input
                     type="text"
@@ -668,10 +669,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                 </div>
 
-                <div className="space-y-1 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    شماره همراه (شناسه ورود): 
+                <div className="space-y-1 text-right" dir="rtl">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>شماره همراه (شناسه ورود):</span>
                   </label>
                   <input
                     type="tel"
@@ -683,10 +684,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                 </div>
 
-                <div className="space-y-1 text-right">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-start">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    آدرس تحویل سفارش:
+                <div className="space-y-1 text-right" dir="rtl">
+                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>آدرس تحویل سفارش:</span>
                   </label>
                   <textarea
                     rows={2}
