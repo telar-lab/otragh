@@ -28,9 +28,16 @@ fi
 find "$worktree_dir" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
 rsync -a "$release_dir/" "$worktree_dir/"
 
+[[ -f "$worktree_dir/vendor/autoload.php" ]] || {
+  echo "Release is missing vendor/autoload.php; refusing to publish." >&2
+  exit 68
+}
+
 git -C "$worktree_dir" config user.name "github-actions[bot]"
 git -C "$worktree_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 git -C "$worktree_dir" add --all
+# Force-include vendor even if an old ignore rule remains in the worktree history.
+git -C "$worktree_dir" add -f vendor
 
 if git -C "$worktree_dir" diff --cached --quiet; then
   echo "Deploy branch already contains this release"

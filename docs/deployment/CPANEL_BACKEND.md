@@ -5,7 +5,7 @@ Phase 1 uses a lock-protected direct deployment path that does **not** depend on
 ## Flow
 
 1. Push to `main` runs `.github/workflows/backend-cpanel.yml`.
-2. GitHub Actions installs Composer/npm dependencies, runs Pint + PHPUnit, builds the React bundle, packages `vendor/` + Laravel app + compiled SPA, and fast-forwards `deploy/staging`.
+2. GitHub Actions installs Composer/npm dependencies, runs Pint + PHPUnit, builds the React bundle, packages `vendor/` + Laravel app + compiled SPA, and fast-forwards `deploy/staging`. The deploy branch must contain top-level `vendor/` (Composer is never run on cPanel). Source branch `main` intentionally omits `backend/vendor/`.
 3. A cPanel Cron job runs every minute, pulls `deploy/staging` with fast-forward-only Git behavior, and invokes `ops/cpanel/deploy-backend.sh` when HEAD changes.
 4. The deploy script materializes an immutable release, links shared `.env`/`storage`, runs `migrate --force`, warms caches, publishes `public/`, and checks `/up`.
 

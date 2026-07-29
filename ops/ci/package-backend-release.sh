@@ -49,6 +49,33 @@ mkdir -p "$output_dir/public"
 rsync -a "$dist_dir/" "$output_dir/public/"
 find "$output_dir/public" -type f -name '*.map' -delete
 
+# Deploy-branch ignore rules must allow vendor/ (CI ships Composer deps; cPanel cannot install them).
+cat > "$output_dir/.gitignore" <<'EOF'
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/storage/logs/*
+!/storage/logs/.gitignore
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+EOF
+
+[[ -f "$output_dir/vendor/autoload.php" ]] || {
+  echo "Packaged release is missing vendor/autoload.php; run composer install before packaging." >&2
+  exit 68
+}
+
 if [[ -n "${RELEASE_SOURCE_COMMIT:-}" ]]; then
   source_commit="$RELEASE_SOURCE_COMMIT"
 elif git -C "$project_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
