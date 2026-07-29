@@ -28,8 +28,17 @@ fi
 find "$worktree_dir" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
 rsync -a "$release_dir/" "$worktree_dir/"
 
+git -C "$worktree_dir" config user.name "github-actions[bot]"
+git -C "$worktree_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 git -C "$worktree_dir" add --all
-git -C "$worktree_dir" commit -m "Publish backend release $(jq -r .source_commit "$worktree_dir/release-manifest.json")"
-git -C "$worktree_dir" push origin "$deploy_branch"
+
+if git -C "$worktree_dir" diff --cached --quiet; then
+  echo "Deploy branch already contains this release"
+  exit 0
+fi
+
+source_commit="$(sed -n 's/.*"source_commit": "\([^"]*\)".*/\1/p' "$worktree_dir/release-manifest.json" | head -n 1)"
+git -C "$worktree_dir" commit -m "Publish backend release ${source_commit:-unknown}"
+git -C "$worktree_dir" push origin "HEAD:$deploy_branch"
 
 echo "Published backend release to $deploy_branch"
