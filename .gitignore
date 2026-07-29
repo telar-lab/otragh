@@ -4,7 +4,29 @@ dist/
 coverage/
 .DS_Store
 *.log
-.env*
+.phpunit.result.cache
+
+# Secrets and local environment — never publish
+.env
+.env.*
 !.env.example
+!**/.env.example
 gitlab-deploy-key*
 keys/
+*.pem
+*.p12
+auth.json
+
+# Backend local artifacts (Composer/Node installs happen in CI)
+backend/vendor/
+backend/node_modules/
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/storage/*.key
+backend/database/*.sqlite
+backend/database/*.sqlite-*
+backend/public/hot
+backend/public/storage
+backend/bootstrap/cache/*.php
+!backend/bootstrap/cache/.gitignore

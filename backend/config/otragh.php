@@ -1,0 +1,33 @@
+<?php
+
+return [
+    'timezone' => env('OTRAGH_TIMEZONE', 'Asia/Tehran'),
+    'display_money_unit' => env('OTRAGH_DISPLAY_MONEY_UNIT', 'toman'),
+
+    'api' => [
+        'version' => env('OTRAGH_API_VERSION', '1.0.0'),
+        'minimum_frontend_version' => env('OTRAGH_MIN_FRONTEND_VERSION', '0.0.0'),
+    ],
+
+    'monitoring' => [
+        'token' => env('OTRAGH_MONITORING_TOKEN'),
+        'allowed_ips' => array_values(array_filter(array_map(
+            static fn (string $ip): string => trim($ip),
+            explode(',', (string) env('OTRAGH_MONITORING_ALLOWED_IPS', '')),
+        ))),
+    ],
+
+    'otp' => [
+        'ttl_seconds' => (int) env('OTRAGH_OTP_TTL_SECONDS', 120),
+        'resend_cooldown_seconds' => (int) env('OTRAGH_OTP_RESEND_COOLDOWN_SECONDS', 60),
+        'max_attempts' => (int) env('OTRAGH_OTP_MAX_ATTEMPTS', 5),
+        'request_limit_per_phone' => (int) env('OTRAGH_OTP_REQUEST_LIMIT_PHONE', 5),
+        'request_limit_per_ip' => (int) env('OTRAGH_OTP_REQUEST_LIMIT_IP', 20),
+        'request_decay_seconds' => (int) env('OTRAGH_OTP_REQUEST_DECAY_SECONDS', 3600),
+        'retention_days' => (int) env('OTRAGH_OTP_RETENTION_DAYS', 90),
+    ],
+
+    'sms' => [
+        'driver' => env('OTRAGH_SMS_DRIVER', 'fake'),
+    ],
+];

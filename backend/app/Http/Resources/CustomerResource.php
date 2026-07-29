@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Customer;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin Customer */
+class CustomerResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'phone' => $this->normalized_phone,
+            'membership_code' => $this->membership_code,
+            'customer_code' => $this->customer_code,
+            'birth_date' => $this->birth_date?->format('Y-m-d'),
+            'created_by_admin' => $this->created_by_admin,
+            'claimed_at' => $this->claimed_at?->toIso8601String(),
+            'total_orders' => $this->total_orders,
+            'total_spent' => $this->total_spent,
+            'version' => $this->version,
+        ];
+    }
+}

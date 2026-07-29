@@ -1,8 +1,8 @@
 # Otragh Production Backend Discovery and Plan
 
-Status: Discovery in progress — implementation requires owner approval after the remaining decisions in section 9 are answered.
+Status: Phase 1 foundation implemented on branch — staging deployment pending owner cPanel configuration.
 
-Last UI review: GitHub `telar-lab/otragh`, commit `744575306acc77c6e9e7366a2d681fbbc6997cbb`.
+Last UI review: GitHub `telar-lab/otragh`, commit `9988a4a2bf472e6982ffc13037737d4411235e91`.
 
 ## 1. Product capabilities found in the UI
 
@@ -41,7 +41,7 @@ Production gaps found:
 - Scheduler: cPanel Cron invokes `php artisan schedule:run` every minute.
 - Files: private/public Laravel disks with validated image uploads; S3-compatible storage is optional later.
 - Frontend: retain React/Vite and progressively replace `localStorage` writes with an API client and query cache.
-- Offline POS: IndexedDB outbox with idempotency keys and explicit push/pull synchronization. Do not use `localStorage` as the source of truth.
+- POS connectivity: version 1 is online-only. The management/POS UI requires an active connection to the Laravel API; offline caching, an IndexedDB outbox, and device synchronization are deferred to a separately approved post-version-1 phase.
 - Integrations: provider adapters for SMS.ir and Zarinpal so provider payloads do not leak into the domain model.
 - Deployment: GitHub Actions validates and builds a complete release because cPanel has no Terminal and only 128 MB PHP memory. cPanel Git Version Control pulls a deploy branch and a checked-in `.cpanel.yml` deploys the release to a non-public application directory whose `public/` directory is the domain document root.
 
@@ -56,9 +56,9 @@ Why PHP/Laravel: cPanel 136 can expose Node through Passenger only when the host
 - Custom domain/subdomain document roots are supported and AutoSSL is valid.
 - PHP memory limit is 128 MB. Dependency installation and frontend compilation therefore happen in CI, not on cPanel.
 - Full and partial cPanel backups are available. Off-host retention and restore targets remain to be approved.
-- Production is `https://otragh.ir`; staging is `https://dev.otragh.ir`. Each environment serves its React UI and Laravel `/api/v1` from the same origin.
+- Production is `https://otragh3.ir`; staging is `https://dev.otragh3.ir` with document root `/home/ybvjnaiu/dev.otragh3.ir`. Each environment serves its React UI and Laravel `/api/v1` from the same origin.
 - SMS and OTP provider: SMS.ir API.
-- Online payment gateway: Zarinpal. Offline tender types are POS and cash.
+- Online payment gateway: Zarinpal. Non-gateway tender types recorded by the application are physical POS/card-reader and cash; this does not imply offline application synchronization.
 - Git source: `git@github.com:telar-lab/otragh.git`.
 
 Still required before implementation: production/staging database credentials, SMS.ir API/template credentials, Zarinpal sandbox/merchant credentials, absolute cPanel repository/release paths and PHP/Git binaries, proof that a cPanel-managed clone can read the private GitHub repository, mail delivery choice, and approved branch/release promotion rules.
@@ -82,18 +82,23 @@ Apache/cPanel -> Laravel public/index.php
 Design rules:
 
 - The server recalculates prices, discount eligibility, tax, delivery, and totals. Client totals are previews only.
-- `POST /orders`, payment creation, sync mutations, and provider callbacks are idempotent.
+- `POST /orders`, admin POS order creation, payment creation, and provider callbacks are idempotent.
 - Order creation locks applicable inventory rows and writes order, items, inventory movements, coupon redemption, payment intent, and audit record in one transaction.
 - Order items snapshot product name, unit price, tax, and options so historical invoices never change with the catalog.
 - Orders are voided/cancelled, not hard-deleted. Financial and inventory reversal records are append-only.
-- Money is stored as integer Tomans (`BIGINT`), never floating point.
+- Money is stored and calculated canonically as integer Tomans (`BIGINT`), never floating point. Store settings expose `display_money_unit=toman|rial`, defaulting to `toman`; choosing Rial changes presentation through an exact ×10 conversion and never rewrites historical monetary records.
 - Store timestamps are stored in UTC; the API also returns ISO-8601. Persian dates are presentation-only. Business timezone is `Asia/Tehran` unless the owner chooses otherwise.
 - Admin mutations require authorization policies and create audit records containing actor, action, before/after values, IP, user agent, and request ID.
 - Pagination is mandatory for list endpoints. Filters are allow-listed and indexed.
 - Public errors never expose stack traces or secrets.
 - Tax defaults to disabled/zero until the owner supplies a rule; the value is never inferred from the demo UI.
+- Delivery rules are server-owned and configurable through the settings API. Version 1 seeds the current UI behavior: the normal flat delivery fee comes from store settings, free delivery is enabled when the server-calculated item subtotal reaches 450,000 Tomans, and service-area restrictions are disabled. The schema/API also support changing the threshold, disabling free delivery, and defining service areas later without a backend redesign.
+- Coupon rules are server-owned and configurable through coupon administration APIs. Version 1 seeds the three current UI coupons: `BERYOON1405` at 15 percent, `SARI_CITY` at 10 percent, and `WELCOME_OTRAGH` as 25,000 Tomans off a minimum 100,000-Toman subtotal. Initial behavior matches the UI by allowing one coupon per order; eligibility, activation, validity dates, usage limits, customer/category/item restrictions, stacking policy, and cancellation/refund treatment remain represented in the schema and API for later admin or AI-assisted UI development.
+- Pre-order rules are server-owned and configurable. Initial values match the latest UI: immediate orders use today’s store state, inventory and daily capacity; pre-orders allow the next three days and the currently displayed delivery slots. The API/schema support future horizon, slot, cutoff and per-day/per-slot capacity controls.
+- SnappFood is not used in version 1. Its current POS tender/report option is hidden during API integration and no SnappFood endpoint or credential is exposed. Orders nevertheless reference an extensible sales channel, and provider-neutral external references/events are idempotent, so a separately approved marketplace adapter can be added later without changing the core order model.
 - Loyalty is excluded from version 1. Existing UI loyalty fields are ignored/removed during API integration and reserved for a later approved version.
 - Online order terms are versioned; each order stores the accepted terms version, timestamp, customer identity, IP, and user agent.
+- Development starts from `docs/legal/DRAFT_POLICIES_FA.md`, an editable Persian privacy/consent/online-order/account-anonymization draft based on Iranian e-commerce and consumer-protection requirements. It is not represented as final legal advice; the owner must replace business placeholders and approve a published version before production.
 - Customer order tracking uses authenticated conditional polling (`ETag`/`If-None-Match`) in version 1. WebSockets are not required on this cPanel host.
 
 Authentication flow:
@@ -113,14 +118,15 @@ Authentication flow:
 - `otp_challenges` (hashed code, purpose, expiry, attempts, resend limits, consumed timestamp)
 - `menu_categories`, `menu_items`, `menu_item_options`, `menu_item_option_values`
 - `daily_inventories`, `inventory_movements`
-- `orders`, `order_items`, `order_item_options`, `order_status_history`
+- `sales_channels`, `orders`, `order_items`, `order_item_options`, `order_status_history`
+- `external_order_links`, `integration_events` (provider-neutral, unused by SnappFood in version 1)
 - `payments`, `payment_attempts`, `payment_webhook_events`
 - `coupons`, `coupon_redemptions`
 - `sms_campaigns`, `sms_messages`, `notification_templates`
 - `register_shifts`, `z_reports`
 - `store_settings`, `media`
-- `idempotency_keys`, `sync_clients`, `sync_mutations`
-- `audit_logs`, `jobs`, `failed_jobs`
+- `idempotency_keys`
+- `data_imports`, `data_import_rows`, `audit_logs`, `jobs`, `failed_jobs`
 
 Database constraints include unique normalized phone, unique order number, unique membership code, non-negative amounts/quantities, foreign keys, order version for optimistic concurrency, and unique provider event IDs.
 
@@ -134,25 +140,26 @@ Database constraints include unique normalized phone, unique order number, uniqu
 - Payment callback signature/authority verification, exact amount/order matching, replay prevention, and asynchronous reconciliation.
 - SMS.ir consent/status tracking, template allow-listing, retry limits, delivery status synchronization, and provider rate limits. OTP codes are never logged or returned to the production UI.
 - Structured logs with request IDs, redaction, daily rotation, health endpoint, failed-job alerts, backup alerts, and disk/database capacity monitoring.
-- Daily database backup, media backup, encryption in transit, off-host retention, and quarterly restore drills. Proposed starting targets: RPO 24 hours and RTO 4 hours, subject to owner approval.
+- Configurable retention jobs preserve orders, payments, invoices, inventory movements and audit logs for 10 years; SMS delivery records for 2 years; and OTP challenge metadata for 90 days. Inactive customer profiles remain until an approved deletion/anonymization request. Legal holds suspend scheduled removal, cleanup is idempotent, and every anonymization/purge run is audited.
+- Recovery targets are RPO 24 hours and RTO 4 hours. Create encrypted off-host database and media backups daily, retain 30 daily and 12 monthly recovery points, verify integrity after each backup, alert on missed/failed backups, and perform a documented restore test on staging every quarter.
 - PHPUnit/Pest feature tests, transaction/concurrency tests, policy tests, OpenAPI validation, frontend contract tests, static analysis, formatting, dependency audit, and a staging smoke test before production deployment.
 
 ## 7. Migration strategy
 
-1. Freeze the current demo schema and export local data only if it must be retained.
+1. Freeze the current demo schema and export all retained values from one owner-designated authoritative browser. Because `localStorage` is browser-specific, unrelated browser copies are not merged automatically.
 2. Build authentication, roles, schema, seeders, and public read APIs.
 3. Connect storefront menu/settings without changing writes.
 4. Add customer profile/address APIs.
 5. Add transactional order creation, inventory, coupons, versioned terms acceptance, and status polling.
-6. Add admin/POS/CRM APIs, then reporting, SMS, payment, and offline sync.
-7. Run a controlled localStorage-to-server import once, with validation and duplicate resolution by normalized phone.
-8. Switch server data to the source of truth; retain only session-safe cache and the POS IndexedDB outbox.
+6. Add online admin/POS/CRM APIs, then reporting, SMS, and payment.
+7. Run a controlled, idempotent localStorage-to-server import of categories, menu/items/images, customers, addresses, users/claim state, orders/items/status/feedback, inventory, campaigns and store settings. Preview and validate first, preserve legacy IDs in an import mapping, deduplicate by normalized phone, reject unsafe credentials, report every skipped/conflicting row, and audit the approved apply operation.
+8. Switch server data to the source of truth and retain only session-safe client caching. Version 1 does not queue orders for later synchronization.
 
 ## 8. Implementation phases and approval gates
 
 ### Phase 0 — hosting proof and ADRs
 
-- Finish owner decisions for authentication, delivery/coupons, currency, retention, recovery targets, and offline requirements.
+- Finish owner decisions for authentication, delivery/coupons, currency, retention, and recovery targets; record the approved decision that version 1 requires active connectivity.
 - Record ADRs superseding localStorage-only persistence and selecting the deployment topology.
 - Produce deploy/rollback proof with an empty Laravel health endpoint.
 
@@ -182,11 +189,17 @@ Gate: concurrency, idempotency, totals, cancellation, and authorization tests pa
 
 Gate: provider sandbox and financial reconciliation tests pass.
 
-### Phase 5 — offline POS and production rollout
+### Phase 5 — production rollout
 
-- IndexedDB outbox, sync protocol, conflict rules, monitoring, backups, restore drill, data import, operator training, staged rollout, and rollback rehearsal.
+- Monitoring, backups, restore drill, data import if approved, operator training, connectivity/failure procedures, staged rollout, and rollback rehearsal.
 
 Gate: owner signs production readiness checklist.
+
+### Post-version-1 candidate — offline POS synchronization
+
+- Not included in version 1 and not required for production approval.
+- If separately approved later: installable PWA caching, IndexedDB outbox, registered devices, stable mutation UUIDs, push/pull synchronization, per-mutation outcomes, conflict resolution, and explicit restrictions for payments and stale inventory.
+- The Laravel server remains authoritative; an offline device never silently overwrites financial, inventory, or customer history.
 
 ### Git-managed UI and backend delivery
 
@@ -195,15 +208,15 @@ The source repository remains `git@github.com:telar-lab/otragh.git`. All network
 1. A pull request runs frontend lint/type checks/tests/build and backend formatting/static analysis/tests/migration checks.
 2. After merge, GitHub Actions builds on Linux/PHP 8.4: `vendor/` with production Composer options and React's hashed `public/build/` assets. cPanel does not run Composer or Node.
 3. CI creates an immutable release manifest containing the source commit, dependency lock hashes, build time, and release ID, then pushes the complete release to an environment-specific GitHub deploy branch. This uses only GitHub infrastructure.
-4. In the cPanel dashboard, Git Version Control maintains separate clean clones for staging and production. A read-only deploy key belongs to cPanel and is registered on GitHub; this lets cPanel pull the private repository but does not let GitHub connect to cPanel. GitHub host-key acceptance is completed through the cPanel Git interface.
-5. A one-minute cPanel Cron invokes a checked-in, lock-protected `ops/cpanel/pull-and-deploy.sh` for each environment. The script performs a synchronous `git fetch` plus fast-forward-only update. It invokes cPanel's local `VersionControlDeployment create` UAPI command only when the checked-out commit changed.
-6. The checked-in `.cpanel.yml` materializes a versioned release outside the web root, validates the manifest/environment, runs `php artisan migrate --force`, warms caches, switches the release, and runs local health checks. Persistent `.env`, `storage/`, and user uploads are never overwritten.
-7. Staging automatically follows its deploy branch. Production follows a separate deploy branch that GitHub Actions updates only after the exact staging-tested commit receives owner approval. cPanel then detects and deploys it on the next cron run.
+4. In the cPanel dashboard, Git Version Control maintains separate clean clones for staging and production. A read-only deploy key belongs to cPanel and is registered on GitHub; this lets cPanel pull the private repository but does not let GitHub connect to cPanel. Because the hosting firewall blocks outbound SSH port 22, cPanel clones from `ssh://git@ssh.github.com:443/telar-lab/otragh.git`; host-key acceptance is completed through the cPanel Git interface.
+5. A one-minute cPanel Cron invokes a checked-in, lock-protected direct deployment script for each environment. It performs a synchronous `git fetch` plus fast-forward-only update, compares repository HEAD with the deployed release marker, and directly materializes/retries the release. It does not depend on the host's broken cPanel UAPI executable.
+6. The direct deployment script validates the manifest/environment, materializes a versioned release outside the web root, runs `php artisan migrate --force`, warms caches, switches the release, and runs local health checks. Persistent `.env`, `storage/`, and user uploads are never overwritten.
+7. `deploy/staging` automatically follows a successful CI build from `main` and deploys to `dev.otragh3.ir`. `deploy/production` advances only through an owner-approved promotion of the exact staging-tested immutable release and deploys to `otragh3.ir`. Production never deploys directly from `main`.
 8. Deployment and scheduler/queue cron commands use separate `flock` files so they cannot overlap. Each writes a redacted log visible through cPanel File Manager and emails only a short failure notification.
-9. If Cron is unavailable or fails, the dashboard fallback is **Git Version Control → Update from Remote → Deploy HEAD Commit**.
+9. If the normal Cron fails, a temporary dashboard-created Cron can invoke the checked-in direct deploy script; cPanel UAPI and **Deploy HEAD Commit** are not required.
 10. Rollback switches code/assets to the previous immutable release. Database migrations must be backward compatible because destructive schema rollback is not automatic.
 
-Exact repository roots, release paths, executable paths, lock files, log files, and branch names are environment configuration. The Cron entries are added through the cPanel dashboard after a staging proof confirms that Git, `flock`, UAPI, and the deploy key work under the cPanel account.
+Exact repository roots, release paths, executable paths, lock files and log files are environment configuration. The Cron entries are added through the cPanel dashboard after a staging proof confirms Git, locking, direct deployment and repository authentication under the cPanel account.
 
 The release allow-list excludes `.git/`, development documentation, tests, source maps unless explicitly approved, local `.env` files, key files, and repository backup files such as the currently tracked `otragh-backup.bundle`.
 
@@ -216,17 +229,21 @@ The release allow-list excludes `.git/`, development documentation, tests, sourc
 - Authentication: customers use phone OTP only; signup and admin-created account claiming finish with OTP. Admin uses username/password and SMS OTP only for password recovery.
 - Payment: online through Zarinpal; POS and cash are also recorded tender types.
 - Online ordering: enabled, with terms displayed and acceptance recorded.
+- Delivery: all delivery controls are persisted and exposed through the settings API. Initial values match the current UI—configurable flat fee, free delivery enabled from a 450,000-Toman subtotal, and unrestricted service area.
+- Coupons: seed `BERYOON1405` (15 percent), `SARI_CITY` (10 percent), and `WELCOME_OTRAGH` (25,000 Tomans off with a 100,000-Toman minimum). Only one coupon applies per order initially. Full coupon lifecycle and rule fields are exposed for later UI development.
+- Currency presentation: canonical storage/calculation remains integer Tomans. Admin can select Toman or Rial display through the settings API, defaulting to the current Toman UI; changing presentation never migrates stored financial values.
+- SnappFood: not used in version 1. Hide the current SnappFood POS/report controls. Preserve only provider-neutral sales-channel and external-order extension points for a future separately approved integration.
+- Existing demo data: migrate all current values from one designated authoritative browser through a previewed and auditable one-time import. Production passwords/OTP secrets are never imported; customer records are claimed through OTP and the demo admin password is replaced.
+- Pre-orders: seed the current three-day horizon and current UI delivery slots; expose configuration APIs for horizon, slots, cutoffs and capacities so future UI controls require no backend redesign.
+- Retention: orders, payments, invoices, inventory movements and audit logs are retained for 10 years; SMS delivery records for 2 years; OTP challenge metadata for 90 days; inactive customer profiles until an approved deletion/anonymization request. Legal holds and financial-history preservation override routine deletion.
+- Legal wording: use the repository’s Persian draft during development. The owner will edit and approve the final privacy policy, consent text, online-order terms and account anonymization notice before production; every published version and acceptance is retained.
+- Recovery: RPO 24 hours and RTO 4 hours; encrypted off-host database/media backups daily; retention of 30 daily and 12 monthly recovery points; integrity verification and failure alerts; quarterly staging restore drill.
 - Tax: not yet defined; version 1 starts with tax disabled/zero until a rule is approved.
 - Loyalty: excluded from version 1; rules may be designed later.
+- POS connectivity: version 1 is online-only. Offline order queuing and device synchronization are deferred to a separately approved post-version-1 phase.
 - Domains and hosting constraints: recorded in section 3.
+- Deployment promotion: `main` is source; `deploy/staging` auto-deploys passed CI to `dev.otragh3.ir`; `deploy/production` receives only an owner-approved promotion of the exact staging-tested release and deploys to `otragh3.ir`; rollback selects the previous immutable production release.
 
-### Remaining — ask and answer one at a time
+### Remaining
 
-1. Delivery pricing rules and service-area restrictions.
-2. Coupon types, eligibility, limits, stacking, expiry, cancellation, and refund behavior.
-3. Currency confirmation (the UI currently assumes Tomans).
-4. Whether SnappFood orders are manual POS entries or imported through an official integration.
-5. Offline POS expectations and maximum acceptable sync delay.
-6. Whether existing browser demo data should be migrated or discarded.
-7. Data retention, privacy/consent/terms wording ownership, RPO/RTO, and off-host backup retention.
-8. Git deployment branches and promotion rule for `dev.otragh.ir` and `otragh.ir`.
+No product or architecture decisions remain. Provider credentials, database secrets, exact production filesystem paths and the authoritative browser export are deployment inputs collected during their corresponding implementation phase.

@@ -14,7 +14,7 @@ trap cleanup EXIT
 release_repo="$temp_root/release"
 publish_payload="$temp_root/publish-payload"
 fake_home="$temp_root/home"
-target="$fake_home/dev.otragh.ir"
+target="$fake_home/dev.otragh3.ir"
 config="$fake_home/.config/otragh/frontend-deploy.env"
 fake_uapi="$temp_root/uapi"
 uapi_marker="$temp_root/uapi-called"

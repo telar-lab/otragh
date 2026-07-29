@@ -1,0 +1,79 @@
+name: Backend CI and cPanel release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'docs/backend/**'
+      - 'ops/**'
+      - '.github/workflows/backend-cpanel.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'public/**'
+      - 'vite.config.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backend-cpanel-release
+  cancel-in-progress: false
+
+env:
+  DEPLOY_BRANCH: deploy/staging
+
+jobs:
+  build-and-publish:
+    name: Build and publish staging deploy branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, bcmath, intl, gd, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type-check frontend
+        run: npm run lint
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Run backend quality gates
+        run: bash ops/ci/test-backend-quality.sh
+
+      - name: Package cPanel backend release
+        env:
+          RELEASE_SOURCE_COMMIT: ${{ github.sha }}
+          RELEASE_SOURCE_REF: ${{ github.ref_name }}
+          RELEASE_RUN_ID: ${{ github.run_id }}
+        run: bash ops/ci/package-backend-release.sh dist "$RUNNER_TEMP/backend-release"
+
+      - name: Publish fast-forward deploy branch
+        run: bash ops/ci/publish-backend-release.sh "$RUNNER_TEMP/backend-release" "$DEPLOY_BRANCH"

@@ -1,6 +1,6 @@
 # Otragh API v1 — Proposed Contract
 
-Status: Proposed. Final OpenAPI 3.1 schemas will be generated and contract-tested during implementation after owner approval.
+Status: Phase 1 foundation implemented. OpenAPI 3.1 contract lives at `docs/backend/openapi.yaml`.
 
 Base URL: `/api/v1`
 
@@ -10,9 +10,9 @@ Base URL: `/api/v1`
 - Success: `{ "data": ..., "meta": { ... } }`.
 - Validation/error: `{ "message": "...", "code": "VALIDATION_FAILED", "errors": { "field": ["..."] }, "request_id": "..." }`.
 - List query parameters: `page` (default 1), `per_page` (default 25, max 100), `sort`, `direction`, and resource-specific filters.
-- Mutating order/payment/sync endpoints require `Idempotency-Key` UUID header.
+- Mutating order, payment, campaign, adjustment, and export endpoints require an `Idempotency-Key` UUID header where specified.
 - Admin updates send `If-Match: <version>` or a body `version`; stale updates return `409 CONFLICT`.
-- Dates are ISO-8601 UTC. Money is integer Tomans.
+- Dates are ISO-8601 UTC. Monetary request fields and canonical numeric response fields are integer Tomans. Responses also identify `display_money_unit=toman|rial`; clients convert Tomans to Rials by exactly ×10 for presentation only.
 - `401` means unauthenticated, `403` unauthorized, `409` conflict/out of stock, `422` invalid input, and `429` rate limited.
 
 ## Authentication and session
@@ -33,13 +33,24 @@ Base URL: `/api/v1`
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
-| `GET /storefront` | Optional `include=categories,featured` | Public store settings, categories, available menu items, server time |
+| `GET /storefront` | Optional `include=categories,featured` | Public store settings, categories, available menu items, server time; delivery and pre-order settings include flat fee, free-delivery state/threshold, service-area availability, horizon, slots, cutoffs and capacity availability |
 | `GET /menu/categories` | Optional `active` | Category collection |
 | `GET /menu/items` | Query `category_id`, `search`, `available`, pagination | Paginated menu item summaries including current sellable stock flag |
 | `GET /menu/items/{item}` | Path item ID | Menu item, option groups, images, availability |
 | `GET /store/status` | None | `is_open`, working hours, message, next opening time |
-| `POST /checkout/quote` | `items[{menu_item_id,quantity,options[]}]`, optional `address_id|delivery_address`, `coupon_code`, `payment_method` | Server-priced quote, warnings, stock expiry, discount/tax/delivery lines and current terms version |
+| `POST /checkout/quote` | `items[{menu_item_id,quantity,options[]}]`, `order_type=immediate|preorder`; for pre-order: `delivery_date`, `delivery_slot_id`; optional `address_id|delivery_address`, `coupon_code`, `payment_method` | Server-priced quote, warnings, stock/capacity expiry, discount/tax/delivery lines, service-area result, free-delivery qualification, validated delivery date/slot and current terms version |
 | `POST /coupons/validate` | `code`, `items[]`, optional `customer_id` inferred from session | `valid`, coupon summary, discount preview, rejection reason |
+
+## Legal documents and consent
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `GET /legal/documents/{type}/current` | `type=privacy|online_order_terms|account_anonymization|marketing_consent` | Current published Persian document, version, effective timestamp and content hash |
+| `GET /admin/legal/documents` | Type/status/pagination | Draft and published document versions |
+| `POST /admin/legal/documents` | `type`, Persian `title` and `body`, optional `effective_at`; creates a draft | Draft document/version |
+| `PATCH /admin/legal/documents/{document}` | Draft fields plus `version`; published versions are immutable | Updated draft |
+| `POST /admin/legal/documents/{document}/publish` | Explicit confirmation and `Idempotency-Key` | Published version, content hash and audit ID |
+| `GET /admin/consents` | Customer/document/version/date/pagination | Immutable acceptance and withdrawal records |
 
 ## Customer profile and addresses
 
@@ -57,7 +68,7 @@ Base URL: `/api/v1`
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
-| `POST /orders` | `quote_token`, `address_id|delivery_address`, `payment_method=online|pos|cash`, `accepted_terms_version`, optional `notes`; `Idempotency-Key` | Created order; Zarinpal next action only for `online` |
+| `POST /orders` | `quote_token`, `address_id|delivery_address`, `payment_method=online|pos|cash`, `accepted_terms_version`, optional `notes`; quote already binds immediate/pre-order type and any delivery date/slot; `Idempotency-Key` | Created order with validated order type/delivery window; Zarinpal next action only for `online` |
 | `GET /orders` | Customer auth; `status`, date range, pagination | Customer's paginated orders |
 | `GET /orders/{order}` | Owned order ID/number | Order, item snapshots, totals, status history, payment summary |
 | `POST /orders/{order}/cancel` | `reason`; only allowed states | Updated order and reversal summary |
@@ -80,8 +91,8 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
 | `GET /admin/dashboard` | `range=today|yesterday|7d|30d|custom`, optional `from`, `to` | Sales/payment/order/customer/top-item summaries |
-| `GET /admin/orders` | `search`, `status`, `payment_method`, `customer_id`, `from`, `to`, pagination/sort | Paginated order summaries and aggregate `meta` |
-| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method`, optional `delivery_fee`, `notes`; idempotent | Transactionally created order and printable invoice payload |
+| `GET /admin/orders` | `search`, `status`, `order_type=immediate|preorder`, `delivery_date`, `delivery_slot_id`, `payment_method`, `sales_channel`, `customer_id`, `from`, `to`, pagination/sort | Paginated order summaries and aggregate `meta`; version 1 channels are `storefront` and `pos` |
+| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method`, optional `delivery_fee`, `notes`; idempotent; server assigns the `pos` sales channel | Transactionally created order and printable invoice payload |
 | `GET /admin/orders/{order}` | Order ID | Full order, histories, payments, audit references |
 | `PATCH /admin/orders/{order}` | `version`; optional `items[]`, `manual_discount`, `delivery_fee`, `payment_method`, `notes`; `reason` required for financial edits | Repriced order, inventory adjustments, new version |
 | `POST /admin/orders/{order}/transitions` | `to_status`, optional `reason`, `estimated_ready_at` | Updated order and status event |
@@ -125,9 +136,9 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
 | `GET /admin/coupons` | Search/status/date/pagination | Coupons and redemption counts |
-| `POST /admin/coupons` | `code`, `type=percent|fixed|free_delivery`, `value`, validity dates, optional limits/minimum/categories/items/customer_segment | Created coupon |
+| `POST /admin/coupons` | `code`, `type=percent|fixed|free_delivery`, `value`, activation and validity dates, stacking policy, cancellation/refund behavior, optional total/per-customer limits, minimum subtotal, categories, items and customer segments | Created coupon |
 | `GET /admin/coupons/{coupon}` | Coupon ID | Coupon and usage summary |
-| `PATCH /admin/coupons/{coupon}` | Editable fields plus `version` | Updated coupon |
+| `PATCH /admin/coupons/{coupon}` | Editable rule/lifecycle fields plus `version` | Updated coupon |
 | `DELETE /admin/coupons/{coupon}` | `reason`; deactivate/archive | Archive result |
 
 ## SMS campaigns and notifications
@@ -146,9 +157,11 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
 | `GET /admin/settings` | None | Full typed store settings |
-| `PATCH /admin/settings` | `version`; store identity, hours, tax, delivery and ordering configuration | Updated settings/version |
+| `PATCH /admin/settings` | `version`; store identity, hours, tax and ordering configuration; `display_money_unit=toman|rial`; delivery fields include `delivery_fee`, `free_delivery_enabled`, `free_delivery_minimum_subtotal`, `service_area_mode=unrestricted|postal_codes|polygons`, and validated `service_areas[]`; pre-order fields include enablement, horizon, slots, cutoff and per-day/per-slot capacities | Updated settings/version; defaults match the latest UI, including Toman display, free delivery at 450,000 Tomans, unrestricted service area and the current three-day pre-order flow |
 | `PATCH /admin/account` | Name/username/verified phone/password fields plus `version` | Updated admin account |
 | `POST /admin/account/revoke-other-sessions` | Current password or recently verified recovery token | Revocation result |
+| `GET /admin/retention-policy` | None | Effective per-resource retention periods, legal-hold state and last cleanup summary |
+| `PATCH /admin/retention-policy` | `version`, supported retention periods and explicit confirmation; cannot weaken mandatory financial-history safeguards | Updated policy/version and audit ID |
 | `GET /admin/audit-logs` | Actor/action/resource/date/request ID/pagination | Immutable audit events |
 | `GET /admin/reports/sales` | `from`, `to`, group interval, payment/status filters | Sales totals and series |
 | `GET /admin/reports/items` | `from`, `to`, category, pagination | Quantity/revenue/item margin-ready data |
@@ -159,7 +172,19 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `POST /admin/shifts/{shift}/close` | `counted_cash`, `notes`, `version`; idempotent | Z-report, expected/actual cash, variance |
 | `GET /admin/shifts/{shift}/z-report` | Optional `format=json|pdf` | Z-report or PDF |
 
-## Offline POS synchronization
+## Controlled legacy-data import
+
+These admin-only endpoints support the approved one-time migration from the owner-designated authoritative browser. Imported passwords and OTP values are always rejected.
+
+| Method/path | Parameters/body | Response `data` |
+|---|---|---|
+| `POST /admin/data-imports/browser-demo/preview` | Validated JSON export or uploaded JSON file containing supported localStorage collections; idempotent | Import ID, collection/row counts, normalized-phone duplicates, validation errors, conflicts and proposed mappings; writes no business data |
+| `POST /admin/data-imports/{import}/apply` | Previewed import ID, explicit confirmation and `Idempotency-Key`; rejected if source hash or schema version changed | Queued/applied status, inserted/merged/skipped counts and audit ID |
+| `GET /admin/data-imports/{import}` | Import ID | Status, redacted summary, errors, mappings and completion timestamp |
+
+## Post-version-1 offline POS synchronization — reserved draft
+
+These routes are not implemented, exposed, or required by version 1. Version 1 POS order entry requires an active authenticated connection to the API. This draft is retained only to prevent an incompatible future design if offline synchronization is approved later.
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
@@ -175,3 +200,5 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `GET /up` | Public shallow health | Framework health result; no secrets |
 | `GET /api/v1/health/ready` | Protected by monitoring token/IP | Database, cache, queue freshness, storage checks |
 | `GET /api/v1/meta` | None | API version, minimum frontend version, server time, timezone |
+| `GET /admin/operations/backups` | Admin auth | Redacted recovery policy, latest database/media backup status, integrity result, off-host replication state and next scheduled run; never returns credentials or archive URLs |
+| `GET /admin/operations/restore-drills` | Admin auth; pagination | Quarterly staging restore-drill history, achieved RPO/RTO, verification checks and audit references |

@@ -1,6 +1,6 @@
 # Frontend CI/CD to cPanel
 
-This pipeline deploys the React/Vite frontend to `dev.otragh.ir` without allowing GitHub to connect to cPanel.
+This pipeline deploys the React/Vite frontend to `dev.otragh3.ir` without allowing GitHub to connect to cPanel.
 
 ## Flow
 
@@ -40,7 +40,7 @@ GitHub stores no cPanel hostname, password, API token, or SSH credential. cPanel
 Create `$HOME/.config/otragh/frontend-deploy.env` with:
 
 ```bash
-DEPLOY_PATH="$HOME/dev.otragh.ir"
+DEPLOY_PATH="$HOME/dev.otragh3.ir"
 DEPLOY_BRANCH="deploy/frontend"
 ```
 
@@ -79,38 +79,93 @@ Skip this section if cPanel Git Version Control can already clone the new GitHub
 2. In GitHub, open **Repository Settings → Deploy keys → Add deploy key**. Paste `otragh-cpanel-readonly.pub` and leave **Allow write access** unchecked.
 3. In cPanel **File Manager**, enable **Show Hidden Files**. Create `$HOME/.ssh` if necessary and set its permission to `0700`.
 4. Upload the private `otragh-cpanel-readonly` file to `$HOME/.ssh/` and set its permission to `0600`. Never upload this private file to GitHub or the project repository.
-5. In `$HOME/.ssh/config`, add the following and set the file permission to `0600`:
+5. In `$HOME/.ssh/config`, add the following and set the file permission to `0600`. This uses GitHub's SSH-over-HTTPS endpoint because many shared hosts block outbound port 22:
 
    ```text
-   Host github.com
-     HostName github.com
+   Host ssh.github.com
+     HostName ssh.github.com
+     Port 443
      User git
      IdentityFile /home/CPANEL_USER/.ssh/otragh-cpanel-readonly
      IdentitiesOnly yes
    ```
 
-6. Replace `CPANEL_USER` with the cPanel account username. The Git interface may ask you to confirm GitHub's host key during cloning; verify the displayed fingerprint against GitHub's published SSH fingerprints before choosing **Save and Continue**.
+6. Replace `CPANEL_USER` with the cPanel account username. The Git interface may ask you to confirm `[ssh.github.com]:443`; verify the displayed fingerprint against GitHub's published SSH fingerprints before choosing **Save and Continue**.
 
 The private key stays on cPanel. It allows only outbound, read-only access from cPanel to this one GitHub repository. If the hosting provider prevents dashboard-created SSH configuration, ask the provider to install this read-only deploy key; do not place a personal access token inside the repository URL.
 
+## HTTPS fallback when GitHub rejects the deploy key
+
+Use this dashboard-only fallback if the SSH diagnostic log shows that cPanel offered the configured key but GitHub still returned `Permission denied (publickey)`. The token is stored outside the repository URL and is restricted to read-only access to this repository.
+
+1. From a GitHub account that can read `telar-lab/otragh`, create a **fine-grained personal access token**:
+   - Resource owner: `telar-lab`.
+   - Repository access: **Only select repositories** → `otragh`.
+   - Repository permission: **Contents: Read-only**. Metadata read access is automatic.
+   - Set a short, practical expiration and arrange to rotate the token before it expires.
+   - If GitHub marks the token **Pending**, a `telar-lab` organization owner must approve it before cPanel can use it.
+2. In cPanel **File Manager**, create `/home/CPANEL_USER/.gitconfig`, set permission `0600`, and add:
+
+   ```ini
+   [credential "https://github.com"]
+       helper = store --file /home/CPANEL_USER/.git-credentials
+       username = YOUR_GITHUB_USERNAME
+   ```
+
+3. Create `/home/CPANEL_USER/.git-credentials`, set permission `0600`, and add exactly one line. Do not add comments or blank lines:
+
+   ```text
+   https://YOUR_GITHUB_USERNAME:YOUR_FINE_GRAINED_TOKEN@github.com
+   ```
+
+   Replace both placeholders and `CPANEL_USER`. Never paste this line into the repository, a Git remote URL, a support message, or a deployment log. Git's `store` helper keeps the token unencrypted on disk, so the one-repository/read-only scope and `0600` permission are important.
+4. Test authentication with a temporary once-per-minute cPanel Cron job:
+
+   ```text
+   /bin/bash -c 'HOME=/home/CPANEL_USER GIT_TERMINAL_PROMPT=0 /usr/local/cpanel/3rdparty/bin/git ls-remote https://github.com/telar-lab/otragh.git > /home/CPANEL_USER/tmp/otragh-https-auth.log 2>&1; exit 0'
+   ```
+
+5. Wait for one run and immediately delete the temporary Cron entry. Open `$HOME/tmp/otragh-https-auth.log`:
+   - Success lists commit hashes and refs such as `HEAD`, `refs/heads/main`, and `refs/heads/deploy/frontend`.
+   - `401`, `403`, or `Authentication failed` means the token is incorrect, expired, pending organization approval, or lacks access to the selected repository.
+6. In cPanel **Git Version Control → Create**, clone this URL into a new empty repository path:
+
+   ```text
+   https://github.com/telar-lab/otragh.git
+   ```
+
+The regular deployment Cron job uses the clone's HTTPS origin and the same credential helper. Revoke the token immediately if it is exposed. After HTTPS cloning works, remove the unused SSH deploy key and private key unless another process needs them.
+
 ## Create the staging deployment in cPanel
 
-1. Open **Domains** and record the exact document root for `dev.otragh.ir`. Back up any existing files there.
+1. Open **Domains** and confirm that the document root for `dev.otragh3.ir` is `/home/ybvjnaiu/dev.otragh3.ir`. Back up any existing files there.
 2. Open **Git Version Control → Create**.
-3. Enable clone, use `git@github.com:telar-lab/otragh.git`, and choose a repository path outside the web root, for example `/home/CPANEL_USER/repositories/otragh-frontend`.
+3. Enable clone and use the URL for the authentication method that passed its test:
+
+   ```text
+   ssh://git@ssh.github.com:443/telar-lab/otragh.git
+   ```
+
+   If the deploy key was rejected and the HTTPS test passed, use:
+
+   ```text
+   https://github.com/telar-lab/otragh.git
+   ```
+
+   Choose a repository path outside the web root, for example `/home/CPANEL_USER/repositories/otragh-frontend`.
 4. After cloning, click **Manage** and change **Checked-Out Branch** to `deploy/frontend`.
 5. Confirm that cPanel reports a clean working tree and recognizes `.cpanel.yml`.
 6. In File Manager, create `$HOME/.config/otragh/frontend-deploy.env`, set permission `0600`, and add:
 
    ```bash
-   DEPLOY_PATH="$HOME/dev.otragh.ir"
+   DEPLOY_PATH="$HOME/dev.otragh3.ir"
    DEPLOY_BRANCH="deploy/frontend"
    ```
 
    Use the exact document root from step 1 if it differs.
 
 7. In **Git Version Control → Manage → Pull or Deploy**, click **Deploy HEAD Commit** once.
-8. Open `https://dev.otragh.ir/` and `https://dev.otragh.ir/release.json`. The latter must show the GitHub source commit that was built.
+8. Open `https://dev.otragh3.ir/` and `https://dev.otragh3.ir/release.json`. The latter must show the GitHub source commit that was built.
 
 ## Enable automatic pull and deployment
 
@@ -127,6 +182,51 @@ The private key stays on cPanel. It allows only outbound, read-only access from 
 6. In File Manager, inspect `$HOME/tmp/otragh-frontend-deploy.log`. Deployment-task logs are also available below `$HOME/.cpanel/logs/`.
 
 Do not edit files inside the cPanel-managed repository. A dirty working tree intentionally stops automatic updates.
+
+## Port 22 connection-refused error
+
+An error containing `connect to host github.com port 22: Connection refused` means the hosting firewall rejected the connection before GitHub could check the deploy key or repository permissions.
+
+1. Do not retry with `git@github.com:...`; it will continue using blocked port 22.
+2. If cPanel retained the failed repository entry, remove that entry and use a new empty repository path such as `/home/CPANEL_USER/repositories/otragh-frontend-443`. Do not delete a directory containing unrelated files.
+3. Confirm the `Host ssh.github.com` configuration above and the private-key permission `0600`.
+4. Create the clone with `ssh://git@ssh.github.com:443/telar-lab/otragh.git`.
+5. Approve the host key only after its fingerprint matches GitHub's published SSH fingerprint.
+
+If the next error is `Permission denied (publickey)`, port 443 is working and the remaining problem is deploy-key selection or permission. If port 443 is also refused, the hosting provider must allow outbound TCP 443 to `ssh.github.com`; the GitHub/cPanel pipeline cannot bypass the hosting firewall.
+
+## Public-key permission-denied error
+
+An error containing `git@ssh.github.com: Permission denied (publickey)` proves that port 443 and GitHub host-key verification work. It means the private key offered by cPanel does not match an authorized key for this repository, or cPanel did not load the intended key.
+
+Perform this audit without exposing the private key:
+
+1. In File Manager, confirm:
+   - `$HOME/.ssh` is owned by the cPanel user and has permission `0700`.
+   - `$HOME/.ssh/otragh-cpanel-readonly` is the private key, is owned by the cPanel user, has permission `0600`, and was created without a passphrase.
+   - `$HOME/.ssh/config` has permission `0600`, contains the exact absolute private-key path, and has Unix/LF line endings.
+2. Use **Cron Jobs** to derive the public key from the private key. Replace `CPANEL_USER`, add this as a once-per-minute job, wait for it to run, and then delete the job:
+
+   ```text
+   /bin/bash -c 'umask 077; /usr/bin/ssh-keygen -y -f /home/CPANEL_USER/.ssh/otragh-cpanel-readonly > /home/CPANEL_USER/tmp/otragh-derived.pub 2> /home/CPANEL_USER/tmp/otragh-key-check.log'
+   ```
+
+3. Open `$HOME/tmp/otragh-key-check.log`. It must be empty. If it reports an invalid format, missing file, permissions problem, or passphrase prompt, replace the private key before continuing.
+4. Open `$HOME/tmp/otragh-derived.pub`. In GitHub **Repository Settings → Deploy keys**, delete the incorrect Otragh key if necessary and add this exact derived public key with **Allow write access** unchecked.
+5. Test the same key explicitly through a temporary once-per-minute Cron job, then remove the job:
+
+   ```text
+   /bin/bash -c 'umask 077; /usr/bin/ssh -T -p 443 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i /home/CPANEL_USER/.ssh/otragh-cpanel-readonly git@ssh.github.com > /home/CPANEL_USER/tmp/otragh-github-auth.log 2>&1; exit 0'
+   ```
+
+6. Open `$HOME/tmp/otragh-github-auth.log`. A successful deploy key reports successful authentication and explains that GitHub does not provide shell access. That message is success even though a normal SSH process uses a nonzero exit status.
+7. Retry cloning with `ssh://git@ssh.github.com:443/telar-lab/otragh.git` into a new empty repository path.
+
+If the verbose log contains `we sent a publickey packet` followed by `Authentications that can continue: publickey`, cPanel successfully loaded and offered the configured key, but GitHub rejected that key. Delete the existing Otragh deploy-key entry and add the exact single line from `$HOME/tmp/otragh-derived.pub` to **`telar-lab/otragh` → Settings → Deploy keys**. If GitHub reports **Key is already in use**, generate a new key pair dedicated to this repository. For organization-owned repositories, an organization owner must also confirm that deploy keys are enabled under the organization's member-privilege policy.
+
+If the exact derived key was already re-added and the same rejection remains, stop repeating the SSH setup. Use the **HTTPS fallback when GitHub rejects the deploy key** section above; it avoids both outbound port 22 and organization deploy-key restrictions.
+
+If the explicit Cron authentication succeeds but cPanel Git clone still reports `publickey`, the queued Git process is not reading `$HOME/.ssh/config`. Do not overwrite an existing default key. If `$HOME/.ssh/id_ed25519` does not already exist, copy the verified private key to that filename with permission `0600` and retry; otherwise ask the hosting provider to attach the verified key to the cPanel Git process.
 
 ## Dashboard-only rollback
 
