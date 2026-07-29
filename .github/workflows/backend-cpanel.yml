@@ -54,7 +54,11 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: backend
-        run: composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan config:clear
 
       - name: Install frontend dependencies
         run: npm ci
@@ -67,7 +71,6 @@ jobs:
 
       - name: Run backend quality gates
         run: bash ops/ci/test-backend-quality.sh
-
       - name: Package cPanel backend release
         env:
           RELEASE_SOURCE_COMMIT: ${{ github.sha }}
