@@ -1,5 +1,0 @@
----
-deployment:
-  tasks:
-    - /bin/bash ops/cpanel/deploy-frontend.sh
-
