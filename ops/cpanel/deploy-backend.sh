@@ -23,6 +23,64 @@ command_path() {
   command -v "$fallback" 2>/dev/null || return 1
 }
 
+# Sync source_dir/ into target_dir/. When preserve_host_dirs=1, keep
+# .well-known/ and cgi-bin/ in the target (document-root AutoSSL / host dirs).
+sync_tree() {
+  local source_dir="$1"
+  local target_dir="$2"
+  local preserve_host_dirs="${3:-0}"
+  shift 3 || true
+  local -a extra_excludes=()
+  if (($# > 0)); then
+    extra_excludes=("$@")
+  fi
+
+  mkdir -p "$target_dir"
+
+  if [[ -n "$rsync_bin" ]]; then
+    local -a args=(--archive --delete-after)
+    if [[ "$preserve_host_dirs" == "1" ]]; then
+      args+=(--exclude='.well-known/' --exclude='cgi-bin/')
+    fi
+    local exclude
+    for exclude in "${extra_excludes[@]+"${extra_excludes[@]}"}"; do
+      args+=(--exclude="$exclude")
+    done
+    "$rsync_bin" "${args[@]}" "$source_dir/" "$target_dir/"
+    return 0
+  fi
+
+  local entry
+  local name
+  local skip
+  shopt -s dotglob nullglob
+  for entry in "$target_dir"/*; do
+    name="$(basename "$entry")"
+    skip=0
+    if [[ "$preserve_host_dirs" == "1" && ( "$name" == ".well-known" || "$name" == "cgi-bin" ) ]]; then
+      skip=1
+    fi
+    for exclude in "${extra_excludes[@]+"${extra_excludes[@]}"}"; do
+      # exclude patterns are like '.git/' or 'storage/logs/'
+      if [[ "$name" == "${exclude%/}" || "$name/" == "$exclude" ]]; then
+        skip=1
+      fi
+    done
+    if [[ "$skip" == "1" ]]; then
+      continue
+    fi
+    rm -rf -- "$entry"
+  done
+  shopt -u dotglob nullglob
+  "$cp_bin" -a "$source_dir/." "$target_dir/"
+
+  # cp fallback cannot exclude source paths; remove after copy.
+  local exclude
+  for exclude in "${extra_excludes[@]+"${extra_excludes[@]}"}"; do
+    rm -rf -- "$target_dir/${exclude%/}"
+  done
+}
+
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd "$script_dir/../.." && pwd)"
 config_file="${OTRAGH_BACKEND_CONFIG:-$HOME/.config/otragh/backend-deploy.env}"
@@ -57,6 +115,16 @@ case "$PUBLIC_PATH/" in "$HOME/"*) ;; *) fail "PUBLIC_PATH must stay inside $HOM
 git_bin="$(command_path "${GIT_BIN:-}" git)" || fail "git executable not found"
 [[ -x "$PHP_BIN" ]] || fail "PHP_BIN is not executable: $PHP_BIN"
 
+rsync_bin=""
+cp_bin=""
+if [[ "${USE_CP_SYNC:-0}" != "1" ]]; then
+  rsync_bin="$(command_path "${RSYNC_BIN:-}" rsync)" || rsync_bin=""
+fi
+if [[ -z "$rsync_bin" ]]; then
+  cp_bin="$(command_path "${CP_BIN:-}" cp)" || fail "Neither rsync nor cp is available"
+  log "rsync not found; using validated cp fallback"
+fi
+
 releases_root="${RELEASES_PATH:-$HOME/otragh-releases/backend}"
 case "$releases_root/" in "$HOME/"*) ;; *) fail "RELEASES_PATH must stay inside $HOME" ;; esac
 
@@ -75,11 +143,10 @@ else
 
   mkdir -p "$release_dir"
   log "Materializing backend release $release_id"
-  rsync -a --delete \
-    --exclude='.git/' \
-    --exclude='storage/logs/' \
-    --exclude='.env' \
-    "$repository_root/" "$release_dir/"
+  sync_tree "$repository_root" "$release_dir" 0 \
+    '.git/' \
+    'storage/logs/' \
+    '.env'
 fi
 
 shared_env="${SHARED_ENV_PATH:-$APP_ROOT/shared/.env}"
@@ -97,7 +164,8 @@ rm -rf "$release_dir/storage"
 ln -sfn "$shared_storage" "$release_dir/storage"
 
 mkdir -p "$PUBLIC_PATH"
-rsync -a --delete "$release_dir/public/" "$PUBLIC_PATH/"
+log "Publishing public/ to $PUBLIC_PATH"
+sync_tree "$release_dir/public" "$PUBLIC_PATH" 1
 
 log "Running database migrations"
 (
