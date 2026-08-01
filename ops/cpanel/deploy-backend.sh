@@ -179,6 +179,19 @@ log "Running database migrations"
 ln -sfn "$release_dir" "$APP_ROOT/current"
 printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
 
+# Document-root copies of public/index.php resolve ../vendor relative to
+# PUBLIC_PATH's parent (wrong on cPanel). Require the release front controller
+# so __DIR__ stays inside that release's public/ directory.
+release_public_index="$release_dir/public/index.php"
+[[ -f "$release_public_index" ]] || fail "Release front controller missing: $release_public_index"
+cat > "$PUBLIC_PATH/index.php" <<EOF
+<?php
+
+declare(strict_types=1);
+
+require '$release_public_index';
+EOF
+
 health_url="${HEALTHCHECK_URL:-}"
 if [[ -n "$health_url" ]]; then
   curl -fsS "$health_url/up" >/dev/null || fail "Health check failed for $health_url/up"
