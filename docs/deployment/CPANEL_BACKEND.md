@@ -22,10 +22,53 @@ Phase 1 uses a lock-protected direct deployment path that does **not** depend on
 - `ops/cpanel/backend-deploy.env.example`
 - `docs/backend/openapi.yaml`
 
+## Staging inventory (owner-provided)
+
+Recorded for staging (`https://dev.otragh3.ir`). Passwords stay only in cPanel / shared `.env`, never in Git.
+
+| Item | Short name entered in Database Wizard | Likely full MySQL identifier |
+|---|---|---|
+| Database | `otragh_staging` | `ybvjnaiu_otragh_staging` |
+| Database user | `otragh_stg` | `ybvjnaiu_otragh_stg` |
+
+Confirm the **full** names in **Manage My Databases** (cPanel usually prefixes with the account username). Document root for this environment is `/home/ybvjnaiu/dev.otragh3.ir`.
+
+Shared `.env` `DB_*` template for staging (password omitted on purpose):
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=localhost
+DB_PORT=3306
+DB_DATABASE=ybvjnaiu_otragh_staging
+DB_USERNAME=ybvjnaiu_otragh_stg
+DB_PASSWORD=<from Database Wizard; never commit>
+```
+
+## Relationship to `deploy/frontend`
+
+Staging currently serves the SPA from `deploy/frontend` into `/home/ybvjnaiu/dev.otragh3.ir`. Phase 1 backend also publishes the compiled SPA into Laravel `public/` and deploys that same document root from `deploy/staging`.
+
+These two pipelines **must not both write** `dev.otragh3.ir` at the same time. After backend cutover:
+
+- Keep the existing HTTPS GitHub credentials (fine-grained token helper already working for `deploy/frontend`).
+- Keep the frontend Git clone if you want, but **disable** its Cron / UAPI deploy for this document root.
+- Add a **second** Git Version Control clone checked out to `deploy/staging` (reuse HTTPS auth; no new SSH key).
+- Backend Cron becomes the only publisher of `dev.otragh3.ir` (UI + `/api/v1` same origin).
+
+GitHub may still update `deploy/frontend` on `main` pushes; that is harmless while its cPanel Cron is off.
+
+**GitHub auth note (staging):** only the HTTPS fine-grained token fallback is working on this host. Use:
+
+```text
+https://github.com/telar-lab/otragh.git
+```
+
+Do not rely on SSH deploy-key cloning for new repositories on this account.
+
 ## One-time cPanel setup
 
-1. Create MySQL database/user through **Database Wizard** (InnoDB, `utf8mb4`).
-2. Clone the repository outside the web root, e.g. `/home/CPANEL_USER/repositories/otragh-backend`, using the same GitHub SSH-over-443 or HTTPS method documented in [CPANEL_FRONTEND.md](./CPANEL_FRONTEND.md).
+1. Create MySQL database/user through **Database Wizard** (InnoDB, `utf8mb4`). Staging names are recorded in **Staging inventory** above.
+2. Clone the repository outside the web root, e.g. `/home/ybvjnaiu/repositories/otragh-backend`, using the **HTTPS** method already proven for `deploy/frontend` in [CPANEL_FRONTEND.md](./CPANEL_FRONTEND.md).
 3. Check out branch `deploy/staging`.
 4. Create shared paths:
 
@@ -35,13 +78,13 @@ Phase 1 uses a lock-protected direct deployment path that does **not** depend on
    chmod 600 "$HOME/otragh-app/shared/.env"
    ```
 
-5. Edit `$HOME/otragh-app/shared/.env` with production/staging values (see below). Never commit this file.
+5. Edit `$HOME/otragh-app/shared/.env` with production/staging values (see below and **Staging inventory**). Never commit this file.
 6. Create `$HOME/.config/otragh/backend-deploy.env` from `ops/cpanel/backend-deploy.env.example` with account-specific paths and PHP binary.
 7. Point the domain document root to `PUBLIC_PATH` (same origin for SPA + `/api/v1`).
 8. Run one manual deploy:
 
    ```bash
-   /bin/bash /home/CPANEL_USER/repositories/otragh-backend/ops/cpanel/deploy-backend.sh
+   /bin/bash /home/ybvjnaiu/repositories/otragh-backend/ops/cpanel/deploy-backend.sh
    ```
 
 ## Cron jobs (separate flock files)

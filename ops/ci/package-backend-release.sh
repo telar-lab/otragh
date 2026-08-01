@@ -45,9 +45,32 @@ cp "$project_root/ops/cpanel/run-queue-worker.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/backend-deploy.env.example" "$output_dir/ops/cpanel/"
 chmod 0755 "$output_dir/ops/cpanel/"*.sh
 
+# Overlay the compiled SPA into Laravel public/, but keep Laravel's front
+# controller and rewrite rules so /api/v1 and /up keep working on the same origin.
 mkdir -p "$output_dir/public"
-rsync -a "$dist_dir/" "$output_dir/public/"
+rsync -a \
+  --exclude='.htaccess' \
+  --exclude='index.php' \
+  --exclude='favicon.ico' \
+  --exclude='robots.txt' \
+  "$dist_dir/" "$output_dir/public/"
+# SPA robots.txt may replace Laravel's; prefer the Vite-built one when present.
+if [[ -f "$dist_dir/robots.txt" ]]; then
+  cp "$dist_dir/robots.txt" "$output_dir/public/robots.txt"
+fi
 find "$output_dir/public" -type f -name '*.map' -delete
+[[ -f "$output_dir/public/index.php" ]] || {
+  echo "Packaged release is missing Laravel public/index.php" >&2
+  exit 69
+}
+[[ -f "$output_dir/public/.htaccess" ]] || {
+  echo "Packaged release is missing Laravel public/.htaccess" >&2
+  exit 70
+}
+[[ -f "$output_dir/public/index.html" ]] || {
+  echo "Packaged release is missing SPA public/index.html" >&2
+  exit 71
+}
 
 # Deploy-branch ignore rules must allow vendor/ (CI ships Composer deps; cPanel cannot install them).
 cat > "$output_dir/.gitignore" <<'EOF'
