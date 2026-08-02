@@ -131,6 +131,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const startCustomerOtp = async (rawPhone: string, purpose: 'login' | 'register') => {
     const normalized = normalizeIranPhone(rawPhone);
     if (!normalized) {
+
       setError('شماره همراه وارد شده نامعتبر است. نمونه صحیح: 09117400281');
       return;
     }

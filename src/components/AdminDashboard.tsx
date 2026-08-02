@@ -49,6 +49,28 @@ interface AdminDashboardProps {
 
 type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'settings';
 
+export const convertPersianDigitsToEnglish = (str: string | number | undefined | null): string => {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/[۰٠]/g, '0')
+    .replace(/[۱١]/g, '1')
+    .replace(/[۲٢]/g, '2')
+    .replace(/[۳٣]/g, '3')
+    .replace(/[۴٤]/g, '4')
+    .replace(/[۵٥]/g, '5')
+    .replace(/[۶٦]/g, '6')
+    .replace(/[۷٧]/g, '7')
+    .replace(/[۸٨]/g, '8')
+    .replace(/[۹٩]/g, '9');
+};
+
+export const parsePersianNumber = (val: string | number | undefined | null): number => {
+  if (val === undefined || val === null || val === '') return 0;
+  const cleaned = convertPersianDigitsToEnglish(val).replace(/,/g, '').trim();
+  const parsed = Number(cleaned);
+  return isNaN(parsed) ? 0 : parsed;
+};
+
 // Helper to parse "YYYY/MM/DD" Persian dates to approximate standard JS Dates for relative day differences
 const parsePersianDateToDate = (persianDateStr: string): Date => {
   const parts = persianDateStr.split(' ')[0].split('/');
@@ -126,7 +148,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     {
       id: 'sms-1',
       title: 'تخفیف آخر هفته بریونی اتراق',
-      message: 'سلام جناب {نام}، آخر هفته را با بریونی اتراق بگذرانید! ۲۰ درصد تخفیف ویژه برای خرید بالای ۲۰۰ هزار تومان با کد: BERYOON_WEEK',
+      message: 'سلام {نام} عزیز، آخر هفته را با بریونی اتراق بگذرانید! ۲۰ درصد تخفیف ویژه برای خرید بالای ۲۰۰ هزار تومان با کد: BERYOON_WEEK',
       recipientCount: 5,
       targetGroup: 'all',
       sentAt: getPersianDateTime(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)),
@@ -179,6 +201,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newCustPhone, setNewCustPhone] = useState('');
   const [newCustAddress, setNewCustAddress] = useState('');
   const [newCustBirthDate, setNewCustBirthDate] = useState('');
+  const [newCustGender, setNewCustGender] = useState<'male' | 'female'>('male');
 
   // Menu Manager State
   const [menuSearch, setMenuSearch] = useState('');
@@ -393,6 +416,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editCustAddress, setEditCustAddress] = useState('');
   const [editCustAddresses, setEditCustAddresses] = useState<string[]>([]);
   const [editCustBirthDate, setEditCustBirthDate] = useState('');
+  const [editCustGender, setEditCustGender] = useState<'male' | 'female'>('male');
   const [adminNewAddressInput, setAdminNewAddressInput] = useState('');
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
@@ -786,7 +810,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- HANDLERS & OPERATIONS ---
 
   // 1. ADD / EDIT CUSTOMERS
-  const handleCreateCustomer = (name: string, phone: string, address: string, isQuick = false, birthDate = '') => {
+  const handleCreateCustomer = (
+    name: string,
+    phone: string,
+    address: string,
+    isQuick = false,
+    birthDate = '',
+    gender: 'male' | 'female' = 'male'
+  ) => {
     if (!name || !phone) return null;
     
     // Dynamically calculate the next customer code to ensure no duplicates and perfect sequential continuity
@@ -806,7 +837,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       totalSpent: 0,
       membershipCode: String(nextCode),
       customerCode: String(nextCode),
-      birthDate: birthDate ? birthDate.trim() : undefined
+      birthDate: birthDate ? birthDate.trim() : undefined,
+      gender: gender
     };
 
     // Save next counter increment to localStorage for redundancy
@@ -833,7 +865,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       customerCode: String(nextCode),
       password: String(nextCode),
       role: 'customer',
-      createdByAdmin: true
+      createdByAdmin: true,
+      gender: gender,
+      birthDate: birthDate ? birthDate.trim() : undefined
     };
 
     if (existsIndex === -1) {
@@ -844,7 +878,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         name: name.trim(),
         address: address.trim(),
         customerCode: String(nextCode),
-        password: usersList[existsIndex].password || String(nextCode)
+        password: usersList[existsIndex].password || String(nextCode),
+        gender: gender,
+        birthDate: birthDate ? birthDate.trim() : usersList[existsIndex].birthDate
       };
     }
     localStorage.setItem('pachini_users', JSON.stringify(usersList));
@@ -861,6 +897,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setNewCustPhone('');
       setNewCustAddress('');
       setNewCustBirthDate('');
+      setNewCustGender('male');
       setIsAddingCustomer(false);
     }
     return newCust;
@@ -1040,7 +1077,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     e.preventDefault();
     if (!menuFormName.trim() || menuFormPrice <= 0) return;
 
-    const parsedStock = menuFormStock.trim() === '' ? undefined : Number(menuFormStock);
+    const cleanedStock = convertPersianDigitsToEnglish(menuFormStock).trim();
+    const parsedStock = cleanedStock === '' ? undefined : parsePersianNumber(cleanedStock);
     let finalIsAvailable = menuFormAvailable;
     if (parsedStock !== undefined && parsedStock <= 0) {
       finalIsAvailable = false;
@@ -1122,6 +1160,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         return item;
       }));
       setIsEditingMenuItem(null);
+      setAdminToast({ message: `آیتم "${menuFormName.trim()}" ویرایش شد`, type: 'success' });
     } else {
       // Add mode
       const newItem: MenuItem = {
@@ -1137,6 +1176,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       };
       setMenuItems(prev => [newItem, ...prev]);
       setIsAddingMenuItem(false);
+      setAdminToast({ message: `آیتم جدید "${menuFormName.trim()}" با موفقیت اضافه شد`, type: 'success' });
     }
 
     // Reset Form
@@ -1168,6 +1208,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // 4. MOCK SMS BROADCAST
+  const getGenderTitle = (gender?: string): string => {
+    if (gender === 'female') return 'خانم';
+    if (gender === 'male') return 'آقا';
+    return 'آقا/خانم';
+  };
+
+  const formatSmsTextForCustomer = (template: string, customer: Partial<Customer>): string => {
+    const genderTitle = getGenderTitle(customer.gender);
+    let text = template;
+
+    text = text.replace(/\{عنوان_نام\}/g, `${genderTitle} ${customer.name || ''}`);
+    text = text.replace(/\{عنوان\}/g, genderTitle);
+    text = text.replace(/\{جنسیت\}/g, genderTitle);
+    text = text.replace(/\{نام\}/g, customer.name || '');
+    text = text.replace(/\{تلفن\}/g, customer.phone || '');
+    text = text.replace(/\{تاریخ_تولد\}/g, customer.birthDate || 'ثبت نشده');
+
+    if (customer.gender === 'female') {
+      text = text.replace(/آقا /g, 'خانم ');
+    } else if (customer.gender === 'male') {
+      text = text.replace(/خانم /g, 'آقا ');
+    }
+
+    return text;
+  };
+
   const handleSendSMS = (e: React.FormEvent) => {
     e.preventDefault();
     if (!smsTitle || !smsMessage) return;
@@ -1354,7 +1420,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const desc = normalizePersianString(m.description || '');
     const cat = normalizePersianString(m.category || '');
     const matchesSearch = name.includes(term) || desc.includes(term) || cat.includes(term);
-    const matchesCategory = selectedCategoryFilter === 'all' || m.category === selectedCategoryFilter;
+
+    const catObj = categoriesList.find(c => c.id === selectedCategoryFilter);
+    const catName = getCategoryName(m.category);
+    const matchesCategory = selectedCategoryFilter === 'all' || 
+                            m.category === selectedCategoryFilter || 
+                            catName === selectedCategoryFilter ||
+                            (catObj && (m.category === catObj.name || catName === catObj.name));
     return matchesSearch && matchesCategory;
   });
 
@@ -2700,6 +2772,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'totalSpent' ? 'text-orange-600' : 'text-slate-300'}`} />
                       </button>
                     </th>
+                    <th className="p-4 font-bold text-slate-500 text-xs">جنسیت / تاریخ تولد</th>
                     <th className="p-4 font-bold">
                       <button
                         type="button"
@@ -2749,6 +2822,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <td className="p-4 font-mono">{cust.phone}</td>
                       <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} بار سفارش</td>
                       <td className="p-4 font-bold text-slate-900">{cust.totalSpent.toLocaleString('fa-IR')} تومان</td>
+                      <td className="p-4 text-xs">
+                        <div className="flex flex-col gap-1 items-start">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                            cust.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : 'bg-sky-50 text-sky-700 border border-sky-200'
+                          }`}>
+                            {cust.gender === 'female' ? '👩 خانم' : '👨 آقا'}
+                          </span>
+                          {cust.birthDate && (
+                            <span className="text-[10px] text-slate-500 font-mono font-bold flex items-center gap-1">
+                              🎂 {cust.birthDate}
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="p-4 text-slate-500 font-mono">{cust.joinDate}</td>
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center gap-2">
@@ -2767,6 +2854,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setEditCustAddress(cust.address);
                               setEditCustAddresses(cust.addresses || []);
                               setEditCustBirthDate(cust.birthDate || '');
+                              setEditCustGender((cust.gender as any) || 'male');
                               setAdminNewAddressInput('');
                             }}
                             className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1"
@@ -3491,15 +3579,84 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <label className="block text-[11px] font-bold text-slate-600">متن پیامک ارسالی: *</label>
                     <span className="text-[10px] text-slate-400 font-mono">طول: {smsMessage.length} کاراکتر</span>
                   </div>
+                  
+                  {/* Dynamic Tags Helper Buttons */}
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => setSmsMessage(prev => prev + ' {عنوان_نام}')}
+                      className="text-[9px] bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-extrabold border border-sky-100 cursor-pointer transition-colors"
+                      title="مثال: آقا علی محمدی / خانم مریم حسینی"
+                    >
+                      + {"{عنوان_نام}"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSmsMessage(prev => prev + ' {عنوان}')}
+                      className="text-[9px] bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-extrabold border border-sky-100 cursor-pointer transition-colors"
+                      title="مثال: آقا / خانم"
+                    >
+                      + {"{عنوان}"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSmsMessage(prev => prev + ' {نام}')}
+                      className="text-[9px] bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-extrabold border border-sky-100 cursor-pointer transition-colors"
+                      title="نام مشتری"
+                    >
+                      + {"{نام}"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSmsMessage(prev => prev + ' {تاریخ_تولد}')}
+                      className="text-[9px] bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-extrabold border border-sky-100 cursor-pointer transition-colors"
+                      title="تاریخ تولد مشتری"
+                    >
+                      + {"{تاریخ_تولد}"}
+                    </button>
+                  </div>
+
                   <textarea
                     required
                     rows={5}
                     value={smsMessage}
                     onChange={(e) => setSmsMessage(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 leading-relaxed"
-                    placeholder="از تگ {نام} برای جاگذاری پویای اسم مشتری می‌توانید استفاده کنید.&#10;مثال: سلام جناب {نام} عزیز، بریونی ویژه داغ فقط امروز با ارسال رایگان!"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 leading-relaxed font-medium"
+                    placeholder="از تگ {عنوان_نام} یا {نام} استفاده کنید. بر اساس جنسیت (آقا/خانم) نام و عنوان هوشمند اصلاح می‌شوند."
                   />
                 </div>
+
+                {/* Live Gender-based Preview */}
+                {smsMessage.trim() && (
+                  <div className="space-y-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-right">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black text-slate-800">
+                      <Smartphone className="w-4 h-4 text-orange-600" />
+                      <span>پیش‌نمایش زنده هوشمند بر اساس جنسیت:</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-medium pt-1">
+                      {/* Male Preview */}
+                      <div className="bg-white p-2.5 rounded-lg border border-sky-200 text-slate-800 space-y-1 shadow-2xs">
+                        <span className="text-[9px] font-black text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-100 inline-block">
+                          👨 آقایان (آقا):
+                        </span>
+                        <p className="whitespace-pre-wrap leading-relaxed text-[10px]">
+                          {formatSmsTextForCustomer(smsMessage, { id: 'm1', name: 'علی محمدی', phone: '09111111111', gender: 'male', birthDate: '۱۳۶۸/۰۴/۱۰' })}
+                        </p>
+                      </div>
+
+                      {/* Female Preview */}
+                      <div className="bg-white p-2.5 rounded-lg border border-pink-200 text-slate-800 space-y-1 shadow-2xs">
+                        <span className="text-[9px] font-black text-pink-700 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100 inline-block">
+                          👩 خانم‌ها (خانم):
+                        </span>
+                        <p className="whitespace-pre-wrap leading-relaxed text-[10px]">
+                          {formatSmsTextForCustomer(smsMessage, { id: 'f1', name: 'مریم حسینی', phone: '09222222222', gender: 'female', birthDate: '۱۳۷۲/۰۹/۲۰' })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Quick Templates shortcuts */}
                 <div className="space-y-1.5 pt-2">
@@ -3509,9 +3666,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={() => {
                         setSmsTitle('تخفیف بریونی زغالی آخر هفته');
-                        setSmsMessage('سلام جناب {نام}، پایان هفته‌تان را با بریونی داغ زغالی اتراق عطرآگین کنید! ۱۵٪ تخفیف روی کل فاکتور برای شما. تلفن: ' + settings.phone);
+                        setSmsMessage('سلام {عنوان_نام} عزیز، پایان هفته‌تان را با بریونی داغ زغالی اتراق عطرآگین کنید! ۱۵٪ تخفیف اختصاصی برای شما. تلفن: ' + settings.phone);
                       }}
-                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all"
+                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
                     >
                       🔥 آفر آخر هفته
                     </button>
@@ -3519,9 +3676,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={() => {
                         setSmsTitle('جشن تولد مشتری بریونی');
-                        setSmsMessage('{نام} عزیز، تولدت مبارک! هدیه بریونی اتراق به شما یک سیب زمینی سرخ کرده خانواده و دوغ محلی تگری رایگان در خرید امروز شماست.');
+                        setSmsMessage('{عنوان_نام} گرامی، سالروز تولدتان مبارک! 🎂🎁\nبه پاس همراهی شما، هدیه تخفیف ویژه اتراق برای شما فعال گردید. تلفن ثبت سفارش: ' + settings.phone);
                       }}
-                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all"
+                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
                     >
                       🎂 تبریک تولد
                     </button>
@@ -3530,9 +3687,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => {
                         setSmsTitle('فراخوان مشتریان قدیمی (ریزش)');
                         setSmsTargetGroup('churn');
-                        setSmsMessage('سلام {نام} عزیز، دلمان برای حضور پرمهر شما در اتراق تنگ شده است! به پاس وفاداری قبلی شما، کدتخفیف ویژه ۲۰ درصدی برای سفارش بعدی شما صادر شد: WINBACK. تلفن تماس: ' + settings.phone);
+                        setSmsMessage('سلام {عنوان_نام} عزیز، دلمان برای حضور پرمهر شما در اتراق تنگ شده است! به پاس وفاداری قبلی، کدتخفیف ۲۰٪ اختصاصی برای شما صادر شد: WINBACK. تلفن: ' + settings.phone);
                       }}
-                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all"
+                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
                     >
                       💔 بازگشت مشتری (ریزش)
                     </button>
@@ -3809,7 +3966,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleCreateCustomer(newCustName, newCustPhone, newCustAddress, false, newCustBirthDate);
+                handleCreateCustomer(newCustName, newCustPhone, newCustAddress, false, newCustBirthDate, newCustGender);
               }}
               className="flex-1 flex flex-col overflow-hidden"
             >
@@ -3839,15 +3996,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تاریخ تولد (شمسی):</label>
-                  <input
-                    type="text"
-                    value={newCustBirthDate}
-                    onChange={(e) => setNewCustBirthDate(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-right font-bold"
-                    placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">جنسیت: *</label>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setNewCustGender('male')}
+                        className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                          newCustGender === 'male'
+                            ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        👨 آقا
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewCustGender('female')}
+                        className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                          newCustGender === 'female'
+                            ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        👩 خانم
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تاریخ تولد (شمسی):</label>
+                    <input
+                      type="text"
+                      value={newCustBirthDate}
+                      onChange={(e) => setNewCustBirthDate(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-right font-bold"
+                      placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -3928,13 +4115,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <h5 className="font-black text-sm text-slate-900">
                         {selectedCustomerDetail.name}
                       </h5>
+                      <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
+                        selectedCustomerDetail.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : 'bg-sky-50 text-sky-700 border border-sky-200'
+                      }`}>
+                        {selectedCustomerDetail.gender === 'female' ? '👩 خانم' : '👨 آقا'}
+                      </span>
                       {selectedCustomerDetail.loyaltyPoints !== undefined && (
                         <span className="bg-amber-100 text-amber-950 text-[9px] px-2 py-0.5 rounded-lg font-black shrink-0">
                           🎁 {selectedCustomerDetail.loyaltyPoints.toLocaleString('fa-IR')} امتیاز
                         </span>
                       )}
                     </div>
-                    <p className="text-[10px] text-slate-400 font-mono">{selectedCustomerDetail.phone}</p>
+                    <div className="flex items-center gap-3 text-[10px] text-slate-500 font-mono">
+                      <span>📱 {selectedCustomerDetail.phone}</span>
+                      {selectedCustomerDetail.birthDate && (
+                        <span className="font-bold text-orange-600">🎂 تولد: {selectedCustomerDetail.birthDate}</span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex gap-2">
@@ -3947,6 +4144,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setEditCustAddress(selectedCustomerDetail.address);
                         setEditCustAddresses(selectedCustomerDetail.addresses || []);
                         setEditCustBirthDate(selectedCustomerDetail.birthDate || '');
+                        setEditCustGender((selectedCustomerDetail.gender as any) || 'male');
                         setAdminNewAddressInput('');
                       }}
                       className="text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-150 px-3 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 cursor-pointer transition-all shadow-xs"
@@ -4742,7 +4940,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 e.preventDefault();
                 const updatedCustomers = customers.map(c => 
                   c.id === editingCustomer.id 
-                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses, birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined } 
+                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses, birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined, gender: editCustGender } 
                     : c
                 );
                 
@@ -4770,7 +4968,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           phone: editCustPhone,
                           address: editCustAddress,
                           addresses: editCustAddresses,
-                          birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined
+                          birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined,
+                          gender: editCustGender
                         };
                       }
                       return u;
@@ -4793,7 +4992,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         phone: editCustPhone,
                         address: editCustAddress,
                         addresses: editCustAddresses,
-                        birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined
+                        birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined,
+                        gender: editCustGender
                       };
                       localStorage.setItem('pachini_current_user', JSON.stringify(updatedCurr));
                     }
@@ -4834,15 +5034,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
-              <div className="space-y-1.5 text-right">
-                <label className="block text-[11px] font-bold text-slate-600">تاریخ تولد (شمسی):</label>
-                <input
-                  type="text"
-                  value={editCustBirthDate}
-                  onChange={(e) => setEditCustBirthDate(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-sky-500 text-right font-bold"
-                  placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5 text-right">
+                  <label className="block text-[11px] font-bold text-slate-600">جنسیت: *</label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditCustGender('male')}
+                      className={`flex-1 py-2 px-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                        editCustGender === 'male'
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      👨 آقا
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditCustGender('female')}
+                      className={`flex-1 py-2 px-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                        editCustGender === 'female'
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      👩 خانم
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 text-right">
+                  <label className="block text-[11px] font-bold text-slate-600">تاریخ تولد (شمسی):</label>
+                  <input
+                    type="text"
+                    value={editCustBirthDate}
+                    onChange={(e) => setEditCustBirthDate(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-sky-500 text-right font-bold"
+                    placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
+                  />
+                </div>
               </div>
 
               <div className="space-y-1.5 text-right">
@@ -5162,10 +5392,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1.5">قیمت محصول (به تومان): *</label>
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         required
-                        value={menuFormPrice || ''}
-                        onChange={(e) => setMenuFormPrice(Number(e.target.value))}
+                        value={menuFormPrice ? convertPersianDigitsToEnglish(menuFormPrice) : ''}
+                        onChange={(e) => {
+                          const val = parsePersianNumber(e.target.value);
+                          setMenuFormPrice(val);
+                        }}
                         onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                         className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono text-slate-800"
                         placeholder="مثال: 195000"
@@ -5332,23 +5566,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تعداد قابل سفارش امروز (موجودی روزانه):</label>
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         value={menuFormStock}
                         onChange={(e) => {
-                          const val = e.target.value;
+                          const val = convertPersianDigitsToEnglish(e.target.value);
                           setMenuFormStock(val);
-                          if (val !== '') {
-                            const num = Number(val);
-                            if (!isNaN(num) && num > 0) {
+                          if (val.trim() !== '') {
+                            const num = parsePersianNumber(val);
+                            if (num > 0) {
                               setMenuFormAvailable(true);
                             } else if (num === 0) {
                               setMenuFormAvailable(false);
                             }
                           }
                         }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-mono text-slate-800"
                         placeholder="خالی برای نامحدود"
-                        min="0"
                       />
                       <p className="text-[9px] text-slate-400 mt-1">پس از ثبت سفارشات کم می‌شود.</p>
                     </div>

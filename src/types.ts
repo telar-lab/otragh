@@ -23,6 +23,8 @@ export interface User {
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)
   createdByAdmin?: boolean;
+  gender?: 'male' | 'female' | string; // 'male' (آقا) or 'female' (خانم)
+  birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵ or 1365/06/15)
 }
 
 export interface MenuItem {
@@ -51,6 +53,7 @@ export interface Customer {
   totalSpent: number;
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)
+  gender?: 'male' | 'female' | string; // 'male' (آقا) or 'female' (خانم)
   birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵)
   version?: number;
 }

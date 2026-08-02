@@ -147,6 +147,8 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     totalOrders: 14,
     totalSpent: 3850000,
     membershipCode: '1001',
+    gender: 'male',
+    birthDate: '1365/05/12'
   },
   {
     id: 'c2',
@@ -157,6 +159,8 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     totalOrders: 8,
     totalSpent: 2150000,
     membershipCode: '1002',
+    gender: 'male',
+    birthDate: '1368/08/20'
   },
   {
     id: 'c3',
@@ -167,6 +171,8 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     totalOrders: 23,
     totalSpent: 6200000,
     membershipCode: '1003',
+    gender: 'male',
+    birthDate: '1362/03/15'
   },
   {
     id: 'c4',
@@ -177,6 +183,8 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     totalOrders: 3,
     totalSpent: 740000,
     membershipCode: '1004',
+    gender: 'male',
+    birthDate: '1372/11/04'
   },
   {
     id: 'c5',
@@ -187,6 +195,20 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     totalOrders: 1,
     totalSpent: 310000,
     membershipCode: '1005',
+    gender: 'male',
+    birthDate: '1370/06/15'
+  },
+  {
+    id: 'c6',
+    name: 'مریم حسینی',
+    phone: '09112223344',
+    address: 'ساری ، خیابان فرهنگ ، فرهنگ 12',
+    joinDate: getPersianDate(new Date(Date.now() - 15 * 24 * 60 * 60 * 1000)),
+    totalOrders: 4,
+    totalSpent: 1250000,
+    membershipCode: '1006',
+    gender: 'female',
+    birthDate: '1375/02/10'
   }
 ];
 

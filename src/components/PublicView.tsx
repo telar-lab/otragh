@@ -8,14 +8,14 @@
 // Typography: slate-900/slate-500 | Single accent: brand-primary
 // No generic orange, no unrelated colors
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { MenuItem, StoreSettings, User, Order, Customer, Category } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
   User as UserIcon, LogOut, CheckCircle, CreditCard, X, Printer, Check, FileText,
   Edit, UserCheck, Settings, Copy, Instagram, Send, Share2, Menu, MessageCircle,
-  Banknote, Calendar
+  Banknote, Calendar, Gift, Cake
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
@@ -67,6 +67,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
+  // Centralized Account Modal Close Handler
+  const handleCloseAccountModal = useCallback(() => {
+    setShowMyAccountModal(false);
+    if (route.showAccountModal || window.location.pathname.match(/^\/(account|orders|club|addresses|profile|my-orders|loyalty)/i)) {
+      navigate('/', { replace: true });
+    }
+  }, [route.showAccountModal]);
+
   // Sync route path with modals
   useEffect(() => {
     if (route.showAccountModal) {
@@ -83,7 +91,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
     } else {
       setShowAuthModalInPublic(false);
     }
-  }, [route.showAccountModal, route.accountTab, route.showAuthModal]);
+  }, [route, route.showAccountModal, route.accountTab, route.showAuthModal]);
 
   // Item customization states
   const [customRoasted, setCustomRoasted] = useState<string>('معمولی'); // معمولی, بسیار برشته, آبدار
@@ -188,11 +196,17 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [profilePhone, setProfilePhone] = useState('');
   const [profileAddress, setProfileAddress] = useState('');
   const [profileAddresses, setProfileAddresses] = useState<string[]>([]);
+  const [profileGender, setProfileGender] = useState<'male' | 'female'>('male');
+  const [profileBirthDate, setProfileBirthDate] = useState('');
   const [newAddressInput, setNewAddressInput] = useState('');
   const [confirmDeleteAddress, setConfirmDeleteAddress] = useState(false);
   const [confirmDeleteSubAddressIdx, setConfirmDeleteSubAddressIdx] = useState<number | null>(null);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
+
+  // First Order / Checkout BirthDate & Gender state
+  const [checkoutGender, setCheckoutGender] = useState<'male' | 'female'>('male');
+  const [checkoutBirthDate, setCheckoutBirthDate] = useState('');
 
   // Close profile dropdown when clicking outside
   useEffect(() => {
@@ -249,6 +263,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
     if (currentUser) {
       setDeliveryAddress(currentUser.address || '');
       setProfileAddresses(currentUser.addresses || []);
+      if (currentUser.gender) setCheckoutGender((currentUser.gender as any) || 'male');
+      if (currentUser.birthDate) setCheckoutBirthDate(currentUser.birthDate || '');
     } else {
       setProfileAddresses([]);
     }
@@ -257,17 +273,30 @@ export const PublicView: React.FC<PublicViewProps> = ({
   // Sync profile modal fields on open
   useEffect(() => {
     if (currentUser && showMyAccountModal) {
+      const matchingCust = customers.find(c => c.id === currentUser.id || c.phone === currentUser.phone);
       setProfileName(currentUser.name || '');
       setProfilePhone(currentUser.phone || '');
       setProfileAddress(currentUser.address || '');
       setProfileAddresses(currentUser.addresses || []);
+      setProfileGender((currentUser.gender as any) || (matchingCust?.gender as any) || 'male');
+      setProfileBirthDate(currentUser.birthDate || matchingCust?.birthDate || '');
       setNewAddressInput('');
       setShowDeleteAccountConfirm(false);
     }
-  }, [currentUser, showMyAccountModal]);
+  }, [currentUser, showMyAccountModal, customers]);
 
-  const persistUserProfileData = (name: string, phone: string, primaryAddr: string, extraAddrs: string[]) => {
+  const persistUserProfileData = (
+    name: string,
+    phone: string,
+    primaryAddr: string,
+    extraAddrs: string[],
+    gender?: string,
+    birthDate?: string
+  ) => {
     if (!currentUser) return;
+
+    const finalGender = gender || profileGender || currentUser.gender || 'male';
+    const finalBirthDate = birthDate !== undefined ? birthDate : (profileBirthDate || currentUser.birthDate || '');
 
     let codeToUse = currentUser.membershipCode || currentUser.customerCode;
 
@@ -286,7 +315,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
           name: name,
           phone: phone,
           address: primaryAddr,
-          addresses: extraAddrs
+          addresses: extraAddrs,
+          gender: finalGender,
+          birthDate: finalBirthDate || c.birthDate
         } : c);
       } else {
         // If they don't have a code, generate one
@@ -315,7 +346,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
           totalOrders: 0,
           totalSpent: 0,
           membershipCode: codeToUse,
-          customerCode: codeToUse
+          customerCode: codeToUse,
+          gender: finalGender,
+          birthDate: finalBirthDate
         };
         return [...prev, newCust];
       }
@@ -329,19 +362,24 @@ export const PublicView: React.FC<PublicViewProps> = ({
       address: primaryAddr,
       addresses: extraAddrs,
       membershipCode: codeToUse,
-      customerCode: codeToUse
+      customerCode: codeToUse,
+      gender: finalGender,
+      birthDate: finalBirthDate
     };
+
+    setCurrentUser(updatedUser);
+    localStorage.setItem('pachini_current_user', JSON.stringify(updatedUser));
 
     // 3. Save/Update users directory list in localStorage
     const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
     if (savedUsersStr) {
-        try {
-          const usersList: User[] = JSON.parse(savedUsersStr);
-          const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
-          localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
-        } catch (_) {
-          // ignore error
-        }
+      try {
+        const usersList: User[] = JSON.parse(savedUsersStr);
+        const updatedUsersList = usersList.map(u => (u.id === currentUser.id || u.phone === currentUser.phone) ? updatedUser : u);
+        localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
+      } catch (_) {
+        // ignore error
+      }
     }
 
     // 4. Update orders state so past orders match their new info
@@ -358,8 +396,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
       return o;
     }));
 
-    // 5. Update parent state
+    // 5. Update parent state & current user localStorage
     setCurrentUser(updatedUser);
+    localStorage.setItem('pachini_current_user', JSON.stringify(updatedUser));
+    localStorage.setItem('beryoon_current_user', JSON.stringify(updatedUser));
 
     // 6. Set current delivery address to the updated primary address
     setDeliveryAddress(primaryAddr);
@@ -374,10 +414,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
       return;
     }
 
-    persistUserProfileData(profileName, profilePhone, profileAddress, profileAddresses);
+    persistUserProfileData(profileName, profilePhone, profileAddress, profileAddresses, profileGender, profileBirthDate);
 
     alert('تغییرات مشخصات و آدرس‌های شما با موفقیت ثبت شد!');
-    setShowMyAccountModal(false);
+    handleCloseAccountModal();
   };
 
   const categories = useMemo(() => {
@@ -586,6 +626,20 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
     setIsPlacingOrder(true);
 
+    // Persist gender & birthDate if entered during checkout
+    const matchingCust = customers.find(c => c.id === currentUser.id || c.phone === currentUser.phone);
+    const finalGender = checkoutGender || currentUser.gender || matchingCust?.gender || 'male';
+    const finalBirthDate = checkoutBirthDate || currentUser.birthDate || matchingCust?.birthDate || '';
+    
+    persistUserProfileData(
+      currentUser.name,
+      currentUser.phone,
+      deliveryAddress,
+      currentUser.addresses || [],
+      finalGender,
+      finalBirthDate
+    );
+
     setTimeout(() => {
       // Calculate final points
       const earnedPoints = Math.floor(cartSubtotal / 10000); // 1 point per 10k Tomans spent
@@ -594,6 +648,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
       const updatedUser: User = {
         ...currentUser,
+        gender: finalGender,
+        birthDate: finalBirthDate,
         loyaltyPoints: finalUserPoints
       };
 
@@ -610,6 +666,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       }
 
       // Sync back to current user session
+      localStorage.setItem('pachini_current_user', JSON.stringify(updatedUser));
       setCurrentUser(updatedUser);
 
       let nextOrderNum = 1045;
@@ -849,6 +906,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             <button
                               onClick={() => {
                                 setIsProfileDropdownOpen(false);
+                                setShowMyAccountModal(true);
                                 navigate('/account');
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
@@ -1852,6 +1910,73 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   placeholder="خیابان، کوچه، پلاک، واحد..."
                                 />
                               </div>
+
+                              {/* First Order Birth Date & Gender prompt (Shown ONLY once on first order if not set yet) */}
+                              {(() => {
+                                const matchingCust = customers.find(c => c.id === currentUser.id || c.phone === currentUser.phone);
+                                const userOrders = orders.filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone);
+                                const hasPriorOrders = userOrders.length > 0;
+                                const hasProfileInfo = Boolean(currentUser.gender || currentUser.birthDate || matchingCust?.gender || matchingCust?.birthDate);
+
+                                if (hasPriorOrders || hasProfileInfo) {
+                                  return null;
+                                }
+
+                                return (
+                                  <div className="bg-gradient-to-br from-amber-50 to-orange-50/70 border border-orange-200/80 rounded-2xl p-4 text-right space-y-3 shadow-2xs my-3">
+                                    <div className="flex items-center gap-2.5">
+                                      <div className="w-8 h-8 rounded-xl bg-orange-500/15 text-orange-600 flex items-center justify-center shrink-0">
+                                        <Cake className="w-4 h-4" />
+                                      </div>
+                                      <div>
+                                        <h5 className="font-extrabold text-xs text-slate-900">🎁 ثبت تاریخ تولد جهت هدیه و تبریک پیامکی اتراق</h5>
+                                        <p className="text-[10px] text-slate-500 mt-0.5">لطفاً جنسیت و تاریخ تولد خود را یک‌بار مشخص فرمایید (در سفارش‌های بعدی این بخش نمایش داده نمی‌شود):</p>
+                                      </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                      <div className="space-y-1">
+                                        <label className="block text-[10px] font-extrabold text-slate-700">جنسیت: *</label>
+                                        <div className="flex gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={() => setCheckoutGender('male')}
+                                            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                                              checkoutGender === 'male'
+                                                ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                            }`}
+                                          >
+                                            👨 آقا
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setCheckoutGender('female')}
+                                            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                                              checkoutGender === 'female'
+                                                ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                            }`}
+                                          >
+                                            👩 خانم
+                                          </button>
+                                        </div>
+                                      </div>
+
+                                      <div className="space-y-1">
+                                        <label className="block text-[10px] font-extrabold text-slate-700">تاریخ تولد (شمسی):</label>
+                                        <input
+                                          type="text"
+                                          value={checkoutBirthDate}
+                                          onChange={(e) => setCheckoutBirthDate(e.target.value)}
+                                          placeholder="مثال: ۱۳۷۰/۰۶/۱۵"
+                                          className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-mono font-bold text-slate-800 outline-none focus:border-orange-500 text-right"
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           ) : (
                             <div className="bg-amber-50/50 border border-amber-200/60 rounded-2xl p-5 text-center space-y-3">
@@ -2556,7 +2681,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
+              onClick={handleCloseAccountModal}
+              className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs cursor-pointer"
             />
 
             {/* Unified Account Card */}
@@ -2591,10 +2717,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowMyAccountModal(false);
-                    navigate('/');
-                  }}
+                  onClick={handleCloseAccountModal}
                   className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent"
                 >
                   <X className="w-4 h-4" />
@@ -3191,6 +3314,47 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       </span>
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="block text-[11px] font-bold text-slate-600">جنسیت: *</label>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setProfileGender('male')}
+                            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                              profileGender === 'male'
+                                ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            👨 آقا
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setProfileGender('female')}
+                            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                              profileGender === 'female'
+                                ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            👩 خانم
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-[11px] font-bold text-slate-600">تاریخ تولد (شمسی):</label>
+                        <input
+                          type="text"
+                          value={profileBirthDate}
+                          onChange={(e) => setProfileBirthDate(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-mono font-bold text-right transition-all"
+                          placeholder="مثال: ۱۳۷۰/۰۶/۱۵"
+                        />
+                      </div>
+                    </div>
+
                     <div className="space-y-1.5">
                       <label className="block text-[11px] font-bold text-slate-600">نشانی اصلی (پیش‌فرض):</label>
                       <textarea
@@ -3232,7 +3396,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   }
                                 }
                                 setCurrentUser(null);
-                                setShowMyAccountModal(false);
+                                handleCloseAccountModal();
                                 alert('حساب کاربری شما با موفقیت حذف شد.');
                               }}
                               className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-[10px] font-black hover:bg-red-700 transition-colors cursor-pointer border-none"
@@ -3261,8 +3425,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <div className="flex gap-3">
                     <button 
                       type="button"
-                      onClick={() => setShowMyAccountModal(false)}
-                      className="flex-1 h-12 border border-slate-200 bg-white hover:bg-slate-550 text-slate-600 font-bold rounded-xl text-sm cursor-pointer transition-colors"
+                      onClick={handleCloseAccountModal}
+                      className="flex-1 h-12 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold rounded-xl text-sm cursor-pointer transition-colors"
                     >
                       انصراف
                     </button>
@@ -3277,7 +3441,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 ) : (
                   <button 
                     type="button"
-                    onClick={() => setShowMyAccountModal(false)}
+                    onClick={handleCloseAccountModal}
                     className="w-full h-12 border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 font-bold rounded-xl text-sm cursor-pointer transition-colors"
                   >
                     بستن
