@@ -1,0 +1,514 @@
+<?php
+
+namespace App\Services\Order;
+
+use App\Enums\ConsentSource;
+use App\Enums\CouponRedemptionStatus;
+use App\Enums\InventoryMovementType;
+use App\Enums\OrderStatus;
+use App\Enums\OrderType;
+use App\Enums\PaymentMethod;
+use App\Models\CouponRedemption;
+use App\Models\Customer;
+use App\Models\CustomerAddress;
+use App\Models\CustomerConsent;
+use App\Models\DailyInventory;
+use App\Models\InventoryMovement;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderStatusHistory;
+use App\Models\SalesChannel;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Services\Catalog\CatalogCache;
+use App\Services\Checkout\CheckoutQuoteService;
+use App\Support\BusinessDate;
+use App\Support\PhoneNormalizer;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+final class OrderService
+{
+    public function __construct(
+        private readonly CheckoutQuoteService $quotes,
+        private readonly AuditLogger $auditLogger,
+        private readonly CatalogCache $catalogCache,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{order: Order, payment: array<string, mixed>|null}
+     */
+    public function createFromQuote(array $input, Customer $customer, User $actor): array
+    {
+        $quote = $this->quotes->pull((string) $input['quote_token']);
+        if ($quote === null) {
+            throw ValidationException::withMessages([
+                'quote_token' => ['Quote is invalid or expired.'],
+            ]);
+        }
+
+        if (($quote['customer_id'] ?? null) !== null && (int) $quote['customer_id'] !== $customer->id) {
+            throw new HttpException(403, 'Quote does not belong to this customer.');
+        }
+
+        if ((int) $input['accepted_terms_version'] !== (int) $quote['accepted_terms_version']) {
+            throw ValidationException::withMessages([
+                'accepted_terms_version' => ['Accepted terms version does not match the quote.'],
+            ]);
+        }
+
+        $paymentMethod = PaymentMethod::from($input['payment_method']);
+        $addressSnapshot = $this->resolveAddressSnapshot($input, $customer);
+
+        $order = DB::transaction(function () use ($quote, $input, $customer, $actor, $paymentMethod, $addressSnapshot): Order {
+            $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+            $businessDate = (string) $quote['business_date'];
+
+            $this->consumeStock($quote['lines'], $businessDate, $actor);
+
+            $order = Order::query()->create([
+                'order_number' => $this->nextOrderNumber(),
+                'customer_id' => $customer->id,
+                'sales_channel_id' => $channel->id,
+                'status' => OrderStatus::Pending,
+                'order_type' => OrderType::from($quote['order_type']),
+                'payment_method' => $paymentMethod,
+                'subtotal' => $quote['subtotal'],
+                'discount_amount' => $quote['discount_amount'],
+                'tax_amount' => $quote['tax_amount'],
+                'delivery_fee' => $quote['delivery_fee'],
+                'total_amount' => $quote['total_amount'],
+                'coupon_id' => $quote['coupon_id'],
+                'coupon_code' => $quote['coupon_code'],
+                'delivery_address_snapshot' => $addressSnapshot,
+                'customer_address_id' => $input['address_id'] ?? null,
+                'delivery_date' => $quote['delivery_date'],
+                'delivery_slot_id' => $quote['delivery_slot_id'],
+                'notes' => $input['notes'] ?? null,
+                'accepted_terms_version' => $quote['accepted_terms_version'],
+                'accepted_terms_document_id' => $quote['accepted_terms_document_id'],
+                'accepted_terms_hash' => $quote['terms_content_hash'],
+                'accepted_terms_at' => now('UTC'),
+                'accepted_terms_ip' => request()->ip(),
+                'accepted_terms_user_agent' => request()->userAgent(),
+                'quote_token' => $quote['quote_token'],
+                'version' => 1,
+            ]);
+
+            foreach ($quote['lines'] as $index => $line) {
+                /** @var OrderItem $orderItem */
+                $orderItem = $order->items()->create([
+                    'menu_item_id' => $line['menu_item_id'],
+                    'name' => $line['name'],
+                    'unit_price' => $line['unit_price'],
+                    'quantity' => $line['quantity'],
+                    'line_subtotal' => $line['line_subtotal'],
+                    'tax_amount' => 0,
+                    'discount_amount' => 0,
+                    'sort_order' => $index,
+                ]);
+
+                foreach ($line['options'] ?? [] as $option) {
+                    $orderItem->options()->create([
+                        'menu_item_option_id' => $option['option_id'],
+                        'menu_item_option_value_id' => $option['value_id'],
+                        'option_key' => $option['option_key'],
+                        'option_name' => $option['option_name'],
+                        'value_name' => $option['value_name'],
+                        'price_delta' => $option['price_delta'],
+                        'quantity' => 1,
+                    ]);
+                }
+            }
+
+            if ($quote['coupon_id'] !== null) {
+                CouponRedemption::query()->create([
+                    'coupon_id' => $quote['coupon_id'],
+                    'order_id' => $order->id,
+                    'customer_id' => $customer->id,
+                    'code_snapshot' => $quote['coupon_code'],
+                    'discount_amount' => $quote['discount_amount'],
+                    'status' => CouponRedemptionStatus::Applied,
+                    'idempotency_key' => (string) Str::uuid(),
+                    'created_at' => now('UTC'),
+                ]);
+            }
+
+            CustomerConsent::query()->create([
+                'customer_id' => $customer->id,
+                'legal_document_id' => $quote['accepted_terms_document_id'],
+                'document_type' => 'online_order_terms',
+                'document_version' => $quote['accepted_terms_version'],
+                'content_hash' => $quote['terms_content_hash'],
+                'accepted_at' => now('UTC'),
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+                'source' => ConsentSource::Checkout,
+                'order_id' => $order->id,
+            ]);
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'from_status' => null,
+                'to_status' => OrderStatus::Pending->value,
+                'reason' => 'order_created',
+                'actor_user_id' => $actor->id,
+                'created_at' => now('UTC'),
+            ]);
+
+            $customer->forceFill([
+                'total_orders' => $customer->total_orders + 1,
+                'total_spent' => $customer->total_spent + $order->total_amount,
+            ])->save();
+
+            $this->auditLogger->record(
+                action: 'order.created',
+                resourceType: 'order',
+                resourceId: (string) $order->id,
+                after: [
+                    'order_number' => $order->order_number,
+                    'total_amount' => $order->total_amount,
+                    'payment_method' => $order->payment_method->value,
+                ],
+                actor: $actor,
+            );
+
+            return $order->load(['items.options', 'statusHistory', 'redemption']);
+        });
+
+        $this->quotes->consume((string) $input['quote_token']);
+        $this->catalogCache->flush();
+
+        $payment = null;
+        if ($paymentMethod === PaymentMethod::Online) {
+            $payment = [
+                'status' => 'not_started',
+                'provider' => 'zarinpal',
+                'next_action' => [
+                    'type' => 'payment_required',
+                    'message' => 'Online payment capture is enabled in Phase 4.',
+                ],
+            ];
+        }
+
+        return ['order' => $order, 'payment' => $payment];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public function createPosOrder(array $input, User $admin): Order
+    {
+        $customer = Customer::query()->findOrFail($input['customer_id']);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $manualDiscount = (int) ($input['discount'] ?? 0);
+        $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
+        $paymentMethod = PaymentMethod::from($input['payment_method']);
+
+        return DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
+            $lines = [];
+            $subtotal = 0;
+            foreach ($input['items'] as $row) {
+                $item = MenuItem::query()->available()->whereKey($row['menu_item_id'])->firstOrFail();
+                $qty = (int) $row['quantity'];
+                $unit = (int) $item->price;
+                $lineSubtotal = $unit * $qty;
+                $subtotal += $lineSubtotal;
+                $lines[] = [
+                    'menu_item_id' => $item->id,
+                    'name' => $item->name,
+                    'quantity' => $qty,
+                    'unit_price' => $unit,
+                    'line_subtotal' => $lineSubtotal,
+                    'tracks_daily_stock' => $item->tracks_daily_stock,
+                    'options' => [],
+                ];
+            }
+
+            $this->consumeStock($lines, BusinessDate::today(), $admin);
+
+            $discount = min($manualDiscount, $subtotal);
+            $total = max(0, $subtotal - $discount) + $deliveryFee;
+
+            $order = Order::query()->create([
+                'order_number' => $this->nextOrderNumber(),
+                'customer_id' => $customer->id,
+                'sales_channel_id' => $channel->id,
+                'status' => OrderStatus::Confirmed,
+                'order_type' => OrderType::Immediate,
+                'payment_method' => $paymentMethod,
+                'subtotal' => $subtotal,
+                'discount_amount' => $discount,
+                'tax_amount' => 0,
+                'delivery_fee' => $deliveryFee,
+                'total_amount' => $total,
+                'delivery_address_snapshot' => [
+                    'label' => 'POS',
+                    'recipient_name' => $customer->name,
+                    'recipient_phone' => $customer->normalized_phone,
+                    'address_line' => 'حضوری / صندوق',
+                ],
+                'accepted_terms_version' => 0,
+                'accepted_terms_hash' => hash('sha256', 'pos'),
+                'accepted_terms_at' => now('UTC'),
+                'accepted_terms_ip' => request()->ip(),
+                'accepted_terms_user_agent' => request()->userAgent(),
+                'notes' => $input['notes'] ?? null,
+                'version' => 1,
+                'created_by_user_id' => $admin->id,
+            ]);
+
+            foreach ($lines as $index => $line) {
+                $order->items()->create([
+                    'menu_item_id' => $line['menu_item_id'],
+                    'name' => $line['name'],
+                    'unit_price' => $line['unit_price'],
+                    'quantity' => $line['quantity'],
+                    'line_subtotal' => $line['line_subtotal'],
+                    'sort_order' => $index,
+                ]);
+            }
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'from_status' => null,
+                'to_status' => OrderStatus::Confirmed->value,
+                'reason' => 'pos_created',
+                'actor_user_id' => $admin->id,
+                'created_at' => now('UTC'),
+            ]);
+
+            $customer->forceFill([
+                'total_orders' => $customer->total_orders + 1,
+                'total_spent' => $customer->total_spent + $order->total_amount,
+            ])->save();
+
+            $this->auditLogger->record(
+                action: 'order.pos_created',
+                resourceType: 'order',
+                resourceId: (string) $order->id,
+                after: ['order_number' => $order->order_number, 'total_amount' => $order->total_amount],
+                actor: $admin,
+            );
+
+            $this->catalogCache->flush();
+
+            return $order->load(['items.options', 'customer', 'salesChannel']);
+        });
+    }
+
+    public function cancel(Order $order, string $reason, User $actor): Order
+    {
+        if (! in_array($order->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
+            throw ValidationException::withMessages([
+                'order' => ['Order cannot be cancelled in its current status.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($order, $reason, $actor): Order {
+            $from = $order->status;
+            $businessDate = $order->delivery_date?->toDateString() ?? $order->created_at?->timezone(config('otragh.timezone', 'Asia/Tehran'))->toDateString()
+                ?? BusinessDate::today();
+
+            foreach ($order->items as $item) {
+                if ($item->menu_item_id === null) {
+                    continue;
+                }
+                $menuItem = MenuItem::query()->find($item->menu_item_id);
+                if ($menuItem === null || ! $menuItem->tracks_daily_stock) {
+                    continue;
+                }
+
+                $inventory = DailyInventory::query()
+                    ->where('menu_item_id', $item->menu_item_id)
+                    ->whereDate('business_date', $businessDate)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($inventory === null) {
+                    continue;
+                }
+
+                $inventory->sold_quantity = max(0, $inventory->sold_quantity - $item->quantity);
+                $inventory->bumpVersion();
+                $inventory->save();
+
+                InventoryMovement::query()->create([
+                    'menu_item_id' => $item->menu_item_id,
+                    'daily_inventory_id' => $inventory->id,
+                    'type' => InventoryMovementType::Reversal,
+                    'quantity_delta' => $item->quantity,
+                    'reason' => $reason,
+                    'actor_user_id' => $actor->id,
+                    'idempotency_key' => (string) Str::uuid(),
+                    'meta' => ['order_id' => $order->id, 'order_item_id' => $item->id],
+                    'created_at' => BusinessDate::nowUtc(),
+                ]);
+            }
+
+            if ($order->redemption !== null && $order->redemption->status === CouponRedemptionStatus::Applied) {
+                $order->redemption->forceFill([
+                    'status' => CouponRedemptionStatus::Released,
+                    'released_at' => now('UTC'),
+                ])->save();
+            }
+
+            $order->forceFill([
+                'status' => OrderStatus::Cancelled,
+                'cancelled_at' => now('UTC'),
+                'cancel_reason' => $reason,
+            ]);
+            $order->bumpVersion();
+            $order->save();
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'from_status' => $from->value,
+                'to_status' => OrderStatus::Cancelled->value,
+                'reason' => $reason,
+                'actor_user_id' => $actor->id,
+                'created_at' => now('UTC'),
+            ]);
+
+            $this->auditLogger->record(
+                action: 'order.cancelled',
+                resourceType: 'order',
+                resourceId: (string) $order->id,
+                before: ['status' => $from->value],
+                after: ['status' => OrderStatus::Cancelled->value, 'reason' => $reason],
+                actor: $actor,
+            );
+
+            $this->catalogCache->flush();
+
+            return $order->fresh(['items.options', 'statusHistory', 'redemption']);
+        });
+    }
+
+    public function submitFeedback(Order $order, int $rating, ?string $comment): Order
+    {
+        if ($order->feedback_at !== null) {
+            throw ValidationException::withMessages([
+                'feedback' => ['Feedback already submitted.'],
+            ]);
+        }
+
+        $order->forceFill([
+            'feedback_rating' => $rating,
+            'feedback_comment' => $comment,
+            'feedback_at' => now('UTC'),
+        ]);
+        $order->bumpVersion();
+        $order->save();
+
+        return $order->fresh();
+    }
+
+    /**
+     * @param  list<array{menu_item_id:int,quantity:int,tracks_daily_stock?:bool}>  $lines
+     */
+    private function consumeStock(array $lines, string $businessDate, User $actor): void
+    {
+        $needed = [];
+        foreach ($lines as $line) {
+            if (! ($line['tracks_daily_stock'] ?? false)) {
+                $item = MenuItem::query()->find($line['menu_item_id']);
+                if ($item === null || ! $item->tracks_daily_stock) {
+                    continue;
+                }
+            }
+            $item = MenuItem::query()->find($line['menu_item_id']);
+            if ($item === null || ! $item->tracks_daily_stock) {
+                continue;
+            }
+            $needed[$item->id] = ($needed[$item->id] ?? 0) + (int) $line['quantity'];
+        }
+
+        ksort($needed);
+
+        foreach ($needed as $menuItemId => $qty) {
+            $inventory = DailyInventory::query()
+                ->where('menu_item_id', $menuItemId)
+                ->whereDate('business_date', $businessDate)
+                ->lockForUpdate()
+                ->first();
+
+            if ($inventory === null || $inventory->availableQuantity() < $qty) {
+                throw new HttpException(409, 'Insufficient stock for one or more items.');
+            }
+
+            $inventory->sold_quantity += $qty;
+            $inventory->bumpVersion();
+            $inventory->save();
+
+            InventoryMovement::query()->create([
+                'menu_item_id' => $menuItemId,
+                'daily_inventory_id' => $inventory->id,
+                'type' => InventoryMovementType::Sale,
+                'quantity_delta' => -$qty,
+                'reason' => 'order_sale',
+                'actor_user_id' => $actor->id,
+                'idempotency_key' => (string) Str::uuid(),
+                'meta' => ['business_date' => $businessDate],
+                'created_at' => BusinessDate::nowUtc(),
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private function resolveAddressSnapshot(array $input, Customer $customer): array
+    {
+        if (! empty($input['address_id'])) {
+            $address = CustomerAddress::query()
+                ->where('customer_id', $customer->id)
+                ->whereKey($input['address_id'])
+                ->firstOrFail();
+
+            return [
+                'label' => $address->label,
+                'recipient_name' => $address->recipient_name,
+                'recipient_phone' => $address->recipient_phone,
+                'address_line' => $address->address_line,
+                'postal_code' => $address->postal_code,
+                'latitude' => $address->latitude,
+                'longitude' => $address->longitude,
+            ];
+        }
+
+        $delivery = $input['delivery_address'] ?? null;
+        if (! is_array($delivery) || empty($delivery['address_line']) || empty($delivery['recipient_name']) || empty($delivery['recipient_phone'])) {
+            throw ValidationException::withMessages([
+                'delivery_address' => ['A delivery address is required.'],
+            ]);
+        }
+
+        return [
+            'label' => $delivery['label'] ?? 'تحویل',
+            'recipient_name' => $delivery['recipient_name'],
+            'recipient_phone' => PhoneNormalizer::normalize($delivery['recipient_phone']) ?? $delivery['recipient_phone'],
+            'address_line' => $delivery['address_line'],
+            'postal_code' => $delivery['postal_code'] ?? null,
+            'latitude' => $delivery['latitude'] ?? null,
+            'longitude' => $delivery['longitude'] ?? null,
+        ];
+    }
+
+    private function nextOrderNumber(): string
+    {
+        $prefix = 'OT-'.now(config('otragh.timezone', 'Asia/Tehran'))->format('Ymd').'-';
+        $latest = Order::query()->where('order_number', 'like', $prefix.'%')->orderByDesc('id')->value('order_number');
+        $seq = 1;
+        if (is_string($latest) && preg_match('/(\d+)$/', $latest, $m)) {
+            $seq = ((int) $m[1]) + 1;
+        }
+
+        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+    }
+}

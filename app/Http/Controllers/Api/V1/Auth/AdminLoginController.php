@@ -29,8 +29,12 @@ final class AdminLoginController extends Controller
 
         $request->session()->regenerate();
 
-        /** @var User $user */
         $user = $request->user();
+        if (! $user instanceof User) {
+            Auth::logout();
+
+            return ApiResponse::error('Invalid credentials.', 'AUTH_FAILED', 422);
+        }
 
         if (! $user->isAdmin()) {
             Auth::logout();

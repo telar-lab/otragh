@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\MeUpdateRequest;
 use App\Http\Resources\CustomerResource;
 use App\Http\Resources\UserResource;
+use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ final class MeController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        $user = $request->user()->load('customer');
+        $user = $this->authenticatedUser($request)->load('customer');
 
         return ApiResponse::success([
             'user' => UserResource::make($user),
@@ -25,7 +26,7 @@ final class MeController extends Controller
 
     public function update(MeUpdateRequest $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $this->authenticatedUser($request);
         $validated = $request->validated();
 
         if (isset($validated['name'])) {
@@ -43,5 +44,15 @@ final class MeController extends Controller
             'user' => UserResource::make($user->fresh()->load('customer')),
             'customer' => $user->customer ? CustomerResource::make($user->customer) : null,
         ]);
+    }
+
+    private function authenticatedUser(Request $request): User
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            abort(401);
+        }
+
+        return $user;
     }
 }

@@ -6,6 +6,7 @@ use App\Enums\OtpPurpose;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\CustomerOtpRequestRequest;
 use App\Http\Requests\Auth\CustomerOtpVerifyRequest;
+use App\Http\Resources\CustomerResource;
 use App\Http\Resources\OtpChallengeResource;
 use App\Http\Resources\UserResource;
 use App\Services\Auth\OtpService;
@@ -42,9 +43,12 @@ final class CustomerOtpController extends Controller
         Auth::login($result['user']);
         $request->session()->regenerate();
 
+        $user = $result['user']->loadMissing('customer');
+
         return ApiResponse::success([
-            'user' => UserResource::make($result['user']),
+            'user' => UserResource::make($user)->resolve(),
             'role' => $result['role'],
+            'customer' => $user->customer ? CustomerResource::make($user->customer)->resolve() : null,
             'verification_token' => $result['verification_token'],
         ]);
     }
