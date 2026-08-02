@@ -24,9 +24,10 @@ final class MenuCategoryController extends Controller
                 $query->where('is_active', true);
             }
 
-            return $query->get();
+            // Cache plain arrays only — Eloquent models break after file/DB cache unserialize.
+            return MenuCategoryResource::collection($query->get())->resolve();
         });
 
-        return ApiResponse::success(MenuCategoryResource::collection($categories)->resolve());
+        return ApiResponse::success($categories);
     }
 }
