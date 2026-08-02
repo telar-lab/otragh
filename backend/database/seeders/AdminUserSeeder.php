@@ -13,9 +13,12 @@ class AdminUserSeeder extends Seeder
     {
         // env() returns null once config is cached (deploy runs config:cache),
         // so read through config/otragh.php instead of env() directly.
+        // config()'s default only applies when the key is absent, not when
+        // it's present-but-null, so use ?? for keys config/otragh.php leaves
+        // unset by default (phone).
         $username = config('otragh.admin.username', 'admin');
         $password = config('otragh.admin.password');
-        $phone = config('otragh.admin.phone', '09117400281');
+        $phone = config('otragh.admin.phone') ?? '09117400281';
         $name = config('otragh.admin.name', 'مدیریت اتراق');
 
         if ($password === null || $password === '') {
