@@ -11,9 +11,12 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $username = env('OTRAGH_ADMIN_USERNAME', 'admin');
-        $password = env('OTRAGH_ADMIN_PASSWORD');
-        $phone = env('OTRAGH_ADMIN_PHONE', '09117400281');
+        // env() returns null once config is cached (deploy runs config:cache),
+        // so read through config/otragh.php instead of env() directly.
+        $username = config('otragh.admin.username', 'admin');
+        $password = config('otragh.admin.password');
+        $phone = config('otragh.admin.phone', '09117400281');
+        $name = config('otragh.admin.name', 'مدیریت اتراق');
 
         if ($password === null || $password === '') {
             if (app()->environment('production')) {
@@ -27,7 +30,7 @@ class AdminUserSeeder extends Seeder
             ['username' => $username],
             [
                 'role' => UserRole::Admin,
-                'name' => env('OTRAGH_ADMIN_NAME', 'مدیریت اتراق'),
+                'name' => $name,
                 'phone' => $phone,
                 'phone_verified_at' => now('UTC'),
                 'password' => Hash::make($password),
