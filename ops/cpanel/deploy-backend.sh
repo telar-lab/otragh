@@ -167,6 +167,21 @@ mkdir -p "$PUBLIC_PATH"
 log "Publishing public/ to $PUBLIC_PATH"
 sync_tree "$release_dir/public" "$PUBLIC_PATH" 1
 
+# Document-root copies of public/index.php resolve ../vendor relative to
+# PUBLIC_PATH's parent (wrong on cPanel). Require the release front controller
+# so __DIR__ stays inside that release's public/ directory. Written immediately
+# after the public/ sync so a later validation/migration failure still leaves
+# the docroot serving the previous good release instead of a broken skeleton.
+release_public_index="$release_dir/public/index.php"
+[[ -f "$release_public_index" ]] || fail "Release front controller missing: $release_public_index"
+cat > "$PUBLIC_PATH/index.php" <<EOF
+<?php
+
+declare(strict_types=1);
+
+require '$release_public_index';
+EOF
+
 log "Validating environment (deploy rules)"
 (
   cd "$release_dir"
@@ -184,19 +199,6 @@ log "Running database migrations"
 
 ln -sfn "$release_dir" "$APP_ROOT/current"
 printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
-
-# Document-root copies of public/index.php resolve ../vendor relative to
-# PUBLIC_PATH's parent (wrong on cPanel). Require the release front controller
-# so __DIR__ stays inside that release's public/ directory.
-release_public_index="$release_dir/public/index.php"
-[[ -f "$release_public_index" ]] || fail "Release front controller missing: $release_public_index"
-cat > "$PUBLIC_PATH/index.php" <<EOF
-<?php
-
-declare(strict_types=1);
-
-require '$release_public_index';
-EOF
 
 health_url="${HEALTHCHECK_URL:-}"
 if [[ -n "$health_url" ]]; then
