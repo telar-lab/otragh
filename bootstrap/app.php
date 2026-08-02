@@ -4,6 +4,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\VerifyMonitoringToken;
 use App\Support\ApiResponse;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -45,6 +46,18 @@ return Application::configure(basePath: dirname(__DIR__))
                 code: 'VALIDATION_FAILED',
                 status: $exception->status,
                 errors: $exception->errors(),
+            );
+        });
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return ApiResponse::error(
+                message: 'Unauthenticated.',
+                code: 'UNAUTHENTICATED',
+                status: 401,
             );
         });
 
