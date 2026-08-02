@@ -5,8 +5,20 @@ namespace App\Models;
 use App\Enums\OtpPurpose;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
+/**
+ * @property string $id
+ * @property string $normalized_phone
+ * @property OtpPurpose $purpose
+ * @property int|null $user_id
+ * @property int $attempts
+ * @property Carbon $expires_at
+ * @property Carbon|null $consumed_at
+ * @property Carbon $resend_available_at
+ * @property-read User|null $user
+ */
 class OtpChallenge extends Model
 {
     public $incrementing = false;

@@ -1,0 +1,139 @@
+import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import type { ApiCustomer, ApiCustomerAddress, ApiUser } from './types';
+import type { Customer, User } from '../types';
+
+export type CustomerOtpPurpose = 'login' | 'register' | 'change_phone';
+
+export interface OtpChallengeResponse {
+  accepted: boolean;
+  challenge_id: string;
+  expires_at: string;
+  resend_at: string;
+  destination: string;
+}
+
+interface CustomerAuthResponse {
+  user: ApiUser & { customer?: ApiCustomer | null };
+  role: 'customer';
+  verification_token: string | null;
+  customer?: ApiCustomer | null;
+}
+
+function mapCustomerUser(data: CustomerAuthResponse): User {
+  const customer = data.customer ?? data.user.customer ?? null;
+  const phone = data.user.phone ?? customer?.phone ?? '';
+  return {
+    id: String(data.user.id),
+    username: phone,
+    name: data.user.name,
+    phone,
+    address: '',
+    role: 'customer',
+    membershipCode: customer?.membership_code,
+    customerCode: customer?.customer_code,
+  };
+}
+
+export function mapApiCustomer(customer: ApiCustomer): Customer {
+  return {
+    id: String(customer.id),
+    name: customer.name ?? '',
+    phone: customer.phone,
+    address: '',
+    joinDate: customer.claimed_at ?? '',
+    totalOrders: customer.total_orders,
+    totalSpent: customer.total_spent,
+    membershipCode: customer.membership_code,
+    customerCode: customer.customer_code,
+    birthDate: customer.birth_date ?? undefined,
+    version: customer.version,
+  };
+}
+
+export async function requestCustomerOtp(
+  phone: string,
+  purpose: CustomerOtpPurpose,
+): Promise<OtpChallengeResponse> {
+  await ensureCsrfCookie();
+  return apiPost<OtpChallengeResponse>('/api/v1/auth/customer/otp/request', {
+    phone,
+    purpose,
+  });
+}
+
+export async function verifyCustomerOtp(input: {
+  challenge_id: string;
+  code: string;
+  name?: string;
+  address?: string;
+}): Promise<User> {
+  await ensureCsrfCookie();
+  const data = await apiPost<CustomerAuthResponse>('/api/v1/auth/customer/otp/verify', input);
+  return mapCustomerUser(data);
+}
+
+export async function fetchCustomerProfile(): Promise<Customer> {
+  await ensureCsrfCookie();
+  const data = await apiGet<ApiCustomer>('/api/v1/customer/profile');
+  return mapApiCustomer(data);
+}
+
+export async function updateCustomerProfile(input: {
+  version: number;
+  name?: string;
+  birth_date?: string | null;
+  phone?: string;
+  verification_token?: string;
+}): Promise<Customer> {
+  await ensureCsrfCookie();
+  const data = await apiPatch<ApiCustomer>('/api/v1/customer/profile', input);
+  return mapApiCustomer(data);
+}
+
+export async function fetchCustomerAddresses(): Promise<ApiCustomerAddress[]> {
+  await ensureCsrfCookie();
+  return apiGet<ApiCustomerAddress[]>('/api/v1/customer/addresses');
+}
+
+export async function createCustomerAddress(input: {
+  label: string;
+  recipient_name: string;
+  recipient_phone: string;
+  address_line: string;
+  postal_code?: string | null;
+  is_default?: boolean;
+}): Promise<ApiCustomerAddress> {
+  await ensureCsrfCookie();
+  return apiPost<ApiCustomerAddress>('/api/v1/customer/addresses', input);
+}
+
+export async function updateCustomerAddress(
+  id: number | string,
+  input: Record<string, unknown>,
+): Promise<ApiCustomerAddress> {
+  await ensureCsrfCookie();
+  return apiPatch<ApiCustomerAddress>(`/api/v1/customer/addresses/${id}`, input);
+}
+
+export async function deleteCustomerAddress(id: number | string): Promise<void> {
+  await ensureCsrfCookie();
+  await apiDelete(`/api/v1/customer/addresses/${id}`);
+}
+
+export async function requestAdminPasswordOtp(input: {
+  username?: string;
+  phone?: string;
+}): Promise<OtpChallengeResponse> {
+  await ensureCsrfCookie();
+  return apiPost<OtpChallengeResponse>('/api/v1/auth/admin/password/otp/request', input);
+}
+
+export async function resetAdminPassword(input: {
+  challenge_id: string;
+  code: string;
+  password: string;
+  password_confirmation: string;
+}): Promise<void> {
+  await ensureCsrfCookie();
+  await apiPost('/api/v1/auth/admin/password/reset', input);
+}

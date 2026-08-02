@@ -203,7 +203,10 @@ final class OtpService
             ->whereNotNull('claimed_at')
             ->firstOrFail();
 
-        $user = $customer->user ?? User::query()->findOrFail($customer->user_id);
+        $user = $customer->user;
+        if ($user === null) {
+            $user = User::query()->findOrFail($customer->user_id);
+        }
 
         $challenge->forceFill(['consumed_at' => now('UTC')])->save();
 
@@ -222,7 +225,7 @@ final class OtpService
             ]);
         }
 
-        return DB::transaction(function () use ($challenge, $name, $address): array {
+        $result = DB::transaction(function () use ($challenge, $name, $address): array {
             $existing = Customer::query()
                 ->where('normalized_phone', $challenge->normalized_phone)
                 ->lockForUpdate()
@@ -268,6 +271,17 @@ final class OtpService
                 ]);
             }
 
+            $addressProvided = $address !== null && trim($address) !== '';
+            if ($addressProvided && ! $customer->addresses()->exists()) {
+                $customer->addresses()->create([
+                    'label' => 'منزل',
+                    'recipient_name' => $name,
+                    'recipient_phone' => $challenge->normalized_phone,
+                    'address_line' => trim($address),
+                    'is_default' => true,
+                ]);
+            }
+
             $challenge->forceFill(['consumed_at' => now('UTC')])->save();
 
             $this->auditLogger->record(
@@ -277,7 +291,7 @@ final class OtpService
                 after: [
                     'normalized_phone' => $customer->normalized_phone,
                     'claimed' => true,
-                    'address_provided' => $address !== null && trim($address) !== '',
+                    'address_provided' => $addressProvided,
                 ],
                 actor: $user,
             );
@@ -288,41 +302,38 @@ final class OtpService
                 'verification_token' => null,
             ];
         });
+
+        return $result;
     }
 
     private function completePhoneChange(OtpChallenge $challenge): array
     {
         $user = User::query()->findOrFail($challenge->user_id);
+        $token = (string) Str::uuid();
 
-        DB::transaction(function () use ($user, $challenge): void {
-            $before = ['phone' => $user->phone];
-            $user->forceFill([
+        $challenge->forceFill(['consumed_at' => now('UTC')])->save();
+
+        cache()->put(
+            'otp:phone-change:'.$token,
+            [
+                'user_id' => $user->id,
                 'phone' => $challenge->normalized_phone,
-                'phone_verified_at' => now('UTC'),
-            ])->save();
+            ],
+            now('UTC')->addMinutes(10),
+        );
 
-            if ($user->customer !== null) {
-                $user->customer->forceFill([
-                    'normalized_phone' => $challenge->normalized_phone,
-                ])->save();
-            }
-
-            $challenge->forceFill(['consumed_at' => now('UTC')])->save();
-
-            $this->auditLogger->record(
-                action: 'customer.phone.change',
-                resourceType: 'user',
-                resourceId: (string) $user->id,
-                before: $before,
-                after: ['phone' => $user->phone],
-                actor: $user,
-            );
-        });
+        $this->auditLogger->record(
+            action: 'customer.phone.change_verified',
+            resourceType: 'user',
+            resourceId: (string) $user->id,
+            after: ['phone' => $challenge->normalized_phone, 'pending' => true],
+            actor: $user,
+        );
 
         return [
             'user' => $user->fresh()->load('customer'),
             'role' => $user->role->value,
-            'verification_token' => (string) Str::uuid(),
+            'verification_token' => $token,
         ];
     }
 

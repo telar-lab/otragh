@@ -1,6 +1,6 @@
 # Otragh API v1 — Proposed Contract
 
-Status: Phase 1 foundation implemented. OpenAPI 3.1 contract lives at `docs/backend/openapi.yaml`.
+Status: Phase 1–3 complete. OpenAPI 3.1 at `docs/backend/openapi.yaml`. Customer OTP/profile/addresses, legal docs, coupons, checkout quote, and transactional orders are implemented. Zarinpal/SMS.ir provider ops remain Phase 4.
 
 Base URL: `/api/v1`
 

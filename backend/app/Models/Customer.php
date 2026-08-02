@@ -2,12 +2,26 @@
 
 namespace App\Models;
 
+use App\Support\EnforcesOptimisticLock;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int|null $user_id
+ * @property string $normalized_phone
+ * @property string|null $name
+ * @property Carbon|null $birth_date
+ * @property Carbon|null $claimed_at
+ * @property int $version
+ * @property-read User|null $user
+ */
 class Customer extends Model
 {
+    use EnforcesOptimisticLock;
     use HasFactory;
 
     protected $fillable = [
@@ -41,6 +55,12 @@ class Customer extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return HasMany<CustomerAddress, $this> */
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(CustomerAddress::class);
     }
 
     public function isClaimed(): bool

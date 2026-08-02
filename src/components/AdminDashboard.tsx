@@ -15,6 +15,16 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { normalizePersianString, calculateOrderTotals, storageHelper } from '../utils';
+import { ApiError } from '../api/client';
+import {
+  archiveCategory,
+  archiveMenuItem,
+  createCategory,
+  createMenuItem,
+  updateAdminSettings,
+  updateCategory,
+  updateMenuItem,
+} from '../api/admin';
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { useAppRoute, navigate } from '../router';
 
@@ -32,6 +42,9 @@ interface AdminDashboardProps {
   settings: StoreSettings;
   setSettings: React.Dispatch<React.SetStateAction<StoreSettings>>;
   onExit: () => void;
+  /** When true, catalog/settings mutations go to Laravel (Phase 2). */
+  catalogFromApi?: boolean;
+  onCatalogRefresh?: () => Promise<void>;
 }
 
 type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'settings';
@@ -87,7 +100,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   customers, setCustomers,
   orders, setOrders,
   settings, setSettings,
-  onExit
+  onExit,
+  catalogFromApi = false,
+  onCatalogRefresh,
 }) => {
   const [route] = useAppRoute();
   const [activeTab, setActiveTab] = useState<AdminTab>(route.adminTab || 'reports');
@@ -213,7 +228,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return catId;
   };
 
-  const handleAddCategory = () => {
+  const catalogErrorMessage = (err: unknown, fallback: string): string => {
+    if (err instanceof ApiError) {
+      if (err.status === 409) return 'این رکورد توسط کاربر دیگری تغییر کرده است. لطفاً صفحه را تازه کنید.';
+      if (err.status === 401 || err.status === 403) return 'نشست مدیریت معتبر نیست. دوباره وارد شوید.';
+      return err.message || fallback;
+    }
+    return fallback;
+  };
+
+  const handleAddCategory = async () => {
     const name = newCategoryNameInput.trim();
     if (!name) return;
 
@@ -221,6 +245,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (exists) {
       setCategoryNotice('این دسته‌بندی قبلاً وجود دارد!');
       setTimeout(() => setCategoryNotice(null), 3000);
+      return;
+    }
+
+    if (catalogFromApi) {
+      try {
+        const created = await createCategory({ name, is_active: true });
+        if (setCategories) {
+          setCategories((prev) => [...prev, created]);
+        }
+        setNewCategoryNameInput('');
+        setCategoryNotice(`دسته‌بندی "${name}" در سرور ایجاد شد`);
+        setTimeout(() => setCategoryNotice(null), 3000);
+        await onCatalogRefresh?.();
+      } catch (err) {
+        setCategoryNotice(catalogErrorMessage(err, 'ایجاد دسته‌بندی در سرور ناموفق بود.'));
+        setTimeout(() => setCategoryNotice(null), 4000);
+      }
       return;
     }
 
@@ -237,9 +278,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setTimeout(() => setCategoryNotice(null), 3000);
   };
 
-  const handleRenameCategory = (catId: string) => {
+  const handleRenameCategory = async (catId: string) => {
     const newName = editingCategoryNameInput.trim();
     if (!newName) return;
+
+    if (catalogFromApi) {
+      const current = categoriesList.find((c) => c.id === catId);
+      try {
+        const updated = await updateCategory(catId, {
+          version: current?.version ?? 1,
+          name: newName,
+        });
+        if (setCategories) {
+          setCategories((prev) => prev.map((c) => (c.id === catId ? updated : c)));
+        }
+        setEditingCategoryId(null);
+        setEditingCategoryNameInput('');
+        setCategoryNotice('دسته‌بندی در سرور به‌روزرسانی شد');
+        setTimeout(() => setCategoryNotice(null), 3000);
+        await onCatalogRefresh?.();
+      } catch (err) {
+        setCategoryNotice(catalogErrorMessage(err, 'ویرایش دسته‌بندی ناموفق بود.'));
+        setTimeout(() => setCategoryNotice(null), 4000);
+      }
+      return;
+    }
 
     if (setCategories) {
       setCategories(prev => prev.map(c => c.id === catId ? { ...c, name: newName } : c));
@@ -250,8 +313,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setTimeout(() => setCategoryNotice(null), 3000);
   };
 
-  const handleDeleteCategory = (catId: string, catName: string) => {
+  const handleDeleteCategory = async (catId: string, catName: string) => {
     if (!window.confirm(`آیا از حذف دسته‌بندی "${catName}" اطمینان دارید؟`)) {
+      return;
+    }
+
+    if (catalogFromApi) {
+      try {
+        await archiveCategory(catId, 'Archived from admin UI');
+        if (setCategories) {
+          setCategories((prev) => prev.filter((c) => c.id !== catId));
+        }
+        setCategoryNotice(`دسته‌بندی "${catName}" در سرور بایگانی شد`);
+        setTimeout(() => setCategoryNotice(null), 3000);
+        await onCatalogRefresh?.();
+      } catch (err) {
+        setCategoryNotice(catalogErrorMessage(err, 'حذف دسته‌بندی ناموفق بود (احتمالاً آیتم فعال دارد).'));
+        setTimeout(() => setCategoryNotice(null), 4000);
+      }
       return;
     }
 
@@ -957,7 +1036,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // 3. MENU MANAGEMENT
-  const handleSaveMenuItem = (e: React.FormEvent) => {
+  const handleSaveMenuItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!menuFormName.trim() || menuFormPrice <= 0) return;
 
@@ -968,6 +1047,61 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     const finalCategory = menuFormCategory || (categoriesList.length > 0 ? categoriesList[0].id : 'roasted');
+
+    if (catalogFromApi) {
+      const categoryId = Number(finalCategory);
+      if (!Number.isFinite(categoryId)) {
+        setAdminToast({ message: 'دسته‌بندی معتبر انتخاب نشده است.', type: 'error' });
+        return;
+      }
+
+      try {
+        if (isEditingMenuItem) {
+          const updated = await updateMenuItem(isEditingMenuItem.id, {
+            version: isEditingMenuItem.version ?? 1,
+            name: menuFormName.trim(),
+            category_id: categoryId,
+            price: menuFormPrice,
+            description: menuFormDesc,
+            is_available: finalIsAvailable,
+            tracks_daily_stock: parsedStock !== undefined,
+            ...(parsedStock === undefined
+              ? { daily_stock: null }
+              : { daily_stock: parsedStock }),
+          });
+          setMenuItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+          setIsEditingMenuItem(null);
+        } else {
+          const created = await createMenuItem({
+            name: menuFormName.trim(),
+            category_id: categoryId,
+            price: menuFormPrice,
+            description: menuFormDesc,
+            is_available: finalIsAvailable,
+            tracks_daily_stock: parsedStock !== undefined,
+            ...(parsedStock === undefined ? {} : { daily_stock: parsedStock }),
+          });
+          setMenuItems((prev) => [created, ...prev]);
+          setIsAddingMenuItem(false);
+        }
+
+        setMenuFormName('');
+        setMenuFormPrice(0);
+        setMenuFormDesc('');
+        setMenuFormAvailable(true);
+        setMenuFormStock('');
+        setMenuFormImageUrl('');
+        setMenuFormCategory(categoriesList[0]?.id || '');
+        setAdminToast({ message: 'منو در سرور ذخیره شد.', type: 'success' });
+        await onCatalogRefresh?.();
+      } catch (err) {
+        setAdminToast({
+          message: catalogErrorMessage(err, 'ذخیره آیتم منو در سرور ناموفق بود.'),
+          type: 'error',
+        });
+      }
+      return;
+    }
 
     if (isEditingMenuItem) {
       // Edit mode
@@ -1076,8 +1210,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // 5. UPDATE STORE SETTINGS
-  const handleSaveSettings = (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (catalogFromApi) {
+      try {
+        const taxPercent = Number(settingsTax);
+        const updated = await updateAdminSettings({
+          version: settings.version ?? 1,
+          store_name: settingsName,
+          phone: settingsPhone,
+          address: settingsAddress,
+          working_hours: settingsHours,
+          delivery_fee: Number(settingsDelivery),
+          tax_enabled: taxPercent > 0,
+          tax_percent: taxPercent,
+          is_open: isStoreOpen,
+          online_ordering_enabled: isStoreOpen,
+          daily_capacity: Number(dailyCapacity),
+        });
+        setSettings(updated);
+        setSettingsSaveSuccess(true);
+        setTimeout(() => setSettingsSaveSuccess(false), 4000);
+        await onCatalogRefresh?.();
+      } catch (err) {
+        setAdminToast({
+          message: catalogErrorMessage(err, 'ذخیره تنظیمات در سرور ناموفق بود.'),
+          type: 'error',
+        });
+      }
+      return;
+    }
+
     setSettings({
       name: settingsName,
       phone: settingsPhone,
@@ -5263,7 +5427,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  if (catalogFromApi) {
+                    try {
+                      await archiveMenuItem(menuItemToDelete.id, 'Archived from admin UI');
+                      setMenuItems((prev) => prev.filter((m) => m.id !== menuItemToDelete.id));
+                      setAdminToast({
+                        message: `غذای "${menuItemToDelete.name}" در سرور بایگانی شد.`,
+                        type: 'success',
+                      });
+                      setMenuItemToDelete(null);
+                      await onCatalogRefresh?.();
+                    } catch (err) {
+                      setAdminToast({
+                        message: catalogErrorMessage(err, 'حذف غذا از سرور ناموفق بود.'),
+                        type: 'error',
+                      });
+                    }
+                    return;
+                  }
+
                   setMenuItems(prev => prev.filter(m => m.id !== menuItemToDelete.id));
                   setAdminToast({
                     message: `غذای "${menuItemToDelete.name}" با موفقیت از منوی رستوران حذف شد.`,

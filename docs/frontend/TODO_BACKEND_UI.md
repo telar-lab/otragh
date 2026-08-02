@@ -4,10 +4,13 @@ This file tracks backend capabilities that are required or intentionally modeled
 
 ## Required for the first backend-integrated release
 
-- [ ] Replace customer password login with the six-digit SMS.ir OTP request/verify flow.
-- [ ] Add OTP verification after customer signup and support claiming an admin-created customer by normalized phone.
-- [ ] Add the admin forgotten-password OTP and password-reset screens.
-- [ ] Add explicit versioned terms display and acceptance at checkout.
+- [x] Hydrate public storefront categories, menu items, and store settings from `GET /api/v1/storefront` (localStorage remains write/fallback until Phase 3).
+- [x] Admin username/password login against Sanctum; admin catalog/category/settings mutations use `/api/v1/admin/*` when the API is connected.
+- [x] Replace customer password login with the six-digit SMS.ir OTP request/verify flow.
+- [x] Add OTP verification after customer signup and support claiming an admin-created customer by normalized phone.
+- [x] Add the admin forgotten-password OTP and password-reset screens.
+- [x] Backend: versioned terms APIs + order acceptance fields (`GET /legal/documents/{type}/current`, quote/order `accepted_terms_version`). SPA checkout terms UI still needs wiring to these endpoints.
+- [ ] Add explicit versioned terms display and acceptance at checkout (SPA).
 - [ ] Add separate required terms/privacy acknowledgement and optional marketing-SMS consent controls; never infer consent from silence or bundle optional marketing with ordering.
 - [ ] Send roasting level, add-ons and item notes as structured option IDs/values instead of synthetic menu-item IDs and names.
 - [ ] Add Zarinpal redirect, return, success, failure and retry routes.

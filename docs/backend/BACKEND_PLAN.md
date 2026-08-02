@@ -1,6 +1,6 @@
 # Otragh Production Backend Discovery and Plan
 
-Status: Phase 1 foundation implemented on branch — staging deployment pending owner cPanel configuration.
+Status: Phase 1–3 complete (foundation, catalog/storefront, customers & ordering including OTP UI, profile/addresses, legal terms, coupons, checkout quote, transactional orders, POS create). Next: Phase 4 ops & integrations (SMS.ir, Zarinpal). Staging deploy/smoke still pending owner cPanel configuration.
 
 Last UI review: GitHub `telar-lab/otragh`, commit `9988a4a2bf472e6982ffc13037737d4411235e91`.
 
@@ -148,9 +148,9 @@ Database constraints include unique normalized phone, unique order number, uniqu
 
 1. Freeze the current demo schema and export all retained values from one owner-designated authoritative browser. Because `localStorage` is browser-specific, unrelated browser copies are not merged automatically.
 2. Build authentication, roles, schema, seeders, and public read APIs.
-3. Connect storefront menu/settings without changing writes.
-4. Add customer profile/address APIs.
-5. Add transactional order creation, inventory, coupons, versioned terms acceptance, and status polling.
+3. Connect storefront menu/settings without changing writes. ✅ (storefront reads + admin catalog/settings writes when API connected; order/customer writes remain local until Phase 3.)
+4. Add customer profile/address APIs. ✅ (Slice A: `/customer/profile`, `/customer/addresses`, SPA OTP login/register/claim + admin password-reset screens.)
+5. Add transactional order creation, inventory, coupons, versioned terms acceptance, and status polling. ✅ (Slice B/C.)
 6. Add online admin/POS/CRM APIs, then reporting, SMS, and payment.
 7. Run a controlled, idempotent localStorage-to-server import of categories, menu/items/images, customers, addresses, users/claim state, orders/items/status/feedback, inventory, campaigns and store settings. Preview and validate first, preserve legacy IDs in an import mapping, deduplicate by normalized phone, reject unsafe credentials, report every skipped/conflicting row, and audit the approved apply operation.
 8. Switch server data to the source of truth and retain only session-safe client caching. Version 1 does not queue orders for later synchronization.
@@ -165,23 +165,26 @@ Database constraints include unique normalized phone, unique order number, uniqu
 
 Gate: owner approves confirmed hosting capabilities and architecture.
 
-### Phase 1 — foundation
+### Phase 1 — foundation ✅
 
-- Laravel application, environment validation, database migrations, seed strategy, API envelope, two-role authorization, SMS OTP foundation, audit logging, CI quality gates, health checks, and deployment scripts.
+- Laravel application, environment validation (`php artisan otragh:validate-environment`, enforced with `--deploy` in `deploy-backend.sh`), database migrations, seed strategy, API envelope, two-role authorization, SMS OTP foundation (fake driver until Phase 4 SMS.ir), audit logging, CI quality gates (Pint, PHPStan/Larastan, migration fresh/rollback, Composer audit, PHPUnit, OpenAPI path markers; PR workflow `backend-quality.yml`), health checks, and deployment scripts.
 
-Gate: security and deployment review passes on staging.
+Gate: implementation complete on branch. Staging security/deployment review remains an ops checklist item before production cutover.
 
-### Phase 2 — catalog and storefront
+### Phase 2 — catalog and storefront ✅
 
-- Public store/menu/settings APIs, media management, admin catalog/category CRUD, daily inventory, caching, and frontend read integration.
+- Public store/menu/settings APIs, media management, admin catalog/category CRUD, daily inventory, caching, SPA storefront hydration, and admin catalog/settings mutations against the API when connected.
+- Acceptance coverage: unavailable/archived filtering, sellability/stock, cache invalidation, referenced-media delete rejection, archive visibility, store open/closed, seeded catalog smoke.
 
-Gate: catalog and availability acceptance tests pass.
+Gate: catalog and availability acceptance tests pass (feature suite).
 
-### Phase 3 — customers and ordering
+### Phase 3 — customers and ordering ✅
 
-- Customer registration/login/recovery, addresses, coupons, transactional orders, terms acceptance, inventory movements, history, feedback, polling-based live tracking, and POS creation.
+- Slice A ✅: customer OTP UI, admin forgotten-password OTP screens, profile/addresses APIs; membership-code-as-password removed from production auth flow.
+- Slice B ✅: versioned legal documents from draft FA policies, coupon admin CRUD + `POST /coupons/validate`, seeded `BERYOON1405` / `SARI_CITY` / `WELCOME_OTRAGH`.
+- Slice C ✅: `POST /checkout/quote`, idempotent `POST /orders`, cancel with inventory/coupon reversal, feedback, ETag status polling, `POST /admin/orders` (POS). Online payment next_action stubbed for Phase 4.
 
-Gate: concurrency, idempotency, totals, cancellation, and authorization tests pass.
+Gate: concurrency, idempotency, totals, cancellation, and authorization tests pass (Phase3OrderingTest + CouponAndLegalTest).
 
 ### Phase 4 — operations and integrations
 

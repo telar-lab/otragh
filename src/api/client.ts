@@ -1,0 +1,128 @@
+import type { ApiSuccess } from './types';
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly errors?: Record<string, string[]>;
+  readonly requestId?: string;
+
+  constructor(
+    message: string,
+    status: number,
+    code: string,
+    errors?: Record<string, string[]>,
+    requestId?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.errors = errors;
+    this.requestId = requestId;
+  }
+}
+
+function readCookie(name: string): string | null {
+  const match = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith(`${name}=`));
+  if (!match) return null;
+  return decodeURIComponent(match.slice(name.length + 1));
+}
+
+export async function ensureCsrfCookie(): Promise<void> {
+  await fetch(`${API_BASE}/sanctum/csrf-cookie`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+  });
+}
+
+async function parseJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+async function apiRequest<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  init?: RequestInit,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const xsrf = readCookie('XSRF-TOKEN');
+  if (xsrf) {
+    headers['X-XSRF-TOKEN'] = xsrf;
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: 'same-origin',
+    ...init,
+    method,
+    headers,
+    body: body === undefined
+      ? undefined
+      : isFormData
+        ? (body as FormData)
+        : JSON.stringify(body),
+  });
+
+  const payload = await parseJson(response);
+
+  if (!response.ok) {
+    const errorBody = (payload ?? {}) as {
+      message?: string;
+      code?: string;
+      errors?: Record<string, string[]>;
+      request_id?: string;
+    };
+    throw new ApiError(
+      errorBody.message || 'Request failed.',
+      response.status,
+      errorBody.code || 'HTTP_ERROR',
+      errorBody.errors,
+      errorBody.request_id,
+    );
+  }
+
+  if (payload === null || payload === undefined) {
+    return undefined as T;
+  }
+
+  const success = payload as ApiSuccess<T>;
+  return success.data;
+}
+
+export function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
+  return apiRequest<T>('GET', path, undefined, init);
+}
+
+export function apiPost<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  return apiRequest<T>('POST', path, body, init);
+}
+
+export function apiPatch<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  return apiRequest<T>('PATCH', path, body, init);
+}
+
+export function apiPut<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  return apiRequest<T>('PUT', path, body, init);
+}
+
+export function apiDelete<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  return apiRequest<T>('DELETE', path, body, init);
+}

@@ -1,0 +1,68 @@
+name: Backend quality gates
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'docs/backend/**'
+      - 'ops/**'
+      - '.github/workflows/backend-quality.yml'
+      - '.github/workflows/backend-cpanel.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'public/**'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - 'eslint.config.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Format, analyse, migrate, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, bcmath, intl, gd, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan config:clear
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type-check frontend
+        run: npm run lint
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Run backend quality gates
+        run: bash ops/ci/test-backend-quality.sh

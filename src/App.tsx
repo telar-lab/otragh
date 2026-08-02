@@ -12,6 +12,7 @@ import {
   INITIAL_SETTINGS,
   INITIAL_CATEGORIES
 } from './data/initialData';
+import { fetchStorefrontSnapshot } from './api/storefront';
 import { PublicView } from './components/PublicView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthModal } from './components/AuthModal';
@@ -187,6 +188,19 @@ export default function App() {
   // Auth Modal State
   const [showAuthModal, setShowAuthModal] = useState(false);
 
+  // Phase 2: catalog/settings hydrate from API; admin mutations also go to API when connected.
+  const [catalogFromApi, setCatalogFromApi] = useState(false);
+  const [catalogLoadError, setCatalogLoadError] = useState<string | null>(null);
+
+  const refreshCatalogFromApi = async () => {
+    const snapshot = await fetchStorefrontSnapshot();
+    setCategories(snapshot.categories);
+    setMenuItems(snapshot.menuItems);
+    setSettings(snapshot.settings);
+    setCatalogFromApi(true);
+    setCatalogLoadError(null);
+  };
+
   // Synchronize router path with app views and modals
   useEffect(() => {
     if (route.view === 'admin') {
@@ -203,7 +217,31 @@ export default function App() {
     }
   }, [route, currentUser]);
 
-  // Save state to localStorage whenever changed
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const snapshot = await fetchStorefrontSnapshot();
+        if (cancelled) return;
+        setCategories(snapshot.categories);
+        setMenuItems(snapshot.menuItems);
+        setSettings(snapshot.settings);
+        setCatalogFromApi(true);
+        setCatalogLoadError(null);
+      } catch (error) {
+        if (cancelled) return;
+        setCatalogFromApi(false);
+        setCatalogLoadError(error instanceof Error ? error.message : 'API unavailable');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Cache catalog locally only as offline fallback; server remains authoritative when connected.
   useEffect(() => {
     localStorage.setItem('beryoon_categories', JSON.stringify(categories));
   }, [categories]);
@@ -262,6 +300,16 @@ export default function App() {
 
   return (
     <div className="font-sans min-h-screen text-slate-800 selection:bg-orange-500 selection:text-white">
+      {catalogLoadError && !catalogFromApi && (
+        <div className="bg-amber-50 text-amber-900 text-xs text-center py-1.5 px-3 border-b border-amber-200" role="status">
+          منو از حافظهٔ محلی نمایش داده می‌شود (ارتباط با سرور برقرار نشد).
+        </div>
+      )}
+      {catalogFromApi && currentView === 'admin' && (
+        <div className="bg-emerald-50 text-emerald-900 text-xs text-center py-1.5 px-3 border-b border-emerald-200" role="status">
+          کاتالوگ و تنظیمات فروشگاه از سرور مدیریت می‌شود.
+        </div>
+      )}
       
       {currentView === 'public' ? (
         <PublicView 
@@ -291,6 +339,8 @@ export default function App() {
           settings={settings}
           setSettings={setSettings}
           onExit={() => navigate('/')}
+          catalogFromApi={catalogFromApi}
+          onCatalogRefresh={refreshCatalogFromApi}
         />
       )}
 

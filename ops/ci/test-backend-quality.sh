@@ -12,6 +12,14 @@ required_paths=(
   '/auth/admin/login:'
   '/auth/customer/otp/request:'
   '/auth/customer/otp/verify:'
+  '/customer/profile:'
+  '/customer/addresses:'
+  '/legal/documents/{type}/current:'
+  '/coupons/validate:'
+  '/checkout/quote:'
+  '/orders:'
+  '/admin/coupons:'
+  '/storefront:'
 )
 
 for route in "${required_paths[@]}"; do
@@ -21,11 +29,50 @@ for route in "${required_paths[@]}"; do
   }
 done
 
-echo "OpenAPI contract validation passed"
+echo "OpenAPI contract path markers passed"
 
 (
   cd "$backend_dir"
+
+  echo "Running Pint"
   php vendor/bin/pint --test
+
+  echo "Running PHPStan (Larastan)"
+  php vendor/bin/phpstan analyse --memory-limit=512M --no-progress
+
+  echo "Validating cron/deploy shell scripts"
+  bash -n "$project_root/ops/cpanel/deploy-backend.sh"
+  bash -n "$project_root/ops/cpanel/poll-and-deploy-backend.sh"
+  bash -n "$project_root/ops/ci/test-backend-quality.sh"
+
+  echo "Validating environment (local/testing defaults)"
+  php artisan otragh:validate-environment
+
+  sqlite_db="$(mktemp "${TMPDIR:-/tmp}/otragh-migrate-XXXXXX.sqlite")"
+  cleanup() {
+    rm -f "$sqlite_db"
+  }
+  trap cleanup EXIT
+
+  migrate_env=(
+    env
+    "DB_CONNECTION=sqlite"
+    "DB_DATABASE=$sqlite_db"
+    "DB_URL="
+    "CACHE_STORE=array"
+    "SESSION_DRIVER=array"
+    "QUEUE_CONNECTION=sync"
+  )
+
+  echo "Running migration fresh + rollback check on SQLite file"
+  "${migrate_env[@]}" php artisan migrate:fresh --force --no-interaction
+  "${migrate_env[@]}" php artisan migrate:rollback --no-interaction --step=100
+  "${migrate_env[@]}" php artisan migrate --force --no-interaction
+
+  echo "Running Composer dependency audit"
+  composer audit --no-interaction
+
+  echo "Running PHPUnit"
   php artisan test
 )
 

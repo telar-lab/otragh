@@ -167,6 +167,12 @@ mkdir -p "$PUBLIC_PATH"
 log "Publishing public/ to $PUBLIC_PATH"
 sync_tree "$release_dir/public" "$PUBLIC_PATH" 1
 
+log "Validating environment (deploy rules)"
+(
+  cd "$release_dir"
+  "$PHP_BIN" artisan otragh:validate-environment --deploy
+) || fail "Environment validation failed"
+
 log "Running database migrations"
 (
   cd "$release_dir"

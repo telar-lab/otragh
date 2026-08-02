@@ -2,7 +2,9 @@ openapi: 3.1.0
 info:
   title: Otragh API
   version: 1.0.0
-  description: Phase 1 foundation endpoints for Otragh production backend.
+  description: >
+    Otragh API. Phase 1–3 are implemented for foundation, catalog/storefront, customer auth/profile/addresses,
+    legal documents, coupons, checkout quote, and transactional storefront/POS orders. Phase 4 covers SMS.ir and Zarinpal.
 servers:
   - url: /api/v1
 paths:
@@ -150,6 +152,783 @@ paths:
       responses:
         '200':
           description: Updated profile
+  /customer/profile:
+    get:
+      summary: Authenticated customer profile
+      responses:
+        '200':
+          description: Customer profile and aggregates
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Customer'
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Forbidden
+    patch:
+      summary: Update customer profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                name:
+                  type: string
+                birth_date:
+                  type: string
+                  format: date
+                phone:
+                  type: string
+                verification_token:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Updated customer
+        '409':
+          description: Version conflict
+  /customer/addresses:
+    get:
+      summary: List customer addresses
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated addresses
+    post:
+      summary: Create customer address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, recipient_name, recipient_phone, address_line]
+              properties:
+                label:
+                  type: string
+                recipient_name:
+                  type: string
+                recipient_phone:
+                  type: string
+                address_line:
+                  type: string
+                postal_code:
+                  type: string
+                latitude:
+                  type: number
+                longitude:
+                  type: number
+                is_default:
+                  type: boolean
+      responses:
+        '201':
+          description: Created address
+  /customer/addresses/{address}:
+    parameters:
+      - name: address
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: Get owned address
+      responses:
+        '200':
+          description: Address
+        '403':
+          description: Forbidden
+    patch:
+      summary: Update owned address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                label:
+                  type: string
+                recipient_name:
+                  type: string
+                recipient_phone:
+                  type: string
+                address_line:
+                  type: string
+                postal_code:
+                  type: string
+                latitude:
+                  type: number
+                longitude:
+                  type: number
+                is_default:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated address
+        '409':
+          description: Version conflict
+    delete:
+      summary: Delete owned address
+      responses:
+        '200':
+          description: Deleted; default reassigned if needed
+  /legal/documents/{type}/current:
+    get:
+      summary: Current published legal document
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [privacy, online_order_terms, account_anonymization, marketing_consent]
+      responses:
+        '200':
+          description: Published Persian document
+        '404':
+          description: No published document
+  /coupons/validate:
+    post:
+      summary: Validate a coupon against a cart preview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, items]
+              properties:
+                code: { type: string }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [menu_item_id, quantity]
+                    properties:
+                      menu_item_id: { type: integer }
+                      quantity: { type: integer }
+      responses:
+        '200':
+          description: Validation result with discount preview
+  /checkout/quote:
+    post:
+      summary: Server-priced checkout quote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items, order_type]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                order_type:
+                  type: string
+                  enum: [immediate, preorder]
+                coupon_code: { type: string }
+                payment_method:
+                  type: string
+                  enum: [online, pos, cash]
+      responses:
+        '200':
+          description: Quote token, lines, totals, terms version
+        '409':
+          description: Insufficient stock
+  /orders:
+    get:
+      summary: Customer order history
+      responses:
+        '200':
+          description: Paginated orders
+    post:
+      summary: Create order from quote
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quote_token, payment_method, accepted_terms_version]
+              properties:
+                quote_token: { type: string, format: uuid }
+                payment_method:
+                  type: string
+                  enum: [online, pos, cash]
+                accepted_terms_version: { type: integer }
+                address_id: { type: integer }
+                delivery_address: { type: object }
+                notes: { type: string }
+      responses:
+        '201':
+          description: Created order
+        '409':
+          description: Conflict or insufficient stock
+  /orders/{order}:
+    parameters:
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: Get owned order
+      responses:
+        '200':
+          description: Order detail
+        '403':
+          description: Forbidden
+  /orders/{order}/cancel:
+    post:
+      summary: Cancel owned order
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: Cancelled order with reversal summary
+  /orders/{order}/feedback:
+    put:
+      summary: Submit order feedback
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Feedback recorded
+  /orders/{order}/status:
+    get:
+      summary: Poll order status with ETag
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status payload
+        '304':
+          description: Not modified
+  /admin/coupons:
+    get:
+      summary: List coupons
+      responses:
+        '200':
+          description: Paginated coupons
+    post:
+      summary: Create coupon
+      responses:
+        '201':
+          description: Created coupon
+  /admin/coupons/{coupon}:
+    parameters:
+      - name: coupon
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: Get coupon
+      responses:
+        '200':
+          description: Coupon
+    patch:
+      summary: Update coupon
+      responses:
+        '200':
+          description: Updated coupon
+        '409':
+          description: Version conflict
+    delete:
+      summary: Archive coupon
+      responses:
+        '200':
+          description: Archived
+  /admin/orders:
+    post:
+      summary: Create POS order
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: POS order and printable invoice
+  /admin/legal/documents:
+    get:
+      summary: List legal document versions
+      responses:
+        '200':
+          description: Draft and published documents
+    post:
+      summary: Create legal document draft
+      responses:
+        '201':
+          description: Draft created
+  /storefront:
+    get:
+      summary: Public storefront snapshot
+      parameters:
+        - name: include
+          in: query
+          schema:
+            type: string
+            example: categories,featured
+      responses:
+        '200':
+          description: Settings, categories, and available menu items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Storefront'
+  /store/status:
+    get:
+      summary: Public store open/closed status
+      responses:
+        '200':
+          description: Store status payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StoreStatus'
+
+  /menu/categories:
+    get:
+      summary: Public menu categories
+      parameters:
+        - name: active
+          in: query
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Category collection
+  /menu/items:
+    get:
+      summary: Public paginated menu items
+      parameters:
+        - name: category_id
+          in: query
+          schema:
+            type: integer
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: available
+          in: query
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated menu item summaries
+  /menu/items/{item}:
+    get:
+      summary: Public menu item detail
+      parameters:
+        - name: item
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Menu item with option groups and availability
+        '404':
+          description: Not found
+  /admin/menu/categories:
+    get:
+      summary: Admin list categories
+      responses:
+        '200':
+          description: Paginated categories
+    post:
+      summary: Create category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                slug:
+                  type: string
+                sort_order:
+                  type: integer
+                is_active:
+                  type: boolean
+      responses:
+        '201':
+          description: Created category
+  /admin/menu/categories/{category}:
+    patch:
+      summary: Update category
+      parameters:
+        - name: category
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                name:
+                  type: string
+                slug:
+                  type: string
+                sort_order:
+                  type: integer
+                is_active:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated category
+        '409':
+          description: Version conflict
+    delete:
+      summary: Archive category
+      parameters:
+        - name: category
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Archive result
+        '422':
+          description: Active dependencies exist
+  /admin/menu/items:
+    get:
+      summary: Admin list menu items
+      responses:
+        '200':
+          description: Paginated menu items
+    post:
+      summary: Create menu item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuItemWrite'
+      responses:
+        '201':
+          description: Created menu item
+  /admin/menu/items/{item}:
+    get:
+      summary: Admin menu item detail
+      parameters:
+        - name: item
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Menu item detail
+    patch:
+      summary: Update menu item
+      parameters:
+        - name: item
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/MenuItemWrite'
+                - type: object
+                  required: [version]
+                  properties:
+                    version:
+                      type: integer
+      responses:
+        '200':
+          description: Updated menu item
+        '409':
+          description: Version conflict
+    delete:
+      summary: Archive menu item
+      parameters:
+        - name: item
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Archive result
+  /admin/media:
+    post:
+      summary: Upload media
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                alt_text:
+                  type: string
+      responses:
+        '201':
+          description: Media metadata
+  /admin/media/{media}:
+    delete:
+      summary: Delete unreferenced media
+      parameters:
+        - name: media
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Deletion result
+        '422':
+          description: Media still referenced
+  /admin/inventory:
+    get:
+      summary: List daily inventory
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: menu_item_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daily inventory rows
+  /admin/inventory/{date}/{item}:
+    put:
+      summary: Set opening quantity for a business date
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: item
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [opening_quantity]
+              properties:
+                opening_quantity:
+                  type: integer
+                  minimum: 0
+                reason:
+                  type: string
+                version:
+                  type: integer
+      responses:
+        '200':
+          description: Updated inventory
+  /admin/inventory/{date}/{item}/adjustments:
+    post:
+      summary: Adjust daily inventory
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: item
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity_delta, reason]
+              properties:
+                quantity_delta:
+                  type: integer
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Adjusted inventory
+  /admin/inventory/movements:
+    get:
+      summary: Inventory movement ledger
+      responses:
+        '200':
+          description: Paginated movements
+  /admin/settings:
+    get:
+      summary: Full store settings
+      responses:
+        '200':
+          description: Typed store settings
+    patch:
+      summary: Update store settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                store_name:
+                  type: string
+                delivery_fee:
+                  type: integer
+                free_delivery_enabled:
+                  type: boolean
+                free_delivery_minimum_subtotal:
+                  type: integer
+                display_money_unit:
+                  type: string
+                  enum: [toman, rial]
+                service_area_mode:
+                  type: string
+                  enum: [unrestricted, postal_codes, polygons]
+                preorder_enabled:
+                  type: boolean
+                preorder_horizon_days:
+                  type: integer
+                preorder_slots:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Updated settings
+        '409':
+          description: Version conflict
 components:
   securitySchemes:
     monitoringToken:
@@ -179,3 +958,193 @@ components:
               type: string
         request_id:
           type: string
+    Customer:
+      type: object
+      required: [id, phone, membership_code, customer_code, total_orders, total_spent, version]
+      properties:
+        id: { type: integer }
+        name: { type: string, nullable: true }
+        phone: { type: string }
+        membership_code: { type: string }
+        customer_code: { type: string }
+        birth_date: { type: string, format: date, nullable: true }
+        created_by_admin: { type: boolean }
+        claimed_at: { type: string, format: date-time, nullable: true }
+        total_orders: { type: integer }
+        total_spent: { type: integer }
+        version: { type: integer }
+    CustomerAddress:
+      type: object
+      required: [id, customer_id, label, recipient_name, recipient_phone, address_line, is_default, version]
+      properties:
+        id: { type: integer }
+        customer_id: { type: integer }
+        label: { type: string }
+        recipient_name: { type: string }
+        recipient_phone: { type: string }
+        address_line: { type: string }
+        postal_code: { type: string, nullable: true }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        is_default: { type: boolean }
+        version: { type: integer }
+        created_at: { type: string, format: date-time, nullable: true }
+        updated_at: { type: string, format: date-time, nullable: true }
+    MenuCategory:
+      type: object
+      required: [id, name, slug, is_active, version]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        sort_order: { type: integer }
+        is_active: { type: boolean }
+        version: { type: integer }
+        archived_at: { type: string, format: date-time, nullable: true }
+    MenuItem:
+      type: object
+      required: [id, category_id, name, price, is_available, is_sellable_today, version]
+      properties:
+        id: { type: integer }
+        category_id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string, nullable: true }
+        price: { type: integer }
+        is_available: { type: boolean }
+        is_featured: { type: boolean }
+        tracks_daily_stock: { type: boolean }
+        is_sellable_today: { type: boolean }
+        available_quantity: { type: integer, nullable: true }
+        version: { type: integer }
+        category:
+          $ref: '#/components/schemas/MenuCategory'
+    StoreSettings:
+      type: object
+      required: [store_name, delivery_fee, display_money_unit, version]
+      properties:
+        store_name: { type: string }
+        phone: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        working_hours: { type: string, nullable: true }
+        is_open: { type: boolean }
+        online_ordering_enabled: { type: boolean }
+        tax_enabled: { type: boolean }
+        tax_percent: { type: integer }
+        delivery_fee: { type: integer }
+        free_delivery_enabled: { type: boolean }
+        free_delivery_minimum_subtotal: { type: integer }
+        display_money_unit: { type: string, enum: [toman, rial] }
+        daily_capacity: { type: integer, nullable: true }
+        preorder_enabled: { type: boolean }
+        preorder_horizon_days: { type: integer }
+        preorder_slots:
+          type: array
+          items: { type: string }
+        version: { type: integer }
+    Storefront:
+      type: object
+      required: [settings, server_time, business_date, display_money_unit]
+      properties:
+        settings:
+          $ref: '#/components/schemas/StoreSettings'
+        server_time: { type: string, format: date-time }
+        business_date: { type: string, format: date }
+        display_money_unit: { type: string, enum: [toman, rial] }
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuCategory'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuItem'
+        featured_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuItem'
+    StoreStatus:
+      type: object
+      required: [is_open, server_time, business_date]
+      properties:
+        is_open: { type: boolean }
+        working_hours: { type: string, nullable: true }
+        message: { type: string, nullable: true }
+        next_opening_time: { type: string, format: date-time, nullable: true }
+        server_time: { type: string, format: date-time }
+        business_date: { type: string, format: date }
+    DailyInventory:
+      type: object
+      required: [menu_item_id, business_date, opening_quantity, available_quantity, version]
+      properties:
+        id: { type: integer }
+        menu_item_id: { type: integer }
+        business_date: { type: string, format: date }
+        opening_quantity: { type: integer }
+        reserved_quantity: { type: integer }
+        sold_quantity: { type: integer }
+        available_quantity: { type: integer }
+        version: { type: integer }
+    MenuItemWrite:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        category_id:
+          type: integer
+        price:
+          type: integer
+          minimum: 0
+        description:
+          type: string
+        is_available:
+          type: boolean
+        is_featured:
+          type: boolean
+        tracks_daily_stock:
+          type: boolean
+        daily_stock:
+          type: integer
+          minimum: 0
+          nullable: true
+        media_id:
+          type: integer
+          nullable: true
+        sort_order:
+          type: integer
+        option_groups:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name:
+                type: string
+              key:
+                type: string
+              selection_type:
+                type: string
+                enum: [single, multiple]
+              is_required:
+                type: boolean
+              min_selections:
+                type: integer
+              max_selections:
+                type: integer
+              values:
+                type: array
+                items:
+                  type: object
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                    price_delta:
+                      type: integer
+                    is_default:
+                      type: boolean
+                    is_available:
+                      type: boolean
+}

@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { User, Customer, Order, StoreSettings } from '../types';
 import { Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone, User as UserIcon } from 'lucide-react';
+import { ApiError } from '../api/client';
+import { adminLogin } from '../api/admin';
+import {
+  requestAdminPasswordOtp,
+  requestCustomerOtp,
+  resetAdminPassword,
+  verifyCustomerOtp,
+} from '../api/customer';
 import logoImage from '../assets/images/otragh.jpg';
 
 interface AuthModalProps {
@@ -14,53 +22,60 @@ interface AuthModalProps {
   settings?: StoreSettings;
 }
 
-export const AuthModal: React.FC<AuthModalProps> = ({ 
-  isOpen, 
-  onClose, 
+type AuthView =
+  | 'signin'
+  | 'signup'
+  | 'customer_otp'
+  | 'admin_forgot'
+  | 'admin_forgot_verify';
+
+function normalizeIranPhone(input: string): string | null {
+  const digits = input.replace(/\D/g, '');
+  if (/^09\d{9}$/.test(digits)) return digits;
+  if (/^9\d{9}$/.test(digits)) return `0${digits}`;
+  if (/^989\d{9}$/.test(digits)) return `0${digits.slice(2)}`;
+  return null;
+}
+
+function looksLikePhone(input: string): boolean {
+  return normalizeIranPhone(input) !== null;
+}
+
+export const AuthModal: React.FC<AuthModalProps> = ({
+  isOpen,
+  onClose,
   onSuccess,
-  customers,
   setCustomers,
-  settings
+  settings,
 }) => {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [view, setView] = useState<AuthView>('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-  
-  // UI states
   const [showPassword, setShowPassword] = useState(false);
-  const [showForgotMsg, setShowForgotMsg] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  // OTP Login states
-  const [otpMode, setOtpMode] = useState(false);
-  const [otpStep, setOtpStep] = useState<1 | 2>(1);
+  const [otpPurpose, setOtpPurpose] = useState<'login' | 'register'>('login');
   const [otpPhone, setOtpPhone] = useState('');
-  const [generatedOtp, setGeneratedOtp] = useState<string | null>(null);
+  const [otpStep, setOtpStep] = useState<1 | 2>(1);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
   const [userOtpInput, setUserOtpInput] = useState('');
   const [timer, setTimer] = useState(120);
-  const [otpUser, setOtpUser] = useState<User | null>(null);
+  const [maskedDestination, setMaskedDestination] = useState('');
 
-  // SMS Notification Simulation Toast state
-  const [smsToast, setSmsToast] = useState<{ phone: string; message: string } | null>(null);
+  const [adminResetUsername, setAdminResetUsername] = useState('');
+  const [adminResetChallengeId, setAdminResetChallengeId] = useState<string | null>(null);
+  const [adminResetCode, setAdminResetCode] = useState('');
+  const [adminNewPassword, setAdminNewPassword] = useState('');
+  const [adminNewPasswordConfirm, setAdminNewPasswordConfirm] = useState('');
 
-  // Auto-dismiss the live simulated SMS modal toast after 5 seconds
-  useEffect(() => {
-    if (smsToast) {
-      const t = setTimeout(() => {
-        setSmsToast(null);
-      }, 5000);
-      return () => clearTimeout(t);
-    }
-  }, [smsToast]);
-
-  // Countdown timer for OTP
   useEffect(() => {
     let intervalId: ReturnType<typeof setInterval> | undefined;
-    if (otpMode && otpStep === 2 && timer > 0) {
+    if ((view === 'customer_otp' || view === 'admin_forgot_verify') && otpStep === 2 && timer > 0) {
       intervalId = setInterval(() => {
         setTimer((prev) => prev - 1);
       }, 1000);
@@ -68,7 +83,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return () => {
       if (intervalId) clearInterval(intervalId);
     };
-  }, [otpMode, otpStep, timer]);
+  }, [view, otpStep, timer]);
 
   const resetForm = () => {
     setUsername('');
@@ -78,15 +93,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setAddress('');
     setError('');
     setSuccess('');
-    setMode('signin');
-    setOtpMode(false);
-    setOtpStep(1);
+    setBusy(false);
+    setView('signin');
+    setOtpPurpose('login');
     setOtpPhone('');
-    setGeneratedOtp(null);
+    setOtpStep(1);
+    setChallengeId(null);
     setUserOtpInput('');
     setTimer(120);
-    setOtpUser(null);
-    setSmsToast(null);
+    setMaskedDestination('');
+    setAdminResetUsername('');
+    setAdminResetChallengeId(null);
+    setAdminResetCode('');
+    setAdminNewPassword('');
+    setAdminNewPasswordConfirm('');
   };
 
   const handleClose = () => {
@@ -96,309 +116,255 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Retrieve existing users from localStorage
-  const getSavedUsers = (): User[] => {
-    const saved = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        return [];
+  const mapApiError = (err: unknown, fallback: string): string => {
+    if (err instanceof ApiError) {
+      if (err.status === 429) return 'درخواست‌های شما زیاد است. لطفاً کمی بعد دوباره تلاش کنید.';
+      if (err.errors) {
+        const first = Object.values(err.errors)[0]?.[0];
+        if (first) return first;
       }
+      if (err.message) return err.message;
     }
-    // Default admin user if none exists
-    const defaultUsers: User[] = [
-      {
-        id: 'u-admin',
-        username: 'admin',
-        name: 'مدیریت اتراق',
-        phone: '09117400281',
-        address: 'ساری، خیابان مهدیه ، قبل از چهار راه',
-        password: '1234',
-        role: 'admin'
-      }
-    ];
-    localStorage.setItem('pachini_users', JSON.stringify(defaultUsers));
-    return defaultUsers;
+    return fallback;
   };
 
-  const getSavedCustomers = (): Customer[] => {
-    if (customers && customers.length > 0) return customers;
-    const saved = localStorage.getItem('pachini_customers') || localStorage.getItem('beryoon_customers');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        return [];
-      }
-    }
-    return [];
-  };
-
-  const handleSignIn = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
-
-    if (!username || !password) {
-      setError('لطفاً همه فیلدهای ستاره‌دار را تکمیل کنید.');
-      return;
-    }
-
-    const users = getSavedUsers();
-    const inputVal = username.trim();
-    
-    // Find user by phone number (or admin username for admin access)
-    const user = users.find(u => {
-      const uPhone = (u.phone || '').trim();
-      const uUsername = (u.username || '').trim().toLowerCase();
-      if (inputVal.toLowerCase() === 'admin' || (u.role === 'admin' && uUsername === inputVal.toLowerCase())) {
-        return true;
-      }
-      return uPhone === inputVal;
-    });
-
-    if (!user) {
-      setError('حسابی با این شماره همراه یافت نشد.');
-      return;
-    }
-
-    if (user.password !== password.trim()) {
-      setError('رمز ورود اشتباه است. رمز ورود شما کد اشتراکتان است.');
-      return;
-    }
-
-    // Attach membership and customer codes if available in the customer DB
-    const userCopy = { ...user };
-    if (userCopy.role === 'customer') {
-      const customersList = getSavedCustomers();
-      const customerInfo = customersList.find(c => c.phone === userCopy.phone || c.id === userCopy.id);
-      const code = customerInfo?.membershipCode || customerInfo?.customerCode || userCopy.membershipCode || userCopy.customerCode;
-      if (code) {
-        userCopy.membershipCode = code;
-        userCopy.customerCode = code;
-      }
-    }
-
-    setSuccess(`خوش آمدید، جناب ${userCopy.name}!`);
-    setTimeout(() => {
-      onSuccess(userCopy);
-      resetForm();
-      onClose();
-    }, 1000);
-  };
-
-  const handleSendOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
-
-    const phoneInput = otpPhone.trim();
-    if (!phoneInput) {
-      setError('لطفاً شماره موبایل خود را وارد کنید.');
-      return;
-    }
-
-    const users = getSavedUsers();
-    const foundUser = users.find(u => (u.phone || '').trim() === phoneInput);
-
-    if (!foundUser) {
-      setError('کاربری با این شماره موبایل در سیستم یافت نشد.');
-      return;
-    }
-
-    const code = String(Math.floor(1000 + Math.random() * 9000));
-    setGeneratedOtp(code);
-    setOtpUser(foundUser);
-    setTimer(120);
-    setOtpStep(2);
-    setUserOtpInput('');
-
-    setSmsToast({
-      phone: phoneInput,
-      message: `کد ورود شما: ${code}`
-    });
-  };
-
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
-
-    if (timer <= 0) {
-      setError('کد ورود منقضی شده است. لطفا مجددا ارسال کنید.');
-      return;
-    }
-
-    if (userOtpInput.trim() !== generatedOtp) {
-      setError('کد وارد شده اشتباه است.');
-      return;
-    }
-
-    if (!otpUser) {
-      setError('خطایی رخ داده است. لطفا دوباره تلاش کنید.');
-      return;
-    }
-
-    const userCopy = { ...otpUser };
-    if (userCopy.role === 'customer') {
-      const customersList = getSavedCustomers();
-      const customerInfo = customersList.find(c => c.phone === userCopy.phone || c.id === userCopy.id);
-      const code = customerInfo?.membershipCode || customerInfo?.customerCode || userCopy.membershipCode || userCopy.customerCode;
-      if (code) {
-        userCopy.membershipCode = code;
-        userCopy.customerCode = code;
-      }
-    }
-
-    setSuccess(`خوش آمدید، جناب ${userCopy.name}!`);
-    setTimeout(() => {
-      onSuccess(userCopy);
-      resetForm();
-      onClose();
-    }, 1000);
-  };
-
-  const handleResendOtp = () => {
-    setError('');
-    setSuccess('');
-    const code = String(Math.floor(1000 + Math.random() * 9000));
-    setGeneratedOtp(code);
-    setTimer(120);
-    setUserOtpInput('');
-
-    setSmsToast({
-      phone: otpPhone.trim(),
-      message: `کد ورود شما: ${code}`
-    });
-  };
-
-  const handleSignUp = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
-
-    if (!name || !phone) {
-      setError('لطفاً فیلدهای ضروری ستاره‌دار را تکمیل کنید.');
-      return;
-    }
-
-    // Phone validation (simple iranian mobile check)
-    if (!/^09\d{9}$/.test(phone.trim())) {
+  const startCustomerOtp = async (rawPhone: string, purpose: 'login' | 'register') => {
+    const normalized = normalizeIranPhone(rawPhone);
+    if (!normalized) {
       setError('شماره همراه وارد شده نامعتبر است. نمونه صحیح: 09117400281');
       return;
     }
 
-    const users = getSavedUsers();
-    
-    // Check duplication in pachini_users
-    const existingUser = users.find(u => u.phone === phone.trim());
-
-    if (existingUser) {
-      if (existingUser.createdByAdmin === true) {
-        setError('شما قبلاً توسط فروشگاه ثبت شده‌اید. می‌توانید با شماره موبایل و کد اشتراک خود وارد شوید.');
-        setTimeout(() => {
-          resetForm();
-          onClose();
-        }, 3000);
-        return;
-      } else {
-        setError('این شماره موبایل قبلاً ثبت‌نام کرده است.');
-        return;
-      }
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const challenge = await requestCustomerOtp(normalized, purpose);
+      setOtpPurpose(purpose);
+      setOtpPhone(normalized);
+      setChallengeId(challenge.challenge_id);
+      setMaskedDestination(challenge.destination);
+      setTimer(120);
+      setOtpStep(2);
+      setUserOtpInput('');
+      setView('customer_otp');
+      setSuccess('اگر این شماره واجد شرایط باشد، کد تأیید ارسال شد.');
+    } catch (err) {
+      setError(mapApiError(err, 'ارسال کد تأیید ممکن نشد. لطفاً دوباره تلاش کنید.'));
+    } finally {
+      setBusy(false);
     }
-
-    const customersList = getSavedCustomers();
-    
-    // Generate new membership/customer code sequentially
-    let nextCodeNum = 1001;
-    const storedCounter = localStorage.getItem('beryoon_next_customer_code');
-    if (storedCounter) {
-      nextCodeNum = parseInt(storedCounter, 10);
-    } else {
-      const maxCode = customersList.reduce((max, c: Customer) => {
-        const num = parseInt(c.customerCode || c.membershipCode || '0', 10);
-        return num > max ? num : max;
-      }, 1000);
-      nextCodeNum = maxCode + 1;
-    }
-    localStorage.setItem('beryoon_next_customer_code', String(nextCodeNum + 1));
-
-    const codeStr = String(nextCodeNum);
-
-    const newUserId = `u-${Date.now()}`;
-    const newUser: User = {
-      id: newUserId,
-      username: phone.trim(),
-      name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-      membershipCode: codeStr,
-      customerCode: codeStr,
-      password: codeStr,
-      role: 'customer'
-    };
-
-    // Save user to pachini_users
-    const updatedUsers = [...users, newUser];
-    localStorage.setItem('pachini_users', JSON.stringify(updatedUsers));
-
-    // Save customer record to customers state & localStorage
-    const newCustomer: Customer = {
-      id: newUserId,
-      name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim() || 'ثبت نشده',
-      joinDate: new Date().toLocaleDateString('fa-IR'),
-      totalOrders: 0,
-      totalSpent: 0,
-      membershipCode: codeStr,
-      customerCode: codeStr
-    };
-
-    if (setCustomers) {
-      setCustomers(prev => [...prev, newCustomer]);
-    } else {
-      const updatedCustomers = [...customersList, newCustomer];
-      localStorage.setItem('pachini_customers', JSON.stringify(updatedCustomers));
-    }
-
-    setSuccess(`حساب شما با موفقیت ساخته شد! کد اشتراک شما: ${codeStr}`);
-    setTimeout(() => {
-      onSuccess(newUser);
-      resetForm();
-      onClose();
-    }, 1500);
   };
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!username) {
+      setError('لطفاً نام کاربری یا شماره همراه را وارد کنید.');
+      return;
+    }
+
+    const inputVal = username.trim();
+
+    if (looksLikePhone(inputVal)) {
+      await startCustomerOtp(inputVal, 'login');
+      return;
+    }
+
+    if (!password) {
+      setError('لطفاً رمز عبور مدیریت را وارد کنید.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const adminUser = await adminLogin(inputVal, password.trim());
+      setSuccess(`خوش آمدید، جناب ${adminUser.name}!`);
+      setTimeout(() => {
+        onSuccess(adminUser);
+        resetForm();
+        onClose();
+      }, 400);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 422) {
+        setError('نام کاربری یا رمز عبور مدیریت نادرست است.');
+      } else {
+        setError('ورود مدیریت از طریق سرور ممکن نشد. لطفاً دوباره تلاش کنید.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyCustomerOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!challengeId) {
+      setError('چالش تأیید نامعتبر است. لطفاً دوباره کد دریافت کنید.');
+      return;
+    }
+    if (timer <= 0) {
+      setError('کد ورود منقضی شده است. لطفا مجددا ارسال کنید.');
+      return;
+    }
+    if (!/^\d{6}$/.test(userOtpInput.trim())) {
+      setError('کد تأیید باید ۶ رقم باشد.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const user = await verifyCustomerOtp({
+        challenge_id: challengeId,
+        code: userOtpInput.trim(),
+        ...(otpPurpose === 'register'
+          ? { name: name.trim(), address: address.trim() || undefined }
+          : {}),
+      });
+
+      if (setCustomers && otpPurpose === 'register') {
+        setCustomers((prev) => {
+          const exists = prev.some((c) => c.phone === user.phone);
+          if (exists) return prev;
+          return [
+            ...prev,
+            {
+              id: user.id,
+              name: user.name,
+              phone: user.phone,
+              address: address.trim() || 'ثبت نشده',
+              joinDate: new Date().toLocaleDateString('fa-IR'),
+              totalOrders: 0,
+              totalSpent: 0,
+              membershipCode: user.membershipCode,
+              customerCode: user.customerCode,
+            },
+          ];
+        });
+      }
+
+      setSuccess(`خوش آمدید، جناب ${user.name}!`);
+      setTimeout(() => {
+        onSuccess(user);
+        resetForm();
+        onClose();
+      }, 600);
+    } catch (err) {
+      setError(mapApiError(err, 'کد وارد شده معتبر نیست.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendCustomerOtp = async () => {
+    if (!otpPhone) return;
+    await startCustomerOtp(otpPhone, otpPurpose);
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!name.trim() || !phone.trim()) {
+      setError('لطفاً فیلدهای ضروری ستاره‌دار را تکمیل کنید.');
+      return;
+    }
+
+    await startCustomerOtp(phone.trim(), 'register');
+  };
+
+  const handleAdminForgotRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    if (!adminResetUsername.trim()) {
+      setError('نام کاربری مدیریت را وارد کنید.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const challenge = await requestAdminPasswordOtp({ username: adminResetUsername.trim() });
+      setAdminResetChallengeId(challenge.challenge_id);
+      setMaskedDestination(challenge.destination);
+      setTimer(120);
+      setOtpStep(2);
+      setView('admin_forgot_verify');
+      setSuccess('اگر حساب واجد شرایط باشد، کد تأیید ارسال شد.');
+    } catch (err) {
+      setError(mapApiError(err, 'درخواست بازیابی رمز ممکن نشد.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdminForgotReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!adminResetChallengeId) {
+      setError('چالش تأیید نامعتبر است.');
+      return;
+    }
+    if (!/^\d{6}$/.test(adminResetCode.trim())) {
+      setError('کد تأیید باید ۶ رقم باشد.');
+      return;
+    }
+    if (adminNewPassword.length < 8) {
+      setError('رمز جدید باید حداقل ۸ کاراکتر باشد.');
+      return;
+    }
+    if (adminNewPassword !== adminNewPasswordConfirm) {
+      setError('تکرار رمز عبور با رمز جدید یکسان نیست.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await resetAdminPassword({
+        challenge_id: adminResetChallengeId,
+        code: adminResetCode.trim(),
+        password: adminNewPassword,
+        password_confirmation: adminNewPasswordConfirm,
+      });
+      setSuccess('رمز عبور با موفقیت تغییر کرد. اکنون وارد شوید.');
+      setTimeout(() => {
+        setView('signin');
+        setUsername(adminResetUsername);
+        setPassword('');
+        setError('');
+        setAdminResetChallengeId(null);
+        setAdminResetCode('');
+        setAdminNewPassword('');
+        setAdminNewPasswordConfirm('');
+      }, 800);
+    } catch (err) {
+      setError(mapApiError(err, 'بازیابی رمز عبور انجام نشد.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const title =
+    view === 'customer_otp'
+      ? otpPurpose === 'register'
+        ? 'تأیید ثبت‌نام با کد پیامکی'
+        : 'ورود با کد تأیید یکبارمصرف'
+      : view === 'admin_forgot' || view === 'admin_forgot_verify'
+        ? 'بازیابی رمز عبور مدیریت'
+        : view === 'signup'
+          ? 'عضویت و ثبت نام در اتراق'
+          : 'ورود به حساب کاربری';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in no-print">
-      {/* Simulated Live SMS Toast Notification */}
-      {smsToast && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border-2 border-brand-primary text-white p-4 rounded-2xl shadow-2xl max-w-sm w-full animate-bounce">
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
-            <div className="flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-brand-primary animate-pulse" />
-              <span className="text-xs font-bold text-slate-200">پیامک شبیه‌سازی شده دریافت شد</span>
-            </div>
-            <button
-              onClick={() => setSmsToast(null)}
-              className="text-slate-400 hover:text-white text-xs p-1"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <p dir="rtl" className="text-[11px] text-slate-300 font-mono text-right leading-relaxed">
-            {smsToast.message}
-          </p>
-          <div dir="ltr" className="mt-2 text-[9px] text-slate-500 text-left font-mono">
-            شماره دریافت‌کننده: {smsToast.phone}
-          </div>
-        </div>
-      )}
-
       <div dir="rtl" className="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Modal Header - Clean Minimalist Style with Otrag Logo */}
         <div className="bg-white pt-6 pb-2 px-6 relative flex flex-col items-center justify-center text-center shrink-0">
           <button
             type="button"
@@ -417,25 +383,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </h2>
         </div>
 
-        {/* Modal Body */}
         <div className="p-6 overflow-y-auto flex-1 space-y-5">
-          {/* Contextual Title */}
           <div className="text-center">
-            <h3 className="text-sm font-extrabold text-slate-800">
-              {otpMode
-                ? 'ورود با کد تایید یکبارمصرف'
-                : mode === 'signin'
-                ? 'ورود به حساب کاربری'
-                : 'عضویت و ثبت نام در اتراق'}
-            </h3>
-            {otpMode ? (
+            <h3 className="text-sm font-extrabold text-slate-800">{title}</h3>
+            {view === 'customer_otp' || view === 'admin_forgot_verify' ? (
               <p className="text-[11px] text-slate-500 mt-1">
-                کد تایید ۴ رقمی به شماره همراه شما پیامک خواهد شد.
+                کد تأیید ۶ رقمی به شماره همراه ارسال می‌شود و هرگز در این صفحه نمایش داده نمی‌شود.
               </p>
             ) : null}
           </div>
 
-          {/* Feedback Messages */}
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3.5 rounded-2xl flex items-start gap-2.5 animate-shake">
               <div className="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0" />
@@ -450,136 +407,183 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           )}
 
-          {/* OTP Mode Form */}
-          {otpMode ? (
-            otpStep === 1 ? (
-              <form onSubmit={handleSendOtp} className="space-y-4">
-                <div className="space-y-1.5 text-right" dir="rtl">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>شماره همراه:</span>
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    autoComplete="tel"
-                    value={otpPhone}
-                    onChange={(e) => setOtpPhone(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
-                    placeholder="مثال: 09117400281"
-                  />
+          {view === 'customer_otp' && otpStep === 2 ? (
+            <form onSubmit={handleVerifyCustomerOtp} className="space-y-4">
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1">
+                <div className="text-[11px] text-slate-500">کد ۶ رقمی ارسال‌شده را وارد کنید:</div>
+                <div className="text-xs font-mono font-bold text-slate-800">
+                  {maskedDestination || otpPhone}
                 </div>
+              </div>
 
+              <div className="space-y-1.5 text-right" dir="rtl">
+                <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>کد تأیید ۶ رقمی: *</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={userOtpInput}
+                  onChange={(e) => setUserOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-3 px-3 text-center text-lg outline-none transition-all font-mono font-black tracking-widest"
+                  placeholder="— — — — — —"
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                <span>زمان باقی‌مانده:</span>
+                <span className="font-mono font-bold text-brand-primary">
+                  {Math.floor(timer / 60)}:{(timer % 60).toString().padStart(2, '0')}
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-brand-primary hover:bg-orange-700 disabled:opacity-60 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2"
+              >
+                تأیید و ورود به حساب
+              </button>
+
+              <div className="flex items-center justify-between pt-2 text-[11px]">
                 <button
-                  type="submit"
-                  className="w-full bg-brand-primary hover:bg-orange-700 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
+                  type="button"
+                  onClick={() => {
+                    setView(otpPurpose === 'register' ? 'signup' : 'signin');
+                    setOtpStep(1);
+                    setChallengeId(null);
+                    setError('');
+                    setSuccess('');
+                  }}
+                  className="text-slate-500 hover:text-slate-800 font-bold bg-transparent border-none cursor-pointer"
                 >
-                  <Smartphone className="w-4 h-4" />
-                  ارسال کد تایید یکبارمصرف
+                  بازگشت
                 </button>
 
-                <div className="text-center pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpMode(false);
-                      setMode('signin');
-                      setError('');
-                      setSuccess('');
-                    }}
-                    className="text-xs font-bold text-slate-500 hover:text-slate-800 bg-transparent border-none cursor-pointer transition-all"
-                  >
-                    بازگشت به ورود با رمز عبور
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1">
-                  <div className="text-[11px] text-slate-500">کد ۴ رقمی ارسال شده به شماره زیر را وارد کنید:</div>
-                  <div className="text-xs font-mono font-bold text-slate-800">{otpPhone}</div>
-                </div>
-
-                <div className="space-y-1.5 text-right" dir="rtl">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
-                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>کد تایید ۴ رقمی: *</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={4}
-                    value={userOtpInput}
-                    onChange={(e) => setUserOtpInput(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-3 px-3 text-center text-lg outline-none transition-all font-mono font-black tracking-widest"
-                    placeholder="— — — —"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
-                  <span>زمان باقی‌مانده:</span>
-                  <span className="font-mono font-bold text-brand-primary">
-                    {Math.floor(timer / 60)}:{(timer % 60).toString().padStart(2, '0')}
-                  </span>
-                </div>
-
                 <button
-                  type="submit"
-                  className="w-full bg-brand-primary hover:bg-orange-700 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2"
+                  type="button"
+                  disabled={timer > 0 || busy}
+                  onClick={handleResendCustomerOtp}
+                  className="text-brand-primary disabled:text-slate-400 font-bold bg-transparent border-none cursor-pointer"
                 >
-                  تایید و ورود به حساب
+                  ارسال مجدد کد
                 </button>
+              </div>
+            </form>
+          ) : view === 'admin_forgot' ? (
+            <form onSubmit={handleAdminForgotRequest} className="space-y-4">
+              <div className="space-y-1.5 text-right" dir="rtl">
+                <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                  <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>نام کاربری مدیریت:</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={adminResetUsername}
+                  onChange={(e) => setAdminResetUsername(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
+                  placeholder="admin"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-brand-primary hover:bg-orange-700 disabled:opacity-60 text-white font-extrabold py-3 rounded-xl transition-all text-xs border-none cursor-pointer"
+              >
+                ارسال کد بازیابی
+              </button>
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('signin');
+                    setError('');
+                    setSuccess('');
+                  }}
+                  className="text-xs font-bold text-slate-500 hover:text-slate-800 bg-transparent border-none cursor-pointer"
+                >
+                  بازگشت به ورود
+                </button>
+              </div>
+            </form>
+          ) : view === 'admin_forgot_verify' ? (
+            <form onSubmit={handleAdminForgotReset} className="space-y-4">
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1">
+                <div className="text-[11px] text-slate-500">کد ۶ رقمی ارسال‌شده را وارد کنید:</div>
+                <div className="text-xs font-mono font-bold text-slate-800">{maskedDestination}</div>
+              </div>
+              <input
+                type="text"
+                required
+                inputMode="numeric"
+                maxLength={6}
+                value={adminResetCode}
+                onChange={(e) => setAdminResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-3 text-center text-lg outline-none font-mono font-black tracking-widest"
+                placeholder="— — — — — —"
+              />
+              <input
+                type="password"
+                required
+                value={adminNewPassword}
+                onChange={(e) => setAdminNewPassword(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none text-right"
+                placeholder="رمز عبور جدید"
+              />
+              <input
+                type="password"
+                required
+                value={adminNewPasswordConfirm}
+                onChange={(e) => setAdminNewPasswordConfirm(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none text-right"
+                placeholder="تکرار رمز عبور جدید"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-brand-primary hover:bg-orange-700 disabled:opacity-60 text-white font-extrabold py-3 rounded-xl text-xs border-none cursor-pointer"
+              >
+                ذخیره رمز جدید
+              </button>
+            </form>
+          ) : view === 'signin' ? (
+            <form onSubmit={handleSignIn} className="space-y-4">
+              <div className="space-y-1.5 text-right" dir="rtl">
+                <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>شماره همراه یا نام کاربری مدیریت:</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  name="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
+                  placeholder="مثال: 09117400281 یا admin"
+                />
+              </div>
 
-                <div className="flex items-center justify-between pt-2 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => setOtpStep(1)}
-                    className="text-slate-500 hover:text-slate-800 font-bold bg-transparent border-none cursor-pointer"
-                  >
-                    اصلاح شماره موبایل
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={timer > 0}
-                    onClick={handleResendOtp}
-                    className="text-brand-primary disabled:text-slate-400 font-bold bg-transparent border-none cursor-pointer"
-                  >
-                    ارسال مجدد کد
-                  </button>
-                </div>
-              </form>
-            )
-          ) : (
-            /* Password Mode Forms */
-            mode === 'signin' ? (
-              <form onSubmit={handleSignIn} className="space-y-4">
-                <div className="space-y-1.5 text-right" dir="rtl">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>شماره همراه:</span>
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    autoComplete="tel"
-                    name="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
-                    placeholder="مثال: 09117400281"
-                  />
-                </div>
-
+              {!looksLikePhone(username) && (
                 <div className="space-y-1.5 text-right" dir="rtl">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
                       <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>رمز عبور (کد اشتراک):</span>
+                      <span>رمز عبور مدیریت:</span>
                     </label>
                     <button
                       type="button"
-                      onClick={() => setShowForgotMsg(!showForgotMsg)}
+                      onClick={() => {
+                        setView('admin_forgot');
+                        setAdminResetUsername(username);
+                        setError('');
+                        setSuccess('');
+                      }}
                       className="text-[10px] text-brand-primary hover:underline font-bold bg-transparent border-none cursor-pointer"
                     >
                       رمز عبور را فراموش کرده‌اید؟
@@ -589,13 +593,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
-                      required
                       autoComplete="current-password"
                       name="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-base md:text-xs outline-none transition-all font-mono text-right"
-                      placeholder="رمز عبور خود را وارد کنید"
+                      placeholder="رمز عبور مدیریت"
                     />
                     <button
                       type="button"
@@ -606,125 +609,116 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </button>
                   </div>
                 </div>
+              )}
 
-                {showForgotMsg && (
-                  <div className="bg-amber-50 border border-amber-200 text-amber-800 text-[11px] p-3 rounded-xl leading-relaxed">
-                    💡 رمز عبور پیش‌فرض شما همان <strong>کد اشتراک ۴ رقمی</strong> شماست. در صورت فراموشی یا عدم دسترسی، می‌توانید از دکمه «ورود سریع با کد یکبار مصرف پیامکی» زیر استفاده کنید.
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full bg-brand-primary hover:bg-orange-700 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
-                >
-                  ورود به حساب کاربری
-                </button>
-
-                <div className="pt-2 border-t border-slate-100 mt-3 space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpMode(true);
-                      setOtpStep(1);
-                      setError('');
-                      setSuccess('');
-                    }}
-                    className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl transition-all text-xs border-none cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <Smartphone className="w-4 h-4 text-brand-primary" />
-                    ورود سریع با کد یکبار مصرف (پیامک)
-                  </button>
-
-                  <div className="text-center pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('signup');
-                        setOtpMode(false);
-                        setError('');
-                        setSuccess('');
-                      }}
-                      className="text-xs font-bold text-slate-500 hover:text-brand-primary bg-transparent border-none cursor-pointer transition-all"
-                    >
-                      هنوز ثبت‌نام نکرده‌اید؟ <span className="text-brand-primary underline">عضویت و ثبت‌نام جدید</span>
-                    </button>
-                  </div>
-                </div>
-              </form>
-            ) : (
-              /* Sign Up Form */
-              <form onSubmit={handleSignUp} className="space-y-3.5">
-                <div className="space-y-1 text-right" dir="rtl">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
-                    <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>نام و نام خانوادگی:</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-bold text-right"
-                    placeholder="مثال: سینا الطافی"
-                  />
-                </div>
-
-                <div className="space-y-1 text-right" dir="rtl">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>شماره همراه (شناسه ورود):</span>
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
-                    placeholder="مثال: 09117400281"
-                  />
-                </div>
-
-                <div className="space-y-1 text-right" dir="rtl">
-                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>آدرس تحویل سفارش:</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all text-right resize-none"
-                    placeholder="مثال: خیابان، کوچه، پلاک، واحد"
-                  />
-                </div>
-
+              {looksLikePhone(username) && (
                 <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[11px] text-slate-600 leading-relaxed">
-                  💡 پس از ثبت‌نام، یک <strong>کد اشتراک اختصاصی</strong> برای شما صادر می‌شود که هم به عنوان کد تخفیف باشگاه مشتریان و هم به عنوان رمز عبور شما عمل خواهد کرد.
+                  ورود مشتریان فقط با کد تأیید ۶ رقمی پیامکی انجام می‌شود. کد اشتراک رمز عبور نیست.
                 </div>
+              )}
 
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-brand-primary hover:bg-orange-700 disabled:opacity-60 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
+              >
+                {looksLikePhone(username) ? (
+                  <>
+                    <Smartphone className="w-4 h-4" />
+                    دریافت کد تأیید و ادامه
+                  </>
+                ) : (
+                  'ورود به حساب کاربری'
+                )}
+              </button>
+
+              <div className="text-center pt-2 border-t border-slate-100">
                 <button
-                  type="submit"
-                  className="w-full bg-brand-primary hover:bg-orange-700 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
+                  type="button"
+                  onClick={() => {
+                    setView('signup');
+                    setError('');
+                    setSuccess('');
+                  }}
+                  className="text-xs font-bold text-slate-500 hover:text-brand-primary bg-transparent border-none cursor-pointer transition-all"
                 >
-                  ثبت‌نام و دریافت کد اشتراک
+                  هنوز ثبت‌نام نکرده‌اید؟ <span className="text-brand-primary underline">عضویت و ثبت‌نام جدید</span>
                 </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleSignUp} className="space-y-3.5">
+              <div className="space-y-1 text-right" dir="rtl">
+                <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                  <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>نام و نام خانوادگی: *</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-bold text-right"
+                  placeholder="مثال: سینا الطافی"
+                />
+              </div>
 
-                <div className="text-center pt-3 border-t border-slate-100 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('signin');
-                      setOtpMode(false);
-                      setError('');
-                      setSuccess('');
-                    }}
-                    className="text-xs font-bold text-slate-500 hover:text-brand-primary bg-transparent border-none cursor-pointer transition-all"
-                  >
-                    قبلاً ثبت‌نام کرده‌اید؟ <span className="text-brand-primary underline">ورود به حساب کاربری</span>
-                  </button>
-                </div>
-              </form>
-            )
+              <div className="space-y-1 text-right" dir="rtl">
+                <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>شماره همراه: *</span>
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
+                  placeholder="مثال: 09117400281"
+                />
+              </div>
+
+              <div className="space-y-1 text-right" dir="rtl">
+                <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>آدرس تحویل سفارش:</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all text-right resize-none"
+                  placeholder="مثال: خیابان، کوچه، پلاک، واحد"
+                />
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[11px] text-slate-600 leading-relaxed">
+                پس از ثبت مشخصات، یک کد تأیید ۶ رقمی پیامک می‌شود. اگر قبلاً توسط فروشگاه ثبت شده باشید، با همین شماره حساب شما ادعا (claim) می‌شود.
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-brand-primary hover:bg-orange-700 disabled:opacity-60 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
+              >
+                <Smartphone className="w-4 h-4" />
+                دریافت کد تأیید و ادامه ثبت‌نام
+              </button>
+
+              <div className="text-center pt-3 border-t border-slate-100 mt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('signin');
+                    setError('');
+                    setSuccess('');
+                  }}
+                  className="text-xs font-bold text-slate-500 hover:text-brand-primary bg-transparent border-none cursor-pointer transition-all"
+                >
+                  قبلاً ثبت‌نام کرده‌اید؟ <span className="text-brand-primary underline">ورود به حساب کاربری</span>
+                </button>
+              </div>
+            </form>
           )}
         </div>
       </div>

@@ -6,6 +6,8 @@
 export interface Category {
   id: string;
   name: string;
+  slug?: string;
+  version?: number;
 }
 
 export interface User {
@@ -33,6 +35,8 @@ export interface MenuItem {
   image?: string;
   imageUrl?: string;
   dailyStock?: number; // portion count available today, undefined or negative for unlimited
+  version?: number;
+  tracksDailyStock?: boolean;
 }
 
 export interface Customer {
@@ -48,6 +52,7 @@ export interface Customer {
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)
   birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵)
+  version?: number;
 }
 
 export interface OrderItem {
@@ -100,4 +105,14 @@ export interface StoreSettings {
   taxPercent: number;
   isStoreOpen?: boolean; // Store opening/closing controller
   dailyCapacity?: number; // Daily order capacity limit (0 means capacity full)
+  /** Server-owned free-delivery toggle; defaults true when absent (demo UI). */
+  freeDeliveryEnabled?: boolean;
+  /** Integer Tomans threshold for free delivery; defaults 450000 when absent. */
+  freeDeliveryMinimumSubtotal?: number;
+  displayMoneyUnit?: 'toman' | 'rial';
+  preorderEnabled?: boolean;
+  preorderHorizonDays?: number;
+  preorderSlots?: string[];
+  statusMessage?: string;
+  version?: number;
 }

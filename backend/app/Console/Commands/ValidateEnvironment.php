@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Support\EnvironmentValidator;
+use Illuminate\Console\Command;
+
+final class ValidateEnvironment extends Command
+{
+    protected $signature = 'otragh:validate-environment
+                            {--deploy : Apply staging/production deploy rules from CPANEL_BACKEND.md}';
+
+    protected $description = 'Validate required Otragh environment configuration';
+
+    public function handle(EnvironmentValidator $validator): int
+    {
+        $connection = (string) config('database.default');
+        $db = config("database.connections.{$connection}", []);
+
+        $env = [
+            'APP_KEY' => config('app.key'),
+            'APP_ENV' => config('app.env'),
+            'APP_URL' => config('app.url'),
+            'APP_DEBUG' => config('app.debug') ? 'true' : 'false',
+            'DB_CONNECTION' => $connection,
+            'DB_HOST' => $db['host'] ?? null,
+            'DB_DATABASE' => $db['database'] ?? null,
+            'DB_USERNAME' => $db['username'] ?? null,
+            'SESSION_DRIVER' => config('session.driver'),
+            'SESSION_SECURE_COOKIE' => config('session.secure') ? 'true' : 'false',
+            'SESSION_DOMAIN' => config('session.domain'),
+            'QUEUE_CONNECTION' => config('queue.default'),
+            'CACHE_STORE' => config('cache.default'),
+            'SANCTUM_STATEFUL_DOMAINS' => implode(',', config('sanctum.stateful', [])),
+            'OTRAGH_SMS_DRIVER' => config('otragh.sms.driver'),
+            'SMSIR_API_KEY' => config('services.smsir.api_key'),
+            'SMSIR_OTP_TEMPLATE_ID' => config('services.smsir.template_id'),
+            'OTRAGH_MONITORING_TOKEN' => config('otragh.monitoring.token'),
+            'OTRAGH_MONITORING_ALLOWED_IPS' => implode(',', config('otragh.monitoring.allowed_ips', [])),
+            'OTRAGH_ADMIN_PASSWORD' => config('otragh.admin.password'),
+        ];
+
+        $result = $validator->validate($env, (bool) $this->option('deploy'));
+
+        foreach ($result['warnings'] as $warning) {
+            $this->warn($warning);
+        }
+
+        if ($result['errors'] !== []) {
+            foreach ($result['errors'] as $error) {
+                $this->error($error);
+            }
+            $this->error('Environment validation failed.');
+
+            return self::FAILURE;
+        }
+
+        $this->info('Environment validation passed'.($this->option('deploy') ? ' (deploy rules).' : '.'));
+
+        return self::SUCCESS;
+    }
+}

@@ -1,0 +1,50 @@
+import type { Category, MenuItem, StoreSettings } from '../types';
+import type { ApiMenuCategory, ApiMenuItem, ApiStoreSettings } from './types';
+
+export function mapApiCategory(category: ApiMenuCategory): Category {
+  return {
+    id: String(category.id),
+    slug: category.slug,
+    name: category.name,
+    version: category.version,
+  };
+}
+
+export function mapApiMenuItem(item: ApiMenuItem): MenuItem {
+  const imageUrl = item.media?.url ?? undefined;
+
+  return {
+    id: String(item.id),
+    name: item.name,
+    price: item.price,
+    category: String(item.category_id),
+    description: item.description ?? '',
+    isAvailable: item.is_available && item.is_sellable_today,
+    imageUrl,
+    image: imageUrl,
+    dailyStock: item.tracks_daily_stock ? (item.available_quantity ?? 0) : undefined,
+    version: item.version,
+    tracksDailyStock: item.tracks_daily_stock,
+  };
+}
+
+export function mapApiStoreSettings(settings: ApiStoreSettings): StoreSettings {
+  return {
+    name: settings.store_name,
+    phone: settings.phone ?? '',
+    address: settings.address ?? '',
+    workingHours: settings.working_hours ?? '',
+    deliveryFee: settings.delivery_fee,
+    taxPercent: settings.tax_enabled ? settings.tax_percent : 0,
+    isStoreOpen: settings.is_open && settings.online_ordering_enabled,
+    dailyCapacity: settings.daily_capacity ?? undefined,
+    freeDeliveryEnabled: settings.free_delivery_enabled,
+    freeDeliveryMinimumSubtotal: settings.free_delivery_minimum_subtotal,
+    displayMoneyUnit: settings.display_money_unit,
+    preorderEnabled: settings.preorder_enabled,
+    preorderHorizonDays: settings.preorder_horizon_days,
+    preorderSlots: settings.preorder_slots ?? [],
+    statusMessage: settings.status_message ?? undefined,
+    version: settings.version,
+  };
+}

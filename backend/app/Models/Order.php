@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\OrderStatus;
+use App\Enums\OrderType;
+use App\Enums\PaymentMethod;
+use App\Support\EnforcesOptimisticLock;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property string $order_number
+ * @property int $customer_id
+ * @property int $sales_channel_id
+ * @property OrderStatus $status
+ * @property OrderType $order_type
+ * @property PaymentMethod $payment_method
+ * @property int $subtotal
+ * @property int $discount_amount
+ * @property int $tax_amount
+ * @property int $delivery_fee
+ * @property int $total_amount
+ * @property int|null $coupon_id
+ * @property string|null $coupon_code
+ * @property array<string, mixed> $delivery_address_snapshot
+ * @property int|null $customer_address_id
+ * @property Carbon|null $delivery_date
+ * @property string|null $delivery_slot_id
+ * @property string|null $notes
+ * @property int $accepted_terms_version
+ * @property int|null $accepted_terms_document_id
+ * @property string $accepted_terms_hash
+ * @property Carbon $accepted_terms_at
+ * @property string|null $accepted_terms_ip
+ * @property string|null $accepted_terms_user_agent
+ * @property string|null $quote_token
+ * @property int|null $feedback_rating
+ * @property string|null $feedback_comment
+ * @property Carbon|null $feedback_at
+ * @property Carbon|null $cancelled_at
+ * @property string|null $cancel_reason
+ * @property Carbon|null $estimated_ready_at
+ * @property int $version
+ * @property int|null $created_by_user_id
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Customer|null $customer
+ * @property-read SalesChannel|null $salesChannel
+ * @property-read Coupon|null $coupon
+ * @property-read Collection<int, OrderItem> $items
+ * @property-read Collection<int, OrderStatusHistory> $statusHistory
+ * @property-read CouponRedemption|null $redemption
+ */
+class Order extends Model
+{
+    use EnforcesOptimisticLock;
+
+    protected $fillable = [
+        'order_number',
+        'customer_id',
+        'sales_channel_id',
+        'status',
+        'order_type',
+        'payment_method',
+        'subtotal',
+        'discount_amount',
+        'tax_amount',
+        'delivery_fee',
+        'total_amount',
+        'coupon_id',
+        'coupon_code',
+        'delivery_address_snapshot',
+        'customer_address_id',
+        'delivery_date',
+        'delivery_slot_id',
+        'notes',
+        'accepted_terms_version',
+        'accepted_terms_document_id',
+        'accepted_terms_hash',
+        'accepted_terms_at',
+        'accepted_terms_ip',
+        'accepted_terms_user_agent',
+        'quote_token',
+        'feedback_rating',
+        'feedback_comment',
+        'feedback_at',
+        'cancelled_at',
+        'cancel_reason',
+        'estimated_ready_at',
+        'version',
+        'created_by_user_id',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => OrderStatus::class,
+            'order_type' => OrderType::class,
+            'payment_method' => PaymentMethod::class,
+            'subtotal' => 'integer',
+            'discount_amount' => 'integer',
+            'tax_amount' => 'integer',
+            'delivery_fee' => 'integer',
+            'total_amount' => 'integer',
+            'delivery_address_snapshot' => 'array',
+            'delivery_date' => 'date',
+            'accepted_terms_version' => 'integer',
+            'accepted_terms_at' => 'datetime',
+            'feedback_rating' => 'integer',
+            'feedback_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+            'estimated_ready_at' => 'datetime',
+            'version' => 'integer',
+        ];
+    }
+
+    /** @return BelongsTo<Customer, $this> */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<SalesChannel, $this> */
+    public function salesChannel(): BelongsTo
+    {
+        return $this->belongsTo(SalesChannel::class);
+    }
+
+    /** @return BelongsTo<Coupon, $this> */
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
+    }
+
+    /** @return HasMany<OrderItem, $this> */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    /** @return HasMany<OrderStatusHistory, $this> */
+    public function statusHistory(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class);
+    }
+
+    /** @return HasOne<CouponRedemption, $this> */
+    public function redemption(): HasOne
+    {
+        return $this->hasOne(CouponRedemption::class);
+    }
+}

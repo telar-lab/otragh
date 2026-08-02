@@ -2,7 +2,27 @@
 
 namespace App\Providers;
 
+use App\Models\Coupon;
+use App\Models\Customer;
+use App\Models\CustomerAddress;
+use App\Models\DailyInventory;
+use App\Models\LegalDocument;
+use App\Models\Media;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\StoreSetting;
 use App\Models\User;
+use App\Policies\CouponPolicy;
+use App\Policies\CustomerAddressPolicy;
+use App\Policies\CustomerPolicy;
+use App\Policies\DailyInventoryPolicy;
+use App\Policies\LegalDocumentPolicy;
+use App\Policies\MediaPolicy;
+use App\Policies\MenuCategoryPolicy;
+use App\Policies\MenuItemPolicy;
+use App\Policies\OrderPolicy;
+use App\Policies\StoreSettingPolicy;
 use App\Policies\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -20,6 +40,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(Customer::class, CustomerPolicy::class);
+        Gate::policy(CustomerAddress::class, CustomerAddressPolicy::class);
+        Gate::policy(Coupon::class, CouponPolicy::class);
+        Gate::policy(LegalDocument::class, LegalDocumentPolicy::class);
+        Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(MenuCategory::class, MenuCategoryPolicy::class);
+        Gate::policy(MenuItem::class, MenuItemPolicy::class);
+        Gate::policy(Media::class, MediaPolicy::class);
+        Gate::policy(DailyInventory::class, DailyInventoryPolicy::class);
+        Gate::policy(StoreSetting::class, StoreSettingPolicy::class);
 
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(120)->by($request->ip());

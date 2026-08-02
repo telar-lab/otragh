@@ -100,20 +100,38 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderNotes, setOrderNotes] = useState(''); // Overall order delivery/kitchen notes
 
-  // Pre-Order States
+  // Pre-Order States (horizon/slots prefer server settings when present)
   const [isPreOrder, setIsPreOrder] = useState<boolean>(false);
+  const preorderHorizonDays = settings.preorderHorizonDays && settings.preorderHorizonDays > 0
+    ? settings.preorderHorizonDays
+    : 3;
+  const preOrderSlots = settings.preorderSlots && settings.preorderSlots.length > 0
+    ? settings.preorderSlots
+    : ['۱۷:۰۰ الی ۱۸:۳۰', '۱۸:۳۰ الی ۲۰:۰۰', '۲۰:۰۰ الی ۲۱:۳۰'];
   const preOrderDates = useMemo(() => {
-    const tomorrow = new Date(Date.now() + 86400000);
-    const dayAfter = new Date(Date.now() + 86400000 * 2);
-    const threeDaysLater = new Date(Date.now() + 86400000 * 3);
-    return [
-      { label: 'فردا', dateStr: getPersianDate(tomorrow) },
-      { label: 'پس‌فردا', dateStr: getPersianDate(dayAfter) },
-      { label: '۳ روز دیگر', dateStr: getPersianDate(threeDaysLater) },
-    ];
-  }, []);
-  const [preOrderDate, setPreOrderDate] = useState<string>(preOrderDates[0].dateStr);
-  const [preOrderSlot, setPreOrderSlot] = useState<string>('۱۹:۰۰ الی ۲۰:۳۰');
+    const labels = ['فردا', 'پس‌فردا', '۳ روز دیگر', '۴ روز دیگر', '۵ روز دیگر', '۶ روز دیگر', '۷ روز دیگر'];
+    return Array.from({ length: preorderHorizonDays }, (_, index) => {
+      const date = new Date(Date.now() + 86400000 * (index + 1));
+      return {
+        label: labels[index] ?? `${index + 1} روز دیگر`,
+        dateStr: getPersianDate(date),
+      };
+    });
+  }, [preorderHorizonDays]);
+  const [preOrderDate, setPreOrderDate] = useState<string>(preOrderDates[0]?.dateStr ?? '');
+  const [preOrderSlot, setPreOrderSlot] = useState<string>(preOrderSlots[0]);
+
+  useEffect(() => {
+    if (preOrderDates.length > 0 && !preOrderDates.some((d) => d.dateStr === preOrderDate)) {
+      setPreOrderDate(preOrderDates[0].dateStr);
+    }
+  }, [preOrderDates, preOrderDate]);
+
+  useEffect(() => {
+    if (!preOrderSlots.includes(preOrderSlot)) {
+      setPreOrderSlot(preOrderSlots[0]);
+    }
+  }, [preOrderSlots, preOrderSlot]);
 
   // Compute today's capacity status
   const todayStr = getPersianDate();
@@ -531,9 +549,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
   
   const cartTotalDiscount = cartPromoDiscount + cartLoyaltyDiscount;
 
-  // Dynamic free delivery for orders above 450,000 Tomans
-  const freeDeliveryThreshold = 450000;
-  const isFreeDelivery = cartSubtotal >= freeDeliveryThreshold;
+  // Server-owned free delivery (falls back to the current UI defaults when unset)
+  const freeDeliveryEnabled = settings.freeDeliveryEnabled !== false;
+  const freeDeliveryThreshold = settings.freeDeliveryMinimumSubtotal ?? 450000;
+  const isFreeDelivery = freeDeliveryEnabled && cartSubtotal >= freeDeliveryThreshold;
   const cartDeliveryFee = cartSubtotal > 0 && isFreeDelivery ? 0 : settings.deliveryFee;
   const cartTotal = cartSubtotal > 0 ? Math.max(0, cartSubtotal + cartTax + cartDeliveryFee - cartTotalDiscount) : 0;
 
@@ -1484,7 +1503,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           </div>
                         </div>
 
-                        {/* Loyalty & Free Delivery Progress Bar */}
+                        {/* Free Delivery Progress Bar (server-configured threshold) */}
+                        {freeDeliveryEnabled && (
                         <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2.5">
                           <div className="flex justify-between items-center text-xs">
                             <span className="font-bold text-slate-900">🏆 آفر ارسال رایگان بریونی</span>
@@ -1503,9 +1523,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           <p className="text-[10px] text-slate-500 leading-normal">
                             {isFreeDelivery 
                               ? 'سفارش شما شامل طرح ارسال کاملاً رایگان اتراق ساری گردید!' 
-                              : 'با خرید بالای ۴۵۰ هزار تومان، هزینه پیک موتوری کاملاً رایگان خواهد بود!'}
+                              : `با خرید بالای ${freeDeliveryThreshold.toLocaleString('fa-IR')} تومان، هزینه پیک موتوری کاملاً رایگان خواهد بود!`}
                           </p>
                         </div>
+                        )}
 
                         {/* Loyalty Points Redemption Box */}
                         {currentUser && currentUser.role !== 'admin' && (
@@ -1705,7 +1726,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               <div className="space-y-1.5">
                                 <label className="text-[10px] font-bold text-slate-600 block">انتخاب بازه زمانی تحویل:</label>
                                 <div className="grid grid-cols-3 gap-1.5">
-                                  {['۱۷:۰۰ الی ۱۸:۳۰', '۱۸:۳۰ الی ۲۰:۰۰', '۲۰:۰۰ الی ۲۱:۳۰'].map((slot) => (
+                                  {preOrderSlots.map((slot) => (
                                     <button
                                       key={slot}
                                       type="button"

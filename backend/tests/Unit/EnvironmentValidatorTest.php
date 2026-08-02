@@ -1,0 +1,99 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Support\EnvironmentValidator;
+use PHPUnit\Framework\TestCase;
+
+class EnvironmentValidatorTest extends TestCase
+{
+    public function test_local_defaults_pass_with_warning_for_monitoring(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'APP_DEBUG' => 'true',
+            'SESSION_SECURE_COOKIE' => 'false',
+            'OTRAGH_MONITORING_TOKEN' => '',
+            'OTRAGH_MONITORING_ALLOWED_IPS' => '',
+        ]));
+
+        $this->assertSame([], $result['errors']);
+        $this->assertNotEmpty($result['warnings']);
+    }
+
+    public function test_deploy_rules_require_secure_production_settings(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'production',
+            'APP_DEBUG' => 'true',
+            'SESSION_SECURE_COOKIE' => 'false',
+            'SESSION_DOMAIN' => '',
+            'OTRAGH_MONITORING_TOKEN' => '',
+        ]), deploy: true);
+
+        $this->assertContains('APP_DEBUG must be false for deploy/staging/production.', $result['errors']);
+        $this->assertContains('SESSION_SECURE_COOKIE must be true for deploy/staging/production.', $result['errors']);
+        $this->assertContains('SESSION_DOMAIN must be set for deploy/staging/production.', $result['errors']);
+        $this->assertContains(
+            'OTRAGH_MONITORING_TOKEN or OTRAGH_MONITORING_ALLOWED_IPS must be set for /api/v1/health/ready.',
+            $result['errors'],
+        );
+    }
+
+    public function test_smsir_driver_requires_credentials(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_SMS_DRIVER' => 'smsir',
+            'SMSIR_API_KEY' => '',
+            'SMSIR_OTP_TEMPLATE_ID' => '',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('SMSIR_API_KEY is required.', $result['errors']);
+        $this->assertContains('SMSIR_OTP_TEMPLATE_ID is required.', $result['errors']);
+    }
+
+    public function test_valid_deploy_config_passes(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+            'OTRAGH_SMS_DRIVER' => 'fake',
+        ]), deploy: true);
+
+        $this->assertSame([], $result['errors']);
+    }
+
+    /** @param array<string, mixed> $overrides
+     * @return array<string, mixed>
+     */
+    private function baseEnv(array $overrides = []): array
+    {
+        return array_merge([
+            'APP_KEY' => 'base64:'.base64_encode(str_repeat('a', 32)),
+            'APP_ENV' => 'local',
+            'APP_URL' => 'http://localhost:8000',
+            'APP_DEBUG' => 'true',
+            'DB_CONNECTION' => 'sqlite',
+            'DB_HOST' => '',
+            'DB_DATABASE' => ':memory:',
+            'DB_USERNAME' => '',
+            'SESSION_DRIVER' => 'array',
+            'SESSION_SECURE_COOKIE' => 'false',
+            'SESSION_DOMAIN' => null,
+            'QUEUE_CONNECTION' => 'sync',
+            'CACHE_STORE' => 'array',
+            'SANCTUM_STATEFUL_DOMAINS' => 'localhost',
+            'OTRAGH_SMS_DRIVER' => 'fake',
+            'SMSIR_API_KEY' => '',
+            'SMSIR_OTP_TEMPLATE_ID' => '',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+            'OTRAGH_MONITORING_ALLOWED_IPS' => '',
+            'OTRAGH_ADMIN_PASSWORD' => 'secret',
+        ], $overrides);
+    }
+}

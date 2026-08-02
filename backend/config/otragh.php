@@ -30,4 +30,11 @@ return [
     'sms' => [
         'driver' => env('OTRAGH_SMS_DRIVER', 'fake'),
     ],
+
+    'admin' => [
+        'username' => env('OTRAGH_ADMIN_USERNAME', 'admin'),
+        'password' => env('OTRAGH_ADMIN_PASSWORD'),
+        'phone' => env('OTRAGH_ADMIN_PHONE'),
+        'name' => env('OTRAGH_ADMIN_NAME', 'مدیریت اتراق'),
+    ],
 ];

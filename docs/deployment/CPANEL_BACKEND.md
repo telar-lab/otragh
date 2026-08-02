@@ -4,13 +4,15 @@ Phase 1 uses a lock-protected direct deployment path that does **not** depend on
 
 ## Flow
 
-1. Push to `main` runs `.github/workflows/backend-cpanel.yml`.
-2. GitHub Actions installs Composer/npm dependencies, runs Pint + PHPUnit, builds the React bundle, packages `vendor/` + Laravel app + compiled SPA, and fast-forwards `deploy/staging`. The deploy branch must contain top-level `vendor/` (Composer is never run on cPanel). Source branch `main` intentionally omits `backend/vendor/`.
-3. A cPanel Cron job runs every minute, pulls `deploy/staging` with fast-forward-only Git behavior, and invokes `ops/cpanel/deploy-backend.sh` when HEAD changes.
-4. The deploy script materializes an immutable release, links shared `.env`/`storage`, runs `migrate --force`, warms caches, publishes `public/`, and checks `/up`.
+1. Pull requests run `.github/workflows/backend-quality.yml` (frontend lint/build + backend Pint, PHPStan, env validation, migration fresh/rollback, Composer audit, PHPUnit).
+2. Push to `main` runs `.github/workflows/backend-cpanel.yml`.
+3. GitHub Actions installs Composer/npm dependencies, runs the same backend quality script, builds the React bundle, packages `vendor/` + Laravel app + compiled SPA, and fast-forwards `deploy/staging`. The deploy branch must contain top-level `vendor/` (Composer is never run on cPanel). Source branch `main` intentionally omits `backend/vendor/`.
+4. A cPanel Cron job runs every minute, pulls `deploy/staging` with fast-forward-only Git behavior, and invokes `ops/cpanel/deploy-backend.sh` when HEAD changes.
+5. The deploy script materializes an immutable release, links shared `.env`/`storage`, runs `php artisan otragh:validate-environment --deploy`, then `migrate --force`, warms caches, publishes `public/`, and checks `/up`.
 
 ## Files
 
+- `.github/workflows/backend-quality.yml`
 - `.github/workflows/backend-cpanel.yml`
 - `ops/ci/package-backend-release.sh`
 - `ops/ci/publish-backend-release.sh`
@@ -118,6 +120,8 @@ Set in `$HOME/otragh-app/shared/.env`:
 - `OTRAGH_ADMIN_PASSWORD` before first `db:seed`
 - `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` for `/api/v1/health/ready`
 - `OTRAGH_SMS_DRIVER=fake` until SMS.ir credentials are approved (`SMSIR_API_KEY`, `SMSIR_OTP_TEMPLATE_ID`)
+
+`ops/cpanel/deploy-backend.sh` runs `php artisan otragh:validate-environment --deploy` before migrations. Locally: `php artisan otragh:validate-environment`.
 
 ## Smoke checks after deploy
 
