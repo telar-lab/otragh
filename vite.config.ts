@@ -5,7 +5,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: './',
+    // Root-absolute so History deep links resolve /assets/* from site root, not nested paths.
+    base: '/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
