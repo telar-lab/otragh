@@ -311,51 +311,8 @@ final class OrderService
 
         return DB::transaction(function () use ($order, $reason, $actor): Order {
             $from = $order->status;
-            $businessDate = $order->delivery_date?->toDateString() ?? $order->created_at?->timezone(config('otragh.timezone', 'Asia/Tehran'))->toDateString()
-                ?? BusinessDate::today();
 
-            foreach ($order->items as $item) {
-                if ($item->menu_item_id === null) {
-                    continue;
-                }
-                $menuItem = MenuItem::query()->find($item->menu_item_id);
-                if ($menuItem === null || ! $menuItem->tracks_daily_stock) {
-                    continue;
-                }
-
-                $inventory = DailyInventory::query()
-                    ->where('menu_item_id', $item->menu_item_id)
-                    ->whereDate('business_date', $businessDate)
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($inventory === null) {
-                    continue;
-                }
-
-                $inventory->sold_quantity = max(0, $inventory->sold_quantity - $item->quantity);
-                $inventory->bumpVersion();
-                $inventory->save();
-
-                InventoryMovement::query()->create([
-                    'menu_item_id' => $item->menu_item_id,
-                    'daily_inventory_id' => $inventory->id,
-                    'type' => InventoryMovementType::Reversal,
-                    'quantity_delta' => $item->quantity,
-                    'reason' => $reason,
-                    'actor_user_id' => $actor->id,
-                    'idempotency_key' => (string) Str::uuid(),
-                    'meta' => ['order_id' => $order->id, 'order_item_id' => $item->id],
-                    'created_at' => BusinessDate::nowUtc(),
-                ]);
-            }
-
-            if ($order->redemption !== null && $order->redemption->status === CouponRedemptionStatus::Applied) {
-                $order->redemption->forceFill([
-                    'status' => CouponRedemptionStatus::Released,
-                    'released_at' => now('UTC'),
-                ])->save();
-            }
+            $this->reverseInventoryAndCoupon($order, $reason, $actor);
 
             $order->forceFill([
                 'status' => OrderStatus::Cancelled,
@@ -387,6 +344,162 @@ final class OrderService
 
             return $order->fresh(['items.options', 'statusHistory', 'redemption']);
         });
+    }
+
+    /**
+     * Admin-only status transition (pending -> confirmed -> completed), or cancellation via the same route.
+     */
+    public function transition(Order $order, OrderStatus $toStatus, ?string $reason, ?string $estimatedReadyAt, User $actor): Order
+    {
+        $allowed = [
+            OrderStatus::Pending->value => [OrderStatus::Confirmed, OrderStatus::Cancelled],
+            OrderStatus::Confirmed->value => [OrderStatus::Completed, OrderStatus::Cancelled],
+        ];
+
+        $from = $order->status;
+        $candidates = $allowed[$from->value] ?? [];
+        if (! in_array($toStatus, $candidates, true)) {
+            throw ValidationException::withMessages([
+                'to_status' => ["Cannot transition order from {$from->value} to {$toStatus->value}."],
+            ]);
+        }
+
+        return DB::transaction(function () use ($order, $toStatus, $reason, $estimatedReadyAt, $actor, $from): Order {
+            if ($toStatus === OrderStatus::Cancelled) {
+                $this->reverseInventoryAndCoupon($order, $reason ?? 'admin_transition', $actor);
+                $order->forceFill([
+                    'cancelled_at' => now('UTC'),
+                    'cancel_reason' => $reason ?? 'admin_transition',
+                ]);
+            }
+
+            $order->forceFill(['status' => $toStatus]);
+            if ($estimatedReadyAt !== null) {
+                $order->forceFill(['estimated_ready_at' => $estimatedReadyAt]);
+            }
+            $order->bumpVersion();
+            $order->save();
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'from_status' => $from->value,
+                'to_status' => $toStatus->value,
+                'reason' => $reason,
+                'actor_user_id' => $actor->id,
+                'created_at' => now('UTC'),
+            ]);
+
+            $this->auditLogger->record(
+                action: 'order.transitioned',
+                resourceType: 'order',
+                resourceId: (string) $order->id,
+                before: ['status' => $from->value],
+                after: ['status' => $toStatus->value, 'reason' => $reason],
+                actor: $actor,
+            );
+
+            $this->catalogCache->flush();
+
+            return $order->fresh(['items.options', 'statusHistory', 'redemption']);
+        });
+    }
+
+    /**
+     * Admin-only void: reverses inventory/coupon from any non-terminal or completed status, unlike customer cancel.
+     */
+    public function void(Order $order, string $reason, ?string $refundMethod, User $actor): Order
+    {
+        if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+            throw ValidationException::withMessages([
+                'order' => ['Order is already cancelled or voided.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($order, $reason, $refundMethod, $actor): Order {
+            $from = $order->status;
+
+            $this->reverseInventoryAndCoupon($order, $reason, $actor);
+
+            $order->forceFill([
+                'status' => OrderStatus::Voided,
+                'voided_at' => now('UTC'),
+                'void_reason' => $reason,
+                'refund_method' => $refundMethod,
+            ]);
+            $order->bumpVersion();
+            $order->save();
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'from_status' => $from->value,
+                'to_status' => OrderStatus::Voided->value,
+                'reason' => $reason,
+                'actor_user_id' => $actor->id,
+                'created_at' => now('UTC'),
+            ]);
+
+            $this->auditLogger->record(
+                action: 'order.voided',
+                resourceType: 'order',
+                resourceId: (string) $order->id,
+                before: ['status' => $from->value],
+                after: ['status' => OrderStatus::Voided->value, 'reason' => $reason, 'refund_method' => $refundMethod],
+                actor: $actor,
+            );
+
+            $this->catalogCache->flush();
+
+            return $order->fresh(['items.options', 'statusHistory', 'redemption']);
+        });
+    }
+
+    private function reverseInventoryAndCoupon(Order $order, string $reason, User $actor): void
+    {
+        $businessDate = $order->delivery_date?->toDateString() ?? $order->created_at?->timezone(config('otragh.timezone', 'Asia/Tehran'))->toDateString()
+            ?? BusinessDate::today();
+
+        foreach ($order->items as $item) {
+            if ($item->menu_item_id === null) {
+                continue;
+            }
+            $menuItem = MenuItem::query()->find($item->menu_item_id);
+            if ($menuItem === null || ! $menuItem->tracks_daily_stock) {
+                continue;
+            }
+
+            $inventory = DailyInventory::query()
+                ->where('menu_item_id', $item->menu_item_id)
+                ->whereDate('business_date', $businessDate)
+                ->lockForUpdate()
+                ->first();
+
+            if ($inventory === null) {
+                continue;
+            }
+
+            $inventory->sold_quantity = max(0, $inventory->sold_quantity - $item->quantity);
+            $inventory->bumpVersion();
+            $inventory->save();
+
+            InventoryMovement::query()->create([
+                'menu_item_id' => $item->menu_item_id,
+                'daily_inventory_id' => $inventory->id,
+                'type' => InventoryMovementType::Reversal,
+                'quantity_delta' => $item->quantity,
+                'reason' => $reason,
+                'actor_user_id' => $actor->id,
+                'idempotency_key' => (string) Str::uuid(),
+                'meta' => ['order_id' => $order->id, 'order_item_id' => $item->id],
+                'created_at' => BusinessDate::nowUtc(),
+            ]);
+        }
+
+        if ($order->redemption !== null && $order->redemption->status === CouponRedemptionStatus::Applied) {
+            $order->redemption->forceFill([
+                'status' => CouponRedemptionStatus::Released,
+                'released_at' => now('UTC'),
+            ])->save();
+        }
     }
 
     public function submitFeedback(Order $order, int $rating, ?string $comment): Order

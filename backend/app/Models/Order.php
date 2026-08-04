@@ -45,6 +45,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $feedback_at
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
+ * @property Carbon|null $voided_at
+ * @property string|null $void_reason
+ * @property string|null $refund_method
  * @property Carbon|null $estimated_ready_at
  * @property int $version
  * @property int|null $created_by_user_id
@@ -92,6 +95,9 @@ class Order extends Model
         'feedback_at',
         'cancelled_at',
         'cancel_reason',
+        'voided_at',
+        'void_reason',
+        'refund_method',
         'estimated_ready_at',
         'version',
         'created_by_user_id',
@@ -115,6 +121,7 @@ class Order extends Model
             'feedback_rating' => 'integer',
             'feedback_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'voided_at' => 'datetime',
             'estimated_ready_at' => 'datetime',
             'version' => 'integer',
         ];

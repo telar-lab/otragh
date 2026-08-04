@@ -16,6 +16,14 @@ class OrderResource extends JsonResource
             'id' => $this->id,
             'order_number' => $this->order_number,
             'customer_id' => $this->customer_id,
+            'customer' => $this->when(
+                $this->relationLoaded('customer') && $this->customer !== null,
+                fn () => [
+                    'id' => $this->customer?->id,
+                    'name' => $this->customer?->name,
+                    'phone' => $this->customer?->normalized_phone,
+                ],
+            ),
             'sales_channel' => $this->when(
                 $this->relationLoaded('salesChannel') && $this->salesChannel !== null,
                 [
@@ -43,6 +51,10 @@ class OrderResource extends JsonResource
             'feedback_at' => $this->feedback_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
             'cancel_reason' => $this->cancel_reason,
+            'voided_at' => $this->voided_at?->toIso8601String(),
+            'void_reason' => $this->void_reason,
+            'refund_method' => $this->refund_method,
+            'estimated_ready_at' => $this->estimated_ready_at?->toIso8601String(),
             'version' => $this->version,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

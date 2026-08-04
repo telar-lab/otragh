@@ -3,8 +3,10 @@ info:
   title: Otragh API
   version: 1.0.0
   description: >
-    Otragh API. Phase 1–3 are implemented for foundation, catalog/storefront, customer auth/profile/addresses,
-    legal documents, coupons, checkout quote, and transactional storefront/POS orders. Phase 4 covers SMS.ir and Zarinpal.
+    Otragh API. Phases 1–3 backend surfaces are implemented (foundation, catalog/storefront,
+    customer auth/profile/addresses, legal, coupons, checkout quote, storefront/POS orders).
+    Phase 4 is in progress: admin order list/show/transitions/void/invoice exist in the working
+    tree; SMS.ir live OTP and Zarinpal are not implemented.
 servers:
   - url: /api/v1
 paths:
@@ -495,6 +497,53 @@ paths:
         '200':
           description: Archived
   /admin/orders:
+    get:
+      summary: List admin orders
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: order_type
+          in: query
+          schema: { type: string, enum: [immediate, preorder] }
+        - name: delivery_date
+          in: query
+          schema: { type: string, format: date }
+        - name: delivery_slot_id
+          in: query
+          schema: { type: string }
+        - name: payment_method
+          in: query
+          schema: { type: string, enum: [online, pos, cash] }
+        - name: sales_channel
+          in: query
+          schema: { type: string, enum: [storefront, pos] }
+        - name: customer_id
+          in: query
+          schema: { type: integer }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [created_at, total_amount, status], default: created_at }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Paginated orders with aggregate meta.orders_count and meta.total_amount_sum
+        '403':
+          description: Forbidden
     post:
       summary: Create POS order
       parameters:
@@ -507,6 +556,87 @@ paths:
       responses:
         '201':
           description: POS order and printable invoice
+  /admin/orders/{order}:
+    parameters:
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: Admin order detail
+      responses:
+        '200':
+          description: Full order with items, status history, customer, sales channel, void fields
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+  /admin/orders/{order}/transitions:
+    post:
+      summary: Transition admin order status
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_status]
+              properties:
+                to_status:
+                  type: string
+                  enum: [confirmed, completed, cancelled]
+                reason: { type: string, maxLength: 500 }
+                estimated_ready_at: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Updated order
+        '422':
+          description: Invalid transition
+  /admin/orders/{order}/void:
+    post:
+      summary: Void order with inventory reversal
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 500 }
+                refund_method:
+                  type: string
+                  enum: [cash, pos, online, none]
+      responses:
+        '200':
+          description: Voided order and reversal summary (inventory + refund_method)
+        '422':
+          description: Already cancelled or voided
+  /admin/orders/{order}/invoice:
+    get:
+      summary: Printable invoice JSON
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Invoice payload (JSON only in v1)
   /admin/legal/documents:
     get:
       summary: List legal document versions

@@ -19,6 +19,10 @@ required_paths=(
   '/checkout/quote:'
   '/orders:'
   '/admin/coupons:'
+  '/admin/orders:'
+  '/admin/orders/{order}/transitions:'
+  '/admin/orders/{order}/void:'
+  '/admin/orders/{order}/invoice:'
   '/storefront:'
 )
 

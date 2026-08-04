@@ -1,6 +1,6 @@
 # Otragh Production Backend Discovery and Plan
 
-Status: Phase 1–3 complete (foundation, catalog/storefront, customers & ordering including OTP UI, profile/addresses, legal terms, coupons, checkout quote, transactional orders, POS create). Next: Phase 4 ops & integrations (SMS.ir, Zarinpal). Staging deploy/smoke still pending owner cPanel configuration.
+Status: Phases 1–3 backend APIs are implemented (see caveats in each phase section). Phase 4 is **in progress** — only admin order management (list/show/transitions/void/invoice) is done; SMS.ir live OTP, Zarinpal, dashboard, customers CRUD, reports/shifts, and related ops are **not** started. Staging deploy of the admin-orders slice is pending commit/push approval.
 
 Last UI review: GitHub `telar-lab/otragh`, commit `9988a4a2bf472e6982ffc13037737d4411235e91`.
 
@@ -178,19 +178,20 @@ Gate: implementation complete on branch. Staging security/deployment review rema
 
 Gate: catalog and availability acceptance tests pass (feature suite).
 
-### Phase 3 — customers and ordering ✅
+### Phase 3 — customers and ordering ✅ (backend APIs; known partials below)
 
-- Slice A ✅: customer OTP UI, admin forgotten-password OTP screens, profile/addresses APIs; membership-code-as-password removed from production auth flow.
-- Slice B ✅: versioned legal documents from draft FA policies, coupon admin CRUD + `POST /coupons/validate`, seeded `BERYOON1405` / `SARI_CITY` / `WELCOME_OTRAGH`.
-- Slice C ✅: `POST /checkout/quote`, idempotent `POST /orders`, cancel with inventory/coupon reversal, feedback, ETag status polling, `POST /admin/orders` (POS). Online payment next_action stubbed for Phase 4.
+- Slice A ✅: customer OTP UI, admin forgotten-password OTP screens, profile/addresses APIs; membership-code-as-password removed from production auth flow. Caveat: SPA profile/address screens are not fully wired to the API clients yet (OTP UI is).
+- Slice B ✅: versioned legal documents from draft FA policies, coupon admin CRUD + `POST /coupons/validate`, seeded `BERYOON1405` / `SARI_CITY` / `WELCOME_OTRAGH`. Caveats: registration `consents[]` is accepted but not persisted; coupon `allowed_*` category/item/segment fields are stored but not enforced at validate/checkout.
+- Slice C ✅: `POST /checkout/quote`, idempotent `POST /orders`, cancel with inventory/coupon reversal, feedback, ETag status polling, `POST /admin/orders` (POS). Online payment next_action stubbed for Phase 4. Caveat: SPA checkout still largely localStorage; order API clients exist but are not the live UI path yet.
 
 Gate: concurrency, idempotency, totals, cancellation, and authorization tests pass (Phase3OrderingTest + CouponAndLegalTest).
 
-### Phase 4 — operations and integrations
+### Phase 4 — operations and integrations (in progress — not complete)
 
-- Admin order workflows, SMS.ir campaigns/OTP delivery, Zarinpal, delivery status/callback handling, shifts, Z-reports, exports, dashboard, and reconciliation.
+- Slice A (done, uncommitted): Admin order management — `GET /admin/orders`, `GET /admin/orders/{order}`, `POST /admin/orders/{order}/transitions`, `POST /admin/orders/{order}/void`, `GET /admin/orders/{order}/invoice`. Void/cancel reverse inventory + coupon redemptions; `voided` status + void fields on orders. `PATCH /admin/orders/{order}` (full edit/reprice) deferred.
+- **Not done:** SMS.ir live OTP delivery (current `SmsIrProvider` is a stub that throws; OTP still uses `fake` driver), SMS campaigns/webhooks, Zarinpal, delivery status/callback handling, shifts, Z-reports, exports, dashboard, admin customers CRUD, reconciliation, audit-log list API.
 
-Gate: provider sandbox and financial reconciliation tests pass.
+Gate: provider sandbox and financial reconciliation tests pass — **not met** (SMS.ir / Zarinpal outstanding).
 
 ### Phase 5 — production rollout
 
