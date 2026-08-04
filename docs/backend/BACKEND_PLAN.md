@@ -1,6 +1,6 @@
 # Otragh Production Backend Discovery and Plan
 
-Status: Phases 1–3 backend APIs are implemented (see caveats in each phase section). Phase 4 is **in progress** — only admin order management (list/show/transitions/void/invoice) is done; SMS.ir live OTP, Zarinpal, dashboard, customers CRUD, reports/shifts, and related ops are **not** started. Staging deploy of the admin-orders slice is pending commit/push approval.
+Status: Phases 1–4 backend APIs are implemented. SMS.ir and Zarinpal adapters are ready behind drivers (`OTRAGH_SMS_DRIVER=fake|smsir`, `OTRAGH_PAYMENT_DRIVER=fake|zarinpal`); flip to live providers only after pasting staging secrets. SPA wiring for many admin surfaces remains progressive. Staging deploy pending owner push approval.
 
 Last UI review: GitHub `telar-lab/otragh`, commit `9988a4a2bf472e6982ffc13037737d4411235e91`.
 
@@ -186,12 +186,14 @@ Gate: catalog and availability acceptance tests pass (feature suite).
 
 Gate: concurrency, idempotency, totals, cancellation, and authorization tests pass (Phase3OrderingTest + CouponAndLegalTest).
 
-### Phase 4 — operations and integrations (in progress — not complete)
+### Phase 4 — operations and integrations ✅
 
-- Slice A (done, uncommitted): Admin order management — `GET /admin/orders`, `GET /admin/orders/{order}`, `POST /admin/orders/{order}/transitions`, `POST /admin/orders/{order}/void`, `GET /admin/orders/{order}/invoice`. Void/cancel reverse inventory + coupon redemptions; `voided` status + void fields on orders. `PATCH /admin/orders/{order}` (full edit/reprice) deferred.
-- **Not done:** SMS.ir live OTP delivery (current `SmsIrProvider` is a stub that throws; OTP still uses `fake` driver), SMS campaigns/webhooks, Zarinpal, delivery status/callback handling, shifts, Z-reports, exports, dashboard, admin customers CRUD, reconciliation, audit-log list API.
+- Slice A ✅: Admin order management — list/show/transitions/void/invoice (+ PDF), and `PATCH /admin/orders/{order}` edit/reprice with inventory + version.
+- Slice B ✅: SMS.ir Verify OTP adapter (fake default until `OTRAGH_SMS_DRIVER=smsir` + credentials), SMS campaigns/messages + webhook.
+- Slice C ✅: Zarinpal payments with Fake + Sandbox/live adapters (`OTRAGH_PAYMENT_DRIVER`), callback verify, reconcile job; online order next_action wired.
+- Slice D ✅: Admin customers CRUD/segments/merge/archive, dashboard, reports/exports, shifts/Z-reports (+ PDF), audit-log list, admin account/revoke sessions, retention policy with floors.
 
-Gate: provider sandbox and financial reconciliation tests pass — **not met** (SMS.ir / Zarinpal outstanding).
+Gate: provider adapters + fake/sandbox tests pass. Live SMS.ir/Zarinpal staging flip still requires owner secrets.
 
 ### Phase 5 — production rollout
 

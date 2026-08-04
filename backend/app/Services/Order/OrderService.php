@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CatalogCache;
 use App\Services\Checkout\CheckoutQuoteService;
+use App\Services\Payment\PaymentService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,7 @@ final class OrderService
         private readonly CheckoutQuoteService $quotes,
         private readonly AuditLogger $auditLogger,
         private readonly CatalogCache $catalogCache,
+        private readonly PaymentService $payments,
     ) {}
 
     /**
@@ -185,13 +187,12 @@ final class OrderService
 
         $payment = null;
         if ($paymentMethod === PaymentMethod::Online) {
+            $result = $this->payments->startPayment($order, $customer, $actor);
             $payment = [
-                'status' => 'not_started',
-                'provider' => 'zarinpal',
-                'next_action' => [
-                    'type' => 'payment_required',
-                    'message' => 'Online payment capture is enabled in Phase 4.',
-                ],
+                'id' => $result['payment']->id,
+                'status' => $result['payment']->status->value,
+                'provider' => $result['payment']->provider,
+                'next_action' => $result['next_action'],
             ];
         }
 
@@ -451,6 +452,165 @@ final class OrderService
 
             return $order->fresh(['items.options', 'statusHistory', 'redemption']);
         });
+    }
+
+    /**
+     * Admin edit/reprice for pending or confirmed orders.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function adminUpdate(Order $order, array $input, User $actor): Order
+    {
+        $order->assertVersion($input['version'] ?? null);
+
+        if (! in_array($order->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
+            throw ValidationException::withMessages([
+                'order' => ['Only pending or confirmed orders can be edited.'],
+            ]);
+        }
+
+        $financialKeys = ['items', 'manual_discount', 'delivery_fee', 'payment_method'];
+        $touchesMoney = collect($financialKeys)->contains(fn (string $key): bool => array_key_exists($key, $input));
+        if ($touchesMoney && empty($input['reason'])) {
+            throw ValidationException::withMessages([
+                'reason' => ['Reason is required for financial edits.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($order, $input, $actor, $touchesMoney): Order {
+            $before = $order->only(['subtotal', 'discount_amount', 'delivery_fee', 'total_amount', 'payment_method', 'notes', 'version']);
+
+            if (array_key_exists('notes', $input)) {
+                $order->notes = $input['notes'];
+            }
+
+            if (array_key_exists('payment_method', $input)) {
+                $order->payment_method = PaymentMethod::from($input['payment_method']);
+            }
+
+            if (array_key_exists('delivery_fee', $input)) {
+                $order->delivery_fee = (int) $input['delivery_fee'];
+            }
+
+            if (array_key_exists('manual_discount', $input)) {
+                $order->discount_amount = (int) $input['manual_discount'];
+            }
+
+            if (array_key_exists('items', $input) && is_array($input['items'])) {
+                $this->replaceItems($order, $input['items'], $actor);
+            }
+
+            $order->subtotal = (int) $order->items()->sum('line_subtotal');
+            $order->total_amount = max(0, $order->subtotal - $order->discount_amount + $order->delivery_fee);
+            $order->bumpVersion();
+            $order->save();
+
+            if ($touchesMoney) {
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'from_status' => $order->status->value,
+                    'to_status' => $order->status->value,
+                    'reason' => (string) $input['reason'],
+                    'actor_user_id' => $actor->id,
+                    'meta' => ['edit' => true],
+                    'created_at' => now('UTC'),
+                ]);
+            }
+
+            $this->auditLogger->record(
+                action: 'order.admin_updated',
+                resourceType: 'order',
+                resourceId: (string) $order->id,
+                before: $before,
+                after: $order->only(['subtotal', 'discount_amount', 'delivery_fee', 'total_amount', 'payment_method', 'notes', 'version']),
+                actor: $actor,
+            );
+
+            $this->catalogCache->flush();
+
+            return $order->fresh(['items.options', 'statusHistory', 'customer', 'salesChannel']);
+        });
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function replaceItems(Order $order, array $items, User $actor): void
+    {
+        $businessDate = $order->delivery_date?->toDateString()
+            ?? $order->created_at?->timezone(config('otragh.timezone', 'Asia/Tehran'))->toDateString()
+            ?? BusinessDate::today();
+
+        foreach ($order->items as $existing) {
+            if ($existing->menu_item_id === null) {
+                continue;
+            }
+            $menuItem = MenuItem::query()->find($existing->menu_item_id);
+            if ($menuItem === null || ! $menuItem->tracks_daily_stock) {
+                continue;
+            }
+            $inventory = DailyInventory::query()
+                ->where('menu_item_id', $existing->menu_item_id)
+                ->whereDate('business_date', $businessDate)
+                ->lockForUpdate()
+                ->first();
+            if ($inventory !== null) {
+                $inventory->sold_quantity = max(0, $inventory->sold_quantity - $existing->quantity);
+                $inventory->bumpVersion();
+                $inventory->save();
+            }
+        }
+
+        $order->items()->each(function ($item): void {
+            $item->options()->delete();
+            $item->delete();
+        });
+
+        foreach ($items as $index => $line) {
+            $menuItem = MenuItem::query()->findOrFail($line['menu_item_id']);
+            $quantity = (int) $line['quantity'];
+            $unitPrice = (int) ($line['unit_price'] ?? $menuItem->price);
+            $lineSubtotal = $unitPrice * $quantity;
+
+            if ($menuItem->tracks_daily_stock) {
+                $inventory = DailyInventory::query()
+                    ->where('menu_item_id', $menuItem->id)
+                    ->whereDate('business_date', $businessDate)
+                    ->lockForUpdate()
+                    ->first();
+                if ($inventory === null || ($inventory->opening_quantity - $inventory->sold_quantity - $inventory->reserved_quantity) < $quantity) {
+                    throw ValidationException::withMessages([
+                        'items' => ["Insufficient stock for {$menuItem->name}."],
+                    ]);
+                }
+                $inventory->sold_quantity += $quantity;
+                $inventory->bumpVersion();
+                $inventory->save();
+
+                InventoryMovement::query()->create([
+                    'menu_item_id' => $menuItem->id,
+                    'daily_inventory_id' => $inventory->id,
+                    'type' => InventoryMovementType::Sale,
+                    'quantity_delta' => -$quantity,
+                    'reason' => 'admin order edit',
+                    'actor_user_id' => $actor->id,
+                    'idempotency_key' => (string) Str::uuid(),
+                    'meta' => ['order_id' => $order->id],
+                    'created_at' => BusinessDate::nowUtc(),
+                ]);
+            }
+
+            $order->items()->create([
+                'menu_item_id' => $menuItem->id,
+                'name' => $menuItem->name,
+                'unit_price' => $unitPrice,
+                'quantity' => $quantity,
+                'line_subtotal' => $lineSubtotal,
+                'tax_amount' => 0,
+                'discount_amount' => 0,
+                'sort_order' => $index,
+            ]);
+        }
     }
 
     private function reverseInventoryAndCoupon(Order $order, string $reason, User $actor): void

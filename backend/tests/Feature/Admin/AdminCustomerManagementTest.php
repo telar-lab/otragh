@@ -1,0 +1,247 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\OrderStatus;
+use App\Enums\OrderType;
+use App\Enums\PaymentMethod;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\SalesChannel;
+use App\Models\User;
+use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Str;
+use Tests\ApiTestCase;
+
+class AdminCustomerManagementTest extends ApiTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(SalesChannelSeeder::class);
+    }
+
+    public function test_admin_can_create_show_update_and_list_customers(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $create = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Ali Rezaei',
+            'phone' => '09121234567',
+            'birth_date' => '1990-05-01',
+            'notes' => 'VIP customer',
+            'address' => [
+                'label' => 'منزل',
+                'recipient_name' => 'Ali Rezaei',
+                'recipient_phone' => '09121234567',
+                'address_line' => 'Sari street 1',
+            ],
+        ]);
+
+        $create->assertCreated()
+            ->assertJsonPath('data.name', 'Ali Rezaei')
+            ->assertJsonPath('data.phone', '09121234567')
+            ->assertJsonPath('data.created_by_admin', true)
+            ->assertJsonPath('data.is_claimed', false);
+
+        $customerId = $create->json('data.id');
+        $membershipCode = $create->json('data.membership_code');
+        $customerCode = $create->json('data.customer_code');
+        $this->assertNotEmpty($membershipCode);
+        $this->assertNotEmpty($customerCode);
+
+        // Show by numeric id
+        $this->withHeaders($this->sessionHeaders())->getJson("/api/v1/admin/customers/{$customerId}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $customerId)
+            ->assertJsonPath('data.addresses.0.address_line', 'Sari street 1');
+
+        // Show by membership_code
+        $this->withHeaders($this->sessionHeaders())->getJson("/api/v1/admin/customers/{$membershipCode}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $customerId);
+
+        // Show by customer_code
+        $this->withHeaders($this->sessionHeaders())->getJson("/api/v1/admin/customers/{$customerCode}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $customerId);
+
+        // List with search
+        $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/customers?search=Rezaei')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $customerId);
+
+        // Update with version
+        $update = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
+            'version' => 1,
+            'name' => 'Ali Rezaei Updated',
+            'notes' => 'Updated notes',
+        ]);
+        $update->assertOk()
+            ->assertJsonPath('data.name', 'Ali Rezaei Updated')
+            ->assertJsonPath('data.notes', 'Updated notes')
+            ->assertJsonPath('data.version', 2);
+
+        // Stale version returns conflict
+        $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
+            'version' => 1,
+            'name' => 'Stale',
+        ])->assertStatus(409);
+    }
+
+    public function test_admin_can_filter_birthday_today_segment(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $today = now(config('otragh.timezone', 'Asia/Tehran'));
+
+        $birthdayCustomer = Customer::factory()->create([
+            'name' => 'Birthday Person',
+            'birth_date' => $today->copy()->subYears(30)->format('Y-m-d'),
+        ]);
+        Customer::factory()->create([
+            'name' => 'Not Birthday',
+            'birth_date' => $today->copy()->subYears(30)->subDays(10)->format('Y-m-d'),
+        ]);
+
+        $response = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?segment=birthday_today');
+
+        $response->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $birthdayCustomer->id);
+    }
+
+    public function test_admin_can_filter_inactive_and_churn_segments(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+
+        $inactiveCustomer = Customer::factory()->create(['total_orders' => 1]);
+        $this->createOrderAt($inactiveCustomer, $channel, now('UTC')->subDays(45));
+
+        $churnCustomer = Customer::factory()->create(['total_orders' => 1]);
+        $this->createOrderAt($churnCustomer, $channel, now('UTC')->subDays(120));
+
+        $activeCustomer = Customer::factory()->create(['total_orders' => 1]);
+        $this->createOrderAt($activeCustomer, $channel, now('UTC')->subDays(2));
+
+        $inactiveResponse = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?segment=inactive');
+        $inactiveIds = collect($inactiveResponse->json('data'))->pluck('id')->all();
+        $this->assertContains($inactiveCustomer->id, $inactiveIds);
+        $this->assertContains($churnCustomer->id, $inactiveIds);
+        $this->assertNotContains($activeCustomer->id, $inactiveIds);
+
+        $churnResponse = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?segment=churn');
+        $churnIds = collect($churnResponse->json('data'))->pluck('id')->all();
+        $this->assertContains($churnCustomer->id, $churnIds);
+        $this->assertNotContains($inactiveCustomer->id, $churnIds);
+        $this->assertNotContains($activeCustomer->id, $churnIds);
+    }
+
+    public function test_customer_role_forbidden_from_admin_customer_endpoints(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $this->actingAs(User::query()->findOrFail($customer->user_id));
+
+        $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/customers')->assertForbidden();
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'x',
+            'phone' => '09121110000',
+        ])->assertForbidden();
+    }
+
+    public function test_admin_can_archive_customer_and_anonymize_pii(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $customer = Customer::factory()->create(['name' => 'To Be Archived', 'normalized_phone' => '09121119999']);
+
+        $response = $this->withHeaders($this->sessionHeaders())->deleteJson("/api/v1/admin/customers/{$customer->id}", [
+            'version' => 1,
+            'reason' => 'duplicate record',
+        ]);
+
+        $response->assertOk()->assertJsonPath('data.archived', true);
+
+        $customer->refresh();
+        $this->assertNotNull($customer->archived_at);
+        $this->assertNotSame('To Be Archived', $customer->name);
+        $this->assertNotSame('09121119999', $customer->normalized_phone);
+    }
+
+    public function test_admin_can_merge_customers_and_move_orders(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+
+        $source = Customer::factory()->create(['total_orders' => 1, 'total_spent' => 5000]);
+        $target = Customer::factory()->create(['total_orders' => 2, 'total_spent' => 10000]);
+        $order = $this->createOrderAt($source, $channel, now('UTC'));
+
+        $response = $this->withHeaders($this->sessionHeaders())->postJson("/api/v1/admin/customers/{$source->id}/merge", [
+            'version' => 1,
+            'target_customer_id' => $target->id,
+        ]);
+
+        $response->assertOk()->assertJsonPath('data.merged', true);
+
+        $order->refresh();
+        $this->assertSame($target->id, $order->customer_id);
+
+        $target->refresh();
+        $source->refresh();
+        $this->assertSame(3, $target->total_orders);
+        $this->assertSame(15000, $target->total_spent);
+        $this->assertNotNull($source->archived_at);
+    }
+
+    public function test_admin_can_list_customer_orders(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+
+        $customer = Customer::factory()->create();
+        $this->createOrderAt($customer, $channel, now('UTC'));
+
+        $response = $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/customers/{$customer->id}/orders");
+
+        $response->assertOk()->assertJsonPath('meta.total', 1);
+    }
+
+    private function createOrderAt(Customer $customer, SalesChannel $channel, $createdAt): Order
+    {
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Completed,
+            'order_type' => OrderType::Immediate,
+            'payment_method' => PaymentMethod::Cash,
+            'subtotal' => 5000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 5000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $order->forceFill(['created_at' => $createdAt])->save();
+
+        return $order->fresh();
+    }
+}

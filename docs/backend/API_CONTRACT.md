@@ -94,10 +94,10 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `GET /admin/orders` | `search`, `status`, `order_type=immediate|preorder`, `delivery_date`, `delivery_slot_id`, `payment_method`, `sales_channel`, `customer_id`, `from`, `to`, pagination (`per_page` 1–100, default 25), `sort` in `created_at\|total_amount\|status` (default `created_at`), `direction` asc/desc (default desc) | Paginated order summaries (includes nested `customer` `{id,name,phone}` when loaded) and aggregate `meta.orders_count` / `meta.total_amount_sum`; version 1 channels are `storefront` and `pos` |
 | `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method`, optional `delivery_fee`, `notes`; idempotent; server assigns the `pos` sales channel | Transactionally created order and printable invoice payload |
 | `GET /admin/orders/{order}` | Order ID | Full order (`items.options`, `status_history`, `customer`, `sales_channel`, void fields); payments/audit references deferred |
-| `PATCH /admin/orders/{order}` | **Deferred** — `version`; optional `items[]`, `manual_discount`, `delivery_fee`, `payment_method`, `notes`; `reason` required for financial edits | Repriced order, inventory adjustments, new version |
+| `PATCH /admin/orders/{order}` | `version` required; optional `items[]`, `manual_discount`, `delivery_fee`, `payment_method`, `notes`; `reason` required for financial edits. Allowed on `pending`/`confirmed` only | Repriced order, inventory adjustments, new version |
 | `POST /admin/orders/{order}/transitions` | `to_status` in `confirmed\|completed\|cancelled`; optional `reason`, `estimated_ready_at`. Allowed: `pending→confirmed\|cancelled`, `confirmed→completed\|cancelled` | `{ order }` (updated); cancel path reverses inventory/coupon |
 | `POST /admin/orders/{order}/void` | `reason` required; optional `refund_method` in `cash\|pos\|online\|none` | `{ order, reversal: { inventory: true, refund_method } }`; rejects already cancelled/voided |
-| `GET /admin/orders/{order}/invoice` | JSON only in v1 (`format=pdf` deferred) | Printable invoice: `order_number`, `customer_name`/`customer_phone`, `items[]`, `subtotal`, `discount_amount`, `delivery_fee`, `total_amount`, `payment_method`, `created_at` |
+| `GET /admin/orders/{order}/invoice` | Optional `format=json\|pdf` (JSON default) | Printable invoice JSON or PDF stream |
 
 ## Admin customers
 

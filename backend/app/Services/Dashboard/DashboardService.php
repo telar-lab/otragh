@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Services\Dashboard;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
+use Illuminate\Support\Carbon;
+
+final class DashboardService
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function summarize(?string $range, ?string $from, ?string $to): array
+    {
+        [$start, $end] = $this->resolveRange($range, $from, $to);
+
+        $orders = Order::query()
+            ->whereBetween('created_at', [$start, $end])
+            ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]);
+
+        $salesTotal = (int) (clone $orders)->sum('total_amount');
+        $ordersCount = (clone $orders)->count();
+        $avgTicket = $ordersCount > 0 ? (int) round($salesTotal / $ordersCount) : 0;
+
+        $paymentsPaid = (int) Payment::query()
+            ->where('status', PaymentStatus::Paid->value)
+            ->whereBetween('paid_at', [$start, $end])
+            ->sum('amount');
+
+        $newCustomers = Customer::query()
+            ->whereBetween('created_at', [$start, $end])
+            ->whereNull('archived_at')
+            ->count();
+
+        $topItems = OrderItem::query()
+            ->toBase()
+            ->selectRaw('name, SUM(quantity) as quantity, SUM(line_subtotal) as revenue')
+            ->whereIn('order_id', Order::query()
+                ->select('id')
+                ->whereBetween('created_at', [$start, $end])
+                ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]))
+            ->groupBy('name')
+            ->orderByDesc('quantity')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row) => [
+                'name' => (string) $row->name,
+                'quantity' => (int) $row->quantity,
+                'revenue' => (int) $row->revenue,
+            ])
+            ->all();
+
+        return [
+            'range' => [
+                'from' => $start->toIso8601String(),
+                'to' => $end->toIso8601String(),
+            ],
+            'sales' => [
+                'total_amount' => $salesTotal,
+                'orders_count' => $ordersCount,
+                'average_ticket' => $avgTicket,
+            ],
+            'payments' => [
+                'paid_amount' => $paymentsPaid,
+            ],
+            'customers' => [
+                'new_count' => $newCustomers,
+            ],
+            'top_items' => $topItems,
+        ];
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function resolveRange(?string $range, ?string $from, ?string $to): array
+    {
+        $tz = config('otragh.timezone', 'Asia/Tehran');
+        $now = Carbon::now($tz);
+
+        return match ($range) {
+            'yesterday' => [$now->copy()->subDay()->startOfDay()->utc(), $now->copy()->subDay()->endOfDay()->utc()],
+            '7d' => [$now->copy()->subDays(6)->startOfDay()->utc(), $now->copy()->endOfDay()->utc()],
+            '30d' => [$now->copy()->subDays(29)->startOfDay()->utc(), $now->copy()->endOfDay()->utc()],
+            'custom' => [
+                Carbon::parse($from ?? $now->toDateString(), $tz)->startOfDay()->utc(),
+                Carbon::parse($to ?? $now->toDateString(), $tz)->endOfDay()->utc(),
+            ],
+            default => [$now->copy()->startOfDay()->utc(), $now->copy()->endOfDay()->utc()],
+        };
+    }
+}

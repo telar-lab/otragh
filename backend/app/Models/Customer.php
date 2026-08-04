@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\EnforcesOptimisticLock;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,11 +14,20 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int|null $user_id
  * @property string $normalized_phone
+ * @property string $membership_code
+ * @property string $customer_code
  * @property string|null $name
  * @property Carbon|null $birth_date
+ * @property bool $created_by_admin
  * @property Carbon|null $claimed_at
+ * @property int $total_orders
+ * @property int $total_spent
+ * @property string|null $notes
  * @property int $version
+ * @property Carbon|null $archived_at
  * @property-read User|null $user
+ * @property-read Collection<int, CustomerAddress> $addresses
+ * @property-read Collection<int, Order> $orders
  */
 class Customer extends Model
 {
@@ -35,6 +45,7 @@ class Customer extends Model
         'claimed_at',
         'total_orders',
         'total_spent',
+        'notes',
         'version',
         'archived_at',
     ];
@@ -63,8 +74,46 @@ class Customer extends Model
         return $this->hasMany(CustomerAddress::class);
     }
 
+    /** @return HasMany<Order, $this> */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
     public function isClaimed(): bool
     {
         return $this->claimed_at !== null && $this->user_id !== null;
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    /**
+     * Resolve implicit route bindings by numeric id, membership_code, or customer_code,
+     * so admin routes can accept any of the three identifiers interchangeably.
+     */
+    public function resolveRouteBinding($value, $field = null): ?Customer
+    {
+        if ($field !== null) {
+            $resolved = parent::resolveRouteBinding($value, $field);
+
+            return $resolved instanceof Customer ? $resolved : null;
+        }
+
+        if (is_numeric($value)) {
+            $byId = $this->newQuery()->whereKey($value)->first();
+            if ($byId instanceof Customer) {
+                return $byId;
+            }
+        }
+
+        $matched = $this->newQuery()
+            ->where('membership_code', $value)
+            ->orWhere('customer_code', $value)
+            ->first();
+
+        return $matched instanceof Customer ? $matched : null;
     }
 }

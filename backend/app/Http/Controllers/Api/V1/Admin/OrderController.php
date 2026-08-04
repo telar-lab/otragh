@@ -6,14 +6,17 @@ use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreAdminOrderRequest;
 use App\Http\Requests\Admin\TransitionOrderRequest;
+use App\Http\Requests\Admin\UpdateAdminOrderRequest;
 use App\Http\Requests\Admin\VoidOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Services\Idempotency\IdempotencyService;
 use App\Services\Order\OrderService;
+use App\Services\Pdf\PdfRenderer;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 final class OrderController extends Controller
 {
@@ -128,6 +131,13 @@ final class OrderController extends Controller
         );
     }
 
+    public function update(UpdateAdminOrderRequest $request, Order $order, OrderService $orders): JsonResponse
+    {
+        $updated = $orders->adminUpdate($order, $request->validated(), $request->user());
+
+        return ApiResponse::success(['order' => OrderResource::make($updated)->resolve()]);
+    }
+
     public function transitions(TransitionOrderRequest $request, Order $order, OrderService $orders): JsonResponse
     {
         $updated = $orders->transition(
@@ -156,13 +166,31 @@ final class OrderController extends Controller
         ]);
     }
 
-    public function invoice(Order $order): JsonResponse
+    public function invoice(Request $request, Order $order, PdfRenderer $pdf): JsonResponse|Response
     {
         $this->authorize('view', $order);
 
         $order->load(['items.options', 'customer']);
+        $payload = $this->invoicePayload($order);
 
-        return ApiResponse::success($this->invoicePayload($order));
+        if ($request->query('format') === 'pdf') {
+            $rows = '';
+            foreach ($payload['items'] as $item) {
+                $rows .= '<tr><td>'.e($item['name']).'</td><td>'.$item['quantity'].'</td><td>'.$item['unit_price'].'</td><td>'.$item['line_subtotal'].'</td></tr>';
+            }
+            $html = '<html><body dir="rtl"><h1>Invoice '.$payload['order_number'].'</h1>'
+                .'<p>'.e((string) $payload['customer_name']).' / '.e((string) $payload['customer_phone']).'</p>'
+                .'<table border="1" cellpadding="4"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr></thead><tbody>'
+                .$rows.'</tbody></table>'
+                .'<p>Total: '.$payload['total_amount'].'</p></body></html>';
+
+            return response($pdf->renderHtml($html), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="invoice-'.$order->order_number.'.pdf"',
+            ]);
+        }
+
+        return ApiResponse::success($payload);
     }
 
     /**

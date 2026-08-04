@@ -59,6 +59,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, OrderItem> $items
  * @property-read Collection<int, OrderStatusHistory> $statusHistory
  * @property-read CouponRedemption|null $redemption
+ * @property-read Collection<int, Payment> $payments
  */
 class Order extends Model
 {
@@ -161,5 +162,11 @@ class Order extends Model
     public function redemption(): HasOne
     {
         return $this->hasOne(CouponRedemption::class);
+    }
+
+    /** @return HasMany<Payment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 }

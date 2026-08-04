@@ -23,6 +23,14 @@ required_paths=(
   '/admin/orders/{order}/transitions:'
   '/admin/orders/{order}/void:'
   '/admin/orders/{order}/invoice:'
+  '/admin/customers:'
+  '/admin/sms/campaigns:'
+  '/admin/dashboard:'
+  '/admin/shifts:'
+  '/admin/audit-logs:'
+  '/admin/retention-policy:'
+  '/orders/{order}/payments:'
+  '/payments/zarinpal/callback:'
   '/storefront:'
 )
 

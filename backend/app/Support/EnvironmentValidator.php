@@ -51,6 +51,30 @@ final class EnvironmentValidator
             }
         }
 
+        $paymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
+        if (! in_array($paymentDriver, ['fake', 'zarinpal'], true)) {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake or zarinpal.';
+        }
+        if ($paymentDriver === 'zarinpal') {
+            foreach (['ZARINPAL_MERCHANT_ID', 'ZARINPAL_CALLBACK_URL'] as $key) {
+                if ($this->blank($env, $key)) {
+                    $errors[] = "{$key} is required.";
+                }
+            }
+        }
+
+        $paymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
+        if (! in_array($paymentDriver, ['fake', 'zarinpal'], true)) {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake or zarinpal.';
+        }
+        if ($paymentDriver === 'zarinpal') {
+            foreach (['ZARINPAL_MERCHANT_ID', 'ZARINPAL_CALLBACK_URL'] as $key) {
+                if ($this->blank($env, $key)) {
+                    $errors[] = "{$key} is required.";
+                }
+            }
+        }
+
         $monitoringToken = trim($this->string($env, 'OTRAGH_MONITORING_TOKEN'));
         $monitoringIps = trim($this->string($env, 'OTRAGH_MONITORING_ALLOWED_IPS'));
         if ($monitoringToken === '' && $monitoringIps === '') {

@@ -16,6 +16,8 @@ class SmsServiceProvider extends ServiceProvider
                 'smsir' => new SmsIrProvider(
                     apiKey: config('services.smsir.api_key'),
                     templateId: config('services.smsir.template_id'),
+                    otpParamName: (string) config('services.smsir.otp_param_name', 'CODE'),
+                    lineNumber: config('services.smsir.line_number'),
                 ),
                 default => new FakeSmsProvider,
             };

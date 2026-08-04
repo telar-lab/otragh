@@ -1,0 +1,57 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Sms\SmsIrProvider;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Tests\TestCase;
+
+class SmsIrProviderTest extends TestCase
+{
+    public function test_sends_verify_otp_via_sms_ir(): void
+    {
+        Http::fake([
+            'https://api.sms.ir/v1/send/verify' => Http::response([
+                'status' => 1,
+                'message' => 'Successful',
+                'data' => ['messageId' => 123, 'cost' => 1],
+            ], 200),
+        ]);
+
+        $provider = new SmsIrProvider('test-api-key', '100000', 'CODE');
+        $provider->sendOtp('09120001111', '654321', 'login');
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://api.sms.ir/v1/send/verify'
+                && $request->hasHeader('x-api-key', 'test-api-key')
+                && $request['mobile'] === '09120001111'
+                && $request['templateId'] === 100000
+                && $request['parameters'][0]['name'] === 'CODE'
+                && $request['parameters'][0]['value'] === '654321';
+        });
+    }
+
+    public function test_throws_when_credentials_missing(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('SMS.ir credentials are not configured.');
+
+        (new SmsIrProvider(null, null))->sendOtp('09120001111', '123456', 'login');
+    }
+
+    public function test_throws_when_provider_rejects(): void
+    {
+        Http::fake([
+            'https://api.sms.ir/v1/send/verify' => Http::response([
+                'status' => 0,
+                'message' => 'Rejected',
+            ], 200),
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('SMS.ir OTP delivery rejected by provider.');
+
+        (new SmsIrProvider('key', '1'))->sendOtp('09120001111', '123456', 'login');
+    }
+}

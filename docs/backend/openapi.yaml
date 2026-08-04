@@ -3,10 +3,8 @@ info:
   title: Otragh API
   version: 1.0.0
   description: >
-    Otragh API. Phases 1–3 backend surfaces are implemented (foundation, catalog/storefront,
-    customer auth/profile/addresses, legal, coupons, checkout quote, storefront/POS orders).
-    Phase 4 is in progress: admin order list/show/transitions/void/invoice exist in the working
-    tree; SMS.ir live OTP and Zarinpal are not implemented.
+    Otragh API. Phases 1–4 backend surfaces are implemented. SMS.ir and Zarinpal adapters are
+    driver-gated (fake by default); flip with staging secrets when ready.
 servers:
   - url: /api/v1
 paths:
@@ -627,16 +625,97 @@ paths:
           description: Already cancelled or voided
   /admin/orders/{order}/invoice:
     get:
-      summary: Printable invoice JSON
+      summary: Printable invoice JSON or PDF
       parameters:
         - name: order
           in: path
           required: true
           schema:
             type: integer
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [json, pdf]
+            default: json
       responses:
         '200':
-          description: Invoice payload (JSON only in v1)
+          description: Invoice payload or PDF stream
+  /admin/customers:
+    get:
+      summary: List admin customers
+      responses:
+        '200':
+          description: Paginated customers
+    post:
+      summary: Create unclaimed customer
+      responses:
+        '201':
+          description: Created customer
+  /admin/sms/campaigns:
+    get:
+      summary: List SMS campaigns
+      responses:
+        '200':
+          description: Campaigns
+    post:
+      summary: Create SMS campaign
+      responses:
+        '201':
+          description: Campaign created
+  /admin/dashboard:
+    get:
+      summary: Admin dashboard summaries
+      responses:
+        '200':
+          description: Sales payment order customer top-item summaries
+  /admin/shifts:
+    get:
+      summary: List register shifts
+      responses:
+        '200':
+          description: Shifts
+    post:
+      summary: Open register shift
+      responses:
+        '201':
+          description: Opened shift
+  /admin/audit-logs:
+    get:
+      summary: List audit logs
+      responses:
+        '200':
+          description: Immutable audit events
+  /admin/retention-policy:
+    get:
+      summary: Get retention policy
+      responses:
+        '200':
+          description: Effective retention periods
+    patch:
+      summary: Update retention policy
+      responses:
+        '200':
+          description: Updated policy
+  /orders/{order}/payments:
+    post:
+      summary: Start online payment for owned order
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Payment attempt and redirect next_action
+  /payments/zarinpal/callback:
+    get:
+      summary: Zarinpal browser return callback
+      responses:
+        '302':
+          description: Redirect to same-origin payment result page
   /admin/legal/documents:
     get:
       summary: List legal document versions
