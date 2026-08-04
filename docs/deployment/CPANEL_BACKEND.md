@@ -120,6 +120,7 @@ Set in `$HOME/otragh-app/shared/.env`:
 - `OTRAGH_ADMIN_PASSWORD` before first `db:seed`
 - `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` for `/api/v1/health/ready`
 - `OTRAGH_SMS_DRIVER=fake` until SMS.ir credentials are approved (`SMSIR_API_KEY`, `SMSIR_OTP_TEMPLATE_ID`)
+- `OTRAGH_DEBUG_TOKEN` on staging only, for the temporary diagnostic API (see below); leave unset on production so the routes 404
 
 `ops/cpanel/deploy-backend.sh` runs `php artisan otragh:validate-environment --deploy` before migrations. Locally: `php artisan otragh:validate-environment`.
 
@@ -130,6 +131,20 @@ Set in `$HOME/otragh-app/shared/.env`:
 - `GET /api/v1/health/ready` with monitoring token
 - `GET /sanctum/csrf-cookie` then admin login against `/api/v1/auth/admin/login`
 - Confirm `public/release.json` matches the deployed Git commit
+
+## Temporary diagnostic API
+
+Added to work around cPanel having no Terminal/SSH: `GET /api/v1/_debug/{logs,sessions,session-trace}`
+(`App\Http\Controllers\Api\Debug\TempDebugController`) lets the agent/operator read `storage/logs/laravel.log`,
+list `sessions` table rows, and trace a request's resolved session/auth state directly over HTTPS instead of
+cron-based file dumps.
+
+- Gated by `app()->environment('production')` (always 404s in production) and header `X-Debug-Token` matched
+  against `OTRAGH_DEBUG_TOKEN` via `hash_equals`.
+- Set `OTRAGH_DEBUG_TOKEN` on staging only; keep it unset in production `.env`.
+- Intentionally kept through Phase 4/5 for ongoing staging diagnostics (session/auth/OTP issues, deploy verification).
+- Must be deleted (controller, `_debug` route group, `OTRAGH_DEBUG_TOKEN` env/config) as part of the Phase 5
+  production-readiness checklist — see `docs/backend/BACKEND_PLAN.md`.
 
 ## Rollback
 

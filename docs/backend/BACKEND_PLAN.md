@@ -195,6 +195,7 @@ Gate: provider sandbox and financial reconciliation tests pass.
 ### Phase 5 — production rollout
 
 - Monitoring, backups, restore drill, data import if approved, operator training, connectivity/failure procedures, staged rollout, and rollback rehearsal.
+- Debug-tooling cleanup: remove `App\Http\Controllers\Api\Debug\TempDebugController`, its `_debug` route group in `routes/api.php`, and the `OTRAGH_DEBUG_TOKEN` config/env entry (`docs/deployment/CPANEL_BACKEND.md` "Temporary diagnostic API"). Kept intentionally through Phase 4 for staging session/auth/OTP diagnostics; token-gated and non-production-only, so it carries no production risk while retained.
 
 Gate: owner signs production readiness checklist.
 

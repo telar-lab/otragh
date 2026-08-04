@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     Route::get('/meta', MetaController::class);
 
-    // TEMPORARY: for diagnosing the customer OTP session bug. Remove after resolution.
+    // Non-production diagnostic API, token-gated. See docs/deployment/CPANEL_BACKEND.md; removed in Phase 5 cleanup.
     Route::prefix('_debug')->group(function (): void {
         Route::get('/logs', [TempDebugController::class, 'logs']);
         Route::get('/sessions', [TempDebugController::class, 'sessions']);
