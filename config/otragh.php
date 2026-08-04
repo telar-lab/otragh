@@ -37,4 +37,8 @@ return [
         'phone' => env('OTRAGH_ADMIN_PHONE'),
         'name' => env('OTRAGH_ADMIN_NAME', 'مدیریت اتراق'),
     ],
+
+    'debug_api' => [
+        'token' => env('OTRAGH_DEBUG_TOKEN'),
+    ],
 ];

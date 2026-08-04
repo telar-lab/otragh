@@ -11,11 +11,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
-// TEMPORARY: for diagnosing the customer OTP session bug. Remove after resolution.
+// Non-production diagnostic API, gated by OTRAGH_DEBUG_TOKEN. See docs/deployment/CPANEL_BACKEND.md "Temporary diagnostic API". Remove in Phase 5 production-readiness cleanup (docs/backend/BACKEND_PLAN.md).
 final class TempDebugController extends Controller
 {
-    private const TOKEN = '813ceae4f5510202fe6b77d4eb1f7a351e08fcbab2622e6d';
-
     public function logs(Request $request): JsonResponse
     {
         $this->assertAllowed($request);
@@ -130,7 +128,9 @@ final class TempDebugController extends Controller
 
     private function assertAllowed(Request $request): void
     {
-        if (app()->environment('production') || $request->header('X-Debug-Token') !== self::TOKEN) {
+        $token = config('otragh.debug_api.token');
+
+        if (app()->environment('production') || ! is_string($token) || $token === '' || ! hash_equals($token, (string) $request->header('X-Debug-Token'))) {
             abort(404);
         }
     }
