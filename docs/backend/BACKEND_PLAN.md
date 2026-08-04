@@ -193,7 +193,7 @@ Gate: concurrency, idempotency, totals, cancellation, and authorization tests pa
 - Slice C ✅: Zarinpal payments with Fake + Sandbox/live adapters (`OTRAGH_PAYMENT_DRIVER`), callback verify, reconcile job; online order next_action wired.
 - Slice D ✅: Admin customers CRUD/segments/merge/archive, dashboard, reports/exports, shifts/Z-reports (+ PDF), audit-log list, admin account/revoke sessions, retention policy with floors.
 
-Gate: provider adapters + fake/sandbox tests pass. Live SMS.ir/Zarinpal staging flip still requires owner secrets.
+Gate: provider adapters + fake/sandbox tests pass. Live SMS.ir/Zarinpal staging flip still requires owner secrets. Staging shared `.env` must use the public HTTPS `APP_URL` (not `localhost`) so payment callbacks return to the SPA; keep `OTRAGH_DEBUG_TOKEN` set only on staging for `_debug` OTP/session diagnostics.
 
 ### Phase 5 — production rollout
 
