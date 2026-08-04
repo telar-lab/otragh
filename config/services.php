@@ -47,6 +47,11 @@ return [
         'token' => env('TELEGRAM_GATEWAY_TOKEN'),
     ],
 
+    'telegram_relay' => [
+        'url' => env('OTRAGH_OTP_TELEGRAM_RELAY_URL'),
+        'secret' => env('OTRAGH_OTP_TELEGRAM_RELAY_SECRET'),
+    ],
+
     'bale_safir' => [
         'api_access_key' => env('BALE_SAFIR_API_ACCESS_KEY'),
         'bot_id' => env('BALE_SAFIR_BOT_ID'),

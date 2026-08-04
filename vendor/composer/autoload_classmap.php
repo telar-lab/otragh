@@ -191,6 +191,7 @@ return array(
     'App\\Services\\Auth\\OtpChannels\\SmsOtpChannel' => $baseDir . '/app/Services/Auth/OtpChannels/SmsOtpChannel.php',
     'App\\Services\\Auth\\OtpChannels\\TelegramGatewayOtpChannel' => $baseDir . '/app/Services/Auth/OtpChannels/TelegramGatewayOtpChannel.php',
     'App\\Services\\Auth\\OtpService' => $baseDir . '/app/Services/Auth/OtpService.php',
+    'App\\Services\\Auth\\TelegramHttp' => $baseDir . '/app/Services/Auth/TelegramHttp.php',
     'App\\Services\\Catalog\\CatalogCache' => $baseDir . '/app/Services/Catalog/CatalogCache.php',
     'App\\Services\\Catalog\\InventoryService' => $baseDir . '/app/Services/Catalog/InventoryService.php',
     'App\\Services\\Catalog\\MenuCatalogService' => $baseDir . '/app/Services/Catalog/MenuCatalogService.php',

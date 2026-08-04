@@ -772,6 +772,7 @@ class ComposerStaticInit4152257dedc6dc69c5ccca0cc7c1cd80
         'App\\Services\\Auth\\OtpChannels\\SmsOtpChannel' => __DIR__ . '/../..' . '/app/Services/Auth/OtpChannels/SmsOtpChannel.php',
         'App\\Services\\Auth\\OtpChannels\\TelegramGatewayOtpChannel' => __DIR__ . '/../..' . '/app/Services/Auth/OtpChannels/TelegramGatewayOtpChannel.php',
         'App\\Services\\Auth\\OtpService' => __DIR__ . '/../..' . '/app/Services/Auth/OtpService.php',
+        'App\\Services\\Auth\\TelegramHttp' => __DIR__ . '/../..' . '/app/Services/Auth/TelegramHttp.php',
         'App\\Services\\Catalog\\CatalogCache' => __DIR__ . '/../..' . '/app/Services/Catalog/CatalogCache.php',
         'App\\Services\\Catalog\\InventoryService' => __DIR__ . '/../..' . '/app/Services/Catalog/InventoryService.php',
         'App\\Services\\Catalog\\MenuCatalogService' => __DIR__ . '/../..' . '/app/Services/Catalog/MenuCatalogService.php',
