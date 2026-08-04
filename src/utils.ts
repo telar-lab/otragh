@@ -35,29 +35,3 @@ export function calculateOrderTotals(
   const total = taxableAmount + tax + deliveryFee;
   return { subtotal, tax, total };
 }
-
-// Safe localStorage wrapper
-export const storageHelper = {
-  get: <T,>(key: string, defaultValue: T): T => {
-    try {
-      const item = localStorage.getItem(key);
-      return item ? JSON.parse(item) : defaultValue;
-    } catch (_) {
-      return defaultValue;
-    }
-  },
-  set: <T,>(key: string, value: T): void => {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch (_) {
-      // ignore
-    }
-  },
-  remove: (key: string): void => {
-    try {
-      localStorage.removeItem(key);
-    } catch (_) {
-      // ignore
-    }
-  }
-};

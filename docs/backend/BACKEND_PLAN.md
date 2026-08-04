@@ -1,6 +1,6 @@
 # Otragh Production Backend Discovery and Plan
 
-Status: Phases 1–4 backend APIs are implemented. SMS.ir and Zarinpal adapters are ready behind drivers (`OTRAGH_SMS_DRIVER=fake|smsir`, `OTRAGH_PAYMENT_DRIVER=fake|zarinpal`); flip to live providers only after pasting staging secrets. SPA wiring for many admin surfaces remains progressive. Staging deploy pending owner push approval.
+Status: Phases 1–4 backend APIs are implemented. SMS.ir and Zarinpal adapters are ready behind drivers (`OTRAGH_SMS_DRIVER=fake|smsir`, `OTRAGH_PAYMENT_DRIVER=fake|zarinpal`); flip to live providers only after pasting staging secrets. Core SPA tabs (storefront, auth/session, admin customers, POS/history orders, dashboard, SMS, checkout, account profile/addresses) are wired to `/api/v1` with legacy localStorage discarded on boot. Remaining SPA gaps are listed in `docs/frontend/TODO_BACKEND_UI.md`.
 
 Last UI review: GitHub `telar-lab/otragh`, commit `9988a4a2bf472e6982ffc13037737d4411235e91`.
 

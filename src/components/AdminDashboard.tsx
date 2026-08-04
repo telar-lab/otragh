@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, StoreSettings, OrderItem, User as UserType, Category } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, StoreSettings, OrderItem, Category } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
@@ -14,7 +14,7 @@ import {
 import { ThermalInvoice } from './ThermalInvoice';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { normalizePersianString, calculateOrderTotals, storageHelper } from '../utils';
+import { normalizePersianString, calculateOrderTotals } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -25,6 +25,24 @@ import {
   updateCategory,
   updateMenuItem,
 } from '../api/admin';
+import {
+  archiveAdminCustomer,
+  createAdminCustomer,
+  fetchAdminCustomers,
+  updateAdminCustomer,
+} from '../api/adminCustomers';
+import {
+  createAdminOrder,
+  fetchAdminOrders,
+  transitionAdminOrder,
+  voidAdminOrder,
+} from '../api/adminOrders';
+import {
+  createSmsCampaign,
+  fetchAdminDashboard,
+  fetchSmsCampaigns,
+  type AdminDashboardData,
+} from '../api/adminOps';
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { useAppRoute, navigate } from '../router';
 
@@ -44,6 +62,9 @@ interface AdminDashboardProps {
   onExit: () => void;
   /** When true, catalog/settings mutations go to Laravel (Phase 2). */
   catalogFromApi?: boolean;
+  /** Alias-compatible online flag; treat as connected when true or catalogFromApi. */
+  apiOnline?: boolean;
+  onLogout?: () => void | Promise<void>;
   onCatalogRefresh?: () => Promise<void>;
 }
 
@@ -124,11 +145,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   settings, setSettings,
   onExit,
   catalogFromApi = false,
+  apiOnline = false,
+  onLogout,
   onCatalogRefresh,
 }) => {
   const [route] = useAppRoute();
+  const isApiConnected = apiOnline || catalogFromApi;
   const [activeTab, setActiveTab] = useState<AdminTab>(route.adminTab || 'reports');
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
+  const [dashboardApi, setDashboardApi] = useState<AdminDashboardData | null>(null);
 
   useEffect(() => {
     if (route.view === 'admin' && route.adminTab) {
@@ -143,27 +168,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     navigate('/admin/' + tab);
   };
 
-  // --- PERSISTENT MOCK STATE FOR SMS CAMPAIGNS ---
-  const [smsCampaigns, setSmsCampaigns] = useState<SMSCampaign[]>([
-    {
-      id: 'sms-1',
-      title: 'تخفیف آخر هفته بریونی اتراق',
-      message: 'سلام {نام} عزیز، آخر هفته را با بریونی اتراق بگذرانید! ۲۰ درصد تخفیف ویژه برای خرید بالای ۲۰۰ هزار تومان با کد: BERYOON_WEEK',
-      recipientCount: 5,
-      targetGroup: 'all',
-      sentAt: getPersianDateTime(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)),
-      status: 'sent',
-    },
-    {
-      id: 'sms-2',
-      title: 'تبریک عید نوروز',
-      message: 'سال نو مبارک {نام} عزیز! بریونی اتراق سالی سرشار از برکت و سلامتی را برای شما آرزومند است. تخفیف ویژه نوروزی در شعب ما منتظر شماست.',
-      recipientCount: 3,
-      targetGroup: 'loyal',
-      sentAt: getPersianDateTime(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
-      status: 'sent',
-    }
-  ]);
+  const [smsCampaigns, setSmsCampaigns] = useState<SMSCampaign[]>([]);
 
   // --- SUBTAB & SELECTION STATES ---
   // POS (New Order) state
@@ -173,7 +178,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const posCustomerInputRef = useRef<HTMLInputElement>(null);
   const [posCart, setPosCart] = useState<OrderItem[]>([]);
   const [posDiscount, setPosDiscount] = useState<number>(0);
-  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'snappfood'>('pos');
+  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online'>('pos');
   const [showEODModal, setShowEODModal] = useState(false);
   const [showQuickCustomerModal, setShowQuickCustomerModal] = useState(false);
   const [quickCustName, setQuickCustName] = useState('');
@@ -260,6 +265,81 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return fallback;
   };
 
+  useEffect(() => {
+    if (!isApiConnected) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [custRes, orderRes, smsRes] = await Promise.all([
+          fetchAdminCustomers({ per_page: 100 }),
+          fetchAdminOrders({ per_page: 100 }),
+          fetchSmsCampaigns({ per_page: 50 }),
+        ]);
+        if (cancelled) return;
+        setCustomers(custRes.customers);
+        setOrders(orderRes.orders);
+        setSmsCampaigns(smsRes.campaigns);
+      } catch (err) {
+        if (!cancelled) {
+          setAdminToast({
+            message: catalogErrorMessage(err, 'بارگذاری داده‌های مدیریت از سرور ناموفق بود.'),
+            type: 'error',
+          });
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isApiConnected]);
+
+  useEffect(() => {
+    if (!isApiConnected) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      (async () => {
+        try {
+          const { customers: next } = await fetchAdminCustomers({
+            search: customerSearch.trim() || undefined,
+            segment: customerFilter === 'churn' ? 'churn' : 'all',
+            per_page: 100,
+          });
+          if (!cancelled) setCustomers(next);
+        } catch (err) {
+          if (!cancelled) {
+            setAdminToast({
+              message: catalogErrorMessage(err, 'جستجوی مشتریان ناموفق بود.'),
+              type: 'error',
+            });
+          }
+        }
+      })();
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isApiConnected, customerSearch, customerFilter]);
+
+  useEffect(() => {
+    if (!isApiConnected || activeTab !== 'reports') return;
+    let cancelled = false;
+    const rangeMap: Record<typeof dashboardDateFilter, string> = {
+      all: 'today',
+      today: 'today',
+      yesterday: 'yesterday',
+      last7: '7d',
+      last30: '30d',
+    };
+    (async () => {
+      try {
+        const data = await fetchAdminDashboard(rangeMap[dashboardDateFilter]);
+        if (!cancelled) setDashboardApi(data);
+      } catch {
+        if (!cancelled) setDashboardApi(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isApiConnected, activeTab, dashboardDateFilter]);
+
   const handleAddCategory = async () => {
     const name = newCategoryNameInput.trim();
     if (!name) return;
@@ -271,7 +351,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
-    if (catalogFromApi) {
+    if (isApiConnected) {
       try {
         const created = await createCategory({ name, is_active: true });
         if (setCategories) {
@@ -305,7 +385,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const newName = editingCategoryNameInput.trim();
     if (!newName) return;
 
-    if (catalogFromApi) {
+    if (isApiConnected) {
       const current = categoriesList.find((c) => c.id === catId);
       try {
         const updated = await updateCategory(catId, {
@@ -341,7 +421,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
-    if (catalogFromApi) {
+    if (isApiConnected) {
       try {
         await archiveCategory(catId, 'Archived from admin UI');
         if (setCategories) {
@@ -381,7 +461,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // SMS Panel State
   const [smsTitle, setSmsTitle] = useState('');
   const [smsMessage, setSmsMessage] = useState('');
-  const [smsTargetGroup, setSmsTargetGroup] = useState<'all' | 'loyal' | 'inactive' | 'churn'>('all');
+  const [smsTargetGroup, setSmsTargetGroup] = useState<'all' | 'loyal' | 'inactive' | 'churn' | 'birthday_today'>('all');
   const [isSendingSMS, setIsSendingSMS] = useState(false);
   const [smsSuccessMessage, setSmsSuccessMessage] = useState('');
 
@@ -619,7 +699,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [editingOrderItems, editingOrderDiscount, settings.taxPercent, editingOrderDeliveryFee]);
 
   // Function to dynamically update order statuses & send simulated SMS updates
-  const handleUpdateOrderStatus = (orderId: string, newStatus: Order['status']) => {
+  const handleUpdateOrderStatus = async (orderId: string, newStatus: Order['status']) => {
     const targetOrder = orders.find(o => o.id === orderId);
     if (targetOrder && newStatus === 'confirmed') {
       // Trigger simulated SMS notification only on confirmation
@@ -632,6 +712,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setTimeout(() => {
         setSmsToast(null);
       }, 4500);
+    }
+
+    if (isApiConnected && (newStatus === 'confirmed' || newStatus === 'completed' || newStatus === 'cancelled')) {
+      try {
+        const updated = await transitionAdminOrder(orderId, newStatus);
+        setOrders(prev => prev.map(o => (o.id === orderId ? updated : o)));
+      } catch (err) {
+        alert(catalogErrorMessage(err, 'تغییر وضعیت سفارش ناموفق بود.'));
+      }
+      return;
     }
 
     setOrders(prev => prev.map(o => {
@@ -654,7 +744,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const cashSales = completedToday.filter(o => o.paymentMethod === 'cash').reduce((sum, o) => sum + o.totalAmount, 0);
     const posSales = completedToday.filter(o => o.paymentMethod === 'pos').reduce((sum, o) => sum + o.totalAmount, 0);
     const onlineSales = completedToday.filter(o => o.paymentMethod === 'online').reduce((sum, o) => sum + o.totalAmount, 0);
-    const snappFoodSales = completedToday.filter(o => o.paymentMethod === 'snappfood').reduce((sum, o) => sum + o.totalAmount, 0);
+    const snappFoodSales = 0;
     
     const totalSales = cashSales + posSales + onlineSales + snappFoodSales;
     
@@ -689,7 +779,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [orders]);
 
   // --- COMPUTED STATS ---
-  const stats = useMemo(() => {
+  const localStats = useMemo(() => {
     const filteredOrders = orders.filter(order => {
       const orderDate = order.createdAt.split(' ')[0];
       const todayStr = getPersianDate();
@@ -756,10 +846,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       completedOrdersCount,
       pendingOrdersCount,
       totalCustomersCount,
+      averageTicket: completedOrdersCount > 0 ? Math.round(totalSales / completedOrdersCount) : 0,
       topItems: categoryPopularity.slice(0, 4),
       filteredOrders
     };
   }, [orders, customers, menuItems, dashboardDateFilter]);
+
+  const stats = useMemo(() => {
+    if (!dashboardApi) return localStats;
+    return {
+      ...localStats,
+      totalSales: dashboardApi.sales.total_amount,
+      totalOrdersCount: dashboardApi.sales.orders_count,
+      completedOrdersCount: dashboardApi.sales.orders_count,
+      averageTicket: dashboardApi.sales.average_ticket,
+      totalCustomersCount: dashboardApi.customers.new_count || localStats.totalCustomersCount,
+      topItems: dashboardApi.top_items.length > 0
+        ? dashboardApi.top_items.map((t) => ({ name: t.name, quantity: t.quantity, revenue: t.revenue }))
+        : localStats.topItems,
+    };
+  }, [dashboardApi, localStats]);
 
   // --- DASHBOARD ORDERS TO SHOW (ALL PENDING/CONFIRMED ORDERS + DATE FILTERED ORDERS) ---
   const dashboardOrdersToShow = useMemo(() => {
@@ -810,17 +916,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- HANDLERS & OPERATIONS ---
 
   // 1. ADD / EDIT CUSTOMERS
-  const handleCreateCustomer = (
+  const handleCreateCustomer = async (
     name: string,
     phone: string,
     address: string,
     isQuick = false,
     birthDate = '',
-    gender: 'male' | 'female' = 'male'
+    _gender: 'male' | 'female' = 'male'
   ) => {
     if (!name || !phone) return null;
-    
-    // Dynamically calculate the next customer code to ensure no duplicates and perfect sequential continuity
+
+    if (isApiConnected) {
+      try {
+        const created = await createAdminCustomer({
+          name: name.trim(),
+          phone: phone.trim(),
+          birth_date: birthDate ? birthDate.trim() : null,
+          address: address.trim()
+            ? {
+                recipient_name: name.trim(),
+                recipient_phone: phone.trim(),
+                address_line: address.trim(),
+              }
+            : undefined,
+        });
+        setCustomers(prev => [...prev, created]);
+        if (isQuick) {
+          setSelectedCustomerId(created.id);
+          setQuickCustName('');
+          setQuickCustPhone('');
+          setQuickCustAddress('');
+          setShowQuickCustomerModal(false);
+        } else {
+          setNewCustName('');
+          setNewCustPhone('');
+          setNewCustAddress('');
+          setNewCustBirthDate('');
+          setNewCustGender('male');
+          setIsAddingCustomer(false);
+        }
+        return created;
+      } catch (err) {
+        alert(catalogErrorMessage(err, 'ثبت مشتری در سرور ناموفق بود.'));
+        return null;
+      }
+    }
+
     const numericCodes = (customers || [])
       .map(c => parseInt(c.customerCode || c.membershipCode || '0', 10))
       .filter(num => !isNaN(num) && num > 0);
@@ -838,52 +979,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       membershipCode: String(nextCode),
       customerCode: String(nextCode),
       birthDate: birthDate ? birthDate.trim() : undefined,
-      gender: gender
+      gender: _gender
     };
-
-    // Save next counter increment to localStorage for redundancy
-    localStorage.setItem('beryoon_next_customer_code', String(nextCode + 1));
-
-    // Save to pachini_users list so the customer has an account from the moment they are added
-    const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
-    let usersList: UserType[] = [];
-    if (savedUsersStr) {
-      try {
-        usersList = JSON.parse(savedUsersStr);
-      } catch (e) {
-        usersList = [];
-      }
-    }
-
-    const existsIndex = usersList.findIndex(u => u.phone === phone.trim());
-    const newUserRecord: UserType = {
-      id: newCust.id,
-      username: phone.trim(),
-      name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-      customerCode: String(nextCode),
-      password: String(nextCode),
-      role: 'customer',
-      createdByAdmin: true,
-      gender: gender,
-      birthDate: birthDate ? birthDate.trim() : undefined
-    };
-
-    if (existsIndex === -1) {
-      usersList.push(newUserRecord);
-    } else {
-      usersList[existsIndex] = {
-        ...usersList[existsIndex],
-        name: name.trim(),
-        address: address.trim(),
-        customerCode: String(nextCode),
-        password: usersList[existsIndex].password || String(nextCode),
-        gender: gender,
-        birthDate: birthDate ? birthDate.trim() : usersList[existsIndex].birthDate
-      };
-    }
-    localStorage.setItem('pachini_users', JSON.stringify(usersList));
 
     setCustomers(prev => [...prev, newCust]);
     if (isQuick) {
@@ -940,7 +1037,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return calculateOrderTotals(posCart, posDiscount, settings.taxPercent, posCart.length > 0 ? settings.deliveryFee : 0);
   }, [posCart, posDiscount, settings.taxPercent, settings.deliveryFee]);
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     if (!selectedCustomerId) {
       alert('لطفاً ابتدا مشتری مورد نظر را انتخاب یا ثبت نمایید.');
       return;
@@ -953,21 +1050,69 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const customer = customers.find(c => c.id === selectedCustomerId);
     if (!customer) return;
 
-    let nextOrderNum = 1045;
-    const storedVal = localStorage.getItem('beryoon_next_order_number');
-    if (storedVal) {
-      nextOrderNum = parseInt(storedVal, 10);
-    } else {
-      const maxNum = orders.reduce((max, o) => {
-        if (o.orderNumber && o.orderNumber.startsWith('PA-')) {
-          const num = parseInt(o.orderNumber.replace('PA-', ''), 10);
-          return num > max ? num : max;
+    const paymentMethod: 'cash' | 'pos' | 'online' =
+      posPaymentMethod === 'cash' || posPaymentMethod === 'online' ? posPaymentMethod : 'pos';
+
+    if (isApiConnected) {
+      try {
+        const customerIdNum = Number(customer.id);
+        if (!Number.isFinite(customerIdNum)) {
+          alert('شناسه مشتری برای ثبت سفارش در سرور معتبر نیست.');
+          return;
         }
-        return max;
-      }, 1044);
-      nextOrderNum = maxNum + 1;
+        const { order: newOrder } = await createAdminOrder({
+          customer_id: customerIdNum,
+          items: posCart.map((it) => ({
+            menu_item_id: Number(it.menuItemId),
+            quantity: it.quantity,
+          })),
+          payment_method: paymentMethod,
+          discount: posDiscount || undefined,
+          delivery_fee: settings.deliveryFee,
+          idempotencyKey: crypto.randomUUID(),
+        });
+        setOrders(prev => [newOrder, ...prev]);
+        setCustomers(prev => prev.map(c => {
+          if (c.id === customer.id) {
+            return {
+              ...c,
+              totalOrders: c.totalOrders + 1,
+              totalSpent: c.totalSpent + newOrder.totalAmount
+            };
+          }
+          return c;
+        }));
+        setMenuItems(prev => prev.map(m => {
+          const orderedItem = posCart.find(item => item.menuItemId === m.id);
+          if (orderedItem && m.dailyStock !== undefined && m.dailyStock >= 0) {
+            const remainingStock = Math.max(0, m.dailyStock - orderedItem.quantity);
+            return {
+              ...m,
+              dailyStock: remainingStock,
+              isAvailable: remainingStock > 0 ? m.isAvailable : false
+            };
+          }
+          return m;
+        }));
+        setSelectedInvoiceOrder(newOrder);
+        setPosCart([]);
+        setPosDiscount(0);
+        setSelectedCustomerId('');
+      } catch (err) {
+        alert(catalogErrorMessage(err, 'ثبت سفارش در سرور ناموفق بود.'));
+      }
+      return;
     }
-    localStorage.setItem('beryoon_next_order_number', String(nextOrderNum + 1));
+
+    let nextOrderNum = 1045;
+    const maxNum = orders.reduce((max, o) => {
+      if (o.orderNumber && o.orderNumber.startsWith('PA-')) {
+        const num = parseInt(o.orderNumber.replace('PA-', ''), 10);
+        return num > max ? num : max;
+      }
+      return max;
+    }, 1044);
+    nextOrderNum = maxNum + 1;
 
     const orderNum = `PA-${nextOrderNum}`;
     const newOrder: Order = {
@@ -983,12 +1128,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       tax: cartTax,
       deliveryFee: settings.deliveryFee,
       totalAmount: cartTotal,
-      paymentMethod: posPaymentMethod,
+      paymentMethod,
       status: 'completed',
       createdAt: getPersianDateTime(),
     };
 
-    // Update customer stats
     setCustomers(prev => prev.map(c => {
       if (c.id === customer.id) {
         return {
@@ -1000,10 +1144,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return c;
     }));
 
-    // Save order
     setOrders(prev => [newOrder, ...prev]);
 
-    // Decrement daily stock for ordered items
     setMenuItems(prev => prev.map(m => {
       const orderedItem = posCart.find(item => item.menuItemId === m.id);
       if (orderedItem && m.dailyStock !== undefined && m.dailyStock >= 0) {
@@ -1017,10 +1159,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return m;
     }));
     
-    // Open thermal print modal immediately
     setSelectedInvoiceOrder(newOrder);
 
-    // Reset Cart
     setPosCart([]);
     setPosDiscount(0);
     setSelectedCustomerId('');
@@ -1086,7 +1226,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const finalCategory = menuFormCategory || (categoriesList.length > 0 ? categoriesList[0].id : 'roasted');
 
-    if (catalogFromApi) {
+    if (isApiConnected) {
       const categoryId = Number(finalCategory);
       if (!Number.isFinite(categoryId)) {
         setAdminToast({ message: 'دسته‌بندی معتبر انتخاب نشده است.', type: 'error' });
@@ -1234,13 +1374,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return text;
   };
 
-  const handleSendSMS = (e: React.FormEvent) => {
+  const handleSendSMS = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!smsTitle || !smsMessage) return;
 
     setIsSendingSMS(true);
 
-    // Filter recipients based on selection
+    const mapSegment = (): 'all' | 'birthday_today' | 'inactive' | 'churn' => {
+      if (smsTargetGroup === 'inactive') return 'inactive';
+      if (smsTargetGroup === 'churn') return 'churn';
+      if (smsTargetGroup === 'birthday_today') return 'birthday_today';
+      return 'all';
+    };
+
+    if (isApiConnected) {
+      try {
+        await createSmsCampaign({
+          title: smsTitle,
+          message: smsMessage,
+          segment: mapSegment(),
+          idempotencyKey: crypto.randomUUID(),
+        });
+        const { campaigns } = await fetchSmsCampaigns({ per_page: 50 });
+        setSmsCampaigns(campaigns);
+        setSmsSuccessMessage('کمپین پیامک با موفقیت در سرور ثبت شد.');
+        setSmsTitle('');
+        setSmsMessage('');
+        setTimeout(() => setSmsSuccessMessage(''), 6000);
+      } catch (err) {
+        alert(catalogErrorMessage(err, 'ارسال کمپین پیامک ناموفق بود.'));
+      } finally {
+        setIsSendingSMS(false);
+      }
+      return;
+    }
+
     let filteredRecipients = customers;
     if (smsTargetGroup === 'loyal') {
       filteredRecipients = customers.filter(c => c.totalOrders >= 5);
@@ -1267,7 +1435,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setIsSendingSMS(false);
       setSmsSuccessMessage(`پیامک تبلیغاتی با موفقیت به ${filteredRecipients.length} مشتری در صف مخابرات ارسال شد.`);
       
-      // Clear message inputs
       setSmsTitle('');
       setSmsMessage('');
 
@@ -1279,7 +1446,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (catalogFromApi) {
+    if (isApiConnected) {
       try {
         const taxPercent = Number(settingsTax);
         const updated = await updateAdminSettings({
@@ -1342,18 +1509,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const filteredCustomers = customers.filter(c => {
-    // 1. Search term match
-    const term = normalizePersianString(customerSearch);
-    const name = normalizePersianString(c.name);
-    const phone = normalizePersianString(c.phone);
-    const code = normalizePersianString(c.membershipCode || '');
-    const custCode = normalizePersianString(c.customerCode || '');
-    const matchesText = name.includes(term) || phone.includes(term) || code.includes(term) || custCode.includes(term);
-    if (!matchesText) return false;
+    // 1. Search term match (server already filters when connected)
+    if (!isApiConnected) {
+      const term = normalizePersianString(customerSearch);
+      const name = normalizePersianString(c.name);
+      const phone = normalizePersianString(c.phone);
+      const code = normalizePersianString(c.membershipCode || '');
+      const custCode = normalizePersianString(c.customerCode || '');
+      const matchesText = name.includes(term) || phone.includes(term) || code.includes(term) || custCode.includes(term);
+      if (!matchesText) return false;
 
-    // 2. Churn filter matching (placed > 3 completed orders, and last order was > 14 days ago)
-    if (customerFilter === 'churn') {
-      return isCustomerChurnRisk(c);
+      if (customerFilter === 'churn') {
+        return isCustomerChurnRisk(c);
+      }
     }
 
     return true;
@@ -1594,11 +1762,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <span className="block font-mono text-white/80 select-all truncate mt-0.5">https://otragh/admin</span>
           </div>
           <button
-            onClick={onExit}
+            onClick={() => {
+              if (onLogout) {
+                void Promise.resolve(onLogout()).finally(() => onExit());
+              } else {
+                onExit();
+              }
+            }}
             className="w-full py-2.5 px-4 bg-white/10 hover:bg-red-900/40 hover:text-red-300 text-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer border-none"
           >
             <ArrowRight className="w-4 h-4" />
-            مشاهده نمای عموم سایت
+            {onLogout ? 'خروج از پنل مدیریت' : 'مشاهده نمای عموم سایت'}
           </button>
         </div>
       </aside>
@@ -1719,7 +1893,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
-                  <span className="text-slate-400 text-[10px] sm:text-xs font-bold">مشتریان ثبت‌شده در دیتابیس</span>
+                  <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
+                    {dashboardApi ? 'مشتریان جدید در بازه' : 'مشتریان ثبت‌شده در دیتابیس'}
+                  </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">{stats.totalCustomersCount.toLocaleString('fa-IR')} نفر</p>
                 </div>
                 <div className="p-2 sm:p-3 bg-orange-150 text-orange-700 rounded-xl shrink-0 self-start xs:self-auto">
@@ -1729,8 +1905,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
-                  <span className="text-slate-400 text-[10px] sm:text-xs font-bold">سفارشات معلق در آشپزخانه</span>
-                  <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">{stats.pendingOrdersCount.toLocaleString('fa-IR')} مورد</p>
+                  <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
+                    {dashboardApi ? 'میانگین مبلغ هر فاکتور' : 'سفارشات معلق در آشپزخانه'}
+                  </span>
+                  <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">
+                    {dashboardApi
+                      ? `${stats.averageTicket.toLocaleString('fa-IR')} تومان`
+                      : `${stats.pendingOrdersCount.toLocaleString('fa-IR')} مورد`}
+                  </p>
                 </div>
                 <div className="p-2 sm:p-3 bg-amber-150 text-amber-700 rounded-xl shrink-0 self-start xs:self-auto">
                   <AlertCircle className="w-4 h-4 sm:w-6 h-6" />
@@ -2574,7 +2756,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <option value="pos">کارتخوان (POS)</option>
                         <option value="cash">پرداخت در محل (نقدی)</option>
                         <option value="online">پرداخت آنلاین (پیش‌فاکتور)</option>
-                        <option value="snappfood">سفارش اسنپ‌فود (SnappFood)</option>
                       </select>
                     </div>
                   </div>
@@ -3914,19 +4095,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             </form>
 
-            {/* DEVELOPER SETTINGS - LOCAL STORAGE RESET */}
+            {/* DEVELOPER SETTINGS - LOCAL STATE CLEAR */}
             <div className="mt-8 pt-6 border-t border-slate-150 space-y-3">
-              <h4 className="font-extrabold text-xs text-red-600">تنظیمات پیشرفته (پاکسازی حافظه کش مرورگر)</h4>
+              <h4 className="font-extrabold text-xs text-red-600">تنظیمات پیشرفته (پاکسازی نمایش محلی)</h4>
               <p className="text-slate-400 text-[11px] leading-relaxed">
-                اگر داده‌های اولیه را در کدهای سورس پروژه (مانند لیست مشتریان یا منو در فایل‌های پروژه) تغییر داده‌اید اما همچنان اطلاعات قدیمی ذخیره‌شده‌ی مرورگر نشان داده می‌شوند، می‌توانید حافظه محلی را بازنشانی نمایید تا اطلاعات جدید شما از سورس‌کد لود شوند.
+                این دکمه فقط لیست مشتریان و سفارشات را در حافظه React پاک می‌کند و داده‌های سرور را حذف نمی‌کند.
               </p>
               <button
                 type="button"
-                onClick={() => { setResetConfirmInput(''); setShowResetConfirm(true); }}
+                onClick={() => {
+                  setCustomers([]);
+                  setOrders([]);
+                  setSmsCampaigns([]);
+                  setAdminToast({
+                    message: 'لیست محلی مشتریان و سفارشات پاک شد. داده‌های سرور پاک نمی‌شوند.',
+                    type: 'success',
+                  });
+                }}
                 className="w-full py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 hover:border-red-300 font-bold rounded-lg text-xs cursor-pointer transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
               >
                 <Trash2 className="w-4 h-4" />
-                ریست کامل پایگاه‌داده محلی و همگام‌سازی با سورس‌کد
+                پاک‌سازی نمایش محلی (بدون حذف داده سرور)
               </button>
             </div>
 
@@ -4803,8 +4992,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  // Save edits
+                onClick={async () => {
+                  if (isApiConnected && editingOrderStatus !== editingOrder.status
+                    && (editingOrderStatus === 'confirmed' || editingOrderStatus === 'completed' || editingOrderStatus === 'cancelled')) {
+                    try {
+                      const updated = await transitionAdminOrder(editingOrder.id, editingOrderStatus);
+                      setOrders(prev => prev.map(o => (o.id === editingOrder.id ? {
+                        ...updated,
+                        items: editingOrderItems,
+                        subtotal: editingOrderSubtotal,
+                        discount: editingOrderDiscount,
+                        tax: editingOrderCalculatedTax,
+                        deliveryFee: editingOrderDeliveryFee,
+                        totalAmount: editingOrderCalculatedTotal,
+                        paymentMethod: editingOrderPaymentMethod,
+                      } : o)));
+                      setEditingOrder(null);
+                    } catch (err) {
+                      alert(catalogErrorMessage(err, 'ذخیره تغییرات سفارش ناموفق بود.'));
+                    }
+                    return;
+                  }
+
                   const updatedOrders = orders.map(o => {
                     if (o.id === editingOrder.id) {
                       return {
@@ -4891,7 +5100,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  if (isApiConnected) {
+                    try {
+                      await archiveAdminCustomer(
+                        customerToDelete.id,
+                        customerToDelete.version ?? 1,
+                        'archived_by_admin',
+                      );
+                      setCustomers(prev => prev.filter(c => c.id !== customerToDelete.id));
+                      if (selectedCustomerDetail?.id === customerToDelete.id) {
+                        setSelectedCustomerDetail(null);
+                      }
+                      if (selectedCustomerId === customerToDelete.id) {
+                        setSelectedCustomerId('');
+                      }
+                      setCustomerToDelete(null);
+                    } catch (err) {
+                      alert(catalogErrorMessage(err, 'آرشیو مشتری در سرور ناموفق بود.'));
+                    }
+                    return;
+                  }
                   setCustomers(prev => prev.filter(c => c.id !== customerToDelete.id));
                   if (selectedCustomerDetail?.id === customerToDelete.id) {
                     setSelectedCustomerDetail(null);
@@ -4936,15 +5165,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
+                if (isApiConnected) {
+                  try {
+                    const updated = await updateAdminCustomer(editingCustomer.id, {
+                      version: editingCustomer.version ?? 1,
+                      name: editCustName,
+                      phone: editCustPhone,
+                      birth_date: editCustBirthDate ? editCustBirthDate.trim() : null,
+                    });
+                    setCustomers(prev => prev.map(c => (c.id === editingCustomer.id ? {
+                      ...updated,
+                      address: editCustAddress || updated.address,
+                      addresses: editCustAddresses.length > 0 ? editCustAddresses : updated.addresses,
+                      gender: editCustGender,
+                    } : c)));
+                    if (selectedCustomerDetail?.id === editingCustomer.id) {
+                      setSelectedCustomerDetail({
+                        ...updated,
+                        address: editCustAddress || updated.address,
+                        addresses: editCustAddresses.length > 0 ? editCustAddresses : updated.addresses,
+                        gender: editCustGender,
+                      });
+                    }
+                    setEditingCustomer(null);
+                  } catch (err) {
+                    alert(catalogErrorMessage(err, 'ویرایش مشتری در سرور ناموفق بود.'));
+                  }
+                  return;
+                }
+
                 const updatedCustomers = customers.map(c => 
                   c.id === editingCustomer.id 
                     ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses, birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined, gender: editCustGender } 
                     : c
                 );
                 
-                // Cascade change to all their orders
                 const updatedOrders = orders.map(o => 
                   (o.customerId === editingCustomer.id || o.customerPhone === editingCustomer.phone)
                     ? { ...o, customerName: editCustName, customerPhone: editCustPhone, customerAddress: editCustAddress }
@@ -4954,51 +5211,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 const finalCustomers = handleRecalculateCustomerStats(updatedOrders, updatedCustomers);
                 setCustomers(finalCustomers);
                 setOrders(updatedOrders);
-
-                // Synchronize with pachini_users if registered online
-                const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
-                if (savedUsersStr) {
-                  try {
-                    const usersList: UserType[] = JSON.parse(savedUsersStr);
-                    const updatedUsersList = usersList.map((u: UserType) => {
-                      if (u.id === editingCustomer.id || u.phone === editingCustomer.phone) {
-                        return {
-                          ...u,
-                          name: editCustName,
-                          phone: editCustPhone,
-                          address: editCustAddress,
-                          addresses: editCustAddresses,
-                          birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined,
-                          gender: editCustGender
-                        };
-                      }
-                      return u;
-                    });
-                    localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
-                  } catch (_) {
-                    // ignore error
-                  }
-                }
-
-                // If currently logged in user matches, update their session too!
-                const currentUserStr = localStorage.getItem('pachini_current_user') || localStorage.getItem('beryoon_current_user');
-                if (currentUserStr) {
-                  try {
-                    const curr = JSON.parse(currentUserStr);
-                    if (curr.id === editingCustomer.id || curr.phone === editingCustomer.phone) {
-                      const updatedCurr = {
-                        ...curr,
-                        name: editCustName,
-                        phone: editCustPhone,
-                        address: editCustAddress,
-                        addresses: editCustAddresses,
-                        birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined,
-                        gender: editCustGender
-                      };
-                      localStorage.setItem('pachini_current_user', JSON.stringify(updatedCurr));
-                    }
-                  } catch (e) {}
-                }
                 
                 if (selectedCustomerDetail?.id === editingCustomer.id) {
                   setSelectedCustomerDetail(finalCustomers.find(c => c.id === editingCustomer.id) || null);
@@ -5240,16 +5452,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 type="button"
                 disabled={resetConfirmInput.trim().toUpperCase() !== 'RESET' && resetConfirmInput.trim() !== 'ریست'}
                 onClick={() => {
-                  localStorage.removeItem('beryoon_menu');
-                  localStorage.removeItem('beryoon_customers');
-                  localStorage.removeItem('beryoon_orders');
-                  localStorage.removeItem('beryoon_settings');
+                  setCustomers([]);
+                  setOrders([]);
+                  setSmsCampaigns([]);
                   setShowResetConfirm(false);
-                  window.location.reload();
+                  setAdminToast({
+                    message: 'لیست محلی پاک شد. داده‌های سرور پاک نمی‌شوند.',
+                    type: 'success',
+                  });
                 }}
                 className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors"
               >
-                بله، دیتابیس ریست شود
+                بله، نمایش محلی پاک شود
               </button>
             </div>
           </div>
@@ -5302,8 +5516,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   try {
+                    if (isApiConnected) {
+                      const voided = await voidAdminOrder(orderToDelete.id, 'voided_by_admin');
+                      setOrders(prev => prev.map(o => (o.id === orderToDelete.id ? voided : o)));
+                      setAdminToast({
+                        message: `فاکتور شماره ${orderToDelete.orderNumber} باطل شد.`,
+                        type: 'success'
+                      });
+                      setOrderToDelete(null);
+                      return;
+                    }
                     const updatedOrders = orders.filter(o => o.id !== orderToDelete.id);
                     const updatedCustomers = handleRecalculateCustomerStats(updatedOrders, customers);
                     setCustomers(updatedCustomers);
@@ -5663,7 +5887,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={async () => {
-                  if (catalogFromApi) {
+                  if (isApiConnected) {
                     try {
                       await archiveMenuItem(menuItemToDelete.id, 'Archived from admin UI');
                       setMenuItems((prev) => prev.filter((m) => m.id !== menuItemToDelete.id));

@@ -1,0 +1,184 @@
+import { apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import type { Order, OrderItem } from '../types';
+
+export interface ApiAdminOrder {
+  id: number;
+  order_number: string;
+  status: string;
+  order_type?: string;
+  payment_method: string;
+  subtotal: number;
+  discount_amount: number;
+  tax_amount: number;
+  delivery_fee: number;
+  total_amount: number;
+  customer_id: number;
+  customer?: { id: number; name: string | null; phone: string };
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  notes?: string | null;
+  version: number;
+  created_at: string | null;
+  items?: Array<{
+    id: number;
+    menu_item_id: number;
+    name: string;
+    unit_price: number;
+    quantity: number;
+    line_subtotal: number;
+  }>;
+  rating?: number | null;
+  feedback_comment?: string | null;
+}
+
+export interface PageMeta {
+  page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
+  orders_count?: number;
+  total_amount_sum?: number;
+}
+
+function mapPaymentMethod(method: string): Order['paymentMethod'] {
+  if (method === 'cash' || method === 'online' || method === 'pos') return method;
+  return 'pos';
+}
+
+function mapStatus(status: string): Order['status'] {
+  if (status === 'pending' || status === 'confirmed' || status === 'completed' || status === 'cancelled') {
+    return status;
+  }
+  if (status === 'voided') return 'cancelled';
+  return 'pending';
+}
+
+export function mapAdminOrder(o: ApiAdminOrder): Order {
+  const items: OrderItem[] = (o.items ?? []).map((it) => ({
+    menuItemId: String(it.menu_item_id),
+    name: it.name,
+    price: it.unit_price,
+    quantity: it.quantity,
+  }));
+  return {
+    id: String(o.id),
+    orderNumber: o.order_number,
+    customerId: String(o.customer_id),
+    customerName: o.customer?.name ?? o.customer_name ?? '',
+    customerPhone: o.customer?.phone ?? o.customer_phone ?? '',
+    customerAddress: '',
+    items,
+    subtotal: o.subtotal,
+    discount: o.discount_amount,
+    tax: o.tax_amount,
+    deliveryFee: o.delivery_fee,
+    totalAmount: o.total_amount,
+    status: mapStatus(o.status),
+    paymentMethod: mapPaymentMethod(o.payment_method),
+    createdAt: o.created_at ?? '',
+    notes: o.notes ?? undefined,
+    rating: o.rating ?? undefined,
+    feedback: o.feedback_comment ?? undefined,
+    version: o.version,
+  };
+}
+
+function toQuery(params: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === '') continue;
+    q.set(k, String(v));
+  }
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+
+export async function fetchAdminOrders(params?: {
+  search?: string;
+  status?: string;
+  customer_id?: number | string;
+  from?: string;
+  to?: string;
+  page?: number;
+  per_page?: number;
+}): Promise<{ orders: Order[]; meta: PageMeta }> {
+  await ensureCsrfCookie();
+  const { data, meta } = await apiGetWithMeta<ApiAdminOrder[]>(
+    `/api/v1/admin/orders${toQuery({
+      search: params?.search,
+      status: params?.status,
+      customer_id: params?.customer_id,
+      from: params?.from,
+      to: params?.to,
+      page: params?.page,
+      per_page: params?.per_page ?? 50,
+    })}`,
+  );
+  return {
+    orders: data.map(mapAdminOrder),
+    meta: {
+      page: Number(meta.page ?? 1),
+      per_page: Number(meta.per_page ?? 50),
+      total: Number(meta.total ?? data.length),
+      last_page: Number(meta.last_page ?? 1),
+      orders_count: meta.orders_count !== undefined ? Number(meta.orders_count) : undefined,
+      total_amount_sum: meta.total_amount_sum !== undefined ? Number(meta.total_amount_sum) : undefined,
+    },
+  };
+}
+
+export async function createAdminOrder(input: {
+  customer_id: number;
+  items: Array<{ menu_item_id: number; quantity: number }>;
+  payment_method: 'online' | 'pos' | 'cash';
+  discount?: number;
+  delivery_fee?: number;
+  notes?: string;
+  idempotencyKey: string;
+}): Promise<{ order: Order }> {
+  await ensureCsrfCookie();
+  const { idempotencyKey, ...body } = input;
+  const data = await apiPost<{ order: ApiAdminOrder; invoice?: unknown }>(
+    '/api/v1/admin/orders',
+    body,
+    { headers: { 'Idempotency-Key': idempotencyKey } },
+  );
+  return { order: mapAdminOrder(data.order) };
+}
+
+export async function transitionAdminOrder(
+  id: string | number,
+  to_status: 'confirmed' | 'completed' | 'cancelled',
+  reason?: string,
+): Promise<Order> {
+  await ensureCsrfCookie();
+  const data = await apiPost<{ order: ApiAdminOrder }>(`/api/v1/admin/orders/${id}/transitions`, {
+    to_status,
+    reason,
+  });
+  return mapAdminOrder(data.order);
+}
+
+export async function voidAdminOrder(
+  id: string | number,
+  reason: string,
+): Promise<Order> {
+  await ensureCsrfCookie();
+  const data = await apiPost<{ order: ApiAdminOrder }>(`/api/v1/admin/orders/${id}/void`, { reason });
+  return mapAdminOrder(data.order);
+}
+
+export async function fetchAdminOrder(id: string | number): Promise<Order> {
+  await ensureCsrfCookie();
+  const data = await apiGet<ApiAdminOrder>(`/api/v1/admin/orders/${id}`);
+  return mapAdminOrder(data);
+}
+
+export async function patchAdminOrder(
+  id: string | number,
+  input: Record<string, unknown>,
+): Promise<Order> {
+  await ensureCsrfCookie();
+  const data = await apiPatch<{ order: ApiAdminOrder }>(`/api/v1/admin/orders/${id}`, input);
+  return mapAdminOrder(data.order);
+}

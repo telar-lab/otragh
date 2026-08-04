@@ -111,6 +111,48 @@ export function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
   return apiRequest<T>('GET', path, undefined, init);
 }
 
+/** Like apiGet but also returns envelope meta (pagination, aggregates). */
+export async function apiGetWithMeta<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<{ data: T; meta: Record<string, unknown> }> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  const xsrf = readCookie('XSRF-TOKEN');
+  if (xsrf) {
+    headers['X-XSRF-TOKEN'] = xsrf;
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: 'same-origin',
+    ...init,
+    method: 'GET',
+    headers,
+  });
+
+  const payload = await parseJson(response);
+  if (!response.ok) {
+    const errorBody = (payload ?? {}) as {
+      message?: string;
+      code?: string;
+      errors?: Record<string, string[]>;
+      request_id?: string;
+    };
+    throw new ApiError(
+      errorBody.message || 'Request failed.',
+      response.status,
+      errorBody.code || 'HTTP_ERROR',
+      errorBody.errors,
+      errorBody.request_id,
+    );
+  }
+
+  const success = (payload ?? {}) as ApiSuccess<T>;
+  return { data: success.data, meta: success.meta ?? {} };
+}
+
 export function apiPost<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
   return apiRequest<T>('POST', path, body, init);
 }

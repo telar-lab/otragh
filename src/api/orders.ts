@@ -93,6 +93,22 @@ export async function validateCoupon(input: {
   return apiPost('/api/v1/coupons/validate', input);
 }
 
+export type CreatedOrderPayload = ApiOrderSummary & {
+  customer_id?: number;
+  notes?: string | null;
+  delivery_address?: string | Record<string, unknown> | null;
+  items?: Array<{
+    id: number;
+    menu_item_id: number;
+    name: string;
+    unit_price: number;
+    quantity: number;
+    line_subtotal: number;
+  }>;
+  feedback_rating?: number | null;
+  feedback_comment?: string | null;
+};
+
 export async function createOrder(input: {
   quote_token: string;
   address_id?: number;
@@ -107,7 +123,7 @@ export async function createOrder(input: {
   accepted_terms_version: number;
   notes?: string;
   idempotencyKey: string;
-}): Promise<ApiOrderSummary & { payment?: unknown }> {
+}): Promise<{ order: CreatedOrderPayload; payment?: unknown }> {
   await ensureCsrfCookie();
   const { idempotencyKey, ...body } = input;
   return apiPost('/api/v1/orders', body, {

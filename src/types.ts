@@ -87,6 +87,7 @@ export interface Order {
   isPreOrder?: boolean;
   preOrderTargetDate?: string; // e.g. "1405/04/16"
   preOrderTargetSlot?: string; // e.g. "19:00 الی 20:30"
+  version?: number;
 }
 
 export interface SMSCampaign {

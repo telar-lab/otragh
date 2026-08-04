@@ -4,51 +4,52 @@ This file tracks backend capabilities that are required or intentionally modeled
 
 ## Required for the first backend-integrated release
 
-- [x] Hydrate public storefront categories, menu items, and store settings from `GET /api/v1/storefront` (localStorage remains write/fallback until Phase 3).
-- [x] Admin username/password login against Sanctum; admin catalog/category/settings mutations use `/api/v1/admin/*` when the API is connected.
+- [x] Hydrate public storefront categories, menu items, and store settings from `GET /api/v1/storefront`.
+- [x] Admin username/password login against Sanctum; admin catalog/category/settings mutations use `/api/v1/admin/*`.
 - [x] Replace customer password login with the six-digit SMS.ir OTP request/verify flow.
 - [x] Add OTP verification after customer signup and support claiming an admin-created customer by normalized phone.
 - [x] Add the admin forgotten-password OTP and password-reset screens.
-- [x] Backend: versioned terms APIs + order acceptance fields (`GET /legal/documents/{type}/current`, quote/order `accepted_terms_version`). SPA checkout terms UI still needs wiring to these endpoints.
-- [ ] Add explicit versioned terms display and acceptance at checkout (SPA).
-- [ ] Add separate required terms/privacy acknowledgement and optional marketing-SMS consent controls; never infer consent from silence or bundle optional marketing with ordering.
-- [ ] Send roasting level, add-ons and item notes as structured option IDs/values instead of synthetic menu-item IDs and names.
-- [ ] Add Zarinpal redirect, return, success, failure and retry routes.
-- [ ] Replace destructive customer account deletion with a deactivate/anonymize request that preserves financial history.
-- [ ] Add API loading, validation, authorization, conflict, rate-limit and retry states throughout the SPA.
-- [ ] Replace full local arrays with server pagination/filtering in admin orders, customers, inventory, campaigns, reports and audit views.
-- [ ] Handle optimistic `409` conflicts when administrators edit stale records.
-- [ ] Hide loyalty earning/redemption/account controls in version 1 while loyalty remains deferred.
-- [ ] Hide the current SnappFood POS payment/report controls in version 1.
-- [ ] Add a one-time admin export/preview/apply migration wizard for the owner-designated browser’s localStorage data, including validation/conflict review and an explicit final confirmation.
+- [x] Session via `GET /api/v1/me` + logout; purge legacy localStorage keys on boot (discard demo browser data; no import wizard on staging).
+- [x] Admin customers CRM/POS search-create against `/api/v1/admin/customers`.
+- [x] Admin POS + history orders against `/api/v1/admin/orders` (transitions/void); SnappFood tender hidden.
+- [x] Reports KPIs from `/api/v1/admin/dashboard`; SMS campaigns from `/api/v1/admin/sms/*`.
+- [x] Public checkout via quote/order APIs; terms from `GET /legal/documents/online_order_terms/current`; online payment start + redirect.
+- [x] Customer account orders/profile/addresses against customer APIs; loyalty tab hidden in v1.
+- [ ] Add separate required privacy acknowledgement and optional marketing-SMS consent controls at signup/checkout.
+- [ ] Send roasting level, add-ons and item notes as structured option IDs/values instead of synthetic menu-item IDs and names (when menu options are configured).
+- [ ] Add dedicated Zarinpal return success/failure/retry routes in the SPA router (callback currently handled by backend + payment start redirect).
+- [ ] Replace any remaining destructive account-deletion UX with deactivate/anonymize request that preserves financial history.
+- [ ] Add richer API loading skeletons, conflict (`409`) retry UX, and rate-limit messaging throughout the SPA.
+- [ ] Expand server pagination UI for very large customer/order lists (basic page/meta wired; polish infinite scroll / page controls).
+- [ ] ~~localStorage import wizard~~ — deferred/discarded for staging cutover; revisit only if owner needs a one-time browser import.
 
 ## Settings and policy controls not currently exposed
 
 - [ ] Add an admin Toman/Rial display selector backed by `display_money_unit`; default is Toman.
 - [ ] Add free-delivery enable/disable and minimum-subtotal controls; defaults are enabled and 450,000 Tomans.
 - [ ] Add service-area mode and postal-code/polygon management; default is unrestricted.
-- [ ] Add full coupon administration: activation, validity, usage limits, eligibility, stacking, cancellation and refund behavior.
-- [ ] Add versioned online-order terms/privacy/consent content management.
+- [ ] Add full coupon administration UI (API exists; SPA settings do not expose CRUD yet).
+- [ ] Add versioned online-order terms/privacy/consent content management UI.
 - [ ] Add configurable pre-order horizon, delivery slots, per-day/per-slot capacity and cutoff controls.
 - [ ] Add expanded tax-rule controls when the owner supplies the final tax policy.
 
 ## Operations and administration
 
 - [ ] Add inventory movement history and reasoned stock-adjustment screens.
-- [ ] Add customer merge, archive/anonymization status and account-claim state screens.
+- [ ] Add customer merge UI (API exists; CRM archive is wired).
 - [ ] Add immutable audit-log browsing with actor/resource/date/request-ID filters.
 - [ ] Add admin account management and “revoke other sessions”.
 - [ ] Add retention-policy visibility and guarded editing, legal-hold status, and cleanup-run summaries.
 - [ ] Add real register-shift opening/closing, counted cash, variance and persisted Z-report history.
 - [ ] Add asynchronous CSV/XLSX export job progress and download history.
-- [ ] Add SMS campaign scheduling/cancellation and per-recipient delivery status.
+- [ ] Add SMS per-recipient delivery status detail view.
 - [ ] Add payment attempt, verification, failure and reconciliation views.
 - [ ] Add media metadata/alternative-text management and safe removal feedback.
 - [ ] Add a read-only backup/recovery dashboard showing freshness, integrity, off-host replication, alerts and quarterly restore-drill results without exposing credentials or backup downloads.
 
 ## Optional or deferred
 
-- [ ] Decide whether favorites remain device-local or synchronize to customer accounts.
+- [ ] Decide whether favorites remain device-local or synchronize to customer accounts (currently in-memory only).
 - [ ] Design loyalty administration and customer UI only after loyalty rules receive separate approval.
-- [ ] Add SnappFood/marketplace connection, import monitoring, external-order reconciliation and channel reporting only after an official integration is separately approved; use the provider-neutral sales-channel/external-order backend extension points.
+- [ ] Add SnappFood/marketplace connection only after an official integration is separately approved.
 - [ ] Design offline POS/PWA synchronization only as a separately approved post-version-1 project.

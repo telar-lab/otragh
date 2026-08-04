@@ -1,0 +1,73 @@
+import { apiGet, apiPost, ensureCsrfCookie, ApiError } from './client';
+import type { ApiCustomer, ApiUser } from './types';
+import type { User } from '../types';
+
+export interface MeResponse {
+  user: ApiUser & { customer?: ApiCustomer | null };
+  role: 'admin' | 'customer';
+  customer?: ApiCustomer | null;
+}
+
+export function mapMeToUser(data: MeResponse): User {
+  const customer = data.customer ?? data.user.customer ?? null;
+  const phone = data.user.phone ?? customer?.phone ?? '';
+  return {
+    id: String(data.user.id),
+    username: data.user.username ?? phone,
+    name: data.user.name,
+    phone,
+    address: '',
+    role: data.role,
+    membershipCode: customer?.membership_code,
+    customerCode: customer?.customer_code,
+    birthDate: customer?.birth_date ?? undefined,
+  };
+}
+
+export async function fetchMe(): Promise<User | null> {
+  await ensureCsrfCookie();
+  try {
+    const data = await apiGet<MeResponse>('/api/v1/me');
+    return mapMeToUser(data);
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function logout(): Promise<void> {
+  await ensureCsrfCookie();
+  try {
+    await apiPost('/api/v1/auth/logout');
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      return;
+    }
+    throw err;
+  }
+}
+
+export const LEGACY_STORAGE_KEYS = [
+  'beryoon_db_version',
+  'beryoon_categories',
+  'beryoon_menu',
+  'pachini_customers',
+  'beryoon_customers',
+  'beryoon_orders',
+  'beryoon_settings',
+  'pachini_current_user',
+  'beryoon_current_user',
+  'pachini_users',
+  'beryoon_users',
+  'beryoon_next_customer_code',
+  'beryoon_next_order_number',
+] as const;
+
+export function purgeLegacyLocalStorage(): void {
+  if (typeof window === 'undefined') return;
+  for (const key of LEGACY_STORAGE_KEYS) {
+    localStorage.removeItem(key);
+  }
+}

@@ -21,6 +21,25 @@ import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
 import { useAppRoute, navigate } from '../router';
+import { ApiError } from '../api/client';
+import {
+  createCheckoutQuote,
+  createOrder,
+  fetchOrders,
+  submitOrderFeedback,
+  type ApiOrderSummary,
+  type CreatedOrderPayload,
+} from '../api/orders';
+import {
+  fetchCustomerProfile,
+  updateCustomerProfile,
+  fetchCustomerAddresses,
+  createCustomerAddress,
+  updateCustomerAddress,
+  deleteCustomerAddress,
+} from '../api/customer';
+import { fetchCurrentLegalDocument, startOrderPayment, type LegalDocument } from '../api/legal';
+import type { ApiCustomerAddress } from '../api/types';
 
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
@@ -34,10 +53,98 @@ interface PublicViewProps {
   onEnterAdmin: () => void;
   currentUser: User | null;
   setCurrentUser: (user: User | null) => void;
+  onLogout?: () => void | Promise<void>;
   orders: Order[];
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
   customers: Customer[];
   setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>;
+  apiOnline?: boolean;
+}
+
+function mapOrderStatus(status: string): Order['status'] {
+  if (status === 'pending' || status === 'confirmed' || status === 'completed' || status === 'cancelled') {
+    return status;
+  }
+  if (status === 'voided') return 'cancelled';
+  return 'pending';
+}
+
+function mapPaymentMethod(method: string): Order['paymentMethod'] {
+  if (method === 'cash' || method === 'online' || method === 'pos') return method;
+  return 'online';
+}
+
+function mapApiOrderSummary(o: ApiOrderSummary, currentUser?: User | null): Order {
+  return {
+    id: String(o.id),
+    orderNumber: o.order_number,
+    customerId: currentUser?.id ?? '',
+    customerName: currentUser?.name ?? '',
+    customerPhone: currentUser?.phone ?? '',
+    customerAddress: '',
+    items: [],
+    subtotal: o.subtotal,
+    discount: o.discount_amount,
+    tax: o.tax_amount,
+    deliveryFee: o.delivery_fee,
+    totalAmount: o.total_amount,
+    paymentMethod: mapPaymentMethod(o.payment_method),
+    status: mapOrderStatus(o.status),
+    createdAt: o.created_at ?? '',
+    isPreOrder: o.order_type === 'preorder',
+    version: o.version,
+  };
+}
+
+function mapCreatedOrder(
+  o: CreatedOrderPayload,
+  fallback: {
+    currentUser: User;
+    deliveryAddress: string;
+    cartItems: Order['items'];
+    notes?: string;
+    isPreOrder: boolean;
+    preOrderDate?: string;
+    preOrderSlot?: string;
+  },
+): Order {
+  const items = (o.items ?? []).map((it) => ({
+    menuItemId: String(it.menu_item_id),
+    name: it.name,
+    price: it.unit_price,
+    quantity: it.quantity,
+  }));
+  return {
+    id: String(o.id),
+    orderNumber: o.order_number,
+    customerId: String(o.customer_id ?? fallback.currentUser.id),
+    customerName: fallback.currentUser.name,
+    customerPhone: fallback.currentUser.phone,
+    customerAddress: fallback.deliveryAddress,
+    items: items.length > 0 ? items : fallback.cartItems,
+    subtotal: o.subtotal,
+    discount: o.discount_amount,
+    tax: o.tax_amount,
+    deliveryFee: o.delivery_fee,
+    totalAmount: o.total_amount,
+    paymentMethod: mapPaymentMethod(o.payment_method),
+    status: mapOrderStatus(o.status),
+    createdAt: o.created_at ?? getPersianDateTime(new Date()),
+    notes: o.notes ?? fallback.notes,
+    isPreOrder: o.order_type === 'preorder' || fallback.isPreOrder,
+    preOrderTargetDate: fallback.preOrderDate,
+    preOrderTargetSlot: fallback.preOrderSlot,
+    rating: o.feedback_rating ?? undefined,
+    feedback: o.feedback_comment ?? undefined,
+    version: o.version,
+  };
+}
+
+function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 export const PublicView: React.FC<PublicViewProps> = ({ 
@@ -49,10 +156,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
   onEnterAdmin,
   currentUser,
   setCurrentUser,
+  onLogout,
   orders,
   setOrders,
   customers,
-  setCustomers
+  setCustomers,
+  apiOnline = false,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -66,6 +175,13 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [myAccountActiveTab, setMyAccountActiveTab] = useState<'orders' | 'loyalty' | 'addresses' | 'profile'>('orders');
   const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [accountOrders, setAccountOrders] = useState<Order[]>([]);
+  const [accountAddresses, setAccountAddresses] = useState<ApiCustomerAddress[]>([]);
+  const [orderTerms, setOrderTerms] = useState<LegalDocument | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState(() => newIdempotencyKey());
+  const [profileVersion, setProfileVersion] = useState<number | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Centralized Account Modal Close Handler
   const handleCloseAccountModal = useCallback(() => {
@@ -79,7 +195,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
   useEffect(() => {
     if (route.showAccountModal) {
       setShowMyAccountModal(true);
-      if (route.accountTab) {
+      if (route.accountTab === 'loyalty') {
+        setMyAccountActiveTab('orders');
+      } else if (route.accountTab) {
         setMyAccountActiveTab(route.accountTab);
       }
     } else {
@@ -120,9 +238,13 @@ export const PublicView: React.FC<PublicViewProps> = ({
     const labels = ['فردا', 'پس‌فردا', '۳ روز دیگر', '۴ روز دیگر', '۵ روز دیگر', '۶ روز دیگر', '۷ روز دیگر'];
     return Array.from({ length: preorderHorizonDays }, (_, index) => {
       const date = new Date(Date.now() + 86400000 * (index + 1));
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
       return {
         label: labels[index] ?? `${index + 1} روز دیگر`,
         dateStr: getPersianDate(date),
+        isoDate: `${y}-${m}-${d}`,
       };
     });
   }, [preorderHorizonDays]);
@@ -267,145 +389,129 @@ export const PublicView: React.FC<PublicViewProps> = ({
       if (currentUser.birthDate) setCheckoutBirthDate(currentUser.birthDate || '');
     } else {
       setProfileAddresses([]);
+      setAccountAddresses([]);
+      setAccountOrders([]);
+      setProfileVersion(null);
     }
   }, [currentUser]);
 
-  // Sync profile modal fields on open
+  // Sync profile modal fields + load account orders/addresses from API
   useEffect(() => {
-    if (currentUser && showMyAccountModal) {
-      const matchingCust = customers.find(c => c.id === currentUser.id || c.phone === currentUser.phone);
-      setProfileName(currentUser.name || '');
-      setProfilePhone(currentUser.phone || '');
-      setProfileAddress(currentUser.address || '');
-      setProfileAddresses(currentUser.addresses || []);
-      setProfileGender((currentUser.gender as any) || (matchingCust?.gender as any) || 'male');
-      setProfileBirthDate(currentUser.birthDate || matchingCust?.birthDate || '');
-      setNewAddressInput('');
-      setShowDeleteAccountConfirm(false);
+    if (!currentUser || !showMyAccountModal) return;
+
+    setProfileName(currentUser.name || '');
+    setProfilePhone(currentUser.phone || '');
+    setProfileAddress(currentUser.address || '');
+    setProfileAddresses(currentUser.addresses || []);
+    setProfileGender((currentUser.gender as any) || 'male');
+    setProfileBirthDate(currentUser.birthDate || '');
+    setNewAddressInput('');
+    setShowDeleteAccountConfirm(false);
+
+    if (myAccountActiveTab === 'loyalty') {
+      setMyAccountActiveTab('orders');
     }
-  }, [currentUser, showMyAccountModal, customers]);
 
-  const persistUserProfileData = (
-    name: string,
-    phone: string,
-    primaryAddr: string,
-    extraAddrs: string[],
-    gender?: string,
-    birthDate?: string
-  ) => {
-    if (!currentUser) return;
+    if (!apiOnline || currentUser.role !== 'customer') return;
 
-    const finalGender = gender || profileGender || currentUser.gender || 'male';
-    const finalBirthDate = birthDate !== undefined ? birthDate : (profileBirthDate || currentUser.birthDate || '');
-
-    let codeToUse = currentUser.membershipCode || currentUser.customerCode;
-
-    // 1. Update customers directory state & localStorage
-    let nextCodeNum = 1001;
-    setCustomers(prev => {
-      const existsIdx = prev.findIndex(c => c.id === currentUser.id || c.phone === currentUser.phone);
-      if (existsIdx > -1) {
-        const existingCust = prev[existsIdx];
-        if (!codeToUse) {
-          codeToUse = existingCust.membershipCode || existingCust.customerCode;
-        }
-        return prev.map((c, idx) => idx === existsIdx ? {
-          ...c,
-          id: currentUser.id,
-          name: name,
-          phone: phone,
-          address: primaryAddr,
-          addresses: extraAddrs,
-          gender: finalGender,
-          birthDate: finalBirthDate || c.birthDate
-        } : c);
-      } else {
-        // If they don't have a code, generate one
-        if (!codeToUse) {
-          const storedCounter = localStorage.getItem('beryoon_next_customer_code');
-          if (storedCounter) {
-            nextCodeNum = parseInt(storedCounter, 10);
-          } else {
-            const maxCode = prev.reduce((max, c) => {
-              const num = parseInt(c.customerCode || c.membershipCode || '0', 10);
-              return num > max ? num : max;
-            }, 1000);
-            nextCodeNum = maxCode + 1;
-          }
-          localStorage.setItem('beryoon_next_customer_code', String(nextCodeNum + 1));
-          codeToUse = String(nextCodeNum);
-        }
-
-        const newCust: Customer = {
-          id: currentUser.id,
-          name: name,
-          phone: phone,
-          address: primaryAddr,
-          addresses: extraAddrs,
-          joinDate: getPersianDate(new Date()),
-          totalOrders: 0,
-          totalSpent: 0,
-          membershipCode: codeToUse,
-          customerCode: codeToUse,
-          gender: finalGender,
-          birthDate: finalBirthDate
-        };
-        return [...prev, newCust];
-      }
-    });
-
-    // 2. Update currentUser object
-    const updatedUser: User = {
-      ...currentUser,
-      name,
-      phone,
-      address: primaryAddr,
-      addresses: extraAddrs,
-      membershipCode: codeToUse,
-      customerCode: codeToUse,
-      gender: finalGender,
-      birthDate: finalBirthDate
-    };
-
-    setCurrentUser(updatedUser);
-    localStorage.setItem('pachini_current_user', JSON.stringify(updatedUser));
-
-    // 3. Save/Update users directory list in localStorage
-    const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
-    if (savedUsersStr) {
+    let cancelled = false;
+    (async () => {
       try {
-        const usersList: User[] = JSON.parse(savedUsersStr);
-        const updatedUsersList = usersList.map(u => (u.id === currentUser.id || u.phone === currentUser.phone) ? updatedUser : u);
-        localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
-      } catch (_) {
-        // ignore error
+        const [profile, addresses, apiOrders] = await Promise.all([
+          fetchCustomerProfile(),
+          fetchCustomerAddresses(),
+          fetchOrders({ per_page: 50 }),
+        ]);
+        if (cancelled) return;
+        setProfileVersion(profile.version ?? null);
+        setProfileName(profile.name || currentUser.name || '');
+        setProfilePhone(profile.phone || currentUser.phone || '');
+        setProfileBirthDate(profile.birthDate || '');
+        setAccountAddresses(addresses);
+        const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
+        setProfileAddress(defaultAddr?.address_line || '');
+        setProfileAddresses(addresses.filter((a) => a.id !== defaultAddr?.id).map((a) => a.address_line));
+        if (defaultAddr?.address_line && !deliveryAddress.trim()) {
+          setDeliveryAddress(defaultAddr.address_line);
+        }
+        setAccountOrders(apiOrders.map((o) => mapApiOrderSummary(o, currentUser)));
+        setCurrentUser({
+          ...currentUser,
+          name: profile.name || currentUser.name,
+          phone: profile.phone || currentUser.phone,
+          birthDate: profile.birthDate || currentUser.birthDate,
+          membershipCode: profile.membershipCode || currentUser.membershipCode,
+          customerCode: profile.customerCode || currentUser.customerCode,
+          address: defaultAddr?.address_line || currentUser.address,
+          addresses: addresses.map((a) => a.address_line),
+        });
+      } catch (err) {
+        if (!cancelled) {
+          const msg = err instanceof ApiError ? err.message : 'بارگذاری اطلاعات حساب ممکن نشد.';
+          console.warn(msg);
+        }
       }
-    }
+    })();
 
-    // 4. Update orders state so past orders match their new info
-    setOrders(prev => prev.map(o => {
-      if (o.customerId === currentUser.id || o.customerPhone === currentUser.phone) {
-        return {
-          ...o,
-          customerId: currentUser.id,
-          customerName: name,
-          customerPhone: phone,
-          customerAddress: o.customerAddress === currentUser.address ? primaryAddr : o.customerAddress
-        };
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, showMyAccountModal, apiOnline]);
+
+  // Load online order terms before checkout delivery step
+  useEffect(() => {
+    if (checkoutStep !== 'delivery' || !apiOnline) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const doc = await fetchCurrentLegalDocument('online_order_terms');
+        if (!cancelled) {
+          setOrderTerms(doc);
+          setTermsAccepted(false);
+        }
+      } catch {
+        if (!cancelled) setOrderTerms(null);
       }
-      return o;
-    }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [checkoutStep, apiOnline]);
 
-    // 5. Update parent state & current user localStorage
-    setCurrentUser(updatedUser);
-    localStorage.setItem('pachini_current_user', JSON.stringify(updatedUser));
-    localStorage.setItem('beryoon_current_user', JSON.stringify(updatedUser));
+  // Prefetch customer addresses when opening cart for checkout
+  useEffect(() => {
+    if (!isCartOpen || !apiOnline || !currentUser || currentUser.role !== 'customer') return;
+    if (accountAddresses.length > 0) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const addresses = await fetchCustomerAddresses();
+        if (cancelled) return;
+        setAccountAddresses(addresses);
+        const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
+        if (defaultAddr?.address_line && !deliveryAddress.trim()) {
+          setDeliveryAddress(defaultAddr.address_line);
+        }
+      } catch {
+        // ignore — checkout can still use typed address
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isCartOpen, apiOnline, currentUser?.id]);
 
-    // 6. Set current delivery address to the updated primary address
-    setDeliveryAddress(primaryAddr);
-  };
+  const refreshAccountAddresses = useCallback(async () => {
+    if (!apiOnline || !currentUser || currentUser.role !== 'customer') return;
+    const addresses = await fetchCustomerAddresses();
+    setAccountAddresses(addresses);
+    const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
+    setProfileAddress(defaultAddr?.address_line || '');
+    setProfileAddresses(addresses.filter((a) => a.id !== defaultAddr?.id).map((a) => a.address_line));
+    return addresses;
+  }, [apiOnline, currentUser]);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
 
@@ -414,10 +520,104 @@ export const PublicView: React.FC<PublicViewProps> = ({
       return;
     }
 
-    persistUserProfileData(profileName, profilePhone, profileAddress, profileAddresses, profileGender, profileBirthDate);
+    if (!apiOnline) {
+      alert('اتصال به سرور برقرار نیست. لطفاً بعداً دوباره تلاش کنید.');
+      return;
+    }
 
-    alert('تغییرات مشخصات و آدرس‌های شما با موفقیت ثبت شد!');
-    handleCloseAccountModal();
+    setIsSavingProfile(true);
+    try {
+      let version = profileVersion;
+      if (version == null) {
+        const profile = await fetchCustomerProfile();
+        version = profile.version ?? 0;
+      }
+      const updated = await updateCustomerProfile({
+        version,
+        name: profileName.trim(),
+        birth_date: profileBirthDate.trim() || null,
+      });
+      setProfileVersion(updated.version ?? version);
+
+      if (profileAddress.trim()) {
+        const existingDefault = accountAddresses.find((a) => a.is_default) ?? accountAddresses[0];
+        if (existingDefault) {
+          if (existingDefault.address_line !== profileAddress.trim()) {
+            await updateCustomerAddress(existingDefault.id, {
+              version: existingDefault.version,
+              address_line: profileAddress.trim(),
+              recipient_name: profileName.trim() || currentUser.name,
+              recipient_phone: profilePhone.trim() || currentUser.phone,
+            });
+          }
+        } else {
+          await createCustomerAddress({
+            label: 'اصلی',
+            recipient_name: profileName.trim() || currentUser.name,
+            recipient_phone: profilePhone.trim() || currentUser.phone,
+            address_line: profileAddress.trim(),
+            is_default: true,
+          });
+        }
+        await refreshAccountAddresses();
+      }
+
+      setCurrentUser({
+        ...currentUser,
+        name: updated.name || profileName.trim(),
+        phone: updated.phone || profilePhone.trim(),
+        birthDate: updated.birthDate || profileBirthDate,
+        gender: profileGender,
+        address: profileAddress.trim(),
+        addresses: profileAddresses,
+        membershipCode: updated.membershipCode || currentUser.membershipCode,
+        customerCode: updated.customerCode || currentUser.customerCode,
+      });
+      setDeliveryAddress(profileAddress.trim() || deliveryAddress);
+      alert('تغییرات مشخصات و آدرس‌های شما با موفقیت ثبت شد!');
+      handleCloseAccountModal();
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : 'ذخیره مشخصات ممکن نشد.';
+      alert(msg);
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleAddAccountAddress = async (line: string) => {
+    if (!line.trim() || !currentUser) return;
+    if (!apiOnline) {
+      alert('اتصال به سرور برقرار نیست.');
+      return;
+    }
+    try {
+      await createCustomerAddress({
+        label: 'آدرس',
+        recipient_name: currentUser.name || profileName || 'مشتری',
+        recipient_phone: currentUser.phone || profilePhone,
+        address_line: line.trim(),
+        is_default: accountAddresses.length === 0,
+      });
+      await refreshAccountAddresses();
+      setNewAddressInput('');
+      setDeliveryAddress(line.trim());
+      alert('نشانی جدید با موفقیت ثبت شد!');
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'ثبت آدرس ممکن نشد.');
+    }
+  };
+
+  const handleDeleteAccountAddress = async (address: ApiCustomerAddress) => {
+    if (!apiOnline) {
+      alert('اتصال به سرور برقرار نیست.');
+      return;
+    }
+    try {
+      await deleteCustomerAddress(address.id);
+      await refreshAccountAddresses();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'حذف آدرس ممکن نشد.');
+    }
   };
 
   const categories = useMemo(() => {
@@ -596,14 +796,13 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const cartDeliveryFee = cartSubtotal > 0 && isFreeDelivery ? 0 : settings.deliveryFee;
   const cartTotal = cartSubtotal > 0 ? Math.max(0, cartSubtotal + cartTax + cartDeliveryFee - cartTotalDiscount) : 0;
 
-  // Checkout submission
-  const handlePlaceOrder = () => {
-    if (!currentUser) {
+  // Checkout submission via API (no localStorage orders)
+  const handlePlaceOrder = async () => {
+    if (!currentUser || currentUser.role !== 'customer' || !apiOnline) {
       setShowAuthModalInPublic(true);
       return;
     }
 
-    // Check if store is closed or today capacity is full when placing non-preorder
     if (!isPreOrder && settings.isStoreOpen === false) {
       alert('مشتری گرامی، در حال حاضر سفارش‌گیری برای امروز متوقف است. لطفاً حالت پیش‌سفارش را برای روزهای آینده انتخاب بفرمایید.');
       return;
@@ -624,149 +823,134 @@ export const PublicView: React.FC<PublicViewProps> = ({
       return;
     }
 
-    setIsPlacingOrder(true);
+    if (!orderTerms || !termsAccepted) {
+      alert('لطفاً شرایط ثبت سفارش آنلاین را مطالعه و تأیید کنید.');
+      return;
+    }
 
-    // Persist gender & birthDate if entered during checkout
-    const matchingCust = customers.find(c => c.id === currentUser.id || c.phone === currentUser.phone);
-    const finalGender = checkoutGender || currentUser.gender || matchingCust?.gender || 'male';
-    const finalBirthDate = checkoutBirthDate || currentUser.birthDate || matchingCust?.birthDate || '';
-    
-    persistUserProfileData(
-      currentUser.name,
-      currentUser.phone,
-      deliveryAddress,
-      currentUser.addresses || [],
-      finalGender,
-      finalBirthDate
-    );
-
-    setTimeout(() => {
-      // Calculate final points
-      const earnedPoints = Math.floor(cartSubtotal / 10000); // 1 point per 10k Tomans spent
-      const redeemedPoints = useLoyaltyPoints ? maxRedeemablePoints : 0;
-      const finalUserPoints = Math.max(0, (currentUser.loyaltyPoints || 0) - redeemedPoints + earnedPoints);
-
-      const updatedUser: User = {
-        ...currentUser,
-        gender: finalGender,
-        birthDate: finalBirthDate,
-        loyaltyPoints: finalUserPoints
+    const quoteItems = cart.map((item) => {
+      const rawId = item.menuItem.id.split('-')[0];
+      return {
+        menu_item_id: Number(rawId),
+        quantity: item.quantity,
       };
+    }).filter((item) => Number.isFinite(item.menu_item_id) && item.menu_item_id > 0);
 
-      // Sync user back to users list in localStorage
-      const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
-      if (savedUsersStr) {
-        try {
-          const usersList: User[] = JSON.parse(savedUsersStr);
-          const updatedUsersList = usersList.map(u => u.id === currentUser.id ? updatedUser : u);
-          localStorage.setItem('pachini_users', JSON.stringify(updatedUsersList));
-        } catch (_) {
-          // ignore error
-        }
+    if (quoteItems.length === 0) {
+      alert('اقلام سبد خرید معتبر نیست. لطفاً منو را تازه‌سازی کنید.');
+      return;
+    }
+
+    setIsPlacingOrder(true);
+    const idemKey = checkoutIdempotencyKey;
+
+    try {
+      let termsDoc = orderTerms;
+      if (!termsDoc) {
+        termsDoc = await fetchCurrentLegalDocument('online_order_terms');
+        setOrderTerms(termsDoc);
       }
 
-      // Sync back to current user session
-      localStorage.setItem('pachini_current_user', JSON.stringify(updatedUser));
-      setCurrentUser(updatedUser);
+      const matchedAddress = accountAddresses.find((a) => a.address_line === deliveryAddress.trim());
+      const preIso = preOrderDates.find((d) => d.dateStr === preOrderDate)?.isoDate;
 
-      let nextOrderNum = 1045;
-      const storedVal = localStorage.getItem('beryoon_next_order_number');
-      if (storedVal) {
-        nextOrderNum = parseInt(storedVal, 10);
-      } else {
-        const maxNum = orders.reduce((max, o) => {
-          if (o.orderNumber && o.orderNumber.startsWith('PA-')) {
-            const num = parseInt(o.orderNumber.replace('PA-', ''), 10);
-            return num > max ? num : max;
-          }
-          return max;
-        }, 1044);
-        nextOrderNum = maxNum + 1;
-      }
-      localStorage.setItem('beryoon_next_order_number', String(nextOrderNum + 1));
+      const quote = await createCheckoutQuote({
+        items: quoteItems,
+        order_type: isPreOrder ? 'preorder' : 'immediate',
+        ...(isPreOrder
+          ? {
+              delivery_date: preIso,
+              delivery_slot_id: preOrderSlot,
+            }
+          : {}),
+        ...(matchedAddress
+          ? { address_id: matchedAddress.id }
+          : {
+              delivery_address: {
+                label: 'تحویل',
+                recipient_name: currentUser.name,
+                recipient_phone: currentUser.phone,
+                address_line: deliveryAddress.trim(),
+              },
+            }),
+        ...(activeCoupon ? { coupon_code: activeCoupon } : {}),
+        payment_method: paymentMethod,
+      });
 
-      const orderNumber = `PA-${nextOrderNum}`;
-      const newOrder: Order = {
-        id: `o-${Date.now()}`,
-        orderNumber,
-        customerId: currentUser.id,
-        customerName: currentUser.name,
-        customerPhone: currentUser.phone,
-        customerAddress: deliveryAddress,
-        items: cart.map(i => ({
+      const created = await createOrder({
+        quote_token: quote.quote_token,
+        ...(matchedAddress
+          ? { address_id: matchedAddress.id }
+          : {
+              delivery_address: {
+                label: 'تحویل',
+                recipient_name: currentUser.name,
+                recipient_phone: currentUser.phone,
+                address_line: deliveryAddress.trim(),
+              },
+            }),
+        payment_method: paymentMethod,
+        accepted_terms_version: termsDoc.version,
+        notes: orderNotes.trim() || undefined,
+        idempotencyKey: idemKey,
+      });
+
+      const mappedOrder = mapCreatedOrder(created.order, {
+        currentUser,
+        deliveryAddress: deliveryAddress.trim(),
+        cartItems: cart.map((i) => ({
           menuItemId: i.menuItem.id,
           name: i.menuItem.name,
           price: i.menuItem.price,
-          quantity: i.quantity
+          quantity: i.quantity,
         })),
-        subtotal: cartSubtotal,
-        discount: cartTotalDiscount,
-        tax: cartTax,
-        deliveryFee: cartDeliveryFee,
-        totalAmount: cartTotal,
-        paymentMethod: paymentMethod,
-        status: 'pending',
-        createdAt: getPersianDateTime(new Date()),
         notes: orderNotes.trim() || undefined,
-        isPreOrder: isPreOrder,
-        preOrderTargetDate: isPreOrder ? preOrderDate : undefined,
-        preOrderTargetSlot: isPreOrder ? preOrderSlot : undefined
-      };
-
-      // Update orders in parent state / local storage
-      setOrders(prev => [newOrder, ...prev]);
-
-      // Decrease dailyStock of ordered menu items ONLY if it is an immediate order for today (!isPreOrder)
-      if (setMenuItems && !isPreOrder) {
-        setMenuItems(prev => prev.map(item => {
-          const orderedItem = cart.find(cartItem => cartItem.menuItem.id === item.id);
-          if (orderedItem && item.dailyStock !== undefined) {
-            const nextStock = Math.max(0, item.dailyStock - orderedItem.quantity);
-            return {
-              ...item,
-              dailyStock: nextStock,
-              isAvailable: nextStock > 0 ? item.isAvailable : false
-            };
-          }
-          return item;
-        }));
-      }
-
-      // Update customer CRM / loyalty metrics
-      setCustomers(prev => {
-        const existingCustIdx = prev.findIndex(c => c.phone === currentUser.phone);
-        if (existingCustIdx > -1) {
-          return prev.map((c, idx) => idx === existingCustIdx ? {
-            ...c,
-            totalOrders: c.totalOrders + 1,
-            totalSpent: c.totalSpent + cartTotal,
-            loyaltyPoints: finalUserPoints,
-            address: deliveryAddress
-          } : c);
-        } else {
-          const newCust: Customer = {
-            id: currentUser.id,
-            name: currentUser.name,
-            phone: currentUser.phone,
-            address: deliveryAddress,
-            loyaltyPoints: finalUserPoints,
-            joinDate: getPersianDate(new Date()),
-            totalOrders: 1,
-            totalSpent: cartTotal
-          };
-          return [...prev, newCust];
-        }
+        isPreOrder,
+        preOrderDate: isPreOrder ? preOrderDate : undefined,
+        preOrderSlot: isPreOrder ? preOrderSlot : undefined,
       });
 
-      setOrderSuccessDetails(newOrder);
+      if (paymentMethod === 'online') {
+        const payment = await startOrderPayment(created.order.id, {
+          return_url: `${window.location.origin}/orders`,
+          idempotencyKey: newIdempotencyKey(),
+        });
+        if (payment.next_action?.type === 'redirect' && 'redirect_url' in payment.next_action) {
+          const redirectUrl = String(payment.next_action.redirect_url || '');
+          if (redirectUrl) {
+            window.location.assign(redirectUrl);
+            return;
+          }
+        }
+      }
+
+      if (checkoutGender || checkoutBirthDate) {
+        setCurrentUser({
+          ...currentUser,
+          gender: checkoutGender || currentUser.gender,
+          birthDate: checkoutBirthDate || currentUser.birthDate,
+          address: deliveryAddress.trim(),
+        });
+      }
+
+      setAccountOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)]);
+      setOrderSuccessDetails(mappedOrder);
       setCart([]);
       setOrderNotes('');
       setPromoInput('');
       setActiveCoupon('');
       setUseLoyaltyPoints(false);
+      setTermsAccepted(false);
       setIsCartOpen(false);
+      setCheckoutIdempotencyKey(newIdempotencyKey());
+    } catch (err) {
+      const msg = err instanceof ApiError
+        ? err.message
+        : 'ثبت سفارش ممکن نشد. لطفاً دوباره تلاش کنید.';
+      alert(msg);
+    } finally {
       setIsPlacingOrder(false);
-    }, 1200);
+    }
   };
 
   const triggerPrint = () => {
@@ -890,9 +1074,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             <div className="border-t border-slate-100 my-1" />
 
                             <button
-                              onClick={() => {
-                                setCurrentUser(null);
+                              onClick={async () => {
                                 setIsProfileDropdownOpen(false);
+                                await onLogout?.();
                                 navigate('/');
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-red-50 text-red-600 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
@@ -918,9 +1102,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             <div className="border-t border-slate-100 my-1" />
 
                             <button
-                              onClick={() => {
-                                setCurrentUser(null);
+                              onClick={async () => {
                                 setIsProfileDropdownOpen(false);
+                                await onLogout?.();
                                 navigate('/');
                               }}
                               className="w-full text-right px-4 py-2.5 hover:bg-red-50 text-red-600 font-black text-xs transition-colors flex items-center gap-2 border-none bg-transparent cursor-pointer"
@@ -1814,45 +1998,70 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           {currentUser ? (
                             <div className="space-y-4">
                               {/* Saved Address Cards Selection */}
-                              {(currentUser.address || (profileAddresses && profileAddresses.length > 0)) && (
+                              {(accountAddresses.length > 0 || currentUser.address || (profileAddresses && profileAddresses.length > 0)) && (
                                 <div className="space-y-1.5">
                                   <span className="block text-[10px] font-black text-slate-500">انتخاب از آدرس‌های ذخیره‌شده:</span>
                                   <div className="space-y-2 max-h-[160px] overflow-y-auto overflow-x-hidden pr-1 w-full">
-                                    {currentUser.address && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setDeliveryAddress(currentUser.address)}
-                                        className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
-                                          deliveryAddress === currentUser.address
-                                            ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black'
-                                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
-                                        }`}
-                                      >
-                                        <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${deliveryAddress === currentUser.address ? 'text-brand-primary' : 'text-slate-400'}`} />
-                                        <div className="flex-1">
-                                          <p className="font-black text-[9px] text-brand-primary">📍 آدرس اصلی حساب کاربری:</p>
-                                          <p className="leading-relaxed mt-0.5">{currentUser.address}</p>
-                                        </div>
-                                      </button>
+                                    {accountAddresses.length > 0 ? (
+                                      accountAddresses.map((addr) => (
+                                        <button
+                                          key={addr.id}
+                                          type="button"
+                                          onClick={() => setDeliveryAddress(addr.address_line)}
+                                          className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
+                                            deliveryAddress === addr.address_line
+                                              ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black'
+                                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
+                                          }`}
+                                        >
+                                          <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${deliveryAddress === addr.address_line ? 'text-brand-primary' : 'text-slate-400'}`} />
+                                          <div className="flex-1">
+                                            <p className="font-black text-[9px] text-brand-primary">
+                                              {addr.is_default ? '📍 آدرس پیش‌فرض:' : `📍 ${addr.label || 'آدرس ذخیره شده'}:`}
+                                            </p>
+                                            <p className="leading-relaxed mt-0.5">{addr.address_line}</p>
+                                          </div>
+                                        </button>
+                                      ))
+                                    ) : (
+                                      <>
+                                        {currentUser.address && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setDeliveryAddress(currentUser.address)}
+                                            className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
+                                              deliveryAddress === currentUser.address
+                                                ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black'
+                                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
+                                            }`}
+                                          >
+                                            <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${deliveryAddress === currentUser.address ? 'text-brand-primary' : 'text-slate-400'}`} />
+                                            <div className="flex-1">
+                                              <p className="font-black text-[9px] text-brand-primary">📍 آدرس اصلی حساب کاربری:</p>
+                                              <p className="leading-relaxed mt-0.5">{currentUser.address}</p>
+                                            </div>
+                                          </button>
+                                        )}
+                                        {profileAddresses.map((addr, idx) => (
+                                          <button
+                                            key={idx}
+                                            type="button"
+                                            onClick={() => setDeliveryAddress(addr)}
+                                            className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
+                                              deliveryAddress === addr
+                                                ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black'
+                                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
+                                            }`}
+                                          >
+                                            <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${deliveryAddress === addr ? 'text-brand-primary' : 'text-slate-400'}`} />
+                                            <div className="flex-1">
+                                              <p className="font-black text-[9px] text-slate-500">📍 آدرس ذخیره شده {idx + 1}:</p>
+                                              <p className="leading-relaxed mt-0.5">{addr}</p>
+                                            </div>
+                                          </button>
+                                        ))}
+                                      </>
                                     )}
-                                    {profileAddresses && profileAddresses.map((addr, idx) => (
-                                      <button
-                                        key={idx}
-                                        type="button"
-                                        onClick={() => setDeliveryAddress(addr)}
-                                        className={`w-full text-right p-3 rounded-xl text-xs border transition-all flex items-start gap-2 cursor-pointer ${
-                                          deliveryAddress === addr
-                                            ? 'bg-white border-brand-primary ring-1 ring-brand-primary/20 text-slate-900 font-black'
-                                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
-                                        }`}
-                                      >
-                                        <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${deliveryAddress === addr ? 'text-brand-primary' : 'text-slate-400'}`} />
-                                        <div className="flex-1">
-                                          <p className="font-black text-[9px] text-slate-500">📍 آدرس ذخیره شده {idx + 1}:</p>
-                                          <p className="leading-relaxed mt-0.5">{addr}</p>
-                                        </div>
-                                      </button>
-                                    ))}
                                   </div>
                                 </div>
                               )}
@@ -1872,24 +2081,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     type="button"
                                     onClick={() => {
                                       if (newAddressInput.trim()) {
-                                        const updatedAddresses = [...profileAddresses, newAddressInput.trim()];
-                                        setProfileAddresses(updatedAddresses);
-                                        setDeliveryAddress(newAddressInput.trim());
-                                        setNewAddressInput('');
-
-                                        const storedUsers = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
-                                        if (storedUsers && currentUser) {
-                                          try {
-                                            const parsed: User[] = JSON.parse(storedUsers);
-                                            const index = parsed.findIndex(u => u.id === currentUser.id);
-                                            if (index !== -1) {
-                                              parsed[index].addresses = updatedAddresses;
-                                              localStorage.setItem('pachini_users', JSON.stringify(parsed));
-                                            }
-                                          } catch (_) {
-                                            // ignore error
-                                          }
-                                        }
+                                        void handleAddAccountAddress(newAddressInput.trim());
                                       }
                                     }}
                                     className="px-3.5 py-2 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-xl text-xs font-black transition-all cursor-pointer border-none"
@@ -1913,10 +2105,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                               {/* First Order Birth Date & Gender prompt (Shown ONLY once on first order if not set yet) */}
                               {(() => {
-                                const matchingCust = customers.find(c => c.id === currentUser.id || c.phone === currentUser.phone);
-                                const userOrders = orders.filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone);
-                                const hasPriorOrders = userOrders.length > 0;
-                                const hasProfileInfo = Boolean(currentUser.gender || currentUser.birthDate || matchingCust?.gender || matchingCust?.birthDate);
+                                const hasPriorOrders = accountOrders.length > 0;
+                                const hasProfileInfo = Boolean(currentUser.gender || currentUser.birthDate || currentUser.birthDate);
 
                                 if (hasPriorOrders || hasProfileInfo) {
                                   return null;
@@ -2079,6 +2269,33 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             <span className="font-mono text-brand-primary font-black">{cartTotal.toLocaleString('fa-IR')} تومان</span>
                           </div>
                         </div>
+
+                        {/* Online order terms acceptance */}
+                        <div className="mt-4 p-3 rounded-2xl border border-slate-200 bg-white space-y-2 text-right">
+                          {orderTerms ? (
+                            <>
+                              <p className="text-[11px] font-black text-slate-800">{orderTerms.title} (نسخه {orderTerms.version.toLocaleString('fa-IR')})</p>
+                              <div className="max-h-24 overflow-y-auto text-[10px] text-slate-500 leading-relaxed whitespace-pre-wrap border border-slate-100 rounded-xl p-2 bg-slate-50">
+                                {orderTerms.body}
+                              </div>
+                              <label className="flex items-start gap-2 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={termsAccepted}
+                                  onChange={(e) => setTermsAccepted(e.target.checked)}
+                                  className="mt-0.5 accent-brand-primary"
+                                />
+                                <span className="text-[11px] font-bold text-slate-700 leading-relaxed">
+                                  شرایط ثبت سفارش آنلاین را مطالعه کردم و می‌پذیرم.
+                                </span>
+                              </label>
+                            </>
+                          ) : (
+                            <p className="text-[11px] text-amber-700 font-bold">
+                              {apiOnline ? 'در حال بارگذاری شرایط سفارش...' : 'برای ثبت سفارش، اتصال به سرور لازم است.'}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -2124,8 +2341,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        disabled={isPlacingOrder || (currentUser && !deliveryAddress.trim())}
-                        onClick={handlePlaceOrder}
+                        disabled={
+                          isPlacingOrder
+                          || (Boolean(currentUser) && !deliveryAddress.trim())
+                          || (apiOnline && (!orderTerms || !termsAccepted))
+                        }
+                        onClick={() => { void handlePlaceOrder(); }}
                         className="flex-1 h-12 bg-brand-primary hover:bg-brand-primary/95 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-xs rounded-xl cursor-pointer transition-all border-none flex items-center justify-center gap-1.5 shadow-md shadow-brand-primary/10"
                       >
                         <CheckCircle className="w-4 h-4" />
@@ -2145,7 +2366,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       {/* Invoice / Order Receipt Success Modal */}
       <AnimatePresence>
         {orderSuccessDetails && (() => {
-          const currentActiveOrder = orders.find(o => o.id === orderSuccessDetails.id || o.orderNumber === orderSuccessDetails.orderNumber) || orderSuccessDetails;
+          const currentActiveOrder = orderSuccessDetails;
           return (
             <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
               <motion.div 
@@ -2424,10 +2645,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             navigate('/');
           }
         }}
-        customers={customers}
-        setCustomers={setCustomers}
-        orders={orders}
-        setOrders={setOrders}
+        settings={settings}
         onSuccess={(user) => {
           setCurrentUser(user);
           setShowAuthModalInPublic(false);
@@ -2712,7 +2930,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         </span>
                       )}
                     </div>
-                    <p className="text-[10px] text-slate-400 font-bold mt-0.5">مدیریت سفارش‌ها، آدرس‌ها، امتیازها و مشخصات حساب کاربری</p>
+                    <p className="text-[10px] text-slate-400 font-bold mt-0.5">مدیریت سفارش‌ها، آدرس‌ها و مشخصات حساب کاربری</p>
                   </div>
                 </div>
                 <button
@@ -2725,10 +2943,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
               </div>
 
               {/* Tabs Navigation */}
-              <div className="grid grid-cols-4 border-b border-slate-100 bg-slate-50 shrink-0 h-16 w-full">
+              <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 shrink-0 h-16 w-full">
                 {[
                   { id: 'orders', label: 'سفارشات', emoji: '📋' },
-                  { id: 'loyalty', label: 'امتیاز', emoji: '⭐' },
                   { id: 'addresses', label: 'آدرس‌ها', emoji: '📍' },
                   { id: 'profile', label: 'پروفایل', emoji: '👤' }
                 ].map(t => {
@@ -2737,10 +2954,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <button
                       key={t.id}
                       onClick={() => {
-                        const tabId = t.id as 'orders' | 'loyalty' | 'addresses' | 'profile';
+                        const tabId = t.id as 'orders' | 'addresses' | 'profile';
                         setMyAccountActiveTab(tabId);
                         if (tabId === 'orders') navigate('/orders');
-                        else if (tabId === 'loyalty') navigate('/club');
                         else if (tabId === 'addresses') navigate('/addresses');
                         else if (tabId === 'profile') navigate('/account');
                       }}
@@ -2760,7 +2976,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               {/* Tab Content Area */}
               <div className="p-5 overflow-y-auto flex-1 flex flex-col">
                 {myAccountActiveTab === 'orders' && (() => {
-                  const userOrders = orders.filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone);
+                  const userOrders = accountOrders;
                   const totalSpent = userOrders.reduce((sum, o) => sum + o.totalAmount, 0);
 
                   return (
@@ -2805,9 +3021,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               statusText = 'لغو شده';
                             }
 
-                            // Summary of items names
-                            const itemsSummary = order.items.map(it => `${it.name} (${it.quantity.toLocaleString('fa-IR')}x)`).join('، ');
-
                             return (
                               <div key={order.id} className="p-3 sm:p-4 rounded-2xl border border-slate-150 bg-white shadow-xs hover:border-slate-300 transition-colors space-y-3">
                                 <div className="flex justify-between items-center">
@@ -2825,7 +3038,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 {/* Items summary */}
                                 <p className="text-[11px] sm:text-xs text-slate-500 text-right line-clamp-1 leading-relaxed">
                                   <span className="font-bold text-slate-600">اقلام سفارش: </span>
-                                  {itemsSummary}
+                                  {order.items.length > 0
+                                    ? order.items.map(it => `${it.name} (${it.quantity.toLocaleString('fa-IR')}x)`).join('، ')
+                                    : 'جزئیات اقلام پس از باز کردن سفارش نمایش داده می‌شود'}
                                 </p>
 
                                 <div className="flex justify-between items-center pt-2 border-t border-slate-100">
@@ -2946,8 +3161,15 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                               <button
                                                 key={star}
                                                 type="button"
-                                                onClick={() => {
-                                                  setOrders(prev => prev.map(o => o.id === order.id ? { ...o, rating: star } : o));
+                                                onClick={async () => {
+                                                  try {
+                                                    if (apiOnline) {
+                                                      await submitOrderFeedback(order.id, { rating: star });
+                                                    }
+                                                    setAccountOrders(prev => prev.map(o => o.id === order.id ? { ...o, rating: star } : o));
+                                                  } catch (err) {
+                                                    alert(err instanceof ApiError ? err.message : 'ثبت امتیاز ممکن نشد.');
+                                                  }
                                                 }}
                                                 className="text-amber-400 hover:scale-120 transition-transform cursor-pointer text-base bg-transparent border-none p-0"
                                               >
@@ -2973,10 +3195,20 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                             />
                                             <button
                                               type="button"
-                                              onClick={() => {
+                                              onClick={async () => {
                                                 const comment = activeFeedbackComments[order.id] || '';
-                                                setOrders(prev => prev.map(o => o.id === order.id ? { ...o, feedback: comment } : o));
-                                                alert('دیدگاه ارزشمند شما ثبت شد. ممنون از بازخورد شما! ❤️');
+                                                try {
+                                                  if (apiOnline) {
+                                                    await submitOrderFeedback(order.id, {
+                                                      rating: order.rating || 5,
+                                                      comment,
+                                                    });
+                                                  }
+                                                  setAccountOrders(prev => prev.map(o => o.id === order.id ? { ...o, feedback: comment } : o));
+                                                  alert('دیدگاه ارزشمند شما ثبت شد. ممنون از بازخورد شما! ❤️');
+                                                } catch (err) {
+                                                  alert(err instanceof ApiError ? err.message : 'ثبت دیدگاه ممکن نشد.');
+                                                }
                                               }}
                                               className="px-3 py-1.5 bg-brand-primary hover:bg-brand-primary/95 text-white font-black text-[10px] rounded-xl cursor-pointer border-none"
                                             >
@@ -3004,8 +3236,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   );
                 })()}
 
-                {myAccountActiveTab === 'loyalty' && (() => {
-                  const userOrders = orders.filter(o => o.customerId === currentUser.id || o.customerPhone === currentUser.phone);
+                {false && myAccountActiveTab === 'loyalty' && (() => {
+                  const userOrders = accountOrders;
                   const currentPoints = currentUser.loyaltyPoints || 0;
                   const milestones = [50, 100, 200, 500, 1000];
                   const nextMilestone = milestones.find(m => m > currentPoints) || 1000;
@@ -3098,7 +3330,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                 {myAccountActiveTab === 'addresses' && (
                   <div className="space-y-4 text-right flex flex-col flex-1">
-                    {/* Add new address section */}
                     <div className="bg-slate-50 p-4 rounded-2xl border border-slate-150 space-y-3">
                       <label className="block text-[11px] font-extrabold text-slate-700">➕ افزودن نشانی جدید جهت ارسال با پیک:</label>
                       <div className="flex gap-2">
@@ -3113,11 +3344,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           type="button"
                           onClick={() => {
                             if (!newAddressInput.trim()) return;
-                            const updatedAddresses = [...profileAddresses, newAddressInput.trim()];
-                            setProfileAddresses(updatedAddresses);
-                            persistUserProfileData(profileName, profilePhone, profileAddress, updatedAddresses);
-                            setNewAddressInput('');
-                            alert('نشانی فرعی جدید با موفقیت اضافه و ذخیره شد!');
+                            void handleAddAccountAddress(newAddressInput.trim());
                           }}
                           className="px-4 py-2 bg-brand-primary hover:bg-brand-primary/95 text-white rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border-none"
                         >
@@ -3126,161 +3353,109 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Addresses Cards list */}
                     <div className="space-y-2.5">
                       <h4 className="font-extrabold text-xs text-slate-800">📍 نشانی‌های ذخیره شده شما:</h4>
 
-                      {/* Primary default address */}
-                      {profileAddress ? (
-                        <div className="p-3.5 rounded-2xl border-2 border-brand-primary/20 bg-brand-primary/5 space-y-3 relative overflow-hidden">
-                          <div className="flex justify-between items-start gap-4">
-                            <p className="text-xs text-slate-800 font-extrabold leading-relaxed">
-                              🏠 {profileAddress}
-                            </p>
-                            <div className="flex items-center gap-3 shrink-0">
-                              <span className="bg-brand-primary text-white text-[9px] font-black px-2 py-0.5 rounded-md shrink-0">پیش‌فرض</span>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteAddress(true)}
-                                className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer border-none bg-transparent shrink-0"
-                                title="حذف"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {confirmDeleteAddress && (
-                            <div className="mt-2 p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-right">
-                              <p className="text-red-700 font-bold mb-2">آیا از حذف این آدرس مطمئن هستید؟</p>
-                              <div className="flex gap-2 justify-end">
-                                <button 
-                                  type="button"
-                                  onClick={() => { 
-                                    setProfileAddress('');
-                                    persistUserProfileData(profileName, profilePhone, '', profileAddresses);
-                                    setConfirmDeleteAddress(false); 
-                                  }}
-                                  className="px-3 py-1.5 bg-red-700 text-white rounded-lg font-bold text-xs cursor-pointer border-none"
-                                >
-                                  بله، حذف شود
-                                </button>
-                                <button 
-                                  type="button"
-                                  onClick={() => setConfirmDeleteAddress(false)}
-                                  className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-xs cursor-pointer text-slate-650 font-medium"
-                                >
-                                  انصراف
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          <div className="flex gap-2 justify-end pt-2 border-t border-brand-primary/10">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDeliveryAddress(profileAddress);
-                                alert('این نشانی برای سفارش فعلی شما انتخاب گردید.');
-                              }}
-                              className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold transition-all border-none ${
-                                deliveryAddress === profileAddress
-                                  ? 'bg-brand-primary text-white'
-                                  : 'bg-white hover:bg-slate-100 text-slate-600 shadow-xs'
-                              }`}
-                            >
-                              {deliveryAddress === profileAddress ? '✓ انتخاب شده برای سفارش فعلی' : 'انتخاب برای سفارش فعلی'}
-                            </button>
-                          </div>
+                      {accountAddresses.length === 0 ? (
+                        <div className="p-4 text-center rounded-2xl bg-brand-light border border-brand-primary/10 text-[11px] text-brand-primary leading-relaxed font-semibold">
+                          ⚠️ هنوز نشانی ثبت نشده است. لطفاً یک آدرس اضافه کنید.
                         </div>
                       ) : (
-                        <div className="p-4 text-center rounded-2xl bg-brand-light border border-brand-primary/10 text-[11px] text-brand-primary leading-relaxed font-semibold">
-                          ⚠️ نشانی اصلی (پیش‌فرض) ثبت نشده است. لطفاً یک آدرس را به عنوان آدرس اصلی تعریف کنید.
-                        </div>
-                      )}
-
-                      {/* Extra sub addresses */}
-                      {profileAddresses.map((addr, idx) => {
-                        return (
-                          <div key={idx} className="p-3.5 rounded-2xl border border-slate-150 bg-white hover:border-slate-300 transition-all space-y-3">
-                            <div className="flex justify-between items-start gap-4">
-                              <p className="text-xs text-slate-700 font-medium leading-relaxed">
-                                📍 {addr}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteSubAddressIdx(idx)}
-                                className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer border-none bg-transparent shrink-0"
-                                title="حذف"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-
-                            {confirmDeleteSubAddressIdx === idx && (
-                              <div className="mt-2 p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-right">
-                                <p className="text-red-700 font-bold mb-2">آیا از حذف این آدرس مطمئن هستید؟</p>
-                                <div className="flex gap-2 justify-end">
-                                  <button 
+                        accountAddresses.map((addr) => {
+                          const isDefault = addr.is_default;
+                          return (
+                            <div
+                              key={addr.id}
+                              className={`p-3.5 rounded-2xl space-y-3 relative overflow-hidden ${
+                                isDefault
+                                  ? 'border-2 border-brand-primary/20 bg-brand-primary/5'
+                                  : 'border border-slate-150 bg-white hover:border-slate-300 transition-all'
+                              }`}
+                            >
+                              <div className="flex justify-between items-start gap-4">
+                                <p className={`text-xs leading-relaxed ${isDefault ? 'text-slate-800 font-extrabold' : 'text-slate-700 font-medium'}`}>
+                                  {isDefault ? '🏠' : '📍'} {addr.address_line}
+                                </p>
+                                <div className="flex items-center gap-3 shrink-0">
+                                  {isDefault && (
+                                    <span className="bg-brand-primary text-white text-[9px] font-black px-2 py-0.5 rounded-md shrink-0">پیش‌فرض</span>
+                                  )}
+                                  <button
                                     type="button"
-                                    onClick={() => { 
-                                      const updated = profileAddresses.filter((_, i) => i !== idx);
-                                      setProfileAddresses(updated);
-                                      persistUserProfileData(profileName, profilePhone, profileAddress, updated);
-                                      setConfirmDeleteSubAddressIdx(null); 
-                                    }}
-                                    className="px-3 py-1.5 bg-red-700 text-white rounded-lg font-bold text-xs cursor-pointer border-none"
+                                    onClick={() => setConfirmDeleteSubAddressIdx(addr.id)}
+                                    className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer border-none bg-transparent shrink-0"
+                                    title="حذف"
                                   >
-                                    بله، حذف شود
-                                  </button>
-                                  <button 
-                                    type="button"
-                                    onClick={() => setConfirmDeleteSubAddressIdx(null)}
-                                    className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-xs cursor-pointer text-slate-650 font-medium"
-                                  >
-                                    انصراف
+                                    <Trash2 className="w-4 h-4" />
                                   </button>
                                 </div>
                               </div>
-                            )}
 
-                            <div className="flex gap-2 justify-end pt-2 border-t border-slate-100">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const oldPrimary = profileAddress;
-                                  const newPrimary = addr;
-                                  const filteredSubs = profileAddresses.filter((_, i) => i !== idx);
-                                  const updatedSubs = oldPrimary ? [...filteredSubs, oldPrimary] : filteredSubs;
-                                  
-                                  setProfileAddress(newPrimary);
-                                  setProfileAddresses(updatedSubs);
-                                  persistUserProfileData(profileName, profilePhone, newPrimary, updatedSubs);
-                                  alert('نشانی اصلی شما با موفقیت به این آدرس تغییر کرد!');
-                                }}
-                                className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold border-none transition-colors"
-                              >
-                                ⭐ قرار دادن به عنوان پیش‌فرض
-                              </button>
+                              {confirmDeleteSubAddressIdx === addr.id && (
+                                <div className="mt-2 p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-right">
+                                  <p className="text-red-700 font-bold mb-2">آیا از حذف این آدرس مطمئن هستید؟</p>
+                                  <div className="flex gap-2 justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await handleDeleteAccountAddress(addr);
+                                        setConfirmDeleteSubAddressIdx(null);
+                                      }}
+                                      className="px-3 py-1.5 bg-red-700 text-white rounded-lg font-bold text-xs cursor-pointer border-none"
+                                    >
+                                      بله، حذف شود
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteSubAddressIdx(null)}
+                                      className="px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-xs cursor-pointer text-slate-650 font-medium"
+                                    >
+                                      انصراف
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
 
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDeliveryAddress(addr);
-                                  alert('این نشانی برای سفارش فعلی شما انتخاب گردید.');
-                                }}
-                                className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold transition-all border-none ${
-                                  deliveryAddress === addr
-                                    ? 'bg-brand-primary text-white'
-                                    : 'bg-slate-50 hover:bg-slate-100 text-slate-600'
-                                }`}
-                              >
-                                {deliveryAddress === addr ? '✓ انتخاب شده برای سفارش فعلی' : 'انتخاب برای سفارش فعلی'}
-                              </button>
+                              <div className="flex gap-2 justify-end pt-2 border-t border-slate-100">
+                                {!isDefault && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        await updateCustomerAddress(addr.id, {
+                                          version: addr.version,
+                                          is_default: true,
+                                        });
+                                        await refreshAccountAddresses();
+                                        alert('نشانی اصلی شما با موفقیت به این آدرس تغییر کرد!');
+                                      } catch (err) {
+                                        alert(err instanceof ApiError ? err.message : 'به‌روزرسانی آدرس ممکن نشد.');
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold border-none transition-colors"
+                                  >
+                                    ⭐ قرار دادن به عنوان پیش‌فرض
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDeliveryAddress(addr.address_line);
+                                    alert('این نشانی برای سفارش فعلی شما انتخاب گردید.');
+                                  }}
+                                  className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold transition-all border-none ${
+                                    deliveryAddress === addr.address_line
+                                      ? 'bg-brand-primary text-white'
+                                      : 'bg-slate-50 hover:bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {deliveryAddress === addr.address_line ? '✓ انتخاب شده برای سفارش فعلی' : 'انتخاب برای سفارش فعلی'}
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })
+                      )}
                     </div>
                   </div>
                 )}
@@ -3383,25 +3558,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                setCustomers(prev => prev.filter(c => c.id !== currentUser.id && c.phone !== currentUser.phone));
-                                const savedUsersStr = localStorage.getItem('pachini_users') || localStorage.getItem('beryoon_users');
-                                if (savedUsersStr) {
-                                  try {
-                                    const usersList: User[] = JSON.parse(savedUsersStr);
-                                    const updated = usersList.filter((u: User) => u.id !== currentUser.id && u.phone !== currentUser.phone);
-                                    localStorage.setItem('pachini_users', JSON.stringify(updated));
-                                  } catch (_) {
-                                    // ignore error
-                                  }
-                                }
-                                setCurrentUser(null);
+                              onClick={async () => {
+                                await onLogout?.();
                                 handleCloseAccountModal();
-                                alert('حساب کاربری شما با موفقیت حذف شد.');
+                                alert('از حساب خارج شدید. برای حذف دائم داده‌ها با پشتیبانی اتراق تماس بگیرید.');
                               }}
                               className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-[10px] font-black hover:bg-red-700 transition-colors cursor-pointer border-none"
                             >
-                              بله، حذف قطعی حساب
+                              بله، خروج و حذف درخواست
                             </button>
                           </div>
                         </div>
@@ -3432,10 +3596,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     </button>
                     <button 
                       form="profileForm" 
-                      type="submit" 
-                      className="flex-1 h-12 bg-red-700 hover:bg-red-800 text-white rounded-xl font-black text-sm border-none cursor-pointer transition-all"
+                      type="submit"
+                      disabled={isSavingProfile}
+                      className="flex-1 h-12 bg-red-700 hover:bg-red-800 disabled:bg-slate-300 text-white rounded-xl font-black text-sm border-none cursor-pointer transition-all"
                     >
-                      ذخیره تغییرات
+                      {isSavingProfile ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
                     </button>
                   </div>
                 ) : (
@@ -3553,7 +3718,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
               {currentUser ? (
                 <button
                   type="button"
-                  onClick={() => setCurrentUser(null)}
+                  onClick={async () => {
+                    await onLogout?.();
+                    navigate('/');
+                  }}
                   className="text-red-500 hover:text-red-400 transition-colors bg-transparent border-none p-0 text-xs font-bold cursor-pointer"
                 >
                   خروج از حساب کاربری

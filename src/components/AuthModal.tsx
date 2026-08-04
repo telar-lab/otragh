@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Customer, Order, StoreSettings } from '../types';
+import { User, StoreSettings } from '../types';
 import { Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone, User as UserIcon } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { adminLogin } from '../api/admin';
@@ -15,10 +15,6 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (user: User) => void;
-  customers?: Customer[];
-  setCustomers?: React.Dispatch<React.SetStateAction<Customer[]>>;
-  orders?: Order[];
-  setOrders?: React.Dispatch<React.SetStateAction<Order[]>>;
   settings?: StoreSettings;
 }
 
@@ -45,7 +41,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
-  setCustomers,
   settings,
 }) => {
   const [view, setView] = useState<AuthView>('signin');
@@ -226,27 +221,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           ? { name: name.trim(), address: address.trim() || undefined }
           : {}),
       });
-
-      if (setCustomers && otpPurpose === 'register') {
-        setCustomers((prev) => {
-          const exists = prev.some((c) => c.phone === user.phone);
-          if (exists) return prev;
-          return [
-            ...prev,
-            {
-              id: user.id,
-              name: user.name,
-              phone: user.phone,
-              address: address.trim() || 'ثبت نشده',
-              joinDate: new Date().toLocaleDateString('fa-IR'),
-              totalOrders: 0,
-              totalSpent: 0,
-              membershipCode: user.membershipCode,
-              customerCode: user.customerCode,
-            },
-          ];
-        });
-      }
 
       setSuccess(`خوش آمدید، جناب ${user.name}!`);
       setTimeout(() => {
