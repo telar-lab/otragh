@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/v1/telegram/bot/sendMessage",
+      "destination": "/api/relay?route=bot_sendMessage"
+    },
+    {
+      "source": "/v1/telegram/gateway/:method",
+      "destination": "/api/relay?route=gateway&method=:method"
+    }
+  ]
+}

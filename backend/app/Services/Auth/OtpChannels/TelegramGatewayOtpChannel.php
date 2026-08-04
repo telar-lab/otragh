@@ -3,8 +3,8 @@
 namespace App\Services\Auth\OtpChannels;
 
 use App\Contracts\OtpDeliveryChannel;
+use App\Services\Auth\TelegramHttp;
 use App\Support\PhoneNormalizer;
-use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 final class TelegramGatewayOtpChannel implements OtpDeliveryChannel
@@ -31,12 +31,9 @@ final class TelegramGatewayOtpChannel implements OtpDeliveryChannel
         $requestId = null;
 
         if ($this->checkAbility) {
-            $ability = Http::withToken($this->token)
-                ->acceptJson()
-                ->asJson()
-                ->post('https://gatewayapi.telegram.org/checkSendAbility', [
-                    'phone_number' => $phone,
-                ]);
+            $ability = TelegramHttp::gateway('checkSendAbility', $this->token, [
+                'phone_number' => $phone,
+            ]);
 
             if (! $ability->ok() || $ability->json('ok') !== true) {
                 throw new RuntimeException('Telegram Gateway checkSendAbility failed: '.($ability->json('error') ?? $ability->body()));
@@ -56,10 +53,7 @@ final class TelegramGatewayOtpChannel implements OtpDeliveryChannel
             $payload['request_id'] = $requestId;
         }
 
-        $response = Http::withToken($this->token)
-            ->acceptJson()
-            ->asJson()
-            ->post('https://gatewayapi.telegram.org/sendVerificationMessage', $payload);
+        $response = TelegramHttp::gateway('sendVerificationMessage', $this->token, $payload);
 
         if (! $response->ok() || $response->json('ok') !== true) {
             throw new RuntimeException('Telegram Gateway sendVerificationMessage failed: '.($response->json('error') ?? $response->body()));

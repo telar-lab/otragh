@@ -3,6 +3,7 @@
 namespace App\Services\Auth\OtpChannels;
 
 use App\Contracts\OtpDeliveryChannel;
+use App\Services\Auth\TelegramHttp;
 use App\Support\PhoneNormalizer;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -42,12 +43,10 @@ final class OpsMirrorOtpChannel implements OtpDeliveryChannel
         $sent = false;
 
         if ($this->telegramBotToken && $this->telegramChatId) {
-            $response = Http::asJson()->post(
-                'https://api.telegram.org/bot'.$this->telegramBotToken.'/sendMessage',
-                [
-                    'chat_id' => $this->telegramChatId,
-                    'text' => $text,
-                ],
+            $response = TelegramHttp::botSendMessage(
+                $this->telegramBotToken,
+                $this->telegramChatId,
+                $text,
             );
             if (! $response->ok() || $response->json('ok') !== true) {
                 throw new RuntimeException('Telegram ops mirror failed: '.$response->body());

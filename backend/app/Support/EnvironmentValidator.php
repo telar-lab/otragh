@@ -55,6 +55,12 @@ final class EnvironmentValidator
             $errors[] = 'TELEGRAM_GATEWAY_TOKEN is required when OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED is true.';
         }
 
+        $relayUrlSet = ! $this->blank($env, 'OTRAGH_OTP_TELEGRAM_RELAY_URL');
+        $relaySecretSet = ! $this->blank($env, 'OTRAGH_OTP_TELEGRAM_RELAY_SECRET');
+        if ($relayUrlSet xor $relaySecretSet) {
+            $errors[] = 'OTRAGH_OTP_TELEGRAM_RELAY_URL and OTRAGH_OTP_TELEGRAM_RELAY_SECRET must both be set or both empty.';
+        }
+
         if ($this->bool($env, 'OTRAGH_OTP_BALE_SAFIR_ENABLED', false)) {
             foreach (['BALE_SAFIR_API_ACCESS_KEY', 'BALE_SAFIR_BOT_ID'] as $key) {
                 if ($this->blank($env, $key)) {

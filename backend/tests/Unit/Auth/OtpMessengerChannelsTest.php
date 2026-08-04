@@ -3,6 +3,7 @@
 namespace Tests\Unit\Auth;
 
 use App\Services\Auth\OtpChannels\BaleSafirOtpChannel;
+use App\Services\Auth\OtpChannels\OpsMirrorOtpChannel;
 use App\Services\Auth\OtpChannels\TelegramGatewayOtpChannel;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -24,6 +25,62 @@ class OtpMessengerChannelsTest extends TestCase
                 && $request['code'] === '654321'
                 && $request->hasHeader('Authorization', 'Bearer tg-token');
         });
+    }
+
+    public function test_telegram_gateway_uses_relay_when_configured(): void
+    {
+        config([
+            'services.telegram_relay.url' => 'https://relay.example.test',
+            'services.telegram_relay.secret' => 'relay-secret',
+        ]);
+
+        Http::fake([
+            'relay.example.test/v1/telegram/gateway/sendVerificationMessage' => Http::response(['ok' => true, 'result' => []], 200),
+        ]);
+
+        $channel = new TelegramGatewayOtpChannel(token: 'tg-token', ttlSeconds: 120, checkAbility: false);
+        $channel->send('09121234567', '654321', 'login');
+
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+
+            return $request->url() === 'https://relay.example.test/v1/telegram/gateway/sendVerificationMessage'
+                && $request->hasHeader('Authorization', 'Bearer relay-secret')
+                && ($data['access_token'] ?? null) === 'tg-token'
+                && ($data['code'] ?? null) === '654321';
+        });
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'gatewayapi.telegram.org'));
+    }
+
+    public function test_ops_mirror_telegram_uses_relay_when_configured(): void
+    {
+        config([
+            'services.telegram_relay.url' => 'https://relay.example.test',
+            'services.telegram_relay.secret' => 'relay-secret',
+        ]);
+
+        Http::fake([
+            'relay.example.test/v1/telegram/bot/sendMessage' => Http::response(['ok' => true, 'result' => []], 200),
+        ]);
+
+        $channel = new OpsMirrorOtpChannel(
+            telegramBotToken: 'bot-token',
+            telegramChatId: '-1001',
+            baleBotToken: null,
+            baleChatId: null,
+        );
+        $channel->send('09121234567', '111222', 'register');
+
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+
+            return $request->url() === 'https://relay.example.test/v1/telegram/bot/sendMessage'
+                && $request->hasHeader('Authorization', 'Bearer relay-secret')
+                && ($data['bot_token'] ?? null) === 'bot-token'
+                && ($data['chat_id'] ?? null) === '-1001'
+                && str_contains((string) ($data['text'] ?? ''), '111222');
+        });
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'api.telegram.org'));
     }
 
     public function test_bale_safir_sends_otp_message(): void

@@ -69,6 +69,21 @@ class EnvironmentValidatorTest extends TestCase
         );
     }
 
+    public function test_telegram_relay_url_and_secret_must_be_paired(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_OTP_TELEGRAM_RELAY_URL' => 'https://relay.example.test',
+            'OTRAGH_OTP_TELEGRAM_RELAY_SECRET' => '',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains(
+            'OTRAGH_OTP_TELEGRAM_RELAY_URL and OTRAGH_OTP_TELEGRAM_RELAY_SECRET must both be set or both empty.',
+            $result['errors'],
+        );
+    }
+
     public function test_valid_deploy_config_passes(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
