@@ -496,6 +496,7 @@ class ComposerStaticInit6f9c0a6a98bf2da6f22a00286e2d48d9
         'App\\Enums\\PaymentMethod' => __DIR__ . '/../..' . '/app/Enums/PaymentMethod.php',
         'App\\Enums\\ServiceAreaMode' => __DIR__ . '/../..' . '/app/Enums/ServiceAreaMode.php',
         'App\\Enums\\UserRole' => __DIR__ . '/../..' . '/app/Enums/UserRole.php',
+        'App\\Http\\Controllers\\Api\\Debug\\TempDebugController' => __DIR__ . '/../..' . '/app/Http/Controllers/Api/Debug/TempDebugController.php',
         'App\\Http\\Controllers\\Api\\V1\\Admin\\ConsentController' => __DIR__ . '/../..' . '/app/Http/Controllers/Api/V1/Admin/ConsentController.php',
         'App\\Http\\Controllers\\Api\\V1\\Admin\\CouponController' => __DIR__ . '/../..' . '/app/Http/Controllers/Api/V1/Admin/CouponController.php',
         'App\\Http\\Controllers\\Api\\V1\\Admin\\InventoryController' => __DIR__ . '/../..' . '/app/Http/Controllers/Api/V1/Admin/InventoryController.php',

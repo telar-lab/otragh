@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Http\Controllers\Api\Debug;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+// TEMPORARY: for diagnosing the customer OTP session bug. Remove after resolution.
+final class TempDebugController extends Controller
+{
+    private const TOKEN = '813ceae4f5510202fe6b77d4eb1f7a351e08fcbab2622e6d';
+
+    public function logs(Request $request): JsonResponse
+    {
+        $this->assertAllowed($request);
+
+        $lines = min((int) $request->query('lines', 200), 1000);
+        $grep = $request->query('grep');
+        $path = storage_path('logs/laravel.log');
+
+        if (! is_file($path)) {
+            return response()->json(['lines' => []]);
+        }
+
+        $all = file($path, FILE_IGNORE_NEW_LINES) ?: [];
+        $tail = array_slice($all, -$lines);
+
+        if (is_string($grep) && $grep !== '') {
+            $tail = array_values(array_filter(
+                $tail,
+                fn (string $line): bool => str_contains(strtolower($line), strtolower($grep))
+            ));
+        }
+
+        return response()->json(['lines' => $tail]);
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $this->assertAllowed($request);
+
+        $limit = min((int) $request->query('limit', 10), 50);
+
+        $rows = DB::table('sessions')
+            ->orderByDesc('last_activity')
+            ->limit($limit)
+            ->get(['id', 'user_id', 'last_activity', 'ip_address'])
+            ->map(fn ($row) => [
+                'id' => $row->id,
+                'user_id' => $row->user_id,
+                'last_activity' => $row->last_activity,
+                'last_activity_at' => Carbon::createFromTimestamp($row->last_activity)->toIso8601String(),
+                'ip_address' => $row->ip_address,
+            ]);
+
+        return response()->json(['sessions' => $rows]);
+    }
+
+    public function sessionTrace(Request $request): JsonResponse
+    {
+        $this->assertAllowed($request);
+
+        $cookieName = config('session.cookie');
+        $rawCookiePresent = $request->cookies->get($cookieName) !== null;
+        $resolvedId = $request->hasSession() ? $request->session()->getId() : null;
+
+        $dbRow = $resolvedId
+            ? DB::table('sessions')->where('id', $resolvedId)->first(['id', 'user_id', 'last_activity'])
+            : null;
+
+        return response()->json([
+            'server_time' => microtime(true),
+            'cookie_name' => $cookieName,
+            'raw_cookie_present' => $rawCookiePresent,
+            'resolved_session_id' => $resolvedId,
+            'auth_check' => Auth::check(),
+            'auth_id' => Auth::id(),
+            'db_row_for_this_session' => $dbRow,
+            'session_keys' => array_keys($request->session()->all()),
+        ]);
+    }
+
+    private function assertAllowed(Request $request): void
+    {
+        if (app()->environment('production') || $request->header('X-Debug-Token') !== self::TOKEN) {
+            abort(404);
+        }
+    }
+}

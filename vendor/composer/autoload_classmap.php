@@ -22,6 +22,7 @@ return array(
     'App\\Enums\\PaymentMethod' => $baseDir . '/app/Enums/PaymentMethod.php',
     'App\\Enums\\ServiceAreaMode' => $baseDir . '/app/Enums/ServiceAreaMode.php',
     'App\\Enums\\UserRole' => $baseDir . '/app/Enums/UserRole.php',
+    'App\\Http\\Controllers\\Api\\Debug\\TempDebugController' => $baseDir . '/app/Http/Controllers/Api/Debug/TempDebugController.php',
     'App\\Http\\Controllers\\Api\\V1\\Admin\\ConsentController' => $baseDir . '/app/Http/Controllers/Api/V1/Admin/ConsentController.php',
     'App\\Http\\Controllers\\Api\\V1\\Admin\\CouponController' => $baseDir . '/app/Http/Controllers/Api/V1/Admin/CouponController.php',
     'App\\Http\\Controllers\\Api\\V1\\Admin\\InventoryController' => $baseDir . '/app/Http/Controllers/Api/V1/Admin/InventoryController.php',
