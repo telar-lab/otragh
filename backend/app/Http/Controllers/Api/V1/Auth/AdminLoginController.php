@@ -28,6 +28,7 @@ final class AdminLoginController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->save(); // force DB write before response; avoids terminate()-phase race on the next request
 
         $user = $request->user();
         if (! $user instanceof User) {
