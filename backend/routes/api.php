@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Debug\TempDebugController;
 use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentController;
 use App\Http\Controllers\Api\V1\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\InventoryController as AdminInventoryController;
@@ -30,6 +31,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('/meta', MetaController::class);
+
+    // TEMPORARY: for diagnosing the customer OTP session bug. Remove after resolution.
+    Route::prefix('_debug')->group(function (): void {
+        Route::get('/logs', [TempDebugController::class, 'logs']);
+        Route::get('/sessions', [TempDebugController::class, 'sessions']);
+        Route::get('/session-trace', [TempDebugController::class, 'sessionTrace']);
+    });
 
     Route::prefix('auth')->group(function (): void {
         Route::post('/admin/login', AdminLoginController::class)->middleware('throttle:login');
