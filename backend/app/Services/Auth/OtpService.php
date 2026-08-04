@@ -8,7 +8,6 @@ use App\Models\Customer;
 use App\Models\OtpChallenge;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
-use App\Services\Sms\SmsProvider;
 use App\Support\PhoneNormalizer;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 final class OtpService
 {
     public function __construct(
-        private readonly SmsProvider $smsProvider,
+        private readonly OtpChannelFanOut $otpChannels,
         private readonly AuditLogger $auditLogger,
     ) {}
 
@@ -86,7 +85,7 @@ final class OtpService
             'ip_address' => request()->ip(),
         ]);
 
-        $this->smsProvider->sendOtp($normalizedPhone, $code, $purpose->value);
+        $this->otpChannels->dispatch($normalizedPhone, $code, $purpose->value);
 
         if (! app()->environment('production')) {
             cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
@@ -184,7 +183,7 @@ final class OtpService
             'ip_address' => request()->ip(),
         ]);
 
-        $this->smsProvider->sendOtp($normalizedPhone, $code, OtpPurpose::AdminPasswordReset->value);
+        $this->otpChannels->dispatch($normalizedPhone, $code, OtpPurpose::AdminPasswordReset->value);
 
         if (! app()->environment('production')) {
             cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);

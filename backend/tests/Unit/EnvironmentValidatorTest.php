@@ -54,6 +54,21 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertContains('SMSIR_OTP_TEMPLATE_ID is required.', $result['errors']);
     }
 
+    public function test_telegram_gateway_enabled_requires_token(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED' => 'true',
+            'TELEGRAM_GATEWAY_TOKEN' => '',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains(
+            'TELEGRAM_GATEWAY_TOKEN is required when OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED is true.',
+            $result['errors'],
+        );
+    }
+
     public function test_valid_deploy_config_passes(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([

@@ -25,6 +25,10 @@ return [
         'request_limit_per_ip' => (int) env('OTRAGH_OTP_REQUEST_LIMIT_IP', 20),
         'request_decay_seconds' => (int) env('OTRAGH_OTP_REQUEST_DECAY_SECONDS', 3600),
         'retention_days' => (int) env('OTRAGH_OTP_RETENTION_DAYS', 90),
+        'telegram_gateway_enabled' => filter_var(env('OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'telegram_gateway_check_ability' => filter_var(env('OTRAGH_OTP_TELEGRAM_GATEWAY_CHECK_ABILITY', false), FILTER_VALIDATE_BOOLEAN),
+        'bale_safir_enabled' => filter_var(env('OTRAGH_OTP_BALE_SAFIR_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'ops_mirror_enabled' => filter_var(env('OTRAGH_OTP_OPS_MIRROR_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'sms' => [

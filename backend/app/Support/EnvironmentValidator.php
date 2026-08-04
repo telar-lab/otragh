@@ -51,6 +51,29 @@ final class EnvironmentValidator
             }
         }
 
+        if ($this->bool($env, 'OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED', false) && $this->blank($env, 'TELEGRAM_GATEWAY_TOKEN')) {
+            $errors[] = 'TELEGRAM_GATEWAY_TOKEN is required when OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED is true.';
+        }
+
+        if ($this->bool($env, 'OTRAGH_OTP_BALE_SAFIR_ENABLED', false)) {
+            foreach (['BALE_SAFIR_API_ACCESS_KEY', 'BALE_SAFIR_BOT_ID'] as $key) {
+                if ($this->blank($env, $key)) {
+                    $errors[] = "{$key} is required when OTRAGH_OTP_BALE_SAFIR_ENABLED is true.";
+                }
+            }
+        }
+
+        if ($this->bool($env, 'OTRAGH_OTP_OPS_MIRROR_ENABLED', false)) {
+            $hasTelegram = ! $this->blank($env, 'OTRAGH_OTP_OPS_TELEGRAM_BOT_TOKEN') && ! $this->blank($env, 'OTRAGH_OTP_OPS_TELEGRAM_CHAT_ID');
+            $hasBale = ! $this->blank($env, 'OTRAGH_OTP_OPS_BALE_BOT_TOKEN') && ! $this->blank($env, 'OTRAGH_OTP_OPS_BALE_CHAT_ID');
+            if (! $hasTelegram && ! $hasBale) {
+                $errors[] = 'OTRAGH_OTP_OPS_MIRROR_ENABLED requires Telegram and/or Bale bot token + chat id.';
+            }
+            if ($appEnv === 'production') {
+                $warnings[] = 'OTRAGH_OTP_OPS_MIRROR_ENABLED mirrors OTP codes to staff chats; keep this disabled in production.';
+            }
+        }
+
         $paymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
         if (! in_array($paymentDriver, ['fake', 'zarinpal'], true)) {
             $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake or zarinpal.';

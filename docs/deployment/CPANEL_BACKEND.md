@@ -120,9 +120,23 @@ Set in `$HOME/otragh-app/shared/.env`:
 - `OTRAGH_ADMIN_PASSWORD` before first `db:seed`
 - `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` for `/api/v1/health/ready`
 - `OTRAGH_SMS_DRIVER=fake` until SMS.ir credentials are approved (`SMSIR_API_KEY`, `SMSIR_OTP_TEMPLATE_ID`)
+- Optional multi-channel OTP (same generated code fan-out; works on staging and production):
+  - `OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED=true` + `TELEGRAM_GATEWAY_TOKEN` from [Telegram Gateway](https://gateway.telegram.org) ([API](https://core.telegram.org/gateway/api)) — delivery to Telegram **Verification Codes** by phone (no bot `/start`)
+  - `OTRAGH_OTP_BALE_SAFIR_ENABLED=true` + `BALE_SAFIR_API_ACCESS_KEY` + `BALE_SAFIR_BOT_ID` from Bale business [Safir](https://docs.bale.ai/safir)
+  - Staging-only ops mirror (plaintext OTP to staff chats): `OTRAGH_OTP_OPS_MIRROR_ENABLED=true` + Telegram/Bale bot token + chat id. **Leave disabled on production.**
 - `OTRAGH_DEBUG_TOKEN` on staging only, for the temporary diagnostic API (see below); leave unset on production so the routes 404
 
 `ops/cpanel/deploy-backend.sh` runs `php artisan otragh:validate-environment --deploy` before migrations. Locally: `php artisan otragh:validate-environment`.
+
+### Staging OTP without SMS.ir
+
+With `OTRAGH_SMS_DRIVER=fake`, codes are still logged (non-production) and available via:
+
+```bash
+curl -sS -H "X-Debug-Token: $OTRAGH_DEBUG_TOKEN" 'https://dev.otragh3.ir/api/v1/_debug/logs?grep=Fake%20SMS%20OTP&lines=20'
+```
+
+After enabling Gateway/Safir (or ops mirror), request OTP in the UI and confirm delivery on the customer phone / staff chat. Own Telegram number is free for Gateway tests.
 
 ## Smoke checks after deploy
 
