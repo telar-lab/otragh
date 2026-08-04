@@ -23,6 +23,76 @@ command_path() {
   command -v "$fallback" 2>/dev/null || return 1
 }
 
+# Keep the newest KEEP_RELEASES dirs under releases_root. Always retain
+# protected IDs (live / current) even if that briefly exceeds the cap.
+prune_old_releases() {
+  local releases_root="$1"
+  local keep_count="$2"
+  shift 2
+  local id name entry pruned=0
+  local -a ordered=()
+  local -a sorted=()
+  local -a keep_names=()
+
+  [[ -d "$releases_root" ]] || return 0
+  [[ "$keep_count" =~ ^[1-9][0-9]*$ ]] || fail "KEEP_RELEASES must be a positive integer (got: $keep_count)"
+
+  release_is_kept() {
+    local candidate="$1"
+    local kept
+    for kept in "${keep_names[@]+"${keep_names[@]}"}"; do
+      [[ "$kept" == "$candidate" ]] && return 0
+    done
+    return 1
+  }
+
+  for id in "$@"; do
+    if [[ "$id" =~ ^[0-9a-f]{40}$ && -d "$releases_root/$id" ]] && ! release_is_kept "$id"; then
+      keep_names+=("$id")
+    fi
+  done
+
+  shopt -s nullglob
+  for entry in "$releases_root"/*; do
+    [[ -d "$entry" ]] || continue
+    name="$(basename "$entry")"
+    [[ "$name" =~ ^[0-9a-f]{40}$ ]] || continue
+    ordered+=("$entry")
+  done
+  shopt -u nullglob
+
+  if ((${#ordered[@]} == 0)); then
+    return 0
+  fi
+
+  while IFS= read -r entry; do
+    [[ -n "$entry" ]] || continue
+    sorted+=("$(basename "$entry")")
+  done < <(ls -1dt "${ordered[@]}")
+
+  for name in "${sorted[@]}"; do
+    if ((${#keep_names[@]} >= keep_count)); then
+      break
+    fi
+    if ! release_is_kept "$name"; then
+      keep_names+=("$name")
+    fi
+  done
+
+  for name in "${sorted[@]}"; do
+    if release_is_kept "$name"; then
+      continue
+    fi
+    log "Pruning old backend release $name"
+    rm -rf -- "$releases_root/$name"
+    pruned=$((pruned + 1))
+  done
+
+  if ((pruned > 0)); then
+    log "Pruned $pruned old backend release(s); keeping up to $keep_count"
+  fi
+}
+
 # Sync source_dir/ into target_dir/. When preserve_host_dirs=1, keep
 # .well-known/ and cgi-bin/ in the target (document-root AutoSSL / host dirs).
 sync_tree() {
@@ -199,6 +269,14 @@ log "Running database migrations"
 
 ln -sfn "$release_dir" "$APP_ROOT/current"
 printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
+
+live_marker="$(tr -d '\r\n' < "$PUBLIC_PATH/.otragh-release" 2>/dev/null || true)"
+current_link=""
+if [[ -L "$APP_ROOT/current" ]]; then
+  current_link="$(basename "$(readlink "$APP_ROOT/current")")"
+fi
+keep_releases="${KEEP_RELEASES:-5}"
+prune_old_releases "$releases_root" "$keep_releases" "$release_id" "$live_marker" "$current_link"
 
 health_url="${HEALTHCHECK_URL:-}"
 if [[ -n "$health_url" ]]; then
