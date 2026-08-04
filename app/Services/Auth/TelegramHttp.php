@@ -1,5 +1,7 @@
 <?php
 
+// Staging: set OTRAGH_OTP_TELEGRAM_RELAY_* then redeploy so config:cache refreshes.
+
 namespace App\Services\Auth;
 
 use Illuminate\Http\Client\Response;
