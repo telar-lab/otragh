@@ -43,6 +43,22 @@ return [
         'webhook_secret' => env('SMSIR_WEBHOOK_SECRET'),
     ],
 
+    'telegram_gateway' => [
+        'token' => env('TELEGRAM_GATEWAY_TOKEN'),
+    ],
+
+    'bale_safir' => [
+        'api_access_key' => env('BALE_SAFIR_API_ACCESS_KEY'),
+        'bot_id' => env('BALE_SAFIR_BOT_ID'),
+    ],
+
+    'otp_ops_mirror' => [
+        'telegram_bot_token' => env('OTRAGH_OTP_OPS_TELEGRAM_BOT_TOKEN'),
+        'telegram_chat_id' => env('OTRAGH_OTP_OPS_TELEGRAM_CHAT_ID'),
+        'bale_bot_token' => env('OTRAGH_OTP_OPS_BALE_BOT_TOKEN'),
+        'bale_chat_id' => env('OTRAGH_OTP_OPS_BALE_CHAT_ID'),
+    ],
+
     'zarinpal' => [
         'merchant_id' => env('ZARINPAL_MERCHANT_ID'),
         'sandbox' => filter_var(env('ZARINPAL_SANDBOX', true), FILTER_VALIDATE_BOOLEAN),

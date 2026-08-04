@@ -42,6 +42,28 @@ final class PhoneNormalizer
         return substr($normalizedPhone, 0, 4).'***'.substr($normalizedPhone, -3);
     }
 
+    /** E.164 for Telegram Gateway (+98912...). */
+    public static function toE164(string $normalizedPhone): string
+    {
+        $normalized = self::normalize($normalizedPhone);
+        if ($normalized === null) {
+            throw new InvalidArgumentException('Phone number is invalid.');
+        }
+
+        return '+98'.substr($normalized, 1);
+    }
+
+    /** Bale Safir format (98912... without plus). */
+    public static function toBalePhone(string $normalizedPhone): string
+    {
+        $normalized = self::normalize($normalizedPhone);
+        if ($normalized === null) {
+            throw new InvalidArgumentException('Phone number is invalid.');
+        }
+
+        return '98'.substr($normalized, 1);
+    }
+
     private static function toWesternDigits(string $value): string
     {
         $persian = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
