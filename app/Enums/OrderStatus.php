@@ -8,4 +8,5 @@ enum OrderStatus: string
     case Confirmed = 'confirmed';
     case Completed = 'completed';
     case Cancelled = 'cancelled';
+    case Voided = 'voided';
 }

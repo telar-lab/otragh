@@ -1,0 +1,391 @@
+<?php
+
+namespace App\Services\Customer;
+
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Support\PhoneNormalizer;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class AdminCustomerService
+{
+    private const INACTIVE_DAYS = 30;
+
+    private const CHURN_DAYS = 90;
+
+    public function __construct(
+        private readonly CustomerAddressService $addresses,
+        private readonly AuditLogger $auditLogger,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function list(array $filters): LengthAwarePaginator
+    {
+        $perPage = min(max((int) ($filters['per_page'] ?? 25), 1), 100);
+        $query = Customer::query();
+
+        if (empty($filters['include_archived'])) {
+            $query->whereNull('archived_at');
+        }
+
+        if (! empty($filters['search'])) {
+            $search = '%'.$filters['search'].'%';
+            $query->where(function (Builder $builder) use ($search): void {
+                $builder->where('name', 'like', $search)
+                    ->orWhere('normalized_phone', 'like', $search)
+                    ->orWhere('membership_code', 'like', $search)
+                    ->orWhere('customer_code', 'like', $search);
+            });
+        }
+
+        $this->applySegment($query, (string) ($filters['segment'] ?? 'all'));
+
+        if (! empty($filters['from'])) {
+            $query->where('created_at', '>=', $filters['from']);
+        }
+
+        if (! empty($filters['to'])) {
+            $query->where('created_at', '<=', $filters['to']);
+        }
+
+        $sort = in_array($filters['sort'] ?? null, ['created_at', 'name', 'total_orders', 'total_spent'], true)
+            ? $filters['sort']
+            : 'created_at';
+        $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+        $query->orderBy($sort, $direction);
+
+        return $query->paginate($perPage);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public function create(array $input, User $actor): Customer
+    {
+        $normalizedPhone = PhoneNormalizer::normalize($input['phone']);
+
+        $taken = Customer::query()->where('normalized_phone', $normalizedPhone)->exists();
+        if ($taken) {
+            throw ValidationException::withMessages([
+                'phone' => ['This phone number is already registered.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($input, $normalizedPhone, $actor): Customer {
+            $customer = Customer::query()->create([
+                'normalized_phone' => $normalizedPhone,
+                'membership_code' => $this->nextMembershipCode(),
+                'customer_code' => $this->nextCustomerCode(),
+                'name' => $input['name'],
+                'birth_date' => $input['birth_date'] ?? null,
+                'notes' => $input['notes'] ?? null,
+                'created_by_admin' => true,
+                'claimed_at' => null,
+                'user_id' => null,
+                'total_orders' => 0,
+                'total_spent' => 0,
+                'version' => 1,
+            ]);
+
+            foreach ($this->normalizeAddressInputs($input) as $addressInput) {
+                $this->addresses->create($customer, $addressInput, $actor);
+            }
+
+            $this->auditLogger->record(
+                action: 'customer.admin.create',
+                resourceType: 'customer',
+                resourceId: (string) $customer->id,
+                after: [
+                    'membership_code' => $customer->membership_code,
+                    'customer_code' => $customer->customer_code,
+                    'normalized_phone' => $customer->normalized_phone,
+                ],
+                actor: $actor,
+            );
+
+            return $customer->fresh(['addresses']);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public function update(Customer $customer, array $input, User $actor): Customer
+    {
+        $customer->assertVersion($input['version'] ?? null);
+
+        return DB::transaction(function () use ($customer, $input, $actor): Customer {
+            $before = $customer->only(['name', 'normalized_phone', 'birth_date', 'notes', 'version']);
+
+            if (array_key_exists('name', $input)) {
+                $customer->name = $input['name'];
+            }
+
+            if (array_key_exists('birth_date', $input)) {
+                $customer->birth_date = $input['birth_date'];
+            }
+
+            if (array_key_exists('notes', $input)) {
+                $customer->notes = $input['notes'];
+            }
+
+            if (array_key_exists('phone', $input) && $input['phone'] !== null) {
+                $this->applyPhoneChange($customer, (string) $input['phone']);
+            }
+
+            $customer->bumpVersion();
+            $customer->save();
+
+            if ($customer->isClaimed() && $customer->user !== null
+                && ($customer->user->name !== $customer->name || $customer->user->phone !== $customer->normalized_phone)) {
+                $customer->user->forceFill([
+                    'name' => $customer->name,
+                    'phone' => $customer->normalized_phone,
+                ])->save();
+            }
+
+            $this->auditLogger->record(
+                action: 'customer.admin.update',
+                resourceType: 'customer',
+                resourceId: (string) $customer->id,
+                before: $before,
+                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'notes', 'version']),
+                actor: $actor,
+            );
+
+            return $customer->fresh(['addresses']);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public function archive(Customer $customer, array $input, User $actor): Customer
+    {
+        $customer->assertVersion($input['version'] ?? null);
+
+        if ($customer->isArchived()) {
+            throw ValidationException::withMessages([
+                'customer' => ['Customer is already archived.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($customer, $input, $actor): Customer {
+            $this->anonymize($customer, (string) $input['reason'], $actor);
+
+            return $customer->fresh();
+        });
+    }
+
+    /**
+     * Move all orders from the source customer to the target, then archive the source.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function merge(Customer $source, array $input, User $actor): Customer
+    {
+        $source->assertVersion($input['version'] ?? null);
+
+        $target = (new Customer)->resolveRouteBinding((string) $input['target_customer_id']);
+
+        if ($target === null) {
+            throw ValidationException::withMessages([
+                'target_customer_id' => ['Target customer was not found.'],
+            ]);
+        }
+
+        if ($target->id === $source->id) {
+            throw ValidationException::withMessages([
+                'target_customer_id' => ['A customer cannot be merged into itself.'],
+            ]);
+        }
+
+        if ($source->isArchived()) {
+            throw ValidationException::withMessages([
+                'customer' => ['Source customer is already archived.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($source, $target, $actor): Customer {
+            $movedOrders = Order::query()->where('customer_id', $source->id)->update([
+                'customer_id' => $target->id,
+            ]);
+
+            $target->forceFill([
+                'total_orders' => $target->total_orders + $source->total_orders,
+                'total_spent' => $target->total_spent + $source->total_spent,
+            ]);
+            $target->bumpVersion();
+            $target->save();
+
+            $this->anonymize($source, "merged_into_customer_{$target->id}", $actor, ['total_orders' => 0, 'total_spent' => 0]);
+
+            $this->auditLogger->record(
+                action: 'customer.merge',
+                resourceType: 'customer',
+                resourceId: (string) $target->id,
+                before: ['source_customer_id' => $source->id],
+                after: ['moved_orders' => $movedOrders, 'target_total_orders' => $target->total_orders],
+                actor: $actor,
+            );
+
+            return $target->fresh();
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function ordersFor(Customer $customer, array $filters): LengthAwarePaginator
+    {
+        $perPage = min(max((int) ($filters['per_page'] ?? 25), 1), 100);
+        $query = Order::query()->where('customer_id', $customer->id)->with(['salesChannel']);
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        $query->orderByDesc('created_at');
+
+        return $query->paginate($perPage);
+    }
+
+    /**
+     * @param  array<string, int>  $extraAttributes
+     */
+    private function anonymize(Customer $customer, string $reason, User $actor, array $extraAttributes = []): void
+    {
+        $before = $customer->only(['name', 'normalized_phone']);
+
+        $customer->forceFill([
+            ...$extraAttributes,
+            'name' => 'مشتری حذف‌شده #'.$customer->id,
+            'normalized_phone' => sprintf('ARCHIVED-%d', $customer->id),
+            'archived_at' => now('UTC'),
+        ]);
+        $customer->bumpVersion();
+        $customer->save();
+
+        if ($customer->user_id !== null) {
+            User::query()->whereKey($customer->user_id)->update([
+                'name' => $customer->name,
+                'phone' => $customer->normalized_phone,
+            ]);
+            DB::table('sessions')->where('user_id', $customer->user_id)->delete();
+        }
+
+        $this->auditLogger->record(
+            action: 'customer.archive',
+            resourceType: 'customer',
+            resourceId: (string) $customer->id,
+            before: $before,
+            after: ['reason' => $reason, 'archived_at' => $customer->archived_at?->toIso8601String()],
+            actor: $actor,
+        );
+    }
+
+    private function applyPhoneChange(Customer $customer, string $phone): void
+    {
+        $normalized = PhoneNormalizer::normalize($phone);
+
+        $taken = Customer::query()
+            ->where('normalized_phone', $normalized)
+            ->where('id', '!=', $customer->id)
+            ->exists();
+
+        if ($taken) {
+            throw ValidationException::withMessages([
+                'phone' => ['This phone number is already registered.'],
+            ]);
+        }
+
+        $customer->normalized_phone = $normalized;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return list<array<string, mixed>>
+     */
+    private function normalizeAddressInputs(array $input): array
+    {
+        if (isset($input['addresses']) && is_array($input['addresses'])) {
+            return array_values($input['addresses']);
+        }
+
+        if (isset($input['address']) && is_array($input['address'])) {
+            return [$input['address']];
+        }
+
+        return [];
+    }
+
+    /**
+     * @param  Builder<Customer>  $query
+     */
+    private function applySegment(Builder $query, string $segment): void
+    {
+        match ($segment) {
+            'birthday_today' => $this->applyBirthdayToday($query),
+            'inactive' => $this->applyInactivity($query, self::INACTIVE_DAYS),
+            'churn' => $this->applyInactivity($query, self::CHURN_DAYS),
+            default => null,
+        };
+    }
+
+    /**
+     * @param  Builder<Customer>  $query
+     */
+    private function applyBirthdayToday(Builder $query): void
+    {
+        $today = Carbon::now(config('otragh.timezone', 'Asia/Tehran'));
+
+        $query->whereNotNull('birth_date')
+            ->whereMonth('birth_date', $today->month)
+            ->whereDay('birth_date', $today->day);
+    }
+
+    /**
+     * @param  Builder<Customer>  $query
+     */
+    private function applyInactivity(Builder $query, int $days): void
+    {
+        $threshold = Carbon::now('UTC')->subDays($days);
+
+        $query->whereHas('orders')
+            ->whereDoesntHave('orders', function (Builder $ordersQuery) use ($threshold): void {
+                $ordersQuery->where('created_at', '>=', $threshold);
+            });
+    }
+
+    private function nextMembershipCode(): string
+    {
+        $latest = Customer::query()->orderByDesc('id')->value('membership_code');
+
+        if ($latest === null) {
+            return 'M1000';
+        }
+
+        $number = (int) preg_replace('/\D+/', '', $latest);
+
+        return 'M'.($number + 1);
+    }
+
+    private function nextCustomerCode(): string
+    {
+        $latest = Customer::query()->orderByDesc('id')->value('customer_code');
+
+        if ($latest === null) {
+            return '1001';
+        }
+
+        return (string) (((int) $latest) + 1);
+    }
+}

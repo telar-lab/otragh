@@ -39,4 +39,9 @@ class OrderPolicy
             && $user->customer !== null
             && $order->customer_id === $user->customer->id;
     }
+
+    public function manage(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
 }

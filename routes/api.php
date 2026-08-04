@@ -1,14 +1,22 @@
 <?php
 
 use App\Http\Controllers\Api\Debug\TempDebugController;
+use App\Http\Controllers\Api\V1\Admin\AccountController as AdminAccountController;
+use App\Http\Controllers\Api\V1\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentController;
 use App\Http\Controllers\Api\V1\Admin\CouponController as AdminCouponController;
+use App\Http\Controllers\Api\V1\Admin\CustomerController as AdminCustomerController;
+use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\InventoryController as AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\LegalDocumentController as AdminLegalDocumentController;
 use App\Http\Controllers\Api\V1\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Api\V1\Admin\MenuCategoryController as AdminMenuCategoryController;
 use App\Http\Controllers\Api\V1\Admin\MenuItemController as AdminMenuItemController;
 use App\Http\Controllers\Api\V1\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Api\V1\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Api\V1\Admin\RetentionPolicyController as AdminRetentionPolicyController;
+use App\Http\Controllers\Api\V1\Admin\ShiftController as AdminShiftController;
+use App\Http\Controllers\Api\V1\Admin\SmsCampaignController as AdminSmsCampaignController;
 use App\Http\Controllers\Api\V1\Admin\StoreSettingController as AdminStoreSettingController;
 use App\Http\Controllers\Api\V1\Auth\AdminLoginController;
 use App\Http\Controllers\Api\V1\Auth\AdminPasswordOtpController;
@@ -18,6 +26,7 @@ use App\Http\Controllers\Api\V1\CheckoutController;
 use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\Customer\CustomerAddressController;
 use App\Http\Controllers\Api\V1\Customer\CustomerProfileController;
+use App\Http\Controllers\Api\V1\Customer\PaymentController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LegalDocumentController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -25,6 +34,9 @@ use App\Http\Controllers\Api\V1\MenuCategoryController;
 use App\Http\Controllers\Api\V1\MenuItemController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\Payments\PaymentWebhookController;
+use App\Http\Controllers\Api\V1\Payments\ZarinpalCallbackController;
+use App\Http\Controllers\Api\V1\SmsIrWebhookController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\StoreStatusController;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +68,10 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/legal/documents/{type}/current', [LegalDocumentController::class, 'current']);
     Route::post('/coupons/validate', [CouponController::class, 'validate']);
 
+    Route::get('/payments/zarinpal/callback', ZarinpalCallbackController::class);
+    Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class);
+    Route::post('/webhooks/sms/smsir', SmsIrWebhookController::class);
+
     Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::get('/me', [MeController::class, 'show']);
         Route::patch('/me', [MeController::class, 'update']);
@@ -78,6 +94,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
             Route::put('/orders/{order}/feedback', [OrderController::class, 'feedback']);
             Route::get('/orders/{order}/status', [OrderController::class, 'status']);
+            Route::post('/orders/{order}/payments', [PaymentController::class, 'start']);
+            Route::get('/payments/{payment}', [PaymentController::class, 'show']);
         });
 
         Route::middleware('role:admin')->prefix('admin')->group(function (): void {
@@ -115,7 +133,45 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/legal/documents/{document}/publish', [AdminLegalDocumentController::class, 'publish']);
             Route::get('/consents', [AdminConsentController::class, 'index']);
 
+            Route::get('/customers', [AdminCustomerController::class, 'index']);
+            Route::post('/customers', [AdminCustomerController::class, 'store']);
+            Route::get('/customers/{customer}', [AdminCustomerController::class, 'show']);
+            Route::patch('/customers/{customer}', [AdminCustomerController::class, 'update']);
+            Route::delete('/customers/{customer}', [AdminCustomerController::class, 'destroy']);
+            Route::post('/customers/{customer}/merge', [AdminCustomerController::class, 'merge']);
+            Route::get('/customers/{customer}/orders', [AdminCustomerController::class, 'orders']);
+
+            Route::get('/sms/campaigns', [AdminSmsCampaignController::class, 'index']);
+            Route::post('/sms/campaigns', [AdminSmsCampaignController::class, 'store']);
+            Route::get('/sms/campaigns/{campaign}', [AdminSmsCampaignController::class, 'show']);
+            Route::post('/sms/campaigns/{campaign}/cancel', [AdminSmsCampaignController::class, 'cancel']);
+            Route::get('/sms/messages', [AdminSmsCampaignController::class, 'messages']);
+
+            Route::get('/dashboard', [AdminDashboardController::class, 'show']);
+            Route::get('/reports/sales', [AdminReportController::class, 'sales']);
+            Route::get('/reports/items', [AdminReportController::class, 'items']);
+            Route::get('/reports/customers', [AdminReportController::class, 'customers']);
+            Route::post('/reports/exports', [AdminReportController::class, 'export']);
+            Route::get('/reports/exports/{export}', [AdminReportController::class, 'exportStatus']);
+
+            Route::get('/shifts', [AdminShiftController::class, 'index']);
+            Route::post('/shifts', [AdminShiftController::class, 'store']);
+            Route::post('/shifts/{shift}/close', [AdminShiftController::class, 'close']);
+            Route::get('/shifts/{shift}/z-report', [AdminShiftController::class, 'zReport']);
+
+            Route::get('/audit-logs', [AdminAuditLogController::class, 'index']);
+            Route::patch('/account', [AdminAccountController::class, 'update']);
+            Route::post('/account/revoke-other-sessions', [AdminAccountController::class, 'revokeOtherSessions']);
+            Route::get('/retention-policy', [AdminRetentionPolicyController::class, 'show']);
+            Route::patch('/retention-policy', [AdminRetentionPolicyController::class, 'update']);
+
             Route::post('/orders', [AdminOrderController::class, 'store']);
+            Route::get('/orders', [AdminOrderController::class, 'index']);
+            Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
+            Route::patch('/orders/{order}', [AdminOrderController::class, 'update']);
+            Route::post('/orders/{order}/transitions', [AdminOrderController::class, 'transitions']);
+            Route::post('/orders/{order}/void', [AdminOrderController::class, 'void']);
+            Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice']);
         });
     });
 

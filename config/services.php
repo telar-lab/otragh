@@ -38,6 +38,19 @@ return [
     'smsir' => [
         'api_key' => env('SMSIR_API_KEY'),
         'template_id' => env('SMSIR_OTP_TEMPLATE_ID'),
+        'otp_param_name' => env('SMSIR_OTP_PARAM_NAME', 'CODE'),
+        'line_number' => env('SMSIR_LINE_NUMBER'),
+        'webhook_secret' => env('SMSIR_WEBHOOK_SECRET'),
+    ],
+
+    'zarinpal' => [
+        'merchant_id' => env('ZARINPAL_MERCHANT_ID'),
+        'sandbox' => filter_var(env('ZARINPAL_SANDBOX', true), FILTER_VALIDATE_BOOLEAN),
+        'callback_url' => env('ZARINPAL_CALLBACK_URL'),
+        'allowed_return_hosts' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('ZARINPAL_ALLOWED_RETURN_HOSTS', '')),
+        ))),
     ],
 
 ];
