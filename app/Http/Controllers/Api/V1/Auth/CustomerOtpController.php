@@ -42,6 +42,7 @@ final class CustomerOtpController extends Controller
 
         Auth::login($result['user']);
         $request->session()->regenerate();
+        $request->session()->save(); // force DB write before response; avoids terminate()-phase race on the next request
 
         $user = $result['user']->loadMissing('customer');
 
