@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\Debug;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 // TEMPORARY: for diagnosing the customer OTP session bug. Remove after resolution.
@@ -81,7 +83,49 @@ final class TempDebugController extends Controller
             'auth_id' => Auth::id(),
             'db_row_for_this_session' => $dbRow,
             'session_keys' => array_keys($request->session()->all()),
+            'manual_decrypt' => $this->manualDecryptRawCookie($request, $cookieName),
         ]);
+    }
+
+    /**
+     * Bypasses the already-applied EncryptCookies middleware by re-parsing the raw
+     * Cookie header, to determine whether the session cookie decrypts successfully
+     * independent of what Store::start() ended up doing with it.
+     */
+    private function manualDecryptRawCookie(Request $request, string $cookieName): array
+    {
+        $rawHeader = (string) $request->headers->get('cookie', '');
+        $rawValue = null;
+
+        foreach (explode(';', $rawHeader) as $part) {
+            $part = trim($part);
+            if (str_starts_with($part, $cookieName.'=')) {
+                $rawValue = rawurldecode(substr($part, strlen($cookieName) + 1));
+                break;
+            }
+        }
+
+        if ($rawValue === null) {
+            return ['found_in_raw_header' => false];
+        }
+
+        try {
+            $decrypted = Crypt::decrypt($rawValue, false);
+
+            return [
+                'found_in_raw_header' => true,
+                'decrypt_success' => true,
+                'decrypted_value' => $decrypted,
+                'raw_value_length' => strlen($rawValue),
+            ];
+        } catch (DecryptException $e) {
+            return [
+                'found_in_raw_header' => true,
+                'decrypt_success' => false,
+                'decrypt_error' => $e->getMessage(),
+                'raw_value_length' => strlen($rawValue),
+            ];
+        }
     }
 
     private function assertAllowed(Request $request): void
