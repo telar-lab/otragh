@@ -123,7 +123,7 @@ Set in `$HOME/otragh-app/shared/.env`:
 - Optional multi-channel OTP (same generated code fan-out; works on staging and production):
   - `OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED=true` + `TELEGRAM_GATEWAY_TOKEN` from [Telegram Gateway](https://gateway.telegram.org) ([API](https://core.telegram.org/gateway/api)) — delivery to Telegram **Verification Codes** by phone (no bot `/start`)
   - `OTRAGH_OTP_BALE_SAFIR_ENABLED=true` + `BALE_SAFIR_API_ACCESS_KEY` + `BALE_SAFIR_BOT_ID` from Bale business [Safir](https://docs.bale.ai/safir)
-  - Staging-only ops mirror (plaintext OTP to staff chats): `OTRAGH_OTP_OPS_MIRROR_ENABLED=true` + Telegram/Bale bot token + chat id. **Leave disabled on production.**
+  - Staging-only ops mirror (plaintext OTP to staff chats): `OTRAGH_OTP_OPS_MIRROR_ENABLED=true` + `OTRAGH_OTP_OPS_TELEGRAM_BOT_TOKEN` + `OTRAGH_OTP_OPS_TELEGRAM_CHAT_ID` (and/or Bale bot token + chat id). **Leave disabled on production.** After editing shared `.env`, you must **redeploy backend** (or run `php artisan config:cache`) — deploy writes `config:cache`, so flag changes are invisible until then. Empty git commits do **not** trigger Backend CI (path filters).
 - `OTRAGH_DEBUG_TOKEN` on staging only, for the temporary diagnostic API (see below); leave unset on production so the routes 404
 
 `ops/cpanel/deploy-backend.sh` runs `php artisan otragh:validate-environment --deploy` before migrations. Locally: `php artisan otragh:validate-environment`.

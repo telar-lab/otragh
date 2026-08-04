@@ -5,6 +5,7 @@ namespace App\Services\Auth\OtpChannels;
 use App\Contracts\OtpDeliveryChannel;
 use App\Support\PhoneNormalizer;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -52,6 +53,11 @@ final class OpsMirrorOtpChannel implements OtpDeliveryChannel
                 throw new RuntimeException('Telegram ops mirror failed: '.$response->body());
             }
             $sent = true;
+            Log::info('OTP ops mirror sent', [
+                'via' => 'telegram',
+                'purpose' => $purpose,
+                'phone' => PhoneNormalizer::mask($normalizedPhone),
+            ]);
         }
 
         if ($this->baleBotToken && $this->baleChatId) {
@@ -66,6 +72,11 @@ final class OpsMirrorOtpChannel implements OtpDeliveryChannel
                 throw new RuntimeException('Bale ops mirror failed: '.$response->body());
             }
             $sent = true;
+            Log::info('OTP ops mirror sent', [
+                'via' => 'bale',
+                'purpose' => $purpose,
+                'phone' => PhoneNormalizer::mask($normalizedPhone),
+            ]);
         }
 
         if (! $sent) {
