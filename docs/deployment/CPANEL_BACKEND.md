@@ -149,3 +149,5 @@ cron-based file dumps.
 ## Rollback
 
 Re-run `deploy-backend.sh` with the previous 40-character release ID copied from `$HOME/otragh-releases/backend/`.
+
+Successful deploys prune older copies under `RELEASES_PATH`, keeping the newest `KEEP_RELEASES` (default **5**, override in `backend-deploy.env`). The live release marker and `APP_ROOT/current` are never pruned.

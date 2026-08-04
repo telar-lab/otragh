@@ -33,7 +33,7 @@ GitHub stores no cPanel hostname, password, API token, or SSH credential. cPanel
 - Deployment prefers `rsync` and automatically falls back to validated `cp` synchronization when `rsync` is unavailable.
 - Source code, `node_modules`, Git metadata, keys, and `.env` files are not published to the document root.
 - Every build exposes a non-secret `/release.json` manifest and writes `.otragh-release` in the target.
-- Previous compiled releases remain under `$HOME/otragh-releases/frontend/<deploy-commit>` for manual rollback.
+- Previous compiled releases remain under `$HOME/otragh-releases/frontend/<deploy-commit>` for manual rollback. Deploys keep only the newest `KEEP_RELEASES` (default 5).
 
 ## cPanel configuration values
 
@@ -230,7 +230,7 @@ If the explicit Cron authentication succeeds but cPanel Git clone still reports 
 
 ## Dashboard-only rollback
 
-Every successfully materialized deployment is retained under `$HOME/otragh-releases/frontend/<40-character-deploy-commit>`.
+Every successfully materialized deployment is retained under `$HOME/otragh-releases/frontend/<40-character-deploy-commit>` until pruned. `deploy-frontend.sh` keeps the newest `KEEP_RELEASES` (default 5; set in `frontend-deploy.env`).
 
 1. In File Manager, choose the earlier release directory and copy its 40-character directory name.
 2. In **Cron Jobs**, temporarily add the following once-per-minute command:

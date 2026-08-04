@@ -23,6 +23,76 @@ command_path() {
   command -v "$fallback" 2>/dev/null || return 1
 }
 
+# Keep the newest KEEP_RELEASES dirs under releases_root. Always retain
+# protected IDs (live marker) even if that briefly exceeds the cap.
+prune_old_releases() {
+  local releases_root="$1"
+  local keep_count="$2"
+  shift 2
+  local id name entry pruned=0
+  local -a ordered=()
+  local -a sorted=()
+  local -a keep_names=()
+
+  [[ -d "$releases_root" ]] || return 0
+  [[ "$keep_count" =~ ^[1-9][0-9]*$ ]] || fail "KEEP_RELEASES must be a positive integer (got: $keep_count)"
+
+  release_is_kept() {
+    local candidate="$1"
+    local kept
+    for kept in "${keep_names[@]+"${keep_names[@]}"}"; do
+      [[ "$kept" == "$candidate" ]] && return 0
+    done
+    return 1
+  }
+
+  for id in "$@"; do
+    if [[ "$id" =~ ^[0-9a-f]{40}$ && -d "$releases_root/$id" ]] && ! release_is_kept "$id"; then
+      keep_names+=("$id")
+    fi
+  done
+
+  shopt -s nullglob
+  for entry in "$releases_root"/*; do
+    [[ -d "$entry" ]] || continue
+    name="$(basename "$entry")"
+    [[ "$name" =~ ^[0-9a-f]{40}$ ]] || continue
+    ordered+=("$entry")
+  done
+  shopt -u nullglob
+
+  if ((${#ordered[@]} == 0)); then
+    return 0
+  fi
+
+  while IFS= read -r entry; do
+    [[ -n "$entry" ]] || continue
+    sorted+=("$(basename "$entry")")
+  done < <(ls -1dt "${ordered[@]}")
+
+  for name in "${sorted[@]}"; do
+    if ((${#keep_names[@]} >= keep_count)); then
+      break
+    fi
+    if ! release_is_kept "$name"; then
+      keep_names+=("$name")
+    fi
+  done
+
+  for name in "${sorted[@]}"; do
+    if release_is_kept "$name"; then
+      continue
+    fi
+    log "Pruning old frontend release $name"
+    rm -rf -- "$releases_root/$name"
+    pruned=$((pruned + 1))
+  done
+
+  if ((pruned > 0)); then
+    log "Pruned $pruned old frontend release(s); keeping up to $keep_count"
+  fi
+}
+
 sync_tree() {
   local source_dir="$1"
   local target_dir="$2"
@@ -138,4 +208,9 @@ log "Deploying frontend release to $DEPLOY_PATH"
 sync_tree "$release_dir" "$DEPLOY_PATH" 1
 
 printf '%s\n' "$release_id" > "$DEPLOY_PATH/.otragh-release"
+
+live_marker="$(tr -d '\r\n' < "$DEPLOY_PATH/.otragh-release" 2>/dev/null || true)"
+keep_releases="${KEEP_RELEASES:-5}"
+prune_old_releases "$releases_root" "$keep_releases" "$release_id" "$live_marker"
+
 log "Frontend deployment complete: $release_id"
