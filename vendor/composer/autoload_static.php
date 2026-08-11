@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit4152257dedc6dc69c5ccca0cc7c1cd80
+class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
 {
     public static $files = array (
         '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -3232,6 +3232,8 @@ class ComposerStaticInit4152257dedc6dc69c5ccca0cc7c1cd80
         'League\\CommonMark\\Extension\\Mention\\Mention' => __DIR__ . '/..' . '/league/commonmark/src/Extension/Mention/Mention.php',
         'League\\CommonMark\\Extension\\Mention\\MentionExtension' => __DIR__ . '/..' . '/league/commonmark/src/Extension/Mention/MentionExtension.php',
         'League\\CommonMark\\Extension\\Mention\\MentionParser' => __DIR__ . '/..' . '/league/commonmark/src/Extension/Mention/MentionParser.php',
+        'League\\CommonMark\\Extension\\NormalizeHeadings\\NormalizeHeadingsExtension' => __DIR__ . '/..' . '/league/commonmark/src/Extension/NormalizeHeadings/NormalizeHeadingsExtension.php',
+        'League\\CommonMark\\Extension\\NormalizeHeadings\\NormalizeHeadingsProcessor' => __DIR__ . '/..' . '/league/commonmark/src/Extension/NormalizeHeadings/NormalizeHeadingsProcessor.php',
         'League\\CommonMark\\Extension\\SmartPunct\\DashParser' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/DashParser.php',
         'League\\CommonMark\\Extension\\SmartPunct\\EllipsesParser' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/EllipsesParser.php',
         'League\\CommonMark\\Extension\\SmartPunct\\Quote' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/Quote.php',
@@ -5822,9 +5824,9 @@ class ComposerStaticInit4152257dedc6dc69c5ccca0cc7c1cd80
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit4152257dedc6dc69c5ccca0cc7c1cd80::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit4152257dedc6dc69c5ccca0cc7c1cd80::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit4152257dedc6dc69c5ccca0cc7c1cd80::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3::$classMap;
 
         }, null, ClassLoader::class);
     }
