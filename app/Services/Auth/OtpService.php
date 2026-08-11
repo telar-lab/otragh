@@ -85,7 +85,7 @@ final class OtpService
             'ip_address' => request()->ip(),
         ]);
 
-        $this->otpChannels->dispatch($normalizedPhone, $code, $purpose->value);
+        $this->dispatchOtpOrForgetChallenge($challenge, $normalizedPhone, $code, $purpose->value);
 
         if (! app()->environment('production')) {
             cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
@@ -183,7 +183,12 @@ final class OtpService
             'ip_address' => request()->ip(),
         ]);
 
-        $this->otpChannels->dispatch($normalizedPhone, $code, OtpPurpose::AdminPasswordReset->value);
+        $this->dispatchOtpOrForgetChallenge(
+            $challenge,
+            $normalizedPhone,
+            $code,
+            OtpPurpose::AdminPasswordReset->value,
+        );
 
         if (! app()->environment('production')) {
             cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
@@ -193,6 +198,21 @@ final class OtpService
         RateLimiter::hit('otp-request:ip:'.request()->ip(), config('otragh.otp.request_decay_seconds'));
 
         return $challenge;
+    }
+
+    private function dispatchOtpOrForgetChallenge(
+        OtpChallenge $challenge,
+        string $normalizedPhone,
+        string $code,
+        string $purpose,
+    ): void {
+        try {
+            $this->otpChannels->dispatch($normalizedPhone, $code, $purpose);
+        } catch (\Throwable $e) {
+            $challenge->delete();
+
+            throw $e;
+        }
     }
 
     private function completeCustomerLogin(OtpChallenge $challenge): array
