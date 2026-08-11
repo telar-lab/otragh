@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Contracts\OtpDeliveryChannel;
 use App\Models\Customer;
 use App\Models\User;
+use App\Services\Auth\OtpChannelFanOut;
 use Tests\ApiTestCase;
 
 class CustomerOtpTest extends ApiTestCase
@@ -74,7 +76,7 @@ class CustomerOtpTest extends ApiTestCase
 
     public function test_failed_delivery_does_not_leave_cooldown_challenge(): void
     {
-        $failing = new class implements \App\Contracts\OtpDeliveryChannel
+        $failing = new class implements OtpDeliveryChannel
         {
             public function name(): string
             {
@@ -93,8 +95,8 @@ class CustomerOtpTest extends ApiTestCase
         };
 
         $this->app->instance(
-            \App\Services\Auth\OtpChannelFanOut::class,
-            new \App\Services\Auth\OtpChannelFanOut([$failing]),
+            OtpChannelFanOut::class,
+            new OtpChannelFanOut([$failing]),
         );
 
         $response = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
