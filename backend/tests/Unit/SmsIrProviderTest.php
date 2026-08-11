@@ -50,7 +50,22 @@ class SmsIrProviderTest extends TestCase
         ]);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('SMS.ir OTP delivery rejected by provider.');
+        $this->expectExceptionMessage('SMS.ir OTP delivery rejected by provider: Rejected');
+
+        (new SmsIrProvider('key', '1'))->sendOtp('09120001111', '123456', 'login');
+    }
+
+    public function test_throws_with_provider_message_on_http_error(): void
+    {
+        Http::fake([
+            'https://api.sms.ir/v1/send/verify' => Http::response([
+                'status' => 0,
+                'message' => 'Invalid template',
+            ], 400),
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('SMS.ir OTP delivery failed with HTTP 400: Invalid template');
 
         (new SmsIrProvider('key', '1'))->sendOtp('09120001111', '123456', 'login');
     }

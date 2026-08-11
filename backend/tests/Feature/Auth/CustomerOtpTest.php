@@ -71,4 +71,41 @@ class CustomerOtpTest extends ApiTestCase
         $response->assertStatus(422)
             ->assertJsonPath('code', 'VALIDATION_FAILED');
     }
+
+    public function test_failed_delivery_does_not_leave_cooldown_challenge(): void
+    {
+        $failing = new class implements \App\Contracts\OtpDeliveryChannel
+        {
+            public function name(): string
+            {
+                return 'sms';
+            }
+
+            public function isCustomerFacing(): bool
+            {
+                return true;
+            }
+
+            public function send(string $normalizedPhone, string $code, string $purpose): void
+            {
+                throw new \RuntimeException('forced sms failure');
+            }
+        };
+
+        $this->app->instance(
+            \App\Services\Auth\OtpChannelFanOut::class,
+            new \App\Services\Auth\OtpChannelFanOut([$failing]),
+        );
+
+        $response = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => '09125556666',
+            'purpose' => 'register',
+        ]);
+
+        $response->assertStatus(500);
+        $this->assertDatabaseMissing('otp_challenges', [
+            'normalized_phone' => '09125556666',
+            'purpose' => 'register',
+        ]);
+    }
 }
