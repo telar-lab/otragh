@@ -9,6 +9,7 @@ use RuntimeException;
 
 final class SmsIrProvider implements SmsProvider
 {
+    // Staging: after changing SMSIR_OTP_TEMPLATE_ID in shared .env, redeploy so config:cache refreshes.
     private const VERIFY_URL = 'https://api.sms.ir/v1/send/verify';
 
     private const BULK_URL = 'https://api.sms.ir/v1/send/bulk';
