@@ -1,0 +1,135 @@
+name: QC Bug Report
+description: Report a visual, behavioral, or workflow problem
+title: "[QC] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting the problem. A short and precise report is enough; screenshots, videos, and technical evidence are only needed in specific cases.
+
+        **Security:** Never include passwords, OTPs, cookies, authorization headers, API keys, full phone numbers, customer addresses, or payment details.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Application area
+      options:
+        - Storefront and menu
+        - Cart and checkout
+        - Customer authentication and account
+        - Orders and order status
+        - POS
+        - Customer CRM
+        - Catalog, categories, and inventory
+        - SMS
+        - Payments
+        - Reports
+        - Settings
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Test environment
+      description: Test on the development environment whenever possible.
+      options:
+        - dev.otragh3.ir
+        - otragh3.ir
+        - Local
+    validations:
+      required: true
+
+  - type: input
+    id: location
+    attributes:
+      label: Page or URL
+      description: Enter the page name and URL when available.
+      placeholder: "Example: Admin → Orders | https://dev.otragh3.ir/admin/history"
+    validations:
+      required: true
+
+  - type: textarea
+    id: setup
+    attributes:
+      label: Preconditions or test data
+      description: What already existed before reproducing the problem? Do not include real customer information.
+      placeholder: "Example: A test order with display number PA-1234 was in Cancelled status."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a short numbered list. Two to five steps are usually enough.
+      placeholder: |
+        1. Opened the Admin Orders page.
+        2. Cancelled the test order.
+        3. Clicked Delete and confirmed.
+        4. Refreshed the page.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: What exactly happened? Copy any visible error message exactly.
+      placeholder: "The cancelled order remained in the same list and no error message appeared."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result / acceptance criterion
+      description: One sentence using “When ..., the system should ...” is enough. Do not guess the technical solution.
+      placeholder: "When deletion of a cancelled order is confirmed, it should leave the active list and not return after refresh."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Reproducibility
+      options:
+        - Always
+        - Most of the time
+        - Happened once
+        - Unknown
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional evidence
+      description: "Only when useful: attach a screenshot, a short video, or a Jam link. Simple bugs need no attachment. Redact personal information."
+      placeholder: Drag an attachment here or paste a Jam link.
+
+  - type: textarea
+    id: technical
+    attributes:
+      label: Optional technical information
+      description: Only for API, persistence, authentication, SMS, or payment problems. Add status, request ID, sanitized cURL, and response when available.
+      render: shell
+      placeholder: |
+        Time: 2026-08-19 14:30 Asia/Tehran
+        Request: DELETE /api/v1/admin/orders/123
+        Status: 422
+        Request-ID: ...
+        Sanitized cURL/response with cookies, tokens, and personal data removed
+
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Final checks
+      options:
+        - label: I removed passwords, OTPs, cookies, authorization data, API keys, and customer personal information.
+          required: true
+        - label: I searched open issues and did not find an existing report for the same problem.
+          required: true

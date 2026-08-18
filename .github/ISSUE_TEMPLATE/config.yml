@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Otragh QC Guide
+    url: https://github.com/telar-lab/otragh/blob/main/docs/qc/QC_GUIDE_FA.md
+    about: Read the short Persian QC guide before submitting your first report.

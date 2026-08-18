@@ -1,0 +1,103 @@
+name: API, SMS, or Payment Report
+description: Report a failed request, unsaved data, SMS, authentication, or payment problem
+title: "[QC/API] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for API, persistence, authentication, SMS, or payment problems. If copying cURL is difficult, **URL + exact time + status + response** is enough.
+
+        Never include cookies, authorization headers, XSRF tokens, API keys, merchant credentials, OTPs, full phone numbers, or customer information.
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Problem type
+      options:
+        - Failed API request
+        - Data is not saved or updated
+        - Authentication or OTP
+        - Operational SMS or campaign
+        - Zarinpal payment
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Test environment
+      options:
+        - dev.otragh3.ir
+        - otragh3.ir
+        - Local
+    validations:
+      required: true
+
+  - type: input
+    id: time
+    attributes:
+      label: Exact occurrence time
+      description: This is necessary for matching the event with server logs.
+      placeholder: "2026-08-19 14:30 Asia/Tehran"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and result
+      placeholder: |
+        1. Opened ... and clicked ...
+        2. The UI displayed a success message.
+        Actual result: ...
+        Expected result: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: identifiers
+    attributes:
+      label: Non-sensitive identifiers
+      description: Add a display order number, request ID, payment ID, or masked phone. Never include credentials.
+      placeholder: "Order: PA-1234 | Phone: 0912***1234 | Request-ID: ..."
+
+  - type: textarea
+    id: network
+    attributes:
+      label: Network request and response
+      description: At minimum include method, URL, status, and response. Add a sanitized cURL when possible.
+      render: shell
+      placeholder: |
+        POST https://dev.otragh3.ir/api/v1/...
+        Status: 500
+        Duration: 420 ms
+        Request-ID: ...
+        Response: {"message":"...","code":"..."}
+    validations:
+      required: true
+
+  - type: textarea
+    id: provider
+    attributes:
+      label: Optional SMS/payment provider information
+      description: When relevant, add provider status, message/payment reference, and approximate balance. Never include API keys or merchant credentials.
+      placeholder: "SMS.ir: failed / provider message ID ... / balance available | Zarinpal callback status: ..."
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional screenshot or Jam link
+      description: Video is only useful for multi-step or timing problems. For a missing SMS, exact time and network/provider status are normally more useful.
+
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Final checks
+      options:
+        - label: I removed cookies, authorization data, XSRF tokens, OTPs, keys, credentials, and personal information.
+          required: true
+        - label: I did not attach a raw HAR file because it may contain session credentials and sensitive data.
+          required: true
