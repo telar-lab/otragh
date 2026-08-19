@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Eye,
   EyeOff,
@@ -15,21 +17,19 @@ import {
 } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { DEBUG_LOG_MAX_LINES, fetchDebugLogs } from '../api/debug';
+import {
+  contextEntries,
+  formatStackFrame,
+  groupLogEvents,
+  levelTone,
+  prettyValue,
+  shortenPath,
+  type LogEvent,
+} from './debugLogFormat';
 
 const TOKEN_STORAGE_KEY = 'otragh.debug_token';
 const LINE_OPTIONS = [50, 200, 500, 1000] as const;
 const GREP_CHIPS = ['ERROR', 'WARNING', 'OTP', 'SMS.ir', 'Fake SMS OTP', 'register'] as const;
-const LOG_PREFIX = /^\[([^\]]+)]\s+([A-Za-z0-9_-]+)\.([A-Z]+):\s?(.*)$/;
-
-type LogLevel = 'ERROR' | 'WARNING' | 'INFO' | 'DEBUG' | 'STACK';
-
-interface ParsedLogLine {
-  raw: string;
-  timestamp: string | null;
-  env: string | null;
-  level: LogLevel;
-  message: string;
-}
 
 function readStoredToken(): string {
   try {
@@ -48,40 +48,6 @@ function writeStoredToken(token: string): void {
     }
   } catch {
     // Ignore quota / private-mode failures.
-  }
-}
-
-function parseLogLine(raw: string): ParsedLogLine {
-  const match = LOG_PREFIX.exec(raw);
-  if (!match) {
-    return { raw, timestamp: null, env: null, level: 'STACK', message: raw };
-  }
-  const levelRaw = match[3].toUpperCase();
-  const level: LogLevel =
-    levelRaw === 'ERROR' || levelRaw === 'WARNING' || levelRaw === 'INFO' || levelRaw === 'DEBUG'
-      ? levelRaw
-      : 'INFO';
-  return {
-    raw,
-    timestamp: match[1],
-    env: match[2],
-    level,
-    message: match[4] ?? '',
-  };
-}
-
-function levelStyles(level: LogLevel): { badge: string; row: string } {
-  switch (level) {
-    case 'ERROR':
-      return { badge: 'bg-red-100 text-red-700 border-red-200', row: 'bg-red-50/70 border-red-100' };
-    case 'WARNING':
-      return { badge: 'bg-amber-100 text-amber-800 border-amber-200', row: 'bg-amber-50/70 border-amber-100' };
-    case 'DEBUG':
-      return { badge: 'bg-slate-100 text-slate-600 border-slate-200', row: 'bg-slate-50 border-slate-100' };
-    case 'STACK':
-      return { badge: 'bg-slate-100 text-slate-500 border-slate-200', row: 'bg-white border-slate-100' };
-    default:
-      return { badge: 'bg-sky-100 text-sky-800 border-sky-200', row: 'bg-white border-slate-100' };
   }
 }
 
@@ -111,6 +77,133 @@ function errorMessage(err: unknown): string {
   return 'خواندن لاگ‌ها ناموفق بود.';
 }
 
+function ContextBlock({ event, grep }: { event: LogEvent; grep: string }): React.ReactElement | null {
+  const entries = contextEntries(event.context);
+  if (entries.length === 0) return null;
+  return (
+    <dl className="mt-3 grid gap-2 rounded-xl bg-slate-50 border border-slate-200 p-3" dir="ltr">
+      {entries.map(([key, value]) => {
+        const formatted = prettyValue(value);
+        const multiline = formatted.includes('\n') || formatted.length > 80;
+        return (
+          <div key={key} className="min-w-0">
+            <dt className="text-[10px] font-black uppercase tracking-wide text-slate-500">{key}</dt>
+            <dd className="mt-0.5 m-0">
+              {multiline ? (
+                <pre className="m-0 whitespace-pre-wrap break-all text-[11px] leading-relaxed font-mono text-slate-800 bg-white rounded-lg border border-slate-200 p-2">
+                  {highlightGrep(formatted, grep)}
+                </pre>
+              ) : (
+                <span className="text-[12px] font-mono text-slate-800 break-all">{highlightGrep(formatted, grep)}</span>
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+function StackBlock({
+  event,
+  expanded,
+  onToggle,
+}: {
+  event: LogEvent;
+  expanded: boolean;
+  onToggle: () => void;
+}): React.ReactElement | null {
+  if (event.stack.length === 0) return null;
+  const preview = formatStackFrame(event.stack[0]);
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 overflow-hidden" dir="ltr">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full flex items-center gap-2 px-3 py-2.5 bg-slate-900 text-slate-100 text-[11px] font-bold border-none cursor-pointer text-left min-h-11"
+        aria-expanded={expanded}
+      >
+        {expanded ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
+        <span>Stack trace · {event.stack.length} frames</span>
+        {!expanded && preview.location ? (
+          <span className="truncate text-slate-400 font-mono font-normal">{preview.location}</span>
+        ) : null}
+      </button>
+      {expanded ? (
+        <ol className="m-0 p-0 list-none divide-y divide-slate-100 bg-white max-h-72 overflow-auto">
+          {event.stack.map((frame) => {
+            const parsed = formatStackFrame(frame);
+            return (
+              <li key={frame} className="px-3 py-2 flex gap-2 items-start">
+                <span className="shrink-0 w-8 text-[10px] font-mono font-black text-slate-400 pt-0.5">
+                  {parsed.index}
+                </span>
+                <span className="text-[11px] font-mono leading-relaxed text-slate-700 break-all">
+                  {parsed.location}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+    </div>
+  );
+}
+
+const LogEventCard: React.FC<{
+  event: LogEvent;
+  grep: string;
+  expanded: boolean;
+  copied: boolean;
+  onToggleStack: () => void;
+  onCopy: () => void;
+}> = ({ event, grep, expanded, copied, onToggleStack, onCopy }) => {
+  const tone = levelTone(event.level);
+  return (
+    <article className={`rounded-2xl border overflow-hidden ${tone.card}`}>
+      <div className={`h-1 ${tone.bar}`} />
+      <div className="p-3 sm:p-4">
+        <div className="flex items-start gap-2">
+          <span className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-black tracking-wide ${tone.badge}`}>
+            {event.level}
+          </span>
+          <div className="min-w-0 flex-1">
+            {event.timestamp ? (
+              <p className="text-[10px] font-mono text-slate-500 mb-1" dir="ltr">
+                {event.timestamp}
+                {event.env ? ` · ${event.env}` : ''}
+              </p>
+            ) : null}
+            <p className="text-[13px] font-bold text-slate-900 leading-snug" dir="ltr">
+              {highlightGrep(event.headline, grep)}
+            </p>
+            {event.exception && event.exception !== event.headline ? (
+              <p className="mt-2 text-[12px] leading-relaxed text-red-800 bg-red-50 border border-red-100 rounded-xl px-3 py-2" dir="ltr">
+                {highlightGrep(event.exception, grep)}
+              </p>
+            ) : null}
+            {event.exceptionAt ? (
+              <p className="mt-1.5 text-[10px] font-mono text-slate-500" dir="ltr">
+                at {shortenPath(event.exceptionAt)}
+              </p>
+            ) : null}
+            <ContextBlock event={event} grep={grep} />
+            <StackBlock event={event} expanded={expanded} onToggle={onToggleStack} />
+          </div>
+          <button
+            type="button"
+            onClick={onCopy}
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 border-none bg-transparent cursor-pointer min-w-11 min-h-11 flex items-center justify-center"
+            aria-label="Copy event"
+          >
+            {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export const AdminDebugLogs: React.FC = () => {
   const [tokenDraft, setTokenDraft] = useState('');
   const [savedToken, setSavedToken] = useState('');
@@ -123,6 +216,7 @@ export const AdminDebugLogs: React.FC = () => {
   const [copied, setCopied] = useState<'all' | number | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+  const [openStacks, setOpenStacks] = useState<Set<number>>(() => new Set());
   const listRef = useRef<HTMLDivElement>(null);
   const grepRef = useRef(grep);
   const linesRef = useRef(lines);
@@ -144,7 +238,7 @@ export const AdminDebugLogs: React.FC = () => {
     tokenRef.current = savedToken;
   }, [savedToken]);
 
-  const parsed = useMemo(() => logLines.map(parseLogLine), [logLines]);
+  const events = useMemo(() => groupLogEvents(logLines), [logLines]);
 
   const scrollToBottom = useCallback(() => {
     const el = listRef.current;
@@ -168,6 +262,7 @@ export const AdminDebugLogs: React.FC = () => {
         lines: Math.min(opts?.lines ?? linesRef.current, DEBUG_LOG_MAX_LINES),
       });
       setLogLines(result.lines);
+      setOpenStacks(new Set());
       setFetchedAt(new Date().toLocaleTimeString('fa-IR'));
     } catch (err) {
       setLogLines([]);
@@ -193,7 +288,7 @@ export const AdminDebugLogs: React.FC = () => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [logLines, scrollToBottom]);
+  }, [events, scrollToBottom]);
 
   const saveToken = () => {
     const next = tokenDraft.trim();
@@ -226,6 +321,21 @@ export const AdminDebugLogs: React.FC = () => {
       setError('کپی در کلیپ‌بورد ناموفق بود.');
     }
   };
+
+  const toggleStack = (id: number) => {
+    setOpenStacks((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const expandAllStacks = () => {
+    setOpenStacks(new Set(events.filter((event) => event.stack.length > 0).map((event) => event.id)));
+  };
+
+  const collapseAllStacks = () => setOpenStacks(new Set());
 
   return (
     <div className="space-y-4 no-print">
@@ -384,31 +494,49 @@ export const AdminDebugLogs: React.FC = () => {
         </div>
       </section>
 
-      <section className="bg-slate-950 rounded-2xl border border-slate-800 shadow-xs overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-900">
-          <div className="text-[11px] text-slate-400 font-semibold">
+      <section className="bg-slate-100 rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-white">
+          <div className="text-[11px] text-slate-500 font-semibold">
             {fetchedAt ? `آخرین خواندن: ${fetchedAt}` : 'هنوز خوانده نشده'}
-            {logLines.length ? ` — ${logLines.length} خط` : ''}
+            {events.length ? ` — ${events.length} رویداد / ${logLines.length} خط` : ''}
           </div>
-          <button
-            type="button"
-            onClick={() => void copyText(logLines.join('\n'), 'all')}
-            disabled={logLines.length === 0}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[10px] font-bold border-none cursor-pointer flex items-center gap-1.5"
-          >
-            {copied === 'all' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            کپی همه
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={expandAllStacks}
+              disabled={!events.some((event) => event.stack.length > 0)}
+              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-[10px] font-bold border-none cursor-pointer"
+            >
+              باز کردن همه stack
+            </button>
+            <button
+              type="button"
+              onClick={collapseAllStacks}
+              disabled={openStacks.size === 0}
+              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-[10px] font-bold border-none cursor-pointer"
+            >
+              بستن stackها
+            </button>
+            <button
+              type="button"
+              onClick={() => void copyText(logLines.join('\n'), 'all')}
+              disabled={logLines.length === 0}
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-[10px] font-bold border-none cursor-pointer flex items-center gap-1.5"
+            >
+              {copied === 'all' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              کپی همه
+            </button>
+          </div>
         </div>
 
         {error ? (
-          <div className="m-4 rounded-xl border border-red-500/30 bg-red-950/40 px-4 py-3 text-xs text-red-200 font-semibold flex items-start gap-2">
+          <div className="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 font-semibold flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             {error}
           </div>
         ) : null}
 
-        {!error && !loading && savedToken && logLines.length === 0 ? (
+        {!error && !loading && savedToken && events.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-slate-500 font-semibold">
             خطی با این فیلتر پیدا نشد.
           </p>
@@ -420,42 +548,20 @@ export const AdminDebugLogs: React.FC = () => {
           </p>
         ) : null}
 
-        <div ref={listRef} className="max-h-[62vh] overflow-auto p-3 space-y-1.5" dir="ltr">
-          {parsed.map((entry, index) => {
-            const styles = levelStyles(entry.level);
-            const display = entry.level === 'STACK' ? entry.raw : entry.message;
-            return (
-              <div
-                key={`${index}-${entry.raw.slice(0, 40)}`}
-                className={`group rounded-xl border px-3 py-2 ${styles.row}`}
-              >
-                <div className="flex items-start gap-2">
-                  <span className={`shrink-0 mt-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-black border ${styles.badge}`}>
-                    {entry.level}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    {entry.timestamp ? (
-                      <p className="text-[10px] font-mono text-slate-500 mb-0.5">
-                        {entry.timestamp}
-                        {entry.env ? ` · ${entry.env}` : ''}
-                      </p>
-                    ) : null}
-                    <pre className="whitespace-pre-wrap break-all text-[11px] leading-relaxed font-mono text-slate-800 m-0">
-                      {highlightGrep(display, grep)}
-                    </pre>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void copyText(entry.raw, index)}
-                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/80 border-none bg-transparent cursor-pointer"
-                    aria-label="Copy line"
-                  >
-                    {copied === index ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+        <div ref={listRef} className="max-h-[62vh] overflow-auto p-3 space-y-3">
+          {events.map((event) => (
+            <LogEventCard
+              key={event.id}
+              event={event}
+              grep={grep}
+              expanded={openStacks.has(event.id)}
+              copied={copied === event.id}
+              onToggleStack={() => toggleStack(event.id)}
+              onCopy={() => {
+                void copyText(event.raw, event.id);
+              }}
+            />
+          ))}
         </div>
       </section>
     </div>
