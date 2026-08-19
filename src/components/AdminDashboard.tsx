@@ -9,9 +9,10 @@ import {
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
-  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock
+  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
+import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { normalizePersianString, calculateOrderTotals } from '../utils';
@@ -68,7 +69,7 @@ interface AdminDashboardProps {
   onCatalogRefresh?: () => Promise<void>;
 }
 
-type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'settings';
+type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'logs' | 'settings';
 
 export const convertPersianDigitsToEnglish = (str: string | number | undefined | null): string => {
   if (str === null || str === undefined) return '';
@@ -1744,6 +1745,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
+              onClick={() => handleTabChange('logs')}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
+                activeTab === 'logs' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <ScrollText className="w-4 h-4" />
+              لاگ‌های دیباگ
+            </button>
+
+            <button
               onClick={() => handleTabChange('settings')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer border-none text-right ${
                 activeTab === 'settings' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -1814,6 +1825,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {activeTab === 'history' && 'سوابق کل فروش و فیلتر زمانی'}
               {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
               {activeTab === 'sms' && 'ارسال پیامک انبوه و کمپین‌ها'}
+              {activeTab === 'logs' && 'لاگ‌های دیباگ سرور (staging)'}
               {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
             </h1>
           </div>
@@ -3966,6 +3978,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           </div>
         )}
+
+        {activeTab === 'logs' && <AdminDebugLogs />}
 
         {/* Tab 6: Store Settings */}
         {activeTab === 'settings' && (

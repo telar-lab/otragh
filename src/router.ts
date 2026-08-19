@@ -8,7 +8,7 @@ import { useState, useEffect } from 'react';
 export interface AppRoute {
   path: string;
   view: 'public' | 'admin';
-  adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'settings';
+  adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'logs' | 'settings';
   showAuthModal: boolean;
   showAccountModal: boolean;
   accountTab: 'orders' | 'loyalty' | 'addresses' | 'profile';
@@ -44,7 +44,7 @@ export function parseRoute(path: string): AppRoute {
   if (clean.startsWith('/admin')) {
     const parts = clean.split('/');
     const tabArg = parts[2] || 'reports';
-    const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'settings'];
+    const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'logs', 'settings'];
     const adminTab = validTabs.includes(tabArg)
       ? (tabArg as AppRoute['adminTab'])
       : 'reports';
