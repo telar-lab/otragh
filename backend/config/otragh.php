@@ -52,5 +52,6 @@ return [
 
     'debug_api' => [
         'token' => env('OTRAGH_DEBUG_TOKEN'),
+        'log_failed_api' => filter_var(env('OTRAGH_LOG_FAILED_API', true), FILTER_VALIDATE_BOOLEAN),
     ],
 ];

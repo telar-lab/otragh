@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureUserRole;
+use App\Http\Middleware\LogFailedApiResponse;
 use App\Http\Middleware\VerifyMonitoringToken;
 use App\Support\ApiResponse;
 use Illuminate\Auth\AuthenticationException;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         $middleware->appendToGroup('api', [
             AssignRequestId::class,
+            LogFailedApiResponse::class,
         ]);
         $middleware->alias([
             'role' => EnsureUserRole::class,

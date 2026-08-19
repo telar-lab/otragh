@@ -29,7 +29,7 @@ import {
 
 const TOKEN_STORAGE_KEY = 'otragh.debug_token';
 const LINE_OPTIONS = [50, 200, 500, 1000] as const;
-const GREP_CHIPS = ['ERROR', 'WARNING', 'OTP', 'SMS.ir', 'Fake SMS OTP', 'register'] as const;
+const GREP_CHIPS = ['ERROR', 'WARNING', 'Failed API', 'request_id', 'OTP', 'SMS.ir', 'Fake SMS OTP', 'register'] as const;
 
 function readStoredToken(): string {
   try {

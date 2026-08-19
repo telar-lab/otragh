@@ -163,6 +163,12 @@ cron-based file dumps.
 - Must be deleted (controller, `_debug` route group, `OTRAGH_DEBUG_TOKEN` env/config) as part of the Phase 5
   production-readiness checklist — see `docs/backend/BACKEND_PLAN.md`.
 
+On local/staging (never production), 4xx/5xx `/api/*` responses also write a `Failed API response` line to
+`laravel.log`: method, path, status, client JSON (`message`, `code`, `errors`, truncated `body`), and for 500s
+the real `exception_message`. The same `request_id` is attached to other logs for that request (OTP/SMS
+warnings, exception stacks). In `/admin/logs`, grep `Failed API` or a `request_id`. Disable with
+`OTRAGH_LOG_FAILED_API=false` if needed (requires `config:cache` / backend redeploy). `_debug` routes are not logged.
+
 ## Rollback
 
 Re-run `deploy-backend.sh` with the previous 40-character release ID copied from `$HOME/otragh-releases/backend/`.
