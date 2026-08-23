@@ -1226,7 +1226,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             بهترین مرغ بریون ساری
           </h1>
           <p className="text-sm md:text-base lg:text-lg text-white/80 mt-3 font-medium">
-            تازه ترین مرغ روز، پخت با دستور اختصاصی
+            طعم بینظیر و کیفیت عالی
           </p>
           
           {/* SINGLE STRONG CTA */}
@@ -1270,28 +1270,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             )
             }
           </motion.div>
-
-          {/* Trust Builders Badges below everything */}
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-3 md:gap-6 text-slate-200 font-extrabold text-[10px] md:text-xs pt-4 w-full"
-          >
-            <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-              <span>🐔</span>
-              <span>مرغ کشتار روز</span>
-            </div>
-            <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-              <span>🔥</span>
-              <span>پخت تخصصی</span>
-            </div>
-            <div className="bg-slate-950/40 backdrop-blur-xs border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-              <span>🛵</span>
-              <span>تحویل داغ در ساری</span>
-            </div>
-          </motion.div>
-
+          
         </div>
       </div>
 
