@@ -39,7 +39,7 @@ final class OtpService
 
         if ($purpose === OtpPurpose::Login) {
             $customer = Customer::query()->where('normalized_phone', $normalizedPhone)->first();
-            if ($customer === null || ! $customer->isClaimed()) {
+            if ($customer === null) {
                 throw ValidationException::withMessages([
                     'phone' => ['If this phone number is eligible, a verification code will be sent shortly.'],
                 ]);
@@ -217,23 +217,36 @@ final class OtpService
 
     private function completeCustomerLogin(OtpChallenge $challenge): array
     {
-        $customer = Customer::query()
-            ->where('normalized_phone', $challenge->normalized_phone)
-            ->whereNotNull('claimed_at')
-            ->firstOrFail();
+        return DB::transaction(function () use ($challenge): array {
+            $customer = Customer::query()
+                ->where('normalized_phone', $challenge->normalized_phone)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $user = $customer->user;
-        if ($user === null) {
-            $user = User::query()->findOrFail($customer->user_id);
-        }
+            if ($customer->isClaimed()) {
+                $user = $customer->user ?? User::query()->findOrFail($customer->user_id);
+            } else {
+                $user = User::query()->create([
+                    'role' => UserRole::Customer,
+                    'name' => $customer->name,
+                    'phone' => $challenge->normalized_phone,
+                    'phone_verified_at' => now('UTC'),
+                ]);
 
-        $challenge->forceFill(['consumed_at' => now('UTC')])->save();
+                $customer->forceFill([
+                    'user_id' => $user->id,
+                    'claimed_at' => now('UTC'),
+                ])->save();
+            }
 
-        return [
-            'user' => $user->load('customer'),
-            'role' => $user->role->value,
-            'verification_token' => null,
-        ];
+            $challenge->forceFill(['consumed_at' => now('UTC')])->save();
+
+            return [
+                'user' => $user->load('customer'),
+                'role' => $user->role->value,
+                'verification_token' => null,
+            ];
+        });
     }
 
     private function completeCustomerRegistration(OtpChallenge $challenge, ?string $name, ?string $address): array
