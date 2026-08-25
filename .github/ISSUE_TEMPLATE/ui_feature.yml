@@ -1,0 +1,127 @@
+name: UI Feature or Change Request
+description: Propose a new UI feature or a change to an existing user flow
+title: "[UI Feature] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form before implementation when proposing a new feature or changing an existing flow. Describe the user need and expected behavior; do not guess whether backend work is required.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Application area
+      options:
+        - Storefront and menu
+        - Cart and checkout
+        - Customer authentication and account
+        - Admin authentication
+        - Orders and order status
+        - POS
+        - Customer CRM
+        - Catalog, categories, and inventory
+        - SMS
+        - Payments
+        - Reports
+        - Settings
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: reason
+    attributes:
+      label: User need
+      description: Who needs this change, and what problem or goal does it address?
+      placeholder: "Customers and admins need clearly separated login paths so each user knows which credentials to enter."
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: Current behavior
+      description: Explain what the UI does today.
+      placeholder: "Admin and customer login begin in the same form. A phone number starts customer OTP login; a username and password start admin login."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed behavior
+      description: Explain what should happen after the change. Focus on behavior, not implementation.
+      placeholder: |
+        Add clear Admin Login and Customer Login choices.
+        Customer registration must verify the phone by OTP.
+        An existing phone must connect to the existing customer instead of creating a duplicate.
+    validations:
+      required: true
+
+  - type: textarea
+    id: flow
+    attributes:
+      label: Proposed user flow
+      description: Provide a short numbered flow from entry to success or failure.
+      placeholder: |
+        1. Customer selects Customer Login.
+        2. Customer enters a phone number.
+        3. Customer enters the received OTP.
+        4. The existing account opens, or registration continues for a new customer.
+    validations:
+      required: true
+
+  - type: textarea
+    id: design
+    attributes:
+      label: Before/after design or prototype
+      description: Attach annotated screenshots or paste a Figma/prototype link. A simple sketch is acceptable.
+      placeholder: "Before screenshot → proposed screen(s) → success/error states"
+    validations:
+      required: true
+
+  - type: textarea
+    id: data
+    attributes:
+      label: Data displayed or submitted
+      description: List fields the UI reads, displays, creates, or changes. Write “No data change” when applicable.
+      placeholder: "Reads/submits: username, password, phone, name, address, OTP. Never paste real credentials or customer data."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Possible backend impact
+      description: This is an initial observation, not the final technical decision.
+      options:
+        - Unsure — needs review
+        - UI only — same API and data
+        - May require a new or changed API/field/rule
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable outcomes that define completion.
+      placeholder: |
+        - Admin login accepts username and password.
+        - Customer login uses phone OTP.
+        - Registration does not create a second customer for an existing phone.
+        - Loading, validation, error, and success states match the prototype.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Final checks
+      options:
+        - label: I searched open issues and did not find the same request.
+          required: true
+        - label: I removed passwords, OTPs, tokens, API keys, and customer personal information.
+          required: true
