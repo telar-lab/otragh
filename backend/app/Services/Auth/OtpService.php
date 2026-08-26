@@ -87,7 +87,7 @@ final class OtpService
 
         $this->dispatchOtpOrForgetChallenge($challenge, $normalizedPhone, $code, $purpose->value);
 
-        if (! app()->environment('production')) {
+        if (app()->environment(['local', 'testing'])) {
             cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
         }
 
@@ -190,7 +190,7 @@ final class OtpService
             OtpPurpose::AdminPasswordReset->value,
         );
 
-        if (! app()->environment('production')) {
+        if (app()->environment(['local', 'testing'])) {
             cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
         }
 

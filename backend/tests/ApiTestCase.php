@@ -15,6 +15,8 @@ abstract class ApiTestCase extends TestCase
         parent::setUp();
 
         config([
+            'app.env' => 'testing',
+            'cache.default' => 'array',
             'sanctum.stateful' => ['localhost', '127.0.0.1', 'localhost:8000', '127.0.0.1:8000'],
         ]);
 
