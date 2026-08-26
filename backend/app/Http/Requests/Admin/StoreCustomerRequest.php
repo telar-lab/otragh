@@ -5,8 +5,8 @@ namespace App\Http\Requests\Admin;
 use App\Models\Customer;
 use App\Support\PhoneNormalizer;
 use Closure;
-use InvalidArgumentException;
 use Illuminate\Foundation\Http\FormRequest;
+use InvalidArgumentException;
 
 class StoreCustomerRequest extends FormRequest
 {
