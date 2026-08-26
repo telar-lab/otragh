@@ -31,7 +31,7 @@ final class ReportService
 
         $query = Order::query()
             ->whereBetween('created_at', [$from, $to])
-            ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]);
+            ->whereIn('status', OrderStatus::salesStatuses());
 
         if (! empty($filters['payment_method'])) {
             $query->where('payment_method', $filters['payment_method']);
@@ -88,7 +88,7 @@ final class ReportService
             ->whereIn('order_id', Order::query()
                 ->select('id')
                 ->whereBetween('created_at', [$from, $to])
-                ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]))
+                ->whereIn('status', OrderStatus::salesStatuses()))
             ->groupBy('menu_item_id', 'name')
             ->orderByDesc('quantity');
 
@@ -128,7 +128,7 @@ final class ReportService
             ->count();
         $spend = (int) Order::query()
             ->whereBetween('created_at', [$from, $to])
-            ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
+            ->whereIn('status', OrderStatus::salesStatuses())
             ->sum('total_amount');
 
         return [
