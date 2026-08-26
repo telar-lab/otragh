@@ -438,8 +438,7 @@ final class OtpService
 
     private function shouldExposeTestCode(): bool
     {
-        return app()->environment(['local', 'testing'])
-            && (bool) config('otragh.otp.expose_test_code', false);
+        return app()->environment(['local', 'testing']);
     }
 
     private function nextMembershipCode(): string
