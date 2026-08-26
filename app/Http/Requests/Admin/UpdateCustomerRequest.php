@@ -6,6 +6,13 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCustomerRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('birth_date')) {
+            $this->merge(['birth_date' => str_replace('/', '-', $this->input('birth_date'))]);
+        }
+    }
+
     public function authorize(): bool
     {
         return $this->user()?->can('update', $this->route('customer')) ?? false;
