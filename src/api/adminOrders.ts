@@ -46,10 +46,9 @@ function mapPaymentMethod(method: string): Order['paymentMethod'] {
 }
 
 function mapStatus(status: string): Order['status'] {
-  if (status === 'pending' || status === 'confirmed' || status === 'completed' || status === 'cancelled') {
+  if (status === 'pending' || status === 'confirmed' || status === 'completed' || status === 'cancelled' || status === 'voided') {
     return status;
   }
-  if (status === 'voided') return 'cancelled';
   return 'pending';
 }
 

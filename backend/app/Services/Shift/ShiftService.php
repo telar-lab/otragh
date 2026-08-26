@@ -74,7 +74,7 @@ final class ShiftService
             $orders = Order::query()
                 ->where('created_at', '>=', $locked->opened_at)
                 ->where('created_at', '<=', now('UTC'))
-                ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
+                ->whereIn('status', OrderStatus::salesStatuses())
                 ->get();
 
             $gross = (int) $orders->sum('total_amount');

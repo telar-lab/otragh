@@ -21,7 +21,7 @@ final class DashboardService
 
         $orders = Order::query()
             ->whereBetween('created_at', [$start, $end])
-            ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]);
+            ->whereIn('status', OrderStatus::salesStatuses());
 
         $salesTotal = (int) (clone $orders)->sum('total_amount');
         $ordersCount = (clone $orders)->count();
@@ -30,6 +30,7 @@ final class DashboardService
         $paymentsPaid = (int) Payment::query()
             ->where('status', PaymentStatus::Paid->value)
             ->whereBetween('paid_at', [$start, $end])
+            ->whereHas('order', fn ($query) => $query->whereIn('status', OrderStatus::salesStatuses()))
             ->sum('amount');
 
         $newCustomers = Customer::query()
@@ -43,7 +44,7 @@ final class DashboardService
             ->whereIn('order_id', Order::query()
                 ->select('id')
                 ->whereBetween('created_at', [$start, $end])
-                ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]))
+                ->whereIn('status', OrderStatus::salesStatuses()))
             ->groupBy('name')
             ->orderByDesc('quantity')
             ->limit(10)

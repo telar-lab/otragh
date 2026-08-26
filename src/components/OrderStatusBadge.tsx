@@ -39,6 +39,13 @@ export const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({ status }) =>
           لغو شده
         </span>
       );
+    case 'voided':
+      return (
+        <span className="inline-flex items-center gap-1 text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full text-[10px] font-bold border border-slate-300">
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+          باطل شده
+        </span>
+      );
     default:
       return null;
   }

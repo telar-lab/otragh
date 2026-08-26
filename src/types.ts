@@ -79,7 +79,7 @@ export interface Order {
   deliveryFee: number;
   totalAmount: number;
   paymentMethod: 'cash' | 'pos' | 'online';
-  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'voided';
   createdAt: string;
   notes?: string; // Optional driver/chef instructions
   rating?: number; // Customer star rating 1-5

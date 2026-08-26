@@ -44,6 +44,7 @@ import {
   fetchSmsCampaigns,
   type AdminDashboardData,
 } from '../api/adminOps';
+import { isValidSale } from '../utils';
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { useAppRoute, navigate } from '../router';
 
@@ -536,7 +537,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         if (!o) return false;
         const phoneMatch = o.customerPhone && cust.phone && o.customerPhone === cust.phone;
         const idMatch = o.customerId && cust.id && o.customerId === cust.id;
-        return (idMatch || phoneMatch) && o.status !== 'cancelled';
+        return (idMatch || phoneMatch) && isValidSale(o);
       });
       const totalOrders = customerOrders.length;
       const totalSpent = customerOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
@@ -630,7 +631,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     let totalTax = 0;
     let totalDelivery = 0;
     
-    filteredHistoryOrders.forEach(o => {
+    filteredHistoryOrders.filter(isValidSale).forEach(o => {
       totalSales += o.totalAmount;
       totalDiscount += o.discount;
       totalTax += o.tax;
@@ -823,8 +824,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       .filter(o => o.status === 'completed' && o.paymentMethod === 'online')
       .reduce((sum, o) => sum + o.totalAmount, 0);
 
-    const totalOrdersCount = filteredOrders.length;
-    const completedOrdersCount = filteredOrders.filter(o => o.status === 'completed').length;
+    const validSaleOrders = filteredOrders.filter(isValidSale);
+    const totalOrdersCount = validSaleOrders.length;
+    const completedOrdersCount = validSaleOrders.filter(o => o.status === 'completed').length;
     const pendingOrdersCount = orders.filter(o => o.status === 'pending' || o.status === 'confirmed').length;
     const totalCustomersCount = customers.length;
 
@@ -1935,7 +1937,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Future Pre-Orders Section (Grouped by target date) */}
             {(() => {
-              const futurePreOrders = orders.filter(o => o.isPreOrder && o.status !== 'cancelled');
+              const futurePreOrders = orders.filter(o => o.isPreOrder && isValidSale(o));
               if (futurePreOrders.length === 0) return null;
 
               const preOrdersByDate = futurePreOrders.reduce((acc, order) => {

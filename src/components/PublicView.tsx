@@ -43,6 +43,7 @@ import type { ApiCustomerAddress } from '../api/types';
 
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
+import { isValidSale } from '../utils';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -62,10 +63,9 @@ interface PublicViewProps {
 }
 
 function mapOrderStatus(status: string): Order['status'] {
-  if (status === 'pending' || status === 'confirmed' || status === 'completed' || status === 'cancelled') {
+  if (status === 'pending' || status === 'confirmed' || status === 'completed' || status === 'cancelled' || status === 'voided') {
     return status;
   }
-  if (status === 'voided') return 'cancelled';
   return 'pending';
 }
 
@@ -266,7 +266,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   // Compute today's capacity status
   const todayStr = getPersianDate();
   const todayOrdersCount = useMemo(() => {
-    return orders.filter(o => !o.isPreOrder && o.createdAt.startsWith(todayStr) && o.status !== 'cancelled').length;
+    return orders.filter(o => !o.isPreOrder && o.createdAt.startsWith(todayStr) && isValidSale(o)).length;
   }, [orders, todayStr]);
 
   const isTodayCapacityFull = settings.dailyCapacity !== undefined && (settings.dailyCapacity === 0 || todayOrdersCount >= settings.dailyCapacity);

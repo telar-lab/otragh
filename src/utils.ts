@@ -3,6 +3,11 @@
  */
 
 import { OrderItem } from './types';
+import type { Order } from './types';
+
+export function isValidSale(order: Pick<Order, 'status'>): boolean {
+  return order.status !== 'cancelled' && order.status !== 'voided';
+}
 
 // Helper function to normalize Persian/Arabic characters and convert all digits to English digits for bulletproof search
 export function normalizePersianString(str: string): string {
