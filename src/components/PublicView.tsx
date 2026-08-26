@@ -25,6 +25,7 @@ import { ApiError } from '../api/client';
 import {
   createCheckoutQuote,
   createOrder,
+  fetchOrder,
   fetchOrders,
   submitOrderFeedback,
   type ApiOrderSummary,
@@ -182,6 +183,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState(() => newIdempotencyKey());
   const [profileVersion, setProfileVersion] = useState<number | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [reorderingOrderId, setReorderingOrderId] = useState<string | null>(null);
 
   // Centralized Account Modal Close Handler
   const handleCloseAccountModal = useCallback(() => {
@@ -767,6 +769,52 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
   const removeFromCart = (id: string) => {
     setCart(prev => prev.filter(i => i.menuItem.id !== id));
+  };
+
+  const handleReorder = async (order: Order) => {
+    if (order.status !== 'cancelled' && order.status !== 'voided') return;
+    if (!apiOnline || !currentUser) {
+      setShowAuthModalInPublic(true);
+      return;
+    }
+
+    setReorderingOrderId(order.id);
+    try {
+      const detail = await fetchOrder(order.id);
+      const unavailable: string[] = [];
+      const reordered = detail.items.flatMap((item) => {
+        if (item.menu_item_id === null) {
+          unavailable.push(item.name);
+          return [];
+        }
+        const menuItem = menuItems.find((candidate) => candidate.id === String(item.menu_item_id));
+        if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
+          unavailable.push(item.name);
+          return [];
+        }
+        const quantity = menuItem.dailyStock !== undefined
+          ? Math.min(item.quantity, menuItem.dailyStock)
+          : item.quantity;
+        if (quantity < item.quantity) unavailable.push(`${item.name} (موجودی کافی نیست)`);
+        return [{ menuItem, quantity }];
+      });
+
+      if (reordered.length === 0) {
+        alert(`هیچ‌یک از اقلام سفارش «${order.orderNumber}» در حال حاضر قابل سفارش نیست.`);
+        return;
+      }
+      setCart(reordered);
+      setActiveCoupon('');
+      setCheckoutIdempotencyKey(newIdempotencyKey());
+      setIsCartOpen(true);
+      if (unavailable.length > 0) {
+        alert(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
+      }
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'دریافت جزئیات سفارش برای سفارش مجدد ناموفق بود.');
+    } finally {
+      setReorderingOrderId(null);
+    }
   };
 
   const cartSubtotal = cart.reduce((sum, item) => sum + (item.menuItem.price * item.quantity), 0);
@@ -2956,7 +3004,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               <div className="p-5 overflow-y-auto flex-1 flex flex-col">
                 {myAccountActiveTab === 'orders' && (() => {
                   const userOrders = accountOrders;
-                  const totalSpent = userOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+                  const totalSpent = userOrders.filter(isValidSale).reduce((sum, o) => sum + o.totalAmount, 0);
 
                   return (
                     <div className="space-y-4 text-right flex flex-col flex-1">
@@ -2998,6 +3046,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             } else if (order.status === 'cancelled') {
                               statusBadgeColor = 'bg-red-50 text-red-700 border-red-200';
                               statusText = 'لغو شده';
+                            } else if (order.status === 'voided') {
+                              statusBadgeColor = 'bg-slate-100 text-slate-700 border-slate-300';
+                              statusText = 'باطل شده';
                             }
 
                             return (
@@ -3127,6 +3178,17 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                         </div>
                                       )}
                                     </div>
+
+                                    {(order.status === 'cancelled' || order.status === 'voided') && (
+                                      <button
+                                        type="button"
+                                        disabled={reorderingOrderId === order.id}
+                                        onClick={() => void handleReorder(order)}
+                                        className="w-full mt-3 py-2.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-xs cursor-pointer disabled:cursor-wait border-none transition-colors"
+                                      >
+                                        {reorderingOrderId === order.id ? 'در حال آماده‌سازی سبد...' : 'سفارش مجدد'}
+                                      </button>
+                                    )}
 
                                     {/* Past order Rating & Feedback system inside the accordion */}
                                     {order.status === 'completed' && (

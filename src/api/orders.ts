@@ -60,6 +60,26 @@ export interface ApiOrderSummary {
   created_at: string | null;
 }
 
+export interface ApiOrderDetail extends ApiOrderSummary {
+  customer_id: number;
+  notes?: string | null;
+  delivery_address?: string | Record<string, unknown> | null;
+  items: Array<{
+    id: number;
+    menu_item_id: number | null;
+    name: string;
+    unit_price: number;
+    quantity: number;
+    line_subtotal: number;
+    options?: Array<{
+      option_key: string;
+      option_name: string;
+      value_name: string;
+      price_delta: number;
+    }>;
+  }>;
+}
+
 export async function createCheckoutQuote(input: {
   items: QuoteItemInput[];
   order_type: OrderType;
@@ -145,9 +165,9 @@ export async function fetchOrders(params?: {
   return apiGet(`/api/v1/orders${suffix}`);
 }
 
-export async function fetchOrder(orderId: number | string): Promise<ApiOrderSummary> {
+export async function fetchOrder(orderId: number | string): Promise<ApiOrderDetail> {
   await ensureCsrfCookie();
-  return apiGet(`/api/v1/orders/${orderId}`);
+  return apiGet<ApiOrderDetail>(`/api/v1/orders/${orderId}`);
 }
 
 export async function cancelOrder(orderId: number | string, reason: string): Promise<ApiOrderSummary> {

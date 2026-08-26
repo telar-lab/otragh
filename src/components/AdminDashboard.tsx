@@ -34,6 +34,7 @@ import {
 } from '../api/adminCustomers';
 import {
   createAdminOrder,
+  fetchAdminOrder,
   fetchAdminOrders,
   transitionAdminOrder,
   voidAdminOrder,
@@ -186,6 +187,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [quickCustName, setQuickCustName] = useState('');
   const [quickCustPhone, setQuickCustPhone] = useState('');
   const [quickCustAddress, setQuickCustAddress] = useState('');
+  const [quickCustBirthDate, setQuickCustBirthDate] = useState('');
+  const [quickCustGender, setQuickCustGender] = useState<'male' | 'female'>('male');
 
   // Customer Manager State
   const [customerSearch, setCustomerSearch] = useState('');
@@ -735,6 +738,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }));
   };
 
+  const handleAdminReorder = async (order: Order) => {
+    if (order.status !== 'cancelled' && order.status !== 'voided') return;
+
+    let sourceOrder = order;
+    if (isApiConnected) {
+      try {
+        sourceOrder = await fetchAdminOrder(order.id);
+      } catch (err) {
+        alert(catalogErrorMessage(err, 'دریافت جزئیات سفارش برای سفارش مجدد ناموفق بود.'));
+        return;
+      }
+    }
+
+    const unavailable: string[] = [];
+    const reordered = sourceOrder.items.flatMap((item) => {
+      const menuItem = menuItems.find((candidate) => candidate.id === item.menuItemId);
+      if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
+        unavailable.push(item.name);
+        return [];
+      }
+      const quantity = menuItem.dailyStock !== undefined
+        ? Math.min(item.quantity, menuItem.dailyStock)
+        : item.quantity;
+      if (quantity < item.quantity) unavailable.push(`${item.name} (موجودی کافی نیست)`);
+      return [{ menuItemId: menuItem.id, name: menuItem.name, price: menuItem.price, quantity }];
+    });
+
+    if (reordered.length === 0) {
+      alert(`هیچ‌یک از اقلام سفارش «${sourceOrder.orderNumber}» در حال حاضر قابل سفارش نیست.`);
+      return;
+    }
+    setSelectedCustomerId(order.customerId);
+    setPosCart(reordered);
+    setPosDiscount(0);
+    setPosPaymentMethod(order.paymentMethod);
+    setActiveTab('pos');
+    navigate('/admin/pos');
+    if (unavailable.length > 0) {
+      alert(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
+    }
+  };
+
   // --- COMPUTED EOD DATA ---
   const todayEODData = useMemo(() => {
     const todayStr = getPersianDate(); // YYYY/MM/DD (English numerals)
@@ -876,7 +921,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     // 1. Get all pending and confirmed orders in the entire system (kitchen orders)
     const activeOrders = orders.filter(o => o.status === 'pending' || o.status === 'confirmed');
     // 2. Get the date-filtered orders
-    const dateFilteredOrders = stats.filteredOrders;
+    const dateFilteredOrders = stats.filteredOrders.filter(isValidSale);
 
     // 3. Combine them using Map to ensure unique records by ID
     const combinedMap = new Map<string, Order>();
@@ -3388,6 +3433,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               لغو شده
                             </span>
                           )}
+                          {order.status === 'voided' && (
+                            <span className="inline-flex items-center gap-1 text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-slate-300">
+                              <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                              باطل شده
+                            </span>
+                          )}
                         </td>
                         <td className="p-4 text-center">
                           <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
@@ -3414,6 +3465,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 className="px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-lg transition-all font-bold text-[9px] cursor-pointer border-none"
                               >
                                 ✓ تحویل
+                              </button>
+                            )}
+
+                            {(order.status === 'cancelled' || order.status === 'voided') && (
+                              <button
+                                type="button"
+                                onClick={() => handleAdminReorder(order)}
+                                className="text-xs text-brand-primary hover:text-orange-700 font-bold hover:bg-orange-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
+                                title="انتقال اقلام با قیمت و موجودی فعلی به فاکتور جدید"
+                              >
+                                <ShoppingCart className="w-3.5 h-3.5" />
+                                <span>سفارش مجدد</span>
                               </button>
                             )}
 
@@ -4493,56 +4556,98 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL: POS QUICK ADD NEW CUSTOMER */}
       {showQuickCustomerModal && (
-        <div 
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print"
+        <div
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in"
+          style={{ direction: 'rtl' }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2">
                 <User className="w-5 h-5 text-orange-500" />
-                <span className="font-extrabold text-sm text-white">ثبت سریع مشتری جدید</span>
+                <span className="font-extrabold text-sm text-white">ثبت مشتری جدید</span>
               </div>
               <button
-                onClick={() => setShowQuickCustomerModal(false)}
-                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+                type="button"
+                onClick={() => {
+                  setShowQuickCustomerModal(false);
+                  setQuickCustName('');
+                  setQuickCustPhone('');
+                  setQuickCustAddress('');
+                  setQuickCustBirthDate('');
+                  setQuickCustGender('male');
+                }}
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors border-none bg-transparent"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCreateCustomer(quickCustName, quickCustPhone, quickCustAddress, true, quickCustBirthDate, quickCustGender);
+              }}
+              className="flex-1 flex flex-col overflow-hidden"
+            >
             {/* Modal Scrollable Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-3.5 bg-slate-50 text-xs">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">نام و نام خانوادگی: </label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام و نام خانوادگی مشتری: </label>
                 <input
                   type="text"
+                  required
                   value={quickCustName}
                   onChange={(e) => setQuickCustName(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-orange-500 font-bold"
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-bold"
                   placeholder="مثال: سینا الطافی"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">شماره تلفن همراه: </label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تلفن تماس همراه: </label>
                 <input
                   type="text"
+                  required
                   value={quickCustPhone}
                   onChange={(e) => setQuickCustPhone(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
                   placeholder="مثال: 09117400281"
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">جنسیت: </label>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setQuickCustGender('male')} className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${quickCustGender === 'male' ? 'bg-orange-600 text-white border-orange-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}>
+                      👨 آقا
+                    </button>
+                    <button type="button" onClick={() => setQuickCustGender('female')} className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${quickCustGender === 'female' ? 'bg-orange-600 text-white border-orange-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}>
+                      👩 خانم
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تاریخ تولد (شمسی):</label>
+                  <input
+                    type="text"
+                    value={quickCustBirthDate}
+                    onChange={(e) => setQuickCustBirthDate(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-right font-bold"
+                    placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">آدرس پستی جهت ارسال پیک:</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">آدرس کامل جهت ارسال با پیک:</label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={quickCustAddress}
                   onChange={(e) => setQuickCustAddress(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-orange-500 font-medium resize-none"
-                  placeholder="مثال: خیابان، کوچه، پلاک، واحد"
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-medium resize-none"
+                  placeholder="خیابان، کوچه، پلاک، واحد"
                 />
               </div>
             </div>
@@ -4550,18 +4655,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Modal Footer */}
             <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
               <button
-                onClick={() => setShowQuickCustomerModal(false)}
-                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 transition-colors text-xs"
+                type="button"
+                onClick={() => {
+                  setShowQuickCustomerModal(false);
+                  setQuickCustName('');
+                  setQuickCustPhone('');
+                  setQuickCustAddress('');
+                  setQuickCustBirthDate('');
+                  setQuickCustGender('male');
+                }}
+                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 transition-colors text-xs bg-transparent"
               >
                 انصراف
               </button>
               <button
-                onClick={() => handleCreateCustomer(quickCustName, quickCustPhone, quickCustAddress, true)}
-                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold cursor-pointer shadow-md shadow-orange-600/10 transition-colors text-xs border-none"
+                type="submit"
+                className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold cursor-pointer shadow-md shadow-orange-600/10 transition-colors text-xs border-none"
               >
-                ثبت و انتخاب مشتری
+                ثبت مشتری در دیتابیس
               </button>
             </div>
+            </form>
           </div>
         </div>
       )}
