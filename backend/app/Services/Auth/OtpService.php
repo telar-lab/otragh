@@ -87,8 +87,8 @@ final class OtpService
 
         $this->dispatchOtpOrForgetChallenge($challenge, $normalizedPhone, $code, $purpose->value);
 
-        if (config('otragh.otp.expose_test_code', false)) {
-            cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
+        if ($this->shouldExposeTestCode()) {
+            cache()->store('otp_test')->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
         }
 
         RateLimiter::hit('otp-request:phone:'.$normalizedPhone, config('otragh.otp.request_decay_seconds'));
@@ -190,8 +190,8 @@ final class OtpService
             OtpPurpose::AdminPasswordReset->value,
         );
 
-        if (config('otragh.otp.expose_test_code', false)) {
-            cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
+        if ($this->shouldExposeTestCode()) {
+            cache()->store('otp_test')->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
         }
 
         RateLimiter::hit('otp-request:phone:'.$normalizedPhone, config('otragh.otp.request_decay_seconds'));
@@ -434,6 +434,12 @@ final class OtpService
     private function generateCode(): string
     {
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
+    private function shouldExposeTestCode(): bool
+    {
+        return app()->environment(['local', 'testing'])
+            && (bool) config('otragh.otp.expose_test_code', false);
     }
 
     private function nextMembershipCode(): string

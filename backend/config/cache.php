@@ -53,6 +53,12 @@ return [
             'lock_path' => storage_path('framework/cache/data'),
         ],
 
+        'otp_test' => [
+            'driver' => 'file',
+            'path' => storage_path('framework/cache/otp-test'),
+            'lock_path' => storage_path('framework/cache/otp-test'),
+        ],
+
         'storage' => [
             'driver' => 'storage',
             'disk' => env('CACHE_STORAGE_DISK'),

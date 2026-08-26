@@ -48,7 +48,7 @@ abstract class ApiTestCase extends TestCase
 
     protected function otpCodeFor(string $challengeId): string
     {
-        $code = cache()->get('otp:test:'.$challengeId);
+        $code = cache()->store('otp_test')->get('otp:test:'.$challengeId);
 
         $this->assertNotNull($code, 'Expected cached OTP code in non-production environments.');
 
