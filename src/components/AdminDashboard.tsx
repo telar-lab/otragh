@@ -261,6 +261,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (err instanceof ApiError) {
       if (err.status === 409) return 'این رکورد توسط کاربر دیگری تغییر کرده است. لطفاً صفحه را تازه کنید.';
       if (err.status === 401 || err.status === 403) return 'نشست مدیریت معتبر نیست. دوباره وارد شوید.';
+      if (err.status === 422 && err.errors?.phone?.[0]) return 'این شماره همراه قبلاً در سیستم ثبت شده است.';
       return err.message || fallback;
     }
     return fallback;
@@ -704,7 +705,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const targetOrder = orders.find(o => o.id === orderId);
     if (targetOrder && newStatus === 'confirmed') {
       // Trigger simulated SMS notification only on confirmation
-      const smsContent = `مشتری گرامی ${targetOrder.customerName}، سفارش شما به شماره فاکتور ${targetOrder.orderNumber} تایید شد و در حال آماده‌سازی است. تخمین تحویل: ۴۵ دقیقه.\nباتشکر، بریونی اتراق ساری\nتلفن تماس: ${settings.phone}`;
+      const smsContent = `مشتری گرامی ${targetOrder.customerName}، سفارش شما به شماره فاکتور ${targetOrder.orderNumber} تایید شد و در حال آماده‌سازی است. تخمین تحویل: ۴۵ دقیقه.\nباتشکر، مرغ بریان اتراق ساری\nتلفن تماس: ${settings.phone}`;
       
       // Show simulated SMS alert on screen
       setSmsToast({ phone: targetOrder.customerPhone, message: smsContent });
@@ -1817,7 +1818,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Workspace Title */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 no-print">
           <div>
-            <span className="text-slate-400 text-xs">مدیریت بریونی اتراق</span>
+            <span className="text-slate-400 text-xs">مدیریت مرغ بریان اتراق</span>
             <h1 className="text-xl md:text-2xl font-black text-slate-800">
               {activeTab === 'reports' && 'داشبورد، گزارش مالی و آمار فروش'}
               {activeTab === 'pos' && 'میز فروشگاهی (صندوق ثبت سفارشات)'}
@@ -3719,7 +3720,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setSmsTargetGroup('birthday_today');
                           setSmsTitle('تبریک تولد مشتریان اتراق');
                           setSmsMessage(
-                            `{نام} عزیز، تولدت مبارک! 🎂\nاز طرف تیم بریونی اتراق ساری برایت آرزوی سلامتی و شادی داریم.\nبه مناسبت تولدت یک تخفیف ویژه منتظرته، همین الان سفارش بده!\nتلفن: ${settings.phone}`
+                            `{نام} عزیز، تولدت مبارک! 🎂\nاز طرف تیم مرغ بریان اتراق ساری برایت آرزوی سلامتی و شادی داریم.\nبه مناسبت تولدت یک تخفیف ویژه منتظرته، همین الان سفارش بده!\nتلفن: ${settings.phone}`
                           );
                         }}
                         className="w-full bg-green-600 hover:bg-green-700 text-white text-[11px] font-black py-2 px-3 rounded-lg border-none cursor-pointer transition-colors shadow-xs"
@@ -3741,7 +3742,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <form onSubmit={handleSendSMS} className="space-y-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">موضوع یا عنوان پیامک: *</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">موضوع یا عنوان پیامک: </label>
                   <input
                     type="text"
                     required
@@ -3753,7 +3754,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">فیلتر گروه مخاطبان هدف: *</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">فیلتر گروه مخاطبان هدف: </label>
                   <select
                     value={smsTargetGroup}
                     onChange={(e) => setSmsTargetGroup(e.target.value as any)}
@@ -3769,7 +3770,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
-                    <label className="block text-[11px] font-bold text-slate-600">متن پیامک ارسالی: *</label>
+                    <label className="block text-[11px] font-bold text-slate-600">متن پیامک ارسالی: </label>
                     <span className="text-[10px] text-slate-400 font-mono">طول: {smsMessage.length} کاراکتر</span>
                   </div>
                   
@@ -3858,8 +3859,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setSmsTitle('تخفیف بریونی زغالی آخر هفته');
-                        setSmsMessage('سلام {عنوان_نام} عزیز، پایان هفته‌تان را با بریونی داغ زغالی اتراق عطرآگین کنید! ۱۵٪ تخفیف اختصاصی برای شما. تلفن: ' + settings.phone);
+                        setSmsTitle('تخفیف مرغ بریان آخر هفته');
+                        setSmsMessage('سلام {عنوان_نام} عزیز، پایان هفته‌تان را با مرغ بریان اتراق عطرآگین کنید! ۱۵٪ تخفیف اختصاصی برای شما. تلفن: ' + settings.phone);
                       }}
                       className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
                     >
@@ -3868,7 +3869,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setSmsTitle('جشن تولد مشتری بریونی');
+                        setSmsTitle('جشن تولد مشتری مرغ بریان اتراق');
                         setSmsMessage('{عنوان_نام} گرامی، سالروز تولدتان مبارک! 🎂🎁\nبه پاس همراهی شما، هدیه تخفیف ویژه اتراق برای شما فعال گردید. تلفن ثبت سفارش: ' + settings.phone);
                       }}
                       className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
@@ -4019,7 +4020,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام کامل فروشگاه (بریونی):</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام کامل فروشگاه (مرغ بریان اتراق):</label>
                 <input
                   type="text"
                   required
@@ -4176,7 +4177,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* Modal Scrollable Body */}
               <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام و نام خانوادگی مشتری: *</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">نام و نام خانوادگی مشتری: </label>
                   <input
                     type="text"
                     required
@@ -4188,7 +4189,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تلفن تماس همراه: *</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تلفن تماس همراه: </label>
                   <input
                     type="text"
                     required
@@ -4201,7 +4202,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">جنسیت: *</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">جنسیت: </label>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -4511,7 +4512,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Modal Scrollable Body */}
             <div className="flex-1 overflow-y-auto p-5 space-y-3.5 bg-slate-50 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">نام و نام خانوادگی: *</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">نام و نام خانوادگی: </label>
                 <input
                   type="text"
                   value={quickCustName}
@@ -4522,7 +4523,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">شماره تلفن همراه: *</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">شماره تلفن همراه: </label>
                 <input
                   type="text"
                   value={quickCustPhone}
@@ -5237,7 +5238,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* Modal Scrollable Body */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 bg-slate-50 text-xs">
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی مشتری: *</label>
+                  <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی مشتری: </label>
                   <input
                     type="text"
                     required
@@ -5249,7 +5250,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold text-slate-600">شماره تلفن همراه تماس: *</label>
+                <label className="block text-[11px] font-bold text-slate-600">شماره تلفن همراه تماس: </label>
                 <input
                   type="text"
                   required
@@ -5262,7 +5263,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5 text-right">
-                  <label className="block text-[11px] font-bold text-slate-600">جنسیت: *</label>
+                  <label className="block text-[11px] font-bold text-slate-600">جنسیت: </label>
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -5614,7 +5615,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50">
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">عنوان آیتم غذایی: *</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">عنوان آیتم غذایی: </label>
                     <input
                       type="text"
                       required
@@ -5628,7 +5629,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">قیمت محصول (به تومان): *</label>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">قیمت محصول (به تومان): </label>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -5646,7 +5647,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-[11px] font-bold text-slate-600">دسته‌بندی محصول: *</label>
+                        <label className="block text-[11px] font-bold text-slate-600">دسته‌بندی محصول: </label>
                         <button
                           type="button"
                           onClick={() => setIsCategoryModalOpen(true)}

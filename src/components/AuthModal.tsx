@@ -25,6 +25,9 @@ type AuthView =
   | 'admin_forgot'
   | 'admin_forgot_verify';
 
+const ADMIN_TRIGGERS = new Set(['ادمین', 'admin']);
+const ADMIN_LOGIN_USERNAME = 'admin';
+
 function normalizeIranPhone(input: string): string | null {
   const digits = input.replace(/\D/g, '');
   if (/^09\d{9}$/.test(digits)) return digits;
@@ -50,6 +53,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [adminMode, setAdminMode] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,6 +90,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setName('');
     setPhone('');
     setAddress('');
+    setAdminMode(false);
     setError('');
     setSuccess('');
     setBusy(false);
@@ -157,15 +162,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError('');
     setSuccess('');
 
-    if (!username) {
-      setError('لطفاً نام کاربری یا شماره همراه را وارد کنید.');
-      return;
-    }
+    if (!adminMode) {
+      if (!username) {
+        setError('لطفاً شماره همراه را وارد کنید.');
+        return;
+      }
 
-    const inputVal = username.trim();
-
-    if (looksLikePhone(inputVal)) {
-      await startCustomerOtp(inputVal, 'login');
+      await startCustomerOtp(username.trim(), 'login');
       return;
     }
 
@@ -176,7 +179,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setBusy(true);
     try {
-      const adminUser = await adminLogin(inputVal, password.trim());
+      const adminUser = await adminLogin(ADMIN_LOGIN_USERNAME, password.trim());
       setSuccess(`خوش آمدید، جناب ${adminUser.name}!`);
       setTimeout(() => {
         onSuccess(adminUser);
@@ -354,7 +357,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
 
           <h2 className="text-base font-black text-slate-900 tracking-tight">
-            {settings?.name || 'بریونی اتراق'}
+            {settings?.name || 'مرغ بریان اتراق'}
           </h2>
         </div>
 
@@ -394,7 +397,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="space-y-1.5 text-right" dir="rtl">
                 <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
                   <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>کد تأیید ۶ رقمی: *</span>
+                  <span>کد تأیید ۶ رقمی: </span>
                 </label>
                 <input
                   type="text"
@@ -530,21 +533,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="space-y-1.5 text-right" dir="rtl">
                 <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
                   <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>شماره همراه یا نام کاربری مدیریت:</span>
+                  <span>شماره همراه:</span>
                 </label>
                 <input
-                  type="text"
+                  type="tel"
                   required
-                  autoComplete="username"
-                  name="username"
+                  autoComplete="tel"
+                  name="phone"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    const nextValue = e.target.value;
+                    setUsername(nextValue);
+                    const isTrigger = ADMIN_TRIGGERS.has(nextValue.trim().toLocaleLowerCase());
+                    setAdminMode(isTrigger);
+                    if (!isTrigger) setPassword('');
+                    setError('');
+                    setSuccess('');
+                  }}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
-                  placeholder="مثال: 09117400281 یا admin"
+                  placeholder="مثال: 09117400281"
                 />
               </div>
 
-              {!looksLikePhone(username) && (
+              {adminMode && (
                 <div className="space-y-1.5 text-right" dir="rtl">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
@@ -555,7 +566,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       type="button"
                       onClick={() => {
                         setView('admin_forgot');
-                        setAdminResetUsername(username);
+                        setAdminResetUsername(ADMIN_LOGIN_USERNAME);
                         setError('');
                         setSuccess('');
                       }}
@@ -586,9 +597,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               )}
 
-              {looksLikePhone(username) && (
-                <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[11px] text-slate-600 leading-relaxed">
-                  ورود مشتریان فقط با کد تأیید ۶ رقمی پیامکی انجام می‌شود. کد اشتراک رمز عبور نیست.
+              {!adminMode && (
+                <div className="bg-slate-50 p-3 text-[11px] text-slate-600 leading-relaxed">
+                  ورود مشتریان فقط با کد تأیید ۶ رقمی پیامکی انجام می‌شود
                 </div>
               )}
 
@@ -597,7 +608,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 disabled={busy}
                 className="w-full bg-brand-primary hover:bg-orange-700 disabled:opacity-60 text-white font-extrabold py-3 rounded-xl transition-all shadow-md shadow-brand-primary/20 text-xs border-none cursor-pointer flex items-center justify-center gap-2 mt-2"
               >
-                {looksLikePhone(username) ? (
+                {!adminMode ? (
                   <>
                     <Smartphone className="w-4 h-4" />
                     دریافت کد تأیید و ادامه
@@ -626,7 +637,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="space-y-1 text-right" dir="rtl">
                 <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
                   <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>نام و نام خانوادگی: *</span>
+                  <span>نام و نام خانوادگی: </span>
                 </label>
                 <input
                   type="text"
@@ -641,7 +652,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="space-y-1 text-right" dir="rtl">
                 <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 justify-start text-right">
                   <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>شماره همراه: *</span>
+                  <span>شماره همراه: </span>
                 </label>
                 <input
                   type="tel"
@@ -667,8 +678,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
               </div>
 
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[11px] text-slate-600 leading-relaxed">
-                پس از ثبت مشخصات، یک کد تأیید ۶ رقمی پیامک می‌شود. اگر قبلاً توسط فروشگاه ثبت شده باشید، با همین شماره حساب شما ادعا (claim) می‌شود.
+              <div className="bg-slate-50 text-[11px] text-slate-600 leading-relaxed">
+                پس از ثبت مشخصات، یک کد تأیید ۶ رقمی پیامک می‌شود
               </div>
 
               <button

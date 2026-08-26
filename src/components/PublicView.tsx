@@ -977,7 +977,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             >
               <img 
                 src={logoImage}
-                alt="بریونی اتراق ساری"
+                alt="مرغ بریان اتراق ساری"
                 className="w-10 h-10 rounded-xl object-cover border border-brand-primary/30"
                 loading="eager"
                 referrerPolicy="no-referrer"
@@ -1223,7 +1223,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         <div className="relative z-10 text-center px-4 max-w-4xl mx-auto space-y-6 flex flex-col items-center">
           
           <h1 className="text-2xl md:text-4xl lg:text-6xl font-black text-white leading-tight">
-            بهترین مرغ بریون ساری
+            بهترین مرغ بریان ساری
           </h1>
           <p className="text-sm md:text-base lg:text-lg text-white/80 mt-3 font-medium">
             طعم بینظیر و کیفیت عالی
@@ -1321,7 +1321,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             <div className="space-y-1">
               <h4 className="font-black text-sm text-brand-primary">🔥 ظرفیت پذیرش سفارش محدود است!</h4>
               <p className="text-xs text-brand-primary leading-relaxed font-bold">
-                همین حالا سفارش خود را ثبت کنید تا طعم بریونی اتراق را از دست ندهید!
+                همین حالا سفارش خود را ثبت کنید تا طعم مرغ بریان اتراق را از دست ندهید!
               </p>
             </div>
           </motion.div>
@@ -1332,7 +1332,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
           <div>
             <h2 className="text-xl md:text-2xl font-black flex items-center gap-2">
               <ShoppingBag className="w-6 h-6 text-brand-primary" />
-              منوی محصولات بریونی اتراق
+              منوی محصولات مرغ بریان اتراق
             </h2>
             <p className="text-slate-500 text-xs mt-1">غذاهای برشته، ترد، تازه و داغ آماده سفارش آنلاین</p>
           </div>
@@ -1662,7 +1662,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <span className="text-5xl">🛒</span>
                     <h4 className="font-bold text-slate-800 text-sm">سبد خرید شما در حال حاضر خالی است</h4>
                     <p className="text-xs text-slate-400 max-w-sm leading-relaxed">
-                      از میان گزینه‌های خوشمزه و داغ منوی بریونی اتراق، گزینه‌های مورد علاقه خود را انتخاب کرده و به سبد خرید اضافه کنید.
+                      از میان گزینه‌های خوشمزه و داغ منوی مرغ بریان اتراق، گزینه‌های مورد علاقه خود را انتخاب کرده و به سبد خرید اضافه کنید.
                     </p>
                   </div>
                 ) : (
@@ -1728,7 +1728,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         {freeDeliveryEnabled && (
                         <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2.5">
                           <div className="flex justify-between items-center text-xs">
-                            <span className="font-bold text-slate-900">🏆 آفر ارسال رایگان بریونی</span>
+                            <span className="font-bold text-slate-900">🏆 آفر ارسال رایگان مرغ بریان اتراق</span>
                             <span className="font-bold text-brand-primary font-mono text-[11px]">
                               {isFreeDelivery ? 'فعال شد! 🎉' : `${(freeDeliveryThreshold - cartSubtotal).toLocaleString('fa-IR')} تومان دیگر`}
                             </span>
@@ -1868,7 +1868,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <div className="space-y-3 bg-slate-50/80 p-4 rounded-2xl border border-slate-200/60">
                           <label className="text-xs font-black text-slate-800 flex items-center gap-1.5 border-r-2 border-brand-primary pr-2">
                             <Calendar className="w-4 h-4 text-brand-primary" />
-                            <span>نوع و زمان‌بندی تحویل سفارش: *</span>
+                            <span>نوع و زمان‌بندی تحویل سفارش: </span>
                           </label>
 
                           <div className="grid grid-cols-2 gap-2">
@@ -2072,7 +2072,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                               {/* Delivery notes & explicit input */}
                               <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-700 block">نشانی دقیق نهایی برای ارسال پیک: *</label>
+                                <label className="text-xs font-bold text-slate-700 block">نشانی دقیق نهایی برای ارسال پیک: </label>
                                 <textarea
                                   required
                                   value={deliveryAddress}
@@ -2105,7 +2105,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                       <div className="space-y-1">
-                                        <label className="block text-[10px] font-extrabold text-slate-700">جنسیت: *</label>
+                                        <label className="block text-[10px] font-extrabold text-slate-700">جنسیت: </label>
                                         <div className="flex gap-2">
                                           <button
                                             type="button"
@@ -2172,7 +2172,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             </h4>
 
                             <div className="space-y-2">
-                              <label className="text-[11px] font-bold text-slate-600 block">انتخاب روش پرداخت سفارش: *</label>
+                              <label className="text-[11px] font-bold text-slate-600 block">انتخاب روش پرداخت سفارش: </label>
                               <div className="flex flex-col sm:flex-row gap-2">
                                 <button
                                   type="button"
@@ -3442,7 +3442,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 {myAccountActiveTab === 'profile' && (
                   <form id="profileForm" onSubmit={handleSaveProfile} className="space-y-4 text-right flex flex-col flex-1">
                     <div className="space-y-1.5">
-                      <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی: *</label>
+                      <label className="block text-[11px] font-bold text-slate-600">نام و نام خانوادگی: </label>
                       <input
                         type="text"
                         required
@@ -3454,7 +3454,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="block text-[11px] font-bold text-slate-600">شماره تلفن همراه (تطبیق فاکتورها): *</label>
+                      <label className="block text-[11px] font-bold text-slate-600">شماره تلفن همراه (تطبیق فاکتورها): </label>
                       <input
                         type="text"
                         required
@@ -3470,7 +3470,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
-                        <label className="block text-[11px] font-bold text-slate-600">جنسیت: *</label>
+                        <label className="block text-[11px] font-bold text-slate-600">جنسیت: </label>
                         <div className="flex gap-2">
                           <button
                             type="button"
@@ -3629,7 +3629,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             <div className="flex flex-col md:flex-row items-center gap-3">
               <img 
                 src={logoImage}
-                alt="بریونی اتراق ساری"
+                alt="مرغ بریان اتراق ساری"
                 className="w-10 h-10 rounded-xl object-cover"
                 loading="lazy"
                 referrerPolicy="no-referrer"
@@ -3637,7 +3637,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               <h3 className="text-white font-black text-lg">{settings.name}</h3>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed max-w-md">
-              ارائه دهنده باکیفیت‌ترین و تازه‌ترین بریونی بریان شده روی زغال طبیعی درختان جنگلی، همراه با ادویه‌جات کاملاً طبیعی و سس سیر اختصاصی اتراق در شهر ساری.
+              ارائه دهنده باکیفیت‌ترین و تازه‌ترین مرغ بریان همراه با ادویه‌جات و سس اختصاصی اتراق در شهر ساری.
             </p>
             <div className="flex gap-4 pt-2 justify-center md:justify-start items-center">
               <a href="https://www.instagram.com/beryoon.otragh/" target="_blank" rel="noopener noreferrer" 

@@ -154,7 +154,7 @@ class Phase2AcceptanceTest extends ApiTestCase
 
         $response = $this->getJson('/api/v1/storefront?include=categories');
         $response->assertOk()
-            ->assertJsonPath('data.settings.store_name', 'بریونی اتراق ساری')
+            ->assertJsonPath('data.settings.store_name', 'مرغ بریان اتراق ساری')
             ->assertJsonPath('data.settings.tax_enabled', false);
 
         $this->assertCount(5, $response->json('data.categories'));

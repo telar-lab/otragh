@@ -280,7 +280,7 @@ export const INITIAL_ORDERS: Order[] = [
 ];
 
 export const INITIAL_SETTINGS: StoreSettings = {
-  name: 'بریونی اتراق ساری',
+  name: 'مرغ بریان اتراق ساری',
   phone: '0911-740-0281',
   address: 'ساری - خیابان مهدیه - قبل از چهار راه',
   workingHours: 'همه‌روزه از ساعت 16 الی 24',

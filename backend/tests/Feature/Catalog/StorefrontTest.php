@@ -19,7 +19,7 @@ class StorefrontTest extends ApiTestCase
         $response = $this->getJson('/api/v1/storefront?include=categories');
 
         $response->assertOk()
-            ->assertJsonPath('data.settings.store_name', 'بریونی اتراق ساری')
+            ->assertJsonPath('data.settings.store_name', 'مرغ بریان اتراق ساری')
             ->assertJsonPath('data.settings.delivery_fee', 35000)
             ->assertJsonPath('data.settings.free_delivery_minimum_subtotal', 450000)
             ->assertJsonPath('data.settings.tax_enabled', false)
