@@ -85,7 +85,7 @@ echo "OpenAPI contract path markers passed"
   composer audit --no-interaction
 
   echo "Running PHPUnit"
-  php artisan test
+  APP_ENV=testing CACHE_STORE=array OTRAGH_OTP_EXPOSE_TEST_CODE=true php artisan test
 )
 
 echo "Backend quality checks passed"
