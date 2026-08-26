@@ -776,16 +776,11 @@ final class OrderService
     private function nextOrderNumber(): string
     {
         $latest = Order::query()
-            ->where('order_number', 'like', 'OT-%')
-            ->get(['order_number'])
-            ->map(fn (Order $order): ?int => preg_match('/^OT-(\d+)$/', $order->order_number, $matches) ? (int) $matches[1] : null)
+            ->pluck('order_number')
+            ->map(static fn ($number): ?int => preg_match('/^\d+$/', (string) $number) ? (int) $number : null)
             ->filter()
             ->max();
-        $seq = 1;
-        if (is_int($latest)) {
-            $seq = $latest + 1;
-        }
 
-        return 'OT-'.str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+        return (string) max(101, ((int) $latest) + 1);
     }
 }

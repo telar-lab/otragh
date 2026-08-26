@@ -1,5 +1,6 @@
 import { apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { Customer } from '../types';
+import { formatNumericIdentifier } from '../utils';
 
 export interface ApiAdminCustomer {
   id: number;
@@ -48,8 +49,8 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
     joinDate: c.created_at ?? c.claimed_at ?? '',
     totalOrders: c.total_orders,
     totalSpent: c.total_spent,
-    membershipCode: c.membership_code,
-    customerCode: c.customer_code,
+    membershipCode: formatNumericIdentifier(c.membership_code),
+    customerCode: formatNumericIdentifier(c.customer_code),
     birthDate: c.birth_date ?? undefined,
     version: c.version,
   };

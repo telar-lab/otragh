@@ -1,6 +1,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { ApiCustomer, ApiCustomerAddress, ApiUser } from './types';
 import type { Customer, User } from '../types';
+import { formatNumericIdentifier } from '../utils';
 
 export type CustomerOtpPurpose = 'login' | 'register' | 'change_phone';
 
@@ -29,8 +30,8 @@ function mapCustomerUser(data: CustomerAuthResponse): User {
     phone,
     address: '',
     role: 'customer',
-    membershipCode: customer?.membership_code,
-    customerCode: customer?.customer_code,
+    membershipCode: customer?.membership_code ? formatNumericIdentifier(customer.membership_code) : undefined,
+    customerCode: customer?.customer_code ? formatNumericIdentifier(customer.customer_code) : undefined,
   };
 }
 
@@ -43,8 +44,8 @@ export function mapApiCustomer(customer: ApiCustomer): Customer {
     joinDate: customer.claimed_at ?? '',
     totalOrders: customer.total_orders,
     totalSpent: customer.total_spent,
-    membershipCode: customer.membership_code,
-    customerCode: customer.customer_code,
+    membershipCode: formatNumericIdentifier(customer.membership_code),
+    customerCode: formatNumericIdentifier(customer.customer_code),
     birthDate: customer.birth_date ?? undefined,
     version: customer.version,
   };

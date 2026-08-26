@@ -44,7 +44,7 @@ import type { ApiCustomerAddress } from '../api/types';
 
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
-import { formatBirthDateInput, isValidSale, normalizeBirthDateForApi } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, isValidSale, normalizeBirthDateForApi } from '../utils';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -78,7 +78,7 @@ function mapPaymentMethod(method: string): Order['paymentMethod'] {
 function mapApiOrderSummary(o: ApiOrderSummary, currentUser?: User | null): Order {
   return {
     id: String(o.id),
-    orderNumber: o.order_number,
+    orderNumber: formatNumericIdentifier(o.order_number),
     customerId: currentUser?.id ?? '',
     customerName: currentUser?.name ?? '',
     customerPhone: currentUser?.phone ?? '',
@@ -117,7 +117,7 @@ function mapCreatedOrder(
   }));
   return {
     id: String(o.id),
-    orderNumber: o.order_number,
+    orderNumber: formatNumericIdentifier(o.order_number),
     customerId: String(o.customer_id ?? fallback.currentUser.id),
     customerName: fallback.currentUser.name,
     customerPhone: fallback.currentUser.phone,
@@ -1094,7 +1094,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <p className="font-black text-slate-900 text-xs">{currentUser.name || (currentUser.role === 'admin' ? 'مدیر سیستم' : 'مشتری عزیز')}</p>
                         {(currentUser.membershipCode || currentUser.customerCode) && (
                           <p className="text-brand-primary font-bold text-[9px] bg-brand-primary/5 px-1.5 py-0.5 rounded-sm inline-block w-fit">
-                            کد اشتراک: {currentUser.membershipCode || currentUser.customerCode}
+                            کد اشتراک: {formatNumericIdentifier(currentUser.membershipCode || currentUser.customerCode)}
                           </p>
                         )}
                         {!(currentUser.membershipCode || currentUser.customerCode) && currentUser.role === 'admin' && (
@@ -2416,7 +2416,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <span>✓ سفارش شما ثبت شد</span>
                     </h3>
                     <p className="text-[10px] text-slate-500 font-bold font-mono mt-0.5">
-                      شماره فاکتور: {currentActiveOrder.orderNumber}
+                      شماره فاکتور: {formatNumericIdentifier(currentActiveOrder.orderNumber)}
                     </p>
                   </div>
                   <button 
@@ -2949,7 +2949,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <h3 className="font-black text-sm text-slate-900">{currentUser.name}</h3>
                       {(currentUser.membershipCode || currentUser.customerCode) ? (
                         <span className="bg-brand-primary/10 text-brand-primary text-[10px] font-bold px-2 py-0.5 rounded-lg">
-                          کد عضویت: {currentUser.membershipCode || currentUser.customerCode}
+                          کد اشتراک: {formatNumericIdentifier(currentUser.membershipCode || currentUser.customerCode)}
                         </span>
                       ) : (
                         <span className="bg-slate-100 text-slate-500 text-[10px] font-bold px-2 py-0.5 rounded-lg">
@@ -3056,7 +3056,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 <div className="flex justify-between items-center">
                                   {/* Right: Order number & Date */}
                                   <div className="space-y-0.5 text-right">
-                                    <span className="text-[10px] bg-slate-100 text-slate-700 font-black px-2 py-0.5 rounded-md font-mono">{order.orderNumber}</span>
+                                    <span className="text-[10px] bg-slate-100 text-slate-700 font-black px-2 py-0.5 rounded-md font-mono">{formatNumericIdentifier(order.orderNumber)}</span>
                                     <span className="text-[10px] text-slate-400 block font-mono">{order.createdAt}</span>
                                   </div>
                                   {/* Left: Status badge */}
@@ -3340,7 +3340,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               return (
                                 <div key={order.id} className="flex justify-between items-center p-3 bg-white border border-slate-150 rounded-2xl text-[11px]">
                                   <div className="space-y-0.5">
-                                    <p className="font-bold text-slate-800">کسب امتیاز بابت سفارش {order.orderNumber}</p>
+                                    <p className="font-bold text-slate-800">کسب امتیاز بابت سفارش {formatNumericIdentifier(order.orderNumber)}</p>
                                     <p className="text-[9px] text-slate-400 font-mono">{order.createdAt}</p>
                                   </div>
                                   <span className="bg-emerald-50 text-emerald-700 font-extrabold px-2 py-1 rounded-lg border border-emerald-100 text-[10px] font-mono">

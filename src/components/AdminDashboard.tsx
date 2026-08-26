@@ -15,7 +15,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { formatBirthDateInput, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -37,6 +37,7 @@ import {
   fetchAdminOrder,
   fetchAdminOrders,
   transitionAdminOrder,
+  voidAdminOrder,
 } from '../api/adminOrders';
 import {
   createSmsCampaign,
@@ -736,6 +737,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }));
   };
 
+  const handleVoidOrder = async (order: Order) => {
+    if (order.status === 'voided') return;
+    if (!confirm(`فاکتور شماره ${order.orderNumber} باطل شود؟ سوابق آن حذف نخواهد شد.`)) return;
+
+    try {
+      if (isApiConnected) {
+        const voided = await voidAdminOrder(order.id, 'voided_by_admin');
+        setOrders(prev => prev.map(current => (current.id === order.id ? voided : current)));
+      } else {
+        setOrders(prev => prev.map(current => (current.id === order.id ? { ...current, status: 'voided' } : current)));
+      }
+      setAdminToast({ message: `فاکتور شماره ${order.orderNumber} باطل شد و در سوابق باقی ماند.`, type: 'success' });
+    } catch (err) {
+      setAdminToast({ message: `خطا در ابطال فاکتور: ${catalogErrorMessage(err, 'عملیات ناموفق بود.')}`, type: 'error' });
+    }
+  };
+
   const handleAdminReorder = async (order: Order) => {
     if (order.status !== 'cancelled' && order.status !== 'voided') return;
 
@@ -1151,17 +1169,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
-    let nextOrderNum = 1045;
+    let nextOrderNum = 101;
     const maxNum = orders.reduce((max, o) => {
-      if (o.orderNumber && o.orderNumber.startsWith('PA-')) {
-        const num = parseInt(o.orderNumber.replace('PA-', ''), 10);
+      if (o.orderNumber) {
+        const num = parseInt(formatNumericIdentifier(o.orderNumber), 10);
         return num > max ? num : max;
       }
       return max;
-    }, 1044);
+    }, 100);
     nextOrderNum = maxNum + 1;
 
-    const orderNum = `PA-${nextOrderNum}`;
+    const orderNum = String(nextOrderNum);
     const newOrder: Order = {
       id: 'o_' + Date.now(),
       orderNumber: orderNum,
@@ -1233,7 +1251,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     
     // Data rows
     const rows = filteredHistoryOrders.map(order => [
-      order.orderNumber || '',
+      formatNumericIdentifier(order.orderNumber),
       order.customerName || '',
       order.customerPhone || '',
       order.createdAt || '',
@@ -2180,7 +2198,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     {paginatedDashboardOrders.map((order) => (
                       <tr key={order.id} className="hover:bg-slate-50">
-                        <td className="p-4 font-bold text-slate-900">{order.orderNumber}</td>
+                        <td className="p-4 font-bold text-slate-900">{formatNumericIdentifier(order.orderNumber)}</td>
                         <td className="p-4">
                           <div className="font-bold">{order.customerName}</div>
                           <div className="text-[10px] text-slate-400 font-mono">{order.customerPhone}</div>
@@ -2412,7 +2430,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span className="text-[8px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-black">نیاز به پیگیری</span>
                             )}
                           </span>
-                          <span className="text-[9px] text-slate-400 font-mono">{rOrder.createdAt} (فاکتور: {rOrder.orderNumber})</span>
+                          <span className="text-[9px] text-slate-400 font-mono">{rOrder.createdAt} (فاکتور: {formatNumericIdentifier(rOrder.orderNumber)})</span>
                         </div>
                         <div className="flex gap-0.5 text-amber-500">
                           {Array.from({ length: 5 }).map((_, i) => (
@@ -2642,7 +2660,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 >
                                   <div className="flex items-center gap-2">
                                     <span className="text-orange-600 font-mono font-bold bg-orange-50 px-1.5 py-0.5 rounded text-[10px]">
-                                      {c.customerCode || c.membershipCode || '—'}
+                                      {formatNumericIdentifier(c.customerCode || c.membershipCode) || '—'}
                                     </span>
                                     <span className="font-extrabold text-slate-800">{c.name}</span>
                                   </div>
@@ -2665,7 +2683,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <div className="font-bold text-slate-800 flex justify-between items-center pr-1">
                               <span className="flex items-center gap-1.5">
                                 <span className="bg-orange-100 text-orange-800 font-mono font-black px-2 py-0.5 rounded-md text-[10px]">
-                                  اشتراک {cust.customerCode || cust.membershipCode || '—'}
+                                  اشتراک {formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '—'}
                                 </span>
                                 <span className="font-extrabold">{cust.name}</span>
                               </span>
@@ -3046,7 +3064,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     return (
                       <tr key={cust.id} className="hover:bg-slate-50">
-                        <td className="p-4 font-bold text-orange-600 font-mono">{cust.customerCode || cust.membershipCode || '—'}</td>
+                        <td className="p-4 font-bold text-orange-600 font-mono">{formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '—'}</td>
                         <td className="p-4 font-bold text-slate-900">
                           <div className="flex flex-col gap-1 items-start">
                             <span>{cust.name}</span>
@@ -3360,7 +3378,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="p-4 font-black text-slate-900">
                           <div className="flex flex-col gap-1">
-                            <span>{order.orderNumber}</span>
+                            <span>{formatNumericIdentifier(order.orderNumber)}</span>
                             {order.isPreOrder && (
                               <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 border border-amber-200 text-[9px] font-black px-1.5 py-0.5 rounded-md w-fit">
                                 📅 پیش‌سفارش
@@ -3474,6 +3492,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               >
                                 <ShoppingCart className="w-3.5 h-3.5" />
                                 <span>سفارش مجدد</span>
+                              </button>
+                            )}
+
+                            {order.status !== 'voided' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleVoidOrder(order)}
+                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer flex items-center justify-center border-none bg-transparent"
+                                title="ابطال فاکتور و حفظ در سوابق"
+                              >
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             )}
 
@@ -4368,7 +4397,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-orange-700 font-mono font-black shrink-0 bg-orange-100/70 border border-orange-200 px-2.5 py-0.5 rounded-lg text-xs">
-                        اشتراک {selectedCustomerDetail.customerCode || selectedCustomerDetail.membershipCode || '—'}
+                        اشتراک {formatNumericIdentifier(selectedCustomerDetail.customerCode || selectedCustomerDetail.membershipCode) || '—'}
                       </span>
                       <h5 className="font-black text-sm text-slate-900">
                         {selectedCustomerDetail.name}
@@ -4473,7 +4502,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div key={order.id} className="bg-slate-50/50 p-3.5 rounded-xl border border-slate-150/80 flex flex-col sm:flex-row sm:items-center justify-between text-xs hover:border-slate-300 transition-all gap-3">
                         <div className="space-y-1 text-right flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-black text-slate-900">{order.orderNumber}</span>
+                            <span className="font-black text-slate-900">{formatNumericIdentifier(order.orderNumber)}</span>
                             <span className="text-[10px] text-slate-400 font-mono">{order.createdAt}</span>
                             {/* Order Status Badge */}
                             <OrderStatusBadge status={order.status} />
@@ -4905,7 +4934,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex items-center gap-2">
                 <Edit className="w-5 h-5 text-sky-500 animate-pulse-slow" />
                 <div className="text-right">
-                  <h4 className="font-extrabold text-sm text-white">ویرایش جزئیات سفارش {editingOrder.orderNumber}</h4>
+                  <h4 className="font-extrabold text-sm text-white">ویرایش جزئیات سفارش {formatNumericIdentifier(editingOrder.orderNumber)}</h4>
                   <p className="text-slate-400 text-[10px] mt-0.5">مشتری: {editingOrder.customerName} | تلفن: {editingOrder.customerPhone}</p>
                 </div>
               </div>

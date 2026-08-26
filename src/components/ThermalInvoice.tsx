@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { Order, StoreSettings } from '../types';
+import { formatNumericIdentifier } from '../utils';
 import { Printer, X, Check } from 'lucide-react';
 
 import logoImage from '../assets/images/otragh.jpg';
@@ -43,7 +44,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
       .map(item => `- ${item.name} (${item.quantity.toLocaleString('fa-IR')} عدد)`)
       .join('\n');
 
-    const smsMessage = `مشتری گرامی ${order.customerName}،\nفاکتور شماره ${order.orderNumber} به تاریخ ${order.createdAt} صادر شد.\n\nاقلام سفارش:\n${itemsSummary}\n\nجمع کل پرداخت: ${order.totalAmount.toLocaleString('fa-IR')} تومان\n\nبا تشکر از خرید بدون کاغذ شما، در راستای حفظ محیط‌زیست 🌱\nمرغ بریان اتراق ساری\nتلفن: ${settings.phone}`;
+    const smsMessage = `مشتری گرامی ${order.customerName}،\nفاکتور شماره ${formatNumericIdentifier(order.orderNumber)} به تاریخ ${order.createdAt} صادر شد.\n\nاقلام سفارش:\n${itemsSummary}\n\nجمع کل پرداخت: ${order.totalAmount.toLocaleString('fa-IR')} تومان\n\nبا تشکر از خرید بدون کاغذ شما، در راستای حفظ محیط‌زیست 🌱\nمرغ بریان اتراق ساری\nتلفن: ${settings.phone}`;
 
     onSendSMS(order.customerPhone, smsMessage);
     
@@ -118,7 +119,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             <div className="space-y-1.5 mb-3 text-[10px]">
               <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
                 <span className="text-slate-500">شماره فاکتور:</span>
-                <span className="font-bold text-slate-900">{order.orderNumber}</span>
+                <span className="font-bold text-slate-900">{formatNumericIdentifier(order.orderNumber)}</span>
               </div>
               <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
                 <span className="text-slate-500">تاریخ و ساعت:</span>
@@ -273,7 +274,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
           <div className="space-y-1 mb-2 text-[9px]">
             <div className="flex justify-between">
               <span>شماره فاکتور:</span>
-              <span className="font-bold">{order.orderNumber}</span>
+              <span className="font-bold">{formatNumericIdentifier(order.orderNumber)}</span>
             </div>
             <div className="flex justify-between">
               <span>تاریخ و ساعت:</span>

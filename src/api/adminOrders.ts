@@ -1,5 +1,6 @@
 import { apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { Order, OrderItem } from '../types';
+import { formatNumericIdentifier } from '../utils';
 
 export interface ApiAdminOrder {
   id: number;
@@ -61,7 +62,7 @@ export function mapAdminOrder(o: ApiAdminOrder): Order {
   }));
   return {
     id: String(o.id),
-    orderNumber: o.order_number,
+    orderNumber: formatNumericIdentifier(o.order_number),
     customerId: String(o.customer_id),
     customerName: o.customer?.name ?? o.customer_name ?? '',
     customerPhone: o.customer?.phone ?? o.customer_phone ?? '',

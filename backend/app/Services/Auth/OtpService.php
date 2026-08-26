@@ -438,26 +438,20 @@ final class OtpService
 
     private function nextMembershipCode(): string
     {
-        $latest = Customer::query()->orderByDesc('id')->value('membership_code');
+        $latest = Customer::query()->pluck('membership_code')
+            ->map(static fn ($code): int => (int) preg_replace('/\D+/', '', (string) $code))
+            ->max();
 
-        if ($latest === null) {
-            return 'M1000';
-        }
-
-        $number = (int) preg_replace('/\D+/', '', $latest);
-
-        return 'M'.($number + 1);
+        return (string) max(1001, $latest + 1);
     }
 
     private function nextCustomerCode(): string
     {
-        $latest = Customer::query()->orderByDesc('id')->value('customer_code');
+        $latest = Customer::query()->pluck('customer_code')
+            ->map(static fn ($code): int => (int) preg_replace('/\D+/', '', (string) $code))
+            ->max();
 
-        if ($latest === null) {
-            return '1001';
-        }
-
-        return (string) (((int) $latest) + 1);
+        return (string) max(1001, $latest + 1);
     }
 
     private function ensureNotRateLimited(string $key, int $maxAttempts): void

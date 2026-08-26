@@ -5,6 +5,14 @@
 import { OrderItem } from './types';
 import type { Order } from './types';
 
+export function formatNumericIdentifier(value: string | number | null | undefined): string {
+  const normalized = String(value ?? '')
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  const digits = normalized.replace(/\D/g, '');
+  return digits || String(value ?? '');
+}
+
 export function normalizeBirthDateForApi(value: string): string {
   return value
     .trim()

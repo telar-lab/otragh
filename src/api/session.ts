@@ -1,6 +1,7 @@
 import { apiGet, apiPost, ensureCsrfCookie, ApiError } from './client';
 import type { ApiCustomer, ApiUser } from './types';
 import type { User } from '../types';
+import { formatNumericIdentifier } from '../utils';
 
 export interface MeResponse {
   user: ApiUser & { customer?: ApiCustomer | null };
@@ -18,8 +19,8 @@ export function mapMeToUser(data: MeResponse): User {
     phone,
     address: '',
     role: data.role,
-    membershipCode: customer?.membership_code,
-    customerCode: customer?.customer_code,
+    membershipCode: customer?.membership_code ? formatNumericIdentifier(customer.membership_code) : undefined,
+    customerCode: customer?.customer_code ? formatNumericIdentifier(customer.customer_code) : undefined,
     birthDate: customer?.birth_date ?? undefined,
   };
 }
