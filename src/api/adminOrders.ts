@@ -1,6 +1,6 @@
 import { apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { Order, OrderItem } from '../types';
-import { formatNumericIdentifier } from '../utils';
+import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 
 export interface ApiAdminOrder {
   id: number;
@@ -75,7 +75,7 @@ export function mapAdminOrder(o: ApiAdminOrder): Order {
     totalAmount: o.total_amount,
     status: mapStatus(o.status),
     paymentMethod: mapPaymentMethod(o.payment_method),
-    createdAt: o.created_at ?? '',
+    createdAt: formatOrderDateTime(o.created_at),
     notes: o.notes ?? undefined,
     rating: o.rating ?? undefined,
     feedback: o.feedback_comment ?? undefined,

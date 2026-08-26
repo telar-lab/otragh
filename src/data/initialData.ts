@@ -117,11 +117,13 @@ export const getPersianDateTime = (date: Date = new Date()): string => {
   try {
     const dateFormatter = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
       calendar: 'persian',
+      timeZone: 'Asia/Tehran',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'
     });
     const timeFormatter = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      timeZone: 'Asia/Tehran',
       hour: '2-digit',
       minute: '2-digit',
       hour12: false

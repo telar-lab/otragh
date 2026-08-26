@@ -15,7 +15,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { formatBirthDateInput, formatNumericIdentifier, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -995,12 +995,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       try {
         const created = await createAdminCustomer({
           name: name.trim(),
-          phone: phone.trim(),
+          phone: convertPersianDigitsToEnglish(phone).trim(),
           birth_date: birthDate ? normalizeBirthDateForApi(birthDate) : null,
           address: address.trim()
             ? {
                 recipient_name: name.trim(),
-                recipient_phone: phone.trim(),
+                recipient_phone: convertPersianDigitsToEnglish(phone).trim(),
                 address_line: address.trim(),
               }
             : undefined,
@@ -1247,18 +1247,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (filteredHistoryOrders.length === 0) return;
 
     // Header row
-    const headers = ['شماره فاکتور', 'مشتری', 'شماره تماس', 'تاریخ و زمان ثبت', 'اقلام سفارش', 'مبلغ کل (تومان)', 'روش پرداخت', 'وضعیت سفارش'];
+    const headers = ['شماره فاکتور', 'مشتری', 'شماره تماس', 'تاریخ و زمان ثبت', 'مبلغ کل (تومان)', 'روش پرداخت', 'وضعیت سفارش'];
     
     // Data rows
     const rows = filteredHistoryOrders.map(order => [
       formatNumericIdentifier(order.orderNumber),
       order.customerName || '',
       order.customerPhone || '',
-      order.createdAt || '',
-      order.items.map(it => `${it.name} (${it.quantity}x)`).join(' - '),
+      formatOrderDateTime(order.createdAt),
       order.totalAmount || 0,
       order.paymentMethod === 'pos' ? 'کارتخوان' : order.paymentMethod === 'cash' ? 'نقدی/محل' : 'آنلاین',
-      order.status === 'pending' ? 'در انتظار تایید' : order.status === 'confirmed' ? 'تایید شده و در حال پخت' : order.status === 'completed' ? 'تحویل شده' : 'لغو شده'
+      order.status === 'pending' ? 'در انتظار تایید' : order.status === 'confirmed' ? 'تایید شده و در حال پخت' : order.status === 'completed' ? 'تحویل شده' : order.status === 'voided' ? 'باطل شده' : 'لغو شده'
     ]);
 
     // Build CSV Content (with UTF-8 BOM so Persian characters render correctly in Excel)
@@ -3366,7 +3365,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th className="p-4 font-extrabold">مشتری</th>
                       <th className="p-4 font-extrabold">شماره تماس</th>
                       <th className="p-4 font-extrabold">تاریخ و زمان ثبت</th>
-                      <th className="p-4 font-extrabold">اقلام سفارش</th>
                       <th className="p-4 font-extrabold">مبلغ کل فاکتور</th>
                       <th className="p-4 font-extrabold">روش پرداخت</th>
                       <th className="p-4 font-extrabold">وضعیت سفارش</th>
@@ -3410,11 +3408,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 تحویل: {order.preOrderTargetDate || '-'} ({order.preOrderTargetSlot || '-'})
                               </span>
                             )}
-                          </div>
-                        </td>
-                        <td className="p-4 text-slate-500">
-                          <div className="max-w-[140px] truncate" title={order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}>
-                            {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
                           </div>
                         </td>
                         <td className="p-4 font-black text-slate-900">{order.totalAmount.toLocaleString('fa-IR')} تومان</td>
@@ -3495,17 +3488,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </button>
                             )}
 
-                            {order.status !== 'voided' && (
-                              <button
-                                type="button"
-                                onClick={() => void handleVoidOrder(order)}
-                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer flex items-center justify-center border-none bg-transparent"
-                                title="ابطال فاکتور و حفظ در سوابق"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-
                             {/* View / Print thermal invoice popup */}
                             <button
                               onClick={() => setSelectedInvoiceOrder(order)}
@@ -3516,14 +3498,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span>فاکتور</span>
                             </button>
 
-                            <button
-                              onClick={() => handleStartEditOrder(order)}
-                              className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
-                              title="ویرایش اقلام سفارش"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                              <span>ویرایش</span>
-                            </button>
+                            {order.status !== 'voided' && (
+                              <button
+                                onClick={() => handleStartEditOrder(order)}
+                                className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
+                                title="ویرایش اقلام سفارش"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                                <span>ویرایش</span>
+                              </button>
+                            )}
+
+                            {order.status !== 'voided' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleVoidOrder(order)}
+                                className="text-xs text-red-600 hover:text-red-700 font-bold hover:bg-red-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
+                                title="ابطال فاکتور و حفظ در سوابق"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>ابطال فاکتور</span>
+                              </button>
+                            )}
 
                           </div>
                         </td>
@@ -3531,7 +3527,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ))}
                     {filteredHistoryOrders.length === 0 && (
                       <tr>
-                        <td colSpan={9} className="p-8 text-center text-slate-400 font-bold text-xs">سفارشی با معیارهای فیلتر انتخاب شده یافت نشد.</td>
+                        <td colSpan={8} className="p-8 text-center text-slate-400 font-bold text-xs">سفارشی با معیارهای فیلتر انتخاب شده یافت نشد.</td>
                       </tr>
                     )}
                   </tbody>

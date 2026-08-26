@@ -25,6 +25,28 @@ export function formatBirthDateInput(value: string): string {
   return value.replace(/-/g, '/');
 }
 
+export function formatOrderDateTime(value: string | null | undefined): string {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+
+  const date = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+    calendar: 'persian',
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(parsed);
+  const time = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+    timeZone: 'Asia/Tehran',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(parsed);
+
+  return `${date} ${time}`;
+}
+
 export function isValidSale(order: Pick<Order, 'status'>): boolean {
   return order.status !== 'cancelled' && order.status !== 'voided';
 }
