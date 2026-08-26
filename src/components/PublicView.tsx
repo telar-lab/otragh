@@ -44,7 +44,7 @@ import type { ApiCustomerAddress } from '../api/types';
 
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
-import { isValidSale } from '../utils';
+import { formatBirthDateInput, isValidSale, normalizeBirthDateForApi } from '../utils';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -537,7 +537,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       const updated = await updateCustomerProfile({
         version,
         name: profileName.trim(),
-        birth_date: profileBirthDate.trim() || null,
+        birth_date: normalizeBirthDateForApi(profileBirthDate) || null,
       });
       setProfileVersion(updated.version ?? version);
 
@@ -2184,8 +2184,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                         <label className="block text-[10px] font-extrabold text-slate-700">تاریخ تولد (شمسی):</label>
                                         <input
                                           type="text"
-                                          value={checkoutBirthDate}
-                                          onChange={(e) => setCheckoutBirthDate(e.target.value)}
+                                          value={formatBirthDateInput(checkoutBirthDate)}
+                                          onChange={(e) => setCheckoutBirthDate(formatBirthDateInput(e.target.value))}
                                           placeholder="مثال: ۱۳۷۰/۰۶/۱۵"
                                           className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-mono font-bold text-slate-800 outline-none focus:border-orange-500 text-right"
                                         />
@@ -3563,8 +3563,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <label className="block text-[11px] font-bold text-slate-600">تاریخ تولد (شمسی):</label>
                         <input
                           type="text"
-                          value={profileBirthDate}
-                          onChange={(e) => setProfileBirthDate(e.target.value)}
+                          value={formatBirthDateInput(profileBirthDate)}
+                          onChange={(e) => setProfileBirthDate(formatBirthDateInput(e.target.value))}
                           className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-mono font-bold text-right transition-all"
                           placeholder="مثال: ۱۳۷۰/۰۶/۱۵"
                         />

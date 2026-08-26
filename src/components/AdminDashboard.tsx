@@ -15,7 +15,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { normalizePersianString, calculateOrderTotals } from '../utils';
+import { formatBirthDateInput, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -37,7 +37,6 @@ import {
   fetchAdminOrder,
   fetchAdminOrders,
   transitionAdminOrder,
-  voidAdminOrder,
 } from '../api/adminOrders';
 import {
   createSmsCampaign,
@@ -194,7 +193,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<Customer | null>(null);
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
-  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetConfirmInput, setResetConfirmInput] = useState('');
   const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('customerCode');
@@ -980,7 +978,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const created = await createAdminCustomer({
           name: name.trim(),
           phone: phone.trim(),
-          birth_date: birthDate ? birthDate.trim() : null,
+          birth_date: birthDate ? normalizeBirthDateForApi(birthDate) : null,
           address: address.trim()
             ? {
                 recipient_name: name.trim(),
@@ -1027,7 +1025,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       totalSpent: 0,
       membershipCode: String(nextCode),
       customerCode: String(nextCode),
-      birthDate: birthDate ? birthDate.trim() : undefined,
+      birthDate: birthDate ? formatBirthDateInput(birthDate.trim()) : undefined,
       gender: _gender
     };
 
@@ -1652,7 +1650,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     editingCustomer ||
     isAddingCustomer ||
     editingOrder ||
-    orderToDelete ||
     isAddingMenuItem ||
     isEditingMenuItem ||
     menuItemToDelete ||
@@ -3499,14 +3496,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span>ویرایش</span>
                             </button>
 
-                            {/* Delete order */}
-                            <button
-                              onClick={() => setOrderToDelete(order)}
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer flex items-center justify-center border-none bg-transparent"
-                              title="حذف فاکتور"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
                           </div>
                         </td>
                       </tr>
@@ -4298,8 +4287,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تاریخ تولد (شمسی):</label>
                     <input
                       type="text"
-                      value={newCustBirthDate}
-                      onChange={(e) => setNewCustBirthDate(e.target.value)}
+                      value={formatBirthDateInput(newCustBirthDate)}
+                      onChange={(e) => setNewCustBirthDate(formatBirthDateInput(e.target.value))}
                       className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-right font-bold"
                       placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
                     />
@@ -4632,8 +4621,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تاریخ تولد (شمسی):</label>
                   <input
                     type="text"
-                    value={quickCustBirthDate}
-                    onChange={(e) => setQuickCustBirthDate(e.target.value)}
+                    value={formatBirthDateInput(quickCustBirthDate)}
+                    onChange={(e) => setQuickCustBirthDate(formatBirthDateInput(e.target.value))}
                     className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-right font-bold"
                     placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
                   />
@@ -5304,7 +5293,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       version: editingCustomer.version ?? 1,
                       name: editCustName,
                       phone: editCustPhone,
-                      birth_date: editCustBirthDate ? editCustBirthDate.trim() : null,
+                      birth_date: editCustBirthDate ? normalizeBirthDateForApi(editCustBirthDate) : null,
                     });
                     setCustomers(prev => prev.map(c => (c.id === editingCustomer.id ? {
                       ...updated,
@@ -5329,7 +5318,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 const updatedCustomers = customers.map(c => 
                   c.id === editingCustomer.id 
-                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses, birthDate: editCustBirthDate ? editCustBirthDate.trim() : undefined, gender: editCustGender } 
+                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses, birthDate: editCustBirthDate ? formatBirthDateInput(editCustBirthDate.trim()) : undefined, gender: editCustGender }
                     : c
                 );
                 
@@ -5410,8 +5399,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <label className="block text-[11px] font-bold text-slate-600">تاریخ تولد (شمسی):</label>
                   <input
                     type="text"
-                    value={editCustBirthDate}
-                    onChange={(e) => setEditCustBirthDate(e.target.value)}
+                    value={formatBirthDateInput(editCustBirthDate)}
+                    onChange={(e) => setEditCustBirthDate(formatBirthDateInput(e.target.value))}
                     className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-sky-500 text-right font-bold"
                     placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
                   />
@@ -5595,93 +5584,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors"
               >
                 بله، نمایش محلی پاک شود
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: CONFIRM ORDER DELETION */}
-      {orderToDelete && (
-        <div 
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
-          style={{ direction: 'rtl' }}
-        >
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
-            {/* Modal Header */}
-            <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
-              <div className="flex items-center gap-2">
-                <Trash2 className="w-5 h-5 text-red-500 animate-pulse-slow" />
-                <span className="font-extrabold text-sm text-white">حذف دائمی فاکتور فروش</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOrderToDelete(null)}
-                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
-              <p className="text-slate-600 text-[11px] leading-relaxed">
-                آیا از حذف کامل فاکتور شماره <strong className="text-slate-900">{orderToDelete.orderNumber}</strong> با مشخصات زیر مطمئن هستید؟ این عمل غیرقابل بازگشت است.
-              </p>
-
-              <div className="bg-white p-3.5 rounded-xl border border-slate-200/60 space-y-1 font-sans">
-                <p className="font-extrabold text-slate-800 text-[11px]">مشتری: {orderToDelete.customerName}</p>
-                <p className="font-mono text-slate-500 text-[10px]">تلفن: {orderToDelete.customerPhone}</p>
-                <p className="text-slate-500 text-[10px]">مبلغ: {orderToDelete.totalAmount.toLocaleString('fa-IR')} تومان</p>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setOrderToDelete(null)}
-                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 text-xs transition-colors"
-              >
-                انصراف
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    if (isApiConnected) {
-                      const voided = await voidAdminOrder(orderToDelete.id, 'voided_by_admin');
-                      setOrders(prev => prev.map(o => (o.id === orderToDelete.id ? voided : o)));
-                      setAdminToast({
-                        message: `فاکتور شماره ${orderToDelete.orderNumber} باطل شد.`,
-                        type: 'success'
-                      });
-                      setOrderToDelete(null);
-                      return;
-                    }
-                    const updatedOrders = orders.filter(o => o.id !== orderToDelete.id);
-                    const updatedCustomers = handleRecalculateCustomerStats(updatedOrders, customers);
-                    setCustomers(updatedCustomers);
-                    setOrders(updatedOrders);
-                    if (selectedCustomerDetail) {
-                      setSelectedCustomerDetail(updatedCustomers.find(c => c.id === selectedCustomerDetail.id) || null);
-                    }
-                    setAdminToast({
-                      message: `فاکتور شماره ${orderToDelete.orderNumber} با موفقیت حذف گردید.`,
-                      type: 'success'
-                    });
-                    setOrderToDelete(null);
-                  } catch (err: unknown) {
-                    const errMsg = err instanceof Error ? err.message : String(err);
-                    setAdminToast({
-                      message: `خطا در حذف فاکتور: ${errMsg}`,
-                      type: 'error'
-                    });
-                  }
-                }}
-                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors"
-              >
-                تأیید و حذف فاکتور
               </button>
             </div>
           </div>

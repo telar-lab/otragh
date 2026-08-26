@@ -5,6 +5,18 @@
 import { OrderItem } from './types';
 import type { Order } from './types';
 
+export function normalizeBirthDateForApi(value: string): string {
+  return value
+    .trim()
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/\//g, '-');
+}
+
+export function formatBirthDateInput(value: string): string {
+  return value.replace(/-/g, '/');
+}
+
 export function isValidSale(order: Pick<Order, 'status'>): boolean {
   return order.status !== 'cancelled' && order.status !== 'voided';
 }
