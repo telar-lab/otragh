@@ -17,6 +17,7 @@ abstract class ApiTestCase extends TestCase
         config([
             'app.env' => 'testing',
             'cache.default' => 'array',
+            'otragh.otp.expose_test_code' => true,
             'sanctum.stateful' => ['localhost', '127.0.0.1', 'localhost:8000', '127.0.0.1:8000'],
         ]);
 
