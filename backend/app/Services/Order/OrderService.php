@@ -775,12 +775,13 @@ final class OrderService
 
     private function nextOrderNumber(): string
     {
-        $latest = Order::query()
-            ->pluck('order_number')
-            ->map(static fn ($number): ?int => preg_match('/^\d+$/', (string) $number) ? (int) $number : null)
-            ->filter()
-            ->max();
+        $prefix = 'OT-'.now(config('otragh.timezone', 'Asia/Tehran'))->format('Ymd').'-';
+        $latest = Order::query()->where('order_number', 'like', $prefix.'%')->orderByDesc('id')->value('order_number');
+        $seq = 1;
+        if (is_string($latest) && preg_match('/(\d+)$/', $latest, $m)) {
+            $seq = ((int) $m[1]) + 1;
+        }
 
-        return (string) max(101, ((int) $latest) + 1);
+        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 }

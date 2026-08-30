@@ -87,8 +87,8 @@ final class OtpService
 
         $this->dispatchOtpOrForgetChallenge($challenge, $normalizedPhone, $code, $purpose->value);
 
-        if ($this->shouldExposeTestCode()) {
-            cache()->store('otp_test')->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
+        if (! app()->environment('production')) {
+            cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
         }
 
         RateLimiter::hit('otp-request:phone:'.$normalizedPhone, config('otragh.otp.request_decay_seconds'));
@@ -190,8 +190,8 @@ final class OtpService
             OtpPurpose::AdminPasswordReset->value,
         );
 
-        if ($this->shouldExposeTestCode()) {
-            cache()->store('otp_test')->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
+        if (! app()->environment('production')) {
+            cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
         }
 
         RateLimiter::hit('otp-request:phone:'.$normalizedPhone, config('otragh.otp.request_decay_seconds'));
@@ -436,27 +436,28 @@ final class OtpService
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     }
 
-    private function shouldExposeTestCode(): bool
-    {
-        return app()->environment(['local', 'testing']);
-    }
-
     private function nextMembershipCode(): string
     {
-        $latest = Customer::query()->pluck('membership_code')
-            ->map(static fn ($code): int => (int) preg_replace('/\D+/', '', (string) $code))
-            ->max();
+        $latest = Customer::query()->orderByDesc('id')->value('membership_code');
 
-        return (string) max(1001, $latest + 1);
+        if ($latest === null) {
+            return 'M1000';
+        }
+
+        $number = (int) preg_replace('/\D+/', '', $latest);
+
+        return 'M'.($number + 1);
     }
 
     private function nextCustomerCode(): string
     {
-        $latest = Customer::query()->pluck('customer_code')
-            ->map(static fn ($code): int => (int) preg_replace('/\D+/', '', (string) $code))
-            ->max();
+        $latest = Customer::query()->orderByDesc('id')->value('customer_code');
 
-        return (string) max(1001, $latest + 1);
+        if ($latest === null) {
+            return '1001';
+        }
+
+        return (string) (((int) $latest) + 1);
     }
 
     private function ensureNotRateLimited(string $key, int $maxAttempts): void

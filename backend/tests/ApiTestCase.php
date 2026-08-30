@@ -15,9 +15,6 @@ abstract class ApiTestCase extends TestCase
         parent::setUp();
 
         config([
-            'app.env' => 'testing',
-            'cache.default' => 'array',
-            'otragh.otp.expose_test_code' => true,
             'sanctum.stateful' => ['localhost', '127.0.0.1', 'localhost:8000', '127.0.0.1:8000'],
         ]);
 
@@ -48,7 +45,7 @@ abstract class ApiTestCase extends TestCase
 
     protected function otpCodeFor(string $challengeId): string
     {
-        $code = cache()->store('otp_test')->get('otp:test:'.$challengeId);
+        $code = cache()->get('otp:test:'.$challengeId);
 
         $this->assertNotNull($code, 'Expected cached OTP code in non-production environments.');
 

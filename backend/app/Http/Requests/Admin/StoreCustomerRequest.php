@@ -3,20 +3,10 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Customer;
-use App\Support\PhoneNormalizer;
-use Closure;
 use Illuminate\Foundation\Http\FormRequest;
-use InvalidArgumentException;
 
 class StoreCustomerRequest extends FormRequest
 {
-    protected function prepareForValidation(): void
-    {
-        if ($this->filled('birth_date')) {
-            $this->merge(['birth_date' => str_replace('/', '-', $this->input('birth_date'))]);
-        }
-    }
-
     public function authorize(): bool
     {
         return $this->user()?->can('create', Customer::class) ?? false;
@@ -26,13 +16,13 @@ class StoreCustomerRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'phone' => ['required', 'string', 'max:32', $this->iranianPhoneRule()],
+            'phone' => ['required', 'string', 'max:32'],
             'birth_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'address' => ['sometimes', 'array'],
             'address.label' => ['required_with:address', 'string', 'max:64'],
             'address.recipient_name' => ['required_with:address', 'string', 'max:120'],
-            'address.recipient_phone' => ['required_with:address', 'string', 'max:32', $this->iranianPhoneRule()],
+            'address.recipient_phone' => ['required_with:address', 'string', 'max:32'],
             'address.address_line' => ['required_with:address', 'string', 'max:1000'],
             'address.postal_code' => ['sometimes', 'nullable', 'string', 'max:20'],
             'addresses' => ['sometimes', 'array'],
@@ -43,16 +33,5 @@ class StoreCustomerRequest extends FormRequest
             'addresses.*.postal_code' => ['sometimes', 'nullable', 'string', 'max:20'],
             'addresses.*.is_default' => ['sometimes', 'boolean'],
         ];
-    }
-
-    private function iranianPhoneRule(): Closure
-    {
-        return static function (string $attribute, mixed $value, Closure $fail): void {
-            try {
-                PhoneNormalizer::normalize((string) $value);
-            } catch (InvalidArgumentException) {
-                $fail('شماره همراه معتبر ایران وارد کنید.');
-            }
-        };
     }
 }
