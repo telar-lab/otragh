@@ -665,6 +665,25 @@ paths:
       responses:
         '201':
           description: Campaign created
+  /admin/sms/messages:
+    get:
+      summary: List SMS delivery records
+      parameters:
+        - name: campaign_id
+          in: query
+          schema: { type: integer }
+        - name: customer_id
+          in: query
+          schema: { type: integer }
+        - name: order_id
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Paginated SMS messages including POS invoice SMS
   /admin/dashboard:
     get:
       summary: Admin dashboard summaries

@@ -111,6 +111,10 @@ final class SmsCampaignController extends Controller
             $query->where('customer_id', (int) $request->query('customer_id'));
         }
 
+        if ($request->filled('order_id')) {
+            $query->where('order_id', (int) $request->query('order_id'));
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
         }

@@ -92,7 +92,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 |---|---|---|
 | `GET /admin/dashboard` | `range=today|yesterday|7d|30d|custom`, optional `from`, `to` | Sales/payment/order/customer/top-item summaries |
 | `GET /admin/orders` | `search`, `status`, `order_type=immediate|preorder`, `delivery_date`, `delivery_slot_id`, `payment_method`, `sales_channel`, `customer_id`, `from`, `to`, pagination (`per_page` 1–100, default 25), `sort` in `created_at\|total_amount\|status` (default `created_at`), `direction` asc/desc (default desc) | Paginated order summaries (includes nested `customer` `{id,name,phone}` when loaded) and aggregate `meta.orders_count` / `meta.total_amount_sum`; version 1 channels are `storefront` and `pos` |
-| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method`, optional `delivery_fee`, `notes`; idempotent; server assigns the `pos` sales channel | Transactionally created order and printable invoice payload |
+| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method`, optional `delivery_fee`, `notes`; idempotent; server assigns the `pos` sales channel | Transactionally created order and printable invoice payload; queues one invoice SMS for that order (see SMS messages) |
 | `GET /admin/orders/{order}` | Order ID | Full order (`items.options`, `status_history`, `customer`, `sales_channel`, void fields); payments/audit references deferred |
 | `PATCH /admin/orders/{order}` | `version` required; optional `items[]`, `manual_discount`, `delivery_fee`, `payment_method`, `notes`; `reason` required for financial edits. Allowed on `pending`/`confirmed` only | Repriced order, inventory adjustments, new version |
 | `POST /admin/orders/{order}/transitions` | `to_status` in `confirmed\|completed\|cancelled`; optional `reason`, `estimated_ready_at`. Allowed: `pending→confirmed\|cancelled`, `confirmed→completed\|cancelled` | `{ order }` (updated); cancel path reverses inventory/coupon |
@@ -149,7 +149,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `POST /admin/sms/campaigns` | `title`, `message|smsir_template_id`, `segment=all|birthday_today|inactive|churn`, optional `scheduled_at`, `dry_run`; idempotent | Campaign, estimated recipients/cost, status |
 | `GET /admin/sms/campaigns/{campaign}` | Campaign ID | Campaign summary and delivery aggregates |
 | `POST /admin/sms/campaigns/{campaign}/cancel` | Optional `reason` | Cancellation status |
-| `GET /admin/sms/messages` | Campaign/customer/status/pagination | Per-recipient delivery records |
+| `GET /admin/sms/messages` | Campaign/customer/order/status/pagination | Per-recipient delivery records (`order_id` is set for POS invoice SMS) |
 | `POST /webhooks/sms/smsir` | Signed delivery payload if enabled by the SMS.ir account; otherwise delivery state is reconciled by queued provider-status queries | Provider acknowledgement |
 
 ## Settings, admin account, audit, reports, and shifts
