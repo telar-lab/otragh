@@ -22,8 +22,8 @@ Base URL: `/api/v1`
 | `GET /sanctum/csrf-cookie` | None; framework route outside `/api/v1` | Empty response plus CSRF cookie |
 | `POST /auth/admin/login` | `username`, `password`, optional `remember` | Authenticated admin `user`, `role` |
 | `POST /auth/logout` | None | `{ "logged_out": true }` |
-| `POST /auth/customer/otp/request` | `phone`, `purpose=login|register|change_phone`; changing phone requires customer auth | Generic accepted result, `challenge_id`, `expires_at`, `resend_at`, masked destination; never returns the code |
-| `POST /auth/customer/otp/verify` | `challenge_id`, six-digit `code`; for registration also `name`, optional `address`, `consents[]` | Login/register returns authenticated customer; registration claims an existing admin-created record with the same normalized phone; phone change returns a short-lived verification token |
+| `POST /auth/customer/otp/request` | `phone`, `purpose=login|register|change_phone`; changing phone requires customer auth | Generic accepted result, `challenge_id`, `expires_at`, `resend_at`, masked destination; never returns the code. `purpose=register` returns `409` when that normalized phone already belongs to a customer so the client can send the user to login/activation instead of creating a duplicate |
+| `POST /auth/customer/otp/verify` | `challenge_id`, six-digit `code`; for registration also `name`, optional `address`, `consents[]` | Login/register returns authenticated customer; login OTP claims an existing unclaimed admin-created record with the same normalized phone; phone change returns a short-lived verification token |
 | `POST /auth/admin/password/otp/request` | `username` or verified `phone` | Generic accepted result and challenge metadata |
 | `POST /auth/admin/password/reset` | `challenge_id`, six-digit `code`, `password`, `password_confirmation` | `{ "reset": true }`; revokes other admin sessions |
 | `GET /me` | Authenticated | `user`, `role`, `customer` |

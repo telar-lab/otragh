@@ -105,7 +105,7 @@ Authentication flow:
 
 1. Customer login follows the existing modal: enter mobile number, receive a six-digit SMS.ir code, enter the code, and receive a Sanctum session. Customers do not have passwords.
 2. Customer signup keeps the existing name/phone/address form, then adds the same OTP verification step before creating the account.
-3. If an admin already created a customer with that normalized phone number, successful OTP verification claims the existing record and links its historical orders instead of creating a duplicate.
+3. If an admin already created a customer with that normalized phone number, signup OTP is rejected with `409` and the customer is directed to login/activation. Successful login OTP claims the existing record and links its historical orders instead of creating a duplicate.
 4. Membership/customer codes are display and lookup identifiers only; they are never credentials.
 5. Admin login keeps the existing username/password form. Passwords are hashed. Forgotten admin passwords are reset only after an OTP sent to the admin's pre-verified SMS.ir phone.
 6. OTPs expire after two minutes, are single-use and hashed at rest, allow at most five verification attempts, cannot be resent for 60 seconds, and are rate-limited by normalized phone and IP. Production responses and logs never reveal the code or whether a login phone exists.

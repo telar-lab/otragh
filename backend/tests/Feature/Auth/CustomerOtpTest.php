@@ -36,32 +36,61 @@ class CustomerOtpTest extends ApiTestCase
         $this->assertAuthenticatedAs(User::query()->find($customer->user_id));
     }
 
-    public function test_customer_registration_claims_admin_created_record(): void
+    public function test_registration_rejects_admin_created_phone_and_login_claims_without_duplicate(): void
     {
         $customer = Customer::factory()->adminCreated()->create([
             'normalized_phone' => '09120001111',
             'name' => 'Existing Customer',
         ]);
 
-        $request = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+        $register = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
             'phone' => '09120001111',
             'purpose' => 'register',
         ]);
 
-        $request->assertOk();
-        $challengeId = $request->json('data.challenge_id');
+        $register->assertStatus(409)
+            ->assertJsonPath('code', 'VALIDATION_FAILED')
+            ->assertJsonPath('errors.phone.0', 'A customer with this phone number already exists. Please sign in to activate or access your account.');
 
-        $verify = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/verify', [
+        $this->assertDatabaseMissing('otp_challenges', [
+            'normalized_phone' => '09120001111',
+            'purpose' => 'register',
+        ]);
+        $this->assertSame(1, Customer::query()->where('normalized_phone', '09120001111')->count());
+        $this->assertNull($customer->fresh()->claimed_at);
+
+        $login = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => '09120001111',
+            'purpose' => 'login',
+        ]);
+        $login->assertOk();
+        $challengeId = $login->json('data.challenge_id');
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/verify', [
             'challenge_id' => $challengeId,
             'code' => $this->otpCodeFor($challengeId),
-            'name' => 'Existing Customer',
-        ]);
-
-        $verify->assertOk();
+        ])->assertOk();
 
         $customer->refresh();
+        $this->assertSame(1, Customer::query()->where('normalized_phone', '09120001111')->count());
         $this->assertNotNull($customer->user_id);
         $this->assertNotNull($customer->claimed_at);
+        $this->assertSame('Existing Customer', $customer->name);
+    }
+
+    public function test_registration_rejects_claimed_customer_phone(): void
+    {
+        Customer::factory()->claimed()->create([
+            'normalized_phone' => '09120004444',
+        ]);
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => '09120004444',
+            'purpose' => 'register',
+        ])->assertStatus(409)
+            ->assertJsonPath('errors.phone.0', 'A customer with this phone number already exists. Please sign in to activate or access your account.');
+
+        $this->assertSame(1, Customer::query()->where('normalized_phone', '09120004444')->count());
     }
 
     public function test_storefront_login_claims_admin_created_customer_without_creating_a_duplicate(): void

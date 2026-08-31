@@ -71,6 +71,8 @@ paths:
       responses:
         '200':
           description: Challenge accepted
+        '409':
+          description: Register requested for a phone that already belongs to a customer; client should switch to login/activation
         '422':
           description: Validation or anti-enumeration response
         '429':

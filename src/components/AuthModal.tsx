@@ -8,6 +8,7 @@ import {
   requestCustomerOtp,
   resetAdminPassword,
   verifyCustomerOtp,
+  type OtpChallengeResponse,
 } from '../api/customer';
 import logoImage from '../assets/images/otragh.jpg';
 
@@ -128,10 +129,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return fallback;
   };
 
+  const applyCustomerOtpChallenge = (
+    normalized: string,
+    purpose: 'login' | 'register',
+    challenge: OtpChallengeResponse,
+    notice: string,
+  ) => {
+    setOtpPurpose(purpose);
+    setOtpPhone(normalized);
+    setChallengeId(challenge.challenge_id);
+    setMaskedDestination(challenge.destination);
+    setTimer(120);
+    setOtpStep(2);
+    setUserOtpInput('');
+    setView('customer_otp');
+    setSuccess(notice);
+  };
+
   const startCustomerOtp = async (rawPhone: string, purpose: 'login' | 'register') => {
     const normalized = normalizeIranPhone(rawPhone);
     if (!normalized) {
-
       setError('شماره همراه وارد شده نامعتبر است. نمونه صحیح: 09117400281');
       return;
     }
@@ -141,16 +158,35 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccess('');
     try {
       const challenge = await requestCustomerOtp(normalized, purpose);
-      setOtpPurpose(purpose);
-      setOtpPhone(normalized);
-      setChallengeId(challenge.challenge_id);
-      setMaskedDestination(challenge.destination);
-      setTimer(120);
-      setOtpStep(2);
-      setUserOtpInput('');
-      setView('customer_otp');
-      setSuccess('کد تأیید ارسال شد');
+      applyCustomerOtpChallenge(
+        normalized,
+        purpose,
+        challenge,
+        'کد تأیید ارسال شد',
+      );
     } catch (err) {
+      if (purpose === 'register' && err instanceof ApiError && err.status === 409) {
+        setUsername(normalized);
+        setPhone(normalized);
+        try {
+          const loginChallenge = await requestCustomerOtp(normalized, 'login');
+          applyCustomerOtpChallenge(
+            normalized,
+            'login',
+            loginChallenge,
+            'مشتری با این شماره قبلاً در فروشگاه ثبت شده است. حساب تکراری ساخته نشد. برای ورود یا فعال‌سازی همین حساب، کد تأیید ارسال شد.',
+          );
+        } catch {
+          setView('signin');
+          setOtpPurpose('login');
+          setOtpStep(1);
+          setChallengeId(null);
+          setError(
+            'مشتری با این شماره قبلاً وجود دارد. حساب تکراری ساخته نشد. از مسیر ورود، کد تأیید را برای فعال‌سازی حساب موجود دریافت کنید.',
+          );
+        }
+        return;
+      }
       setError(mapApiError(err, 'ارسال کد تأیید ممکن نشد. لطفاً دوباره تلاش کنید.'));
     } finally {
       setBusy(false);
@@ -674,7 +710,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <div className="bg-slate-50 text-[11px] text-slate-600 leading-relaxed">
-                پس از ثبت مشخصات، یک کد تأیید ۶ رقمی پیامک می‌شود
+                پس از ثبت مشخصات، یک کد تأیید ۶ رقمی پیامک می‌شود. اگر این شماره قبلاً توسط فروشگاه ثبت شده باشد، به‌جای ساخت حساب تکراری به ورود یا فعال‌سازی همان مشتری هدایت می‌شوید.
               </div>
 
               <button

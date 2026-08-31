@@ -1,0 +1,23 @@
+---
+description: Work GitHub issues one at a time, then commit, deploy, verify on staging, and ask telar-lab to review.
+alwaysApply: true
+---
+
+# GitHub issue staging loop
+
+Work locally against `telar-lab/otragh`. Use `gh` for issues. Do **one open issue at a time** (oldest first unless the user names another).
+
+## After a fix
+
+1. Commit **only** files for that issue. Do not mix unrelated dirty files.
+2. Push to `main` so GitHub Actions can publish `deploy/staging` (and `deploy/frontend` if the SPA changed). Waiting for staging is impossible without a push.
+3. Watch the Actions run (`backend-cpanel.yml` for API/SPA cutover). Then poll `https://dev.otragh3.ir/release.json` until `source_commit` matches the pushed SHA (cPanel cron is about one minute after the deploy branch updates).
+4. Verify the issue on `https://dev.otragh3.ir` in the browser the way a user would (not a screenshot-only check).
+5. If anything fails, call the staging Debug API: `GET /api/v1/_debug/logs` with `X-Debug-Token` (`OTRAGH_DEBUG_TOKEN` from local `backend/.env`, never print the token or OTPs). Grep `Failed API`, `ERROR`, `OTP`, and the `request_id`. Fix from those logs, then repeat from commit.
+6. When staging matches the issue acceptance criteria, comment on the GitHub issue asking **@telar-lab** to review. Leave the issue open unless the user asks to close it.
+
+## Do not
+
+- Start the next issue before this loop finishes for the current one.
+- Commit secrets, `.env`, or the unrelated cPanel prune/release work sitting in the tree.
+- Paste cookies, OTPs, debug tokens, or raw HAR into issue comments.
