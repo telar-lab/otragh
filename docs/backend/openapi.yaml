@@ -1181,6 +1181,7 @@ components:
         birth_date: { type: string, format: date, nullable: true }
         created_by_admin: { type: boolean }
         claimed_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
         total_orders: { type: integer }
         total_spent: { type: integer }
         version: { type: integer }

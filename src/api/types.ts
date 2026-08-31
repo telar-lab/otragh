@@ -127,6 +127,7 @@ export interface ApiCustomer {
   birth_date: string | null;
   created_by_admin: boolean;
   claimed_at: string | null;
+  created_at?: string | null;
   total_orders: number;
   total_spent: number;
   version: number;

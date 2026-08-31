@@ -41,7 +41,7 @@ export function mapApiCustomer(customer: ApiCustomer): Customer {
     name: customer.name ?? '',
     phone: customer.phone,
     address: '',
-    joinDate: customer.claimed_at ?? '',
+    joinDate: customer.created_at ?? customer.claimed_at ?? '',
     totalOrders: customer.total_orders,
     totalSpent: customer.total_spent,
     membershipCode: formatNumericIdentifier(customer.membership_code),

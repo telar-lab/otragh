@@ -56,7 +56,7 @@ Base URL: `/api/v1`
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
-| `GET /customer/profile` | Customer auth | Customer profile and aggregates |
+| `GET /customer/profile` | Customer auth | Customer profile and aggregates, including `created_at` so account join date matches admin CRM |
 | `PATCH /customer/profile` | Optional `name`, `phone`, `birth_date` (`YYYY-MM-DD` Gregorian); phone change requires OTP | Updated customer; UI may render `birth_date` in the Persian calendar |
 | `GET /customer/addresses` | Pagination | Address collection |
 | `POST /customer/addresses` | `label`, `recipient_name`, `recipient_phone`, `address_line`, optional `postal_code`, `latitude`, `longitude`, `is_default` | Created address |
