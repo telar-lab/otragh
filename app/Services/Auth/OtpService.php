@@ -47,15 +47,14 @@ final class OtpService
         }
 
         if ($purpose === OtpPurpose::Register) {
-            $existingClaimed = Customer::query()
+            $existing = Customer::query()
                 ->where('normalized_phone', $normalizedPhone)
-                ->whereNotNull('claimed_at')
                 ->exists();
 
-            if ($existingClaimed) {
+            if ($existing) {
                 throw ValidationException::withMessages([
-                    'phone' => ['If this phone number is eligible, a verification code will be sent shortly.'],
-                ]);
+                    'phone' => ['A customer with this phone number already exists. Please sign in to activate or access your account.'],
+                ])->status(409);
             }
         }
 
