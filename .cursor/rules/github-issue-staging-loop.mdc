@@ -16,8 +16,13 @@ Work locally against `telar-lab/otragh`. Use `gh` for issues. Do **one open issu
 5. If anything fails, call the staging Debug API: `GET /api/v1/_debug/logs` with `X-Debug-Token` (`OTRAGH_DEBUG_TOKEN` from local `backend/.env`, never print the token or OTPs). Grep `Failed API`, `ERROR`, `OTP`, and the `request_id`. Fix from those logs, then repeat from commit.
 6. When staging matches the issue acceptance criteria, comment on the GitHub issue asking **@telar-lab** to review. Leave the issue open unless the user asks to close it.
 
+## Issue comments
+
+Write every GitHub issue comment in **English** (including review requests). Do not use Persian in issue comments unless quoting UI copy the tester will see.
+
 ## Do not
 
 - Start the next issue before this loop finishes for the current one.
 - Commit secrets, `.env`, or the unrelated cPanel prune/release work sitting in the tree.
 - Paste cookies, OTPs, debug tokens, or raw HAR into issue comments.
+- Write GitHub issue comments in Persian.
