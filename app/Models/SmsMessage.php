@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int|null $sms_campaign_id
  * @property int|null $customer_id
+ * @property int|null $order_id
  * @property string $normalized_phone
  * @property string|null $body
  * @property SmsMessageStatus $status
@@ -30,6 +31,7 @@ class SmsMessage extends Model
     protected $fillable = [
         'sms_campaign_id',
         'customer_id',
+        'order_id',
         'normalized_phone',
         'body',
         'status',
@@ -60,5 +62,11 @@ class SmsMessage extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<Order, $this> */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
     }
 }
