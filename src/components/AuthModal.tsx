@@ -149,7 +149,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setOtpStep(2);
       setUserOtpInput('');
       setView('customer_otp');
-      setSuccess('اگر این شماره واجد شرایط باشد، کد تأیید ارسال شد.');
+      setSuccess('کد تأیید ارسال شد');
     } catch (err) {
       setError(mapApiError(err, 'ارسال کد تأیید ممکن نشد. لطفاً دوباره تلاش کنید.'));
     } finally {
@@ -364,11 +364,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="p-6 overflow-y-auto flex-1 space-y-5">
           <div className="text-center">
             <h3 className="text-sm font-extrabold text-slate-800">{title}</h3>
-            {view === 'customer_otp' || view === 'admin_forgot_verify' ? (
-              <p className="text-[11px] text-slate-500 mt-1">
-                کد تأیید ۶ رقمی به شماره همراه ارسال می‌شود و هرگز در این صفحه نمایش داده نمی‌شود.
-              </p>
-            ) : null}
           </div>
 
           {error && (
