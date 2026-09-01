@@ -14,11 +14,13 @@ interface ThermalInvoiceProps {
   order: Order | null;
   settings: StoreSettings;
   onClose: () => void;
-  onSendSMS?: (phone: string, message: string) => void;
+  onSendSMS?: () => void | Promise<void>;
 }
 
 export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings, onClose, onSendSMS }) => {
   const [smsSentSuccess, setSmsSentSuccess] = React.useState(false);
+  const [smsBusy, setSmsBusy] = React.useState(false);
+  const [smsError, setSmsError] = React.useState('');
 
   React.useEffect(() => {
     if (order) {
@@ -37,21 +39,22 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
     window.print();
   };
 
-  const handleSendSMS = () => {
-    if (!order || !onSendSMS) return;
+  const handleSendSMS = async () => {
+    if (!order || !onSendSMS || smsBusy) return;
 
-    const itemsSummary = order.items
-      .map(item => `- ${item.name} (${item.quantity.toLocaleString('fa-IR')} عدد)`)
-      .join('\n');
-
-    const smsMessage = `مشتری گرامی ${order.customerName}،\nفاکتور شماره ${formatNumericIdentifier(order.orderNumber)} به تاریخ ${order.createdAt} صادر شد.\n\nاقلام سفارش:\n${itemsSummary}\n\nجمع کل پرداخت: ${order.totalAmount.toLocaleString('fa-IR')} تومان\n\nبا تشکر از خرید بدون کاغذ شما، در راستای حفظ محیط‌زیست 🌱\nمرغ بریان اتراق ساری\nتلفن: ${settings.phone}`;
-
-    onSendSMS(order.customerPhone, smsMessage);
-    
-    setSmsSentSuccess(true);
-    setTimeout(() => {
-      setSmsSentSuccess(false);
-    }, 4000);
+    setSmsBusy(true);
+    setSmsError('');
+    try {
+      await onSendSMS();
+      setSmsSentSuccess(true);
+      setTimeout(() => {
+        setSmsSentSuccess(false);
+      }, 4000);
+    } catch (err) {
+      setSmsError(err instanceof Error ? err.message : 'ارسال پیامک فاکتور ناموفق بود.');
+    } finally {
+      setSmsBusy(false);
+    }
   };
 
   // Helper to format currency
@@ -80,11 +83,15 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
           </button>
         </div>
 
-        {/* Visual Toast Feedback for simulated SMS */}
+        {smsError && (
+          <div className="bg-red-600 text-white px-4 py-2 text-center text-[11px] font-black animate-fade-in shrink-0">
+            {smsError}
+          </div>
+        )}
         {smsSentSuccess && (
           <div className="bg-green-600 text-white px-4 py-2 text-center text-[11px] font-black animate-fade-in flex items-center justify-center gap-1.5 shadow-md shrink-0">
             <Check className="w-3.5 h-3.5" />
-            پیامک فاکتور با موفقیت شبیه‌سازی و ارسال شد! 📱🌱
+            پیامک فاکتور ارسال شد 📱🌱
           </div>
         )}
 
@@ -245,9 +252,10 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             {onSendSMS && (
               <button
                 onClick={handleSendSMS}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 px-3 rounded-xl font-black flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/10 active:scale-[0.98] transition-all text-xs border-none cursor-pointer"
+                disabled={smsBusy}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white py-3.5 px-3 rounded-xl font-black flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/10 active:scale-[0.98] transition-all text-xs border-none cursor-pointer"
               >
-                ارسال پیامکی فاکتور 📱
+                {smsBusy ? 'در حال ارسال...' : 'ارسال پیامکی فاکتور 📱'}
               </button>
             )}
           </div>

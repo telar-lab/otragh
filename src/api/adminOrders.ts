@@ -168,6 +168,16 @@ export async function voidAdminOrder(
   return mapAdminOrder(data.order);
 }
 
+export async function sendAdminInvoiceSms(id: string | number): Promise<{ id: number; status: string }> {
+  await ensureCsrfCookie();
+  const data = await apiPost<{ id: number; status: string }>(
+    `/api/v1/admin/orders/${id}/invoice-sms`,
+    {},
+    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+  );
+  return data;
+}
+
 export async function fetchAdminOrder(id: string | number): Promise<Order> {
   await ensureCsrfCookie();
   const data = await apiGet<ApiAdminOrder>(`/api/v1/admin/orders/${id}`);

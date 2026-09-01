@@ -643,6 +643,24 @@ paths:
       responses:
         '200':
           description: Invoice payload or PDF stream
+  /admin/orders/{order}/invoice-sms:
+    post:
+      summary: Send invoice SMS for an existing order
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: SMS message record (sent, existing sent, or failed after provider error)
   /admin/customers:
     get:
       summary: List admin customers

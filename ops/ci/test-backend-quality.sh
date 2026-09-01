@@ -23,6 +23,7 @@ required_paths=(
   '/admin/orders/{order}/transitions:'
   '/admin/orders/{order}/void:'
   '/admin/orders/{order}/invoice:'
+  '/admin/orders/{order}/invoice-sms:'
   '/admin/customers:'
   '/admin/sms/campaigns:'
   '/admin/dashboard:'

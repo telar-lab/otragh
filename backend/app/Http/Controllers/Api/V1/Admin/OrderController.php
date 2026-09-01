@@ -9,14 +9,17 @@ use App\Http\Requests\Admin\TransitionOrderRequest;
 use App\Http\Requests\Admin\UpdateAdminOrderRequest;
 use App\Http\Requests\Admin\VoidOrderRequest;
 use App\Http\Resources\OrderResource;
+use App\Http\Resources\SmsMessageResource;
 use App\Models\Order;
 use App\Services\Idempotency\IdempotencyService;
 use App\Services\Order\OrderService;
 use App\Services\Pdf\PdfRenderer;
+use App\Services\Sms\InvoiceSmsService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 
 final class OrderController extends Controller
 {
@@ -191,6 +194,34 @@ final class OrderController extends Controller
         }
 
         return ApiResponse::success($payload);
+    }
+
+    public function sendInvoiceSms(
+        Request $request,
+        Order $order,
+        InvoiceSmsService $invoiceSms,
+        IdempotencyService $idempotency,
+    ): JsonResponse {
+        $this->authorize('manage', $order);
+
+        $key = $request->header('Idempotency-Key');
+        if ($key === null || $key === '') {
+            throw ValidationException::withMessages([
+                'Idempotency-Key' => ['Idempotency-Key header is required.'],
+            ]);
+        }
+
+        return $idempotency->run(
+            key: $key,
+            route: 'POST /api/v1/admin/orders/'.$order->id.'/invoice-sms',
+            requestPayload: ['order_id' => $order->id],
+            user: $request->user(),
+            callback: function () use ($order, $invoiceSms): JsonResponse {
+                $message = $invoiceSms->queueForOrder($order);
+
+                return ApiResponse::success(SmsMessageResource::make($message)->resolve());
+            },
+        );
     }
 
     /**

@@ -24,7 +24,21 @@ final class InvoiceSmsService
     {
         $existing = SmsMessage::query()->where('order_id', $order->id)->first();
         if ($existing !== null) {
-            return $existing;
+            if (in_array($existing->status, [SmsMessageStatus::Sent, SmsMessageStatus::Delivered, SmsMessageStatus::Pending], true)) {
+                return $existing;
+            }
+
+            $order->loadMissing(['items', 'customer']);
+            $existing->forceFill([
+                'body' => $this->composeBody($order),
+                'status' => SmsMessageStatus::Pending,
+                'failure_reason' => null,
+                'provider_message_id' => null,
+                'sent_at' => null,
+            ])->save();
+            SendInvoiceSmsJob::dispatch($existing->id);
+
+            return $existing->fresh() ?? $existing;
         }
 
         $order->loadMissing(['items', 'customer']);
@@ -58,7 +72,7 @@ final class InvoiceSmsService
 
         SendInvoiceSmsJob::dispatch($message->id);
 
-        return $message;
+        return $message->fresh() ?? $message;
     }
 
     public function composeBody(Order $order): string

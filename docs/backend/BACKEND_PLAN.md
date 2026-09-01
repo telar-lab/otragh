@@ -189,7 +189,7 @@ Gate: concurrency, idempotency, totals, cancellation, and authorization tests pa
 ### Phase 4 — operations and integrations ✅
 
 - Slice A ✅: Admin order management — list/show/transitions/void/invoice (+ PDF), and `PATCH /admin/orders/{order}` edit/reprice with inventory + version.
-- Slice B ✅: SMS.ir Verify OTP adapter (fake default until `OTRAGH_SMS_DRIVER=smsir` + credentials), SMS campaigns/messages + webhook. Successful POS invoices queue one transactional SMS (`sms_messages.order_id`) with item/amount/payment/invoice copy; provider errors stay on the message row.
+- Slice B ✅: SMS.ir Verify OTP adapter (fake default until `OTRAGH_SMS_DRIVER=smsir` + credentials), SMS campaigns/messages + webhook. Admin invoice SMS is explicit (`POST /admin/orders/{order}/invoice-sms`); creating a POS order does not send SMS.
 - Slice C ✅: Zarinpal payments with Fake + Sandbox/live adapters (`OTRAGH_PAYMENT_DRIVER`), callback verify, reconcile job; online order next_action wired.
 - Slice D ✅: Admin customers CRUD/segments/merge/archive, dashboard, reports/exports, shifts/Z-reports (+ PDF), audit-log list, admin account/revoke sessions, retention policy with floors.
 

@@ -36,6 +36,7 @@ import {
   createAdminOrder,
   fetchAdminOrder,
   fetchAdminOrders,
+  sendAdminInvoiceSms,
   transitionAdminOrder,
   voidAdminOrder,
 } from '../api/adminOrders';
@@ -4911,7 +4912,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         order={selectedInvoiceOrder}
         settings={settings}
         onClose={() => setSelectedInvoiceOrder(null)}
-        onSendSMS={(phone, message) => setSmsToast({ phone, message })}
+        onSendSMS={selectedInvoiceOrder ? async () => {
+          await sendAdminInvoiceSms(selectedInvoiceOrder.id);
+        } : undefined}
       />
 
       {/* MODAL: EDIT EXISTING ORDER */}
