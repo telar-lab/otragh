@@ -649,6 +649,7 @@ class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
         'App\\Http\\Controllers\\Api\\V1\\StoreStatusController' => __DIR__ . '/../..' . '/app/Http/Controllers/Api/V1/StoreStatusController.php',
         'App\\Http\\Controllers\\Api\\V1\\StorefrontController' => __DIR__ . '/../..' . '/app/Http/Controllers/Api/V1/StorefrontController.php',
         'App\\Http\\Controllers\\Controller' => __DIR__ . '/../..' . '/app/Http/Controllers/Controller.php',
+        'App\\Http\\Controllers\\PublicStorageController' => __DIR__ . '/../..' . '/app/Http/Controllers/PublicStorageController.php',
         'App\\Http\\Middleware\\AssignRequestId' => __DIR__ . '/../..' . '/app/Http/Middleware/AssignRequestId.php',
         'App\\Http\\Middleware\\EnsureUserRole' => __DIR__ . '/../..' . '/app/Http/Middleware/EnsureUserRole.php',
         'App\\Http\\Middleware\\LogFailedApiResponse' => __DIR__ . '/../..' . '/app/Http/Middleware/LogFailedApiResponse.php',

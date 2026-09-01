@@ -68,6 +68,7 @@ return array(
     'App\\Http\\Controllers\\Api\\V1\\StoreStatusController' => $baseDir . '/app/Http/Controllers/Api/V1/StoreStatusController.php',
     'App\\Http\\Controllers\\Api\\V1\\StorefrontController' => $baseDir . '/app/Http/Controllers/Api/V1/StorefrontController.php',
     'App\\Http\\Controllers\\Controller' => $baseDir . '/app/Http/Controllers/Controller.php',
+    'App\\Http\\Controllers\\PublicStorageController' => $baseDir . '/app/Http/Controllers/PublicStorageController.php',
     'App\\Http\\Middleware\\AssignRequestId' => $baseDir . '/app/Http/Middleware/AssignRequestId.php',
     'App\\Http\\Middleware\\EnsureUserRole' => $baseDir . '/app/Http/Middleware/EnsureUserRole.php',
     'App\\Http\\Middleware\\LogFailedApiResponse' => $baseDir . '/app/Http/Middleware/LogFailedApiResponse.php',
