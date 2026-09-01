@@ -15,8 +15,8 @@ class StoreSettingFactory extends Factory
     public function definition(): array
     {
         return [
-            'store_name' => 'بریونی اتراق ساری',
-            'phone' => '0911-740-0281',
+            'store_name' => 'مرغ بریان اتراق ساری',
+            'phone' => '09117400281',
             'address' => 'ساری - خیابان مهدیه - قبل از چهار راه',
             'working_hours' => 'همه‌روزه از ساعت 16 الی 24',
             'is_open' => true,

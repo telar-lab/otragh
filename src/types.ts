@@ -8,6 +8,7 @@ export interface Category {
   name: string;
   slug?: string;
   version?: number;
+  backgroundColor?: string; // Hex color for visual identification (e.g., '#FF6B6B')
 }
 
 export interface User {

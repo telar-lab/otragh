@@ -182,6 +182,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posCart, setPosCart] = useState<OrderItem[]>([]);
   const [posDiscount, setPosDiscount] = useState<number>(0);
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online'>('pos');
+  
+  // POS Packaging and Delivery state
+  const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('simple');
+  const [packagingPrices, setPackagingPrices] = useState({ none: 0, simple: 500, special: 1500 });
+  const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>('pickup');
+  const [posDeliveryFee, setPosDeliveryFee] = useState<number>(0);
+  const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(25000);
+  const [showPackagingSettings, setShowPackagingSettings] = useState(false);
+  
   const [showEODModal, setShowEODModal] = useState(false);
   const [showQuickCustomerModal, setShowQuickCustomerModal] = useState(false);
   const [quickCustName, setQuickCustName] = useState('');
@@ -229,18 +238,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Category Manager Modal state
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [newCategoryNameInput, setNewCategoryNameInput] = useState('');
+  const [newCategoryColorInput, setNewCategoryColorInput] = useState('#FF6B6B');
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingCategoryNameInput, setEditingCategoryNameInput] = useState('');
+  const [editingCategoryColorInput, setEditingCategoryColorInput] = useState('');
   const [categoryNotice, setCategoryNotice] = useState<string | null>(null);
 
   // Unified Categories list
   const categoriesList = useMemo(() => {
     return categoriesProp || [
-      { id: 'roasted', name: 'برشته و زغالی (بریونی)' },
-      { id: 'crispy', name: 'سوخاری و کرانچی' },
-      { id: 'combos', name: 'پکیج‌های اقتصادی' },
-      { id: 'sides', name: 'پیش‌غذا و دورچین' },
-      { id: 'drinks', name: 'نوشیدنی‌ها' },
+      { id: 'roasted', name: 'برشته و زغالی (بریونی)', backgroundColor: '#FF6B6B' },
+      { id: 'crispy', name: 'سوخاری و کرانچی', backgroundColor: '#FFD93D' },
+      { id: 'combos', name: 'پکیج‌های اقتصادی', backgroundColor: '#6BCB77' },
+      { id: 'sides', name: 'پیش‌غذا و دورچین', backgroundColor: '#4D96FF' },
+      { id: 'drinks', name: 'نوشیدنی‌ها', backgroundColor: '#A565FF' },
     ];
   }, [categoriesProp]);
 
@@ -359,10 +370,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (isApiConnected) {
       try {
         const created = await createCategory({ name, is_active: true });
+        // Add backgroundColor to the created category locally
+        const categoryWithColor: Category = { ...created, backgroundColor: newCategoryColorInput };
         if (setCategories) {
-          setCategories((prev) => [...prev, created]);
+          setCategories((prev) => [...prev, categoryWithColor]);
         }
         setNewCategoryNameInput('');
+        setNewCategoryColorInput('#FF6B6B');
         setCategoryNotice(`دسته‌بندی "${name}" در سرور ایجاد شد`);
         setTimeout(() => setCategoryNotice(null), 3000);
         await onCatalogRefresh?.();
@@ -375,13 +389,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const newCat: Category = {
       id: 'cat_' + Date.now(),
-      name: name
+      name: name,
+      backgroundColor: newCategoryColorInput
     };
 
     if (setCategories) {
       setCategories(prev => [...prev, newCat]);
     }
     setNewCategoryNameInput('');
+    setNewCategoryColorInput('#FF6B6B');
     setCategoryNotice(`دسته‌بندی "${name}" با موفقیت ایجاد شد`);
     setTimeout(() => setCategoryNotice(null), 3000);
   };
@@ -397,11 +413,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           version: current?.version ?? 1,
           name: newName,
         });
+        // Add backgroundColor to the updated category locally
+        const categoryWithColor: Category = { ...updated, backgroundColor: editingCategoryColorInput };
         if (setCategories) {
-          setCategories((prev) => prev.map((c) => (c.id === catId ? updated : c)));
+          setCategories((prev) => prev.map((c) => (c.id === catId ? categoryWithColor : c)));
         }
         setEditingCategoryId(null);
         setEditingCategoryNameInput('');
+        setEditingCategoryColorInput('');
         setCategoryNotice('دسته‌بندی در سرور به‌روزرسانی شد');
         setTimeout(() => setCategoryNotice(null), 3000);
         await onCatalogRefresh?.();
@@ -413,10 +432,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     if (setCategories) {
-      setCategories(prev => prev.map(c => c.id === catId ? { ...c, name: newName } : c));
+      setCategories(prev => prev.map(c => c.id === catId ? { ...c, name: newName, backgroundColor: editingCategoryColorInput } : c));
     }
     setEditingCategoryId(null);
     setEditingCategoryNameInput('');
+    setEditingCategoryColorInput('');
     setCategoryNotice('دسته‌بندی با موفقیت تغییر نام یافت');
     setTimeout(() => setCategoryNotice(null), 3000);
   };
@@ -1099,8 +1119,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const { subtotal: cartSubtotal, tax: cartTax, total: cartTotal } = useMemo(() => {
-    return calculateOrderTotals(posCart, posDiscount, settings.taxPercent, posCart.length > 0 ? settings.deliveryFee : 0);
-  }, [posCart, posDiscount, settings.taxPercent, settings.deliveryFee]);
+    const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
+    const packagingFee = packagingPrices[posPackagingType] || 0;
+    return calculateOrderTotals(posCart, posDiscount, settings.taxPercent, deliveryFeeAmount, packagingFee);
+  }, [posCart, posDiscount, settings.taxPercent, posDeliveryType, posDeliveryFee, posPackagingType, packagingPrices]);
 
   const handlePlaceOrder = async () => {
     if (!selectedCustomerId) {
@@ -1125,6 +1147,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           alert('شناسه مشتری برای ثبت سفارش در سرور معتبر نیست.');
           return;
         }
+        const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
         const { order: newOrder } = await createAdminOrder({
           customer_id: customerIdNum,
           items: posCart.map((it) => ({
@@ -1133,7 +1156,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           })),
           payment_method: paymentMethod,
           discount: posDiscount || undefined,
-          delivery_fee: settings.deliveryFee,
+          delivery_fee: deliveryFeeAmount,
           idempotencyKey: crypto.randomUUID(),
         });
         setOrders(prev => [newOrder, ...prev]);
@@ -1169,16 +1192,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
-    let nextOrderNum = 101;
+    let nextOrderNum = 1;
     const maxNum = orders.reduce((max, o) => {
       if (o.orderNumber) {
         const num = parseInt(formatNumericIdentifier(o.orderNumber), 10);
         return num > max ? num : max;
       }
       return max;
-    }, 100);
+    }, 0);
     nextOrderNum = maxNum + 1;
 
+    const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
+    const packagingFee = packagingPrices[posPackagingType] || 0;
     const orderNum = String(nextOrderNum);
     const newOrder: Order = {
       id: 'o_' + Date.now(),
@@ -1186,12 +1211,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       customerId: customer.id,
       customerName: customer.name,
       customerPhone: customer.phone,
-      customerAddress: customer.address || 'تحویل حضوری در فروشگاه',
+      customerAddress: posDeliveryType === 'pickup' ? 'تحویل حضوری در فروشگاه' : (customer.address || ''),
       items: [...posCart],
       subtotal: cartSubtotal,
       discount: posDiscount,
       tax: cartTax,
-      deliveryFee: settings.deliveryFee,
+      deliveryFee: deliveryFeeAmount,
       totalAmount: cartTotal,
       paymentMethod,
       status: 'completed',
@@ -1229,6 +1254,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosCart([]);
     setPosDiscount(0);
     setSelectedCustomerId('');
+    setPosPackagingType('simple');
+    setPosDeliveryType('pickup');
+    setPosDeliveryFee(0);
+    setPosPaymentMethod('pos');
   };
 
   // Toggle Customer List Sorting
@@ -2490,84 +2519,140 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <h3 className="font-extrabold text-sm text-slate-900">۱. افزودن غذا به سفارش</h3>
                   </div>
                   
-                  <div className="relative w-full sm:w-64">
-                    <input
-                      type="text"
-                      placeholder="جستجو در منو..."
-                      value={menuSearch}
-                      onChange={(e) => setMenuSearch(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-9 pl-3 text-base md:text-xs font-medium outline-none transition-all"
-                    />
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-3" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 sm:flex-initial sm:w-64">
+                      <input
+                        type="text"
+                        placeholder="جستجو در منو..."
+                        value={menuSearch}
+                        onChange={(e) => setMenuSearch(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-9 pl-3 text-base md:text-xs font-medium outline-none transition-all"
+                      />
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-3" />
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setMenuFormName('');
+                        setMenuFormPrice(0);
+                        setMenuFormDesc('');
+                        setMenuFormAvailable(true);
+                        setMenuFormStock('');
+                        setMenuFormImageUrl('');
+                        setMenuFormCategory('roasted');
+                        setIsAddingMenuItem(true);
+                      }}
+                      className="w-full sm:w-auto justify-center px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
+                    >
+                      <Plus className="w-4 h-4" />
+                      تعریف غذای جدید
+                    </button>
                   </div>
                 </div>
 
                 {/* POS Category filter pills */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  {allCategoriesFilterList.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSelectedCategoryFilter(cat.id)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border cursor-pointer ${
-                        selectedCategoryFilter === cat.id
-                          ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                      }`}
-                    >
-                      {cat.name}
-                    </button>
-                  ))}
+                  {allCategoriesFilterList.map((cat) => {
+                    const categoryBgColor = cat.id === 'all' ? '#FF6B6B' : (cat.backgroundColor || '#FF6B6B');
+                    const isSelected = selectedCategoryFilter === cat.id;
+                    
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setSelectedCategoryFilter(cat.id)}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border cursor-pointer ${
+                          isSelected
+                            ? 'text-white shadow-xs'
+                            : 'text-slate-600 border-slate-200 hover:bg-slate-100 bg-slate-50'
+                        }`}
+                        style={isSelected ? {
+                          backgroundColor: categoryBgColor,
+                          borderColor: categoryBgColor
+                        } : undefined}
+                      >
+                        {cat.name}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Food Catalog selection */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto max-h-[550px] pr-1">
-                  {filteredMenuItems.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => addToCart(item)}
-                      disabled={!item.isAvailable}
-                      className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between h-28 cursor-pointer ${
-                        item.isAvailable 
-                          ? 'border-slate-150 bg-slate-50/50 hover:bg-white hover:border-orange-500/50 hover:shadow-xs active:scale-[0.98]' 
-                          : 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'
-                      }`}
-                    >
-                      <div className="w-full">
-                        <div className="flex justify-between items-start gap-1">
-                          <span className="font-bold text-slate-900 text-xs line-clamp-1">{item.name}</span>
-                          <span className="text-[9px] bg-orange-50 text-orange-800 border border-orange-200 px-1.5 py-0.5 rounded-md font-bold shrink-0">
-                            {getCategoryName(item.category)}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-slate-400 line-clamp-1 mt-1">{item.description}</p>
-                      </div>
+                  {filteredMenuItems.map((item) => {
+                    const itemCategory = categoriesList.find(c => c.id === item.category || c.name === item.category);
+                    const categoryBgColor = itemCategory?.backgroundColor || '#FF6B6B';
+                    
+                    // Function to determine if text should be light or dark based on background color
+                    const isLightBg = (hex: string) => {
+                      const color = hex.replace('#', '');
+                      const r = parseInt(color.substring(0, 2), 16);
+                      const g = parseInt(color.substring(2, 4), 16);
+                      const b = parseInt(color.substring(4, 6), 16);
+                      return (r * 299 + g * 587 + b * 114) / 1000 > 155;
+                    };
+                    
+                    const textColorClass = isLightBg(categoryBgColor) ? 'text-slate-900' : 'text-white';
+                    const borderColor = isLightBg(categoryBgColor) ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)';
 
-                      <div className="w-full flex justify-between items-center mt-2">
-                        <span className="text-orange-600 font-extrabold text-[11px]">{item.price.toLocaleString('fa-IR')} تومان</span>
-                        {item.isAvailable ? (
-                          <div className="flex flex-col items-end gap-0.5">
-                            {item.dailyStock !== undefined && (
-                              (() => {
-                                const itemInPosCart = posCart.find(i => i.menuItemId === item.id);
-                                const qtyInPosCart = itemInPosCart ? itemInPosCart.quantity : 0;
-                                const effectiveStock = Math.max(0, item.dailyStock - qtyInPosCart);
-                                return (
-                                  <span className={`text-[8px] font-black px-1.5 py-0.2 rounded-md ${effectiveStock > 0 ? 'text-orange-600 bg-orange-50' : 'text-red-700 bg-red-50 border border-red-100'}`}>
-                                    موجودی: {effectiveStock.toLocaleString('fa-IR')}
-                                    {qtyInPosCart > 0 && ` (${qtyInPosCart.toLocaleString('fa-IR')} در سبد)`}
-                                  </span>
-                                );
-                              })()
-                            )}
-                            <span className="text-[9px] bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-md font-bold">آماده افزودن +</span>
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => addToCart(item)}
+                        disabled={!item.isAvailable}
+                        className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between h-28 cursor-pointer ${
+                          item.isAvailable 
+                            ? 'hover:shadow-md active:scale-[0.98]' 
+                            : 'opacity-50 cursor-not-allowed'
+                        }`}
+                        style={{
+                          backgroundColor: item.isAvailable ? `${categoryBgColor}15` : '#f3f4f6',
+                          borderColor: item.isAvailable ? borderColor : '#e5e7eb',
+                          color: item.isAvailable ? textColorClass : 'inherit'
+                        }}
+                      >
+                        <div className="w-full">
+                          <div className="flex justify-between items-start gap-1">
+                            <span className={`font-bold text-xs line-clamp-1 ${item.isAvailable ? textColorClass : 'text-slate-900'}`}>{item.name}</span>
+                            <span 
+                              className="text-[9px] px-1.5 py-0.5 rounded-md font-bold shrink-0 text-white border" 
+                              style={{
+                                backgroundColor: categoryBgColor,
+                                borderColor: categoryBgColor
+                              }}
+                            >
+                              {getCategoryName(item.category)}
+                            </span>
                           </div>
-                        ) : (
-                          <span className="text-[9px] bg-red-50 text-red-700 border border-red-100 px-1.5 py-0.5 rounded-md font-bold">ناموجود</span>
-                        )}
-                      </div>
-                    </button>
-                  ))}
+                          <p className={`text-[10px] line-clamp-1 mt-1 ${item.isAvailable ? (isLightBg(categoryBgColor) ? 'text-slate-600' : 'text-slate-300') : 'text-slate-400'}`}>{item.description}</p>
+                        </div>
+
+                        <div className="w-full flex justify-between items-center mt-2">
+                          <span className={`font-extrabold text-[11px] ${item.isAvailable ? textColorClass : 'text-slate-900'}`}>{item.price.toLocaleString('fa-IR')} تومان</span>
+                          {item.isAvailable ? (
+                            <div className="flex flex-col items-end gap-0.5">
+                              {item.dailyStock !== undefined && (
+                                (() => {
+                                  const itemInPosCart = posCart.find(i => i.menuItemId === item.id);
+                                  const qtyInPosCart = itemInPosCart ? itemInPosCart.quantity : 0;
+                                  const effectiveStock = Math.max(0, item.dailyStock - qtyInPosCart);
+                                  return (
+                                    <span className={`text-[8px] font-black px-1.5 py-0.2 rounded-md ${effectiveStock > 0 ? 'text-orange-600 bg-orange-50' : 'text-red-700 bg-red-50 border border-red-100'}`}>
+                                      موجودی: {effectiveStock.toLocaleString('fa-IR')}
+                                      {qtyInPosCart > 0 && ` (${qtyInPosCart.toLocaleString('fa-IR')} در سبد)`}
+                                    </span>
+                                  );
+                                })()
+                              )}
+                              <span className="text-[9px] bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-md font-bold">آماده افزودن +</span>
+                            </div>
+                          ) : (
+                            <span className="text-[9px] bg-red-50 text-red-700 border border-red-100 px-1.5 py-0.5 rounded-md font-bold">ناموجود</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
 
               </div>
@@ -2804,6 +2889,91 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Subtotals inputs and payment types */}
                 <div className="space-y-4 pt-4 border-t border-slate-100">
+                  
+                  {/* Delivery Type Selection */}
+                  <div className="space-y-2">
+                    <label className="text-slate-600 text-[11px] font-bold block">🚚 نوع تحویل:</label>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => {
+                          setPosDeliveryType('pickup');
+                          setPosDeliveryFee(0);
+                        }}
+                        className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold border-2 transition-all cursor-pointer ${
+                          posDeliveryType === 'pickup'
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                        }`}
+                      >
+                        🏪 تحویل حضوری
+                      </button>
+                      <button
+                        onClick={() => setPosDeliveryType('delivery')}
+                        className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold border-2 transition-all cursor-pointer ${
+                          posDeliveryType === 'delivery'
+                            ? 'bg-blue-50 border-blue-500 text-blue-700'
+                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                        }`}
+                      >
+                        🚗 ارسال با پیک
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Delivery Fee Input (only if delivery selected) */}
+                  {posDeliveryType === 'delivery' && (
+                    <div className="space-y-2 p-3 bg-blue-50/50 rounded-lg border border-blue-200">
+                      <label className="text-slate-600 text-[11px] font-bold block">هزینه ارسال (تومان):</label>
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          value={posDeliveryFee}
+                          onChange={(e) => setPosDeliveryFee(Math.max(0, Number(e.target.value) || 0))}
+                          className="flex-1 bg-white border border-blue-300 rounded-lg py-2 px-3 font-bold outline-none text-slate-800 text-xs"
+                          placeholder="مبلغ هزینه ارسال"
+                        />
+                        <button
+                          onClick={() => setPosDeliveryFee(posDeliveryFeeFixed)}
+                          className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3 py-2 rounded-lg transition-all cursor-pointer border-none"
+                          title={`تنظیم هزینه پایه: ${posDeliveryFeeFixed.toLocaleString('fa-IR')} تومان`}
+                        >
+                          📌 {posDeliveryFeeFixed.toLocaleString('fa-IR')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Packaging Type Selection */}
+                  <div className="space-y-2">
+                    <label className="text-slate-600 text-[11px] font-bold block">📦 نوع بسته‌بندی:</label>
+                    <div className="flex gap-2 flex-wrap">
+                      {(['none', 'simple', 'special'] as const).map((type) => (
+                        <button
+                          key={type}
+                          onClick={() => setPosPackagingType(type)}
+                          className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold border-2 transition-all cursor-pointer ${
+                            posPackagingType === type
+                              ? 'bg-purple-50 border-purple-500 text-purple-700'
+                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                          }`}
+                        >
+                          {type === 'none' && `دور مورد (${packagingPrices.none.toLocaleString('fa-IR')} ت)`}
+                          {type === 'simple' && `ساده (${packagingPrices.simple.toLocaleString('fa-IR')} ت)`}
+                          {type === 'special' && `ویژه (${packagingPrices.special.toLocaleString('fa-IR')} ت)`}
+                        </button>
+                      ))}
+                      <button
+                        onClick={() => setShowPackagingSettings(true)}
+                        className="flex-1 py-2 px-3 rounded-lg text-xs font-bold border-2 bg-slate-900 border-slate-700 text-white hover:bg-slate-800 transition-all cursor-pointer"
+                        title="تغییر قیمت‌های بسته‌بندی"
+                      >
+                        ⚙️ تنظیمات
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Discount and Payment Method */}
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
                       <span className="text-slate-400 block text-[10px] mb-1">کاهش قیمت (تخفیف دستی):</span>
@@ -2846,10 +3016,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span>مالیات بر ارزش افزوده ({settings.taxPercent}٪):</span>
                       <span>{cartTax.toLocaleString('fa-IR')} تومان</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>هزینه ارسال پیک موتوری:</span>
-                      <span>{settings.deliveryFee.toLocaleString('fa-IR')} تومان</span>
-                    </div>
+                    {packagingPrices[posPackagingType] > 0 && (
+                      <div className="flex justify-between text-purple-600">
+                        <span>هزینه بسته‌بندی:</span>
+                        <span className="font-bold">+{packagingPrices[posPackagingType].toLocaleString('fa-IR')} تومان</span>
+                      </div>
+                    )}
+                    {posDeliveryType === 'delivery' && posDeliveryFee > 0 && (
+                      <div className="flex justify-between text-blue-600">
+                        <span>هزینه ارسال:</span>
+                        <span className="font-bold">+{posDeliveryFee.toLocaleString('fa-IR')} تومان</span>
+                      </div>
+                    )}
                     <div className="border-t border-slate-200 my-2 pt-1"></div>
                     <div className="flex justify-between font-black text-slate-900">
                       <span>مبلغ نهایی فاکتور:</span>
@@ -3660,20 +3838,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* Horizontal Category Pill Bar */}
               <div className="flex items-center gap-1.5 p-3 bg-slate-50/70 border-b border-slate-100 overflow-x-auto scrollbar-none">
-                {allCategoriesFilterList.map(cat => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategoryFilter(cat.id)}
-                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer border ${
-                      selectedCategoryFilter === cat.id
-                        ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
+                {allCategoriesFilterList.map(cat => {
+                  const categoryBgColor = cat.id === 'all' ? '#FF6B6B' : (cat.backgroundColor || '#FF6B6B');
+                  const isSelected = selectedCategoryFilter === cat.id;
+                  
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategoryFilter(cat.id)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                        isSelected
+                          ? 'text-white shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                      style={isSelected ? {
+                        backgroundColor: categoryBgColor,
+                        borderColor: categoryBgColor
+                      } : undefined}
+                    >
+                      {cat.name}
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="overflow-x-auto">
@@ -6001,6 +6188,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setIsCategoryModalOpen(false);
                   setEditingCategoryId(null);
                   setNewCategoryNameInput('');
+                  setNewCategoryColorInput('#FF6B6B');
+                  setEditingCategoryColorInput('');
                 }}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
               >
@@ -6029,29 +6218,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     e.preventDefault();
                     handleAddCategory();
                   }}
-                  className="flex gap-2"
+                  className="space-y-3"
                 >
-                  <input
-                    type="text"
-                    value={newCategoryNameInput}
-                    onChange={(e) => setNewCategoryNameInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddCategory();
-                      }
-                    }}
-                    placeholder="نام دسته (مثلا: پیتزا، دسر، پیش‌غذا...)"
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-orange-500 focus:bg-white transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCategory}
-                    className="bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-all shadow-xs active:scale-95 cursor-pointer shrink-0 flex items-center gap-1 border-none"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>ثبت</span>
-                  </button>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newCategoryNameInput}
+                      onChange={(e) => setNewCategoryNameInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCategory();
+                        }
+                      }}
+                      placeholder="نام دسته (مثلا: پیتزا، دسر، پیش‌غذا...)"
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-orange-500 focus:bg-white transition-all"
+                    />
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={newCategoryColorInput}
+                        onChange={(e) => setNewCategoryColorInput(e.target.value)}
+                        className="w-12 h-10 rounded-lg border border-slate-200 cursor-pointer transition-all hover:border-slate-300"
+                        title="انتخاب رنگ"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCategory}
+                        className="bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-all shadow-xs active:scale-95 cursor-pointer shrink-0 flex items-center gap-1 border-none"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>ثبت</span>
+                      </button>
+                    </div>
+                  </div>
                 </form>
               </div>
 
@@ -6073,7 +6273,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3 shadow-2xs hover:border-slate-300 transition-all"
                       >
                         {isEditing ? (
-                          <div className="flex items-center gap-2 flex-1">
+                          <div className="flex items-center gap-2 flex-1 flex-wrap">
                             <input
                               type="text"
                               value={editingCategoryNameInput}
@@ -6084,8 +6284,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   handleRenameCategory(cat.id);
                                 }
                               }}
-                              className="flex-1 bg-orange-50/60 border border-orange-400 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"
+                              className="flex-1 min-w-[120px] bg-orange-50/60 border border-orange-400 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"
                               autoFocus
+                            />
+                            <input
+                              type="color"
+                              value={editingCategoryColorInput}
+                              onChange={(e) => setEditingCategoryColorInput(e.target.value)}
+                              className="w-10 h-8 rounded-lg border border-slate-200 cursor-pointer transition-all hover:border-slate-300 shrink-0"
+                              title="انتخاب رنگ"
                             />
                             <button
                               type="button"
@@ -6099,6 +6306,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               onClick={() => {
                                 setEditingCategoryId(null);
                                 setEditingCategoryNameInput('');
+                                setEditingCategoryColorInput('');
                               }}
                               className="bg-slate-200 hover:bg-slate-300 text-slate-700 p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none"
                             >
@@ -6108,7 +6316,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         ) : (
                           <>
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0"></span>
+                              <span 
+                                className="w-4 h-4 rounded-lg shrink-0 border border-slate-300 shadow-xs" 
+                                style={{ backgroundColor: cat.backgroundColor || '#FF6B6B' }}
+                              ></span>
                               <span className="text-xs font-extrabold text-slate-800 truncate">{cat.name}</span>
                               <span className="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0">
                                 {count.toLocaleString('fa-IR')} غذا
@@ -6121,8 +6332,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 onClick={() => {
                                   setEditingCategoryId(cat.id);
                                   setEditingCategoryNameInput(cat.name);
+                                  setEditingCategoryColorInput(cat.backgroundColor || '#FF6B6B');
                                 }}
-                                title="تغییر نام"
+                                title="تغییر نام و رنگ"
                                 className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer border-none"
                               >
                                 <Edit className="w-3.5 h-3.5" />
@@ -6150,7 +6362,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="bg-slate-100 p-3 flex justify-end border-t border-slate-200 shrink-0">
               <button
                 type="button"
-                onClick={() => setIsCategoryModalOpen(false)}
+                onClick={() => {
+                  setIsCategoryModalOpen(false);
+                  setEditingCategoryId(null);
+                  setNewCategoryNameInput('');
+                  setNewCategoryColorInput('#FF6B6B');
+                  setEditingCategoryColorInput('');
+                }}
                 className="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs px-5 py-2 rounded-xl transition-all cursor-pointer border-none"
               >
                 بستن
@@ -6161,9 +6379,98 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
+      {/* MODAL: PACKAGING SETTINGS */}
+      {showPackagingSettings && (
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" 
+          style={{ direction: 'rtl' }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden border border-slate-200">
+            
+            {/* Modal Header */}
+            <div className="bg-slate-900 text-white px-5 py-4 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-400">
+                  <ShoppingBag className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-sm text-white">تنظیمات بسته‌بندی</h4>
+                  <p className="text-slate-400 text-[10px] mt-0.5">قیمت‌های بسته‌بندی را تغییر دهید</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPackagingSettings(false)}
+                className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 overflow-y-auto space-y-4 bg-slate-50 flex-1">
+              
+              {(['none', 'simple', 'special'] as const).map((type) => (
+                <div key={type} className="bg-white p-4 rounded-xl border border-slate-200 space-y-3 shadow-xs">
+                  <label className="block text-xs font-extrabold text-slate-800">
+                    {type === 'none' && '📦 دور مورد (بدون بسته‌بندی)'}
+                    {type === 'simple' && '📦 بسته‌بندی ساده'}
+                    {type === 'special' && '🎁 بسته‌بندی ویژه'}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={packagingPrices[type]}
+                      onChange={(e) => {
+                        const price = Math.max(0, Number(e.target.value) || 0);
+                        setPackagingPrices(prev => ({ ...prev, [type]: price }));
+                      }}
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-purple-500 focus:bg-white transition-all"
+                      placeholder="قیمت به تومان"
+                    />
+                    <span className="text-xs font-bold text-slate-500 shrink-0 w-12">تومان</span>
+                  </div>
+                </div>
+              ))}
+
+              {/* Fixed Delivery Fee */}
+              <div className="bg-blue-50 p-4 rounded-xl border border-blue-200 space-y-3">
+                <label className="block text-xs font-extrabold text-blue-900">
+                  💰 هزینه ارسال پایه (پیش‌فرض):
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={posDeliveryFeeFixed}
+                    onChange={(e) => setPosDeliveryFeeFixed(Math.max(0, Number(e.target.value) || 0))}
+                    className="flex-1 bg-white border border-blue-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 transition-all"
+                    placeholder="هزینه پایه ارسال"
+                  />
+                  <span className="text-xs font-bold text-blue-600 shrink-0 w-12">تومان</span>
+                </div>
+                <p className="text-[10px] text-blue-700 font-medium">این مقدار به‌عنوان هزینه پیش‌فرض ارسال استفاده می‌شود</p>
+              </div>
+
+            </div>
+
+            {/* Modal Footer */}
+            <div className="bg-slate-100 p-3 flex justify-end border-t border-slate-200 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowPackagingSettings(false)}
+                className="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs px-5 py-2 rounded-xl transition-all cursor-pointer border-none"
+              >
+                ذخیره و بستن
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
       {/* FLOATING SYSTEM TOAST */}
       {adminToast && (
-        <div 
+        <div
           className={`fixed bottom-6 left-6 max-w-sm w-full p-4 rounded-2xl shadow-2xl z-50 flex items-center gap-3 animate-slide-up no-print border ${
             adminToast.type === 'success' 
               ? 'bg-emerald-950 border-emerald-800 text-white' 
