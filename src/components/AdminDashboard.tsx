@@ -2605,21 +2605,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className={`lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col space-y-6 ${mobileShowCart ? 'hidden lg:flex' : 'flex'}`}>
                 
                 {/* Header and search */}
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-extrabold text-sm text-slate-900">۱. افزودن غذا به سفارش</h3>
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-extrabold text-sm text-slate-900">۱. افزودن غذا به سفارش</h3>
                   
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative flex-1 sm:flex-initial sm:w-64">
+                  <div className="flex items-center gap-2 flex-1 justify-end">
+                    <div className="relative w-48">
                       <input
                         type="text"
                         placeholder="جستجو در منو..."
                         value={menuSearch}
                         onChange={(e) => setMenuSearch(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-9 pl-3 text-base md:text-xs font-medium outline-none transition-all"
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-1.5 pr-8 pl-3 text-xs font-medium outline-none transition-all"
                       />
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-3" />
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2" />
                     </div>
 
                     <button
@@ -2633,9 +2631,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setMenuFormCategory('roasted');
                         setIsAddingMenuItem(true);
                       }}
-                      className="w-full sm:w-auto justify-center px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
+                      className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="w-3.5 h-3.5" />
                       تعریف غذای جدید
                     </button>
                   </div>
@@ -2675,16 +2673,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     const categoryBgColor = itemCategory?.backgroundColor || '#FF6B6B';
                     
                     // Function to determine if text should be light or dark based on background color
-                    const isLightBg = (hex: string) => {
+                    const getLuminance = (hex: string) => {
                       const color = hex.replace('#', '');
                       const r = parseInt(color.substring(0, 2), 16);
                       const g = parseInt(color.substring(2, 4), 16);
                       const b = parseInt(color.substring(4, 6), 16);
-                      return (r * 299 + g * 587 + b * 114) / 1000 > 155;
+                      return (r * 299 + g * 587 + b * 114) / 1000;
                     };
                     
-                    const textColorClass = isLightBg(categoryBgColor) ? 'text-slate-900' : 'text-white';
-                    const borderColor = isLightBg(categoryBgColor) ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)';
+                    const luminance = getLuminance(categoryBgColor);
+                    const isLightBg = luminance > 155;
+                    const isDarkBg = luminance < 100;
+                    
+                    // Text color: white for dark backgrounds, dark for light backgrounds
+                    const textColor = isDarkBg ? '#ffffff' : '#1e293b';
+                    const descriptionTextColor = isDarkBg ? 'rgba(255,255,255,0.7)' : 'rgba(30,41,59,0.6)';
+                    const priceTextColor = isDarkBg ? '#ffffff' : '#1e293b';
+                    const borderColor = isDarkBg ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)';
+                    const bgColor = item.isAvailable ? categoryBgColor : '#f3f4f6';
+                    const bgOpacity = item.isAvailable ? '20' : '';
 
                     return (
                       <button
@@ -2697,14 +2704,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             : 'opacity-50 cursor-not-allowed'
                         }`}
                         style={{
-                          backgroundColor: item.isAvailable ? `${categoryBgColor}15` : '#f3f4f6',
+                          backgroundColor: item.isAvailable ? `${categoryBgColor}${bgOpacity}` : '#f3f4f6',
                           borderColor: item.isAvailable ? borderColor : '#e5e7eb',
-                          color: item.isAvailable ? textColorClass : 'inherit'
+                          color: item.isAvailable ? textColor : '#1e293b'
                         }}
                       >
                         <div className="w-full">
                           <div className="flex justify-between items-start gap-1">
-                            <span className={`font-bold text-xs line-clamp-1 ${item.isAvailable ? textColorClass : 'text-slate-900'}`}>{item.name}</span>
+                            <span className="font-bold text-xs line-clamp-1" style={{
+                              color: item.isAvailable ? textColor : '#1e293b'
+                            }}>{item.name}</span>
                             <span 
                               className="text-[9px] px-1.5 py-0.5 rounded-md font-bold shrink-0 text-white border" 
                               style={{
@@ -2715,11 +2724,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {getCategoryName(item.category)}
                             </span>
                           </div>
-                          <p className={`text-[10px] line-clamp-1 mt-1 ${item.isAvailable ? (isLightBg(categoryBgColor) ? 'text-slate-600' : 'text-slate-300') : 'text-slate-400'}`}>{item.description}</p>
+                          <p className="text-[10px] line-clamp-1 mt-1" style={{
+                            color: item.isAvailable ? descriptionTextColor : '#9ca3af'
+                          }}>{item.description}</p>
                         </div>
 
                         <div className="w-full flex justify-between items-center mt-2">
-                          <span className={`font-extrabold text-[11px] ${item.isAvailable ? textColorClass : 'text-slate-900'}`}>{item.price.toLocaleString('fa-IR')} تومان</span>
+                          <span className="font-extrabold text-[11px]" style={{
+                            color: item.isAvailable ? priceTextColor : '#1e293b'
+                          }}>{item.price.toLocaleString('fa-IR')} تومان</span>
                           {item.isAvailable ? (
                             <div className="flex flex-col items-end gap-0.5">
                               {item.dailyStock !== undefined && (
@@ -3036,30 +3049,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
 
                   {/* Packaging Type Selection */}
-                  <div className="space-y-2">
-                    <label className="text-slate-600 text-[11px] font-bold block">📦 نوع بسته‌بندی:</label>
-                    <div className="flex gap-2 flex-wrap">
+                  <div className="space-y-1.5">
+                    <label className="text-slate-600 text-[10px] font-bold block">📦 بسته‌بندی:</label>
+                    <div className="flex gap-1.5 flex-wrap items-center">
                       {(['none', 'simple', 'special'] as const).map((type) => (
                         <button
                           key={type}
                           onClick={() => setPosPackagingType(type)}
-                          className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold border-2 transition-all cursor-pointer ${
+                          className={`py-1 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                             posPackagingType === type
-                              ? 'bg-purple-50 border-purple-500 text-purple-700'
+                              ? 'bg-purple-500 border-purple-500 text-white shadow-sm'
                               : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
                           }`}
+                          title={`${type === 'none' ? 'دور مورد' : type === 'simple' ? 'ساده' : 'ویژه'}: ${packagingPrices[type].toLocaleString('fa-IR')} تومان`}
                         >
-                          {type === 'none' && `دور مورد (${packagingPrices.none.toLocaleString('fa-IR')} ت)`}
-                          {type === 'simple' && `ساده (${packagingPrices.simple.toLocaleString('fa-IR')} ت)`}
-                          {type === 'special' && `ویژه (${packagingPrices.special.toLocaleString('fa-IR')} ت)`}
+                          {type === 'none' && `دور`}
+                          {type === 'simple' && `ساده`}
+                          {type === 'special' && `ویژه`}
                         </button>
                       ))}
                       <button
                         onClick={() => setShowPackagingSettings(true)}
-                        className="flex-1 py-2 px-3 rounded-lg text-xs font-bold border-2 bg-slate-900 border-slate-700 text-white hover:bg-slate-800 transition-all cursor-pointer"
-                        title="تغییر قیمت‌های بسته‌بندی"
+                        className="py-1 px-2 rounded-lg text-[10px] font-bold border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all cursor-pointer"
+                        title="تنظیم قیمت‌های بسته‌بندی"
                       >
-                        ⚙️ تنظیمات
+                        ⚙️
                       </button>
                     </div>
                   </div>
@@ -6598,7 +6612,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {(['none', 'simple', 'special'] as const).map((type) => (
                 <div key={type} className="bg-white p-4 rounded-xl border border-slate-200 space-y-3 shadow-xs">
                   <label className="block text-xs font-extrabold text-slate-800">
-                    {type === 'none' && '📦 دور مورد (بدون بسته‌بندی)'}
+                    {type === 'none' && 'بدون بسته‌بندی'}
                     {type === 'simple' && '📦 بسته‌بندی ساده'}
                     {type === 'special' && '🎁 بسته‌بندی ویژه'}
                   </label>
