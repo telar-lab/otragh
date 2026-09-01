@@ -172,6 +172,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/orders/{order}/transitions', [AdminOrderController::class, 'transitions']);
             Route::post('/orders/{order}/void', [AdminOrderController::class, 'void']);
             Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice']);
+            Route::post('/orders/{order}/invoice-sms', [AdminOrderController::class, 'sendInvoiceSms']);
         });
     });
 
