@@ -17,6 +17,7 @@ class SmsCampaignTest extends ApiTestCase
         Customer::factory()->count(2)->create();
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
+        Bus::fake();
 
         $response = $this->withHeaders([
             ...$this->sessionHeaders(),
@@ -34,6 +35,46 @@ class SmsCampaignTest extends ApiTestCase
             ->assertJsonPath('data.estimated_recipients', 2);
 
         $this->assertDatabaseCount('sms_messages', 0);
+        Bus::assertNothingDispatched();
+    }
+
+    public function test_loyal_segment_counts_repeat_customers_and_personalizes_body(): void
+    {
+        Customer::factory()->create(['name' => 'علی محمدی', 'total_orders' => 5]);
+        Customer::factory()->create(['name' => 'One order', 'total_orders' => 1]);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $preview = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/sms/campaigns', [
+            'title' => 'Loyal promo',
+            'message' => '{نام} عزیز، تخفیف ویژه',
+            'segment' => 'loyal',
+            'dry_run' => true,
+        ]);
+
+        $preview->assertCreated()
+            ->assertJsonPath('data.segment', 'loyal')
+            ->assertJsonPath('data.dry_run', true)
+            ->assertJsonPath('data.estimated_recipients', 1);
+
+        $send = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/sms/campaigns', [
+            'title' => 'Loyal promo',
+            'message' => '{نام} عزیز، تخفیف ویژه',
+            'segment' => 'loyal',
+            'dry_run' => false,
+        ]);
+
+        $send->assertCreated()->assertJsonPath('data.dry_run', false);
+        $this->assertDatabaseCount('sms_messages', 1);
+        $this->assertDatabaseHas('sms_messages', [
+            'body' => 'علی محمدی عزیز، تخفیف ویژه',
+        ]);
     }
 
     public function test_admin_can_create_and_cancel_campaign(): void

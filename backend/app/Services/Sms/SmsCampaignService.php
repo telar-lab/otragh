@@ -142,6 +142,11 @@ final class SmsCampaignService
             SmsCampaignSegment::BirthdayToday => $this->birthdayTodayQuery($query),
             SmsCampaignSegment::Inactive => $this->noRecentOrdersQuery($query, (int) config('otragh.sms.campaign_inactive_days', 90)),
             SmsCampaignSegment::Churn => $this->noRecentOrdersQuery($query, (int) config('otragh.sms.campaign_churn_days', 180)),
+            SmsCampaignSegment::Loyal => $query->where(
+                'total_orders',
+                '>=',
+                (int) config('otragh.sms.campaign_loyal_min_orders', 5),
+            ),
         };
     }
 
@@ -189,14 +194,14 @@ final class SmsCampaignService
         $chunkSize = (int) config('otragh.sms.campaign_chunk_size', 50);
         $now = now('UTC');
 
-        (clone $query)->select(['id', 'normalized_phone'])
+        (clone $query)->select(['id', 'normalized_phone', 'name', 'birth_date'])
             ->orderBy('id')
             ->chunkById($chunkSize, function ($customers) use ($campaign, $message, $now): void {
                 $rows = $customers->map(fn (Customer $customer): array => [
                     'sms_campaign_id' => $campaign->id,
                     'customer_id' => $customer->id,
                     'normalized_phone' => $customer->normalized_phone,
-                    'body' => $message,
+                    'body' => $this->personalizeBody($message, $customer),
                     'status' => SmsMessageStatus::Pending->value,
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -206,5 +211,22 @@ final class SmsCampaignService
                     SmsMessage::query()->insert($rows);
                 }
             });
+    }
+
+    private function personalizeBody(?string $template, Customer $customer): ?string
+    {
+        if ($template === null) {
+            return null;
+        }
+
+        $name = trim((string) $customer->name);
+        $displayName = $name !== '' ? $name : 'مشتری';
+        $birth = $customer->birth_date?->toDateString() ?? 'ثبت نشده';
+
+        return str_replace(
+            ['{عنوان_نام}', '{عنوان}', '{جنسیت}', '{نام}', '{تلفن}', '{تاریخ_تولد}'],
+            [$displayName, '', '', $displayName, $customer->normalized_phone, $birth],
+            $template,
+        );
     }
 }

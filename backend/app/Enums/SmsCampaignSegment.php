@@ -8,4 +8,5 @@ enum SmsCampaignSegment: string
     case BirthdayToday = 'birthday_today';
     case Inactive = 'inactive';
     case Churn = 'churn';
+    case Loyal = 'loyal';
 }

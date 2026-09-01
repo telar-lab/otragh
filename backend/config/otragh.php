@@ -36,6 +36,7 @@ return [
         'estimated_cost_per_message' => (float) env('OTRAGH_SMS_ESTIMATED_COST_PER_MESSAGE', 150),
         'campaign_inactive_days' => (int) env('OTRAGH_SMS_CAMPAIGN_INACTIVE_DAYS', 90),
         'campaign_churn_days' => (int) env('OTRAGH_SMS_CAMPAIGN_CHURN_DAYS', 180),
+        'campaign_loyal_min_orders' => (int) env('OTRAGH_SMS_CAMPAIGN_LOYAL_MIN_ORDERS', 5),
         'campaign_chunk_size' => (int) env('OTRAGH_SMS_CAMPAIGN_CHUNK_SIZE', 50),
     ],
 

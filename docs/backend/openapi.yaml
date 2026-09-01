@@ -680,9 +680,14 @@ paths:
           description: Campaigns
     post:
       summary: Create SMS campaign
+      description: >
+        Requires Idempotency-Key. Set dry_run=true to estimate recipients and cost
+        without creating per-recipient messages or calling the SMS provider.
+        Real send (dry_run=false or omitted) queues delivery. Segment loyal is
+        customers with total_orders at or above the configured minimum (default 5).
       responses:
         '201':
-          description: Campaign created
+          description: Campaign created (or dry-run estimate with status completed)
   /admin/sms/messages:
     get:
       summary: List SMS delivery records

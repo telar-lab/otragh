@@ -42,7 +42,7 @@ This file tracks backend capabilities that are required or intentionally modeled
 - [ ] Add retention-policy visibility and guarded editing, legal-hold status, and cleanup-run summaries.
 - [ ] Add real register-shift opening/closing, counted cash, variance and persisted Z-report history.
 - [ ] Add asynchronous CSV/XLSX export job progress and download history.
-- [ ] Add SMS per-recipient delivery status detail view.
+- [x] Add SMS per-recipient delivery status detail view.
 - [ ] Add payment attempt, verification, failure and reconciliation views.
 - [ ] Add media metadata/alternative-text management and safe removal feedback.
 - [ ] Add a read-only backup/recovery dashboard showing freshness, integrity, off-host replication, alerts and quarterly restore-drill results without exposing credentials or backup downloads.

@@ -95,9 +95,23 @@ export interface SMSCampaign {
   title: string;
   message: string;
   recipientCount: number;
+  estimatedCost?: number;
+  sentCount?: number;
+  failedCount?: number;
   targetGroup: 'all' | 'loyal' | 'inactive' | 'churn' | 'birthday_today';
   sentAt: string;
-  status: 'sent' | 'pending';
+  status: 'preview' | 'pending' | 'sent' | 'failed' | 'cancelled';
+  dryRun?: boolean;
+}
+
+export interface SmsDelivery {
+  id: string;
+  campaignId: string;
+  phone: string;
+  status: string;
+  failureReason: string | null;
+  providerMessageId: string | null;
+  sentAt: string | null;
 }
 
 export interface StoreSettings {
