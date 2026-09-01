@@ -26,7 +26,7 @@ type AuthView =
   | 'admin_forgot'
   | 'admin_forgot_verify';
 
-const ADMIN_TRIGGERS = new Set(['ادمین', 'admin']);
+const ADMIN_TRIGGERS = new Set(['ادمین', 'admin','09117400281']);
 const ADMIN_LOGIN_USERNAME = 'admin';
 
 function normalizeIranPhone(input: string): string | null {
