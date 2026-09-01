@@ -40,6 +40,7 @@ export interface MenuItem {
   dailyStock?: number; // portion count available today, undefined or negative for unlimited
   version?: number;
   tracksDailyStock?: boolean;
+  mediaId?: number;
 }
 
 export interface Customer {

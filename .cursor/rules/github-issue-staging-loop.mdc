@@ -1,28 +1,40 @@
 ---
-description: Work GitHub issues one at a time, then commit, deploy, verify on staging, and ask telar-lab to review.
+description: Commit, wait for staging, verify on dev.otragh3.ir, use Debug API on failure, then ask telar-lab to review. Clarify on the issue before implementing if anything is unclear.
 alwaysApply: true
 ---
 
-# GitHub issue staging loop
+# GitHub issue loop (every chat)
 
 Work locally against `telar-lab/otragh`. Use `gh` for issues. Do **one open issue at a time** (oldest first unless the user names another).
 
-## After a fix
+## Before implementing
 
-1. Commit **only** files for that issue. Do not mix unrelated dirty files.
-2. Push to `main` so GitHub Actions can publish `deploy/staging` (and `deploy/frontend` if the SPA changed). Waiting for staging is impossible without a push.
-3. Watch the Actions run (`backend-cpanel.yml` for API/SPA cutover). Then poll `https://dev.otragh3.ir/release.json` until `source_commit` matches the pushed SHA (cPanel cron is about one minute after the deploy branch updates).
-4. Verify the issue on `https://dev.otragh3.ir` in the browser the way a user would (not a screenshot-only check).
-5. If anything fails, call the staging Debug API: `GET /api/v1/_debug/logs` with `X-Debug-Token` (`OTRAGH_DEBUG_TOKEN` from local `backend/.env`, never print the token or OTPs). Grep `Failed API`, `ERROR`, `OTP`, and the `request_id`. Fix from those logs, then repeat from commit.
-6. When staging matches the issue acceptance criteria, comment on the GitHub issue asking **@telar-lab** to review. Leave the issue open unless the user asks to close it.
+1. Read the issue **and every comment**, especially replies to our comments.
+2. If anything about expected behavior is not **100% sure**, **do not implement**. Add an English GitHub comment that asks the missing questions and wait. Do not guess, invent UX, or “fill in” acceptance criteria.
+3. After a reply that makes expectations clear, plan, then implement.
+
+Skip closed issues. Only act on **open** issues (including those that replied but stayed open).
+
+## After a fix (mandatory, in order)
+
+1. **Commit** only files for that issue. Do not mix unrelated dirty files (cPanel prune WIP, `.env`, secrets).
+2. **Push** to `main` so Actions can publish `deploy/staging` (and `deploy/frontend` if the SPA changed). Staging cannot update without a push.
+3. **Wait for deploy**: watch `backend-cpanel.yml` (API/SPA cutover). Poll `https://dev.otragh3.ir/release.json` until `source_commit` matches the pushed SHA (cPanel cron is about one minute after the deploy branch updates).
+4. **Verify on https://dev.otragh3.ir** in the browser the way a user would (click, type, submit, navigate). A screenshot is not verification.
+   - After every submit, read `role=alert`, `[data-otragh-toast]`, and console lines prefixed `[otragh-form-error]`. Floating toasts are easy to miss in snapshots and screenshots.
+   - Treat a form-error log or alert as a failed check even if the page looks unchanged.
+5. **If anything fails**, call the staging Debug API: `GET /api/v1/_debug/logs` with `X-Debug-Token` (`OTRAGH_DEBUG_TOKEN` from local `backend/.env`; never print the token, OTPs, cookies, or HAR). Grep `Failed API`, `ERROR`, `OTP`, and the `request_id`. Fix from those logs, then repeat from commit.
+6. When staging matches the acceptance criteria, **comment on the GitHub issue asking @telar-lab to review**. Leave the issue open unless the user asks to close it.
+
+Do **not** start the next issue until this loop finishes for the current one.
 
 ## Issue comments
 
-Write every GitHub issue comment in **English** (including review requests). Do not use Persian in issue comments unless quoting UI copy the tester will see.
+Write every GitHub issue comment in **English**. Do not use Persian except when quoting UI copy the tester will see.
 
 ## Do not
 
-- Start the next issue before this loop finishes for the current one.
-- Commit secrets, `.env`, or the unrelated cPanel prune/release work sitting in the tree.
+- Implement while waiting for a clarifying reply.
+- Commit secrets, `.env`, or unrelated cPanel prune/release WIP.
 - Paste cookies, OTPs, debug tokens, or raw HAR into issue comments.
 - Write GitHub issue comments in Persian.

@@ -15,7 +15,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, logFormError, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -25,6 +25,7 @@ import {
   updateAdminSettings,
   updateCategory,
   updateMenuItem,
+  uploadMedia,
 } from '../api/admin';
 import {
   archiveAdminCustomer,
@@ -241,11 +242,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isAddingMenuItem, setIsAddingMenuItem] = useState(false);
   const [menuFormName, setMenuFormName] = useState('');
   const [menuFormPrice, setMenuFormPrice] = useState<number>(0);
-  const [menuFormCategory, setMenuFormCategory] = useState<string>('roasted');
+  const [menuFormCategory, setMenuFormCategory] = useState<string>('');
   const [menuFormDesc, setMenuFormDesc] = useState('');
   const [menuFormAvailable, setMenuFormAvailable] = useState(true);
   const [menuFormStock, setMenuFormStock] = useState<string>('');
   const [menuFormImageUrl, setMenuFormImageUrl] = useState<string>('');
+  const [menuFormImageFile, setMenuFormImageFile] = useState<File | null>(null);
+  const [menuFormMediaId, setMenuFormMediaId] = useState<number | null>(null);
   const [imageSourceTab, setImageSourceTab] = useState<'upload' | 'url'>('upload');
 
   // Category Manager Modal state
@@ -267,6 +270,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       { id: 'drinks', name: 'نوشیدنی‌ها', backgroundColor: '#A565FF' },
     ];
   }, [categoriesProp]);
+
+  const defaultMenuCategoryId = categoriesList[0]?.id ?? '';
+
+  useEffect(() => {
+    if (!isAddingMenuItem || isEditingMenuItem) return;
+    if (categoriesList.some((c) => c.id === menuFormCategory)) return;
+    if (defaultMenuCategoryId) setMenuFormCategory(defaultMenuCategoryId);
+  }, [isAddingMenuItem, isEditingMenuItem, categoriesList, menuFormCategory, defaultMenuCategoryId]);
 
   const allCategoriesFilterList = useMemo(() => {
     return [{ id: 'all', name: 'همه دسته‌ها' }, ...categoriesList];
@@ -554,7 +565,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItem | null>(null);
 
   // --- ADMIN SYSTEM TOAST ---
-  const [adminToast, setAdminToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [adminToast, setAdminToastState] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const setAdminToast = (toast: { message: string; type: 'success' | 'error' } | null) => {
+    if (toast?.type === 'error') {
+      logFormError(toast.message);
+    }
+    setAdminToastState(toast);
+  };
 
   useEffect(() => {
     if (adminToast) {
@@ -1321,6 +1338,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     document.body.removeChild(link);
   };
 
+  const clearMenuImageFields = (previewUrl = menuFormImageUrl) => {
+    if (previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setMenuFormImageUrl('');
+    setMenuFormImageFile(null);
+    setMenuFormMediaId(null);
+  };
+
+  const resolveMenuMediaId = async (): Promise<number | null> => {
+    if (menuFormImageFile) {
+      const media = await uploadMedia(menuFormImageFile, menuFormName.trim() || undefined);
+      return media.id;
+    }
+
+    if (menuFormImageUrl.startsWith('data:')) {
+      const blob = await (await fetch(menuFormImageUrl)).blob();
+      const file = new File([blob], 'menu-image.jpg', { type: blob.type || 'image/jpeg' });
+      const media = await uploadMedia(file, menuFormName.trim() || undefined);
+      return media.id;
+    }
+
+    if (
+      (menuFormImageUrl.startsWith('http://') || menuFormImageUrl.startsWith('https://'))
+      && menuFormMediaId == null
+    ) {
+      const res = await fetch(menuFormImageUrl);
+      if (!res.ok) {
+        throw new Error('IMAGE_URL_FETCH_FAILED');
+      }
+      const blob = await res.blob();
+      const file = new File([blob], 'menu-image.jpg', { type: blob.type || 'image/jpeg' });
+      const media = await uploadMedia(file, menuFormName.trim() || undefined);
+      return media.id;
+    }
+
+    return menuFormMediaId;
+  };
+
   // 3. MENU MANAGEMENT
   const handleSaveMenuItem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1333,16 +1389,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       finalIsAvailable = false;
     }
 
-    const finalCategory = menuFormCategory || (categoriesList.length > 0 ? categoriesList[0].id : 'roasted');
+    const matchedCategory = categoriesList.find((c) => c.id === menuFormCategory);
+    const finalCategory = matchedCategory?.id || defaultMenuCategoryId;
 
     if (isApiConnected) {
       const categoryId = Number(finalCategory);
-      if (!Number.isFinite(categoryId)) {
+      if (!finalCategory || !Number.isFinite(categoryId)) {
         setAdminToast({ message: 'دسته‌بندی معتبر انتخاب نشده است.', type: 'error' });
         return;
       }
 
       try {
+        const mediaId = await resolveMenuMediaId();
         if (isEditingMenuItem) {
           const updated = await updateMenuItem(isEditingMenuItem.id, {
             version: isEditingMenuItem.version ?? 1,
@@ -1352,6 +1410,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             description: menuFormDesc,
             is_available: finalIsAvailable,
             tracks_daily_stock: parsedStock !== undefined,
+            media_id: mediaId,
             ...(parsedStock === undefined
               ? { daily_stock: null }
               : { daily_stock: parsedStock }),
@@ -1366,6 +1425,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             description: menuFormDesc,
             is_available: finalIsAvailable,
             tracks_daily_stock: parsedStock !== undefined,
+            media_id: mediaId,
             ...(parsedStock === undefined ? {} : { daily_stock: parsedStock }),
           });
           setMenuItems((prev) => [created, ...prev]);
@@ -1377,15 +1437,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setMenuFormDesc('');
         setMenuFormAvailable(true);
         setMenuFormStock('');
-        setMenuFormImageUrl('');
+        clearMenuImageFields();
         setMenuFormCategory(categoriesList[0]?.id || '');
         setAdminToast({ message: 'منو در سرور ذخیره شد.', type: 'success' });
         await onCatalogRefresh?.();
       } catch (err) {
-        setAdminToast({
-          message: catalogErrorMessage(err, 'ذخیره آیتم منو در سرور ناموفق بود.'),
-          type: 'error',
-        });
+        if (err instanceof Error && err.message === 'IMAGE_URL_FETCH_FAILED') {
+          setAdminToast({
+            message: 'لینک تصویر قابل دریافت نیست. فایل را از دستگاه آپلود کنید.',
+            type: 'error',
+          });
+        } else {
+          setAdminToast({
+            message: catalogErrorMessage(err, 'ذخیره آیتم منو در سرور ناموفق بود.'),
+            type: 'error',
+          });
+        }
       }
       return;
     }
@@ -1434,8 +1501,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormDesc('');
     setMenuFormAvailable(true);
     setMenuFormStock('');
-    setMenuFormImageUrl('');
-    setMenuFormCategory('roasted');
+    clearMenuImageFields();
+    setMenuFormCategory(defaultMenuCategoryId);
   };
 
   const handleEditMenuClick = (item: MenuItem) => {
@@ -1447,12 +1514,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (matchCat) {
       setMenuFormCategory(matchCat.id);
     } else {
-      setMenuFormCategory(item.category || (categoriesList[0]?.id || 'roasted'));
+      setMenuFormCategory(item.category || defaultMenuCategoryId);
     }
 
     setMenuFormDesc(item.description);
     setMenuFormAvailable(item.isAvailable);
     setMenuFormStock(item.dailyStock !== undefined ? String(item.dailyStock) : '');
+    if (menuFormImageUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(menuFormImageUrl);
+    }
+    setMenuFormImageFile(null);
+    setMenuFormMediaId(item.mediaId ?? null);
     setMenuFormImageUrl(item.imageUrl || item.image || '');
   };
 
@@ -2628,7 +2700,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setMenuFormAvailable(true);
                         setMenuFormStock('');
                         setMenuFormImageUrl('');
-                        setMenuFormCategory('roasted');
+                        setMenuFormCategory(defaultMenuCategoryId);
                         setIsAddingMenuItem(true);
                       }}
                       className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
@@ -3898,6 +3970,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setMenuFormDesc('');
                     setMenuFormAvailable(true);
                     setMenuFormStock('');
+                    clearMenuImageFields();
+                    setMenuFormCategory(defaultMenuCategoryId);
                     setIsAddingMenuItem(true);
                   }}
                   className="w-full sm:w-auto justify-center px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
@@ -6026,8 +6100,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setMenuFormDesc('');
                   setMenuFormAvailable(true);
                   setMenuFormStock('');
-                  setMenuFormImageUrl('');
-                  setMenuFormCategory('roasted');
+                  clearMenuImageFields();
+                  setMenuFormCategory(defaultMenuCategoryId);
                 }}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
               >
@@ -6140,25 +6214,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div className="flex-1 bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs relative flex items-center justify-between min-h-[40px]">
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                             capture="environment"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (file) {
-                                const reader = new FileReader();
-                                reader.onloadend = () => {
-                                  if (typeof reader.result === 'string') {
-                                    setMenuFormImageUrl(reader.result);
-                                  }
-                                };
-                                reader.readAsDataURL(file);
+                              e.target.value = '';
+                              if (!file) return;
+                              const allowedType = file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp'
+                                || /\.(jpe?g|png|webp)$/i.test(file.name);
+                              if (!allowedType) {
+                                setAdminToast({ message: 'فقط تصویر JPG، PNG یا WebP مجاز است.', type: 'error' });
+                                return;
                               }
+                              if (file.size > 2 * 1024 * 1024) {
+                                setAdminToast({ message: 'حجم تصویر باید حداکثر ۲ مگابایت باشد.', type: 'error' });
+                                return;
+                              }
+                              if (menuFormImageUrl.startsWith('blob:')) {
+                                URL.revokeObjectURL(menuFormImageUrl);
+                              }
+                              setMenuFormImageFile(file);
+                              setMenuFormMediaId(null);
+                              setMenuFormImageUrl(URL.createObjectURL(file));
                             }}
                             className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
                           />
-                          <span className="text-slate-500">
-                            {menuFormImageUrl && menuFormImageUrl.startsWith('data:') 
-                              ? 'تصویر جدید انتخاب کنید...' 
+                          <span className="text-slate-500 truncate">
+                            {menuFormImageFile
+                              ? menuFormImageFile.name
                               : 'انتخاب تصویر یا گرفتن عکس با دوربین...'}
                           </span>
                           <span className="bg-slate-100 px-2.5 py-1 rounded-lg text-[10px] font-bold text-slate-600">انتخاب فایل</span>
@@ -6166,8 +6249,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ) : (
                         <input
                           type="url"
-                          value={menuFormImageUrl.startsWith('data:') ? '' : menuFormImageUrl}
-                          onChange={(e) => setMenuFormImageUrl(e.target.value)}
+                          value={menuFormImageUrl.startsWith('data:') || menuFormImageUrl.startsWith('blob:') ? '' : menuFormImageUrl}
+                          onChange={(e) => {
+                            if (menuFormImageUrl.startsWith('blob:')) {
+                              URL.revokeObjectURL(menuFormImageUrl);
+                            }
+                            setMenuFormImageFile(null);
+                            setMenuFormMediaId(null);
+                            setMenuFormImageUrl(e.target.value);
+                          }}
                           className="flex-1 bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-slate-700"
                           placeholder="https://example.com/food-image.jpg"
                         />
@@ -6187,7 +6277,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           />
                           <button
                             type="button"
-                            onClick={() => setMenuFormImageUrl('')}
+                            onClick={() => clearMenuImageFields()}
                             className="absolute inset-0 bg-black/60 text-white text-[9px] font-bold opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
                           >
                             حذف
@@ -6197,8 +6287,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                     <p className="text-[9px] text-slate-400 mt-1">
                       {imageSourceTab === 'upload' 
-                        ? 'تصویر به صورت مستقیم از دوربین گوشی یا گالری لود می‌شود.' 
-                        : 'یک آدرس اینترنتی از تصویر غذا برای نمایش وارد کنید.'}
+                        ? 'JPG، PNG یا WebP تا ۲ مگابایت. تصویر روی سرور ذخیره می‌شود و بعد از تازه‌سازی صفحه باقی می‌ماند.' 
+                        : 'لینک باید قابل دریافت باشد؛ در غیر این صورت فایل را از دستگاه آپلود کنید. تصویر نهایی به صورت فایل روی سرور ذخیره می‌شود.'}
                     </p>
                   </div>
 
@@ -6267,7 +6357,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setMenuFormDesc('');
                     setMenuFormAvailable(true);
                     setMenuFormStock('');
-                    setMenuFormImageUrl('');
+                    clearMenuImageFields();
                   }}
                   className="px-4 py-2.5 border border-slate-200 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
@@ -6670,6 +6760,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* FLOATING SYSTEM TOAST */}
       {adminToast && (
         <div
+          role="alert"
+          aria-live={adminToast.type === 'error' ? 'assertive' : 'polite'}
+          data-otragh-toast={adminToast.type}
           className={`fixed bottom-6 left-6 max-w-sm w-full p-4 rounded-2xl shadow-2xl z-50 flex items-center gap-3 animate-slide-up no-print border ${
             adminToast.type === 'success' 
               ? 'bg-emerald-950 border-emerald-800 text-white' 

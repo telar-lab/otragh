@@ -5,6 +5,8 @@ namespace Tests\Feature\Admin;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\ApiTestCase;
 
 class MenuCatalogTest extends ApiTestCase
@@ -104,5 +106,44 @@ class MenuCatalogTest extends ApiTestCase
             ->assertStatus(422);
 
         $this->assertNull($category->fresh()->archived_at);
+    }
+
+    public function test_admin_can_attach_uploaded_media_to_menu_item(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->admin()->create();
+        $category = MenuCategory::factory()->create();
+        $this->actingAs($admin);
+
+        $upload = $this->withHeaders($this->sessionHeaders())->post('/api/v1/admin/media', [
+            'file' => UploadedFile::fake()->image('food.jpg', 400, 300),
+            'alt_text' => 'بریونی',
+        ], $this->sessionHeaders());
+
+        $upload->assertCreated();
+        $mediaId = $upload->json('data.id');
+
+        $create = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/menu/items', [
+            'name' => 'با تصویر',
+            'category_id' => $category->id,
+            'price' => 100000,
+            'media_id' => $mediaId,
+        ]);
+
+        $create->assertCreated()
+            ->assertJsonPath('data.media.id', $mediaId);
+
+        $this->getJson('/api/v1/menu/items/'.$create->json('data.id'))
+            ->assertOk()
+            ->assertJsonPath('data.media.id', $mediaId)
+            ->assertJsonPath('data.media.alt_text', 'بریونی');
+
+        $itemId = $create->json('data.id');
+        $version = $create->json('data.version');
+
+        $this->withHeaders($this->sessionHeaders())->patchJson('/api/v1/admin/menu/items/'.$itemId, [
+            'version' => $version,
+            'media_id' => null,
+        ])->assertOk()->assertJsonMissingPath('data.media.id');
     }
 }

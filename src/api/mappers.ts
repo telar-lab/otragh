@@ -25,6 +25,7 @@ export function mapApiMenuItem(item: ApiMenuItem): MenuItem {
     dailyStock: item.tracks_daily_stock ? (item.available_quantity ?? 0) : undefined,
     version: item.version,
     tracksDailyStock: item.tracks_daily_stock,
+    mediaId: item.media?.id,
   };
 }
 
