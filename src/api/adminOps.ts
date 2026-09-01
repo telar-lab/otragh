@@ -1,5 +1,5 @@
 import { apiGet, apiGetWithMeta, apiPost, ensureCsrfCookie } from './client';
-import type { SMSCampaign } from '../types';
+import type { SMSCampaign, SmsDelivery } from '../types';
 
 export interface AdminDashboardData {
   range: { from: string; to: string };
@@ -13,6 +13,8 @@ export interface AdminDashboardData {
   top_items: Array<{ name: string; quantity: number; revenue: number }>;
 }
 
+export type SmsCampaignSegment = 'all' | 'birthday_today' | 'inactive' | 'churn' | 'loyal';
+
 export interface ApiSmsCampaign {
   id: number;
   title: string;
@@ -20,7 +22,9 @@ export interface ApiSmsCampaign {
   segment: string;
   status: string;
   scheduled_at: string | null;
+  dry_run?: boolean;
   estimated_recipients: number;
+  estimated_cost?: number;
   sent_count: number;
   failed_count: number;
   cancelled_at: string | null;
@@ -28,9 +32,23 @@ export interface ApiSmsCampaign {
   version: number;
 }
 
-function mapSmsStatus(status: string): SMSCampaign['status'] {
-  if (status === 'queued' || status === 'sending') return 'pending';
-  return 'sent';
+interface ApiSmsMessage {
+  id: number;
+  sms_campaign_id: number | null;
+  normalized_phone: string;
+  status: string;
+  failure_reason: string | null;
+  provider_message_id: string | null;
+  sent_at: string | null;
+}
+
+function mapSmsStatus(c: ApiSmsCampaign): SMSCampaign['status'] {
+  if (c.dry_run) return 'preview';
+  if (c.status === 'queued' || c.status === 'sending') return 'pending';
+  if (c.status === 'failed') return 'failed';
+  if (c.status === 'cancelled') return 'cancelled';
+  if (c.status === 'completed') return 'sent';
+  return 'pending';
 }
 
 export function mapSmsCampaign(c: ApiSmsCampaign): SMSCampaign {
@@ -43,10 +61,26 @@ export function mapSmsCampaign(c: ApiSmsCampaign): SMSCampaign {
     id: String(c.id),
     title: c.title,
     message: c.message ?? '',
-    recipientCount: c.sent_count || c.estimated_recipients || 0,
+    recipientCount: c.estimated_recipients || c.sent_count || 0,
+    estimatedCost: c.estimated_cost,
+    sentCount: c.sent_count,
+    failedCount: c.failed_count,
     targetGroup,
     sentAt: c.created_at ?? '',
-    status: mapSmsStatus(c.status),
+    status: mapSmsStatus(c),
+    dryRun: Boolean(c.dry_run),
+  };
+}
+
+export function mapSmsDelivery(m: ApiSmsMessage): SmsDelivery {
+  return {
+    id: String(m.id),
+    campaignId: String(m.sms_campaign_id ?? ''),
+    phone: m.normalized_phone,
+    status: m.status,
+    failureReason: m.failure_reason,
+    providerMessageId: m.provider_message_id,
+    sentAt: m.sent_at,
   };
 }
 
@@ -72,10 +106,25 @@ export async function fetchSmsCampaigns(params?: {
   };
 }
 
+export async function fetchSmsMessages(params: {
+  campaignId: string | number;
+  per_page?: number;
+}): Promise<{ messages: SmsDelivery[]; total: number }> {
+  await ensureCsrfCookie();
+  const q = new URLSearchParams();
+  q.set('campaign_id', String(params.campaignId));
+  q.set('per_page', String(params.per_page ?? 50));
+  const { data, meta } = await apiGetWithMeta<ApiSmsMessage[]>(`/api/v1/admin/sms/messages?${q}`);
+  return {
+    messages: data.map(mapSmsDelivery),
+    total: Number(meta.total ?? data.length),
+  };
+}
+
 export async function createSmsCampaign(input: {
   title: string;
   message: string;
-  segment: 'all' | 'birthday_today' | 'inactive' | 'churn';
+  segment: SmsCampaignSegment;
   dry_run?: boolean;
   idempotencyKey: string;
 }): Promise<SMSCampaign> {

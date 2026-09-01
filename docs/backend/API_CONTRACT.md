@@ -147,7 +147,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
 | `GET /admin/sms/campaigns` | Status/segment/date/pagination | Campaigns |
-| `POST /admin/sms/campaigns` | `title`, `message|smsir_template_id`, `segment=all|birthday_today|inactive|churn`, optional `scheduled_at`, `dry_run`; idempotent | Campaign, estimated recipients/cost, status |
+| `POST /admin/sms/campaigns` | `title`, `message|smsir_template_id`, `segment=all|birthday_today|inactive|churn|loyal`, optional `scheduled_at`, `dry_run`; idempotent | Campaign, estimated recipients/cost, status |
 | `GET /admin/sms/campaigns/{campaign}` | Campaign ID | Campaign summary and delivery aggregates |
 | `POST /admin/sms/campaigns/{campaign}/cancel` | Optional `reason` | Cancellation status |
 | `GET /admin/sms/messages` | Campaign/customer/order/status/pagination | Per-recipient delivery records (`order_id` is set for POS invoice SMS) |

@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, StoreSettings, OrderItem, Category } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
@@ -41,9 +41,11 @@ import {
   voidAdminOrder,
 } from '../api/adminOrders';
 import {
+  cancelSmsCampaign,
   createSmsCampaign,
   fetchAdminDashboard,
   fetchSmsCampaigns,
+  fetchSmsMessages,
   type AdminDashboardData,
 } from '../api/adminOps';
 import { isValidSale } from '../utils';
@@ -51,6 +53,16 @@ import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { useAppRoute, navigate } from '../router';
 
 import logoImage from '../assets/images/otragh.jpg';
+
+function smsDeliveryStatusFa(status: string): string {
+  if (status === 'pending') return 'در انتظار';
+  if (status === 'queued') return 'در صف SMS.ir';
+  if (status === 'sent') return 'ارسال‌شده به SMS.ir';
+  if (status === 'delivered') return 'تحویل‌شده';
+  if (status === 'failed') return 'خطای SMS.ir';
+  if (status === 'cancelled') return 'لغو شده';
+  return status;
+}
 
 interface AdminDashboardProps {
   menuItems: MenuItem[];
@@ -490,6 +502,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [smsTargetGroup, setSmsTargetGroup] = useState<'all' | 'loyal' | 'inactive' | 'churn' | 'birthday_today'>('all');
   const [isSendingSMS, setIsSendingSMS] = useState(false);
   const [smsSuccessMessage, setSmsSuccessMessage] = useState('');
+  const [smsPreview, setSmsPreview] = useState<{ estimatedRecipients: number; estimatedCost: number } | null>(null);
+  const [expandedSmsCampaignId, setExpandedSmsCampaignId] = useState<string | null>(null);
+  const [smsCampaignMessages, setSmsCampaignMessages] = useState<Record<string, SmsDelivery[]>>({});
 
   // Store Settings Form State
   const [settingsName, setSettingsName] = useState(settings.name);
@@ -1441,7 +1456,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormImageUrl(item.imageUrl || item.image || '');
   };
 
-  // 4. MOCK SMS BROADCAST
+  // 4. SMS CAMPAIGNS (SMS.ir)
   const getGenderTitle = (gender?: string): string => {
     if (gender === 'female') return 'خانم';
     if (gender === 'male') return 'آقا';
@@ -1468,30 +1483,83 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return text;
   };
 
-  const handleSendSMS = async (e: React.FormEvent) => {
+  const mapSmsSegment = (): 'all' | 'birthday_today' | 'inactive' | 'churn' | 'loyal' => {
+    if (smsTargetGroup === 'inactive') return 'inactive';
+    if (smsTargetGroup === 'churn') return 'churn';
+    if (smsTargetGroup === 'birthday_today') return 'birthday_today';
+    if (smsTargetGroup === 'loyal') return 'loyal';
+    return 'all';
+  };
+
+  const localSmsRecipients = () => {
+    if (smsTargetGroup === 'loyal') return customers.filter(c => c.totalOrders >= 5);
+    if (smsTargetGroup === 'inactive') return customers.filter(c => c.totalOrders <= 1);
+    if (smsTargetGroup === 'churn') return customers.filter(isCustomerChurnRisk);
+    if (smsTargetGroup === 'birthday_today') return customers.filter(c => isBirthdayToday(c.birthDate));
+    return customers;
+  };
+
+  const refreshSmsCampaigns = async () => {
+    const { campaigns } = await fetchSmsCampaigns({ per_page: 50 });
+    setSmsCampaigns(campaigns);
+  };
+
+  const handlePreviewSMS = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!smsTitle || !smsMessage) return;
 
     setIsSendingSMS(true);
+    setSmsSuccessMessage('');
 
-    const mapSegment = (): 'all' | 'birthday_today' | 'inactive' | 'churn' => {
-      if (smsTargetGroup === 'inactive') return 'inactive';
-      if (smsTargetGroup === 'churn') return 'churn';
-      if (smsTargetGroup === 'birthday_today') return 'birthday_today';
-      return 'all';
-    };
+    if (isApiConnected) {
+      try {
+        const campaign = await createSmsCampaign({
+          title: smsTitle,
+          message: smsMessage,
+          segment: mapSmsSegment(),
+          dry_run: true,
+          idempotencyKey: crypto.randomUUID(),
+        });
+        await refreshSmsCampaigns();
+        setSmsPreview({
+          estimatedRecipients: campaign.recipientCount,
+          estimatedCost: campaign.estimatedCost ?? 0,
+        });
+      } catch (err) {
+        alert(catalogErrorMessage(err, 'بررسی گیرندگان پیامک ناموفق بود.'));
+      } finally {
+        setIsSendingSMS(false);
+      }
+      return;
+    }
+
+    const filteredRecipients = localSmsRecipients();
+    setSmsPreview({
+      estimatedRecipients: filteredRecipients.length,
+      estimatedCost: filteredRecipients.length * 150,
+    });
+    setIsSendingSMS(false);
+  };
+
+  const handleConfirmSMS = async () => {
+    if (!smsTitle || !smsMessage || !smsPreview) return;
+
+    setIsSendingSMS(true);
 
     if (isApiConnected) {
       try {
         await createSmsCampaign({
           title: smsTitle,
           message: smsMessage,
-          segment: mapSegment(),
+          segment: mapSmsSegment(),
+          dry_run: false,
           idempotencyKey: crypto.randomUUID(),
         });
-        const { campaigns } = await fetchSmsCampaigns({ per_page: 50 });
-        setSmsCampaigns(campaigns);
-        setSmsSuccessMessage('کمپین پیامک با موفقیت در سرور ثبت شد.');
+        await refreshSmsCampaigns();
+        setSmsSuccessMessage(
+          `ارسال واقعی برای ${smsPreview.estimatedRecipients.toLocaleString('fa-IR')} گیرنده در صف قرار گرفت.`,
+        );
+        setSmsPreview(null);
         setSmsTitle('');
         setSmsMessage('');
         setTimeout(() => setSmsSuccessMessage(''), 6000);
@@ -1503,37 +1571,59 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
-    let filteredRecipients = customers;
-    if (smsTargetGroup === 'loyal') {
-      filteredRecipients = customers.filter(c => c.totalOrders >= 5);
-    } else if (smsTargetGroup === 'inactive') {
-      filteredRecipients = customers.filter(c => c.totalOrders <= 1);
-    } else if (smsTargetGroup === 'churn') {
-      filteredRecipients = customers.filter(isCustomerChurnRisk);
-    } else if (smsTargetGroup === 'birthday_today') {
-      filteredRecipients = customers.filter(c => isBirthdayToday(c.birthDate));
+    const filteredRecipients = localSmsRecipients();
+    const newCampaign: SMSCampaign = {
+      id: 'sms_' + Date.now(),
+      title: smsTitle,
+      message: smsMessage,
+      recipientCount: filteredRecipients.length,
+      estimatedCost: smsPreview.estimatedCost,
+      sentCount: filteredRecipients.length,
+      failedCount: 0,
+      targetGroup: smsTargetGroup,
+      sentAt: getPersianDateTime(),
+      status: 'sent',
+      dryRun: false,
+    };
+
+    setSmsCampaigns(prev => [newCampaign, ...prev]);
+    setIsSendingSMS(false);
+    setSmsPreview(null);
+    setSmsSuccessMessage(`پیامک تبلیغاتی با موفقیت به ${filteredRecipients.length} مشتری در صف مخابرات ارسال شد.`);
+    setSmsTitle('');
+    setSmsMessage('');
+    setTimeout(() => setSmsSuccessMessage(''), 6000);
+  };
+
+  const handleToggleCampaignMessages = async (campaign: SMSCampaign) => {
+    if (expandedSmsCampaignId === campaign.id) {
+      setExpandedSmsCampaignId(null);
+      return;
     }
+    setExpandedSmsCampaignId(campaign.id);
+    if (!isApiConnected || campaign.dryRun || smsCampaignMessages[campaign.id]) return;
+    try {
+      const { messages } = await fetchSmsMessages({ campaignId: campaign.id, per_page: 50 });
+      setSmsCampaignMessages(prev => ({ ...prev, [campaign.id]: messages }));
+    } catch (err) {
+      setAdminToast({
+        message: catalogErrorMessage(err, 'بارگذاری وضعیت گیرندگان ناموفق بود.'),
+        type: 'error',
+      });
+    }
+  };
 
-    setTimeout(() => {
-      const newCampaign: SMSCampaign = {
-        id: 'sms_' + Date.now(),
-        title: smsTitle,
-        message: smsMessage,
-        recipientCount: filteredRecipients.length,
-        targetGroup: smsTargetGroup,
-        sentAt: getPersianDateTime(),
-        status: 'sent',
-      };
-
-      setSmsCampaigns(prev => [newCampaign, ...prev]);
-      setIsSendingSMS(false);
-      setSmsSuccessMessage(`پیامک تبلیغاتی با موفقیت به ${filteredRecipients.length} مشتری در صف مخابرات ارسال شد.`);
-      
-      setSmsTitle('');
-      setSmsMessage('');
-
-      setTimeout(() => setSmsSuccessMessage(''), 6000);
-    }, 1500);
+  const handleCancelCampaign = async (campaign: SMSCampaign) => {
+    if (!isApiConnected) return;
+    try {
+      await cancelSmsCampaign(campaign.id, 'cancelled_from_admin_sms_panel');
+      await refreshSmsCampaigns();
+    } catch (err) {
+      setAdminToast({
+        message: catalogErrorMessage(err, 'لغو کمپین ناموفق بود.'),
+        type: 'error',
+      });
+    }
   };
 
   // 5. UPDATE STORE SETTINGS
@@ -3985,6 +4075,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           setSmsMessage(
                             `{نام} عزیز، تولدت مبارک! 🎂\nاز طرف تیم مرغ بریان اتراق ساری برایت آرزوی سلامتی و شادی داریم.\nبه مناسبت تولدت یک تخفیف ویژه منتظرته، همین الان سفارش بده!\nتلفن: ${settings.phone}`
                           );
+                          setSmsPreview(null);
                         }}
                         className="w-full bg-green-600 hover:bg-green-700 text-white text-[11px] font-black py-2 px-3 rounded-lg border-none cursor-pointer transition-colors shadow-xs"
                       >
@@ -4003,14 +4094,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               )}
 
-              <form onSubmit={handleSendSMS} className="space-y-4">
+              <form onSubmit={handlePreviewSMS} className="space-y-4">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1.5">موضوع یا عنوان پیامک: </label>
                   <input
                     type="text"
                     required
                     value={smsTitle}
-                    onChange={(e) => setSmsTitle(e.target.value)}
+                    onChange={(e) => {
+                      setSmsTitle(e.target.value);
+                      setSmsPreview(null);
+                    }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500"
                     placeholder="مثال: آفر داغ عید غدیر خم"
                   />
@@ -4020,7 +4114,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <label className="block text-[11px] font-bold text-slate-600 mb-1.5">فیلتر گروه مخاطبان هدف: </label>
                   <select
                     value={smsTargetGroup}
-                    onChange={(e) => setSmsTargetGroup(e.target.value as any)}
+                    onChange={(e) => {
+                      setSmsTargetGroup(e.target.value as 'all' | 'loyal' | 'inactive' | 'churn' | 'birthday_today');
+                      setSmsPreview(null);
+                    }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer"
                   >
                     <option value="all">ارسال به همه مشتریان ({customers.length} شماره)</option>
@@ -4041,7 +4138,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="flex flex-wrap gap-1 mb-2">
                     <button
                       type="button"
-                      onClick={() => setSmsMessage(prev => prev + ' {عنوان_نام}')}
+                      onClick={() => {
+                        setSmsMessage(prev => prev + ' {عنوان_نام}');
+                        setSmsPreview(null);
+                      }}
                       className="text-[9px] bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-extrabold border border-sky-100 cursor-pointer transition-colors"
                       title="مثال: آقا علی محمدی / خانم مریم حسینی"
                     >
@@ -4049,7 +4149,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSmsMessage(prev => prev + ' {عنوان}')}
+                      onClick={() => {
+                        setSmsMessage(prev => prev + ' {عنوان}');
+                        setSmsPreview(null);
+                      }}
                       className="text-[9px] bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-extrabold border border-sky-100 cursor-pointer transition-colors"
                       title="مثال: آقا / خانم"
                     >
@@ -4057,7 +4160,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSmsMessage(prev => prev + ' {نام}')}
+                      onClick={() => {
+                        setSmsMessage(prev => prev + ' {نام}');
+                        setSmsPreview(null);
+                      }}
                       className="text-[9px] bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-extrabold border border-sky-100 cursor-pointer transition-colors"
                       title="نام مشتری"
                     >
@@ -4065,7 +4171,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSmsMessage(prev => prev + ' {تاریخ_تولد}')}
+                      onClick={() => {
+                        setSmsMessage(prev => prev + ' {تاریخ_تولد}');
+                        setSmsPreview(null);
+                      }}
                       className="text-[9px] bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-extrabold border border-sky-100 cursor-pointer transition-colors"
                       title="تاریخ تولد مشتری"
                     >
@@ -4077,7 +4186,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     required
                     rows={5}
                     value={smsMessage}
-                    onChange={(e) => setSmsMessage(e.target.value)}
+                    onChange={(e) => {
+                      setSmsMessage(e.target.value);
+                      setSmsPreview(null);
+                    }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 leading-relaxed font-medium"
                     placeholder="از تگ {عنوان_نام} یا {نام} استفاده کنید. بر اساس جنسیت (آقا/خانم) نام و عنوان هوشمند اصلاح می‌شوند."
                   />
@@ -4124,6 +4236,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => {
                         setSmsTitle('تخفیف مرغ بریان آخر هفته');
                         setSmsMessage('سلام {عنوان_نام} عزیز، پایان هفته‌تان را با مرغ بریان اتراق عطرآگین کنید! ۱۵٪ تخفیف اختصاصی برای شما. تلفن: ' + settings.phone);
+                        setSmsPreview(null);
                       }}
                       className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
                     >
@@ -4134,6 +4247,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => {
                         setSmsTitle('جشن تولد مشتری مرغ بریان اتراق');
                         setSmsMessage('{عنوان_نام} گرامی، سالروز تولدتان مبارک! 🎂🎁\nبه پاس همراهی شما، هدیه تخفیف ویژه اتراق برای شما فعال گردید. تلفن ثبت سفارش: ' + settings.phone);
+                        setSmsPreview(null);
                       }}
                       className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
                     >
@@ -4145,6 +4259,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setSmsTitle('فراخوان مشتریان قدیمی (ریزش)');
                         setSmsTargetGroup('churn');
                         setSmsMessage('سلام {عنوان_نام} عزیز، دلمان برای حضور پرمهر شما در اتراق تنگ شده است! به پاس وفاداری قبلی، کدتخفیف ۲۰٪ اختصاصی برای شما صادر شد: WINBACK. تلفن: ' + settings.phone);
+                        setSmsPreview(null);
                       }}
                       className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-bold transition-all cursor-pointer"
                     >
@@ -4153,91 +4268,158 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                 <button
-                  type="submit"
-                  disabled={isSendingSMS}
-                  className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 text-white font-bold py-2 rounded-lg flex items-center justify-center gap-2 shadow-md shadow-orange-600/10 cursor-pointer active:scale-[0.98] transition-all text-xs border-none"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  {isSendingSMS ? 'در حال ارسال پیامک‌ها...' : 'مخابره و ارسال پیامک تبلیغاتی'}
-                </button>
+                 {smsPreview && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-2">
+                    <p className="text-[11px] font-black text-amber-900">پیش‌نمایش dry-run — هنوز پیامکی ارسال نشده</p>
+                    <p className="text-[11px] text-amber-800">
+                      گیرندگان: {smsPreview.estimatedRecipients.toLocaleString('fa-IR')} نفر
+                      {' · '}
+                      هزینه تقریبی: {smsPreview.estimatedCost.toLocaleString('fa-IR')} تومان
+                    </p>
+                    <p className="text-[10px] text-amber-700">برای ارسال واقعی دکمه تأیید را بزنید. تغییر عنوان، متن یا گروه مخاطب این پیش‌نمایش را باطل می‌کند.</p>
+                  </div>
+                )}
+
+                 <div className="flex flex-col gap-2">
+                  <button
+                    type="submit"
+                    disabled={isSendingSMS}
+                    className="w-full bg-slate-800 hover:bg-slate-900 disabled:bg-slate-200 text-white font-bold py-2 rounded-lg flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all text-xs border-none"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    {isSendingSMS && !smsPreview ? 'در حال شمارش گیرندگان...' : 'بررسی گیرندگان و هزینه (dry-run)'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSendingSMS || !smsPreview}
+                    onClick={handleConfirmSMS}
+                    className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 text-white font-bold py-2 rounded-lg flex items-center justify-center gap-2 shadow-md shadow-orange-600/10 cursor-pointer active:scale-[0.98] transition-all text-xs border-none"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    {isSendingSMS && smsPreview ? 'در حال ارسال...' : 'تأیید و ارسال واقعی'}
+                  </button>
+                </div>
               </form>
 
             </div>
 
-            {/* Simulated Campaigns Logs history */}
+            {/* Campaign history */}
             <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs space-y-6">
               <div>
-                <h3 className="font-extrabold text-sm text-slate-900">سوابق پیامک‌های مخابره شده</h3>
-                <p className="text-slate-400 text-[11px] mt-0.5">لیست آخرین کمپین‌های ارسالی با سیمکارت مخابراتی متصل</p>
+                <h3 className="font-extrabold text-sm text-slate-900">سوابق کمپین‌های پیامکی</h3>
+                <p className="text-slate-400 text-[11px] mt-0.5">پیش‌نمایش‌ها به SMS.ir نمی‌روند. برای کمپین واقعی، وضعیت هر گیرنده و خطای SMS.ir را ببینید.</p>
               </div>
 
               <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-                {smsCampaigns.map((camp) => (
-                  <div key={camp.id} className="p-4 rounded-xl border border-slate-150 space-y-3 bg-slate-50/50 hover:bg-white transition-all">
-                    <div className="flex justify-between items-center text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-slate-900">{camp.title}</span>
-                        <span className="text-[10px] text-slate-400 bg-slate-200/50 px-1.5 py-0.5 rounded-md font-bold font-mono">{camp.sentAt}</span>
+                {smsCampaigns.length === 0 && (
+                  <p className="text-[11px] text-slate-400 text-center py-8">هنوز کمپینی ثبت نشده است.</p>
+                )}
+                {smsCampaigns.map((camp) => {
+                  const statusLabel =
+                    camp.status === 'preview' ? 'پیش‌نمایش — ارسال نشده' :
+                    camp.status === 'pending' ? 'در صف ارسال' :
+                    camp.status === 'failed' ? 'ناموفق' :
+                    camp.status === 'cancelled' ? 'لغو شده' :
+                    'ارسال شده';
+                  const statusClass =
+                    camp.status === 'preview' ? 'text-slate-700 bg-slate-100 border-slate-200' :
+                    camp.status === 'pending' ? 'text-amber-800 bg-amber-50 border-amber-200' :
+                    camp.status === 'failed' ? 'text-red-700 bg-red-50 border-red-200' :
+                    camp.status === 'cancelled' ? 'text-slate-600 bg-slate-100 border-slate-200' :
+                    'text-emerald-700 bg-emerald-50 border-emerald-200';
+                  const groupLabel =
+                    camp.targetGroup === 'all' ? 'همه مشتریان' :
+                    camp.targetGroup === 'loyal' ? 'مشتریان وفادار' :
+                    camp.targetGroup === 'birthday_today' ? 'مشتریان تولدی امروز' :
+                    camp.targetGroup === 'churn' ? 'مشتریان در خطر ریزش' :
+                    'مشتریان کم‌فعالیت';
+                  const deliveries = smsCampaignMessages[camp.id] ?? [];
+                  const expanded = expandedSmsCampaignId === camp.id;
+
+                  return (
+                    <div key={camp.id} className="p-4 rounded-xl border border-slate-150 space-y-3 bg-slate-50/50 hover:bg-white transition-all">
+                      <div className="flex justify-between items-center text-xs gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-extrabold text-slate-900 truncate">{camp.title}</span>
+                          <span className="text-[10px] text-slate-400 bg-slate-200/50 px-1.5 py-0.5 rounded-md font-bold font-mono shrink-0">{camp.sentAt}</span>
+                        </div>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${statusClass}`}>
+                          {statusLabel}
+                        </span>
                       </div>
 
-                      <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-[10px] font-bold border border-emerald-200">
-                        موفق و تحویل شده
-                      </span>
-                    </div>
+                      <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap">{camp.message}</p>
 
-                    <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap">{camp.message}</p>
+                      <div className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-100 pt-2 text-[10px] text-slate-400">
+                        <span>
+                          گیرندگان برآوردی: {camp.recipientCount.toLocaleString('fa-IR')}
+                          {camp.estimatedCost != null ? ` · هزینه تقریبی ${camp.estimatedCost.toLocaleString('fa-IR')} تومان` : ''}
+                          {camp.sentCount != null ? ` · ارسال‌شده ${camp.sentCount.toLocaleString('fa-IR')}` : ''}
+                          {camp.failedCount ? ` · ناموفق ${camp.failedCount.toLocaleString('fa-IR')}` : ''}
+                        </span>
+                        <span>گروه هدف: {groupLabel}</span>
+                      </div>
 
-                    <div className="flex justify-between items-center border-t border-slate-100 pt-2 text-[10px] text-slate-400">
-                      <span>مخاطبین: ارسال به {camp.recipientCount} نفر</span>
-                      <span>گروه هدف: {
-                        camp.targetGroup === 'all' ? 'همه مشتریان' :
-                        camp.targetGroup === 'loyal' ? 'مشتریان وفادار' :
-                        camp.targetGroup === 'birthday_today' ? 'مشتریان تولدی امروز' : 'مشتریان کم‌کار'
-                      }</span>
+                      <div className="flex flex-wrap gap-2">
+                        {!camp.dryRun && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleCampaignMessages(camp)}
+                            className="text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-100 rounded-lg px-2 py-1 cursor-pointer"
+                          >
+                            {expanded ? 'بستن وضعیت گیرندگان' : 'وضعیت هر گیرنده'}
+                          </button>
+                        )}
+                        {camp.status === 'pending' && isApiConnected && (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelCampaign(camp)}
+                            className="text-[10px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-100 rounded-lg px-2 py-1 cursor-pointer"
+                          >
+                            لغو کمپین
+                          </button>
+                        )}
+                      </div>
+
+                      {expanded && (
+                        <div className="bg-white border border-slate-100 rounded-lg divide-y divide-slate-50 max-h-48 overflow-y-auto">
+                          {deliveries.length === 0 && (
+                            <p className="text-[10px] text-slate-400 p-2">رکورد گیرنده‌ای برای این کمپین نیست.</p>
+                          )}
+                          {deliveries.map((msg) => (
+                            <div key={msg.id} className="px-2.5 py-1.5 text-[10px] flex justify-between gap-2">
+                              <span className="font-mono text-slate-700">{msg.phone}</span>
+                              <span className={msg.status === 'failed' ? 'text-red-600 font-bold text-left' : 'text-slate-500 text-left'}>
+                                {smsDeliveryStatusFa(msg.status)}
+                                {msg.providerMessageId ? ` · SMS.ir ${msg.providerMessageId}` : ''}
+                                {msg.failureReason ? ` — ${msg.failureReason}` : ''}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
             </div>
 
-            {/* Developer Guide block on activating and connecting FarazSMS or Kavenegar APIs */}
-            <div className="lg:col-span-12 bg-slate-900 text-slate-100 p-6 rounded-3xl border border-slate-800 space-y-4 no-print shadow-xl">
+            <div className="lg:col-span-12 bg-slate-900 text-slate-100 p-6 rounded-3xl border border-slate-800 space-y-3 no-print shadow-xl">
               <div className="flex items-center gap-2 border-b border-slate-800 pb-3" style={{ direction: 'rtl' }}>
                 <div className="p-2 bg-orange-500/10 text-orange-400 rounded-xl shrink-0">
                   <Smartphone className="w-5 h-5" />
                 </div>
                 <div className="text-right">
-                  <h4 className="font-extrabold text-sm text-white">راهنمای اتصال و فعال‌سازی پنل پیامک واقعی (FarazSMS / Kavenegar)</h4>
-                  <p className="text-slate-400 text-[10px]">چگونه پنل پیامک خود را به این نرم‌افزار متصل کنید؟</p>
+                  <h4 className="font-extrabold text-sm text-white">ارسال واقعی از SMS.ir</h4>
+                  <p className="text-slate-400 text-[10px]">کمپین تبلیغاتی، تخفیف، تولد و مناسبت همگی از همین فرم با متن آزاد ساخته می‌شوند.</p>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs leading-relaxed" style={{ direction: 'rtl' }}>
-                <div className="space-y-3 text-right">
-                  <h5 className="font-extrabold text-orange-400 text-xs">۱. مراحل راه‌اندازی و ثبت‌نام پنل</h5>
-                  <ul className="list-disc list-inside space-y-1.5 text-slate-300 pr-1 text-[11px]">
-                    <li>ثبت‌نام در یک پنل پیامکی معتبر ایرانی مانند <strong className="text-white">کاوه‌نگار</strong> یا <strong className="text-white">فراز اس‌ام‌اس</strong>.</li>
-                    <li>خرید یک شماره خط اختصاصی خدماتی (مانند خطوط ۹۰۰۰ یا ۱۰۰۰) جهت ارسال پیامک‌ها بدون مسدودی بلک‌لیست تبلیغاتی مشتری.</li>
-                    <li>ثبت الگوهای متنی دلخواه (مانند الگوی لغو، شروع پخت، و ارسال پیک) در بخش <strong className="text-white">«پیامک‌های الگو/وب‌سرویس»</strong> پنل برای ارسال سریع بدون تایید دستی مجدد.</li>
-                    <li>دریافت <strong className="text-white">کلید API (API Key)</strong> اختصاصی از پنل کاربری.</li>
-                  </ul>
-                </div>
-
-                <div className="space-y-3 text-right">
-                  <h5 className="font-extrabold text-orange-400 text-xs">۲. نحوه اتصال بک‌انداز طریق API (کد نمونه)</h5>
-                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-850 font-mono text-[10px] text-left text-slate-300 space-y-1 overflow-x-auto select-all">
-                    <p className="text-emerald-400">// نمونه درخواست ارسال پیامک با وب‌سرویس کاوه‌نگار در Node.js</p>
-                    <p><span className="text-purple-400">const</span> axios = require(<span className="text-orange-300">'axios'</span>);</p>
-                    <p><span className="text-purple-400">async function</span> <span className="text-blue-400">sendSMS</span>(phone, message) &#123;</p>
-                    <p className="pl-4">  <span className="text-purple-400">const</span> apiKey = <span className="text-orange-300">'YOUR_KAVENEGAR_API_KEY'</span>;</p>
-                    <p className="pl-4">  <span className="text-purple-400">const</span> url = <span className="text-orange-300">"https://api.kavenegar.com/v1/" + apiKey + "/sms/send.json"</span>;</p>
-                    <p className="pl-4">  <span className="text-purple-400">await</span> axios.post(url, &#123; receptor: phone, message: message &#125;);</p>
-                    <p>&#125;</p>
-                  </div>
-                </div>
-              </div>
+              <ul className="list-disc list-inside space-y-1.5 text-slate-300 text-[11px] text-right pr-1">
+                <li>اول dry-run بزنید تا تعداد گیرنده و هزینه تقریبی مشخص شود؛ تا قبل از «تأیید و ارسال واقعی» درخواستی به SMS.ir نمی‌رود.</li>
+                <li>OTP با الگوی Verify جداست. کمپین متن را از درایور سرور می‌فرستد (<span className="text-white font-mono">fake</span> یا <span className="text-white font-mono">smsir</span>). شماره خط و کلید API فقط در محیط سرور است.</li>
+                <li>بعد از ارسال، وضعیت هر شماره، شناسه پیام SMS.ir و متن خطا در سوابق کمپین قابل پیگیری است.</li>
+              </ul>
             </div>
 
           </div>
