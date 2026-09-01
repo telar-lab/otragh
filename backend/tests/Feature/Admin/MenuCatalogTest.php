@@ -133,6 +133,14 @@ class MenuCatalogTest extends ApiTestCase
         $create->assertCreated()
             ->assertJsonPath('data.media.id', $mediaId);
 
+        $mediaUrl = parse_url((string) $upload->json('data.url'), PHP_URL_PATH);
+        $this->assertNotFalse($mediaUrl);
+        $this->get($mediaUrl)
+            ->assertOk()
+            ->assertHeader('content-type', 'image/jpeg');
+
+        $this->get('/storage/../.env')->assertNotFound();
+
         $this->getJson('/api/v1/menu/items/'.$create->json('data.id'))
             ->assertOk()
             ->assertJsonPath('data.media.id', $mediaId)
