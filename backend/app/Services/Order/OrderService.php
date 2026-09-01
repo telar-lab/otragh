@@ -24,7 +24,6 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CatalogCache;
 use App\Services\Checkout\CheckoutQuoteService;
 use App\Services\Payment\PaymentService;
-use App\Services\Sms\InvoiceSmsService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +38,6 @@ final class OrderService
         private readonly AuditLogger $auditLogger,
         private readonly CatalogCache $catalogCache,
         private readonly PaymentService $payments,
-        private readonly InvoiceSmsService $invoiceSms,
     ) {}
 
     /**
@@ -212,7 +210,7 @@ final class OrderService
         $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
         $paymentMethod = PaymentMethod::from($input['payment_method']);
 
-        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
+        return DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
             $lines = [];
             $subtotal = 0;
             foreach ($input['items'] as $row) {
@@ -302,10 +300,6 @@ final class OrderService
 
             return $order->load(['items.options', 'customer', 'salesChannel']);
         });
-
-        $this->invoiceSms->queueForOrder($order);
-
-        return $order;
     }
 
     public function cancel(Order $order, string $reason, User $actor): Order
