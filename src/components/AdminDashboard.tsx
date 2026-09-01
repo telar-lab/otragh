@@ -2677,17 +2677,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className={`lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col space-y-6 ${mobileShowCart ? 'hidden lg:flex' : 'flex'}`}>
                 
                 {/* Header and search */}
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-extrabold text-sm text-slate-900">۱. افزودن غذا به سفارش</h3>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-extrabold text-sm text-slate-900 whitespace-nowrap">۱. افزودن غذا</h3>
                   
                   <div className="flex items-center gap-2 flex-1 justify-end">
-                    <div className="relative w-48">
+                    <div className="relative flex-shrink-0 w-56">
                       <input
                         type="text"
-                        placeholder="جستجو در منو..."
+                        placeholder="جستجو..."
                         value={menuSearch}
                         onChange={(e) => setMenuSearch(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-1.5 pr-8 pl-3 text-xs font-medium outline-none transition-all"
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-lg py-1.5 pr-8 pl-3 text-xs font-medium outline-none transition-all"
                       />
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2" />
                     </div>
@@ -2703,10 +2703,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setMenuFormCategory(defaultMenuCategoryId);
                         setIsAddingMenuItem(true);
                       }}
-                      className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
+                      className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98] flex-shrink-0"
+                      title="تعریف غذای جدید"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      تعریف غذای جدید
+                      <span className="hidden sm:inline">تعریف جدید</span>
                     </button>
                   </div>
                 </div>
@@ -3121,16 +3122,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
 
                   {/* Packaging Type Selection */}
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     <label className="text-slate-600 text-[10px] font-bold block">📦 بسته‌بندی:</label>
-                    <div className="flex gap-1.5 flex-wrap items-center">
+                    <div className="flex gap-1 flex-nowrap items-center">
                       {(['none', 'simple', 'special'] as const).map((type) => (
                         <button
                           key={type}
                           onClick={() => setPosPackagingType(type)}
-                          className={`py-1 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                          className={`py-0.5 px-1.5 rounded text-[9px] font-bold border transition-all cursor-pointer flex-1 ${
                             posPackagingType === type
-                              ? 'bg-purple-500 border-purple-500 text-white shadow-sm'
+                              ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
                               : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
                           }`}
                           title={`${type === 'none' ? 'دور مورد' : type === 'simple' ? 'ساده' : 'ویژه'}: ${packagingPrices[type].toLocaleString('fa-IR')} تومان`}
@@ -3142,7 +3143,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ))}
                       <button
                         onClick={() => setShowPackagingSettings(true)}
-                        className="py-1 px-2 rounded-lg text-[10px] font-bold border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all cursor-pointer"
+                        className="py-0.5 px-1.5 rounded text-[9px] font-bold border border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer flex-shrink-0"
                         title="تنظیم قیمت‌های بسته‌بندی"
                       >
                         ⚙️
