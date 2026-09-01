@@ -5,6 +5,34 @@
 import { OrderItem } from './types';
 import type { Order } from './types';
 
+export const FORM_ERROR_LOG_PREFIX = '[otragh-form-error]';
+
+export function logFormError(message: string, detail?: unknown): void {
+  const text = message.trim();
+  if (!text) return;
+  if (detail !== undefined) {
+    console.error(FORM_ERROR_LOG_PREFIX, text, detail);
+  } else {
+    console.error(FORM_ERROR_LOG_PREFIX, text);
+  }
+}
+
+export function installFormErrorLogging(): () => void {
+  const onInvalid = (event: Event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLElement)) return;
+    const input = el as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+    const label = input.getAttribute('aria-label')
+      || ('placeholder' in input ? input.placeholder : '')
+      || input.id
+      || input.name
+      || input.tagName;
+    logFormError(input.validationMessage || 'Invalid field', label);
+  };
+  document.addEventListener('invalid', onInvalid, true);
+  return () => document.removeEventListener('invalid', onInvalid, true);
+}
+
 export function formatNumericIdentifier(value: string | number | null | undefined): string {
   const normalized = String(value ?? '')
     .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))

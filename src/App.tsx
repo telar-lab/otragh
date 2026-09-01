@@ -12,11 +12,14 @@ import { PublicView } from './components/PublicView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthModal } from './components/AuthModal';
 import { useAppRoute, navigate } from './router';
+import { installFormErrorLogging } from './utils';
 
 export default function App() {
   useEffect(() => {
     purgeLegacyLocalStorage();
   }, []);
+
+  useEffect(() => installFormErrorLogging(), []);
 
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [menuItems, setMenuItems] = useState<MenuItem[]>(INITIAL_MENU_ITEMS);

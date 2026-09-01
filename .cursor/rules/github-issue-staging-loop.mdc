@@ -21,6 +21,8 @@ Skip closed issues. Only act on **open** issues (including those that replied bu
 2. **Push** to `main` so Actions can publish `deploy/staging` (and `deploy/frontend` if the SPA changed). Staging cannot update without a push.
 3. **Wait for deploy**: watch `backend-cpanel.yml` (API/SPA cutover). Poll `https://dev.otragh3.ir/release.json` until `source_commit` matches the pushed SHA (cPanel cron is about one minute after the deploy branch updates).
 4. **Verify on https://dev.otragh3.ir** in the browser the way a user would (click, type, submit, navigate). A screenshot is not verification.
+   - After every submit, read `role=alert`, `[data-otragh-toast]`, and console lines prefixed `[otragh-form-error]`. Floating toasts are easy to miss in snapshots and screenshots.
+   - Treat a form-error log or alert as a failed check even if the page looks unchanged.
 5. **If anything fails**, call the staging Debug API: `GET /api/v1/_debug/logs` with `X-Debug-Token` (`OTRAGH_DEBUG_TOKEN` from local `backend/.env`; never print the token, OTPs, cookies, or HAR). Grep `Failed API`, `ERROR`, `OTP`, and the `request_id`. Fix from those logs, then repeat from commit.
 6. When staging matches the acceptance criteria, **comment on the GitHub issue asking @telar-lab to review**. Leave the issue open unless the user asks to close it.
 

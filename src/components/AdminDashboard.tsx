@@ -15,7 +15,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, logFormError, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -242,7 +242,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isAddingMenuItem, setIsAddingMenuItem] = useState(false);
   const [menuFormName, setMenuFormName] = useState('');
   const [menuFormPrice, setMenuFormPrice] = useState<number>(0);
-  const [menuFormCategory, setMenuFormCategory] = useState<string>('roasted');
+  const [menuFormCategory, setMenuFormCategory] = useState<string>('');
   const [menuFormDesc, setMenuFormDesc] = useState('');
   const [menuFormAvailable, setMenuFormAvailable] = useState(true);
   const [menuFormStock, setMenuFormStock] = useState<string>('');
@@ -270,6 +270,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       { id: 'drinks', name: 'نوشیدنی‌ها', backgroundColor: '#A565FF' },
     ];
   }, [categoriesProp]);
+
+  const defaultMenuCategoryId = categoriesList[0]?.id ?? '';
+
+  useEffect(() => {
+    if (!isAddingMenuItem || isEditingMenuItem) return;
+    if (categoriesList.some((c) => c.id === menuFormCategory)) return;
+    if (defaultMenuCategoryId) setMenuFormCategory(defaultMenuCategoryId);
+  }, [isAddingMenuItem, isEditingMenuItem, categoriesList, menuFormCategory, defaultMenuCategoryId]);
 
   const allCategoriesFilterList = useMemo(() => {
     return [{ id: 'all', name: 'همه دسته‌ها' }, ...categoriesList];
@@ -557,7 +565,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItem | null>(null);
 
   // --- ADMIN SYSTEM TOAST ---
-  const [adminToast, setAdminToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [adminToast, setAdminToastState] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const setAdminToast = (toast: { message: string; type: 'success' | 'error' } | null) => {
+    if (toast?.type === 'error') {
+      logFormError(toast.message);
+    }
+    setAdminToastState(toast);
+  };
 
   useEffect(() => {
     if (adminToast) {
@@ -1375,11 +1389,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       finalIsAvailable = false;
     }
 
-    const finalCategory = menuFormCategory || (categoriesList.length > 0 ? categoriesList[0].id : 'roasted');
+    const matchedCategory = categoriesList.find((c) => c.id === menuFormCategory);
+    const finalCategory = matchedCategory?.id || defaultMenuCategoryId;
 
     if (isApiConnected) {
       const categoryId = Number(finalCategory);
-      if (!Number.isFinite(categoryId)) {
+      if (!finalCategory || !Number.isFinite(categoryId)) {
         setAdminToast({ message: 'دسته‌بندی معتبر انتخاب نشده است.', type: 'error' });
         return;
       }
@@ -1487,7 +1502,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMenuFormAvailable(true);
     setMenuFormStock('');
     clearMenuImageFields();
-    setMenuFormCategory('roasted');
+    setMenuFormCategory(defaultMenuCategoryId);
   };
 
   const handleEditMenuClick = (item: MenuItem) => {
@@ -1499,7 +1514,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (matchCat) {
       setMenuFormCategory(matchCat.id);
     } else {
-      setMenuFormCategory(item.category || (categoriesList[0]?.id || 'roasted'));
+      setMenuFormCategory(item.category || defaultMenuCategoryId);
     }
 
     setMenuFormDesc(item.description);
@@ -2687,7 +2702,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setMenuFormAvailable(true);
                         setMenuFormStock('');
                         setMenuFormImageUrl('');
-                        setMenuFormCategory('roasted');
+                        setMenuFormCategory(defaultMenuCategoryId);
                         setIsAddingMenuItem(true);
                       }}
                       className="w-full sm:w-auto justify-center px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
@@ -3942,6 +3957,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setMenuFormAvailable(true);
                     setMenuFormStock('');
                     clearMenuImageFields();
+                    setMenuFormCategory(defaultMenuCategoryId);
                     setIsAddingMenuItem(true);
                   }}
                   className="w-full sm:w-auto justify-center px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
@@ -6071,7 +6087,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setMenuFormAvailable(true);
                   setMenuFormStock('');
                   clearMenuImageFields();
-                  setMenuFormCategory('roasted');
+                  setMenuFormCategory(defaultMenuCategoryId);
                 }}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
               >
@@ -6730,6 +6746,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* FLOATING SYSTEM TOAST */}
       {adminToast && (
         <div
+          role="alert"
+          aria-live={adminToast.type === 'error' ? 'assertive' : 'polite'}
+          data-otragh-toast={adminToast.type}
           className={`fixed bottom-6 left-6 max-w-sm w-full p-4 rounded-2xl shadow-2xl z-50 flex items-center gap-3 animate-slide-up no-print border ${
             adminToast.type === 'success' 
               ? 'bg-emerald-950 border-emerald-800 text-white' 

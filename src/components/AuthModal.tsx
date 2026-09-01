@@ -3,6 +3,7 @@ import { User, StoreSettings } from '../types';
 import { Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone, User as UserIcon } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { adminLogin } from '../api/admin';
+import { logFormError } from '../utils';
 import {
   requestAdminPasswordOtp,
   requestCustomerOtp,
@@ -84,6 +85,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (intervalId) clearInterval(intervalId);
     };
   }, [view, otpStep, timer]);
+
+  useEffect(() => {
+    if (error) logFormError(error);
+  }, [error]);
 
   const resetForm = () => {
     setUsername('');
@@ -403,7 +408,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3.5 rounded-2xl flex items-start gap-2.5 animate-shake">
+            <div
+              role="alert"
+              aria-live="assertive"
+              data-otragh-toast="error"
+              className="bg-red-50 border border-red-200 text-red-700 text-xs p-3.5 rounded-2xl flex items-start gap-2.5 animate-shake"
+            >
               <div className="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0" />
               <div className="leading-relaxed font-semibold">{error}</div>
             </div>
