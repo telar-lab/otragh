@@ -1,6 +1,6 @@
 import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import { mapApiCategory, mapApiMenuItem, mapApiStoreSettings } from './mappers';
-import type { ApiMenuCategory, ApiMenuItem, ApiStoreSettings, ApiUser } from './types';
+import type { ApiMedia, ApiMenuCategory, ApiMenuItem, ApiStoreSettings, ApiUser } from './types';
 import type { Category, MenuItem, StoreSettings, User } from '../types';
 
 interface AdminLoginResponse {
@@ -54,6 +54,16 @@ export async function updateCategory(
 export async function archiveCategory(id: string, reason: string): Promise<void> {
   await ensureCsrfCookie();
   await apiDelete(`/api/v1/admin/menu/categories/${id}`, { reason });
+}
+
+export async function uploadMedia(file: File, altText?: string): Promise<ApiMedia> {
+  await ensureCsrfCookie();
+  const form = new FormData();
+  form.append('file', file);
+  if (altText) {
+    form.append('alt_text', altText);
+  }
+  return apiPost<ApiMedia>('/api/v1/admin/media', form);
 }
 
 export async function createMenuItem(input: Record<string, unknown>): Promise<MenuItem> {
