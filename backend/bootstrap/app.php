@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AdaptSessionCookiesForLocalVite;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\LogFailedApiResponse;
@@ -23,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+        $middleware->prependToGroup('web', AdaptSessionCookiesForLocalVite::class);
+        $middleware->prependToGroup('api', AdaptSessionCookiesForLocalVite::class);
         $middleware->appendToGroup('api', [
             AssignRequestId::class,
             LogFailedApiResponse::class,
