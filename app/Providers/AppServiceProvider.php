@@ -28,6 +28,7 @@ use App\Policies\PaymentPolicy;
 use App\Policies\SmsCampaignPolicy;
 use App\Policies\StoreSettingPolicy;
 use App\Policies\UserPolicy;
+use App\Support\LocalViteSessions;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -43,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        LocalViteSessions::apply();
+
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Customer::class, CustomerPolicy::class);
         Gate::policy(CustomerAddress::class, CustomerAddressPolicy::class);
