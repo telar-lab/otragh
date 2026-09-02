@@ -171,25 +171,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       );
     } catch (err) {
       if (purpose === 'register' && err instanceof ApiError && err.status === 409) {
+        setAdminMode(false);
         setUsername(normalized);
         setPhone(normalized);
-        try {
-          const loginChallenge = await requestCustomerOtp(normalized, 'login');
-          applyCustomerOtpChallenge(
-            normalized,
-            'login',
-            loginChallenge,
-            'مشتری با این شماره قبلاً در فروشگاه ثبت شده است. حساب تکراری ساخته نشد. برای ورود یا فعال‌سازی همین حساب، کد تأیید ارسال شد.',
-          );
-        } catch {
-          setView('signin');
-          setOtpPurpose('login');
-          setOtpStep(1);
-          setChallengeId(null);
-          setError(
-            'مشتری با این شماره قبلاً وجود دارد. حساب تکراری ساخته نشد. از مسیر ورود، کد تأیید را برای فعال‌سازی حساب موجود دریافت کنید.',
-          );
-        }
+        setOtpPurpose('login');
+        setOtpStep(1);
+        setChallengeId(null);
+        setUserOtpInput('');
+        setMaskedDestination('');
+        setView('signin');
+        setError('');
+        setSuccess(
+          'مشتری با این شماره قبلاً در فروشگاه ثبت شده است. حساب تکراری ساخته نشد. برای ورود، «دریافت کد تأیید و ادامه» را بزنید تا کد پیامک شود.',
+        );
         return;
       }
       setError(mapApiError(err, 'ارسال کد تأیید ممکن نشد. لطفاً دوباره تلاش کنید.'));
@@ -420,7 +414,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           )}
 
           {success && (
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3.5 rounded-2xl flex items-start gap-2.5 animate-fade-in">
+            <div
+              role="status"
+              aria-live="polite"
+              data-otragh-toast="success"
+              className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3.5 rounded-2xl flex items-start gap-2.5 animate-fade-in"
+            >
               <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <div className="leading-relaxed font-semibold">{success}</div>
             </div>
