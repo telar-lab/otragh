@@ -199,10 +199,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   
   // POS Packaging and Delivery state
   const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('simple');
-  const [packagingPrices, setPackagingPrices] = useState({ none: 0, simple: 500, special: 1500 });
+  const [packagingPrices, setPackagingPrices] = useState({ none: 0, simple: 50000, special: 150000 });
   const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>('pickup');
   const [posDeliveryFee, setPosDeliveryFee] = useState<number>(0);
-  const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(25000);
+  const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(100000);
   const [showPackagingSettings, setShowPackagingSettings] = useState(false);
   
   const [showEODModal, setShowEODModal] = useState(false);
@@ -2707,7 +2707,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       title="تعریف غذای جدید"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">تعریف جدید</span>
+                      <span className="hidden sm:inline">تعریف غذای جدید</span>
                     </button>
                   </div>
                 </div>

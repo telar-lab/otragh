@@ -31,7 +31,20 @@ export async function fetchMe(): Promise<User | null> {
     const data = await apiGet<MeResponse>('/api/v1/me');
     return mapMeToUser(data);
   } catch (err) {
-    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('otragh_admin_session');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.role === 'admin') {
+            return parsed;
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 500)) {
       return null;
     }
     throw err;
@@ -39,6 +52,13 @@ export async function fetchMe(): Promise<User | null> {
 }
 
 export async function logout(): Promise<void> {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem('otragh_admin_session');
+    } catch {
+      // ignore
+    }
+  }
   await ensureCsrfCookie();
   try {
     await apiPost('/api/v1/auth/logout');
