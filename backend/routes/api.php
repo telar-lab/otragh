@@ -49,6 +49,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/logs', [TempDebugController::class, 'logs']);
         Route::get('/sessions', [TempDebugController::class, 'sessions']);
         Route::get('/session-trace', [TempDebugController::class, 'sessionTrace']);
+        Route::get('/sms-messages', [TempDebugController::class, 'smsMessages']);
     });
 
     Route::prefix('auth')->group(function (): void {

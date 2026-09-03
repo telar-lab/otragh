@@ -60,6 +60,25 @@ final class TempDebugController extends Controller
         return response()->json(['sessions' => $rows]);
     }
 
+    public function smsMessages(Request $request): JsonResponse
+    {
+        $this->assertAllowed($request);
+
+        $limit = min((int) $request->query('limit', 10), 50);
+        $status = $request->query('status');
+
+        $query = DB::table('sms_messages')
+            ->orderByDesc('created_at')
+            ->limit($limit)
+            ->select(['id', 'order_id', 'customer_id', 'status', 'failure_reason', 'provider_message_id', 'cost', 'sent_at', 'created_at']);
+
+        if (is_string($status) && $status !== '') {
+            $query->where('status', $status);
+        }
+
+        return response()->json(['sms_messages' => $query->get()]);
+    }
+
     public function sessionTrace(Request $request): JsonResponse
     {
         $this->assertAllowed($request);
