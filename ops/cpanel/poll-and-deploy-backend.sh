@@ -48,7 +48,13 @@ fi
 
 git_bin="$(command_path "${GIT_BIN:-}" git)" || fail "git executable not found"
 
+run_prune() {
+  /bin/bash "$script_dir/prune-backend-releases.sh"
+}
+
 if ! "$git_bin" -C "$repository_root" diff --quiet || ! "$git_bin" -C "$repository_root" diff --cached --quiet; then
+  log "ERROR: Repository working tree is dirty; refusing to pull"
+  run_prune || true
   fail "Repository working tree is dirty; refusing to pull"
 fi
 
@@ -59,14 +65,17 @@ after="$("$git_bin" -C "$repository_root" rev-parse HEAD)"
 
 if [[ "$before" == "$after" ]]; then
   log "No backend release changes detected"
+  run_prune
   exit 0
 fi
 
 deployed_marker="${PUBLIC_PATH:-$HOME/dev.otragh3.ir}/.otragh-release"
 if [[ -f "$deployed_marker" ]] && [[ "$(tr -d '\r\n' < "$deployed_marker")" == "$after" ]]; then
   log "Release $after is already deployed"
+  run_prune
   exit 0
 fi
 
 /bin/bash "$script_dir/deploy-backend.sh"
 log "Backend pull and deploy completed for $after"
+run_prune
