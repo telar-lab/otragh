@@ -23,76 +23,6 @@ command_path() {
   command -v "$fallback" 2>/dev/null || return 1
 }
 
-# Keep the newest KEEP_RELEASES dirs under releases_root. Always retain
-# protected IDs (live / current) even if that briefly exceeds the cap.
-prune_old_releases() {
-  local releases_root="$1"
-  local keep_count="$2"
-  shift 2
-  local id name entry pruned=0
-  local -a ordered=()
-  local -a sorted=()
-  local -a keep_names=()
-
-  [[ -d "$releases_root" ]] || return 0
-  [[ "$keep_count" =~ ^[1-9][0-9]*$ ]] || fail "KEEP_RELEASES must be a positive integer (got: $keep_count)"
-
-  release_is_kept() {
-    local candidate="$1"
-    local kept
-    for kept in "${keep_names[@]+"${keep_names[@]}"}"; do
-      [[ "$kept" == "$candidate" ]] && return 0
-    done
-    return 1
-  }
-
-  for id in "$@"; do
-    if [[ "$id" =~ ^[0-9a-f]{40}$ && -d "$releases_root/$id" ]] && ! release_is_kept "$id"; then
-      keep_names+=("$id")
-    fi
-  done
-
-  shopt -s nullglob
-  for entry in "$releases_root"/*; do
-    [[ -d "$entry" ]] || continue
-    name="$(basename "$entry")"
-    [[ "$name" =~ ^[0-9a-f]{40}$ ]] || continue
-    ordered+=("$entry")
-  done
-  shopt -u nullglob
-
-  if ((${#ordered[@]} == 0)); then
-    return 0
-  fi
-
-  while IFS= read -r entry; do
-    [[ -n "$entry" ]] || continue
-    sorted+=("$(basename "$entry")")
-  done < <(ls -1dt "${ordered[@]}")
-
-  for name in "${sorted[@]}"; do
-    if ((${#keep_names[@]} >= keep_count)); then
-      break
-    fi
-    if ! release_is_kept "$name"; then
-      keep_names+=("$name")
-    fi
-  done
-
-  for name in "${sorted[@]}"; do
-    if release_is_kept "$name"; then
-      continue
-    fi
-    log "Pruning old backend release $name"
-    rm -rf -- "$releases_root/$name"
-    pruned=$((pruned + 1))
-  done
-
-  if ((pruned > 0)); then
-    log "Pruned $pruned old backend release(s); keeping up to $keep_count"
-  fi
-}
-
 # Sync source_dir/ into target_dir/. When preserve_host_dirs=1, keep
 # .well-known/ and cgi-bin/ in the target (document-root AutoSSL / host dirs).
 sync_tree() {
@@ -131,7 +61,6 @@ sync_tree() {
       skip=1
     fi
     for exclude in "${extra_excludes[@]+"${extra_excludes[@]}"}"; do
-      # exclude patterns are like '.git/' or 'storage/logs/'
       if [[ "$name" == "${exclude%/}" || "$name/" == "$exclude" ]]; then
         skip=1
       fi
@@ -144,7 +73,6 @@ sync_tree() {
   shopt -u dotglob nullglob
   "$cp_bin" -a "$source_dir/." "$target_dir/"
 
-  # cp fallback cannot exclude source paths; remove after copy.
   local exclude
   for exclude in "${extra_excludes[@]+"${extra_excludes[@]}"}"; do
     rm -rf -- "$target_dir/${exclude%/}"
@@ -152,6 +80,9 @@ sync_tree() {
 }
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$script_dir/prune-old-releases.sh"
+
 repository_root="$(cd "$script_dir/../.." && pwd)"
 config_file="${OTRAGH_BACKEND_CONFIG:-$HOME/.config/otragh/backend-deploy.env}"
 
@@ -162,7 +93,27 @@ source "$config_file"
 
 : "${APP_ROOT:?APP_ROOT must be set in $config_file}"
 : "${PUBLIC_PATH:?PUBLIC_PATH must be set in $config_file}"
-: "${PHP_BIN:?PHP_BIN must be set in $config_file}"
+
+prune_only=0
+requested_release=""
+case "${1:-}" in
+  --prune-only)
+    prune_only=1
+    [[ $# -eq 1 ]] || fail "Unexpected extra argument for --prune-only"
+    ;;
+  "")
+    ;;
+  -*)
+    fail "Unknown option: $1"
+    ;;
+  *)
+    requested_release="$1"
+    ;;
+esac
+
+if [[ "$prune_only" -eq 0 ]]; then
+  : "${PHP_BIN:?PHP_BIN must be set in $config_file}"
+fi
 
 APP_ROOT="${APP_ROOT%/}"
 PUBLIC_PATH="${PUBLIC_PATH%/}"
@@ -171,16 +122,52 @@ mkdir -p "$(dirname "$apply_lock_file")"
 
 if flock_bin="$(command_path "${FLOCK_BIN:-}" flock)"; then
   exec 9>"$apply_lock_file"
-  "$flock_bin" -n 9 || fail "Another backend deployment is active"
+  if ! "$flock_bin" -n 9; then
+    if [[ "$prune_only" -eq 1 ]]; then
+      log "Skipping prune-only; another backend deployment is active"
+      exit 0
+    fi
+    fail "Another backend deployment is active"
+  fi
 else
   apply_lock_dir="${apply_lock_file}.d"
-  mkdir "$apply_lock_dir" 2>/dev/null || fail "Another backend deployment is active"
+  if ! mkdir "$apply_lock_dir" 2>/dev/null; then
+    if [[ "$prune_only" -eq 1 ]]; then
+      log "Skipping prune-only; another backend deployment is active"
+      exit 0
+    fi
+    fail "Another backend deployment is active"
+  fi
   trap 'rmdir "$apply_lock_dir" 2>/dev/null || true' EXIT
 fi
 
 [[ "$APP_ROOT" == /* && "$PUBLIC_PATH" == /* ]] || fail "APP_ROOT and PUBLIC_PATH must be absolute"
 case "$APP_ROOT/" in "$HOME/"*) ;; *) fail "APP_ROOT must stay inside $HOME" ;; esac
 case "$PUBLIC_PATH/" in "$HOME/"*) ;; *) fail "PUBLIC_PATH must stay inside $HOME" ;; esac
+
+releases_root="${RELEASES_PATH:-$HOME/otragh-releases/backend}"
+case "$releases_root/" in "$HOME/"*) ;; *) fail "RELEASES_PATH must stay inside $HOME" ;; esac
+
+prune_backend_releases() {
+  local extra_id="${1:-}"
+  local marker="" current_id="" wrapper_id=""
+  local keep_releases="${KEEP_RELEASES:-3}"
+
+  marker="$(tr -d '\r\n' < "$PUBLIC_PATH/.otragh-release" 2>/dev/null || true)"
+  if [[ -L "$APP_ROOT/current" ]]; then
+    current_id="$(basename "$(readlink "$APP_ROOT/current")")"
+  fi
+  wrapper_id="$(wrapper_release_id "$PUBLIC_PATH/index.php" "$releases_root")"
+
+  PRUNE_RELEASE_KIND=backend prune_old_releases "$releases_root" "$keep_releases" \
+    "$extra_id" "$marker" "$current_id" "$wrapper_id"
+}
+
+if [[ "$prune_only" -eq 1 ]]; then
+  prune_backend_releases
+  log "Backend prune-only complete"
+  exit 0
+fi
 
 git_bin="$(command_path "${GIT_BIN:-}" git)" || fail "git executable not found"
 [[ -x "$PHP_BIN" ]] || fail "PHP_BIN is not executable: $PHP_BIN"
@@ -195,10 +182,6 @@ if [[ -z "$rsync_bin" ]]; then
   log "rsync not found; using validated cp fallback"
 fi
 
-releases_root="${RELEASES_PATH:-$HOME/otragh-releases/backend}"
-case "$releases_root/" in "$HOME/"*) ;; *) fail "RELEASES_PATH must stay inside $HOME" ;; esac
-
-requested_release="${1:-}"
 if [[ -n "$requested_release" ]]; then
   [[ "$requested_release" =~ ^[0-9a-f]{40}$ ]] || fail "Rollback release must be a full 40-character Git commit"
   release_id="$requested_release"
@@ -270,17 +253,17 @@ log "Running database migrations"
 ln -sfn "$release_dir" "$APP_ROOT/current"
 printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
 
-live_marker="$(tr -d '\r\n' < "$PUBLIC_PATH/.otragh-release" 2>/dev/null || true)"
-current_link=""
-if [[ -L "$APP_ROOT/current" ]]; then
-  current_link="$(basename "$(readlink "$APP_ROOT/current")")"
+[[ -d "$APP_ROOT/current" && -f "$APP_ROOT/current/artisan" ]] || fail "APP_ROOT/current does not point at a materialized release"
+wrapper_id="$(wrapper_release_id "$PUBLIC_PATH/index.php" "$releases_root")"
+if [[ -n "$wrapper_id" && ! -f "$releases_root/$wrapper_id/public/index.php" ]]; then
+  fail "Document-root index.php requires missing release $wrapper_id"
 fi
-keep_releases="${KEEP_RELEASES:-5}"
-prune_old_releases "$releases_root" "$keep_releases" "$release_id" "$live_marker" "$current_link"
 
 health_url="${HEALTHCHECK_URL:-}"
 if [[ -n "$health_url" ]]; then
   curl -fsS "$health_url/up" >/dev/null || fail "Health check failed for $health_url/up"
 fi
+
+prune_backend_releases "$release_id"
 
 log "Backend deployment complete: $release_id"

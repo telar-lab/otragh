@@ -91,11 +91,15 @@ Do not rely on SSH deploy-key cloning for new repositories on this account.
 
 ## Cron jobs (separate flock files)
 
-Pull + deploy every minute:
+Pull + deploy every minute. Use a **semicolon** so prune still runs when pull/deploy fails (dirty git tree, lock, health check). That is what caps `$HOME/otragh-releases/backend` to `KEEP_RELEASES` (default 3). Set `KEEP_RELEASES=3` in `$HOME/.config/otragh/backend-deploy.env` (host file, not in git; if it still says 5, change it).
 
 ```text
-/bin/bash /home/CPANEL_USER/repositories/otragh-backend/ops/cpanel/poll-and-deploy-backend.sh >> /home/CPANEL_USER/logs/otragh-backend-deploy.log 2>&1
+/bin/bash /home/CPANEL_USER/repositories/otragh-backend/ops/cpanel/poll-and-deploy-backend.sh >> /home/CPANEL_USER/logs/otragh-backend-deploy.log 2>&1; /bin/bash /home/CPANEL_USER/repositories/otragh-backend/ops/cpanel/prune-backend-releases.sh >> /home/CPANEL_USER/logs/otragh-backend-prune.log 2>&1
 ```
+
+The prune script never deletes the live `APP_ROOT/current` symlink, the `.otragh-release` marker, or the release required by document-root `index.php`.
+
+If `prune-backend-releases.sh` is not on the host yet, copy `ops/cpanel/prune-old-releases.sh` and `ops/cpanel/prune-backend-releases.sh` into that same `ops/cpanel/` directory on the server, then run the prune command once by hand.
 
 Scheduler:
 

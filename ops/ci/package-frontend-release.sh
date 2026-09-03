@@ -23,6 +23,7 @@ cp -a "$dist_dir/." "$output_dir/site/"
 cp "$project_root/.cpanel.frontend.yml" "$output_dir/.cpanel.yml"
 cp "$project_root/ops/cpanel/deploy-frontend.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/poll-and-deploy-frontend.sh" "$output_dir/ops/cpanel/"
+cp "$project_root/ops/cpanel/prune-old-releases.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/frontend-deploy.env.example" "$output_dir/ops/cpanel/"
 
 find "$output_dir/site" -type f -name '*.map' -delete

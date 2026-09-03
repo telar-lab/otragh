@@ -40,6 +40,8 @@ rsync -a \
 mkdir -p "$output_dir/ops/cpanel"
 cp "$project_root/ops/cpanel/deploy-backend.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/poll-and-deploy-backend.sh" "$output_dir/ops/cpanel/"
+cp "$project_root/ops/cpanel/prune-old-releases.sh" "$output_dir/ops/cpanel/"
+cp "$project_root/ops/cpanel/prune-backend-releases.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/run-scheduler.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/run-queue-worker.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/backend-deploy.env.example" "$output_dir/ops/cpanel/"
