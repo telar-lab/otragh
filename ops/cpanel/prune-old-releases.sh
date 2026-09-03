@@ -6,7 +6,7 @@
 wrapper_release_id() {
   local wrapper="$1"
   local releases_root="$2"
-  local content prefix rest id
+  local content prefix rest id ids
 
   [[ -f "$wrapper" ]] || return 0
   [[ -d "$releases_root" ]] || return 0
@@ -24,13 +24,15 @@ wrapper_release_id() {
     fi
   fi
 
+  # No process substitution: cPanel cron often has no /dev/fd.
+  ids="$(printf '%s\n' "$content" | grep -oE '[0-9a-f]{40}' || true)"
   while IFS= read -r id; do
     [[ "$id" =~ ^[0-9a-f]{40}$ ]] || continue
     if [[ -d "$releases_root/$id" ]]; then
       printf '%s\n' "$id"
       return 0
     fi
-  done < <(grep -oE '[0-9a-f]{40}' <<<"$content" || true)
+  done <<< "$ids"
 }
 
 # Keep the newest KEEP_RELEASES dirs under releases_root. Always retain
@@ -78,10 +80,16 @@ prune_old_releases() {
     return 0
   fi
 
+  # ls -1dt into a temp file: process substitution needs /dev/fd, which
+  # cPanel cron jails often lack, so prune logged success and deleted nothing.
+  local list_file
+  list_file="$(mktemp "${TMPDIR:-/tmp}/otragh-prune.XXXXXX")" || fail "mktemp failed"
+  ls -1dt "${ordered[@]}" > "$list_file"
   while IFS= read -r entry; do
     [[ -n "$entry" ]] || continue
     sorted+=("$(basename "$entry")")
-  done < <(ls -1dt "${ordered[@]}")
+  done < "$list_file"
+  rm -f -- "$list_file"
 
   for name in "${sorted[@]}"; do
     if ((${#keep_names[@]} >= keep_count)); then
