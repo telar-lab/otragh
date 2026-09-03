@@ -10,6 +10,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Throwable;
 
 // Non-production diagnostic API, gated by OTRAGH_DEBUG_TOKEN. See docs/deployment/CPANEL_BACKEND.md "Temporary diagnostic API". Remove in Phase 5 production-readiness cleanup (docs/backend/BACKEND_PLAN.md).
 final class TempDebugController extends Controller
@@ -77,6 +79,54 @@ final class TempDebugController extends Controller
         }
 
         return response()->json(['sms_messages' => $query->get()]);
+    }
+
+    public function smsConfig(Request $request): JsonResponse
+    {
+        $this->assertAllowed($request);
+
+        $raw = trim((string) config('services.smsir.line_number'));
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        $accountLines = [];
+        $providerStatus = null;
+        $providerMessage = null;
+
+        try {
+            $response = Http::withHeaders([
+                'Accept' => 'application/json',
+                'x-api-key' => (string) config('services.smsir.api_key'),
+            ])->timeout(15)->get('https://api.sms.ir/v1/line');
+            $providerStatus = $response->json('status');
+            $providerMessage = $response->json('message');
+            $data = $response->json('data');
+            if (is_array($data)) {
+                $accountLines = $data;
+            }
+        } catch (Throwable) {
+            $providerMessage = 'line list request failed';
+        }
+
+        $matches = false;
+        foreach ($accountLines as $n) {
+            if ((string) $n === $raw || (string) $n === $digits) {
+                $matches = true;
+                break;
+            }
+        }
+
+        return response()->json([
+            'driver' => config('otragh.sms.driver'),
+            'line_configured' => $raw !== '',
+            'line_raw_length' => strlen($raw),
+            'line_digit_count' => strlen($digits),
+            'line_is_all_digits' => $raw !== '' && ctype_digit($raw),
+            'int_cast_equals_raw' => $raw !== '' && (string) ((int) $raw) === $raw,
+            'smsir_line_count' => count($accountLines),
+            'smsir_line_digit_counts' => array_map(fn ($n) => strlen((string) $n), $accountLines),
+            'configured_matches_account_line' => $matches,
+            'provider_status' => $providerStatus,
+            'provider_message' => is_string($providerMessage) ? $providerMessage : null,
+        ]);
     }
 
     public function sessionTrace(Request $request): JsonResponse
