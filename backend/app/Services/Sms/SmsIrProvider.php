@@ -107,12 +107,20 @@ final class SmsIrProvider implements SmsProvider
         }
 
         if (! $response->successful()) {
-            throw new RuntimeException('SMS.ir campaign delivery failed with HTTP '.$response->status().'.');
+            $providerMessage = $response->json('message');
+            throw new RuntimeException(
+                'SMS.ir campaign delivery failed with HTTP '.$response->status()
+                .(is_string($providerMessage) && $providerMessage !== '' ? ': '.$providerMessage : '.')
+            );
         }
 
         $status = $response->json('status');
         if ($status !== null && (int) $status !== 1) {
-            throw new RuntimeException('SMS.ir campaign delivery rejected by provider.');
+            $providerMessage = $response->json('message');
+            throw new RuntimeException(
+                'SMS.ir campaign delivery rejected by provider'
+                .(is_string($providerMessage) && $providerMessage !== '' ? ': '.$providerMessage : '.')
+            );
         }
 
         $messageId = $response->json('data.messageIds.0');
