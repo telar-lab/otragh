@@ -4,18 +4,18 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
-  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText
+  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText, Palette
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, logFormError, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, logFormError, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals, getCategoryColorStyles } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -254,20 +254,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Category Manager Modal state
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [newCategoryNameInput, setNewCategoryNameInput] = useState('');
-  const [newCategoryColorInput, setNewCategoryColorInput] = useState('#FF6B6B');
+  const [newCategoryColorInput, setNewCategoryColorInput] = useState('#ea580c');
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingCategoryNameInput, setEditingCategoryNameInput] = useState('');
-  const [editingCategoryColorInput, setEditingCategoryColorInput] = useState('');
+  const [editingCategoryColorInput, setEditingCategoryColorInput] = useState('#ea580c');
   const [categoryNotice, setCategoryNotice] = useState<string | null>(null);
 
   // Unified Categories list
   const categoriesList = useMemo(() => {
     return categoriesProp || [
-      { id: 'roasted', name: 'برشته و زغالی (بریونی)', backgroundColor: '#FF6B6B' },
-      { id: 'crispy', name: 'سوخاری و کرانچی', backgroundColor: '#FFD93D' },
-      { id: 'combos', name: 'پکیج‌های اقتصادی', backgroundColor: '#6BCB77' },
-      { id: 'sides', name: 'پیش‌غذا و دورچین', backgroundColor: '#4D96FF' },
-      { id: 'drinks', name: 'نوشیدنی‌ها', backgroundColor: '#A565FF' },
+      { id: 'roasted', name: 'برشته و زغالی (بریونی)', backgroundColor: '#ea580c' },
+      { id: 'crispy', name: 'سوخاری و کرانچی', backgroundColor: '#dc2626' },
+      { id: 'combos', name: 'پکیج‌های اقتصادی', backgroundColor: '#7c3aed' },
+      { id: 'sides', name: 'پیش‌غذا و دورچین', backgroundColor: '#059669' },
+      { id: 'drinks', name: 'نوشیدنی‌ها', backgroundColor: '#0284c7' },
     ];
   }, [categoriesProp]);
 
@@ -400,7 +400,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           setCategories((prev) => [...prev, categoryWithColor]);
         }
         setNewCategoryNameInput('');
-        setNewCategoryColorInput('#FF6B6B');
+        setNewCategoryColorInput('#ea580c');
         setCategoryNotice(`دسته‌بندی "${name}" در سرور ایجاد شد`);
         setTimeout(() => setCategoryNotice(null), 3000);
         await onCatalogRefresh?.();
@@ -421,7 +421,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setCategories(prev => [...prev, newCat]);
     }
     setNewCategoryNameInput('');
-    setNewCategoryColorInput('#FF6B6B');
+    setNewCategoryColorInput('#ea580c');
     setCategoryNotice(`دسته‌بندی "${name}" با موفقیت ایجاد شد`);
     setTimeout(() => setCategoryNotice(null), 3000);
   };
@@ -2715,7 +2715,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {/* POS Category filter pills */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                   {allCategoriesFilterList.map((cat) => {
-                    const categoryBgColor = cat.id === 'all' ? '#FF6B6B' : (cat.backgroundColor || '#FF6B6B');
+                    const isAll = cat.id === 'all';
+                    const catStyles = isAll
+                      ? getCategoryColorStyles('#ea580c')
+                      : getCategoryColorStyles(cat.backgroundColor);
                     const isSelected = selectedCategoryFilter === cat.id;
                     
                     return (
@@ -2723,16 +2726,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         key={cat.id}
                         type="button"
                         onClick={() => setSelectedCategoryFilter(cat.id)}
-                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap border flex items-center gap-1.5 cursor-pointer ${
                           isSelected
                             ? 'text-white shadow-xs'
                             : 'text-slate-600 border-slate-200 hover:bg-slate-100 bg-slate-50'
                         }`}
                         style={isSelected ? {
-                          backgroundColor: categoryBgColor,
-                          borderColor: categoryBgColor
+                          backgroundColor: catStyles.hex,
+                          borderColor: catStyles.hex
                         } : undefined}
                       >
+                        {!isAll && (
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: isSelected ? '#ffffff' : catStyles.hex }}
+                          />
+                        )}
                         {cat.name}
                       </button>
                     );
@@ -2743,69 +2752,53 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto max-h-[550px] pr-1">
                   {filteredMenuItems.map((item) => {
                     const itemCategory = categoriesList.find(c => c.id === item.category || c.name === item.category);
-                    const categoryBgColor = itemCategory?.backgroundColor || '#FF6B6B';
-                    
-                    // Function to determine if text should be light or dark based on background color
-                    const getLuminance = (hex: string) => {
-                      const color = hex.replace('#', '');
-                      const r = parseInt(color.substring(0, 2), 16);
-                      const g = parseInt(color.substring(2, 4), 16);
-                      const b = parseInt(color.substring(4, 6), 16);
-                      return (r * 299 + g * 587 + b * 114) / 1000;
-                    };
-                    
-                    const luminance = getLuminance(categoryBgColor);
-                    const isLightBg = luminance > 155;
-                    const isDarkBg = luminance < 100;
-                    
-                    // Text color: white for dark backgrounds, dark for light backgrounds
-                    const textColor = isDarkBg ? '#ffffff' : '#1e293b';
-                    const descriptionTextColor = isDarkBg ? 'rgba(255,255,255,0.7)' : 'rgba(30,41,59,0.6)';
-                    const priceTextColor = isDarkBg ? '#ffffff' : '#1e293b';
-                    const borderColor = isDarkBg ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)';
-                    const bgColor = item.isAvailable ? categoryBgColor : '#f3f4f6';
-                    const bgOpacity = item.isAvailable ? '20' : '';
+                    const catStyles = getCategoryColorStyles(itemCategory?.backgroundColor);
 
                     return (
                       <button
                         key={item.id}
                         onClick={() => addToCart(item)}
                         disabled={!item.isAvailable}
-                        className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between h-28 cursor-pointer ${
+                        className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between min-h-[116px] cursor-pointer relative overflow-hidden group ${
                           item.isAvailable 
                             ? 'hover:shadow-md active:scale-[0.98]' 
-                            : 'opacity-50 cursor-not-allowed'
+                            : 'opacity-50 cursor-not-allowed bg-slate-100 border-slate-200'
                         }`}
-                        style={{
-                          backgroundColor: item.isAvailable ? `${categoryBgColor}${bgOpacity}` : '#f3f4f6',
-                          borderColor: item.isAvailable ? borderColor : '#e5e7eb',
-                          color: item.isAvailable ? textColor : '#1e293b'
+                        style={item.isAvailable ? {
+                          backgroundColor: catStyles.bgTint,
+                          borderColor: catStyles.border,
+                          borderRightWidth: '6px',
+                          borderRightColor: catStyles.accentBorder,
+                        } : {
+                          borderRightWidth: '6px',
+                          borderRightColor: '#cbd5e1'
                         }}
                       >
                         <div className="w-full">
-                          <div className="flex justify-between items-start gap-1">
-                            <span className="font-bold text-xs line-clamp-1" style={{
-                              color: item.isAvailable ? textColor : '#1e293b'
-                            }}>{item.name}</span>
+                          <div className="flex justify-between items-start gap-1.5">
+                            <span className="font-extrabold text-xs text-slate-900 line-clamp-1 group-hover:text-slate-950">
+                              {item.name}
+                            </span>
                             <span 
-                              className="text-[9px] px-1.5 py-0.5 rounded-md font-bold shrink-0 text-white border" 
+                              className="text-[9px] px-2 py-0.5 rounded-md font-extrabold shrink-0 border transition-all" 
                               style={{
-                                backgroundColor: categoryBgColor,
-                                borderColor: categoryBgColor
+                                backgroundColor: catStyles.badgeBg,
+                                color: catStyles.badgeText,
+                                borderColor: catStyles.badgeBg
                               }}
                             >
                               {getCategoryName(item.category)}
                             </span>
                           </div>
-                          <p className="text-[10px] line-clamp-1 mt-1" style={{
-                            color: item.isAvailable ? descriptionTextColor : '#9ca3af'
-                          }}>{item.description}</p>
+                          <p className="text-[10px] text-slate-600 line-clamp-1 mt-1 leading-relaxed">
+                            {item.description}
+                          </p>
                         </div>
 
-                        <div className="w-full flex justify-between items-center mt-2">
-                          <span className="font-extrabold text-[11px]" style={{
-                            color: item.isAvailable ? priceTextColor : '#1e293b'
-                          }}>{item.price.toLocaleString('fa-IR')} تومان</span>
+                        <div className="w-full flex justify-between items-center mt-2 pt-2 border-t border-slate-900/5">
+                          <span className="font-black text-xs text-slate-900 bg-white/70 px-2 py-0.5 rounded-lg border border-slate-200/60 shadow-2xs">
+                            {item.price.toLocaleString('fa-IR')} <span className="text-[9px] font-normal text-slate-600">تومان</span>
+                          </span>
                           {item.isAvailable ? (
                             <div className="flex flex-col items-end gap-0.5">
                               {item.dailyStock !== undefined && (
@@ -2821,7 +2814,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   );
                                 })()
                               )}
-                              <span className="text-[9px] bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-md font-bold">آماده افزودن +</span>
+                              <span 
+                                className="text-[9px] font-extrabold px-2 py-0.5 rounded-md border shadow-2xs transition-colors"
+                                style={{
+                                  backgroundColor: '#ffffff',
+                                  color: catStyles.hex,
+                                  borderColor: catStyles.border
+                                }}
+                              >
+                                + افزودن
+                              </span>
                             </div>
                           ) : (
                             <span className="text-[9px] bg-red-50 text-red-700 border border-red-100 px-1.5 py-0.5 rounded-md font-bold">ناموجود</span>
@@ -3134,9 +3136,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
                               : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
                           }`}
-                          title={`${type === 'none' ? 'دور مورد' : type === 'simple' ? 'ساده' : 'ویژه'}: ${packagingPrices[type].toLocaleString('fa-IR')} تومان`}
+                          title={`${type === 'none' ? 'بدون بسته بندی' : type === 'simple' ? 'ساده' : 'ویژه'}: ${packagingPrices[type].toLocaleString('fa-IR')} تومان`}
                         >
-                          {type === 'none' && `دور`}
+                          {type === 'none' && `بدون بسته بندی`}
                           {type === 'simple' && `ساده`}
                           {type === 'special' && `ویژه`}
                         </button>
@@ -6500,9 +6502,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               
               {/* Section 1: Add New Category */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
-                <label className="block text-xs font-extrabold text-slate-800">
-                  ➕ افزودن دسته‌بندی جدید
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-extrabold text-slate-800">
+                    ➕ افزودن دسته‌بندی جدید
+                  </label>
+                  <span className="text-[10px] text-slate-500 font-bold">همراه با انتخاب رنگ زمینه اختصاصی در صندوق POS</span>
+                </div>
+
                 <form 
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -6521,27 +6527,122 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           handleAddCategory();
                         }
                       }}
-                      placeholder="نام دسته (مثلا: پیتزا، دسر، پیش‌غذا...)"
+                      placeholder="نام دسته (مثلا: پیتزا، دسر، سوخاری، پکیج ویژه...)"
                       className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-orange-500 focus:bg-white transition-all"
                     />
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={newCategoryColorInput}
-                        onChange={(e) => setNewCategoryColorInput(e.target.value)}
-                        className="w-12 h-10 rounded-lg border border-slate-200 cursor-pointer transition-all hover:border-slate-300"
-                        title="انتخاب رنگ"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddCategory}
-                        className="bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-all shadow-xs active:scale-95 cursor-pointer shrink-0 flex items-center gap-1 border-none"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>ثبت</span>
-                      </button>
+                    <button
+                      type="button"
+                      onClick={handleAddCategory}
+                      className="bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs px-5 py-2 rounded-xl transition-all shadow-xs active:scale-95 cursor-pointer shrink-0 flex items-center gap-1.5 border-none"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>افزودن دسته‌بندی</span>
+                    </button>
+                  </div>
+
+                  {/* Quick Color Swatches Palette */}
+                  <div className="space-y-2 pt-1 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-extrabold text-slate-700 flex items-center gap-1.5">
+                        <Palette className="w-3.5 h-3.5 text-orange-500" />
+                        رنگ تم و شناسه کارت‌های غذا در POS:
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-slate-400 font-mono dir-ltr">{newCategoryColorInput}</span>
+                        <label className="relative cursor-pointer flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-lg border border-slate-200 transition-colors">
+                          <span className="text-[10px] font-bold text-slate-700">رنگ دلخواه</span>
+                          <input
+                            type="color"
+                            value={newCategoryColorInput}
+                            onChange={(e) => setNewCategoryColorInput(e.target.value)}
+                            className="w-4 h-4 rounded-full border-none cursor-pointer opacity-0 absolute inset-0"
+                            title="انتخاب رنگ سفارشی"
+                          />
+                          <span 
+                            className="w-3.5 h-3.5 rounded-full border border-slate-300 shadow-2xs shrink-0" 
+                            style={{ backgroundColor: newCategoryColorInput }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5">
+                      {CATEGORY_COLOR_SWATCHES.map((swatch) => {
+                        const isChosen = newCategoryColorInput.toLowerCase() === swatch.hex.toLowerCase();
+                        return (
+                          <button
+                            key={swatch.id}
+                            type="button"
+                            onClick={() => setNewCategoryColorInput(swatch.hex)}
+                            title={`${swatch.name} (${swatch.hex})`}
+                            className={`group h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer relative border ${
+                              isChosen
+                                ? 'scale-105 ring-2 ring-orange-500 ring-offset-1 border-white shadow-xs'
+                                : 'hover:scale-102 border-black/10'
+                            }`}
+                            style={{ backgroundColor: swatch.hex }}
+                          >
+                            {isChosen && (
+                              <Check className="w-4 h-4 text-white drop-shadow-md stroke-[3]" />
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
+
+                  {/* Live POS Food Card Preview */}
+                  {(() => {
+                    const previewStyles = getCategoryColorStyles(newCategoryColorInput);
+                    const categoryDisplayName = newCategoryNameInput.trim() || 'دسته‌بندی جدید';
+                    return (
+                      <div className="mt-3 p-3 bg-slate-100/70 rounded-xl border border-slate-200">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[10px] font-extrabold text-slate-500">پیش‌نمایش زنده کارت غذا در صندوق (POS):</span>
+                          <span className="text-[9px] text-slate-400">نحوه نمایش به صندوق‌دار</span>
+                        </div>
+                        <div 
+                          className="p-3 rounded-xl border text-right transition-all flex flex-col justify-between min-h-[96px] max-w-sm mx-auto shadow-xs"
+                          style={{
+                            backgroundColor: previewStyles.bgTint,
+                            borderColor: previewStyles.border,
+                            borderRightWidth: '6px',
+                            borderRightColor: previewStyles.accentBorder,
+                          }}
+                        >
+                          <div className="flex justify-between items-start gap-1">
+                            <span className="font-extrabold text-xs text-slate-900">غذای نمونه (بریان / سوخاری)</span>
+                            <span 
+                              className="text-[9px] px-2 py-0.5 rounded-md font-extrabold text-white border"
+                              style={{
+                                backgroundColor: previewStyles.badgeBg,
+                                color: previewStyles.badgeText,
+                                borderColor: previewStyles.badgeBg
+                              }}
+                            >
+                              {categoryDisplayName}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-600 mt-1">توضیحات پیش‌فرض آیتم منو برای این دسته‌بندی</p>
+                          <div className="flex justify-between items-center mt-2 pt-1 border-t border-slate-900/5">
+                            <span className="font-black text-xs text-slate-900 bg-white/80 px-2 py-0.5 rounded-lg border border-slate-200">
+                              ۱۹۵,۰۰۰ تومان
+                            </span>
+                            <span 
+                              className="text-[9px] font-extrabold px-2 py-0.5 rounded-md border shadow-2xs"
+                              style={{
+                                backgroundColor: '#ffffff',
+                                color: previewStyles.hex,
+                                borderColor: previewStyles.border
+                              }}
+                            >
+                              + افزودن
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </form>
               </div>
 
@@ -6549,66 +6650,109 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-2 px-1">
                   <span className="text-xs font-extrabold text-slate-700">دسته‌بندی‌های فعال ({categoriesList.length})</span>
-                  <span className="text-[10px] text-slate-400 font-bold">برای ویرایش یا حذف کلیک کنید</span>
+                  <span className="text-[10px] text-slate-400 font-bold">برای ویرایش نام یا رنگ کلیک کنید</span>
                 </div>
 
                 <div className="space-y-2">
                   {categoriesList.map((cat) => {
                     const count = menuItems.filter(m => m.category === cat.id || m.category === cat.name).length;
                     const isEditing = editingCategoryId === cat.id;
+                    const catStyles = getCategoryColorStyles(cat.backgroundColor);
 
                     return (
                       <div 
                         key={cat.id} 
-                        className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3 shadow-2xs hover:border-slate-300 transition-all"
+                        className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs hover:border-slate-300 transition-all"
                       >
                         {isEditing ? (
-                          <div className="flex items-center gap-2 flex-1 flex-wrap">
-                            <input
-                              type="text"
-                              value={editingCategoryNameInput}
-                              onChange={(e) => setEditingCategoryNameInput(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  handleRenameCategory(cat.id);
-                                }
-                              }}
-                              className="flex-1 min-w-[120px] bg-orange-50/60 border border-orange-400 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"
-                              autoFocus
-                            />
-                            <input
-                              type="color"
-                              value={editingCategoryColorInput}
-                              onChange={(e) => setEditingCategoryColorInput(e.target.value)}
-                              className="w-10 h-8 rounded-lg border border-slate-200 cursor-pointer transition-all hover:border-slate-300 shrink-0"
-                              title="انتخاب رنگ"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleRenameCategory(cat.id)}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none"
-                            >
-                              <Check className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingCategoryId(null);
-                                setEditingCategoryNameInput('');
-                                setEditingCategoryColorInput('');
-                              }}
-                              className="bg-slate-200 hover:bg-slate-300 text-slate-700 p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <input
+                                type="text"
+                                value={editingCategoryNameInput}
+                                onChange={(e) => setEditingCategoryNameInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleRenameCategory(cat.id);
+                                  }
+                                }}
+                                className="flex-1 min-w-[140px] bg-orange-50/60 border border-orange-400 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 outline-none"
+                                autoFocus
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleRenameCategory(cat.id)}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1 shadow-xs"
+                              >
+                                <Check className="w-4 h-4" />
+                                <span>ذخیره</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCategoryId(null);
+                                  setEditingCategoryNameInput('');
+                                  setEditingCategoryColorInput('#ea580c');
+                                }}
+                                className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1"
+                              >
+                                <X className="w-4 h-4" />
+                                <span>انصراف</span>
+                              </button>
+                            </div>
+
+                            {/* Editing Color Palette */}
+                            <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-extrabold text-slate-700">تغییر رنگ این دسته‌بندی:</span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-mono text-slate-400 dir-ltr">{editingCategoryColorInput}</span>
+                                  <label className="relative cursor-pointer flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
+                                    <span className="text-[10px] font-bold text-slate-600">انتخاب سفارشی</span>
+                                    <input
+                                      type="color"
+                                      value={editingCategoryColorInput}
+                                      onChange={(e) => setEditingCategoryColorInput(e.target.value)}
+                                      className="w-4 h-4 rounded-full border-none cursor-pointer opacity-0 absolute inset-0"
+                                      title="انتخاب رنگ"
+                                    />
+                                    <span 
+                                      className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0" 
+                                      style={{ backgroundColor: editingCategoryColorInput }}
+                                    />
+                                  </label>
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5">
+                                {CATEGORY_COLOR_SWATCHES.map((swatch) => {
+                                  const isSelected = editingCategoryColorInput.toLowerCase() === swatch.hex.toLowerCase();
+                                  return (
+                                    <button
+                                      key={swatch.id}
+                                      type="button"
+                                      onClick={() => setEditingCategoryColorInput(swatch.hex)}
+                                      title={swatch.name}
+                                      className={`h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer border ${
+                                        isSelected
+                                          ? 'ring-2 ring-orange-500 ring-offset-1 scale-105 border-white shadow-xs'
+                                          : 'hover:scale-102 border-black/10'
+                                      }`}
+                                      style={{ backgroundColor: swatch.hex }}
+                                    >
+                                      {isSelected && <Check className="w-3.5 h-3.5 text-white drop-shadow-md stroke-[3]" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           </div>
                         ) : (
-                          <>
+                          <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span 
-                                className="w-4 h-4 rounded-lg shrink-0 border border-slate-300 shadow-xs" 
-                                style={{ backgroundColor: cat.backgroundColor || '#FF6B6B' }}
+                                className="w-5 h-5 rounded-lg shrink-0 border border-slate-300 shadow-2xs" 
+                                style={{ backgroundColor: catStyles.hex }}
                               ></span>
                               <span className="text-xs font-extrabold text-slate-800 truncate">{cat.name}</span>
                               <span className="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0">
@@ -6622,12 +6766,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 onClick={() => {
                                   setEditingCategoryId(cat.id);
                                   setEditingCategoryNameInput(cat.name);
-                                  setEditingCategoryColorInput(cat.backgroundColor || '#FF6B6B');
+                                  setEditingCategoryColorInput(cat.backgroundColor || '#ea580c');
                                 }}
-                                title="تغییر نام و رنگ"
-                                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer border-none"
+                                title="تغییر نام و رنگ دسته‌بندی"
+                                className="p-1.5 text-slate-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer border-none flex items-center gap-1 text-[10px] font-bold"
                               >
                                 <Edit className="w-3.5 h-3.5" />
+                                <span>ویرایش</span>
                               </button>
                               <button
                                 type="button"
@@ -6638,7 +6783,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
-                          </>
+                          </div>
                         )}
                       </div>
                     );

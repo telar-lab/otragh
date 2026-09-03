@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { MenuItem, Customer, Order, StoreSettings, User, Category } from './types';
+import { MenuItem, Customer, Order, StoreSettings, User, Category, CATEGORY_COLOR_SWATCHES } from './types';
 import { INITIAL_MENU_ITEMS, INITIAL_SETTINGS, INITIAL_CATEGORIES } from './data/initialData';
 import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
@@ -21,7 +21,27 @@ export default function App() {
 
   useEffect(() => installFormErrorLogging(), []);
 
-  const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
+  const [categories, setCategories] = useState<Category[]>(() => {
+    try {
+      const saved = localStorage.getItem('otragh_categories');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return INITIAL_CATEGORIES;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('otragh_categories', JSON.stringify(categories));
+    } catch {
+      // ignore
+    }
+  }, [categories]);
+
   const [menuItems, setMenuItems] = useState<MenuItem[]>(INITIAL_MENU_ITEMS);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -36,14 +56,32 @@ export default function App() {
   const [apiOnline, setApiOnline] = useState(false);
   const [apiLoadError, setApiLoadError] = useState<string | null>(null);
 
+  const mergeCategoryColors = useCallback((serverCats: Category[]) => {
+    try {
+      const saved = localStorage.getItem('otragh_categories');
+      const savedList: Category[] = saved ? JSON.parse(saved) : [];
+      const colorMap = new Map<string, string>();
+      INITIAL_CATEGORIES.forEach(c => { if (c.backgroundColor) colorMap.set(c.id, c.backgroundColor); });
+      savedList.forEach(c => { if (c.backgroundColor) colorMap.set(c.id, c.backgroundColor); });
+
+      return serverCats.map((c, i) => {
+        if (c.backgroundColor) return c;
+        const color = colorMap.get(c.id) || colorMap.get(c.name) || CATEGORY_COLOR_SWATCHES[i % CATEGORY_COLOR_SWATCHES.length].hex;
+        return { ...c, backgroundColor: color };
+      });
+    } catch {
+      return serverCats;
+    }
+  }, []);
+
   const refreshCatalogFromApi = useCallback(async () => {
     const snapshot = await fetchStorefrontSnapshot();
-    setCategories(snapshot.categories);
+    setCategories(mergeCategoryColors(snapshot.categories));
     setMenuItems(snapshot.menuItems);
     setSettings(snapshot.settings);
     setApiOnline(true);
     setApiLoadError(null);
-  }, []);
+  }, [mergeCategoryColors]);
 
   useEffect(() => {
     if (route.view === 'admin') {
@@ -70,7 +108,7 @@ export default function App() {
           fetchMe().catch(() => null),
         ]);
         if (cancelled) return;
-        setCategories(snapshot.categories);
+        setCategories(mergeCategoryColors(snapshot.categories));
         setMenuItems(snapshot.menuItems);
         setSettings(snapshot.settings);
         setCurrentUser(me);

@@ -8,8 +8,34 @@ export interface Category {
   name: string;
   slug?: string;
   version?: number;
-  backgroundColor?: string; // Hex color for visual identification (e.g., '#FF6B6B')
+  backgroundColor?: string; // Hex color for visual identification (e.g., '#ea580c')
 }
+
+export interface CategoryColorSwatch {
+  id: string;
+  name: string;
+  hex: string;
+  lightBg?: string;
+  border?: string;
+}
+
+export const CATEGORY_COLOR_SWATCHES: CategoryColorSwatch[] = [
+  { id: 'roasted', name: 'نارنجی برشته', hex: '#ea580c', lightBg: '#fff7ed', border: '#fdba74' },
+  { id: 'crispy', name: 'قرمز سوخاری', hex: '#dc2626', lightBg: '#fef2f2', border: '#fca5a5' },
+  { id: 'rose', name: 'رز و پیتزا', hex: '#e11d48', lightBg: '#fff1f2', border: '#fda4af' },
+  { id: 'amber', name: 'کهربایی / برگر', hex: '#d97706', lightBg: '#fffbeb', border: '#fcd34d' },
+  { id: 'gold', name: 'طلایی سیب‌زمینی', hex: '#ca8a04', lightBg: '#fefce8', border: '#fde047' },
+  { id: 'emerald', name: 'سبز زمردی سالاد', hex: '#059669', lightBg: '#ecfdf5', border: '#6ee7b7' },
+  { id: 'green', name: 'سبز پیش‌غذا', hex: '#16a34a', lightBg: '#f0fdf4', border: '#86efac' },
+  { id: 'teal', name: 'فیروزه‌ای / موهیتو', hex: '#0d9488', lightBg: '#f0fdfa', border: '#5eead4' },
+  { id: 'drinks', name: 'آبی نوشیدنی', hex: '#0284c7', lightBg: '#f0f9ff', border: '#7dd3fc' },
+  { id: 'indigo', name: 'نیلی ساندویچ', hex: '#4f46e5', lightBg: '#eef2ff', border: '#a5b4fc' },
+  { id: 'combos', name: 'بنفش پکیج اقتصادی', hex: '#7c3aed', lightBg: '#f5f3ff', border: '#c4b5fd' },
+  { id: 'purple', name: 'ارغوانی دسر', hex: '#c026d3', lightBg: '#fdf4ff', border: '#f0abfc' },
+  { id: 'pink', name: 'صورتی بستنی', hex: '#db2777', lightBg: '#fdf2f8', border: '#f9a8d4' },
+  { id: 'brown', name: 'قهوه‌ای بریان', hex: '#854d0e', lightBg: '#fefce8', border: '#fde047' },
+  { id: 'slate', name: 'طوسی متالیک', hex: '#475569', lightBg: '#f8fafc', border: '#cbd5e1' },
+];
 
 export interface User {
   id: string;
@@ -81,7 +107,7 @@ export interface Order {
   deliveryFee: number;
   totalAmount: number;
   paymentMethod: 'cash' | 'pos' | 'online';
-  status: 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'voided';
+  status: 'pending' | 'confirmed' | 'ready' | 'completed' | 'cancelled' | 'voided';
   createdAt: string;
   notes?: string; // Optional driver/chef instructions
   rating?: number; // Customer star rating 1-5
@@ -90,6 +116,17 @@ export interface Order {
   preOrderTargetDate?: string; // e.g. "1405/04/16"
   preOrderTargetSlot?: string; // e.g. "19:00 الی 20:30"
   version?: number;
+  courierName?: string;
+  courierPhone?: string;
+  courierPayoutAmount?: number;
+  courierStatus?: 'none' | 'assigned' | 'dispatched' | 'delivered';
+  courierDispatchedAt?: string;
+}
+
+export interface DeliveryPricingTier {
+  id?: string;
+  maxDistanceKm: number;
+  price: number;
 }
 
 export interface SMSCampaign {

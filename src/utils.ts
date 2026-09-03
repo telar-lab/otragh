@@ -3,7 +3,7 @@
  */
 
 import { OrderItem } from './types';
-import type { Order } from './types';
+import type { Order, DeliveryPricingTier } from './types';
 
 export const FORM_ERROR_LOG_PREFIX = '[otragh-form-error]';
 
@@ -111,3 +111,81 @@ export function calculateOrderTotals(
   const total = taxableAmount + tax + deliveryFee + packagingFee;
   return { subtotal, tax, total, packagingFee, deliveryFee };
 }
+
+/**
+ * Generates coordinated background tint, border, hover, badge, and text styles for category cards in POS
+ */
+export function getCategoryColorStyles(hexColor?: string) {
+  let hex = (hexColor || '#ea580c').trim();
+  if (!hex.startsWith('#')) hex = '#' + hex;
+  if (hex.length === 4) {
+    hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3];
+  }
+  if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+    hex = '#ea580c';
+  }
+
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+
+  // Perceived brightness (0-255)
+  const luminance = (r * 299 + g * 587 + b * 114) / 1000;
+
+  // Background tint: 16% opacity for rich, clearly distinct card coloring
+  const bgTint = `rgba(${r}, ${g}, ${b}, 0.16)`;
+  const bgHover = `rgba(${r}, ${g}, ${b}, 0.24)`;
+  const border = `rgba(${r}, ${g}, ${b}, 0.38)`;
+  const borderHover = `rgba(${r}, ${g}, ${b}, 0.70)`;
+  const badgeText = luminance > 165 ? '#0f172a' : '#ffffff';
+
+  return {
+    hex,
+    r,
+    g,
+    b,
+    luminance,
+    bgTint,
+    bgHover,
+    border,
+    borderHover,
+    badgeBg: hex,
+    badgeText,
+    accentBorder: hex,
+  };
+}
+
+/**
+ * Calculates geographic distance in kilometers between two coordinates using Haversine formula.
+ */
+export function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371; // Earth radius in km
+  const dLat = (lat2 - lat1) * (Math.PI / 180);
+  const dLon = (lon2 - lon1) * (Math.PI / 180);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+}
+
+/**
+ * Resolves delivery fee based on customer distance from store and pricing tiers.
+ */
+export function getDeliveryPriceForDistance(
+  distanceKm: number | undefined,
+  tiers: DeliveryPricingTier[] = [],
+  fallbackFee: number = 35000
+): number {
+  if (distanceKm === undefined || distanceKm === null) return fallbackFee;
+  if (!tiers || tiers.length === 0) return fallbackFee;
+
+  const sorted = [...tiers].sort((a, b) => a.maxDistanceKm - b.maxDistanceKm);
+  for (const tier of sorted) {
+    if (distanceKm <= tier.maxDistanceKm) {
+      return tier.price;
+    }
+  }
+  return sorted[sorted.length - 1]?.price ?? fallbackFee;
+}
+

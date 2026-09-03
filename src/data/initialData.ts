@@ -6,11 +6,11 @@
 import { MenuItem, Customer, Order, StoreSettings, Category } from '../types';
 
 export const INITIAL_CATEGORIES: Category[] = [
-  { id: 'roasted', name: 'برشته و زغالی (بریونی)' },
-  { id: 'crispy', name: 'سوخاری و کرانچی' },
-  { id: 'combos', name: 'پکیج‌های اقتصادی' },
-  { id: 'sides', name: 'پیش‌غذا و دورچین' },
-  { id: 'drinks', name: 'نوشیدنی‌ها' },
+  { id: 'roasted', name: 'برشته و زغالی (بریونی)', backgroundColor: '#ea580c' },
+  { id: 'crispy', name: 'سوخاری و کرانچی', backgroundColor: '#dc2626' },
+  { id: 'combos', name: 'پکیج‌های اقتصادی', backgroundColor: '#7c3aed' },
+  { id: 'sides', name: 'پیش‌غذا و دورچین', backgroundColor: '#059669' },
+  { id: 'drinks', name: 'نوشیدنی‌ها', backgroundColor: '#0284c7' },
 ];
 
 export const INITIAL_MENU_ITEMS: MenuItem[] = [
