@@ -49,6 +49,9 @@ final class EnvironmentValidator
                     $errors[] = "{$key} is required.";
                 }
             }
+            if ($this->blank($env, 'SMSIR_LINE_NUMBER')) {
+                $warnings[] = 'SMSIR_LINE_NUMBER is required for invoice and campaign SMS (SMS.ir bulk). OTP Verify still works without it.';
+            }
         }
 
         if ($this->bool($env, 'OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED', false) && $this->blank($env, 'TELEGRAM_GATEWAY_TOKEN')) {
