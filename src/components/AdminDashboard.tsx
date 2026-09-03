@@ -9,12 +9,14 @@ import {
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
-  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText, Palette
+  Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText, Palette,
+  Store, Truck, Package, Sparkles
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
+import { PersianBirthDatePicker } from './PersianBirthDatePicker';
 import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, logFormError, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals, getCategoryColorStyles } from '../utils';
 import { ApiError } from '../api/client';
 import {
@@ -2065,8 +2067,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         {/* Workspace Title */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 no-print">
-          <div>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 no-print">
+          <div className="min-w-0 flex-1">
             <span className="text-slate-400 text-xs">مدیریت مرغ بریان اتراق</span>
             <h1 className="text-xl md:text-2xl font-black text-slate-800">
               {activeTab === 'reports' && 'داشبورد، گزارش مالی و آمار فروش'}
@@ -2080,18 +2082,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </h1>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-slate-500 text-xs font-bold font-mono bg-white px-3 py-1.5 rounded-xl border border-slate-200/60 shadow-xs">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+            <span className="text-slate-500 text-xs font-bold font-mono bg-white px-3 h-9 inline-flex items-center rounded-xl border border-slate-200/60 shadow-xs whitespace-nowrap shrink-0">
               امروز: {getPersianDate()}
             </span>
             {activeTab === 'reports' && (
               <button
                 type="button"
                 onClick={() => setShowEODModal(true)}
-                className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white hover:text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
+                className="px-3.5 h-9 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer border-none shadow-md shadow-orange-600/10 active:scale-[0.98] whitespace-nowrap shrink-0"
               >
-                <FileText className="w-3.5 h-3.5" />
-                گزارش پایان روز
+                <FileText className="w-3.5 h-3.5 shrink-0" />
+                <span>گزارش پایان روز</span>
               </button>
             )}
           </div>
@@ -2674,25 +2676,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               
               {/* Right: Food Grid Catalog */}
-              <div className={`lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col space-y-6 ${mobileShowCart ? 'hidden lg:flex' : 'flex'}`}>
+              <div className={`lg:col-span-7 bg-white p-4 sm:p-5 lg:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col space-y-4 sm:space-y-5 lg:space-y-6 ${mobileShowCart ? 'hidden lg:flex' : 'flex'}`}>
                 
                 {/* Header and search */}
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-extrabold text-sm text-slate-900 whitespace-nowrap">۱. افزودن غذا</h3>
-                  
-                  <div className="flex items-center gap-2 flex-1 justify-end">
-                    <div className="relative flex-shrink-0 w-56">
-                      <input
-                        type="text"
-                        placeholder="جستجو..."
-                        value={menuSearch}
-                        onChange={(e) => setMenuSearch(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-lg py-1.5 pr-8 pl-3 text-xs font-medium outline-none transition-all"
-                      />
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2" />
-                    </div>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                  {/* Top row on mobile / Title side on tablet & desktop */}
+                  <div className="flex items-center justify-between sm:justify-start gap-2">
+                    <h3 className="font-extrabold text-sm text-slate-900 whitespace-nowrap">۱. افزودن غذا</h3>
 
+                    {/* Mobile-only button with full clear text */}
                     <button
+                      type="button"
                       onClick={() => {
                         setMenuFormName('');
                         setMenuFormPrice(0);
@@ -2703,11 +2697,55 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setMenuFormCategory(defaultMenuCategoryId);
                         setIsAddingMenuItem(true);
                       }}
-                      className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98] flex-shrink-0"
+                      className="sm:hidden px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98] shrink-0"
                       title="تعریف غذای جدید"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">تعریف غذای جدید</span>
+                      <span>تعریف غذای جدید</span>
+                    </button>
+                  </div>
+                  
+                  {/* Search and Action button for tablet & desktop */}
+                  <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end min-w-0">
+                    <div className="relative w-full sm:w-40 md:w-48 lg:w-44 xl:w-56 min-w-0">
+                      <input
+                        type="text"
+                        placeholder="جستجو..."
+                        value={menuSearch}
+                        onChange={(e) => setMenuSearch(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-lg py-1.5 pr-8 pl-3 text-xs font-medium outline-none transition-all"
+                      />
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2 pointer-events-none" />
+                      {menuSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setMenuSearch('')}
+                          className="absolute left-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer border-none bg-transparent p-0"
+                          title="پاک کردن"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Tablet and Desktop button */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuFormName('');
+                        setMenuFormPrice(0);
+                        setMenuFormDesc('');
+                        setMenuFormAvailable(true);
+                        setMenuFormStock('');
+                        setMenuFormImageUrl('');
+                        setMenuFormCategory(defaultMenuCategoryId);
+                        setIsAddingMenuItem(true);
+                      }}
+                      className="hidden sm:inline-flex px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98] shrink-0"
+                      title="تعریف غذای جدید"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>تعریف غذای جدید</span>
                     </button>
                   </div>
                 </div>
@@ -2840,7 +2878,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className={`lg:col-span-5 flex flex-col gap-6 ${mobileShowCart ? 'flex' : 'hidden lg:flex'}`}>
               
               {/* Select Customer box */}
-              <div className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs space-y-4">
+              <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl border border-slate-200/60 shadow-xs space-y-4">
                 <div className="flex justify-between items-center">
                   <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
                     <User className="w-4 h-4 text-orange-600" />
@@ -2939,13 +2977,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         const cust = customers.find(c => c.id === selectedCustomerId);
                         return cust ? (
                           <>
-                            <div className="font-bold text-slate-800 flex justify-between items-center pr-1">
-                              <span className="flex items-center gap-1.5">
-                                <span className="bg-orange-100 text-orange-800 font-mono font-black px-2 py-0.5 rounded-md text-[10px]">
+                            <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-orange-150/60">
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+                                <span className="bg-orange-100 text-orange-800 font-mono font-bold px-2 py-0.5 rounded-md text-[10px] shrink-0 whitespace-nowrap">
                                   اشتراک {formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '—'}
                                 </span>
-                                <span className="font-extrabold">{cust.name}</span>
-                              </span>
+                                <span className="font-bold text-slate-800 text-xs sm:text-sm break-words leading-snug">
+                                  {cust.name}
+                                </span>
+                              </div>
                               
                               <button
                                 type="button"
@@ -2957,16 +2997,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     posCustomerInputRef.current?.focus();
                                   }, 50);
                                 }}
-                                className="text-xs text-red-500 hover:text-red-600 font-bold hover:bg-red-50 px-2.5 py-1 rounded-lg transition-colors border-none cursor-pointer flex items-center gap-0.5"
+                                className="h-7 px-2.5 rounded-lg text-[11px] font-bold text-red-600 hover:text-red-700 bg-white hover:bg-red-50 border border-red-200 transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 whitespace-nowrap active:scale-[0.98] shadow-2xs"
                                 title="تغییر مشتری"
                               >
-                                <X className="w-3 h-3" />
-                                <span>تغییر مشتری</span>
+                                <X className="w-3.5 h-3.5 shrink-0" />
+                                <span className="whitespace-nowrap">تغییر مشتری</span>
                               </button>
                             </div>
                             
-                            <div className="flex justify-between items-center pr-1">
-                              <p className="text-slate-500 font-mono text-[10px]">{cust.phone}</p>
+                            <div className="flex flex-wrap justify-between items-center gap-2 pt-0.5">
+                              <span className="text-slate-600 font-mono text-[11px] font-bold tracking-wide" dir="ltr">{cust.phone}</span>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2978,13 +3018,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setEditCustBirthDate(cust.birthDate || '');
                                   setAdminNewAddressInput('');
                                 }}
-                                className="text-[10px] text-sky-600 hover:text-sky-700 hover:underline font-bold flex items-center gap-0.5 border-none cursor-pointer p-0 bg-transparent"
+                                className="text-[11px] text-sky-700 hover:text-sky-800 hover:underline font-bold flex items-center gap-1 border-none cursor-pointer p-0 bg-transparent shrink-0 whitespace-nowrap"
                               >
-                                <Edit className="w-3 h-3" />
-                                <span>ویرایش مشخصات</span>
+                                <Edit className="w-3 h-3 shrink-0" />
+                                <span className="whitespace-nowrap">ویرایش مشخصات</span>
                               </button>
                             </div>
-                            <p className="text-slate-600 text-[10px] mt-1 pr-1 line-clamp-1 font-medium">📍 {cust.address || 'تحویل حضوری در فروشگاه'}</p>
+                            <p className="text-slate-600 text-[11px] mt-0.5 line-clamp-1 font-medium leading-relaxed">📍 {cust.address || 'تحویل حضوری در فروشگاه'}</p>
                           </>
                         ) : null;
                       })()}
@@ -2998,7 +3038,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* POS Cart items summaries */}
-              <div className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs flex-1 flex flex-col justify-between space-y-6">
+              <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex-1 flex flex-col justify-between space-y-4 sm:space-y-6">
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
@@ -3071,107 +3111,151 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   
                   {/* Delivery Type Selection */}
                   <div className="space-y-2">
-                    <label className="text-slate-600 text-[11px] font-bold block">🚚 نوع تحویل:</label>
-                    <div className="flex gap-2">
+                    <label className="text-slate-800 text-xs font-bold flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                      <span>شیوه تحویل سفارش:</span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
                       <button
+                        type="button"
                         onClick={() => {
                           setPosDeliveryType('pickup');
                           setPosDeliveryFee(0);
                         }}
-                        className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold border-2 transition-all cursor-pointer ${
+                        className={`h-11 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] ${
                           posDeliveryType === 'pickup'
-                            ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                            ? 'bg-orange-600 text-white shadow-sm shadow-orange-600/20 border border-orange-700'
+                            : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs'
                         }`}
                       >
-                        🏪 تحویل حضوری
+                        <Store className={`w-4 h-4 shrink-0 ${posDeliveryType === 'pickup' ? 'text-white' : 'text-slate-500'}`} />
+                        <span className="whitespace-nowrap">تحویل حضوری</span>
                       </button>
+
                       <button
+                        type="button"
                         onClick={() => setPosDeliveryType('delivery')}
-                        className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold border-2 transition-all cursor-pointer ${
+                        className={`h-11 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] ${
                           posDeliveryType === 'delivery'
-                            ? 'bg-blue-50 border-blue-500 text-blue-700'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                            ? 'bg-orange-600 text-white shadow-sm shadow-orange-600/20 border border-orange-700'
+                            : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs'
                         }`}
                       >
-                        🚗 ارسال با پیک
+                        <Truck className={`w-4 h-4 shrink-0 ${posDeliveryType === 'delivery' ? 'text-white' : 'text-slate-500'}`} />
+                        <span className="whitespace-nowrap">ارسال با پیک</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Delivery Fee Input (only if delivery selected) */}
                   {posDeliveryType === 'delivery' && (
-                    <div className="space-y-2 p-3 bg-blue-50/50 rounded-lg border border-blue-200">
-                      <label className="text-slate-600 text-[11px] font-bold block">هزینه ارسال (تومان):</label>
-                      <div className="flex gap-2">
+                    <div className="space-y-2 p-3 bg-slate-50 rounded-xl border border-slate-200 animate-fade-in">
+                      <div className="flex items-center justify-between">
+                        <label className="text-slate-700 text-[11px] font-bold block">هزینه ارسال پیک (تومان):</label>
+                        <button
+                          type="button"
+                          onClick={() => setPosDeliveryFee(posDeliveryFeeFixed)}
+                          className="text-[10px] text-orange-600 hover:text-orange-700 font-bold bg-orange-50 hover:bg-orange-100 px-2 py-0.5 rounded-md transition-colors cursor-pointer border border-orange-200"
+                          title="اعمال هزینه پایه ارسال تعریف شده در سیستم"
+                        >
+                          اعمال پیش‌فرض: {posDeliveryFeeFixed.toLocaleString('fa-IR')} تومان
+                        </button>
+                      </div>
+                      <div className="relative">
                         <input
                           type="number"
                           inputMode="numeric"
                           value={posDeliveryFee}
                           onChange={(e) => setPosDeliveryFee(Math.max(0, Number(e.target.value) || 0))}
-                          className="flex-1 bg-white border border-blue-300 rounded-lg py-2 px-3 font-bold outline-none text-slate-800 text-xs"
+                          className="w-full bg-white border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-3 pl-12 font-bold outline-none text-slate-800 text-xs transition-all"
                           placeholder="مبلغ هزینه ارسال"
                         />
-                        <button
-                          onClick={() => setPosDeliveryFee(posDeliveryFeeFixed)}
-                          className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3 py-2 rounded-lg transition-all cursor-pointer border-none"
-                          title={`تنظیم هزینه پایه: ${posDeliveryFeeFixed.toLocaleString('fa-IR')} تومان`}
-                        >
-                          📌 {posDeliveryFeeFixed.toLocaleString('fa-IR')}
-                        </button>
+                        <span className="absolute left-3 top-2.5 text-[11px] text-slate-400 font-medium pointer-events-none">
+                          تومان
+                        </span>
                       </div>
                     </div>
                   )}
 
                   {/* Packaging Type Selection */}
-                  <div className="space-y-1">
-                    <label className="text-slate-600 text-[10px] font-bold block">📦 بسته‌بندی:</label>
-                    <div className="flex gap-1 flex-nowrap items-center">
-                      {(['none', 'simple', 'special'] as const).map((type) => (
-                        <button
-                          key={type}
-                          onClick={() => setPosPackagingType(type)}
-                          className={`py-0.5 px-1.5 rounded text-[9px] font-bold border transition-all cursor-pointer flex-1 ${
-                            posPackagingType === type
-                              ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
-                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
-                          }`}
-                          title={`${type === 'none' ? 'بدون بسته بندی' : type === 'simple' ? 'ساده' : 'ویژه'}: ${packagingPrices[type].toLocaleString('fa-IR')} تومان`}
-                        >
-                          {type === 'none' && `بدون بسته بندی`}
-                          {type === 'simple' && `ساده`}
-                          {type === 'special' && `ویژه`}
-                        </button>
-                      ))}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-slate-800 text-xs font-bold flex items-center gap-1.5">
+                        <Package className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                        <span>نوع بسته‌بندی غذا:</span>
+                      </label>
                       <button
+                        type="button"
                         onClick={() => setShowPackagingSettings(true)}
-                        className="py-0.5 px-1.5 rounded text-[9px] font-bold border border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer flex-shrink-0"
-                        title="تنظیم قیمت‌های بسته‌بندی"
+                        className="text-[11px] text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 px-2.5 py-1 rounded-lg transition-all cursor-pointer border border-slate-200 shadow-2xs flex items-center gap-1.5 font-medium shrink-0 whitespace-nowrap active:scale-[0.98]"
+                        title="تنظیم نرخ پیش‌فرض بسته‌بندی و کرایه پیک"
                       >
-                        ⚙️
+                        <Settings className="w-3.5 h-3.5 text-slate-500" />
+                        <span>تنظیمات هزینه بسته‌بندی و پیک</span>
                       </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {([
+                        { id: 'none', title: 'بدون بسته', fullTitle: 'بدون بسته‌بندی', icon: X },
+                        { id: 'simple', title: 'ساده', fullTitle: 'بسته‌بندی ساده', icon: Package },
+                        { id: 'special', title: 'ویژه', fullTitle: 'بسته‌بندی ویژه', icon: Sparkles },
+                      ] as const).map((item) => {
+                        const isSelected = posPackagingType === item.id;
+                        const price = packagingPrices[item.id];
+                        const Icon = item.icon;
+
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setPosPackagingType(item.id)}
+                            className={`py-1.5 px-1 sm:px-2 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] ${
+                              isSelected
+                                ? 'bg-orange-600 text-white shadow-sm shadow-orange-600/20 border border-orange-700'
+                                : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs'
+                            }`}
+                          >
+                            <div className="flex items-center justify-center gap-1">
+                              <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
+                              <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap leading-none">
+                                <span className="sm:hidden">{item.title}</span>
+                                <span className="hidden sm:inline">{item.fullTitle}</span>
+                              </span>
+                            </div>
+                            <span className={`text-[10px] font-mono leading-none ${isSelected ? 'text-orange-100 font-medium' : 'text-slate-500 font-normal'}`}>
+                              {price > 0 ? `+${price.toLocaleString('fa-IR')} ت` : 'رایگان'}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
                   {/* Discount and Payment Method */}
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 block text-[10px] mb-1">کاهش قیمت (تخفیف دستی):</span>
-                      <input
-                        type="number"
-                        placeholder="مبلغ تخفیف به تومان"
-                        value={posDiscount || ''}
-                        onChange={(e) => setPosDiscount(Number(e.target.value))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-lg py-1.5 px-2.5 font-bold outline-none text-slate-800"
-                      />
+                      <span className="text-slate-600 block text-[11px] font-bold mb-1.5">کاهش قیمت (تخفیف دستی):</span>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          placeholder="مبلغ به تومان"
+                          value={posDiscount || ''}
+                          onChange={(e) => setPosDiscount(Number(e.target.value))}
+                          className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 pr-3 pl-10 font-bold outline-none text-slate-800 text-xs transition-all"
+                        />
+                        <span className="absolute left-2.5 top-2.5 text-[10px] text-slate-400 font-medium pointer-events-none">
+                          تومان
+                        </span>
+                      </div>
                     </div>
 
                     <div>
-                      <span className="text-slate-400 block text-[10px] mb-1">روش پرداخت:</span>
+                      <span className="text-slate-600 block text-[11px] font-bold mb-1.5">روش پرداخت فاکتور:</span>
                       <select
                         value={posPaymentMethod}
                         onChange={(e) => setPosPaymentMethod(e.target.value as any)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-bold outline-none cursor-pointer"
+                        className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 text-xs font-bold outline-none cursor-pointer transition-all text-slate-800"
                       >
                         <option value="pos">کارتخوان (POS)</option>
                         <option value="cash">پرداخت در محل (نقدی)</option>
@@ -3181,8 +3265,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* Calculations summary */}
-                  <div className="bg-slate-50 p-4 rounded-xl space-y-2 text-xs">
-                    <div className="flex justify-between">
+                  <div className="bg-slate-50 p-4 rounded-xl space-y-2 text-xs border border-slate-100">
+                    <div className="flex justify-between text-slate-700">
                       <span>جمع اقلام خرید:</span>
                       <span className="font-medium">{cartSubtotal.toLocaleString('fa-IR')} تومان</span>
                     </div>
@@ -3192,19 +3276,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span className="font-bold">-{posDiscount.toLocaleString('fa-IR')} تومان</span>
                       </div>
                     )}
-                    <div className="flex justify-between">
+                    <div className="flex justify-between text-slate-600">
                       <span>مالیات بر ارزش افزوده ({settings.taxPercent}٪):</span>
                       <span>{cartTax.toLocaleString('fa-IR')} تومان</span>
                     </div>
                     {packagingPrices[posPackagingType] > 0 && (
-                      <div className="flex justify-between text-purple-600">
-                        <span>هزینه بسته‌بندی:</span>
+                      <div className="flex justify-between text-orange-700">
+                        <span>هزینه بسته‌بندی ({posPackagingType === 'simple' ? 'ساده' : 'ویژه'}):</span>
                         <span className="font-bold">+{packagingPrices[posPackagingType].toLocaleString('fa-IR')} تومان</span>
                       </div>
                     )}
                     {posDeliveryType === 'delivery' && posDeliveryFee > 0 && (
-                      <div className="flex justify-between text-blue-600">
-                        <span>هزینه ارسال:</span>
+                      <div className="flex justify-between text-slate-700">
+                        <span>هزینه ارسال پیک:</span>
                         <span className="font-bold">+{posDeliveryFee.toLocaleString('fa-IR')} تومان</span>
                       </div>
                     )}
@@ -4601,43 +4685,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">هزینه ثابت پیک موتوری (تومان):</label>
-                  <input
-                    type="number"
-                    required
-                    value={settingsDelivery}
-                    onChange={(e) => setSettingsDelivery(Number(e.target.value))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">درصد مالیات بر ارزش افزوده (٪):</label>
-                  <input
-                    type="number"
-                    required
-                    value={settingsTax}
-                    onChange={(e) => setSettingsTax(Number(e.target.value))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1.5">ظرفیت سفارش‌گیری امروز (تعداد):</label>
-                  <input
-                    type="number"
-                    required
-                    min={0}
-                    value={dailyCapacity}
-                    onChange={(e) => setDailyCapacity(Number(e.target.value))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono"
-                    placeholder="مثلاً 50"
-                  />
-                </div>
-              </div>
-
               <button
                 type="submit"
                 className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 rounded-lg shadow-md shadow-orange-600/10 cursor-pointer active:scale-[0.98] transition-all text-xs border-none"
@@ -4645,6 +4692,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 بروزرسانی نهایی تنظیمات و هویت فروشگاه
               </button>
             </form>
+
+            {/* Packaging and POS Delivery Settings Card */}
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600 shrink-0">
+                    <Package className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="font-black text-xs text-slate-800">تنظیمات هزینه انواع بسته‌بندی و کرایه پیک</h4>
+                    <p className="text-slate-400 text-[10px] mt-0.5">مدیریت نرخ‌های پیش‌فرض بسته‌بندی (ساده، ویژه) و کرایه ارسال سفارشات تلفنی/حضوری</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPackagingSettings(true)}
+                  className="px-4 py-2 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-xs whitespace-nowrap active:scale-[0.98]"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  <span>تنظیمات هزینه بسته‌بندی و پیک</span>
+                </button>
+              </div>
+            </div>
 
             {/* DEVELOPER SETTINGS - LOCAL STATE CLEAR */}
             <div className="mt-8 pt-6 border-t border-slate-150 space-y-3">
@@ -4767,12 +4837,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تاریخ تولد (شمسی):</label>
-                    <input
-                      type="text"
-                      value={formatBirthDateInput(newCustBirthDate)}
-                      onChange={(e) => setNewCustBirthDate(formatBirthDateInput(e.target.value))}
-                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-right font-bold"
-                      placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
+                    <PersianBirthDatePicker
+                      value={newCustBirthDate}
+                      onChange={(val) => setNewCustBirthDate(val)}
                     />
                   </div>
                 </div>
@@ -5101,12 +5168,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تاریخ تولد (شمسی):</label>
-                  <input
-                    type="text"
-                    value={formatBirthDateInput(quickCustBirthDate)}
-                    onChange={(e) => setQuickCustBirthDate(formatBirthDateInput(e.target.value))}
-                    className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 text-right font-bold"
-                    placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
+                  <PersianBirthDatePicker
+                    value={quickCustBirthDate}
+                    onChange={(val) => setQuickCustBirthDate(val)}
                   />
                 </div>
               </div>
@@ -5881,12 +5945,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <div className="space-y-1.5 text-right">
                   <label className="block text-[11px] font-bold text-slate-600">تاریخ تولد (شمسی):</label>
-                  <input
-                    type="text"
-                    value={formatBirthDateInput(editCustBirthDate)}
-                    onChange={(e) => setEditCustBirthDate(formatBirthDateInput(e.target.value))}
-                    className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-sky-500 text-right font-bold"
-                    placeholder="مثال: ۱۳۶۵/۰۶/۱۵"
+                  <PersianBirthDatePicker
+                    value={editCustBirthDate}
+                    onChange={(val) => setEditCustBirthDate(val)}
+                    theme="blue"
                   />
                 </div>
               </div>
@@ -6817,7 +6879,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* MODAL: PACKAGING SETTINGS */}
       {showPackagingSettings && (
         <div 
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
         >
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden border border-slate-200">
@@ -6825,12 +6887,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Modal Header */}
             <div className="bg-slate-900 text-white px-5 py-4 flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-400">
-                  <ShoppingBag className="w-4 h-4" />
+                <div className="w-8 h-8 rounded-xl bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-400">
+                  <Package className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="font-extrabold text-sm text-white">تنظیمات بسته‌بندی</h4>
-                  <p className="text-slate-400 text-[10px] mt-0.5">قیمت‌های بسته‌بندی را تغییر دهید</p>
+                  <h4 className="font-extrabold text-sm text-white">تنظیمات هزینه بسته‌بندی و ارسال</h4>
+                  <p className="text-slate-400 text-[10px] mt-0.5">مدیریت نرخ‌های پیش‌فرض بسته‌بندی و کرایه پیک</p>
                 </div>
               </div>
               <button
@@ -6845,14 +6907,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Modal Body */}
             <div className="p-5 overflow-y-auto space-y-4 bg-slate-50 flex-1">
               
-              {(['none', 'simple', 'special'] as const).map((type) => (
-                <div key={type} className="bg-white p-4 rounded-xl border border-slate-200 space-y-3 shadow-xs">
-                  <label className="block text-xs font-extrabold text-slate-800">
-                    {type === 'none' && 'بدون بسته‌بندی'}
-                    {type === 'simple' && '📦 بسته‌بندی ساده'}
-                    {type === 'special' && '🎁 بسته‌بندی ویژه'}
-                  </label>
-                  <div className="flex items-center gap-2">
+              {([
+                { type: 'none', label: 'بدون بسته‌بندی', icon: X, desc: 'سفارشات معمولی بدون هزینه اضافی' },
+                { type: 'simple', label: 'بسته‌بندی ساده', icon: Package, desc: 'ظروف استاندارد آلومینیومی یا فومی' },
+                { type: 'special', label: 'بسته‌بندی ویژه', icon: Sparkles, desc: 'ظروف ماکروویوی لوکس همراه با قاشق و چنگال' },
+              ] as const).map(({ type, label, icon: ItemIcon, desc }) => (
+                <div key={type} className="bg-white p-4 rounded-xl border border-slate-200/80 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <ItemIcon className="w-4 h-4 text-orange-600" />
+                      <label className="text-xs font-extrabold text-slate-800">
+                        {label}
+                      </label>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-normal">{desc}</span>
+                  </div>
+                  <div className="relative">
                     <input
                       type="number"
                       value={packagingPrices[type]}
@@ -6860,42 +6930,55 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         const price = Math.max(0, Number(e.target.value) || 0);
                         setPackagingPrices(prev => ({ ...prev, [type]: price }));
                       }}
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-purple-500 focus:bg-white transition-all"
+                      className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-3 pl-12 text-xs font-bold text-slate-800 outline-none transition-all"
                       placeholder="قیمت به تومان"
                     />
-                    <span className="text-xs font-bold text-slate-500 shrink-0 w-12">تومان</span>
+                    <span className="absolute left-3 top-2.5 text-[11px] text-slate-400 font-medium pointer-events-none">
+                      تومان
+                    </span>
                   </div>
                 </div>
               ))}
 
               {/* Fixed Delivery Fee */}
-              <div className="bg-blue-50 p-4 rounded-xl border border-blue-200 space-y-3">
-                <label className="block text-xs font-extrabold text-blue-900">
-                  💰 هزینه ارسال پایه (پیش‌فرض):
-                </label>
-                <div className="flex items-center gap-2">
+              <div className="bg-white p-4 rounded-xl border border-slate-200/80 space-y-2.5 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <Truck className="w-4 h-4 text-orange-600" />
+                    <label className="text-xs font-extrabold text-slate-800">
+                      کرایه ارسال پیش‌فرض (پیک):
+                    </label>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-normal">پایه محاسبات سفارش پیک</span>
+                </div>
+                <div className="relative">
                   <input
                     type="number"
                     value={posDeliveryFeeFixed}
-                    onChange={(e) => setPosDeliveryFeeFixed(Math.max(0, Number(e.target.value) || 0))}
-                    className="flex-1 bg-white border border-blue-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 transition-all"
+                    onChange={(e) => {
+                      const fee = Math.max(0, Number(e.target.value) || 0);
+                      setPosDeliveryFeeFixed(fee);
+                      setSettingsDelivery(fee);
+                    }}
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-3 pl-12 text-xs font-bold text-slate-800 outline-none transition-all"
                     placeholder="هزینه پایه ارسال"
                   />
-                  <span className="text-xs font-bold text-blue-600 shrink-0 w-12">تومان</span>
+                  <span className="absolute left-3 top-2.5 text-[11px] text-slate-400 font-medium pointer-events-none">
+                    تومان
+                  </span>
                 </div>
-                <p className="text-[10px] text-blue-700 font-medium">این مقدار به‌عنوان هزینه پیش‌فرض ارسال استفاده می‌شود</p>
               </div>
 
             </div>
 
             {/* Modal Footer */}
-            <div className="bg-slate-100 p-3 flex justify-end border-t border-slate-200 shrink-0">
+            <div className="bg-white p-3 flex justify-end border-t border-slate-200 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowPackagingSettings(false)}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs px-5 py-2 rounded-xl transition-all cursor-pointer border-none"
+                className="bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs px-5 py-2.5 rounded-xl transition-all cursor-pointer border-none shadow-md shadow-orange-600/15 active:scale-[0.98]"
               >
-                ذخیره و بستن
+                تایید و بستن
               </button>
             </div>
 

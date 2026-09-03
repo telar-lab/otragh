@@ -44,6 +44,7 @@ import type { ApiCustomerAddress } from '../api/types';
 
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
+import { PersianBirthDatePicker } from './PersianBirthDatePicker';
 import { formatBirthDateInput, formatNumericIdentifier, isValidSale, normalizeBirthDateForApi } from '../utils';
 
 interface PublicViewProps {
@@ -2182,12 +2183,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                                       <div className="space-y-1">
                                         <label className="block text-[10px] font-extrabold text-slate-700">تاریخ تولد (شمسی):</label>
-                                        <input
-                                          type="text"
-                                          value={formatBirthDateInput(checkoutBirthDate)}
-                                          onChange={(e) => setCheckoutBirthDate(formatBirthDateInput(e.target.value))}
-                                          placeholder="مثال: ۱۳۷۰/۰۶/۱۵"
-                                          className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-mono font-bold text-slate-800 outline-none focus:border-orange-500 text-right"
+                                        <PersianBirthDatePicker
+                                          value={checkoutBirthDate}
+                                          onChange={(val) => setCheckoutBirthDate(val)}
+                                          compact
                                         />
                                       </div>
                                     </div>
@@ -3561,12 +3560,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                       <div className="space-y-1.5">
                         <label className="block text-[11px] font-bold text-slate-600">تاریخ تولد (شمسی):</label>
-                        <input
-                          type="text"
-                          value={formatBirthDateInput(profileBirthDate)}
-                          onChange={(e) => setProfileBirthDate(formatBirthDateInput(e.target.value))}
-                          className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-mono font-bold text-right transition-all"
-                          placeholder="مثال: ۱۳۷۰/۰۶/۱۵"
+                        <PersianBirthDatePicker
+                          value={profileBirthDate}
+                          onChange={(val) => setProfileBirthDate(val)}
                         />
                       </div>
                     </div>
