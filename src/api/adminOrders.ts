@@ -1,4 +1,4 @@
-import { apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import { ApiError, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { Order, OrderItem } from '../types';
 import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 
@@ -170,12 +170,26 @@ export async function voidAdminOrder(
 
 export async function sendAdminInvoiceSms(id: string | number): Promise<{ id: number; status: string }> {
   await ensureCsrfCookie();
-  const data = await apiPost<{ id: number; status: string }>(
-    `/api/v1/admin/orders/${id}/invoice-sms`,
-    {},
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
-  );
-  return data;
+  try {
+    const data = await apiPost<{ id: number; status: string; failure_reason?: string | null }>(
+      `/api/v1/admin/orders/${id}/invoice-sms`,
+      {},
+      { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    );
+    if (data.status === 'failed') {
+      throw new Error(data.failure_reason || 'ارسال پیامک فاکتور ناموفق بود.');
+    }
+    if (data.status === 'pending') {
+      throw new Error('پیامک فاکتور در صف ماند و ارسال نشد.');
+    }
+    return data;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422) {
+      const first = Object.values(err.errors ?? {}).flat()[0];
+      throw new Error(first || err.message);
+    }
+    throw err;
+  }
 }
 
 export async function fetchAdminOrder(id: string | number): Promise<Order> {

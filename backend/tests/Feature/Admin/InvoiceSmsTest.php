@@ -98,6 +98,29 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertSame(2, $provider->calls);
     }
 
+    public function test_invoice_sms_requires_smsir_line_number(): void
+    {
+        config([
+            'otragh.sms.driver' => 'smsir',
+            'services.smsir.api_key' => 'test-key',
+            'services.smsir.template_id' => '1',
+            'services.smsir.line_number' => null,
+        ]);
+
+        [$admin, $orderId] = $this->createPosOrder('09121110012', 'فیله سوخاری', 10000);
+
+        $this->actingAs($admin);
+        $response = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms");
+
+        $response->assertUnprocessable()
+            ->assertJsonPath('code', 'VALIDATION_FAILED')
+            ->assertJsonPath('errors.sms.0', 'ارسال پیامک فاکتور نیاز به شماره خط SMS.ir دارد. SMSIR_LINE_NUMBER را در محیط سرور تنظیم کنید.');
+        $this->assertSame(0, SmsMessage::query()->where('order_id', $orderId)->count());
+    }
+
     /**
      * @return array{0: User, 1: int, 2: string}
      */

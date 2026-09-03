@@ -11,6 +11,7 @@ use App\Services\Store\StoreSettingsService;
 use App\Support\PersianDigits;
 use App\Support\PhoneNormalizer;
 use Illuminate\Database\QueryException;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -22,10 +23,18 @@ final class InvoiceSmsService
 
     public function queueForOrder(Order $order): SmsMessage
     {
+        $this->assertBulkSmsConfigured();
+
         $existing = SmsMessage::query()->where('order_id', $order->id)->first();
         if ($existing !== null) {
-            if (in_array($existing->status, [SmsMessageStatus::Sent, SmsMessageStatus::Delivered, SmsMessageStatus::Pending], true)) {
+            if (in_array($existing->status, [SmsMessageStatus::Sent, SmsMessageStatus::Delivered], true)) {
                 return $existing;
+            }
+
+            if ($existing->status === SmsMessageStatus::Pending) {
+                SendInvoiceSmsJob::dispatchSync($existing->id);
+
+                return $existing->fresh() ?? $existing;
             }
 
             $order->loadMissing(['items', 'customer']);
@@ -36,7 +45,7 @@ final class InvoiceSmsService
                 'provider_message_id' => null,
                 'sent_at' => null,
             ])->save();
-            SendInvoiceSmsJob::dispatch($existing->id);
+            SendInvoiceSmsJob::dispatchSync($existing->id);
 
             return $existing->fresh() ?? $existing;
         }
@@ -70,9 +79,23 @@ final class InvoiceSmsService
             throw $e;
         }
 
-        SendInvoiceSmsJob::dispatch($message->id);
+        SendInvoiceSmsJob::dispatchSync($message->id);
 
         return $message->fresh() ?? $message;
+    }
+
+    private function assertBulkSmsConfigured(): void
+    {
+        if (config('otragh.sms.driver') !== 'smsir') {
+            return;
+        }
+
+        $line = trim((string) config('services.smsir.line_number'));
+        if ($line === '') {
+            throw ValidationException::withMessages([
+                'sms' => ['ارسال پیامک فاکتور نیاز به شماره خط SMS.ir دارد. SMSIR_LINE_NUMBER را در محیط سرور تنظیم کنید.'],
+            ]);
+        }
     }
 
     public function composeBody(Order $order): string

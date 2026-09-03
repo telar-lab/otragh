@@ -661,6 +661,8 @@ paths:
       responses:
         '200':
           description: SMS message record (sent, existing sent, or failed after provider error)
+        '422':
+          description: SMS.ir bulk line number is not configured (`SMSIR_LINE_NUMBER`)
   /admin/customers:
     get:
       summary: List admin customers

@@ -120,6 +120,7 @@ Set in `$HOME/otragh-app/shared/.env`:
 - `OTRAGH_ADMIN_PASSWORD` before first `db:seed`
 - `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` for `/api/v1/health/ready`
 - `OTRAGH_SMS_DRIVER=fake` until SMS.ir credentials are approved (`SMSIR_API_KEY`, `SMSIR_OTP_TEMPLATE_ID`)
+- Invoice and campaign SMS use SMS.ir **bulk** (`/v1/send/bulk`) and also need `SMSIR_LINE_NUMBER` (the sending line from the SMS.ir panel). OTP Verify still works without a line number. After changing shared `.env`, redeploy or run `php artisan config:cache`.
 - Optional multi-channel OTP (same generated code fan-out; works on staging and production):
   - `OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED=true` + `TELEGRAM_GATEWAY_TOKEN` from [Telegram Gateway](https://gateway.telegram.org) ([API](https://core.telegram.org/gateway/api)) — delivery to Telegram **Verification Codes** by phone (no bot `/start`)
   - `OTRAGH_OTP_BALE_SAFIR_ENABLED=true` + `BALE_SAFIR_API_ACCESS_KEY` + `BALE_SAFIR_BOT_ID` from Bale business [Safir](https://docs.bale.ai/safir)
@@ -173,4 +174,4 @@ warnings, exception stacks). In `/admin/logs`, grep `Failed API` or a `request_i
 
 Re-run `deploy-backend.sh` with the previous 40-character release ID copied from `$HOME/otragh-releases/backend/`.
 
-Successful deploys prune older copies under `RELEASES_PATH`, keeping the newest `KEEP_RELEASES` (default **5**, override in `backend-deploy.env`). The live release marker and `APP_ROOT/current` are never pruned.
+Successful deploys prune older copies under `RELEASES_PATH`, keeping the newest `KEEP_RELEASES` (default **3**, override in `backend-deploy.env`). The live marker, `APP_ROOT/current`, and the release required by document-root `index.php` are never pruned. Poll also runs `--prune-only` when HEAD did not change, so leftovers are cleaned without a new apply. If the host file still has `KEEP_RELEASES=5`, edit it to `3` (that file is not in git). Health check runs before prune so a failing `/up` keeps rollback copies.

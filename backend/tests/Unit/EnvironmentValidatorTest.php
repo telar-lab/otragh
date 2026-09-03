@@ -52,6 +52,10 @@ class EnvironmentValidatorTest extends TestCase
 
         $this->assertContains('SMSIR_API_KEY is required.', $result['errors']);
         $this->assertContains('SMSIR_OTP_TEMPLATE_ID is required.', $result['errors']);
+        $this->assertContains(
+            'SMSIR_LINE_NUMBER is required for invoice and campaign SMS (SMS.ir bulk). OTP Verify still works without it.',
+            $result['warnings'],
+        );
     }
 
     public function test_telegram_gateway_enabled_requires_token(): void

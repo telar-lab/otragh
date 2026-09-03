@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Order, StoreSettings } from '../types';
-import { formatNumericIdentifier } from '../utils';
+import { formatNumericIdentifier, logFormError } from '../utils';
 import { Printer, X, Check } from 'lucide-react';
 
 import logoImage from '../assets/images/otragh.jpg';
@@ -51,7 +51,9 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
         setSmsSentSuccess(false);
       }, 4000);
     } catch (err) {
-      setSmsError(err instanceof Error ? err.message : 'ارسال پیامک فاکتور ناموفق بود.');
+      const message = err instanceof Error ? err.message : 'ارسال پیامک فاکتور ناموفق بود.';
+      logFormError(message, err);
+      setSmsError(message);
     } finally {
       setSmsBusy(false);
     }
@@ -84,7 +86,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
         </div>
 
         {smsError && (
-          <div className="bg-red-600 text-white px-4 py-2 text-center text-[11px] font-black animate-fade-in shrink-0">
+          <div role="alert" className="bg-red-600 text-white px-4 py-2 text-center text-[11px] font-black animate-fade-in shrink-0">
             {smsError}
           </div>
         )}
