@@ -69,4 +69,25 @@ class SmsIrProviderTest extends TestCase
 
         (new SmsIrProvider('key', '1'))->sendOtp('09120001111', '123456', 'login');
     }
+
+    public function test_bulk_send_strips_non_digits_from_line_number(): void
+    {
+        Http::fake([
+            'https://api.sms.ir/v1/send/bulk' => Http::response([
+                'status' => 1,
+                'message' => 'موفق',
+                'data' => ['messageIds' => [99], 'cost' => 1.0],
+            ], 200),
+        ]);
+
+        $provider = new SmsIrProvider('test-api-key', '100000', 'CODE', ' 30004007500085 ');
+        $result = $provider->sendTransactional('09120001111', 'invoice');
+
+        $this->assertSame('99', $result['provider_message_id']);
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://api.sms.ir/v1/send/bulk'
+                && $request['lineNumber'] === 30004007500085
+                && $request['mobiles'] === ['09120001111'];
+        });
+    }
 }

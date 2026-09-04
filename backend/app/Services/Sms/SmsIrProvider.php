@@ -82,7 +82,8 @@ final class SmsIrProvider implements SmsProvider
             throw new RuntimeException('SMS.ir credentials are not configured.');
         }
 
-        if ($this->lineNumber === null || $this->lineNumber === '') {
+        $lineDigits = preg_replace('/\D+/', '', (string) $this->lineNumber) ?? '';
+        if ($lineDigits === '') {
             throw new RuntimeException('SMS.ir line number is not configured for campaign sending.');
         }
 
@@ -97,7 +98,7 @@ final class SmsIrProvider implements SmsProvider
                 'Content-Type' => 'application/json',
                 'x-api-key' => $this->apiKey,
             ])->timeout(15)->post(self::BULK_URL, [
-                'lineNumber' => (int) $this->lineNumber,
+                'lineNumber' => (int) $lineDigits,
                 'messageText' => $message,
                 'mobiles' => [$mobile],
                 'sendDateTime' => null,
