@@ -47,7 +47,7 @@ jobs:
         run: bash ops/ci/test-frontend-deployment.sh
 
       - name: Reject high-severity production dependency findings
-        run: npm audit --omit=dev --audit-level=high
+        run: bash ops/ci/npm-audit-high.sh
 
       - name: Package cPanel release
         env:
