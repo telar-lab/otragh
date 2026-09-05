@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { MenuItem, Customer, Order, StoreSettings, User, Category, CATEGORY_COLOR_SWATCHES } from './types';
-import { INITIAL_MENU_ITEMS, INITIAL_SETTINGS, INITIAL_CATEGORIES } from './data/initialData';
+import { INITIAL_MENU_ITEMS, INITIAL_SETTINGS, INITIAL_CATEGORIES, INITIAL_CUSTOMERS, INITIAL_ORDERS } from './data/initialData';
 import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
@@ -43,8 +43,48 @@ export default function App() {
   }, [categories]);
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>(INITIAL_MENU_ITEMS);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>(() => {
+    try {
+      const saved = localStorage.getItem('otragh_customers');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return INITIAL_CUSTOMERS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('otragh_customers', JSON.stringify(customers));
+    } catch {
+      // ignore
+    }
+  }, [customers]);
+
+  const [orders, setOrders] = useState<Order[]>(() => {
+    try {
+      const saved = localStorage.getItem('otragh_orders');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return INITIAL_ORDERS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('otragh_orders', JSON.stringify(orders));
+    } catch {
+      // ignore
+    }
+  }, [orders]);
+
   const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [sessionReady, setSessionReady] = useState(false);

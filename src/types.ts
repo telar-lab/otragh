@@ -121,6 +121,10 @@ export interface Order {
   courierPayoutAmount?: number;
   courierStatus?: 'none' | 'assigned' | 'dispatched' | 'delivered';
   courierDispatchedAt?: string;
+  deliveryType?: 'delivery' | 'dine_in' | 'takeaway' | 'pickup';
+  addressNote?: string;
+  deliveryLat?: number;
+  deliveryLng?: number;
 }
 
 export interface DeliveryPricingTier {
@@ -171,5 +175,6 @@ export interface StoreSettings {
   preorderHorizonDays?: number;
   preorderSlots?: string[];
   statusMessage?: string;
+  courierPhone?: string;
   version?: number;
 }

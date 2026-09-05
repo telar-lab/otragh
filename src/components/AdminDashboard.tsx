@@ -10,14 +10,14 @@ import {
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
   Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText, Palette,
-  Store, Truck, Package, Sparkles
+  Store, Truck, Package, Sparkles, DollarSign
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, logFormError, normalizeBirthDateForApi, normalizePersianString, calculateOrderTotals, getCategoryColorStyles } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -201,10 +201,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   
   // POS Packaging and Delivery state
   const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('simple');
-  const [packagingPrices, setPackagingPrices] = useState({ none: 0, simple: 50000, special: 150000 });
+  const [packagingPrices, setPackagingPrices] = useState<{ none: number; simple: number; special: number }>(() => {
+    try {
+      const saved = localStorage.getItem('otragh_packaging_prices');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { none: 0, simple: 50000, special: 150000 };
+  });
   const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>('pickup');
   const [posDeliveryFee, setPosDeliveryFee] = useState<number>(0);
-  const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(100000);
+  const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('otragh_pos_delivery_fee');
+      if (saved) return Number(saved);
+    } catch {}
+    return 100000;
+  });
   const [showPackagingSettings, setShowPackagingSettings] = useState(false);
   
   const [showEODModal, setShowEODModal] = useState(false);
@@ -365,7 +377,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!isApiConnected || activeTab !== 'reports') return;
     let cancelled = false;
     const rangeMap: Record<typeof dashboardDateFilter, string> = {
-      all: 'today',
+      all: 'all',
       today: 'today',
       yesterday: 'yesterday',
       last7: '7d',
@@ -899,58 +911,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- COMPUTED STATS ---
   const localStats = useMemo(() => {
-    const filteredOrders = orders.filter(order => {
-      const orderDate = order.createdAt.split(' ')[0];
-      const todayStr = getPersianDate();
-      
-      if (dashboardDateFilter === 'today') {
-        return orderDate === todayStr;
-      } else if (dashboardDateFilter === 'yesterday') {
-        const yesterday = new Date(Date.now() - 86400000);
-        return orderDate === getPersianDate(yesterday);
-      } else if (dashboardDateFilter === 'last7') {
-        const last7Days = Array.from({ length: 7 }, (_, i) => {
-          const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-          return getPersianDate(d);
-        });
-        return last7Days.includes(orderDate);
-      } else if (dashboardDateFilter === 'last30') {
-        const last30Days = Array.from({ length: 30 }, (_, i) => {
-          const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-          return getPersianDate(d);
-        });
-        return last30Days.includes(orderDate);
-      }
-      return true;
+    const cleanToday = normalizeDateDigits(getPersianDate());
+    const yesterday = new Date(Date.now() - 86400000);
+    const cleanYesterday = normalizeDateDigits(getPersianDate(yesterday));
+
+    const last7Days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+      return normalizeDateDigits(getPersianDate(d));
     });
 
-    const totalSales = filteredOrders
-      .filter(o => o.status === 'completed')
-      .reduce((sum, o) => sum + o.totalAmount, 0);
-    
-    const salesCash = filteredOrders
-      .filter(o => o.status === 'completed' && o.paymentMethod === 'cash')
-      .reduce((sum, o) => sum + o.totalAmount, 0);
+    const last30Days = Array.from({ length: 30 }, (_, i) => {
+      const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+      return normalizeDateDigits(getPersianDate(d));
+    });
 
-    const salesPOS = filteredOrders
-      .filter(o => o.status === 'completed' && o.paymentMethod === 'pos')
-      .reduce((sum, o) => sum + o.totalAmount, 0);
-
-    const salesOnline = filteredOrders
-      .filter(o => o.status === 'completed' && o.paymentMethod === 'online')
-      .reduce((sum, o) => sum + o.totalAmount, 0);
+    const filteredOrders = orders.filter(order => {
+      if (!order.createdAt) return false;
+      let datePart = order.createdAt.split(' ')[0];
+      if (order.createdAt.includes('T') && !datePart.includes('/')) {
+        datePart = formatOrderDateTime(order.createdAt).split(' ')[0];
+      }
+      const orderDate = normalizeDateDigits(datePart);
+      
+      if (dashboardDateFilter === 'today') {
+        return orderDate === cleanToday;
+      } else if (dashboardDateFilter === 'yesterday') {
+        return orderDate === cleanYesterday;
+      } else if (dashboardDateFilter === 'last7') {
+        return last7Days.includes(orderDate);
+      } else if (dashboardDateFilter === 'last30') {
+        return last30Days.includes(orderDate);
+      }
+      return true; // 'all'
+    });
 
     const validSaleOrders = filteredOrders.filter(isValidSale);
-    const totalOrdersCount = validSaleOrders.length;
+
+    const totalSales = validSaleOrders
+      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    
+    const salesCash = validSaleOrders
+      .filter(o => o.paymentMethod === 'cash')
+      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+
+    const salesPOS = validSaleOrders
+      .filter(o => o.paymentMethod === 'pos')
+      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+
+    const salesOnline = validSaleOrders
+      .filter(o => o.paymentMethod === 'online')
+      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+
+    const totalOrdersCount = dashboardDateFilter === 'all' ? orders.length : filteredOrders.length;
     const completedOrdersCount = validSaleOrders.filter(o => o.status === 'completed').length;
     const pendingOrdersCount = orders.filter(o => o.status === 'pending' || o.status === 'confirmed').length;
-    const totalCustomersCount = customers.length;
+    const totalCustomersCount = dashboardDateFilter === 'all' 
+      ? customers.length 
+      : customers.filter(c => validSaleOrders.some(o => o.customerId === c.id || o.customerPhone === c.phone)).length;
 
-    // Daily distribution calculation helper (last 7 days simulation)
-    // In a real app we parse order timestamps; here we aggregate by days
+    // Daily distribution calculation helper
     const categoryPopularity = menuItems.map(item => {
-      const quantitySold = filteredOrders
-        .filter(o => o.status === 'completed')
+      const quantitySold = validSaleOrders
         .flatMap(o => o.items)
         .filter(i => i.menuItemId === item.id)
         .reduce((sum, i) => sum + i.quantity, 0);
@@ -966,26 +987,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       completedOrdersCount,
       pendingOrdersCount,
       totalCustomersCount,
-      averageTicket: completedOrdersCount > 0 ? Math.round(totalSales / completedOrdersCount) : 0,
-      topItems: categoryPopularity.slice(0, 4),
+      averageTicket: totalOrdersCount > 0 ? Math.round(totalSales / totalOrdersCount) : 0,
+      topItems: categoryPopularity.slice(0, 5),
       filteredOrders
     };
   }, [orders, customers, menuItems, dashboardDateFilter]);
 
   const stats = useMemo(() => {
     if (!dashboardApi) return localStats;
+
+    if (dashboardDateFilter === 'all') {
+      const apiSales = dashboardApi.sales?.total_amount || 0;
+      const apiOrders = dashboardApi.sales?.orders_count || 0;
+      const effectiveSales = Math.max(apiSales, localStats.totalSales);
+      const effectiveOrders = Math.max(apiOrders, localStats.totalOrdersCount, orders.length);
+      const effectiveAvg = effectiveOrders > 0 
+        ? Math.round(effectiveSales / effectiveOrders) 
+        : (dashboardApi.sales?.average_ticket || localStats.averageTicket);
+
+      return {
+        ...localStats,
+        totalSales: effectiveSales,
+        totalOrdersCount: effectiveOrders,
+        completedOrdersCount: Math.max(localStats.completedOrdersCount, effectiveOrders),
+        averageTicket: effectiveAvg,
+        totalCustomersCount: Math.max(dashboardApi.customers?.new_count || 0, customers.length, localStats.totalCustomersCount),
+        topItems: dashboardApi.top_items && dashboardApi.top_items.length > 0 && dashboardApi.top_items[0].quantity >= (localStats.topItems[0]?.quantity || 0)
+          ? dashboardApi.top_items.map((t) => ({ name: t.name, quantity: t.quantity, revenue: t.revenue }))
+          : localStats.topItems,
+      };
+    }
+
+    const apiSales = dashboardApi.sales?.total_amount || 0;
+    const apiOrders = dashboardApi.sales?.orders_count || 0;
+    const effectiveSales = apiSales > 0 ? apiSales : localStats.totalSales;
+    const effectiveOrders = apiOrders > 0 ? apiOrders : localStats.totalOrdersCount;
+    const effectiveAvg = effectiveOrders > 0 
+      ? Math.round(effectiveSales / effectiveOrders) 
+      : (dashboardApi.sales?.average_ticket || localStats.averageTicket);
+
     return {
       ...localStats,
-      totalSales: dashboardApi.sales.total_amount,
-      totalOrdersCount: dashboardApi.sales.orders_count,
-      completedOrdersCount: dashboardApi.sales.orders_count,
-      averageTicket: dashboardApi.sales.average_ticket,
-      totalCustomersCount: dashboardApi.customers.new_count || localStats.totalCustomersCount,
-      topItems: dashboardApi.top_items.length > 0
+      totalSales: effectiveSales,
+      totalOrdersCount: effectiveOrders,
+      completedOrdersCount: effectiveOrders,
+      averageTicket: effectiveAvg,
+      totalCustomersCount: dashboardApi.customers?.new_count || localStats.totalCustomersCount,
+      topItems: dashboardApi.top_items && dashboardApi.top_items.length > 0
         ? dashboardApi.top_items.map((t) => ({ name: t.name, quantity: t.quantity, revenue: t.revenue }))
         : localStats.topItems,
     };
-  }, [dashboardApi, localStats]);
+  }, [dashboardApi, localStats, dashboardDateFilter, customers.length, orders.length]);
 
   // --- DASHBOARD ORDERS TO SHOW (ALL PENDING/CONFIRMED ORDERS + DATE FILTERED ORDERS) ---
   const dashboardOrdersToShow = useMemo(() => {
@@ -1704,6 +1756,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    try {
+      localStorage.setItem('otragh_packaging_prices', JSON.stringify(packagingPrices));
+      localStorage.setItem('otragh_pos_delivery_fee', String(posDeliveryFeeFixed));
+    } catch {}
+
     if (isApiConnected) {
       try {
         const taxPercent = Number(settingsTax);
@@ -2137,7 +2194,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
-                  <span className="text-slate-400 text-[10px] sm:text-xs font-bold">کل درآمد ناخالص (موفق)</span>
+                  <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
+                    {dashboardDateFilter === 'all' ? 'کل درآمد ناخالص (موفق)' : 'درآمد ناخالص در بازه'}
+                  </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">{stats.totalSales.toLocaleString('fa-IR')} تومان</p>
                 </div>
                 <div className="p-2 sm:p-3 bg-emerald-150 text-emerald-700 rounded-xl shrink-0 self-start xs:self-auto">
@@ -2147,7 +2206,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
-                  <span className="text-slate-400 text-[10px] sm:text-xs font-bold">تعداد کل سفارشات ثبت شده</span>
+                  <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
+                    {dashboardDateFilter === 'all' ? 'تعداد کل سفارشات ثبت شده' : 'تعداد سفارشات در بازه'}
+                  </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">{stats.totalOrdersCount.toLocaleString('fa-IR')} فاکتور</p>
                 </div>
                 <div className="p-2 sm:p-3 bg-blue-150 text-blue-700 rounded-xl shrink-0 self-start xs:self-auto">
@@ -2158,7 +2219,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
                   <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
-                    {dashboardApi ? 'مشتریان جدید در بازه' : 'مشتریان ثبت‌شده در دیتابیس'}
+                    {dashboardDateFilter === 'all' ? 'تعداد کل مشتریان ثبت‌شده' : 'مشتریان فعال در بازه'}
                   </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">{stats.totalCustomersCount.toLocaleString('fa-IR')} نفر</p>
                 </div>
@@ -2170,16 +2231,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
                   <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
-                    {dashboardApi ? 'میانگین مبلغ هر فاکتور' : 'سفارشات معلق در آشپزخانه'}
+                    میانگین مبلغ هر فاکتور
                   </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">
-                    {dashboardApi
-                      ? `${stats.averageTicket.toLocaleString('fa-IR')} تومان`
-                      : `${stats.pendingOrdersCount.toLocaleString('fa-IR')} مورد`}
+                    {stats.averageTicket.toLocaleString('fa-IR')} تومان
                   </p>
                 </div>
                 <div className="p-2 sm:p-3 bg-amber-150 text-amber-700 rounded-xl shrink-0 self-start xs:self-auto">
-                  <AlertCircle className="w-4 h-4 sm:w-6 h-6" />
+                  <DollarSign className="w-4 h-4 sm:w-6 h-6" />
                 </div>
               </div>
             </div>
@@ -2519,10 +2578,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => { setActiveTab('history'); setSelectedCustomerDetail(null); window.scrollTo(0, 0); }}
-                  className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold transition-all border-none cursor-pointer flex items-center gap-1 shadow-md shadow-orange-500/10 active:scale-[0.98]"
+                  className="w-full sm:w-auto h-10 max-h-10 px-4 sm:px-5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold transition-all border-none cursor-pointer flex items-center justify-center gap-1.5 shadow-md shadow-orange-500/10 active:scale-[0.98] whitespace-nowrap shrink-0 overflow-hidden leading-none"
                 >
-                  <span>مشاهده همه سوابق و فیلتر پیشرفته فاکتورها</span>
-                  <ChevronRight className="w-4 h-4 rotate-180" />
+                  <span className="truncate">مشاهده همه سوابق فاکتورها</span>
+                  <ChevronRight className="w-4 h-4 rotate-180 shrink-0" />
                 </button>
               </div>
             </div>
@@ -2972,20 +3031,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ) : null}
 
                   {selectedCustomerId ? (
-                    <div className="bg-orange-50/50 border border-orange-100 rounded-xl p-3 text-xs space-y-2 relative">
+                    <div className="bg-orange-50/40 border border-orange-100 rounded-xl p-3 text-xs space-y-2 relative">
                       {(() => {
                         const cust = customers.find(c => c.id === selectedCustomerId);
                         return cust ? (
                           <>
-                            <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-orange-150/60">
-                              <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-                                <span className="bg-orange-100 text-orange-800 font-mono font-bold px-2 py-0.5 rounded-md text-[10px] shrink-0 whitespace-nowrap">
-                                  اشتراک {formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '—'}
-                                </span>
-                                <span className="font-bold text-slate-800 text-xs sm:text-sm break-words leading-snug">
-                                  {cust.name}
-                                </span>
-                              </div>
+                            {/* Top row: Subscription code + Change customer button */}
+                            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-orange-150/60">
+                              <span className="bg-orange-100 text-orange-800 font-mono font-bold px-2 py-0.5 rounded-md text-[10px] shrink-0 whitespace-nowrap">
+                                کد اشتراک: {formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '—'}
+                              </span>
                               
                               <button
                                 type="button"
@@ -2997,12 +3052,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     posCustomerInputRef.current?.focus();
                                   }, 50);
                                 }}
-                                className="h-7 px-2.5 rounded-lg text-[11px] font-bold text-red-600 hover:text-red-700 bg-white hover:bg-red-50 border border-red-200 transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 whitespace-nowrap active:scale-[0.98] shadow-2xs"
+                                className="h-6 px-2 rounded-md text-[10px] font-medium text-red-600 hover:text-red-700 bg-white hover:bg-red-50 border border-red-200 transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 whitespace-nowrap active:scale-[0.98]"
                                 title="تغییر مشتری"
                               >
-                                <X className="w-3.5 h-3.5 shrink-0" />
-                                <span className="whitespace-nowrap">تغییر مشتری</span>
+                                <X className="w-3 h-3 shrink-0" />
+                                <span>تغییر مشتری</span>
                               </button>
+                            </div>
+
+                            {/* Customer full name - full width, never truncated with ellipsis */}
+                            <div className="text-slate-900 font-bold text-xs sm:text-sm leading-snug">
+                              {cust.name}
                             </div>
                             
                             <div className="flex flex-wrap justify-between items-center gap-2 pt-0.5">
@@ -3024,7 +3084,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <span className="whitespace-nowrap">ویرایش مشخصات</span>
                               </button>
                             </div>
-                            <p className="text-slate-600 text-[11px] mt-0.5 line-clamp-1 font-medium leading-relaxed">📍 {cust.address || 'تحویل حضوری در فروشگاه'}</p>
+                            <p className="text-slate-600 text-[11px] mt-0.5 line-clamp-2 font-medium leading-relaxed">📍 {cust.address || 'تحویل حضوری در فروشگاه'}</p>
                           </>
                         ) : null;
                       })()}
@@ -3191,15 +3251,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         title="تنظیم نرخ پیش‌فرض بسته‌بندی و کرایه پیک"
                       >
                         <Settings className="w-3.5 h-3.5 text-slate-500" />
-                        <span>تنظیمات هزینه بسته‌بندی و پیک</span>
+                        <span>تنظیم نرخ‌ها</span>
                       </button>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
                       {([
-                        { id: 'none', title: 'بدون بسته', fullTitle: 'بدون بسته‌بندی', icon: X },
-                        { id: 'simple', title: 'ساده', fullTitle: 'بسته‌بندی ساده', icon: Package },
-                        { id: 'special', title: 'ویژه', fullTitle: 'بسته‌بندی ویژه', icon: Sparkles },
+                        { id: 'none', title: 'بدون بسته', icon: X },
+                        { id: 'simple', title: 'بسته ساده', icon: Package },
+                        { id: 'special', title: 'بسته ویژه', icon: Sparkles },
                       ] as const).map((item) => {
                         const isSelected = posPackagingType === item.id;
                         const price = packagingPrices[item.id];
@@ -3210,21 +3270,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             key={item.id}
                             type="button"
                             onClick={() => setPosPackagingType(item.id)}
-                            className={`py-1.5 px-1 sm:px-2 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] ${
+                            className={`py-2 px-1 sm:px-2 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 active:scale-[0.98] ${
                               isSelected
-                                ? 'bg-orange-600 text-white shadow-sm shadow-orange-600/20 border border-orange-700'
+                                ? 'bg-orange-600 text-white shadow-xs border border-orange-700'
                                 : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs'
                             }`}
                           >
                             <div className="flex items-center justify-center gap-1">
                               <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
-                              <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap leading-none">
-                                <span className="sm:hidden">{item.title}</span>
-                                <span className="hidden sm:inline">{item.fullTitle}</span>
+                              <span className="text-[11px] sm:text-xs font-semibold whitespace-nowrap">
+                                {item.title}
                               </span>
                             </div>
                             <span className={`text-[10px] font-mono leading-none ${isSelected ? 'text-orange-100 font-medium' : 'text-slate-500 font-normal'}`}>
-                              {price > 0 ? `+${price.toLocaleString('fa-IR')} ت` : 'رایگان'}
+                              {price > 0 ? `+${price.toLocaleString('fa-IR')} تومان` : 'رایگان'}
                             </span>
                           </button>
                         );
@@ -4032,25 +4091,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="space-y-6 no-print">
             
             {/* Control panel and edit mode details */}
-            <div className="bg-white rounded-2xl border border-slate-200/60 p-6 shadow-xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4">
-              <div>
+            <div className="bg-white rounded-2xl border border-slate-200/60 p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="flex-1 min-w-0">
                 <h3 className="font-extrabold text-sm text-slate-900">
                   اصلاح و بارگذاری آیتم‌های منو
                 </h3>
-                <p className="text-slate-400 text-[11px] mt-0.5">قیمت‌ها، موجودی، عکس و توضیحات غذاهای فروشی را اصلاح کنید.</p>
+                <p className="text-slate-400 text-[11px] mt-0.5 leading-relaxed">
+                  قیمت‌ها، موجودی، عکس و توضیحات غذاهای فروشی را اصلاح کنید.
+                </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2 w-full sm:w-52 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsCategoryModalOpen(true)}
-                  className="w-full sm:w-auto justify-center px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 border-none shadow-xs active:scale-[0.98]"
+                  className="w-full h-10 px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap border-none shadow-xs active:scale-[0.98]"
                 >
-                  <Menu className="w-4 h-4 text-orange-400" />
+                  <Menu className="w-4 h-4 text-orange-400 shrink-0" />
                   <span>مدیریت دسته‌بندی‌ها</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => {
                     setMenuFormName('');
                     setMenuFormPrice(0);
@@ -4061,10 +4123,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setMenuFormCategory(defaultMenuCategoryId);
                     setIsAddingMenuItem(true);
                   }}
-                  className="w-full sm:w-auto justify-center px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
+                  className="w-full h-10 px-4 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
                 >
-                  <Plus className="w-4 h-4" />
-                  تعریف غذای جدید منو
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>تعریف غذای جدید منو</span>
                 </button>
               </div>
             </div>
@@ -4685,36 +4747,108 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
-              <button
-                type="submit"
-                className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 rounded-lg shadow-md shadow-orange-600/10 cursor-pointer active:scale-[0.98] transition-all text-xs border-none"
-              >
-                بروزرسانی نهایی تنظیمات و هویت فروشگاه
-              </button>
-            </form>
-
-            {/* Packaging and POS Delivery Settings Card */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              {/* Packaging and Delivery Rates Section */}
+              <div className="pt-5 border-t border-slate-200/80 space-y-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600 shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
                     <Package className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="font-black text-xs text-slate-800">تنظیمات هزینه انواع بسته‌بندی و کرایه پیک</h4>
-                    <p className="text-slate-400 text-[10px] mt-0.5">مدیریت نرخ‌های پیش‌فرض بسته‌بندی (ساده، ویژه) و کرایه ارسال سفارشات تلفنی/حضوری</p>
+                    <h4 className="font-extrabold text-xs text-slate-900">نرخ‌های پیش‌فرض بسته‌بندی و ارسال پیک</h4>
+                    <p className="text-slate-400 text-[10px] mt-0.5">هزینه‌های اعمالی در سفارشات تلفنی، حضوری و آنلاین</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowPackagingSettings(true)}
-                  className="px-4 py-2 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-xs whitespace-nowrap active:scale-[0.98]"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>تنظیمات هزینه بسته‌بندی و پیک</span>
-                </button>
+
+                <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3 sm:p-4 space-y-2.5">
+                  {/* Simple Packaging */}
+                  <div className="bg-white border border-slate-200/90 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                        <Package className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-xs font-black text-slate-800 block">بسته‌بندی ساده</span>
+                        <span className="text-[10px] text-slate-400 font-normal">ظروف استاندارد آلومینیومی یا فومی</span>
+                      </div>
+                    </div>
+                    <div className="relative w-full sm:w-44 shrink-0">
+                      <input
+                        type="number"
+                        value={packagingPrices.simple}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value) || 0);
+                          setPackagingPrices(prev => ({ ...prev, simple: val }));
+                        }}
+                        className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-lg py-1.5 pr-3 pl-12 text-xs font-bold text-slate-800 outline-none font-mono text-left"
+                        placeholder="0"
+                      />
+                      <span className="absolute left-3 top-2 text-[10px] text-slate-400 font-medium pointer-events-none">تومان</span>
+                    </div>
+                  </div>
+
+                  {/* Special Packaging */}
+                  <div className="bg-white border border-slate-200/90 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-xs font-black text-slate-800 block">بسته‌بندی ویژه</span>
+                        <span className="text-[10px] text-slate-400 font-normal">ظروف ماکروویوی لوکس همراه با قاشق و چنگال</span>
+                      </div>
+                    </div>
+                    <div className="relative w-full sm:w-44 shrink-0">
+                      <input
+                        type="number"
+                        value={packagingPrices.special}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value) || 0);
+                          setPackagingPrices(prev => ({ ...prev, special: val }));
+                        }}
+                        className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-lg py-1.5 pr-3 pl-12 text-xs font-bold text-slate-800 outline-none font-mono text-left"
+                        placeholder="0"
+                      />
+                      <span className="absolute left-3 top-2 text-[10px] text-slate-400 font-medium pointer-events-none">تومان</span>
+                    </div>
+                  </div>
+
+                  {/* Delivery Fee */}
+                  <div className="bg-white border border-slate-200/90 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <Truck className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-xs font-black text-slate-800 block">کرایه پیش‌فرض پیک</span>
+                        <span className="text-[10px] text-slate-400 font-normal">پایه هزینه ارسال سفارشات موتوری</span>
+                      </div>
+                    </div>
+                    <div className="relative w-full sm:w-44 shrink-0">
+                      <input
+                        type="number"
+                        value={posDeliveryFeeFixed}
+                        onChange={(e) => {
+                          const fee = Math.max(0, Number(e.target.value) || 0);
+                          setPosDeliveryFeeFixed(fee);
+                          setSettingsDelivery(fee);
+                        }}
+                        className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-lg py-1.5 pr-3 pl-12 text-xs font-bold text-slate-800 outline-none font-mono text-left"
+                        placeholder="0"
+                      />
+                      <span className="absolute left-3 top-2 text-[10px] text-slate-400 font-medium pointer-events-none">تومان</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
+
+              <button
+                type="submit"
+                className="w-full h-10 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-md shadow-orange-600/15 cursor-pointer active:scale-[0.98] transition-all text-xs border-none flex items-center justify-center gap-2"
+              >
+                <Check className="w-4 h-4" />
+                <span>بروزرسانی نهایی تنظیمات و هویت فروشگاه</span>
+              </button>
+            </form>
 
             {/* DEVELOPER SETTINGS - LOCAL STATE CLEAR */}
             <div className="mt-8 pt-6 border-t border-slate-150 space-y-3">
@@ -6520,10 +6654,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* MODAL: CATEGORY MANAGER */}
       {isCategoryModalOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print" 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 no-print overflow-x-hidden" 
           style={{ direction: 'rtl' }}
         >
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full flex flex-col max-h-[90vh] overflow-hidden border border-slate-200">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full flex flex-col max-h-[90vh] overflow-hidden border border-slate-200 overflow-x-hidden">
             
             {/* Modal Header */}
             <div className="bg-slate-900 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -6533,7 +6667,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div>
                   <h4 className="font-extrabold text-sm text-white">مدیریت دسته‌بندی‌های منو</h4>
-                  <p className="text-slate-400 text-[10px] mt-0.5">افزودن، تغییر نام و حذف کامل دسته‌بندی‌ها</p>
+                  <p className="text-slate-400 text-[10px] mt-0.5">افزودن، تغییر نام و حذف دسته‌بندی‌ها</p>
                 </div>
               </div>
               <button
@@ -6560,15 +6694,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             )}
 
             {/* Modal Body */}
-            <div className="p-5 overflow-y-auto space-y-5 bg-slate-50 flex-1">
+            <div className="p-4 sm:p-5 overflow-y-auto overflow-x-hidden space-y-4 sm:space-y-5 bg-slate-50 flex-1">
               
               {/* Section 1: Add New Category */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-extrabold text-slate-800">
-                    ➕ افزودن دسته‌بندی جدید
+              <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs space-y-3 w-full">
+                <div className="flex items-center justify-between gap-1">
+                  <label className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+                    <Plus className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                    <span>افزودن دسته‌بندی جدید</span>
                   </label>
-                  <span className="text-[10px] text-slate-500 font-bold">همراه با انتخاب رنگ زمینه اختصاصی در صندوق POS</span>
+                  <span className="text-[10px] text-slate-400 hidden sm:inline whitespace-nowrap">تنظیم رنگ زمینه اختصاصی در صندوق POS</span>
                 </div>
 
                 <form 
@@ -6576,9 +6711,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     e.preventDefault();
                     handleAddCategory();
                   }}
-                  className="space-y-3"
+                  className="space-y-3 w-full"
                 >
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2 w-full">
                     <input
                       type="text"
                       value={newCategoryNameInput}
@@ -6589,27 +6724,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           handleAddCategory();
                         }
                       }}
-                      placeholder="نام دسته (مثلا: پیتزا، دسر، سوخاری، پکیج ویژه...)"
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-orange-500 focus:bg-white transition-all"
+                      placeholder="نام دسته (مثلاً: پیتزا، دسر، سوخاری...)"
+                      className="w-full sm:flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-orange-500 focus:bg-white transition-all"
                     />
                     <button
                       type="button"
                       onClick={handleAddCategory}
-                      className="bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs px-5 py-2 rounded-xl transition-all shadow-xs active:scale-95 cursor-pointer shrink-0 flex items-center gap-1.5 border-none"
+                      className="w-full sm:w-auto h-10 px-4 bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs rounded-xl transition-all shadow-xs active:scale-[0.98] cursor-pointer shrink-0 flex items-center justify-center gap-1.5 border-none whitespace-nowrap"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="w-4 h-4 shrink-0" />
                       <span>افزودن دسته‌بندی</span>
                     </button>
                   </div>
 
                   {/* Quick Color Swatches Palette */}
                   <div className="space-y-2 pt-1 border-t border-slate-100">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-1">
                       <span className="text-[11px] font-extrabold text-slate-700 flex items-center gap-1.5">
-                        <Palette className="w-3.5 h-3.5 text-orange-500" />
-                        رنگ تم و شناسه کارت‌های غذا در POS:
+                        <Palette className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                        رنگ تم در POS:
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <span className="text-[10px] text-slate-400 font-mono dir-ltr">{newCategoryColorInput}</span>
                         <label className="relative cursor-pointer flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-lg border border-slate-200 transition-colors">
                           <span className="text-[10px] font-bold text-slate-700">رنگ دلخواه</span>
@@ -6628,7 +6763,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5">
+                    <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5">
                       {CATEGORY_COLOR_SWATCHES.map((swatch) => {
                         const isChosen = newCategoryColorInput.toLowerCase() === swatch.hex.toLowerCase();
                         return (
@@ -6728,7 +6863,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       >
                         {isEditing ? (
                           <div className="space-y-3">
-                            <div className="flex items-center gap-2 flex-wrap">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                               <input
                                 type="text"
                                 value={editingCategoryNameInput}
@@ -6739,36 +6874,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     handleRenameCategory(cat.id);
                                   }
                                 }}
-                                className="flex-1 min-w-[140px] bg-orange-50/60 border border-orange-400 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 outline-none"
+                                className="w-full sm:flex-1 bg-orange-50/60 border border-orange-400 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 outline-none"
                                 autoFocus
                               />
-                              <button
-                                type="button"
-                                onClick={() => handleRenameCategory(cat.id)}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1 shadow-xs"
-                              >
-                                <Check className="w-4 h-4" />
-                                <span>ذخیره</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingCategoryId(null);
-                                  setEditingCategoryNameInput('');
-                                  setEditingCategoryColorInput('#ea580c');
-                                }}
-                                className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1"
-                              >
-                                <X className="w-4 h-4" />
-                                <span>انصراف</span>
-                              </button>
+                              <div className="flex items-center gap-2 justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRenameCategory(cat.id)}
+                                  className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border-none flex items-center justify-center gap-1 shadow-xs"
+                                >
+                                  <Check className="w-4 h-4" />
+                                  <span>ذخیره</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingCategoryId(null);
+                                    setEditingCategoryNameInput('');
+                                    setEditingCategoryColorInput('#ea580c');
+                                  }}
+                                  className="flex-1 sm:flex-initial bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border-none flex items-center justify-center gap-1"
+                                >
+                                  <X className="w-4 h-4" />
+                                  <span>انصراف</span>
+                                </button>
+                              </div>
                             </div>
 
                             {/* Editing Color Palette */}
                             <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                              <div className="flex items-center justify-between">
+                              <div className="flex items-center justify-between gap-1">
                                 <span className="text-[10px] font-extrabold text-slate-700">تغییر رنگ این دسته‌بندی:</span>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1.5">
                                   <span className="text-[10px] font-mono text-slate-400 dir-ltr">{editingCategoryColorInput}</span>
                                   <label className="relative cursor-pointer flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
                                     <span className="text-[10px] font-bold text-slate-600">انتخاب سفارشی</span>
@@ -6786,7 +6923,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   </label>
                                 </div>
                               </div>
-                              <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5">
+                              <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5">
                                 {CATEGORY_COLOR_SWATCHES.map((swatch) => {
                                   const isSelected = editingCategoryColorInput.toLowerCase() === swatch.hex.toLowerCase();
                                   return (
@@ -6810,14 +6947,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center justify-between gap-2 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
                               <span 
-                                className="w-5 h-5 rounded-lg shrink-0 border border-slate-300 shadow-2xs" 
+                                className="w-4 h-4 rounded-md shrink-0 border border-slate-300 shadow-2xs" 
                                 style={{ backgroundColor: catStyles.hex }}
                               ></span>
-                              <span className="text-xs font-extrabold text-slate-800 truncate">{cat.name}</span>
-                              <span className="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0">
+                              <span className="text-xs font-bold text-slate-800 truncate">{cat.name}</span>
+                              <span className="bg-slate-100 text-slate-600 text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap">
                                 {count.toLocaleString('fa-IR')} غذا
                               </span>
                             </div>
@@ -6831,16 +6968,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setEditingCategoryColorInput(cat.backgroundColor || '#ea580c');
                                 }}
                                 title="تغییر نام و رنگ دسته‌بندی"
-                                className="p-1.5 text-slate-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer border-none flex items-center gap-1 text-[10px] font-bold"
+                                className="h-7 px-2 text-slate-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer border-none flex items-center gap-1 text-[10px] font-bold whitespace-nowrap"
                               >
-                                <Edit className="w-3.5 h-3.5" />
+                                <Edit className="w-3.5 h-3.5 shrink-0" />
                                 <span>ویرایش</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteCategory(cat.id, cat.name)}
                                 title="حذف دسته‌بندی"
-                                className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer border-none"
+                                className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer border-none flex items-center justify-center shrink-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -6905,70 +7042,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 overflow-y-auto space-y-4 bg-slate-50 flex-1">
-              
-              {([
-                { type: 'none', label: 'بدون بسته‌بندی', icon: X, desc: 'سفارشات معمولی بدون هزینه اضافی' },
-                { type: 'simple', label: 'بسته‌بندی ساده', icon: Package, desc: 'ظروف استاندارد آلومینیومی یا فومی' },
-                { type: 'special', label: 'بسته‌بندی ویژه', icon: Sparkles, desc: 'ظروف ماکروویوی لوکس همراه با قاشق و چنگال' },
-              ] as const).map(({ type, label, icon: ItemIcon, desc }) => (
-                <div key={type} className="bg-white p-4 rounded-xl border border-slate-200/80 space-y-2.5 shadow-xs">
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-3 bg-slate-50 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {([
+                  { type: 'none', label: 'بدون بسته‌بندی', icon: X, desc: 'بدون هزینه' },
+                  { type: 'simple', label: 'بسته‌بندی ساده', icon: Package, desc: 'ظروف استاندارد' },
+                  { type: 'special', label: 'بسته‌بندی ویژه', icon: Sparkles, desc: 'ظروف ماکروویوی لوکس' },
+                ] as const).map(({ type, label, icon: ItemIcon, desc }) => (
+                  <div key={type} className="bg-white p-3 rounded-xl border border-slate-200/80 space-y-2 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <ItemIcon className="w-3.5 h-3.5 text-orange-600" />
+                        <label className="text-xs font-extrabold text-slate-800">
+                          {label}
+                        </label>
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-normal">{desc}</span>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        value={packagingPrices[type]}
+                        onChange={(e) => {
+                          const price = Math.max(0, Number(e.target.value) || 0);
+                          setPackagingPrices(prev => ({ ...prev, [type]: price }));
+                        }}
+                        className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-lg py-1.5 pr-2.5 pl-11 text-xs font-bold text-slate-800 outline-none transition-all font-mono"
+                        placeholder="۰"
+                      />
+                      <span className="absolute left-2.5 top-2 text-[10px] text-slate-400 font-medium pointer-events-none">
+                        تومان
+                      </span>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Fixed Delivery Fee */}
+                <div className="bg-white p-3 rounded-xl border border-slate-200/80 space-y-2 shadow-xs">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <ItemIcon className="w-4 h-4 text-orange-600" />
+                      <Truck className="w-3.5 h-3.5 text-blue-600" />
                       <label className="text-xs font-extrabold text-slate-800">
-                        {label}
+                        کرایه پیش‌فرض پیک:
                       </label>
                     </div>
-                    <span className="text-[10px] text-slate-400 font-normal">{desc}</span>
+                    <span className="text-[10px] text-slate-400 font-normal">پایه ارسال</span>
                   </div>
                   <div className="relative">
                     <input
                       type="number"
-                      value={packagingPrices[type]}
+                      value={posDeliveryFeeFixed}
                       onChange={(e) => {
-                        const price = Math.max(0, Number(e.target.value) || 0);
-                        setPackagingPrices(prev => ({ ...prev, [type]: price }));
+                        const fee = Math.max(0, Number(e.target.value) || 0);
+                        setPosDeliveryFeeFixed(fee);
+                        setSettingsDelivery(fee);
                       }}
-                      className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-3 pl-12 text-xs font-bold text-slate-800 outline-none transition-all"
-                      placeholder="قیمت به تومان"
+                      className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-lg py-1.5 pr-2.5 pl-11 text-xs font-bold text-slate-800 outline-none transition-all font-mono"
+                      placeholder="۰"
                     />
-                    <span className="absolute left-3 top-2.5 text-[11px] text-slate-400 font-medium pointer-events-none">
+                    <span className="absolute left-2.5 top-2 text-[10px] text-slate-400 font-medium pointer-events-none">
                       تومان
                     </span>
                   </div>
                 </div>
-              ))}
-
-              {/* Fixed Delivery Fee */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200/80 space-y-2.5 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <Truck className="w-4 h-4 text-orange-600" />
-                    <label className="text-xs font-extrabold text-slate-800">
-                      کرایه ارسال پیش‌فرض (پیک):
-                    </label>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-normal">پایه محاسبات سفارش پیک</span>
-                </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={posDeliveryFeeFixed}
-                    onChange={(e) => {
-                      const fee = Math.max(0, Number(e.target.value) || 0);
-                      setPosDeliveryFeeFixed(fee);
-                      setSettingsDelivery(fee);
-                    }}
-                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-200 rounded-xl py-2 pr-3 pl-12 text-xs font-bold text-slate-800 outline-none transition-all"
-                    placeholder="هزینه پایه ارسال"
-                  />
-                  <span className="absolute left-3 top-2.5 text-[11px] text-slate-400 font-medium pointer-events-none">
-                    تومان
-                  </span>
-                </div>
               </div>
-
             </div>
 
             {/* Modal Footer */}

@@ -79,6 +79,16 @@ export function isValidSale(order: Pick<Order, 'status'>): boolean {
   return order.status !== 'cancelled' && order.status !== 'voided';
 }
 
+export function normalizeDateDigits(str: string | null | undefined): string {
+  if (!str) return '';
+  return str
+    .replace(/[\u200e\u200f\u061c\s]/g, '')
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/-/g, '/')
+    .trim();
+}
+
 // Helper function to normalize Persian/Arabic characters and convert all digits to English digits for bulletproof search
 export function normalizePersianString(str: string): string {
   if (!str) return '';
@@ -188,4 +198,3 @@ export function getDeliveryPriceForDistance(
   }
   return sorted[sorted.length - 1]?.price ?? fallbackFee;
 }
-
