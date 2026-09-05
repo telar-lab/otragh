@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Debug;
 
 use App\Http\Controllers\Controller;
+use App\Services\Sms\SmsIrProvider;
+use App\Services\Sms\SmsProvider;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -126,6 +128,41 @@ final class TempDebugController extends Controller
             'configured_matches_account_line' => $matches,
             'provider_status' => $providerStatus,
             'provider_message' => is_string($providerMessage) ? $providerMessage : null,
+        ]);
+    }
+
+    public function smsDelivery(Request $request): JsonResponse
+    {
+        $this->assertAllowed($request);
+
+        $id = (int) $request->query('id');
+        $row = DB::table('sms_messages')->where('id', $id)->first([
+            'id', 'order_id', 'status', 'provider_message_id', 'failure_reason', 'sent_at',
+        ]);
+        if ($row === null) {
+            abort(404);
+        }
+
+        $providerMessageId = is_string($row->provider_message_id) ? $row->provider_message_id : '';
+        $bound = app(SmsProvider::class);
+        $report = $providerMessageId === '' || ! $bound instanceof SmsIrProvider
+            ? [
+                'delivery_state' => null,
+                'delivery_label' => null,
+                'http' => 0,
+                'provider_status' => null,
+                'provider_message' => $providerMessageId === '' ? 'no provider_message_id' : 'smsir driver not active',
+            ]
+            : $bound->fetchDeliveryReport($providerMessageId);
+
+        return response()->json([
+            'sms_message_id' => $row->id,
+            'order_id' => $row->order_id,
+            'our_status' => $row->status,
+            'failure_reason' => $row->failure_reason,
+            'provider_message_id' => $row->provider_message_id,
+            'sent_at' => $row->sent_at,
+            'smsir' => $report,
         ]);
     }
 

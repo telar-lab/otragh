@@ -5,6 +5,7 @@ namespace App\Services\Sms;
 use App\Support\PhoneNormalizer;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 final class SmsIrProvider implements SmsProvider
@@ -13,6 +14,19 @@ final class SmsIrProvider implements SmsProvider
     private const VERIFY_URL = 'https://api.sms.ir/v1/send/verify';
 
     private const BULK_URL = 'https://api.sms.ir/v1/send/bulk';
+
+    private const REPORT_URL = 'https://api.sms.ir/v1/send';
+
+    /** @see https://sms.ir/rest-api/ — کدهای وضعیت دلیوری */
+    private const DELIVERY_LABELS = [
+        1 => 'رسیده به گوشی',
+        2 => 'نرسیده به گوشی',
+        3 => 'پردازش در مخابرات',
+        4 => 'نرسیده به مخابرات',
+        5 => 'رسیده به مخابرات',
+        6 => 'خطا',
+        7 => 'لیست سیاه',
+    ];
 
     public function __construct(
         private readonly ?string $apiKey,
@@ -126,10 +140,88 @@ final class SmsIrProvider implements SmsProvider
 
         $messageId = $response->json('data.messageIds.0');
         $cost = $response->json('data.cost');
+        $packId = $response->json('data.packId');
+
+        $this->logProvider('SMS.ir bulk accept', [
+            'http' => $response->status(),
+            'provider_status' => $status,
+            'provider_message' => $response->json('message'),
+            'pack_id' => $packId,
+            'message_id' => $messageId,
+            'cost' => $cost,
+        ]);
+
+        if ($messageId === null || $messageId === '' || (int) $messageId === 0) {
+            throw new RuntimeException(
+                'SMS.ir accepted the request but did not queue a message (messageIds=0 is blacklist on a non-service line).'
+            );
+        }
+
+        $report = $this->fetchDeliveryReport((string) $messageId);
+        $deliveryState = $report['delivery_state'];
+        if ($deliveryState === 7) {
+            throw new RuntimeException(
+                'شماره گیرنده در لیست سیاه پیامک تبلیغاتی است. فاکتور با خط خدماتی SMS.ir ارسال شود (متد Verify به لیست سیاه می‌رسد، Bulk نه).'
+            );
+        }
 
         return [
-            'provider_message_id' => $messageId !== null ? (string) $messageId : null,
+            'provider_message_id' => (string) $messageId,
             'cost' => $cost !== null ? (float) $cost : null,
         ];
+    }
+
+    /**
+     * @return array{delivery_state:?int, delivery_label:?string, http:int, provider_status:mixed, provider_message:mixed}
+     */
+    public function fetchDeliveryReport(string $providerMessageId): array
+    {
+        $empty = [
+            'delivery_state' => null,
+            'delivery_label' => null,
+            'http' => 0,
+            'provider_status' => null,
+            'provider_message' => null,
+        ];
+
+        if ($this->apiKey === null || $this->apiKey === '' || $providerMessageId === '') {
+            return $empty;
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'Accept' => 'application/json',
+                'x-api-key' => $this->apiKey,
+            ])->timeout(15)->get(self::REPORT_URL.'/'.$providerMessageId);
+        } catch (RequestException) {
+            return $empty;
+        }
+
+        $state = $response->json('data.deliveryState');
+        $stateInt = is_numeric($state) ? (int) $state : null;
+        $payload = [
+            'delivery_state' => $stateInt,
+            'delivery_label' => $stateInt !== null ? (self::DELIVERY_LABELS[$stateInt] ?? null) : null,
+            'http' => $response->status(),
+            'provider_status' => $response->json('status'),
+            'provider_message' => $response->json('message'),
+        ];
+
+        $this->logProvider('SMS.ir delivery report', [
+            'message_id' => $providerMessageId,
+            ...$payload,
+        ]);
+
+        return $payload;
+    }
+
+    /** @param array<string, mixed> $context */
+    private function logProvider(string $event, array $context): void
+    {
+        if (app()->environment('production')) {
+            return;
+        }
+
+        Log::info($event, $context);
     }
 }

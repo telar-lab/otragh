@@ -76,7 +76,12 @@ class SmsIrProviderTest extends TestCase
             'https://api.sms.ir/v1/send/bulk' => Http::response([
                 'status' => 1,
                 'message' => 'موفق',
-                'data' => ['messageIds' => [99], 'cost' => 1.0],
+                'data' => ['messageIds' => [99], 'packId' => 'pack-1', 'cost' => 1.0],
+            ], 200),
+            'https://api.sms.ir/v1/send/99' => Http::response([
+                'status' => 1,
+                'message' => 'موفق',
+                'data' => ['messageId' => 99, 'deliveryState' => 1, 'cost' => 1.0],
             ], 200),
         ]);
 
@@ -89,5 +94,44 @@ class SmsIrProviderTest extends TestCase
                 && $request['lineNumber'] === 30004007500085
                 && $request['mobiles'] === ['09120001111'];
         });
+    }
+
+    public function test_bulk_send_rejects_blacklist_message_id_zero(): void
+    {
+        Http::fake([
+            'https://api.sms.ir/v1/send/bulk' => Http::response([
+                'status' => 1,
+                'message' => 'موفق',
+                'data' => ['messageIds' => [0], 'cost' => 0],
+            ], 200),
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('messageIds=0');
+
+        (new SmsIrProvider('key', '1', 'CODE', '30004007500085'))
+            ->sendTransactional('09120001111', 'invoice');
+    }
+
+    public function test_bulk_send_rejects_delivery_state_blacklist(): void
+    {
+        Http::fake([
+            'https://api.sms.ir/v1/send/bulk' => Http::response([
+                'status' => 1,
+                'message' => 'موفق',
+                'data' => ['messageIds' => [705090137], 'cost' => 5],
+            ], 200),
+            'https://api.sms.ir/v1/send/705090137' => Http::response([
+                'status' => 1,
+                'message' => 'موفق',
+                'data' => ['messageId' => 705090137, 'deliveryState' => 7],
+            ], 200),
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('لیست سیاه');
+
+        (new SmsIrProvider('key', '1', 'CODE', '30004007500085'))
+            ->sendTransactional('09120001111', 'invoice');
     }
 }
