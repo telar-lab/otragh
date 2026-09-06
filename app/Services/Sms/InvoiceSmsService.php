@@ -7,23 +7,20 @@ use App\Enums\SmsMessageStatus;
 use App\Jobs\SendInvoiceSmsJob;
 use App\Models\Order;
 use App\Models\SmsMessage;
-use App\Services\Store\StoreSettingsService;
 use App\Support\PersianDigits;
-use App\Support\PhoneNormalizer;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use RuntimeException;
 
 final class InvoiceSmsService
 {
-    public function __construct(
-        private readonly StoreSettingsService $storeSettings,
-    ) {}
+    /** SMS.ir Verify status 114: each parameter value max 25 characters. */
+    private const VERIFY_VALUE_MAX_CHARS = 25;
 
     public function queueForOrder(Order $order): SmsMessage
     {
-        $this->assertBulkSmsConfigured();
+        $this->assertPaidInvoice($order);
+        $this->assertVerifyTemplateConfigured();
 
         $existing = SmsMessage::query()->where('order_id', $order->id)->first();
         if ($existing !== null) {
@@ -84,21 +81,10 @@ final class InvoiceSmsService
         return $message->fresh() ?? $message;
     }
 
-    private function assertBulkSmsConfigured(): void
-    {
-        if (config('otragh.sms.driver') !== 'smsir') {
-            return;
-        }
-
-        $line = trim((string) config('services.smsir.line_number'));
-        if ($line === '') {
-            throw ValidationException::withMessages([
-                'sms' => ['ارسال پیامک فاکتور نیاز به شماره خط SMS.ir دارد. SMSIR_LINE_NUMBER را در محیط سرور تنظیم کنید.'],
-            ]);
-        }
-    }
-
-    public function composeBody(Order $order): string
+    /**
+     * @return list<array{name: string, value: string}>
+     */
+    public function verifyParameters(Order $order): array
     {
         $order->loadMissing(['items', 'customer']);
         $name = trim((string) ($order->customer->name ?? ''));
@@ -106,41 +92,74 @@ final class InvoiceSmsService
             $name = 'مشتری';
         }
 
-        $lines = [];
-        foreach ($order->items as $item) {
-            $lines[] = '• '.$item->name.' × '.PersianDigits::integer((int) $item->quantity);
+        return [
+            ['name' => 'NAME', 'value' => $this->clipVerifyValue($name)],
+            ['name' => 'TOKEN', 'value' => $this->clipVerifyValue($this->itemSummary($order))],
+            ['name' => 'CODE', 'value' => $this->clipVerifyValue(PersianDigits::tomanAmount((int) $order->total_amount))],
+            ['name' => 'PRICE', 'value' => $this->clipVerifyValue((string) $order->order_number)],
+        ];
+    }
+
+    public function composeBody(Order $order): string
+    {
+        $params = [];
+        foreach ($this->verifyParameters($order) as $row) {
+            $params[$row['name']] = $row['value'];
         }
-
-        $paid = in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true);
-        $paymentLabel = $paid ? 'پرداخت شد' : 'پرداخت نشد';
-
-        $phone = $this->footerPhone();
 
         return implode("\n", [
             'مرغ بریان اتراق',
-            '',
-            $name.' عزیز، فاکتور شما:',
-            '',
-            ...$lines,
-            '',
-            'مبلغ: '.PersianDigits::tomanAmount((int) $order->total_amount).' تومان | '.$paymentLabel,
-            'فاکتور: '.$order->order_number,
-            '',
+            $params['NAME'].' عزیز، فاکتور شما:',
+            $params['TOKEN'],
+            'مبلغ: '.$params['CODE'].' تومان | پرداخت شد',
+            'فاکتور: '.$params['PRICE'],
             'بدون کاغذ، برای طبیعت 🌱',
             'یه بریونی معمولی نیست..',
-            $phone,
+            '۰۹۱۱۷۴۰۰۲۸۱',
         ]);
     }
 
-    private function footerPhone(): string
+    private function assertPaidInvoice(Order $order): void
     {
-        $raw = (string) $this->storeSettings->current()->phone;
-        try {
-            $normalized = PhoneNormalizer::normalize($raw);
-        } catch (InvalidArgumentException) {
-            $normalized = null;
+        if (in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
+            return;
         }
 
-        return PersianDigits::fromWestern($normalized ?? preg_replace('/\D+/', '', $raw) ?? '');
+        throw ValidationException::withMessages([
+            'sms' => ['این قالب پیامک فقط برای فاکتورهای پرداخت‌شده (نقد یا کارت‌خوان) است.'],
+        ]);
+    }
+
+    private function assertVerifyTemplateConfigured(): void
+    {
+        if (config('otragh.sms.driver') !== 'smsir') {
+            return;
+        }
+
+        $templateId = trim((string) config('services.smsir.invoice_template_id'));
+        if ($templateId === '' || (int) $templateId <= 0) {
+            throw ValidationException::withMessages([
+                'sms' => ['ارسال پیامک فاکتور نیاز به قالب Verify در SMS.ir دارد. SMSIR_INVOICE_TEMPLATE_ID را در محیط سرور تنظیم کنید.'],
+            ]);
+        }
+    }
+
+    private function itemSummary(Order $order): string
+    {
+        $parts = [];
+        foreach ($order->items as $item) {
+            $parts[] = $item->name.' ×'.(int) $item->quantity;
+        }
+
+        return implode('، ', $parts);
+    }
+
+    private function clipVerifyValue(string $value): string
+    {
+        if (mb_strlen($value, 'UTF-8') <= self::VERIFY_VALUE_MAX_CHARS) {
+            return $value;
+        }
+
+        return mb_substr($value, 0, self::VERIFY_VALUE_MAX_CHARS - 3, 'UTF-8').'...';
     }
 }
