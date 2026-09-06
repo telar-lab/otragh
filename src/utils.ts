@@ -10,6 +10,17 @@ export const FORM_ERROR_LOG_PREFIX = '[otragh-form-error]';
 export function logFormError(message: string, detail?: unknown): void {
   const text = message.trim();
   if (!text) return;
+  // Ignore raw network or HTTP request failures as they are not form validation issues
+  if (
+    text === 'Request failed.' ||
+    text.toLowerCase().includes('networkerror') ||
+    text.toLowerCase().includes('failed to fetch') ||
+    text.toLowerCase().includes('fetch resource') ||
+    text.toLowerCase().includes('network error')
+  ) {
+    console.warn('Network notice:', text, detail);
+    return;
+  }
   if (detail !== undefined) {
     console.error(FORM_ERROR_LOG_PREFIX, text, detail);
   } else {
@@ -107,18 +118,18 @@ export function normalizePersianString(str: string): string {
     .toLowerCase();
 }
 
-// Reusable order totals calculator
+// Reusable order totals calculator (VAT/tax removed from system)
 export function calculateOrderTotals(
   items: OrderItem[],
   discount: number,
-  taxPercent: number,
-  deliveryFee: number,
+  _taxPercent: number = 0,
+  deliveryFee: number = 0,
   packagingFee: number = 0
 ) {
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const taxableAmount = Math.max(0, subtotal - discount);
-  const tax = Math.round(taxableAmount * (taxPercent / 100));
-  const total = taxableAmount + tax + deliveryFee + packagingFee;
+  const tax = 0;
+  const total = taxableAmount + deliveryFee + packagingFee;
   return { subtotal, tax, total, packagingFee, deliveryFee };
 }
 

@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Order, StoreSettings } from '../types';
-import { formatNumericIdentifier, logFormError } from '../utils';
+import { formatNumericIdentifier } from '../utils';
 import { Printer, X, Check } from 'lucide-react';
 
 import logoImage from '../assets/images/otragh.jpg';
@@ -51,8 +51,15 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
         setSmsSentSuccess(false);
       }, 4000);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'ارسال پیامک فاکتور ناموفق بود.';
-      logFormError(message, err);
+      const isNetworkOrTechnical = err instanceof Error && (
+        err.message === 'Request failed.' ||
+        err.message.toLowerCase().includes('fetch') ||
+        err.message.toLowerCase().includes('networkerror')
+      );
+      const message = !isNetworkOrTechnical && err instanceof Error && err.message
+        ? err.message
+        : 'ارسال پیامک فاکتور ناموفق بود. لطفاً اتصال اینترنت را بررسی کنید.';
+      console.warn('Notice sending thermal invoice SMS:', err);
       setSmsError(message);
     } finally {
       setSmsBusy(false);
@@ -185,12 +192,6 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                 <div className="flex flex-wrap justify-between gap-x-2 items-baseline text-red-600">
                   <span>تخفیف ویژه:</span>
                   <span className="font-bold">- {order.discount.toLocaleString('fa-IR')} تومان</span>
-                </div>
-              )}
-              {order.tax > 0 && (
-                <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
-                  <span className="text-slate-500">مالیات ارزش افزوده ({settings.taxPercent}٪):</span>
-                  <span className="font-medium text-slate-950">{order.tax.toLocaleString('fa-IR')} تومان</span>
                 </div>
               )}
               {order.deliveryFee > 0 && (
@@ -333,12 +334,6 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               <div className="flex justify-between">
                 <span>تخفیف:</span>
                 <span>-{order.discount.toLocaleString('fa-IR')}</span>
-              </div>
-            )}
-            {order.tax > 0 && (
-              <div className="flex justify-between">
-                <span>مالیات:</span>
-                <span>{order.tax.toLocaleString('fa-IR')}</span>
               </div>
             )}
             {order.deliveryFee > 0 && (

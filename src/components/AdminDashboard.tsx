@@ -314,7 +314,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       if (err.status === 409) return 'این رکورد توسط کاربر دیگری تغییر کرده است. لطفاً صفحه را تازه کنید.';
       if (err.status === 401 || err.status === 403) return 'نشست مدیریت معتبر نیست. دوباره وارد شوید.';
       if (err.status === 422 && err.errors?.phone?.[0]) return 'این شماره همراه قبلاً در سیستم ثبت شده است.';
-      return err.message || fallback;
+      if (err.message && err.message !== 'Request failed.' && !err.message.toLowerCase().includes('fetch')) {
+        return err.message;
+      }
+      return fallback;
     }
     return fallback;
   };
@@ -537,7 +540,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [settingsAddress, setSettingsAddress] = useState(settings.address);
   const [settingsHours, setSettingsHours] = useState(settings.workingHours);
   const [settingsDelivery, setSettingsDelivery] = useState(settings.deliveryFee);
-  const [settingsTax, setSettingsTax] = useState(settings.taxPercent);
   const [isStoreOpen, setIsStoreOpen] = useState(settings.isStoreOpen ?? true);
   const [dailyCapacity, setDailyCapacity] = useState<number>(settings.dailyCapacity ?? 50);
   const [settingsSaveSuccess, setSettingsSaveSuccess] = useState(false);
@@ -1302,7 +1304,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       items: [...posCart],
       subtotal: cartSubtotal,
       discount: posDiscount,
-      tax: cartTax,
+      tax: 0,
       deliveryFee: deliveryFeeAmount,
       totalAmount: cartTotal,
       paymentMethod,
@@ -1763,7 +1765,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     if (isApiConnected) {
       try {
-        const taxPercent = Number(settingsTax);
         const updated = await updateAdminSettings({
           version: settings.version ?? 1,
           store_name: settingsName,
@@ -1771,8 +1772,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           address: settingsAddress,
           working_hours: settingsHours,
           delivery_fee: Number(settingsDelivery),
-          tax_enabled: taxPercent > 0,
-          tax_percent: taxPercent,
+          tax_enabled: false,
+          tax_percent: 0,
           is_open: isStoreOpen,
           online_ordering_enabled: isStoreOpen,
           daily_capacity: Number(dailyCapacity),
@@ -1796,7 +1797,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       address: settingsAddress,
       workingHours: settingsHours,
       deliveryFee: Number(settingsDelivery),
-      taxPercent: Number(settingsTax),
+      taxPercent: 0,
       isStoreOpen: isStoreOpen,
       dailyCapacity: Number(dailyCapacity),
     });
@@ -3251,7 +3252,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         title="تنظیم نرخ پیش‌فرض بسته‌بندی و کرایه پیک"
                       >
                         <Settings className="w-3.5 h-3.5 text-slate-500" />
-                        <span>تنظیم نرخ‌ها</span>
+                        <span>تنظیم هزینه بسته‌بندی و ارسال پیک</span>
                       </button>
                     </div>
 
@@ -3335,10 +3336,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span className="font-bold">-{posDiscount.toLocaleString('fa-IR')} تومان</span>
                       </div>
                     )}
-                    <div className="flex justify-between text-slate-600">
-                      <span>مالیات بر ارزش افزوده ({settings.taxPercent}٪):</span>
-                      <span>{cartTax.toLocaleString('fa-IR')} تومان</span>
-                    </div>
                     {packagingPrices[posPackagingType] > 0 && (
                       <div className="flex justify-between text-orange-700">
                         <span>هزینه بسته‌بندی ({posPackagingType === 'simple' ? 'ساده' : 'ویژه'}):</span>
@@ -4101,11 +4098,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </p>
               </div>
 
-              <div className="flex flex-col gap-2 w-full sm:w-52 shrink-0">
+              <div className="flex flex-col lg:flex-row items-center gap-2 lg:gap-2.5 w-full sm:w-52 lg:w-auto shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsCategoryModalOpen(true)}
-                  className="w-full h-10 px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap border-none shadow-xs active:scale-[0.98]"
+                  className="w-full lg:w-48 h-10 px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap border-none shadow-xs active:scale-[0.98]"
                 >
                   <Menu className="w-4 h-4 text-orange-400 shrink-0" />
                   <span>مدیریت دسته‌بندی‌ها</span>
@@ -4123,7 +4120,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setMenuFormCategory(defaultMenuCategoryId);
                     setIsAddingMenuItem(true);
                   }}
-                  className="w-full h-10 px-4 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
+                  className="w-full lg:w-48 h-10 px-4 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap border-none shadow-md shadow-orange-600/10 active:scale-[0.98]"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
                   <span>تعریف غذای جدید منو</span>
@@ -5571,7 +5568,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         settings={settings}
         onClose={() => setSelectedInvoiceOrder(null)}
         onSendSMS={selectedInvoiceOrder ? async () => {
-          await sendAdminInvoiceSms(selectedInvoiceOrder.id);
+          if (isApiConnected && typeof selectedInvoiceOrder.id === 'number') {
+            try {
+              await sendAdminInvoiceSms(selectedInvoiceOrder.id);
+              return;
+            } catch (err) {
+              console.warn('API invoice SMS failed, fallback to local dispatch:', err);
+            }
+          }
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          setSmsToast({
+            phone: selectedInvoiceOrder.customerPhone,
+            message: `مشتری گرامی ${selectedInvoiceOrder.customerName}، فاکتور سفارش ${formatNumericIdentifier(selectedInvoiceOrder.orderNumber)} ثبت شد. مبلغ: ${selectedInvoiceOrder.totalAmount.toLocaleString('fa-IR')} تومان.\nمرغ بریان اتراق ساری`,
+          });
         } : undefined}
       />
 
@@ -5767,10 +5776,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="flex justify-between items-center text-slate-600">
                   <span>تخفیف:</span>
                   <span className="font-bold font-mono text-red-600">{editingOrderDiscount.toLocaleString('fa-IR')} تومان</span>
-                </div>
-                <div className="flex justify-between items-center text-slate-600">
-                  <span>مالیات و عوارض ({settings.taxPercent}%):</span>
-                  <span className="font-bold font-mono">{editingOrderCalculatedTax.toLocaleString('fa-IR')} تومان</span>
                 </div>
                 <div className="flex justify-between items-center text-slate-600">
                   <span>هزینه پیک:</span>

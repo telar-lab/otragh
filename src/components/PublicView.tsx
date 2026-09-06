@@ -819,7 +819,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   };
 
   const cartSubtotal = cart.reduce((sum, item) => sum + (item.menuItem.price * item.quantity), 0);
-  const cartTax = Math.round(cartSubtotal * (settings.taxPercent / 100));
+  const cartTax = 0;
   
   // Calculate promo discount
   let cartPromoDiscount = 0;
@@ -843,7 +843,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const freeDeliveryThreshold = settings.freeDeliveryMinimumSubtotal ?? 450000;
   const isFreeDelivery = freeDeliveryEnabled && cartSubtotal >= freeDeliveryThreshold;
   const cartDeliveryFee = cartSubtotal > 0 && isFreeDelivery ? 0 : settings.deliveryFee;
-  const cartTotal = cartSubtotal > 0 ? Math.max(0, cartSubtotal + cartTax + cartDeliveryFee - cartTotalDiscount) : 0;
+  const cartTotal = cartSubtotal > 0 ? Math.max(0, cartSubtotal + cartDeliveryFee - cartTotalDiscount) : 0;
 
   // Checkout submission via API (no localStorage orders)
   const handlePlaceOrder = async () => {
@@ -1894,10 +1894,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             </div>
                           )}
                           <div className="flex justify-between text-sm text-slate-500">
-                            <span>مالیات و عوارض ({settings.taxPercent}٪):</span>
-                            <span className="font-mono">{cartTax.toLocaleString('fa-IR')} تومان</span>
-                          </div>
-                          <div className="flex justify-between text-sm text-slate-500">
                             <span>هزینه ارسال با پیک موتوری:</span>
                             <span className="font-mono">{cartDeliveryFee.toLocaleString('fa-IR')} تومان</span>
                           </div>
@@ -2283,10 +2279,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             </div>
                           )}
                           <div className="flex justify-between text-sm text-slate-500">
-                            <span>مالیات و عوارض ({settings.taxPercent}٪):</span>
-                            <span className="font-mono">{cartTax.toLocaleString('fa-IR')} تومان</span>
-                          </div>
-                          <div className="flex justify-between text-sm text-slate-500">
                             <span>هزینه ارسال با پیک موتوری:</span>
                             <span className="font-mono">{cartDeliveryFee.toLocaleString('fa-IR')} تومان</span>
                           </div>
@@ -2615,10 +2607,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <div className="flex justify-between text-slate-500">
                       <span>هزینه پیک موتوری:</span>
                       <span>{currentActiveOrder.deliveryFee.toLocaleString('fa-IR')} تومان</span>
-                    </div>
-                    <div className="flex justify-between text-slate-500">
-                      <span>مالیات و عوارض:</span>
-                      <span>{currentActiveOrder.tax.toLocaleString('fa-IR')} تومان</span>
                     </div>
                     <div className="flex justify-between text-slate-950 font-black text-xs border-t border-dashed border-slate-200 pt-2">
                       <span>جمع نهایی فاکتور:</span>
