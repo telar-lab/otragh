@@ -55,24 +55,78 @@ export function formatBirthDateInput(value: string): string {
 
 export function formatOrderDateTime(value: string | null | undefined): string {
   if (!value) return '';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
+  const str = String(value).trim();
+  const normalized = str
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
 
-  const date = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
-    calendar: 'persian',
-    timeZone: 'Asia/Tehran',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(parsed);
-  const time = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
-    timeZone: 'Asia/Tehran',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(parsed);
+  if (/^1[34]\d\d[/-]/.test(normalized)) {
+    return normalized.replace(/-/g, '/');
+  }
 
-  return `${date} ${time}`;
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return str;
+
+  try {
+    const date = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      calendar: 'persian',
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(parsed);
+    const time = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      timeZone: 'Asia/Tehran',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(parsed);
+
+    return `${date} ${time}`;
+  } catch {
+    return str;
+  }
+}
+
+export function formatIranDateTimeParts(value: string | null | undefined): { date: string; time: string; full: string } {
+  if (!value) return { date: '—', time: '', full: '—' };
+  const str = String(value).trim();
+  const normalized = str
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+
+  if (/^1[34]\d\d[/-]/.test(normalized)) {
+    const parts = normalized.split(/\s+/);
+    const date = parts[0].replace(/-/g, '/');
+    const time = parts[1] || '';
+    return { date, time, full: time ? `${date} ${time}` : date };
+  }
+
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) {
+    return { date: str, time: '', full: str };
+  }
+
+  try {
+    const date = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      calendar: 'persian',
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(parsed);
+
+    const time = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      timeZone: 'Asia/Tehran',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(parsed);
+
+    return { date, time, full: `${date} ${time}` };
+  } catch {
+    return { date: str, time: '', full: str };
+  }
 }
 
 export function isValidSale(order: Pick<Order, 'status'>): boolean {

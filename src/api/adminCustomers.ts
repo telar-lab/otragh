@@ -1,6 +1,6 @@
 import { apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { Customer } from '../types';
-import { formatNumericIdentifier } from '../utils';
+import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 
 export interface ApiAdminCustomer {
   id: number;
@@ -46,7 +46,7 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
     phone: c.phone,
     address: primary?.address_line ?? '',
     addresses: c.addresses?.map((a) => a.address_line) ?? (primary ? [primary.address_line] : []),
-    joinDate: c.created_at ?? c.claimed_at ?? '',
+    joinDate: formatOrderDateTime(c.created_at ?? c.claimed_at) || c.created_at || c.claimed_at || '',
     totalOrders: c.total_orders,
     totalSpent: c.total_spent,
     membershipCode: formatNumericIdentifier(c.membership_code),

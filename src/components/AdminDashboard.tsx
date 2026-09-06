@@ -17,7 +17,7 @@ import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, formatOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles } from '../utils';
 import { ApiError } from '../api/client';
 import {
   archiveCategory,
@@ -567,6 +567,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- ORDER EDITING STATE (Modal) ---
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [editingOrderLoading, setEditingOrderLoading] = useState<boolean>(false);
   const [editingOrderItems, setEditingOrderItems] = useState<OrderItem[]>([]);
   const [editingOrderDiscount, setEditingOrderDiscount] = useState<number>(0);
   const [editingOrderDeliveryFee, setEditingOrderDeliveryFee] = useState<number>(0);
@@ -716,9 +717,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [filteredHistoryOrders]);
 
   // --- ORDER EDITING FUNCTIONS ---
-  const handleStartEditOrder = (order: Order) => {
+  const handleStartEditOrder = async (order: Order) => {
+    // Look for items in the order, in state `orders`, or in localStorage `otragh_orders`
+    let initialItems = (order.items && order.items.length > 0) ? [...order.items] : [];
+
+    if (initialItems.length === 0) {
+      const stateOrder = orders.find(o => o.id === order.id || o.orderNumber === order.orderNumber);
+      if (stateOrder && stateOrder.items && stateOrder.items.length > 0) {
+        initialItems = [...stateOrder.items];
+      }
+    }
+
+    if (initialItems.length === 0) {
+      try {
+        const rawLocal = localStorage.getItem('otragh_orders');
+        if (rawLocal) {
+          const parsedLocal: Order[] = JSON.parse(rawLocal);
+          const found = parsedLocal.find(o => o.id === order.id || o.orderNumber === order.orderNumber);
+          if (found && found.items && found.items.length > 0) {
+            initialItems = [...found.items];
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+
     setEditingOrder(order);
-    setEditingOrderItems([...order.items]);
+    setEditingOrderItems(initialItems);
     setEditingOrderDiscount(order.discount || 0);
     setEditingOrderDeliveryFee(order.deliveryFee || 0);
     setEditingOrderTax(order.tax || 0);
@@ -726,6 +752,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrderStatus(order.status);
     setEditingOrderSearchItem('');
     setShowOrderDeleteConfirm(false);
+
+    // Fetch full order with items from API if connected
+    if (isApiConnected && order.id) {
+      if (initialItems.length === 0) {
+        setEditingOrderLoading(true);
+      }
+      try {
+        const fullOrder = await fetchAdminOrder(order.id);
+        if (fullOrder) {
+          setEditingOrder(fullOrder);
+          if (fullOrder.items && fullOrder.items.length > 0) {
+            setEditingOrderItems([...fullOrder.items]);
+          }
+          if (fullOrder.discount !== undefined) setEditingOrderDiscount(fullOrder.discount);
+          if (fullOrder.deliveryFee !== undefined) setEditingOrderDeliveryFee(fullOrder.deliveryFee);
+          if (fullOrder.paymentMethod) setEditingOrderPaymentMethod(fullOrder.paymentMethod);
+          if (fullOrder.status) setEditingOrderStatus(fullOrder.status);
+
+          // Update cache in `orders`
+          setOrders(prev => prev.map(o => (o.id === order.id ? { ...o, ...fullOrder, items: fullOrder.items.length > 0 ? fullOrder.items : o.items } : o)));
+        }
+      } catch (err) {
+        console.error('Failed to fetch full order details for edit:', err);
+      } finally {
+        setEditingOrderLoading(false);
+      }
+    }
+  };
+
+  const handleOpenInvoice = async (order: Order) => {
+    let targetOrder = order;
+    if (!targetOrder.items || targetOrder.items.length === 0) {
+      const cached = orders.find(o => o.id === order.id || o.orderNumber === order.orderNumber);
+      if (cached && cached.items && cached.items.length > 0) {
+        targetOrder = { ...targetOrder, items: cached.items };
+      } else {
+        try {
+          const raw = localStorage.getItem('otragh_orders');
+          if (raw) {
+            const parsed: Order[] = JSON.parse(raw);
+            const found = parsed.find(o => o.id === order.id || o.orderNumber === order.orderNumber);
+            if (found && found.items && found.items.length > 0) {
+              targetOrder = { ...targetOrder, items: found.items };
+            }
+          }
+        } catch {}
+      }
+    }
+    setSelectedInvoiceOrder(targetOrder);
+
+    if (isApiConnected && order.id && (!targetOrder.items || targetOrder.items.length === 0)) {
+      try {
+        const fullOrder = await fetchAdminOrder(order.id);
+        if (fullOrder && fullOrder.items && fullOrder.items.length > 0) {
+          setSelectedInvoiceOrder(fullOrder);
+          setOrders(prev => prev.map(o => (o.id === order.id ? { ...o, ...fullOrder, items: fullOrder.items } : o)));
+        }
+      } catch (err) {
+        console.error('Failed to fetch order for invoice preview:', err);
+      }
+    }
   };
 
   const handleUpdateEditingItemQty = (menuItemId: string, newQty: number) => {
@@ -2491,7 +2578,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             
                             <button
                               type="button"
-                              onClick={() => setSelectedInvoiceOrder(order)}
+                              onClick={() => handleOpenInvoice(order)}
                               className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:bg-orange-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
                               title="چاپ فاکتور"
                             >
@@ -3249,7 +3336,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         title="تنظیم نرخ پیش‌فرض بسته‌بندی و کرایه پیک"
                       >
                         <Settings className="w-3.5 h-3.5 text-slate-500" />
-                        <span>تنظیم هزینه بسته‌بندی و ارسال پیک</span>
+                        <span>تنظیم نرخ‌ها</span>
                       </button>
                     </div>
 
@@ -3582,7 +3669,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="p-4 text-slate-500 font-mono">{cust.joinDate}</td>
+                      <td className="p-4 text-slate-500 font-mono text-xs">{formatIranDateTimeParts(cust.joinDate).full}</td>
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center gap-2">
                           <button
@@ -3981,7 +4068,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                             {/* View / Print thermal invoice popup */}
                             <button
-                              onClick={() => setSelectedInvoiceOrder(order)}
+                              onClick={() => handleOpenInvoice(order)}
                               className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:bg-orange-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border-none bg-transparent"
                               title="پیش‌نمایش و چاپ فاکتور"
                             >
@@ -5123,9 +5210,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span className="text-slate-400 text-[9px] font-bold block mb-1">مجموع خریدهای موفق</span>
                       <span className="font-black text-emerald-600 text-xs">{selectedCustomerDetail.totalSpent.toLocaleString('fa-IR')} تومان</span>
                     </div>
-                    <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-xs">
-                      <span className="text-slate-400 text-[9px] font-bold block mb-1">تاریخ پیوستن</span>
-                      <span className="font-bold text-slate-600 font-mono text-xs">{selectedCustomerDetail.joinDate}</span>
+                    <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center min-w-0 overflow-hidden">
+                      <span className="text-slate-400 text-[9px] font-bold block mb-1 whitespace-nowrap">تاریخ پیوستن</span>
+                      {(() => {
+                        const parts = formatIranDateTimeParts(selectedCustomerDetail.joinDate);
+                        return (
+                          <div className="flex flex-col items-center justify-center leading-tight max-w-full">
+                            <span className="font-bold text-slate-700 font-mono text-[11px] sm:text-xs tracking-tight truncate max-w-full" dir="ltr">
+                              {parts.date}
+                            </span>
+                            {parts.time && (
+                              <span className="text-[10px] text-slate-500 font-mono tracking-tight truncate max-w-full mt-0.5" dir="ltr">
+                                {parts.time}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
@@ -5184,7 +5285,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span className="whitespace-nowrap">ویرایش سفارش</span>
                             </button>
                             <button
-                              onClick={() => setSelectedInvoiceOrder(order)}
+                              onClick={() => handleOpenInvoice(order)}
                               className="text-[10px] text-orange-600 hover:text-orange-700 font-bold bg-orange-50 hover:bg-orange-100 px-2 py-1.5 rounded-lg border border-orange-100 cursor-pointer flex items-center gap-1 transition-all whitespace-nowrap shrink-0"
                             >
                               <Printer className="w-2.5 h-2.5 shrink-0" />
@@ -5354,7 +5455,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-orange-500" />
-                <span className="font-bold text-sm">گزارش انتهای روز صندوق‌دار (Z-Report)</span>
+                <span className="font-bold text-sm">گزارش انتهای روز صندوق‌دار</span>
               </div>
               <button 
                 onClick={() => setShowEODModal(false)}
@@ -5470,7 +5571,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="flex-[2] bg-slate-900 hover:bg-slate-950 text-white py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg active:scale-[0.99] text-xs border-none"
               >
                 <Printer className="w-4.5 h-4.5 text-orange-500" />
-                چاپ گزارش (Z)
+                چاپ گزارش
               </button>
             </div>
           </div>
@@ -5606,53 +5707,62 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </h5>
 
                   <div className="space-y-2 pr-1">
-                    {editingOrderItems.map((item) => (
-                      <div key={item.menuItemId} className="bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between">
-                        <div className="space-y-0.5 max-w-[50%]">
-                          <span className="font-bold text-slate-900 truncate block">{item.name}</span>
-                          <span className="text-[10px] text-slate-400 block font-mono">{item.price.toLocaleString('fa-IR')} تومان</span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {/* Minus/Reduce Button */}
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity - 1)}
-                            className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          
-                          {/* Quantity display */}
-                          <span className="font-extrabold font-mono text-slate-800 text-xs w-6 text-center">
-                            {item.quantity.toLocaleString('fa-IR')}
-                          </span>
-
-                          {/* Plus/Add Button */}
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity + 1)}
-                            className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-
-                          {/* Delete Button */}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveEditingOrderItem(item.menuItemId)}
-                            className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer mr-2"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                    {editingOrderLoading && editingOrderItems.length === 0 ? (
+                      <div className="text-center py-8 text-slate-400 flex flex-col items-center justify-center gap-2">
+                        <div className="w-5 h-5 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+                        <span className="text-xs font-bold text-slate-500">در حال دریافت اقلام سفارش از سرور...</span>
                       </div>
-                    ))}
+                    ) : (
+                      <>
+                        {editingOrderItems.map((item) => (
+                          <div key={item.menuItemId} className="bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between">
+                            <div className="space-y-0.5 max-w-[50%]">
+                              <span className="font-bold text-slate-900 truncate block">{item.name}</span>
+                              <span className="text-[10px] text-slate-400 block font-mono">{item.price.toLocaleString('fa-IR')} تومان</span>
+                            </div>
 
-                    {editingOrderItems.length === 0 && (
-                      <div className="text-center py-8 text-slate-400">
-                        اقلامی در فاکتور وجود ندارد. لطفاً از پنل چپ آیتم اضافه کنید.
-                      </div>
+                            <div className="flex items-center gap-2">
+                              {/* Minus/Reduce Button */}
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity - 1)}
+                                className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              
+                              {/* Quantity display */}
+                              <span className="font-extrabold font-mono text-slate-800 text-xs w-6 text-center">
+                                {item.quantity.toLocaleString('fa-IR')}
+                              </span>
+
+                              {/* Plus/Add Button */}
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity + 1)}
+                                className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+
+                              {/* Delete Button */}
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveEditingOrderItem(item.menuItemId)}
+                                className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer mr-2"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        {editingOrderItems.length === 0 && (
+                          <div className="text-center py-8 text-slate-400">
+                            اقلامی در فاکتور وجود ندارد. لطفاً از پنل چپ آیتم اضافه کنید.
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
 

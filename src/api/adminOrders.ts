@@ -53,12 +53,19 @@ function mapStatus(status: string): Order['status'] {
   return 'pending';
 }
 
-export function mapAdminOrder(o: ApiAdminOrder): Order {
-  const items: OrderItem[] = (o.items ?? []).map((it) => ({
-    menuItemId: String(it.menu_item_id),
-    name: it.name,
-    price: it.unit_price,
-    quantity: it.quantity,
+export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: any[] }): Order {
+  const rawItems = (Array.isArray(o.items) && o.items.length > 0)
+    ? o.items
+    : (Array.isArray(o.order_items) && o.order_items.length > 0)
+      ? o.order_items
+      : (Array.isArray(o.lines) && o.lines.length > 0)
+        ? o.lines
+        : [];
+  const items: OrderItem[] = rawItems.map((it: any) => ({
+    menuItemId: String(it.menu_item_id ?? it.menuItemId ?? it.id ?? ''),
+    name: it.name ?? '',
+    price: Number(it.unit_price ?? it.price ?? 0),
+    quantity: Number(it.quantity ?? 1),
   }));
   return {
     id: String(o.id),
