@@ -70,6 +70,40 @@ class SmsIrProviderTest extends TestCase
         (new SmsIrProvider('key', '1'))->sendOtp('09120001111', '123456', 'login');
     }
 
+    public function test_sends_invoice_via_verify_without_polling_delivery(): void
+    {
+        Http::fake([
+            'https://api.sms.ir/v1/send/verify' => Http::response([
+                'status' => 1,
+                'message' => 'موفق',
+                'data' => ['messageId' => 89545112, 'cost' => 1.0],
+            ], 200),
+        ]);
+
+        $provider = new SmsIrProvider('test-api-key', '100000', 'CODE', '30004007500085');
+        $result = $provider->sendVerify('09120001111', 617617, [
+            ['name' => 'NAME', 'value' => 'علی'],
+            ['name' => 'TOKEN', 'value' => 'مرغ بریان ×2'],
+            ['name' => 'CODE', 'value' => '۷۴۰,۰۰۰'],
+            ['name' => 'PRICE', 'value' => 'INV-1'],
+        ]);
+
+        $this->assertSame('89545112', $result['provider_message_id']);
+        $this->assertSame(1.0, $result['cost']);
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://api.sms.ir/v1/send/verify'
+                && $request['templateId'] === 617617
+                && $request['parameters'][0]['name'] === 'NAME'
+                && $request['parameters'][1]['name'] === 'TOKEN'
+                && $request['parameters'][2]['name'] === 'CODE'
+                && $request['parameters'][3]['name'] === 'PRICE';
+        });
+        Http::assertNotSent(function ($request) {
+            return str_contains($request->url(), '/v1/send/bulk')
+                || preg_match('#/v1/send/\d+#', $request->url()) === 1;
+        });
+    }
+
     public function test_bulk_send_strips_non_digits_from_line_number(): void
     {
         Http::fake([

@@ -662,7 +662,9 @@ paths:
         '200':
           description: SMS message record (sent, existing sent, or failed after provider error)
         '422':
-          description: SMS.ir bulk line number is not configured (`SMSIR_LINE_NUMBER`)
+          description: >
+            Invoice Verify template is not configured (`SMSIR_INVOICE_TEMPLATE_ID`),
+            or the order is not a paid cash/POS invoice
   /admin/customers:
     get:
       summary: List admin customers

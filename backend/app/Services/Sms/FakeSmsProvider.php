@@ -19,6 +19,26 @@ final class FakeSmsProvider implements SmsProvider
         }
     }
 
+    /**
+     * @param  list<array{name: string, value: string}>  $parameters
+     * @return array{provider_message_id:?string,cost:?float}
+     */
+    public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+    {
+        if (! app()->environment('production')) {
+            Log::info('Fake SMS Verify dispatched', [
+                'phone' => PhoneNormalizer::mask($normalizedPhone),
+                'template_id' => $templateId,
+                'parameter_names' => array_column($parameters, 'name'),
+            ]);
+        }
+
+        return [
+            'provider_message_id' => 'fake-'.Str::uuid()->toString(),
+            'cost' => 0.0,
+        ];
+    }
+
     /** @return array{provider_message_id:?string,cost:?float} */
     public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
     {

@@ -48,7 +48,7 @@ class InvoiceSmsTest extends ApiTestCase
         $sms = SmsMessage::query()->where('order_id', $orderId)->firstOrFail();
         $this->assertSame(SmsMessageStatus::Sent, $sms->status);
         $this->assertStringContainsString('علی تست عزیز، فاکتور شما:', $sms->body);
-        $this->assertStringContainsString('• بریونی ویژه زغالی × ۱', $sms->body);
+        $this->assertStringContainsString('بریونی ویژه زغالی ×1', $sms->body);
         $this->assertStringContainsString('مبلغ: ۷۴۰,۰۰۰ تومان | پرداخت شد', $sms->body);
         $this->assertStringContainsString('فاکتور: '.$orderNumber, $sms->body);
 
@@ -68,14 +68,19 @@ class InvoiceSmsTest extends ApiTestCase
 
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
 
-            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
             {
                 $this->calls++;
                 if ($this->calls === 1) {
-                    throw new RuntimeException('SMS.ir campaign delivery failed with HTTP 500.');
+                    throw new RuntimeException('SMS.ir invoice delivery failed with HTTP 500.');
                 }
 
                 return ['provider_message_id' => 'fake-retry', 'cost' => 0.0];
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Invoice SMS must not use bulk send.');
             }
         };
         $this->app->instance(SmsProvider::class, $provider);
@@ -98,13 +103,14 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertSame(2, $provider->calls);
     }
 
-    public function test_invoice_sms_requires_smsir_line_number(): void
+    public function test_invoice_sms_requires_smsir_invoice_template_id(): void
     {
         config([
             'otragh.sms.driver' => 'smsir',
             'services.smsir.api_key' => 'test-key',
             'services.smsir.template_id' => '1',
-            'services.smsir.line_number' => null,
+            'services.smsir.invoice_template_id' => null,
+            'services.smsir.line_number' => '30002108024030',
         ]);
 
         [$admin, $orderId] = $this->createPosOrder('09121110012', 'فیله سوخاری', 10000);
@@ -117,15 +123,52 @@ class InvoiceSmsTest extends ApiTestCase
 
         $response->assertUnprocessable()
             ->assertJsonPath('code', 'VALIDATION_FAILED')
-            ->assertJsonPath('errors.sms.0', 'ارسال پیامک فاکتور نیاز به شماره خط SMS.ir دارد. SMSIR_LINE_NUMBER را در محیط سرور تنظیم کنید.');
+            ->assertJsonPath('errors.sms.0', 'ارسال پیامک فاکتور نیاز به قالب Verify در SMS.ir دارد. SMSIR_INVOICE_TEMPLATE_ID را در محیط سرور تنظیم کنید.');
         $this->assertSame(0, SmsMessage::query()->where('order_id', $orderId)->count());
+    }
+
+    public function test_invoice_sms_rejects_unpaid_online_orders(): void
+    {
+        [$admin, $orderId] = $this->createPosOrder('09121110013', 'فیله سوخاری', 10000, paymentMethod: 'online');
+
+        $this->actingAs($admin);
+        $response = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms");
+
+        $response->assertUnprocessable()
+            ->assertJsonPath('code', 'VALIDATION_FAILED')
+            ->assertJsonPath('errors.sms.0', 'این قالب پیامک فقط برای فاکتورهای پرداخت‌شده (نقد یا کارت‌خوان) است.');
+        $this->assertSame(0, SmsMessage::query()->where('order_id', $orderId)->count());
+    }
+
+    public function test_invoice_sms_truncates_item_summary_to_25_characters(): void
+    {
+        [$admin, $orderId] = $this->createPosOrder('09121110014', 'مرغ بریان زغالی ویژه با نوشابه', 50000);
+
+        $this->actingAs($admin);
+        $response = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms");
+
+        $response->assertOk();
+        $sms = SmsMessage::query()->where('order_id', $orderId)->firstOrFail();
+        $this->assertMatchesRegularExpression('/^.*\.\.\.$/u', explode("\n", (string) $sms->body)[2]);
+        $this->assertLessThanOrEqual(25, mb_strlen(explode("\n", (string) $sms->body)[2], 'UTF-8'));
     }
 
     /**
      * @return array{0: User, 1: int, 2: string}
      */
-    private function createPosOrder(string $phone, string $itemName, int $price, string $name = 'مشتری تست'): array
-    {
+    private function createPosOrder(
+        string $phone,
+        string $itemName,
+        int $price,
+        string $name = 'مشتری تست',
+        string $paymentMethod = 'cash',
+    ): array {
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create([
             'name' => $name,
@@ -151,7 +194,7 @@ class InvoiceSmsTest extends ApiTestCase
             'customer_id' => $customer->id,
             'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
             'discount' => 0,
-            'payment_method' => 'cash',
+            'payment_method' => $paymentMethod,
         ]);
         $response->assertCreated();
 

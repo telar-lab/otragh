@@ -49,8 +49,11 @@ final class EnvironmentValidator
                     $errors[] = "{$key} is required.";
                 }
             }
+            if ($this->blank($env, 'SMSIR_INVOICE_TEMPLATE_ID')) {
+                $warnings[] = 'SMSIR_INVOICE_TEMPLATE_ID is required for invoice SMS (SMS.ir Verify). OTP uses SMSIR_OTP_TEMPLATE_ID.';
+            }
             if ($this->blank($env, 'SMSIR_LINE_NUMBER')) {
-                $warnings[] = 'SMSIR_LINE_NUMBER is required for invoice and campaign SMS (SMS.ir bulk). OTP Verify still works without it.';
+                $warnings[] = 'SMSIR_LINE_NUMBER is required for campaign SMS (SMS.ir bulk). Invoice SMS uses Verify and does not need a line.';
             }
         }
 

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\SmsMessageStatus;
 use App\Models\SmsMessage;
+use App\Services\Sms\InvoiceSmsService;
 use App\Services\Sms\SmsProvider;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,17 +24,30 @@ final class SendInvoiceSmsJob implements ShouldQueue
 
     public function __construct(public readonly int $smsMessageId) {}
 
-    public function handle(SmsProvider $provider): void
+    public function handle(SmsProvider $provider, InvoiceSmsService $invoices): void
     {
         $message = SmsMessage::query()->find($this->smsMessageId);
         if ($message === null || $message->status !== SmsMessageStatus::Pending) {
             return;
         }
 
-        $body = $message->body ?? '';
+        $message->loadMissing(['order.items', 'order.customer']);
+        $order = $message->order;
+        if ($order === null) {
+            $message->forceFill([
+                'status' => SmsMessageStatus::Failed,
+                'failure_reason' => 'Invoice SMS is missing its order.',
+            ])->save();
+
+            return;
+        }
 
         try {
-            $result = $provider->sendTransactional($message->normalized_phone, $body);
+            $result = $provider->sendVerify(
+                $message->normalized_phone,
+                (int) config('services.smsir.invoice_template_id'),
+                $invoices->verifyParameters($order),
+            );
 
             $message->forceFill([
                 'status' => SmsMessageStatus::Sent,

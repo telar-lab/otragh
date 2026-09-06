@@ -37,13 +37,46 @@ final class SmsIrProvider implements SmsProvider
 
     public function sendOtp(string $normalizedPhone, string $code, string $purpose): void
     {
-        if ($this->apiKey === null || $this->apiKey === '' || $this->templateId === null || $this->templateId === '') {
+        if ($this->templateId === null || $this->templateId === '') {
             throw new RuntimeException('SMS.ir credentials are not configured.');
+        }
+
+        $this->postVerify(
+            $normalizedPhone,
+            (int) $this->templateId,
+            [['name' => $this->otpParamName, 'value' => $code]],
+            'OTP',
+        );
+    }
+
+    /**
+     * Invoice SMS uses Verify templates (ارسال سریع), not bulk + line number.
+     *
+     * @param  list<array{name: string, value: string}>  $parameters
+     * @return array{provider_message_id:?string,cost:?float}
+     */
+    public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+    {
+        return $this->postVerify($normalizedPhone, $templateId, $parameters, 'invoice');
+    }
+
+    /**
+     * @param  list<array{name: string, value: string}>  $parameters
+     * @return array{provider_message_id:?string,cost:?float}
+     */
+    private function postVerify(string $normalizedPhone, int $templateId, array $parameters, string $kind): array
+    {
+        if ($this->apiKey === null || $this->apiKey === '') {
+            throw new RuntimeException('SMS.ir credentials are not configured.');
+        }
+
+        if ($templateId <= 0) {
+            throw new RuntimeException('SMS.ir '.$kind.' template is not configured.');
         }
 
         $mobile = PhoneNormalizer::normalize($normalizedPhone);
         if ($mobile === null) {
-            throw new RuntimeException('SMS.ir OTP destination phone is invalid.');
+            throw new RuntimeException('SMS.ir '.$kind.' destination phone is invalid.');
         }
 
         try {
@@ -53,22 +86,17 @@ final class SmsIrProvider implements SmsProvider
                 'x-api-key' => $this->apiKey,
             ])->timeout(15)->post(self::VERIFY_URL, [
                 'mobile' => $mobile,
-                'templateId' => (int) $this->templateId,
-                'parameters' => [
-                    [
-                        'name' => $this->otpParamName,
-                        'value' => $code,
-                    ],
-                ],
+                'templateId' => $templateId,
+                'parameters' => $parameters,
             ]);
         } catch (RequestException $e) {
-            throw new RuntimeException('SMS.ir OTP request failed.', previous: $e);
+            throw new RuntimeException('SMS.ir '.$kind.' request failed.', previous: $e);
         }
 
         if (! $response->successful()) {
             $providerMessage = $response->json('message');
             throw new RuntimeException(
-                'SMS.ir OTP delivery failed with HTTP '.$response->status()
+                'SMS.ir '.$kind.' delivery failed with HTTP '.$response->status()
                 .(is_string($providerMessage) && $providerMessage !== '' ? ': '.$providerMessage : '.')
             );
         }
@@ -77,10 +105,18 @@ final class SmsIrProvider implements SmsProvider
         if ($status !== null && (int) $status !== 1) {
             $providerMessage = $response->json('message');
             throw new RuntimeException(
-                'SMS.ir OTP delivery rejected by provider'
+                'SMS.ir '.$kind.' delivery rejected by provider'
                 .(is_string($providerMessage) && $providerMessage !== '' ? ': '.$providerMessage : '.')
             );
         }
+
+        $messageId = $response->json('data.messageId');
+        $cost = $response->json('data.cost');
+
+        return [
+            'provider_message_id' => $messageId !== null && $messageId !== '' ? (string) $messageId : null,
+            'cost' => $cost !== null ? (float) $cost : null,
+        ];
     }
 
     /**

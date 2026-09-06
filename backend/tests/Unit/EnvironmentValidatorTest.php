@@ -53,7 +53,11 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertContains('SMSIR_API_KEY is required.', $result['errors']);
         $this->assertContains('SMSIR_OTP_TEMPLATE_ID is required.', $result['errors']);
         $this->assertContains(
-            'SMSIR_LINE_NUMBER is required for invoice and campaign SMS (SMS.ir bulk). OTP Verify still works without it.',
+            'SMSIR_INVOICE_TEMPLATE_ID is required for invoice SMS (SMS.ir Verify). OTP uses SMSIR_OTP_TEMPLATE_ID.',
+            $result['warnings'],
+        );
+        $this->assertContains(
+            'SMSIR_LINE_NUMBER is required for campaign SMS (SMS.ir bulk). Invoice SMS uses Verify and does not need a line.',
             $result['warnings'],
         );
     }
