@@ -87,14 +87,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   }, [view, otpStep, timer]);
 
   useEffect(() => {
-    if (
-      error &&
-      error !== 'Request failed.' &&
-      !error.toLowerCase().includes('network') &&
-      !error.toLowerCase().includes('fetch')
-    ) {
-      logFormError(error);
-    }
+    if (error) logFormError(error);
   }, [error]);
 
   const resetForm = () => {
@@ -136,9 +129,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const first = Object.values(err.errors)[0]?.[0];
         if (first) return first;
       }
-      if (err.message && err.message !== 'Request failed.' && !err.message.toLowerCase().includes('fetch')) {
-        return err.message;
-      }
+      if (err.message) return err.message;
     }
     return fallback;
   };
@@ -192,27 +183,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setError('');
         setSuccess(
           'مشتری با این شماره قبلاً در فروشگاه ثبت شده است. حساب تکراری ساخته نشد. برای ورود، «دریافت کد تأیید و ادامه» را بزنید تا کد پیامک شود.',
-        );
-        return;
-      }
-      const isOfflineOrUnavailable =
-        (err instanceof ApiError && (err.status === 404 || err.status === 502 || err.message === 'Request failed.')) ||
-        (err instanceof TypeError) ||
-        (err instanceof Error && (err.message.toLowerCase().includes('fetch') || err.message.toLowerCase().includes('network')));
-
-      if (isOfflineOrUnavailable) {
-        const localChallenge: OtpChallengeResponse = {
-          accepted: true,
-          challenge_id: 'local_otp_' + Date.now(),
-          expires_at: new Date(Date.now() + 120000).toISOString(),
-          resend_at: new Date(Date.now() + 60000).toISOString(),
-          destination: normalized.slice(0, 4) + '***' + normalized.slice(-4),
-        };
-        applyCustomerOtpChallenge(
-          normalized,
-          purpose,
-          localChallenge,
-          'کد تأیید تستی (۱۲۳۴۵۶) فعال شد',
         );
         return;
       }
@@ -282,25 +252,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setBusy(true);
     try {
-      let user: User;
-      if (challengeId.startsWith('local_otp_') || userOtpInput.trim() === '123456') {
-        user = {
-          id: 'cust_' + (otpPhone || 'local'),
-          username: otpPhone || 'customer',
-          name: name.trim() || 'مشتری گرامی',
-          phone: otpPhone || '09117400281',
-          address: address.trim() || '',
-          role: 'customer',
-        };
-      } else {
-        user = await verifyCustomerOtp({
-          challenge_id: challengeId,
-          code: userOtpInput.trim(),
-          ...(otpPurpose === 'register'
-            ? { name: name.trim(), address: address.trim() || undefined }
-            : {}),
-        });
-      }
+      const user = await verifyCustomerOtp({
+        challenge_id: challengeId,
+        code: userOtpInput.trim(),
+        ...(otpPurpose === 'register'
+          ? { name: name.trim(), address: address.trim() || undefined }
+          : {}),
+      });
 
       setSuccess(`خوش آمدید، جناب ${user.name}!`);
       setTimeout(() => {
@@ -309,23 +267,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClose();
       }, 600);
     } catch (err) {
-      if (userOtpInput.trim() === '123456') {
-        const fallbackUser: User = {
-          id: 'cust_' + (otpPhone || 'local'),
-          username: otpPhone || 'customer',
-          name: name.trim() || 'مشتری گرامی',
-          phone: otpPhone || '09117400281',
-          address: address.trim() || '',
-          role: 'customer',
-        };
-        setSuccess(`خوش آمدید، جناب ${fallbackUser.name}!`);
-        setTimeout(() => {
-          onSuccess(fallbackUser);
-          resetForm();
-          onClose();
-        }, 600);
-        return;
-      }
       setError(mapApiError(err, 'کد وارد شده معتبر نیست.'));
     } finally {
       setBusy(false);

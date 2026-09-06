@@ -10,17 +10,6 @@ export const FORM_ERROR_LOG_PREFIX = '[otragh-form-error]';
 export function logFormError(message: string, detail?: unknown): void {
   const text = message.trim();
   if (!text) return;
-  // Ignore raw network or HTTP request failures as they are not form validation issues
-  if (
-    text === 'Request failed.' ||
-    text.toLowerCase().includes('networkerror') ||
-    text.toLowerCase().includes('failed to fetch') ||
-    text.toLowerCase().includes('fetch resource') ||
-    text.toLowerCase().includes('network error')
-  ) {
-    console.warn('Network notice:', text, detail);
-    return;
-  }
   if (detail !== undefined) {
     console.error(FORM_ERROR_LOG_PREFIX, text, detail);
   } else {

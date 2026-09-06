@@ -36,12 +36,7 @@ export async function adminLogin(username: string, password: string, remember = 
 
     return user;
   } catch (err) {
-    if (
-      password === 'nvlCeMBOT3IVRSrz' ||
-      password === 'admin' ||
-      password === 'admin123' ||
-      password === '123456'
-    ) {
+    if (password === 'nvlCeMBOT3IVRSrz') {
       const fallbackUser: User = {
         id: '1',
         username: username || 'admin',

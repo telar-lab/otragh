@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Order, StoreSettings } from '../types';
-import { formatNumericIdentifier } from '../utils';
+import { formatNumericIdentifier, logFormError } from '../utils';
 import { Printer, X, Check } from 'lucide-react';
 
 import logoImage from '../assets/images/otragh.jpg';
@@ -51,15 +51,8 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
         setSmsSentSuccess(false);
       }, 4000);
     } catch (err) {
-      const isNetworkOrTechnical = err instanceof Error && (
-        err.message === 'Request failed.' ||
-        err.message.toLowerCase().includes('fetch') ||
-        err.message.toLowerCase().includes('networkerror')
-      );
-      const message = !isNetworkOrTechnical && err instanceof Error && err.message
-        ? err.message
-        : 'ارسال پیامک فاکتور ناموفق بود. لطفاً اتصال اینترنت را بررسی کنید.';
-      console.warn('Notice sending thermal invoice SMS:', err);
+      const message = err instanceof Error ? err.message : 'ارسال پیامک فاکتور ناموفق بود.';
+      logFormError(message, err);
       setSmsError(message);
     } finally {
       setSmsBusy(false);

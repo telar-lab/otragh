@@ -314,10 +314,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       if (err.status === 409) return 'این رکورد توسط کاربر دیگری تغییر کرده است. لطفاً صفحه را تازه کنید.';
       if (err.status === 401 || err.status === 403) return 'نشست مدیریت معتبر نیست. دوباره وارد شوید.';
       if (err.status === 422 && err.errors?.phone?.[0]) return 'این شماره همراه قبلاً در سیستم ثبت شده است.';
-      if (err.message && err.message !== 'Request failed.' && !err.message.toLowerCase().includes('fetch')) {
-        return err.message;
-      }
-      return fallback;
+      return err.message || fallback;
     }
     return fallback;
   };
@@ -5568,19 +5565,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         settings={settings}
         onClose={() => setSelectedInvoiceOrder(null)}
         onSendSMS={selectedInvoiceOrder ? async () => {
-          if (isApiConnected && typeof selectedInvoiceOrder.id === 'number') {
-            try {
-              await sendAdminInvoiceSms(selectedInvoiceOrder.id);
-              return;
-            } catch (err) {
-              console.warn('API invoice SMS failed, fallback to local dispatch:', err);
-            }
-          }
-          await new Promise((resolve) => setTimeout(resolve, 400));
-          setSmsToast({
-            phone: selectedInvoiceOrder.customerPhone,
-            message: `مشتری گرامی ${selectedInvoiceOrder.customerName}، فاکتور سفارش ${formatNumericIdentifier(selectedInvoiceOrder.orderNumber)} ثبت شد. مبلغ: ${selectedInvoiceOrder.totalAmount.toLocaleString('fa-IR')} تومان.\nمرغ بریان اتراق ساری`,
-          });
+          await sendAdminInvoiceSms(selectedInvoiceOrder.id);
         } : undefined}
       />
 

@@ -33,16 +33,11 @@ function readCookie(name: string): string | null {
 }
 
 export async function ensureCsrfCookie(): Promise<void> {
-  try {
-    await fetch(`${API_BASE}/sanctum/csrf-cookie`, {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-    });
-  } catch (err) {
-    // Gracefully ignore CSRF failure when offline or running without a backend
-    console.warn('CSRF cookie preflight omitted:', err);
-  }
+  await fetch(`${API_BASE}/sanctum/csrf-cookie`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+  });
 }
 
 async function parseJson(response: Response): Promise<unknown> {
