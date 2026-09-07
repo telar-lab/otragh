@@ -156,6 +156,43 @@ const isBirthdayToday = (birthDateStr?: string): boolean => {
   return pad(bMonth) === pad(tMonth) && pad(bDay) === pad(tDay);
 };
 
+// Helper to format Persian birth date in an unambiguous, natural Persian display (روز ماه سال)
+const formatBirthDateDisplay = (birthDateStr?: string): string => {
+  if (!birthDateStr) return '';
+  const clean = birthDateStr
+    .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776))
+    .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+    .replace(/[-.\s]/g, '/')
+    .trim();
+  const parts = clean.split('/').filter(Boolean).map(p => p.trim());
+  if (parts.length === 3) {
+    let year = '';
+    let month = '';
+    let day = '';
+    if (parts[0].length === 4) {
+      year = parts[0];
+      month = parts[1];
+      day = parts[2];
+    } else if (parts[2].length === 4) {
+      year = parts[2];
+      month = parts[1];
+      day = parts[0];
+    }
+    if (year) {
+      const monthNames = [
+        'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+        'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+      ];
+      const mNum = parseInt(month, 10);
+      const monthLabel = (mNum >= 1 && mNum <= 12) ? monthNames[mNum - 1] : month;
+      const dNum = parseInt(day, 10);
+      const toFa = (n: number | string) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[parseInt(d, 10)]);
+      return `${toFa(dNum)} ${monthLabel} ${toFa(year)}`;
+    }
+  }
+  return birthDateStr;
+};
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   menuItems, setMenuItems,
   categories: categoriesProp, setCategories,
@@ -5127,7 +5164,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 text-xs bg-slate-50">
               
               {/* Customer Profile Card */}
-              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-150/80 shadow-xs">
+              <div className="bg-slate-50 p-3.5 sm:p-5 rounded-2xl border border-slate-150/80 shadow-xs">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-slate-200/60">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -5148,10 +5185,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-3 text-[10px] text-slate-500 font-mono">
-                      <span>📱 {selectedCustomerDetail.phone}</span>
+                    <div className="flex items-center gap-3 text-[10px] text-slate-500 flex-wrap">
+                      <span className="font-mono">📱 {selectedCustomerDetail.phone}</span>
                       {selectedCustomerDetail.birthDate && (
-                        <span className="font-bold text-orange-600">🎂 تولد: {selectedCustomerDetail.birthDate}</span>
+                        <span className="font-bold text-orange-600 flex items-center gap-1" dir="rtl">
+                          <span>🎂 تولد:</span>
+                          <span className="font-black text-slate-800">{formatBirthDateDisplay(selectedCustomerDetail.birthDate)}</span>
+                        </span>
                       )}
                     </div>
                   </div>
@@ -5201,26 +5241,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-3 gap-3 border-t border-slate-200/60 pt-3.5 text-center">
-                    <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-xs">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3 border-t border-slate-200/60 pt-3.5 text-center">
+                    <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
                       <span className="text-slate-400 text-[9px] font-bold block mb-1">تعداد کل خرید</span>
                       <span className="font-black text-slate-900 text-xs">{selectedCustomerDetail.totalOrders.toLocaleString('fa-IR')} بار</span>
                     </div>
-                    <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-xs">
+                    <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
                       <span className="text-slate-400 text-[9px] font-bold block mb-1">مجموع خریدهای موفق</span>
                       <span className="font-black text-emerald-600 text-xs">{selectedCustomerDetail.totalSpent.toLocaleString('fa-IR')} تومان</span>
                     </div>
-                    <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center min-w-0 overflow-hidden">
+                    <div className="bg-white px-1 py-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center min-w-0">
                       <span className="text-slate-400 text-[9px] font-bold block mb-1 whitespace-nowrap">تاریخ پیوستن</span>
                       {(() => {
                         const parts = formatIranDateTimeParts(selectedCustomerDetail.joinDate);
                         return (
-                          <div className="flex flex-col items-center justify-center leading-tight max-w-full">
-                            <span className="font-bold text-slate-700 font-mono text-[11px] sm:text-xs tracking-tight truncate max-w-full" dir="ltr">
+                          <div className="flex flex-col items-center justify-center leading-tight">
+                            <span className="font-bold text-slate-700 font-mono text-[10px] sm:text-xs tracking-tight whitespace-nowrap" dir="ltr">
                               {parts.date}
                             </span>
                             {parts.time && (
-                              <span className="text-[10px] text-slate-500 font-mono tracking-tight truncate max-w-full mt-0.5" dir="ltr">
+                              <span className="text-[9.5px] sm:text-[10px] text-slate-500 font-mono tracking-tight whitespace-nowrap mt-0.5" dir="ltr">
                                 {parts.time}
                               </span>
                             )}
