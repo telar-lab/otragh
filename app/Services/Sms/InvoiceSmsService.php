@@ -92,9 +92,11 @@ final class InvoiceSmsService
             $name = 'مشتری';
         }
 
+        $customerCode = trim((string) ($order->customer->customer_code ?? ''));
+
         return [
             ['name' => 'NAME', 'value' => $this->clipVerifyValue($name)],
-            ['name' => 'TOKEN', 'value' => $this->clipVerifyValue($this->itemSummary($order))],
+            ['name' => 'TOKEN', 'value' => $this->clipVerifyValue($customerCode)],
             ['name' => 'CODE', 'value' => $this->clipVerifyValue(PersianDigits::tomanAmount((int) $order->total_amount))],
             ['name' => 'PRICE', 'value' => $this->clipVerifyValue((string) $order->order_number)],
         ];
@@ -109,12 +111,12 @@ final class InvoiceSmsService
 
         return implode("\n", [
             'مرغ بریان اتراق',
-            $params['NAME'].' عزیز، فاکتور شما:',
-            $params['TOKEN'],
-            'مبلغ: '.$params['CODE'].' تومان | پرداخت شد',
-            'فاکتور: '.$params['PRICE'],
+            $params['NAME'].' عزیز..',
+            'فاکتور '.$params['PRICE'].' ثبت شد',
+            'مبلغ: '.$params['CODE'].' تومان',
+            'کد اشتراک '.$params['TOKEN'],
+            'جزئیات فاکتور در سایت',
             'بدون کاغذ، برای طبیعت 🌱',
-            'یه بریونی معمولی نیست..',
             '۰۹۱۱۷۴۰۰۲۸۱',
         ]);
     }
@@ -142,16 +144,6 @@ final class InvoiceSmsService
                 'sms' => ['ارسال پیامک فاکتور نیاز به قالب Verify در SMS.ir دارد. SMSIR_INVOICE_TEMPLATE_ID را در محیط سرور تنظیم کنید.'],
             ]);
         }
-    }
-
-    private function itemSummary(Order $order): string
-    {
-        $parts = [];
-        foreach ($order->items as $item) {
-            $parts[] = $item->name.' ×'.(int) $item->quantity;
-        }
-
-        return implode('، ', $parts);
     }
 
     private function clipVerifyValue(string $value): string
