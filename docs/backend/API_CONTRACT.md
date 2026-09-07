@@ -98,7 +98,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `POST /admin/orders/{order}/transitions` | `to_status` in `confirmed\|completed\|cancelled`; optional `reason`, `estimated_ready_at`. Allowed: `pending→confirmed\|cancelled`, `confirmed→completed\|cancelled` | `{ order }` (updated); cancel path reverses inventory/coupon |
 | `POST /admin/orders/{order}/void` | `reason` required; optional `refund_method` in `cash\|pos\|online\|none` | `{ order, reversal: { inventory: true, refund_method } }`; rejects already cancelled/voided |
 | `GET /admin/orders/{order}/invoice` | Optional `format=json\|pdf` (JSON default) | Printable invoice JSON or PDF stream |
-| `POST /admin/orders/{order}/invoice-sms` | `Idempotency-Key` required; no body | Sends one invoice SMS via SMS.ir **Verify** (`SMSIR_INVOICE_TEMPLATE_ID`) in the request; already-sent returns the same record; failed rows may be retried. Cash/POS only (template text is «پرداخت شد»). Missing template id or unpaid (online) returns `422`. No bulk fallback. |
+| `POST /admin/orders/{order}/invoice-sms` | `Idempotency-Key` required; no body | Sends one invoice SMS via SMS.ir **Verify** (`SMSIR_INVOICE_TEMPLATE_ID`) in the request; already-sent returns the same record; failed rows may be retried. Cash/POS only. Parameters: `NAME` (customer name), `PRICE` (invoice number), `CODE` (total), `TOKEN` (`customer_code` / Admin «کد اشتراک»). Missing template id or unpaid (online) returns `422`. No bulk fallback. |
 
 ## Admin customers
 

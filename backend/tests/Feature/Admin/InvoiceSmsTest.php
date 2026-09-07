@@ -33,7 +33,7 @@ class InvoiceSmsTest extends ApiTestCase
 
     public function test_invoice_sms_is_sent_only_when_requested(): void
     {
-        [$admin, $orderId, $orderNumber] = $this->createPosOrder('09121110010', 'بریونی ویژه زغالی', 740000, 'علی تست');
+        [$admin, $orderId, $orderNumber, $customerCode] = $this->createPosOrder('09121110010', 'بریونی ویژه زغالی', 740000, 'علی تست');
 
         $this->actingAs($admin);
         $response = $this->withHeaders([
@@ -47,10 +47,12 @@ class InvoiceSmsTest extends ApiTestCase
 
         $sms = SmsMessage::query()->where('order_id', $orderId)->firstOrFail();
         $this->assertSame(SmsMessageStatus::Sent, $sms->status);
-        $this->assertStringContainsString('علی تست عزیز، فاکتور شما:', $sms->body);
-        $this->assertStringContainsString('بریونی ویژه زغالی ×1', $sms->body);
-        $this->assertStringContainsString('مبلغ: ۷۴۰,۰۰۰ تومان | پرداخت شد', $sms->body);
-        $this->assertStringContainsString('فاکتور: '.$orderNumber, $sms->body);
+        $this->assertStringContainsString('علی تست عزیز..', $sms->body);
+        $this->assertStringContainsString('فاکتور '.$orderNumber.' ثبت شد', $sms->body);
+        $this->assertStringContainsString('مبلغ: ۷۴۰,۰۰۰ تومان', $sms->body);
+        $this->assertStringContainsString('کد اشتراک '.$customerCode, $sms->body);
+        $this->assertStringContainsString('جزئیات فاکتور در سایت', $sms->body);
+        $this->assertStringNotContainsString('بریونی ویژه زغالی', $sms->body);
 
         $again = $this->withHeaders([
             ...$this->sessionHeaders(),
@@ -143,9 +145,13 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertSame(0, SmsMessage::query()->where('order_id', $orderId)->count());
     }
 
-    public function test_invoice_sms_truncates_item_summary_to_25_characters(): void
+    public function test_invoice_sms_token_is_customer_code_not_item_summary(): void
     {
-        [$admin, $orderId] = $this->createPosOrder('09121110014', 'مرغ بریان زغالی ویژه با نوشابه', 50000);
+        [$admin, $orderId, $orderNumber, $customerCode] = $this->createPosOrder(
+            '09121110014',
+            'مرغ بریان زغالی ویژه با نوشابه',
+            50000,
+        );
 
         $this->actingAs($admin);
         $response = $this->withHeaders([
@@ -155,12 +161,13 @@ class InvoiceSmsTest extends ApiTestCase
 
         $response->assertOk();
         $sms = SmsMessage::query()->where('order_id', $orderId)->firstOrFail();
-        $this->assertMatchesRegularExpression('/^.*\.\.\.$/u', explode("\n", (string) $sms->body)[2]);
-        $this->assertLessThanOrEqual(25, mb_strlen(explode("\n", (string) $sms->body)[2], 'UTF-8'));
+        $this->assertStringContainsString('کد اشتراک '.$customerCode, $sms->body);
+        $this->assertStringContainsString('فاکتور '.$orderNumber.' ثبت شد', $sms->body);
+        $this->assertStringNotContainsString('مرغ بریان زغالی ویژه با نوشابه', $sms->body);
     }
 
     /**
-     * @return array{0: User, 1: int, 2: string}
+     * @return array{0: User, 1: int, 2: string, 3: string}
      */
     private function createPosOrder(
         string $phone,
@@ -202,6 +209,7 @@ class InvoiceSmsTest extends ApiTestCase
             $admin,
             (int) $response->json('data.order.id'),
             (string) $response->json('data.order.order_number'),
+            (string) $customer->customer_code,
         ];
     }
 }
