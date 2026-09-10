@@ -1,9 +1,9 @@
 {
-  "release_id": "fe03400261b5acdd5da7c9572206b23a0ee2f1ee",
-  "source_commit": "fe03400261b5acdd5da7c9572206b23a0ee2f1ee",
+  "release_id": "f8972c0e43def0b9eed007b6b47ada508684ad0c",
+  "source_commit": "f8972c0e43def0b9eed007b6b47ada508684ad0c",
   "source_ref": "main",
-  "build_run_id": "34462173199",
-  "built_at": "2026-09-10T09:44:12Z",
+  "build_run_id": "34514954323",
+  "built_at": "2026-09-10T18:33:38Z",
   "composer_lock_sha256": "38135d5091996bedbbe401c768e9946bdbe8df70191d0af181e7dd2fa99d4fec",
   "package_lock_sha256": "1875b319de6152f9c09425048ae340542ba338ea6992d8a04233a2acbef220f5"
 }
