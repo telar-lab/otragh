@@ -588,6 +588,7 @@ class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
 
     public static $classMap = array (
         'App\\Console\\Commands\\PruneExpiredOtpChallenges' => __DIR__ . '/../..' . '/app/Console/Commands/PruneExpiredOtpChallenges.php',
+        'App\\Console\\Commands\\ResetOperationalDataCommand' => __DIR__ . '/../..' . '/app/Console/Commands/ResetOperationalDataCommand.php',
         'App\\Console\\Commands\\ValidateEnvironment' => __DIR__ . '/../..' . '/app/Console/Commands/ValidateEnvironment.php',
         'App\\Contracts\\OtpDeliveryChannel' => __DIR__ . '/../..' . '/app/Contracts/OtpDeliveryChannel.php',
         'App\\Enums\\ConsentSource' => __DIR__ . '/../..' . '/app/Enums/ConsentSource.php',
@@ -813,6 +814,7 @@ class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
         'App\\Support\\LogRedactor' => __DIR__ . '/../..' . '/app/Support/LogRedactor.php',
         'App\\Support\\PersianDigits' => __DIR__ . '/../..' . '/app/Support/PersianDigits.php',
         'App\\Support\\PhoneNormalizer' => __DIR__ . '/../..' . '/app/Support/PhoneNormalizer.php',
+        'App\\Support\\SequentialIdentifiers' => __DIR__ . '/../..' . '/app/Support/SequentialIdentifiers.php',
         'Attribute' => __DIR__ . '/..' . '/symfony/polyfill-php80/Resources/stubs/Attribute.php',
         'Brick\\Math\\BigDecimal' => __DIR__ . '/..' . '/brick/math/src/BigDecimal.php',
         'Brick\\Math\\BigInteger' => __DIR__ . '/..' . '/brick/math/src/BigInteger.php',

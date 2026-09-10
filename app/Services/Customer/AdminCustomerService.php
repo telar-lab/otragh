@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\PhoneNormalizer;
+use App\Support\SequentialIdentifiers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -80,10 +81,14 @@ final class AdminCustomerService
         }
 
         return DB::transaction(function () use ($input, $normalizedPhone, $actor): Customer {
+            $code = SequentialIdentifiers::nextAutoCustomerCode(
+                Customer::query()->pluck('customer_code')
+            );
+
             $customer = Customer::query()->create([
                 'normalized_phone' => $normalizedPhone,
-                'membership_code' => $this->nextMembershipCode(),
-                'customer_code' => $this->nextCustomerCode(),
+                'membership_code' => $code,
+                'customer_code' => $code,
                 'name' => $input['name'],
                 'birth_date' => $input['birth_date'] ?? null,
                 'gender' => $input['gender'] ?? null,
@@ -369,29 +374,5 @@ final class AdminCustomerService
             ->whereDoesntHave('orders', function (Builder $ordersQuery) use ($threshold): void {
                 $ordersQuery->where('created_at', '>=', $threshold);
             });
-    }
-
-    private function nextMembershipCode(): string
-    {
-        $latest = Customer::query()->orderByDesc('id')->value('membership_code');
-
-        if ($latest === null) {
-            return 'M1000';
-        }
-
-        $number = (int) preg_replace('/\D+/', '', $latest);
-
-        return 'M'.($number + 1);
-    }
-
-    private function nextCustomerCode(): string
-    {
-        $latest = Customer::query()->orderByDesc('id')->value('customer_code');
-
-        if ($latest === null) {
-            return '1001';
-        }
-
-        return (string) (((int) $latest) + 1);
     }
 }

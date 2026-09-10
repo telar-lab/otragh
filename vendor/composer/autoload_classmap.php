@@ -7,6 +7,7 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'App\\Console\\Commands\\PruneExpiredOtpChallenges' => $baseDir . '/app/Console/Commands/PruneExpiredOtpChallenges.php',
+    'App\\Console\\Commands\\ResetOperationalDataCommand' => $baseDir . '/app/Console/Commands/ResetOperationalDataCommand.php',
     'App\\Console\\Commands\\ValidateEnvironment' => $baseDir . '/app/Console/Commands/ValidateEnvironment.php',
     'App\\Contracts\\OtpDeliveryChannel' => $baseDir . '/app/Contracts/OtpDeliveryChannel.php',
     'App\\Enums\\ConsentSource' => $baseDir . '/app/Enums/ConsentSource.php',
@@ -232,6 +233,7 @@ return array(
     'App\\Support\\LogRedactor' => $baseDir . '/app/Support/LogRedactor.php',
     'App\\Support\\PersianDigits' => $baseDir . '/app/Support/PersianDigits.php',
     'App\\Support\\PhoneNormalizer' => $baseDir . '/app/Support/PhoneNormalizer.php',
+    'App\\Support\\SequentialIdentifiers' => $baseDir . '/app/Support/SequentialIdentifiers.php',
     'Attribute' => $vendorDir . '/symfony/polyfill-php80/Resources/stubs/Attribute.php',
     'Brick\\Math\\BigDecimal' => $vendorDir . '/brick/math/src/BigDecimal.php',
     'Brick\\Math\\BigInteger' => $vendorDir . '/brick/math/src/BigInteger.php',
