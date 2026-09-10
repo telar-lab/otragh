@@ -3,6 +3,7 @@
 namespace App\Services\Sms;
 
 use App\Support\PhoneNormalizer;
+use App\Support\WebOtpOrigin;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +34,7 @@ final class SmsIrProvider implements SmsProvider
         private readonly ?string $templateId,
         private readonly string $otpParamName = 'CODE',
         private readonly ?string $lineNumber = null,
+        private readonly ?string $webOtpOrigin = null,
     ) {}
 
     public function sendOtp(string $normalizedPhone, string $code, string $purpose): void
@@ -41,10 +43,16 @@ final class SmsIrProvider implements SmsProvider
             throw new RuntimeException('SMS.ir credentials are not configured.');
         }
 
+        $parameters = [['name' => $this->otpParamName, 'value' => $code]];
+        $origin = WebOtpOrigin::host($this->webOtpOrigin, (string) config('app.url'));
+        if ($origin !== '') {
+            $parameters[] = ['name' => 'DOMAIN', 'value' => $origin];
+        }
+
         $this->postVerify(
             $normalizedPhone,
             (int) $this->templateId,
-            [['name' => $this->otpParamName, 'value' => $code]],
+            $parameters,
             'OTP',
         );
     }

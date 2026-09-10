@@ -23,6 +23,7 @@ class SmsServiceProvider extends ServiceProvider
                     templateId: config('services.smsir.template_id'),
                     otpParamName: (string) config('services.smsir.otp_param_name', 'CODE'),
                     lineNumber: config('services.smsir.line_number'),
+                    webOtpOrigin: config('otragh.otp.webotp_origin'),
                 ),
                 default => new FakeSmsProvider,
             };

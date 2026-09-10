@@ -815,6 +815,7 @@ class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
         'App\\Support\\PersianDigits' => __DIR__ . '/../..' . '/app/Support/PersianDigits.php',
         'App\\Support\\PhoneNormalizer' => __DIR__ . '/../..' . '/app/Support/PhoneNormalizer.php',
         'App\\Support\\SequentialIdentifiers' => __DIR__ . '/../..' . '/app/Support/SequentialIdentifiers.php',
+        'App\\Support\\WebOtpOrigin' => __DIR__ . '/../..' . '/app/Support/WebOtpOrigin.php',
         'Attribute' => __DIR__ . '/..' . '/symfony/polyfill-php80/Resources/stubs/Attribute.php',
         'Brick\\Math\\BigDecimal' => __DIR__ . '/..' . '/brick/math/src/BigDecimal.php',
         'Brick\\Math\\BigInteger' => __DIR__ . '/..' . '/brick/math/src/BigInteger.php',

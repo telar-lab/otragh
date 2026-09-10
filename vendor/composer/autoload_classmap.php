@@ -234,6 +234,7 @@ return array(
     'App\\Support\\PersianDigits' => $baseDir . '/app/Support/PersianDigits.php',
     'App\\Support\\PhoneNormalizer' => $baseDir . '/app/Support/PhoneNormalizer.php',
     'App\\Support\\SequentialIdentifiers' => $baseDir . '/app/Support/SequentialIdentifiers.php',
+    'App\\Support\\WebOtpOrigin' => $baseDir . '/app/Support/WebOtpOrigin.php',
     'Attribute' => $vendorDir . '/symfony/polyfill-php80/Resources/stubs/Attribute.php',
     'Brick\\Math\\BigDecimal' => $vendorDir . '/brick/math/src/BigDecimal.php',
     'Brick\\Math\\BigInteger' => $vendorDir . '/brick/math/src/BigInteger.php',
