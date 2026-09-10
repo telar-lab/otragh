@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User, StoreSettings } from '../types';
 import { Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone, User as UserIcon } from 'lucide-react';
 import { ApiError } from '../api/client';
@@ -12,6 +12,7 @@ import {
   type OtpChallengeResponse,
 } from '../api/customer';
 import logoImage from '../assets/images/otragh.jpg';
+import { requestSmsWebOtp } from '../otp/webOtp';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -67,6 +68,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [userOtpInput, setUserOtpInput] = useState('');
   const [timer, setTimer] = useState(120);
   const [maskedDestination, setMaskedDestination] = useState('');
+  const verifyInFlight = useRef(false);
+  const autoSubmittedKey = useRef<string | null>(null);
 
   const [adminResetUsername, setAdminResetUsername] = useState('');
   const [adminResetChallengeId, setAdminResetChallengeId] = useState<string | null>(null);
@@ -85,6 +88,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (intervalId) clearInterval(intervalId);
     };
   }, [view, otpStep, timer]);
+
+  useEffect(() => {
+    autoSubmittedKey.current = null;
+    verifyInFlight.current = false;
+  }, [challengeId]);
+
+  useEffect(() => {
+    if (view !== 'customer_otp' || otpStep !== 2) {
+      return;
+    }
+    const abort = new AbortController();
+    void requestSmsWebOtp(abort.signal).then((code) => {
+      if (code) {
+        setUserOtpInput(code);
+      }
+    });
+    return () => abort.abort();
+  }, [view, otpStep, challengeId]);
 
   useEffect(() => {
     if (error) logFormError(error);
@@ -232,8 +253,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleVerifyCustomerOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitCustomerOtp = async (rawCode: string) => {
     setError('');
     setSuccess('');
 
@@ -245,16 +265,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('کد ورود منقضی شده است. لطفا مجددا ارسال کنید.');
       return;
     }
-    if (!/^\d{6}$/.test(userOtpInput.trim())) {
+    if (!/^\d{6}$/.test(rawCode)) {
       setError('کد تأیید باید ۶ رقم باشد.');
       return;
     }
+    if (verifyInFlight.current || busy) {
+      return;
+    }
 
+    verifyInFlight.current = true;
     setBusy(true);
     try {
       const user = await verifyCustomerOtp({
         challenge_id: challengeId,
-        code: userOtpInput.trim(),
+        code: rawCode,
         ...(otpPurpose === 'register'
           ? { name: name.trim(), address: address.trim() || undefined }
           : {}),
@@ -269,9 +293,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     } catch (err) {
       setError(mapApiError(err, 'کد وارد شده معتبر نیست.'));
     } finally {
+      verifyInFlight.current = false;
       setBusy(false);
     }
   };
+
+  const handleVerifyCustomerOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitCustomerOtp(userOtpInput.trim());
+  };
+
+  useEffect(() => {
+    if (view !== 'customer_otp' || otpStep !== 2 || busy) {
+      return;
+    }
+    const code = userOtpInput.trim();
+    if (!/^\d{6}$/.test(code) || timer <= 0 || !challengeId) {
+      return;
+    }
+    const key = `${challengeId}:${code}`;
+    if (autoSubmittedKey.current === key) {
+      return;
+    }
+    autoSubmittedKey.current = key;
+    void submitCustomerOtp(code);
+  }, [view, otpStep, userOtpInput, busy, timer, challengeId]);
 
   const handleResendCustomerOtp = async () => {
     if (!otpPhone) return;
@@ -442,6 +488,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type="text"
                   required
+                  name="one-time-code"
+                  id="customer-otp"
+                  autoComplete="one-time-code"
                   inputMode="numeric"
                   maxLength={6}
                   value={userOtpInput}

@@ -19,7 +19,7 @@ class SmsIrProviderTest extends TestCase
             ], 200),
         ]);
 
-        $provider = new SmsIrProvider('test-api-key', '100000', 'CODE');
+        $provider = new SmsIrProvider('test-api-key', '100000', 'CODE', null, 'dev.otragh3.ir');
         $provider->sendOtp('09120001111', '654321', 'login');
 
         Http::assertSent(function ($request) {
@@ -28,7 +28,9 @@ class SmsIrProviderTest extends TestCase
                 && $request['mobile'] === '09120001111'
                 && $request['templateId'] === 100000
                 && $request['parameters'][0]['name'] === 'CODE'
-                && $request['parameters'][0]['value'] === '654321';
+                && $request['parameters'][0]['value'] === '654321'
+                && $request['parameters'][1]['name'] === 'DOMAIN'
+                && $request['parameters'][1]['value'] === 'dev.otragh3.ir';
         });
     }
 
