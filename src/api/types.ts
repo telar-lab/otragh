@@ -125,6 +125,7 @@ export interface ApiCustomer {
   membership_code: string;
   customer_code: string;
   birth_date: string | null;
+  gender?: 'male' | 'female' | null;
   created_by_admin: boolean;
   claimed_at: string | null;
   created_at?: string | null;

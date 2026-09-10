@@ -22,6 +22,7 @@ export function mapMeToUser(data: MeResponse): User {
     membershipCode: customer?.membership_code ? formatNumericIdentifier(customer.membership_code) : undefined,
     customerCode: customer?.customer_code ? formatNumericIdentifier(customer.customer_code) : undefined,
     birthDate: customer?.birth_date ?? undefined,
+    gender: customer?.gender === 'male' || customer?.gender === 'female' ? customer.gender : undefined,
   };
 }
 

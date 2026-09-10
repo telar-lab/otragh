@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\CustomerGender;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateCustomerRequest extends FormRequest
 {
@@ -18,6 +20,7 @@ class UpdateCustomerRequest extends FormRequest
             'name' => ['sometimes', 'string', 'max:255'],
             'phone' => ['sometimes', 'string', 'max:32'],
             'birth_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'],
+            'gender' => ['sometimes', 'nullable', Rule::enum(CustomerGender::class)],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
     }

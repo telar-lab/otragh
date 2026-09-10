@@ -1227,6 +1227,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           name: name.trim(),
           phone: convertPersianDigitsToEnglish(phone).trim(),
           birth_date: birthDate ? normalizeBirthDateForApi(birthDate) : null,
+          gender: _gender,
           address: address.trim()
             ? {
                 recipient_name: name.trim(),
@@ -6116,19 +6117,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       name: editCustName,
                       phone: editCustPhone,
                       birth_date: editCustBirthDate ? normalizeBirthDateForApi(editCustBirthDate) : null,
+                      gender: editCustGender,
                     });
                     setCustomers(prev => prev.map(c => (c.id === editingCustomer.id ? {
                       ...updated,
                       address: editCustAddress || updated.address,
                       addresses: editCustAddresses.length > 0 ? editCustAddresses : updated.addresses,
-                      gender: editCustGender,
                     } : c)));
                     if (selectedCustomerDetail?.id === editingCustomer.id) {
                       setSelectedCustomerDetail({
                         ...updated,
                         address: editCustAddress || updated.address,
                         addresses: editCustAddresses.length > 0 ? editCustAddresses : updated.addresses,
-                        gender: editCustGender,
                       });
                     }
                     setEditingCustomer(null);

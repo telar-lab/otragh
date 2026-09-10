@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\CustomerGender;
 use App\Models\Customer;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreCustomerRequest extends FormRequest
 {
@@ -18,6 +20,7 @@ class StoreCustomerRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:32'],
             'birth_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'],
+            'gender' => ['sometimes', 'nullable', Rule::enum(CustomerGender::class)],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'address' => ['sometimes', 'array'],
             'address.label' => ['required_with:address', 'string', 'max:64'],

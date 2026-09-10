@@ -20,6 +20,7 @@ class CustomerFactory extends Factory
             'customer_code' => (string) fake()->unique()->numberBetween(1001, 9999),
             'name' => fake()->name(),
             'birth_date' => null,
+            'gender' => null,
             'created_by_admin' => false,
             'claimed_at' => null,
             'total_orders' => 0,

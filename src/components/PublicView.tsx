@@ -539,6 +539,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         version,
         name: profileName.trim(),
         birth_date: normalizeBirthDateForApi(profileBirthDate) || null,
+        gender: profileGender,
       });
       setProfileVersion(updated.version ?? version);
 
@@ -570,7 +571,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         name: updated.name || profileName.trim(),
         phone: updated.phone || profilePhone.trim(),
         birthDate: updated.birthDate || profileBirthDate,
-        gender: profileGender,
+        gender: updated.gender || profileGender,
         address: profileAddress.trim(),
         addresses: profileAddresses,
         membershipCode: updated.membershipCode || currentUser.membershipCode,

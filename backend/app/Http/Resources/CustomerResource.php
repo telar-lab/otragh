@@ -18,6 +18,7 @@ class CustomerResource extends JsonResource
             'membership_code' => $this->membership_code,
             'customer_code' => $this->customer_code,
             'birth_date' => $this->birth_date?->format('Y-m-d'),
+            'gender' => $this->gender?->value,
             'created_by_admin' => $this->created_by_admin,
             'claimed_at' => $this->claimed_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

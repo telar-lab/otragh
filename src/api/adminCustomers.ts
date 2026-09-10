@@ -9,6 +9,7 @@ export interface ApiAdminCustomer {
   membership_code: string;
   customer_code: string;
   birth_date: string | null;
+  gender?: 'male' | 'female' | null;
   notes?: string | null;
   created_by_admin: boolean;
   is_claimed?: boolean;
@@ -52,6 +53,7 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
     membershipCode: formatNumericIdentifier(c.membership_code),
     customerCode: formatNumericIdentifier(c.customer_code),
     birthDate: c.birth_date ?? undefined,
+    gender: c.gender ?? undefined,
     version: c.version,
   };
 }
@@ -102,6 +104,7 @@ export async function createAdminCustomer(input: {
   name: string;
   phone: string;
   birth_date?: string | null;
+  gender?: 'male' | 'female' | null;
   notes?: string | null;
   address?: {
     label?: string;
@@ -115,6 +118,7 @@ export async function createAdminCustomer(input: {
     name: input.name,
     phone: input.phone,
     birth_date: input.birth_date ?? null,
+    gender: input.gender ?? null,
     notes: input.notes ?? null,
   };
   if (input.address) {
@@ -136,6 +140,7 @@ export async function updateAdminCustomer(
     name?: string;
     phone?: string;
     birth_date?: string | null;
+    gender?: 'male' | 'female' | null;
     notes?: string | null;
   },
 ): Promise<Customer> {

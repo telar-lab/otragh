@@ -43,7 +43,8 @@ class AdminCustomerManagementTest extends ApiTestCase
             ->assertJsonPath('data.name', 'Ali Rezaei')
             ->assertJsonPath('data.phone', '09121234567')
             ->assertJsonPath('data.created_by_admin', true)
-            ->assertJsonPath('data.is_claimed', false);
+            ->assertJsonPath('data.is_claimed', false)
+            ->assertJsonPath('data.gender', null);
 
         $customerId = $create->json('data.id');
         $membershipCode = $create->json('data.membership_code');
@@ -83,6 +84,30 @@ class AdminCustomerManagementTest extends ApiTestCase
             ->assertJsonPath('data.name', 'Ali Rezaei Updated')
             ->assertJsonPath('data.notes', 'Updated notes')
             ->assertJsonPath('data.version', 2);
+
+        $genderUpdate = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
+            'version' => 2,
+            'gender' => 'female',
+        ]);
+        $genderUpdate->assertOk()
+            ->assertJsonPath('data.gender', 'female')
+            ->assertJsonPath('data.version', 3);
+
+        $this->withHeaders($this->sessionHeaders())->getJson("/api/v1/admin/customers/{$customerId}")
+            ->assertOk()
+            ->assertJsonPath('data.gender', 'female');
+
+        $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
+            'version' => 3,
+            'gender' => 'unknown',
+        ])->assertStatus(422);
+
+        $createWithGender = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Sara',
+            'phone' => '09120000002',
+            'gender' => 'female',
+        ]);
+        $createWithGender->assertCreated()->assertJsonPath('data.gender', 'female');
 
         // Stale version returns conflict
         $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [

@@ -32,6 +32,7 @@ function mapCustomerUser(data: CustomerAuthResponse): User {
     role: 'customer',
     membershipCode: customer?.membership_code ? formatNumericIdentifier(customer.membership_code) : undefined,
     customerCode: customer?.customer_code ? formatNumericIdentifier(customer.customer_code) : undefined,
+    gender: customer?.gender === 'male' || customer?.gender === 'female' ? customer.gender : undefined,
   };
 }
 
@@ -47,6 +48,7 @@ export function mapApiCustomer(customer: ApiCustomer): Customer {
     membershipCode: formatNumericIdentifier(customer.membership_code),
     customerCode: formatNumericIdentifier(customer.customer_code),
     birthDate: customer.birth_date ?? undefined,
+    gender: customer.gender === 'male' || customer.gender === 'female' ? customer.gender : undefined,
     version: customer.version,
   };
 }
@@ -83,6 +85,7 @@ export async function updateCustomerProfile(input: {
   version: number;
   name?: string;
   birth_date?: string | null;
+  gender?: 'male' | 'female' | null;
   phone?: string;
   verification_token?: string;
 }): Promise<Customer> {

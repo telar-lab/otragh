@@ -34,6 +34,12 @@ class CustomerProfileAndAddressesTest extends ApiTestCase
             ->assertJsonPath('data.birth_date', '1990-05-01')
             ->assertJsonPath('data.version', $customer->version + 1);
 
+        $gender = $this->withHeaders($this->sessionHeaders())->patchJson('/api/v1/customer/profile', [
+            'version' => $customer->version + 1,
+            'gender' => 'female',
+        ]);
+        $gender->assertOk()->assertJsonPath('data.gender', 'female');
+
         $this->assertDatabaseHas('customers', [
             'id' => $customer->id,
             'name' => 'New Name',

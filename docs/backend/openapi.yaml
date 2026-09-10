@@ -189,6 +189,10 @@ paths:
                 birth_date:
                   type: string
                   format: date
+                gender:
+                  type: string
+                  enum: [male, female]
+                  nullable: true
                 phone:
                   type: string
                 verification_token:
@@ -1225,6 +1229,7 @@ components:
         membership_code: { type: string }
         customer_code: { type: string }
         birth_date: { type: string, format: date, nullable: true }
+        gender: { type: string, enum: [male, female], nullable: true }
         created_by_admin: { type: boolean }
         claimed_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time, nullable: true }

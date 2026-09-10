@@ -23,6 +23,7 @@ final class CustomerProfileService
             $before = [
                 'name' => $customer->name,
                 'birth_date' => $customer->birth_date?->format('Y-m-d'),
+                'gender' => $customer->gender,
                 'normalized_phone' => $customer->normalized_phone,
             ];
 
@@ -33,6 +34,10 @@ final class CustomerProfileService
 
             if (array_key_exists('birth_date', $input)) {
                 $customer->birth_date = $input['birth_date'];
+            }
+
+            if (array_key_exists('gender', $input)) {
+                $customer->gender = $input['gender'];
             }
 
             if (array_key_exists('phone', $input) && $input['phone'] !== null) {
@@ -46,6 +51,7 @@ final class CustomerProfileService
             $after = [
                 'name' => $customer->name,
                 'birth_date' => $customer->birth_date?->format('Y-m-d'),
+                'gender' => $customer->gender,
                 'normalized_phone' => $customer->normalized_phone,
                 'version' => $customer->version,
             ];
