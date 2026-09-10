@@ -41,6 +41,14 @@ export function formatNumericIdentifier(value: string | number | null | undefine
   return digits || String(value ?? '');
 }
 
+/** Same «کد اشتراک» as Admin: customer_code, then membership_code. */
+export function displaySubscriptionCode(person: {
+  customerCode?: string;
+  membershipCode?: string;
+} | null | undefined): string {
+  return formatNumericIdentifier(person?.customerCode || person?.membershipCode);
+}
+
 export function normalizeBirthDateForApi(value: string): string {
   return value
     .trim()

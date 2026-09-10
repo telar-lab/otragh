@@ -45,7 +45,7 @@ import type { ApiCustomerAddress } from '../api/types';
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { formatBirthDateInput, formatNumericIdentifier, isValidSale, normalizeBirthDateForApi } from '../utils';
+import { displaySubscriptionCode, formatBirthDateInput, formatNumericIdentifier, isValidSale, normalizeBirthDateForApi } from '../utils';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -1093,12 +1093,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       {/* Dropdown Header: Name & Membership Code (non-clickable) */}
                       <div className="px-4 py-3 bg-slate-50/50 flex flex-col gap-1 shrink-0 select-none border-b border-slate-100">
                         <p className="font-black text-slate-900 text-xs">{currentUser.name || (currentUser.role === 'admin' ? 'مدیر سیستم' : 'مشتری عزیز')}</p>
-                        {(currentUser.membershipCode || currentUser.customerCode) && (
+                        {displaySubscriptionCode(currentUser) && (
                           <p className="text-brand-primary font-bold text-[9px] bg-brand-primary/5 px-1.5 py-0.5 rounded-sm inline-block w-fit">
-                            کد اشتراک: {formatNumericIdentifier(currentUser.membershipCode || currentUser.customerCode)}
+                            کد اشتراک: {displaySubscriptionCode(currentUser)}
                           </p>
                         )}
-                        {!(currentUser.membershipCode || currentUser.customerCode) && currentUser.role === 'admin' && (
+                        {!displaySubscriptionCode(currentUser) && currentUser.role === 'admin' && (
                           <p className="text-slate-400 font-bold text-[9px]">
                             نقش: مدیر سیستم
                           </p>
@@ -2934,9 +2934,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <div className="text-right">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-black text-sm text-slate-900">{currentUser.name}</h3>
-                      {(currentUser.membershipCode || currentUser.customerCode) ? (
+                      {displaySubscriptionCode(currentUser) ? (
                         <span className="bg-brand-primary/10 text-brand-primary text-[10px] font-bold px-2 py-0.5 rounded-lg">
-                          کد اشتراک: {formatNumericIdentifier(currentUser.membershipCode || currentUser.customerCode)}
+                          کد اشتراک: {displaySubscriptionCode(currentUser)}
                         </span>
                       ) : (
                         <span className="bg-slate-100 text-slate-500 text-[10px] font-bold px-2 py-0.5 rounded-lg">
