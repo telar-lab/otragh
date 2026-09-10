@@ -26,6 +26,7 @@ use App\Services\Checkout\CheckoutQuoteService;
 use App\Services\Payment\PaymentService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
+use App\Support\SequentialIdentifiers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -775,13 +776,8 @@ final class OrderService
 
     private function nextOrderNumber(): string
     {
-        $prefix = 'OT-'.now(config('otragh.timezone', 'Asia/Tehran'))->format('Ymd').'-';
-        $latest = Order::query()->where('order_number', 'like', $prefix.'%')->orderByDesc('id')->value('order_number');
-        $seq = 1;
-        if (is_string($latest) && preg_match('/(\d+)$/', $latest, $m)) {
-            $seq = ((int) $m[1]) + 1;
-        }
-
-        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        return SequentialIdentifiers::nextInvoiceNumber(
+            Order::query()->pluck('order_number')
+        );
     }
 }

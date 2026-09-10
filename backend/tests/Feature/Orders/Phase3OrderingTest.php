@@ -178,7 +178,8 @@ class Phase3OrderingTest extends ApiTestCase
 
         $response->assertCreated()
             ->assertJsonPath('data.order.payment_method', 'cash')
-            ->assertJsonPath('data.invoice.total_amount', 80000);
+            ->assertJsonPath('data.invoice.total_amount', 80000)
+            ->assertJsonPath('data.order.order_number', '101');
     }
 
     /**

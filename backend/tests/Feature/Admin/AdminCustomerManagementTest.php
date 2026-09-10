@@ -51,6 +51,9 @@ class AdminCustomerManagementTest extends ApiTestCase
         $customerCode = $create->json('data.customer_code');
         $this->assertNotEmpty($membershipCode);
         $this->assertNotEmpty($customerCode);
+        $this->assertSame('1001', $customerCode);
+        $this->assertSame('1001', $membershipCode);
+        $this->assertDoesNotMatchRegularExpression('/M/', $membershipCode);
 
         // Show by numeric id
         $this->withHeaders($this->sessionHeaders())->getJson("/api/v1/admin/customers/{$customerId}")
@@ -107,13 +110,44 @@ class AdminCustomerManagementTest extends ApiTestCase
             'phone' => '09120000002',
             'gender' => 'female',
         ]);
-        $createWithGender->assertCreated()->assertJsonPath('data.gender', 'female');
+        $createWithGender->assertCreated()
+            ->assertJsonPath('data.gender', 'female')
+            ->assertJsonPath('data.customer_code', '1002')
+            ->assertJsonPath('data.membership_code', '1002');
 
         // Stale version returns conflict
         $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
             'version' => 1,
             'name' => 'Stale',
         ])->assertStatus(409);
+    }
+
+    public function test_auto_customer_code_ignores_custom_numbers_below_1001_and_skips_taken(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        Customer::factory()->create([
+            'customer_code' => '85',
+            'membership_code' => '85',
+        ]);
+        Customer::factory()->create([
+            'customer_code' => '1001',
+            'membership_code' => '1001',
+        ]);
+        Customer::factory()->create([
+            'customer_code' => '1005',
+            'membership_code' => '1005',
+        ]);
+
+        $create = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Next Auto',
+            'phone' => '09120000999',
+        ]);
+
+        $create->assertCreated()
+            ->assertJsonPath('data.customer_code', '1002')
+            ->assertJsonPath('data.membership_code', '1002');
     }
 
     public function test_admin_can_filter_birthday_today_segment(): void

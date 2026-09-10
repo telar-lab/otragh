@@ -9,6 +9,7 @@ use App\Models\OtpChallenge;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\PhoneNormalizer;
+use App\Support\SequentialIdentifiers;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -291,11 +292,15 @@ final class OtpService
                     'phone_verified_at' => now('UTC'),
                 ]);
 
+                $code = SequentialIdentifiers::nextAutoCustomerCode(
+                    Customer::query()->pluck('customer_code')
+                );
+
                 $customer = Customer::query()->create([
                     'user_id' => $user->id,
                     'normalized_phone' => $challenge->normalized_phone,
-                    'membership_code' => $this->nextMembershipCode(),
-                    'customer_code' => $this->nextCustomerCode(),
+                    'membership_code' => $code,
+                    'customer_code' => $code,
                     'name' => $name,
                     'created_by_admin' => false,
                     'claimed_at' => now('UTC'),
@@ -433,30 +438,6 @@ final class OtpService
     private function generateCode(): string
     {
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-    }
-
-    private function nextMembershipCode(): string
-    {
-        $latest = Customer::query()->orderByDesc('id')->value('membership_code');
-
-        if ($latest === null) {
-            return 'M1000';
-        }
-
-        $number = (int) preg_replace('/\D+/', '', $latest);
-
-        return 'M'.($number + 1);
-    }
-
-    private function nextCustomerCode(): string
-    {
-        $latest = Customer::query()->orderByDesc('id')->value('customer_code');
-
-        if ($latest === null) {
-            return '1001';
-        }
-
-        return (string) (((int) $latest) + 1);
     }
 
     private function ensureNotRateLimited(string $key, int $maxAttempts): void

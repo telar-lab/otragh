@@ -13,11 +13,13 @@ class CustomerFactory extends Factory
 
     public function definition(): array
     {
+        $code = (string) fake()->unique()->numberBetween(1001, 999999);
+
         return [
             'user_id' => null,
             'normalized_phone' => '09'.fake()->unique()->numerify('#########'),
-            'membership_code' => 'M'.fake()->unique()->numberBetween(1000, 9999),
-            'customer_code' => (string) fake()->unique()->numberBetween(1001, 9999),
+            'membership_code' => $code,
+            'customer_code' => $code,
             'name' => fake()->name(),
             'birth_date' => null,
             'gender' => null,
