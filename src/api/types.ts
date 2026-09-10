@@ -59,6 +59,8 @@ export interface ApiMenuItem {
   slug: string;
   description: string | null;
   price: number;
+  unit?: string | null;
+  sales_unit?: string | null;
   is_available: boolean;
   is_featured: boolean;
   tracks_daily_stock: boolean;

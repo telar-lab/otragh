@@ -54,6 +54,50 @@ export interface User {
   birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵ or 1365/06/15)
 }
 
+export type SalesUnit = 'portion' | 'kg';
+
+export interface SalesUnitConfig {
+  id: SalesUnit;
+  label: string;
+  shortLabel: string;
+  priceLabel: string;
+  stockLabel: string;
+  stockPlaceholder: string;
+  defaultStep: number;
+  minStep: number;
+}
+
+export const SALES_UNIT_OPTIONS: readonly SalesUnitConfig[] = [
+  {
+    id: 'portion',
+    label: 'عددی (پرسی/عدد)',
+    shortLabel: 'عدد',
+    priceLabel: 'قیمت هر عدد (به تومان):',
+    stockLabel: 'تعداد قابل سفارش امروز (موجودی روزانه):',
+    stockPlaceholder: 'مثال: ۵۰ (خالی برای نامحدود)',
+    defaultStep: 1,
+    minStep: 1,
+  },
+  {
+    id: 'kg',
+    label: 'کیلوگرم',
+    shortLabel: 'کیلوگرم',
+    priceLabel: 'قیمت هر کیلوگرم (به تومان):',
+    stockLabel: 'میزان موجودی امروز (کیلوگرم):',
+    stockPlaceholder: 'مثال: ۱۲.۵ (خالی برای نامحدود)',
+    defaultStep: 0.25,
+    minStep: 0.1,
+  },
+] as const;
+
+export function getSalesUnitConfig(unit?: string | null): SalesUnitConfig {
+  if (!unit) return SALES_UNIT_OPTIONS[0];
+  const found = SALES_UNIT_OPTIONS.find(u => u.id === unit);
+  if (found) return found;
+  if (unit === 'کیلوگرم' || unit === 'کیلو') return SALES_UNIT_OPTIONS[1];
+  return SALES_UNIT_OPTIONS[0];
+}
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -67,6 +111,7 @@ export interface MenuItem {
   version?: number;
   tracksDailyStock?: boolean;
   mediaId?: number;
+  unit?: SalesUnit | string;
 }
 
 export interface Customer {

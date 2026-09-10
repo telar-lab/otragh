@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
@@ -292,6 +292,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isEditingMenuItem, setIsEditingMenuItem] = useState<MenuItem | null>(null);
   const [isAddingMenuItem, setIsAddingMenuItem] = useState(false);
   const [menuFormName, setMenuFormName] = useState('');
+  const [menuFormUnit, setMenuFormUnit] = useState<SalesUnit>('portion');
   const [menuFormPrice, setMenuFormPrice] = useState<number>(0);
   const [menuFormCategory, setMenuFormCategory] = useState<string>('');
   const [menuFormDesc, setMenuFormDesc] = useState('');
@@ -1585,6 +1586,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             name: menuFormName.trim(),
             category_id: categoryId,
             price: menuFormPrice,
+            unit: menuFormUnit,
+            sales_unit: menuFormUnit,
             description: menuFormDesc,
             is_available: finalIsAvailable,
             tracks_daily_stock: parsedStock !== undefined,
@@ -1600,6 +1603,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             name: menuFormName.trim(),
             category_id: categoryId,
             price: menuFormPrice,
+            unit: menuFormUnit,
+            sales_unit: menuFormUnit,
             description: menuFormDesc,
             is_available: finalIsAvailable,
             tracks_daily_stock: parsedStock !== undefined,
@@ -1611,6 +1616,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
 
         setMenuFormName('');
+        setMenuFormUnit('portion');
         setMenuFormPrice(0);
         setMenuFormDesc('');
         setMenuFormAvailable(true);
@@ -1643,6 +1649,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ...item,
             name: menuFormName.trim(),
             price: menuFormPrice,
+            unit: menuFormUnit,
             category: finalCategory,
             description: menuFormDesc,
             isAvailable: finalIsAvailable,
@@ -1661,6 +1668,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         id: 'm_' + Date.now(),
         name: menuFormName.trim(),
         price: menuFormPrice,
+        unit: menuFormUnit,
         category: finalCategory,
         description: menuFormDesc,
         isAvailable: finalIsAvailable,
@@ -1675,6 +1683,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     // Reset Form
     setMenuFormName('');
+    setMenuFormUnit('portion');
     setMenuFormPrice(0);
     setMenuFormDesc('');
     setMenuFormAvailable(true);
@@ -1686,6 +1695,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleEditMenuClick = (item: MenuItem) => {
     setIsEditingMenuItem(item);
     setMenuFormName(item.name);
+    setMenuFormUnit(getSalesUnitConfig(item.unit).id);
     setMenuFormPrice(item.price);
     
     const matchCat = categoriesList.find(c => c.id === item.category || c.name === item.category);
@@ -2871,6 +2881,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={() => {
                         setMenuFormName('');
+                        setMenuFormUnit('portion');
                         setMenuFormPrice(0);
                         setMenuFormDesc('');
                         setMenuFormAvailable(true);
@@ -2915,6 +2926,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={() => {
                         setMenuFormName('');
+                        setMenuFormUnit('portion');
                         setMenuFormPrice(0);
                         setMenuFormDesc('');
                         setMenuFormAvailable(true);
@@ -4234,6 +4246,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type="button"
                   onClick={() => {
                     setMenuFormName('');
+                    setMenuFormUnit('portion');
                     setMenuFormPrice(0);
                     setMenuFormDesc('');
                     setMenuFormAvailable(true);
@@ -4348,7 +4361,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {getCategoryName(item.category)}
                           </span>
                         </td>
-                        <td className="p-4 font-bold text-slate-900">{item.price.toLocaleString('fa-IR')} تومان</td>
+                        <td className="p-4 font-bold text-slate-900">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span>{item.price.toLocaleString('fa-IR')} تومان</span>
+                            {item.unit && item.unit !== 'portion' && (
+                              <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">
+                                / {getSalesUnitConfig(item.unit).shortLabel}
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="p-4 text-slate-500 max-w-xs truncate">{item.description}</td>
                         <td className="p-4">
                           {item.isAvailable ? (
@@ -4357,7 +4379,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 موجود
                               </span>
                               {item.dailyStock !== undefined ? (
-                                <span className="text-[10px] text-orange-600 font-bold bg-orange-50 px-1.5 py-0.5 rounded-md">موجودی روز: {item.dailyStock.toLocaleString('fa-IR')} عدد</span>
+                                <span className="text-[10px] text-orange-600 font-bold bg-orange-50 px-1.5 py-0.5 rounded-md">
+                                  موجودی روز: {item.dailyStock.toLocaleString('fa-IR')} {getSalesUnitConfig(item.unit).shortLabel}
+                                </span>
                               ) : (
                                 <span className="text-[10px] text-slate-400">بدون محدودیت تعداد</span>
                               )}
@@ -6435,6 +6459,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setIsAddingMenuItem(false);
                   setIsEditingMenuItem(null);
                   setMenuFormName('');
+                  setMenuFormUnit('portion');
                   setMenuFormPrice(0);
                   setMenuFormDesc('');
                   setMenuFormAvailable(true);
@@ -6467,7 +6492,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">قیمت محصول (به تومان): </label>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">واحد فروش / اندازه‌گیری:</label>
+                      <select
+                        value={menuFormUnit}
+                        onChange={(e) => setMenuFormUnit(e.target.value as SalesUnit)}
+                        className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer text-slate-800"
+                      >
+                        {SALES_UNIT_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
+                        {getSalesUnitConfig(menuFormUnit).priceLabel}
+                      </label>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -6479,35 +6521,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         }}
                         onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                         className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 font-mono text-slate-800"
-                        placeholder="مثال: 195000"
+                        placeholder={
+                          menuFormUnit === 'kg'
+                            ? 'مثال: 320000'
+                            : 'مثال: 195000'
+                        }
                       />
                     </div>
+                  </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-[11px] font-bold text-slate-600">دسته‌بندی محصول: </label>
-                        <button
-                          type="button"
-                          onClick={() => setIsCategoryModalOpen(true)}
-                          className="text-[10px] text-orange-600 hover:text-orange-700 font-bold flex items-center gap-1 border-none bg-orange-50 hover:bg-orange-100 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>مدیریت دسته‌ها</span>
-                        </button>
-                      </div>
-
-                      <select
-                        value={menuFormCategory}
-                        onChange={(e) => setMenuFormCategory(e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer text-slate-800"
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-[11px] font-bold text-slate-600">دسته‌بندی محصول: </label>
+                      <button
+                        type="button"
+                        onClick={() => setIsCategoryModalOpen(true)}
+                        className="text-[10px] text-orange-600 hover:text-orange-700 font-bold flex items-center gap-1 border-none bg-orange-50 hover:bg-orange-100 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
                       >
-                        {categoriesList.map(cat => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
+                        <Plus className="w-3 h-3" />
+                        <span>مدیریت دسته‌ها</span>
+                      </button>
                     </div>
+
+                    <select
+                      value={menuFormCategory}
+                      onChange={(e) => setMenuFormCategory(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs font-bold outline-none focus:border-orange-500 cursor-pointer text-slate-800"
+                    >
+                      {categoriesList.map(cat => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
@@ -6657,10 +6703,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">تعداد قابل سفارش امروز (موجودی روزانه):</label>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
+                        {getSalesUnitConfig(menuFormUnit).stockLabel}
+                      </label>
                       <input
                         type="text"
-                        inputMode="numeric"
+                        inputMode="decimal"
                         value={menuFormStock}
                         onChange={(e) => {
                           const val = convertPersianDigitsToEnglish(e.target.value);
@@ -6676,9 +6724,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         }}
                         onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 font-mono text-slate-800"
-                        placeholder="خالی برای نامحدود"
+                        placeholder={getSalesUnitConfig(menuFormUnit).stockPlaceholder}
                       />
-                      <p className="text-[9px] text-slate-400 mt-1">پس از ثبت سفارشات کم می‌شود.</p>
+                      <div className="flex items-center justify-between text-[9px] text-slate-400 mt-1">
+                        <span>پس از ثبت سفارشات کم می‌شود.</span>
+                        {menuFormUnit === 'kg' && (
+                          <span className="text-orange-600 font-medium">گام پیشنهادی: ۰.۲۵ یا ۰.۵ کیلوگرم</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -6692,6 +6745,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setIsAddingMenuItem(false);
                     setIsEditingMenuItem(null);
                     setMenuFormName('');
+                    setMenuFormUnit('portion');
                     setMenuFormPrice(0);
                     setMenuFormDesc('');
                     setMenuFormAvailable(true);

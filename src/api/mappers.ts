@@ -20,6 +20,7 @@ export function mapApiMenuItem(item: ApiMenuItem): MenuItem {
     id: String(item.id),
     name: item.name,
     price: item.price,
+    unit: (item.unit === 'kg' || item.sales_unit === 'kg' ? 'kg' : 'portion') as 'portion' | 'kg',
     category: String(item.category_id),
     description: item.description ?? '',
     isAvailable: item.is_available && item.is_sellable_today,
