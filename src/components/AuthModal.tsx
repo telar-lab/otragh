@@ -141,8 +141,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     onClose();
   };
 
-  if (!isOpen) return null;
-
   const mapApiError = (err: unknown, fallback: string): string => {
     if (err instanceof ApiError) {
       if (err.status === 429) return 'درخواست‌های شما زیاد است. لطفاً کمی بعد دوباره تلاش کنید.';
@@ -420,6 +418,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         : view === 'signup'
           ? 'عضویت و ثبت نام در اتراق'
           : 'ورود به حساب کاربری';
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in no-print">
