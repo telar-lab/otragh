@@ -12,6 +12,7 @@ return array(
     'App\\Enums\\ConsentSource' => $baseDir . '/app/Enums/ConsentSource.php',
     'App\\Enums\\CouponRedemptionStatus' => $baseDir . '/app/Enums/CouponRedemptionStatus.php',
     'App\\Enums\\CouponType' => $baseDir . '/app/Enums/CouponType.php',
+    'App\\Enums\\CustomerGender' => $baseDir . '/app/Enums/CustomerGender.php',
     'App\\Enums\\DisplayMoneyUnit' => $baseDir . '/app/Enums/DisplayMoneyUnit.php',
     'App\\Enums\\InventoryMovementType' => $baseDir . '/app/Enums/InventoryMovementType.php',
     'App\\Enums\\LegalDocumentStatus' => $baseDir . '/app/Enums/LegalDocumentStatus.php',

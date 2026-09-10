@@ -593,6 +593,7 @@ class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
         'App\\Enums\\ConsentSource' => __DIR__ . '/../..' . '/app/Enums/ConsentSource.php',
         'App\\Enums\\CouponRedemptionStatus' => __DIR__ . '/../..' . '/app/Enums/CouponRedemptionStatus.php',
         'App\\Enums\\CouponType' => __DIR__ . '/../..' . '/app/Enums/CouponType.php',
+        'App\\Enums\\CustomerGender' => __DIR__ . '/../..' . '/app/Enums/CustomerGender.php',
         'App\\Enums\\DisplayMoneyUnit' => __DIR__ . '/../..' . '/app/Enums/DisplayMoneyUnit.php',
         'App\\Enums\\InventoryMovementType' => __DIR__ . '/../..' . '/app/Enums/InventoryMovementType.php',
         'App\\Enums\\LegalDocumentStatus' => __DIR__ . '/../..' . '/app/Enums/LegalDocumentStatus.php',

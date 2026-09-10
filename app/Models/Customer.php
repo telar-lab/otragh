@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CustomerGender;
 use App\Support\EnforcesOptimisticLock;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $customer_code
  * @property string|null $name
  * @property Carbon|null $birth_date
+ * @property CustomerGender|null $gender
  * @property bool $created_by_admin
  * @property Carbon|null $claimed_at
  * @property int $total_orders
@@ -41,6 +43,7 @@ class Customer extends Model
         'customer_code',
         'name',
         'birth_date',
+        'gender',
         'created_by_admin',
         'claimed_at',
         'total_orders',
@@ -54,6 +57,7 @@ class Customer extends Model
     {
         return [
             'birth_date' => 'date',
+            'gender' => CustomerGender::class,
             'created_by_admin' => 'boolean',
             'claimed_at' => 'datetime',
             'archived_at' => 'datetime',

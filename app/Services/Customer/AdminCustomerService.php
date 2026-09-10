@@ -86,6 +86,7 @@ final class AdminCustomerService
                 'customer_code' => $this->nextCustomerCode(),
                 'name' => $input['name'],
                 'birth_date' => $input['birth_date'] ?? null,
+                'gender' => $input['gender'] ?? null,
                 'notes' => $input['notes'] ?? null,
                 'created_by_admin' => true,
                 'claimed_at' => null,
@@ -107,6 +108,7 @@ final class AdminCustomerService
                     'membership_code' => $customer->membership_code,
                     'customer_code' => $customer->customer_code,
                     'normalized_phone' => $customer->normalized_phone,
+                    'gender' => $customer->gender,
                 ],
                 actor: $actor,
             );
@@ -123,7 +125,7 @@ final class AdminCustomerService
         $customer->assertVersion($input['version'] ?? null);
 
         return DB::transaction(function () use ($customer, $input, $actor): Customer {
-            $before = $customer->only(['name', 'normalized_phone', 'birth_date', 'notes', 'version']);
+            $before = $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'version']);
 
             if (array_key_exists('name', $input)) {
                 $customer->name = $input['name'];
@@ -131,6 +133,10 @@ final class AdminCustomerService
 
             if (array_key_exists('birth_date', $input)) {
                 $customer->birth_date = $input['birth_date'];
+            }
+
+            if (array_key_exists('gender', $input)) {
+                $customer->gender = $input['gender'];
             }
 
             if (array_key_exists('notes', $input)) {
@@ -157,7 +163,7 @@ final class AdminCustomerService
                 resourceType: 'customer',
                 resourceId: (string) $customer->id,
                 before: $before,
-                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'notes', 'version']),
+                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'version']),
                 actor: $actor,
             );
 
