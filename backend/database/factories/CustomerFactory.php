@@ -20,6 +20,7 @@ class CustomerFactory extends Factory
             'normalized_phone' => '09'.fake()->unique()->numerify('#########'),
             'membership_code' => $code,
             'customer_code' => $code,
+            'customer_code_is_manual' => false,
             'name' => fake()->name(),
             'birth_date' => null,
             'gender' => null,

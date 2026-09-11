@@ -150,6 +150,60 @@ class AdminCustomerManagementTest extends ApiTestCase
             ->assertJsonPath('data.membership_code', '1002');
     }
 
+    public function test_admin_can_assign_custom_customer_code_on_create_and_edit(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $create = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Custom Code',
+            'phone' => '09120000885',
+            'customer_code' => '85',
+        ]);
+
+        $create->assertCreated()
+            ->assertJsonPath('data.customer_code', '85')
+            ->assertJsonPath('data.membership_code', '85')
+            ->assertJsonPath('data.customer_code_is_manual', true);
+
+        $customerId = $create->json('data.id');
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Duplicate',
+            'phone' => '09120000886',
+            'customer_code' => '85',
+        ])->assertStatus(422)->assertJsonPath('errors.customer_code.0', 'این کد اشتراک قبلاً ثبت شده است.');
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Leading Zero',
+            'phone' => '09120000887',
+            'customer_code' => '085',
+        ])->assertStatus(422);
+
+        $auto = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Auto After Custom',
+            'phone' => '09120000888',
+        ]);
+        $auto->assertCreated()
+            ->assertJsonPath('data.customer_code', '1001')
+            ->assertJsonPath('data.customer_code_is_manual', false);
+
+        $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
+            'version' => 1,
+            'customer_code' => '',
+        ])->assertStatus(422);
+
+        $rename = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
+            'version' => 1,
+            'customer_code' => '1005',
+        ]);
+        $rename->assertOk()
+            ->assertJsonPath('data.customer_code', '1005')
+            ->assertJsonPath('data.membership_code', '1005')
+            ->assertJsonPath('data.customer_code_is_manual', true)
+            ->assertJsonPath('data.version', 2);
+    }
+
     public function test_admin_can_filter_birthday_today_segment(): void
     {
         $admin = User::factory()->admin()->create();

@@ -1228,6 +1228,7 @@ components:
         phone: { type: string }
         membership_code: { type: string }
         customer_code: { type: string }
+        customer_code_is_manual: { type: boolean }
         birth_date: { type: string, format: date, nullable: true }
         gender: { type: string, enum: [male, female], nullable: true }
         created_by_admin: { type: boolean }

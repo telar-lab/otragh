@@ -104,6 +104,14 @@ export const convertPersianDigitsToEnglish = (str: string | number | undefined |
     .replace(/[۹٩]/g, '9');
 };
 
+const sanitizeSubscriptionCodeInput = (raw: string): string =>
+  convertPersianDigitsToEnglish(raw).replace(/\D/g, '').slice(0, 10);
+
+const SUBSCRIPTION_CODE_INVALID = 'کد اشتراک باید فقط رقم باشد، بدون صفر ابتدایی، حداکثر ۱۰ رقم.';
+const SUBSCRIPTION_CODE_REQUIRED = 'کد اشتراک را نمی‌توان خالی گذاشت.';
+
+const isValidSubscriptionCode = (code: string): boolean => /^[1-9][0-9]{0,9}$/.test(code);
+
 export const parsePersianNumber = (val: string | number | undefined | null): number => {
   if (val === undefined || val === null || val === '') return 0;
   const cleaned = convertPersianDigitsToEnglish(val).replace(/,/g, '').trim();
@@ -263,6 +271,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [quickCustAddress, setQuickCustAddress] = useState('');
   const [quickCustBirthDate, setQuickCustBirthDate] = useState('');
   const [quickCustGender, setQuickCustGender] = useState<'male' | 'female'>('male');
+  const [quickCustCode, setQuickCustCode] = useState('');
 
   // Customer Manager State
   const [customerSearch, setCustomerSearch] = useState('');
@@ -285,6 +294,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newCustAddress, setNewCustAddress] = useState('');
   const [newCustBirthDate, setNewCustBirthDate] = useState('');
   const [newCustGender, setNewCustGender] = useState<'male' | 'female'>('male');
+  const [newCustCode, setNewCustCode] = useState('');
 
   // Menu Manager State
   const [menuSearch, setMenuSearch] = useState('');
@@ -352,6 +362,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       if (err.status === 409) return 'این رکورد توسط کاربر دیگری تغییر کرده است. لطفاً صفحه را تازه کنید.';
       if (err.status === 401 || err.status === 403) return 'نشست مدیریت معتبر نیست. دوباره وارد شوید.';
       if (err.status === 422 && err.errors?.phone?.[0]) return 'این شماره همراه قبلاً در سیستم ثبت شده است.';
+      if (err.status === 422 && err.errors?.customer_code?.[0]) return err.errors.customer_code[0];
       return err.message || fallback;
     }
     return fallback;
@@ -600,6 +611,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editCustAddresses, setEditCustAddresses] = useState<string[]>([]);
   const [editCustBirthDate, setEditCustBirthDate] = useState('');
   const [editCustGender, setEditCustGender] = useState<'male' | 'female'>('male');
+  const [editCustCode, setEditCustCode] = useState('');
   const [adminNewAddressInput, setAdminNewAddressInput] = useState('');
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
@@ -1218,9 +1230,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     address: string,
     isQuick = false,
     birthDate = '',
-    _gender: 'male' | 'female' = 'male'
+    _gender: 'male' | 'female' = 'male',
+    customerCode = '',
   ) => {
     if (!name || !phone) return null;
+
+    const trimmedCode = sanitizeSubscriptionCodeInput(customerCode);
+    if (trimmedCode && !isValidSubscriptionCode(trimmedCode)) {
+      alert(SUBSCRIPTION_CODE_INVALID);
+      return null;
+    }
 
     if (isApiConnected) {
       try {
@@ -1229,6 +1248,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           phone: convertPersianDigitsToEnglish(phone).trim(),
           birth_date: birthDate ? normalizeBirthDateForApi(birthDate) : null,
           gender: _gender,
+          customer_code: trimmedCode || undefined,
           address: address.trim()
             ? {
                 recipient_name: name.trim(),
@@ -1243,6 +1263,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           setQuickCustName('');
           setQuickCustPhone('');
           setQuickCustAddress('');
+          setQuickCustCode('');
           setShowQuickCustomerModal(false);
         } else {
           setNewCustName('');
@@ -1250,6 +1271,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           setNewCustAddress('');
           setNewCustBirthDate('');
           setNewCustGender('male');
+          setNewCustCode('');
           setIsAddingCustomer(false);
         }
         return created;
@@ -1265,6 +1287,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const maxCode = numericCodes.length > 0 ? Math.max(...numericCodes) : 1000;
     const nextCode = maxCode + 1;
 
+    const assignedCode = trimmedCode || String(nextCode);
     const newCust: Customer = {
       id: 'c_' + Date.now(),
       name,
@@ -1273,8 +1296,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       joinDate: getPersianDate(),
       totalOrders: 0,
       totalSpent: 0,
-      membershipCode: String(nextCode),
-      customerCode: String(nextCode),
+      membershipCode: assignedCode,
+      customerCode: assignedCode,
+      customerCodeIsManual: Boolean(trimmedCode),
       birthDate: birthDate ? formatBirthDateInput(birthDate.trim()) : undefined,
       gender: _gender
     };
@@ -1285,6 +1309,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setQuickCustName('');
       setQuickCustPhone('');
       setQuickCustAddress('');
+      setQuickCustCode('');
       setShowQuickCustomerModal(false);
     } else {
       setNewCustName('');
@@ -1292,6 +1317,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setNewCustAddress('');
       setNewCustBirthDate('');
       setNewCustGender('male');
+      setNewCustCode('');
       setIsAddingCustomer(false);
     }
     return newCust;
@@ -3211,6 +3237,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setEditCustAddress(cust.address);
                                   setEditCustAddresses(cust.addresses || []);
                                   setEditCustBirthDate(cust.birthDate || '');
+                                  setEditCustCode(formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '');
                                   setAdminNewAddressInput('');
                                 }}
                                 className="text-[11px] text-sky-700 hover:text-sky-800 hover:underline font-bold flex items-center gap-1 border-none cursor-pointer p-0 bg-transparent shrink-0 whitespace-nowrap"
@@ -3691,7 +3718,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     return (
                       <tr key={cust.id} className="hover:bg-slate-50">
-                        <td className="p-4 font-bold text-orange-600 font-mono">{formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '—'}</td>
+                        <td className="p-4 font-bold text-orange-600 font-mono">
+                          <div className="flex items-center gap-1.5">
+                            <span>{formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '—'}</span>
+                            {cust.customerCodeIsManual && (
+                              <span className="inline-flex items-center text-[8px] text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-md font-black">
+                                دستی
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="p-4 font-bold text-slate-900">
                           <div className="flex flex-col gap-1 items-start">
                             <span>{cust.name}</span>
@@ -3738,6 +3774,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setEditCustAddresses(cust.addresses || []);
                               setEditCustBirthDate(cust.birthDate || '');
                               setEditCustGender((cust.gender as any) || 'male');
+                              setEditCustCode(formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '');
                               setAdminNewAddressInput('');
                             }}
                             className="text-xs text-sky-600 hover:text-sky-700 font-bold hover:bg-sky-50 px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1"
@@ -5043,6 +5080,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setNewCustPhone('');
                   setNewCustAddress('');
                   setNewCustBirthDate('');
+                  setNewCustCode('');
                 }}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors border-none bg-transparent"
               >
@@ -5053,7 +5091,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleCreateCustomer(newCustName, newCustPhone, newCustAddress, false, newCustBirthDate, newCustGender);
+                handleCreateCustomer(newCustName, newCustPhone, newCustAddress, false, newCustBirthDate, newCustGender, newCustCode);
               }}
               className="flex-1 flex flex-col overflow-hidden"
             >
@@ -5076,14 +5114,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <input
                     type="text"
                     required
-                    value={newCustPhone}
-                    onChange={(e) => setNewCustPhone(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
-                    placeholder="مثال: 09117400281"
-                  />
-                </div>
+                  value={newCustPhone}
+                  onChange={(e) => setNewCustPhone(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
+                  placeholder="مثال: 09117400281"
+                />
+              </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">کد اشتراک (اختیاری)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={newCustCode}
+                  onChange={(e) => setNewCustCode(sanitizeSubscriptionCodeInput(e.target.value))}
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
+                  placeholder="خالی = خودکار"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1.5">جنسیت: </label>
                     <div className="flex gap-2">
@@ -5143,6 +5193,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setNewCustPhone('');
                     setNewCustAddress('');
                     setNewCustBirthDate('');
+                    setNewCustCode('');
                   }}
                   className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 transition-colors text-xs bg-transparent"
                 >
@@ -5232,6 +5283,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setEditCustAddresses(selectedCustomerDetail.addresses || []);
                         setEditCustBirthDate(selectedCustomerDetail.birthDate || '');
                         setEditCustGender((selectedCustomerDetail.gender as any) || 'male');
+                        setEditCustCode(formatNumericIdentifier(selectedCustomerDetail.customerCode || selectedCustomerDetail.membershipCode) || '');
                         setAdminNewAddressInput('');
                       }}
                       className="text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-150 px-3 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 cursor-pointer transition-all shadow-xs"
@@ -5408,6 +5460,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setQuickCustAddress('');
                   setQuickCustBirthDate('');
                   setQuickCustGender('male');
+                  setQuickCustCode('');
                 }}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors border-none bg-transparent"
               >
@@ -5418,7 +5471,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleCreateCustomer(quickCustName, quickCustPhone, quickCustAddress, true, quickCustBirthDate, quickCustGender);
+                handleCreateCustomer(quickCustName, quickCustPhone, quickCustAddress, true, quickCustBirthDate, quickCustGender, quickCustCode);
               }}
               className="flex-1 flex flex-col overflow-hidden"
             >
@@ -5445,6 +5498,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onChange={(e) => setQuickCustPhone(e.target.value)}
                   className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
                   placeholder="مثال: 09117400281"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">کد اشتراک (اختیاری)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={quickCustCode}
+                  onChange={(e) => setQuickCustCode(sanitizeSubscriptionCodeInput(e.target.value))}
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500 font-mono text-right font-bold"
+                  placeholder="خالی = خودکار"
                 />
               </div>
 
@@ -5492,6 +5557,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setQuickCustAddress('');
                   setQuickCustBirthDate('');
                   setQuickCustGender('male');
+                  setQuickCustCode('');
                 }}
                 className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer hover:bg-slate-50 transition-colors text-xs bg-transparent"
               >
@@ -6134,6 +6200,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                const trimmedCode = sanitizeSubscriptionCodeInput(editCustCode);
+                if (!trimmedCode) {
+                  alert(SUBSCRIPTION_CODE_REQUIRED);
+                  return;
+                }
+                if (!isValidSubscriptionCode(trimmedCode)) {
+                  alert(SUBSCRIPTION_CODE_INVALID);
+                  return;
+                }
                 if (isApiConnected) {
                   try {
                     const updated = await updateAdminCustomer(editingCustomer.id, {
@@ -6142,6 +6217,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       phone: editCustPhone,
                       birth_date: editCustBirthDate ? normalizeBirthDateForApi(editCustBirthDate) : null,
                       gender: editCustGender,
+                      customer_code: trimmedCode,
                     });
                     setCustomers(prev => prev.map(c => (c.id === editingCustomer.id ? {
                       ...updated,
@@ -6164,7 +6240,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 const updatedCustomers = customers.map(c => 
                   c.id === editingCustomer.id 
-                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses, birthDate: editCustBirthDate ? formatBirthDateInput(editCustBirthDate.trim()) : undefined, gender: editCustGender }
+                    ? { ...c, name: editCustName, phone: editCustPhone, address: editCustAddress, addresses: editCustAddresses, birthDate: editCustBirthDate ? formatBirthDateInput(editCustBirthDate.trim()) : undefined, gender: editCustGender, customerCode: trimmedCode, membershipCode: trimmedCode, customerCodeIsManual: trimmedCode !== (editingCustomer.customerCode || editingCustomer.membershipCode) ? true : c.customerCodeIsManual }
                     : c
                 );
                 
@@ -6209,6 +6285,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onChange={(e) => setEditCustPhone(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-sky-500 font-mono font-bold text-right"
                   placeholder="مثال: 09117400281"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-600">کد اشتراک (اختیاری)</label>
+                <input
+                  type="text"
+                  required
+                  inputMode="numeric"
+                  value={editCustCode}
+                  onChange={(e) => setEditCustCode(sanitizeSubscriptionCodeInput(e.target.value))}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-base md:text-xs outline-none focus:border-sky-500 font-mono font-bold text-right"
+                  placeholder="خالی = خودکار"
                 />
               </div>
 

@@ -18,6 +18,7 @@ class CustomerResource extends JsonResource
             'phone' => $this->normalized_phone,
             'membership_code' => $this->membership_code,
             'customer_code' => $this->customer_code,
+            'customer_code_is_manual' => (bool) $this->customer_code_is_manual,
             'birth_date' => $this->birth_date?->format('Y-m-d'),
             'gender' => $this->gender?->value,
             'notes' => $this->notes,

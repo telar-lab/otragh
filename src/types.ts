@@ -129,6 +129,7 @@ export interface Customer {
   gender?: 'male' | 'female' | string; // 'male' (آقا) or 'female' (خانم)
   birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵)
   version?: number;
+  customerCodeIsManual?: boolean;
 }
 
 export interface OrderItem {

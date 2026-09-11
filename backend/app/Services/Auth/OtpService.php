@@ -301,6 +301,7 @@ final class OtpService
                     'normalized_phone' => $challenge->normalized_phone,
                     'membership_code' => $code,
                     'customer_code' => $code,
+                    'customer_code_is_manual' => false,
                     'name' => $name,
                     'created_by_admin' => false,
                     'claimed_at' => now('UTC'),
