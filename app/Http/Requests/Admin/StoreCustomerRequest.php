@@ -21,6 +21,7 @@ class StoreCustomerRequest extends FormRequest
             'phone' => ['required', 'string', 'max:32'],
             'birth_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'],
             'gender' => ['sometimes', 'nullable', Rule::enum(CustomerGender::class)],
+            'customer_code' => ['sometimes', 'nullable', 'string', 'max:10'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'address' => ['sometimes', 'array'],
             'address.label' => ['required_with:address', 'string', 'max:64'],

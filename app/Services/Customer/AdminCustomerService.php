@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\CustomerSubscriptionCode;
 use App\Support\PhoneNormalizer;
 use App\Support\SequentialIdentifiers;
 use Illuminate\Database\Eloquent\Builder;
@@ -81,14 +82,17 @@ final class AdminCustomerService
         }
 
         return DB::transaction(function () use ($input, $normalizedPhone, $actor): Customer {
-            $code = SequentialIdentifiers::nextAutoCustomerCode(
-                Customer::query()->pluck('customer_code')
+            [$code, $isManual] = $this->resolveCreateCode(
+                array_key_exists('customer_code', $input) && is_string($input['customer_code'])
+                    ? $input['customer_code']
+                    : null
             );
 
             $customer = Customer::query()->create([
                 'normalized_phone' => $normalizedPhone,
                 'membership_code' => $code,
                 'customer_code' => $code,
+                'customer_code_is_manual' => $isManual,
                 'name' => $input['name'],
                 'birth_date' => $input['birth_date'] ?? null,
                 'gender' => $input['gender'] ?? null,
@@ -112,6 +116,7 @@ final class AdminCustomerService
                 after: [
                     'membership_code' => $customer->membership_code,
                     'customer_code' => $customer->customer_code,
+                    'customer_code_is_manual' => $customer->customer_code_is_manual,
                     'normalized_phone' => $customer->normalized_phone,
                     'gender' => $customer->gender,
                 ],
@@ -130,7 +135,7 @@ final class AdminCustomerService
         $customer->assertVersion($input['version'] ?? null);
 
         return DB::transaction(function () use ($customer, $input, $actor): Customer {
-            $before = $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'version']);
+            $before = $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'customer_code', 'customer_code_is_manual', 'version']);
 
             if (array_key_exists('name', $input)) {
                 $customer->name = $input['name'];
@@ -146,6 +151,13 @@ final class AdminCustomerService
 
             if (array_key_exists('notes', $input)) {
                 $customer->notes = $input['notes'];
+            }
+
+            if (array_key_exists('customer_code', $input)) {
+                $this->applyCustomerCodeChange(
+                    $customer,
+                    is_string($input['customer_code']) ? $input['customer_code'] : null
+                );
             }
 
             if (array_key_exists('phone', $input) && $input['phone'] !== null) {
@@ -168,7 +180,7 @@ final class AdminCustomerService
                 resourceType: 'customer',
                 resourceId: (string) $customer->id,
                 before: $before,
-                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'version']),
+                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'customer_code', 'customer_code_is_manual', 'version']),
                 actor: $actor,
             );
 
@@ -301,6 +313,68 @@ final class AdminCustomerService
             after: ['reason' => $reason, 'archived_at' => $customer->archived_at?->toIso8601String()],
             actor: $actor,
         );
+    }
+
+    /**
+     * @return array{0: string, 1: bool}
+     */
+    private function resolveCreateCode(?string $raw): array
+    {
+        $parsed = CustomerSubscriptionCode::parseOptional($raw);
+        if ($parsed === null) {
+            $code = SequentialIdentifiers::nextAutoCustomerCode(
+                Customer::query()->lockForUpdate()->pluck('customer_code')
+            );
+
+            return [$code, false];
+        }
+
+        $this->assertCustomerCodeAvailable($parsed);
+
+        return [$parsed, true];
+    }
+
+    private function applyCustomerCodeChange(Customer $customer, ?string $raw): void
+    {
+        $parsed = CustomerSubscriptionCode::parseOptional($raw);
+        if ($parsed === null) {
+            throw ValidationException::withMessages([
+                'customer_code' => [CustomerSubscriptionCode::REQUIRED_MESSAGE],
+            ]);
+        }
+
+        if ($parsed === $customer->customer_code) {
+            return;
+        }
+
+        $this->assertCustomerCodeAvailable($parsed, $customer->id);
+        $customer->customer_code = $parsed;
+        $customer->membership_code = $parsed;
+        $customer->customer_code_is_manual = true;
+    }
+
+    private function assertCustomerCodeAvailable(string $code, ?int $ignoreId = null): void
+    {
+        if (! CustomerSubscriptionCode::isValidShape($code)) {
+            throw ValidationException::withMessages([
+                'customer_code' => [CustomerSubscriptionCode::INVALID_MESSAGE],
+            ]);
+        }
+
+        $taken = Customer::query()
+            ->lockForUpdate()
+            ->where(function ($query) use ($code): void {
+                $query->where('customer_code', $code)
+                    ->orWhere('membership_code', $code);
+            })
+            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->exists();
+
+        if ($taken) {
+            throw ValidationException::withMessages([
+                'customer_code' => [CustomerSubscriptionCode::DUPLICATE_MESSAGE],
+            ]);
+        }
     }
 
     private function applyPhoneChange(Customer $customer, string $phone): void

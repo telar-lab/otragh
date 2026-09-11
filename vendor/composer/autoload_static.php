@@ -808,6 +808,7 @@ class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
         'App\\Services\\Store\\StoreSettingsService' => __DIR__ . '/../..' . '/app/Services/Store/StoreSettingsService.php',
         'App\\Support\\ApiResponse' => __DIR__ . '/../..' . '/app/Support/ApiResponse.php',
         'App\\Support\\BusinessDate' => __DIR__ . '/../..' . '/app/Support/BusinessDate.php',
+        'App\\Support\\CustomerSubscriptionCode' => __DIR__ . '/../..' . '/app/Support/CustomerSubscriptionCode.php',
         'App\\Support\\EnforcesOptimisticLock' => __DIR__ . '/../..' . '/app/Support/EnforcesOptimisticLock.php',
         'App\\Support\\EnvironmentValidator' => __DIR__ . '/../..' . '/app/Support/EnvironmentValidator.php',
         'App\\Support\\LocalViteSessions' => __DIR__ . '/../..' . '/app/Support/LocalViteSessions.php',

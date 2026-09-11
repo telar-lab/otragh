@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $normalized_phone
  * @property string $membership_code
  * @property string $customer_code
+ * @property bool $customer_code_is_manual
  * @property string|null $name
  * @property Carbon|null $birth_date
  * @property CustomerGender|null $gender
@@ -41,6 +42,7 @@ class Customer extends Model
         'normalized_phone',
         'membership_code',
         'customer_code',
+        'customer_code_is_manual',
         'name',
         'birth_date',
         'gender',
@@ -58,6 +60,7 @@ class Customer extends Model
         return [
             'birth_date' => 'date',
             'gender' => CustomerGender::class,
+            'customer_code_is_manual' => 'boolean',
             'created_by_admin' => 'boolean',
             'claimed_at' => 'datetime',
             'archived_at' => 'datetime',

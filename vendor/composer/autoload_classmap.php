@@ -227,6 +227,7 @@ return array(
     'App\\Services\\Store\\StoreSettingsService' => $baseDir . '/app/Services/Store/StoreSettingsService.php',
     'App\\Support\\ApiResponse' => $baseDir . '/app/Support/ApiResponse.php',
     'App\\Support\\BusinessDate' => $baseDir . '/app/Support/BusinessDate.php',
+    'App\\Support\\CustomerSubscriptionCode' => $baseDir . '/app/Support/CustomerSubscriptionCode.php',
     'App\\Support\\EnforcesOptimisticLock' => $baseDir . '/app/Support/EnforcesOptimisticLock.php',
     'App\\Support\\EnvironmentValidator' => $baseDir . '/app/Support/EnvironmentValidator.php',
     'App\\Support\\LocalViteSessions' => $baseDir . '/app/Support/LocalViteSessions.php',
