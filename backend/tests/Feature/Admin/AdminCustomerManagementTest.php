@@ -191,17 +191,28 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
             'version' => 1,
             'customer_code' => '',
-        ])->assertStatus(422);
+        ])->assertOk()
+            ->assertJsonPath('data.customer_code', '1002')
+            ->assertJsonPath('data.membership_code', '1002')
+            ->assertJsonPath('data.customer_code_is_manual', false);
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Reuse Released',
+            'phone' => '09120000889',
+            'customer_code' => '85',
+        ])->assertCreated()
+            ->assertJsonPath('data.customer_code', '85')
+            ->assertJsonPath('data.customer_code_is_manual', true);
 
         $rename = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
-            'version' => 1,
+            'version' => 2,
             'customer_code' => '1005',
         ]);
         $rename->assertOk()
             ->assertJsonPath('data.customer_code', '1005')
             ->assertJsonPath('data.membership_code', '1005')
             ->assertJsonPath('data.customer_code_is_manual', true)
-            ->assertJsonPath('data.version', 2);
+            ->assertJsonPath('data.version', 3);
     }
 
     public function test_admin_can_filter_birthday_today_segment(): void

@@ -154,9 +154,10 @@ final class AdminCustomerService
             }
 
             if (array_key_exists('customer_code', $input)) {
+                $raw = $input['customer_code'];
                 $this->applyCustomerCodeChange(
                     $customer,
-                    is_string($input['customer_code']) ? $input['customer_code'] : null
+                    is_string($raw) ? $raw : null
                 );
             }
 
@@ -338,9 +339,17 @@ final class AdminCustomerService
     {
         $parsed = CustomerSubscriptionCode::parseOptional($raw);
         if ($parsed === null) {
-            throw ValidationException::withMessages([
-                'customer_code' => [CustomerSubscriptionCode::REQUIRED_MESSAGE],
-            ]);
+            $code = SequentialIdentifiers::nextAutoCustomerCode(
+                Customer::query()
+                    ->lockForUpdate()
+                    ->where('id', '!=', $customer->id)
+                    ->pluck('customer_code')
+            );
+            $customer->customer_code = $code;
+            $customer->membership_code = $code;
+            $customer->customer_code_is_manual = false;
+
+            return;
         }
 
         if ($parsed === $customer->customer_code) {

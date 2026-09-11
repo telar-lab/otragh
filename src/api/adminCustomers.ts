@@ -147,7 +147,7 @@ export async function updateAdminCustomer(
     phone?: string;
     birth_date?: string | null;
     gender?: 'male' | 'female' | null;
-    customer_code?: string;
+    customer_code?: string | null;
     notes?: string | null;
   },
 ): Promise<Customer> {
