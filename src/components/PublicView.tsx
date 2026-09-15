@@ -180,6 +180,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [loadingOrderDetails, setLoadingOrderDetails] = useState<Record<string, boolean>>({});
   const [orderDetailsError, setOrderDetailsError] = useState<Record<string, string>>({});
+  const [invoiceLinkError, setInvoiceLinkError] = useState<string | null>(null);
   const [accountOrders, setAccountOrders] = useState<Order[]>([]);
   const [accountAddresses, setAccountAddresses] = useState<ApiCustomerAddress[]>([]);
   const [orderTerms, setOrderTerms] = useState<LegalDocument | null>(null);
@@ -216,6 +217,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setShowAuthModalInPublic(false);
     }
   }, [route, route.showAccountModal, route.accountTab, route.showAuthModal]);
+
+  useEffect(() => {
+    if (!route.invoiceNumber || !expandedOrderId) return;
+    document.getElementById(`account-order-${expandedOrderId}`)?.scrollIntoView({ block: 'nearest' });
+  }, [route.invoiceNumber, expandedOrderId]);
 
   // Item customization states
   const [customRoasted, setCustomRoasted] = useState<string>('معمولی'); // معمولی, بسیار برشته, آبدار
@@ -488,27 +494,52 @@ export const PublicView: React.FC<PublicViewProps> = ({
         if (defaultAddr?.address_line && !deliveryAddress.trim()) {
           setDeliveryAddress(defaultAddr.address_line);
         }
-        setAccountOrders((prev) => {
-          const prevMap = new Map<string, Order>(prev.map((o) => [o.id, o]));
-          orders.forEach((o) => {
-            if (o.items && o.items.length > 0) prevMap.set(o.id, o);
-          });
-          return apiOrders.map((o) => {
-            const base = mapApiOrderSummary(o, currentUser);
-            const cached = prevMap.get(String(o.id));
-            if (cached && cached.items && cached.items.length > 0) {
-              return {
-                ...base,
-                items: cached.items,
-                customerAddress: cached.customerAddress || base.customerAddress,
-                notes: cached.notes || base.notes,
-                rating: cached.rating ?? base.rating,
-                feedback: cached.feedback ?? base.feedback,
-              };
-            }
-            return base;
-          });
+        const prevMap = new Map<string, Order>(accountOrders.map((o) => [o.id, o]));
+        orders.forEach((o) => {
+          if (o.items && o.items.length > 0) prevMap.set(o.id, o);
         });
+        let mapped = apiOrders.map((o) => {
+          const base = mapApiOrderSummary(o, currentUser);
+          const cached = prevMap.get(String(o.id));
+          if (cached && cached.items && cached.items.length > 0) {
+            return {
+              ...base,
+              items: cached.items,
+              customerAddress: cached.customerAddress || base.customerAddress,
+              notes: cached.notes || base.notes,
+              rating: cached.rating ?? base.rating,
+              feedback: cached.feedback ?? base.feedback,
+            };
+          }
+          return base;
+        });
+        const invoice = route.invoiceNumber;
+        if (invoice) {
+          setMyAccountActiveTab('orders');
+          let match = mapped.find((o) => formatNumericIdentifier(o.orderNumber) === formatNumericIdentifier(invoice));
+          if (!match) {
+            const extra = await fetchOrders({ order_number: invoice, per_page: 1 });
+            if (cancelled) return;
+            if (extra[0]) {
+              const extraMapped = mapApiOrderSummary(extra[0], currentUser);
+              const cached = prevMap.get(extraMapped.id);
+              const merged = cached && cached.items.length > 0
+                ? { ...extraMapped, items: cached.items, customerAddress: cached.customerAddress || extraMapped.customerAddress }
+                : extraMapped;
+              mapped = [merged, ...mapped.filter((o) => o.id !== merged.id)];
+              match = merged;
+            }
+          }
+          if (!match) {
+            setInvoiceLinkError('این فاکتور در حساب شما یافت نشد.');
+          } else {
+            setInvoiceLinkError(null);
+            setExpandedOrderId(match.id);
+          }
+        } else {
+          setInvoiceLinkError(null);
+        }
+        setAccountOrders(mapped);
         setCurrentUser({
           ...currentUser,
           name: profile.name || currentUser.name,
@@ -530,7 +561,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [currentUser?.id, showMyAccountModal, apiOnline, orders]);
+  }, [currentUser?.id, showMyAccountModal, apiOnline, orders, route.invoiceNumber]);
 
   // Load full order details (items, delivery address, notes, breakdown)
   const loadOrderDetails = useCallback(async (orderId: string, force = false) => {
@@ -623,6 +654,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
       });
     }
   }, [showMyAccountModal, myAccountActiveTab, accountOrders.length, loadOrderDetails]);
+
+  useEffect(() => {
+    if (!route.invoiceNumber || !expandedOrderId) return;
+    void loadOrderDetails(expandedOrderId);
+  }, [route.invoiceNumber, expandedOrderId, loadOrderDetails]);
 
   // Load online order terms before checkout delivery step
   useEffect(() => {
@@ -2830,6 +2866,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
           setShowAuthModalInPublic(false);
           if (user.role === 'admin') {
             navigate('/admin');
+          } else if (route.invoiceNumber) {
+            navigate(`/orders?invoice=${encodeURIComponent(route.invoiceNumber)}`);
           } else {
             navigate('/');
             if (cart.length > 0) {
@@ -3172,6 +3210,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         </div>
                       </div>
 
+                      {invoiceLinkError && (
+                        <div role="alert" className="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold rounded-xl px-3 py-2">
+                          {invoiceLinkError}
+                        </div>
+                      )}
+
                       {/* Orders list */}
                       {userOrders.length === 0 ? (
                         <div className="text-center py-16 space-y-3 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
@@ -3211,6 +3255,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                             return (
                               <div
+                                id={`account-order-${order.id}`}
                                 key={order.id}
                                 className={`rounded-2xl border transition-all duration-200 bg-white overflow-hidden shadow-2xs ${
                                   isExpanded

@@ -8,13 +8,14 @@ use App\Jobs\SendInvoiceSmsJob;
 use App\Models\Order;
 use App\Models\SmsMessage;
 use App\Support\PersianDigits;
+use App\Support\WebOtpOrigin;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 final class InvoiceSmsService
 {
-    /** SMS.ir Verify status 114: each parameter value max 25 characters. */
+    /** SMS.ir Verify status 114: each parameter value max 25 characters. Put the clickable invoice URL in the SMS.ir template as https://#DOMAIN#/orders?invoice=#PRICE# — do not send the full URL as a parameter. */
     private const VERIFY_VALUE_MAX_CHARS = 25;
 
     public function queueForOrder(Order $order): SmsMessage
@@ -93,13 +94,28 @@ final class InvoiceSmsService
         }
 
         $customerCode = trim((string) ($order->customer->customer_code ?? ''));
+        $domain = WebOtpOrigin::host(
+            (string) config('otragh.otp.webotp_origin'),
+            (string) config('app.url'),
+        );
 
-        return [
+        $parameters = [
             ['name' => 'NAME', 'value' => $this->clipVerifyValue($name)],
             ['name' => 'TOKEN', 'value' => $this->clipVerifyValue($customerCode)],
             ['name' => 'CODE', 'value' => $this->clipVerifyValue(PersianDigits::tomanAmount((int) $order->total_amount))],
             ['name' => 'PRICE', 'value' => $this->clipVerifyValue((string) $order->order_number)],
         ];
+
+        if ($domain !== '') {
+            $parameters[] = ['name' => 'DOMAIN', 'value' => $this->clipVerifyValue($domain)];
+        }
+
+        return $parameters;
+    }
+
+    public function customerInvoiceUrl(Order $order): string
+    {
+        return rtrim((string) config('app.url'), '/').'/orders?invoice='.rawurlencode((string) $order->order_number);
     }
 
     public function composeBody(Order $order): string
@@ -115,7 +131,7 @@ final class InvoiceSmsService
             'فاکتور '.$params['PRICE'].' ثبت شد',
             'مبلغ: '.$params['CODE'].' تومان',
             'کد اشتراک '.$params['TOKEN'],
-            'جزئیات فاکتور در سایت',
+            $this->customerInvoiceUrl($order),
             'بدون کاغذ، برای طبیعت 🌱',
             '۰۹۱۱۷۴۰۰۲۸۱',
         ]);

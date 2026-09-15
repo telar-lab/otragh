@@ -134,7 +134,7 @@ export default function App() {
       }
     } else {
       setCurrentView('public');
-      setShowAuthModal(route.showAuthModal);
+      setShowAuthModal(route.showAuthModal || Boolean(route.invoiceNumber && !currentUser));
     }
   }, [route, currentUser, sessionReady]);
 
@@ -179,6 +179,8 @@ export default function App() {
     setShowAuthModal(false);
     if (user.role === 'admin') {
       navigate('/admin');
+    } else if (route.invoiceNumber) {
+      navigate(`/orders?invoice=${encodeURIComponent(route.invoiceNumber)}`);
     } else if (route.path === '/login' || route.path === '/auth') {
       navigate('/');
     }
@@ -267,6 +269,8 @@ export default function App() {
           setShowAuthModal(false);
           if (route.path === '/login' || route.path === '/auth' || route.path.startsWith('/admin')) {
             navigate('/');
+          } else if (route.invoiceNumber) {
+            navigate('/', { replace: true });
           }
         }}
         onSuccess={handleAuthSuccess}

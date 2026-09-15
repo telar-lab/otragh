@@ -6,8 +6,10 @@ use App\Enums\SmsMessageStatus;
 use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
+use App\Models\Order;
 use App\Models\SmsMessage;
 use App\Models\User;
+use App\Services\Sms\InvoiceSmsService;
 use App\Services\Sms\SmsProvider;
 use App\Support\BusinessDate;
 use Database\Seeders\SalesChannelSeeder;
@@ -51,7 +53,7 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertStringContainsString('فاکتور '.$orderNumber.' ثبت شد', $sms->body);
         $this->assertStringContainsString('مبلغ: ۷۴۰,۰۰۰ تومان', $sms->body);
         $this->assertStringContainsString('کد اشتراک '.$customerCode, $sms->body);
-        $this->assertStringContainsString('جزئیات فاکتور در سایت', $sms->body);
+        $this->assertStringContainsString('/orders?invoice='.$orderNumber, $sms->body);
         $this->assertStringNotContainsString('بریونی ویژه زغالی', $sms->body);
 
         $again = $this->withHeaders([
@@ -164,6 +166,35 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertStringContainsString('کد اشتراک '.$customerCode, $sms->body);
         $this->assertStringContainsString('فاکتور '.$orderNumber.' ثبت شد', $sms->body);
         $this->assertStringNotContainsString('مرغ بریان زغالی ویژه با نوشابه', $sms->body);
+    }
+
+    public function test_invoice_sms_includes_customer_order_link_and_domain_parameter(): void
+    {
+        config(['app.url' => 'https://dev.otragh3.ir']);
+
+        [$admin, $orderId, $orderNumber] = $this->createPosOrder('09121110015', 'فیله سوخاری', 10000);
+
+        $this->actingAs($admin);
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")->assertOk();
+
+        $order = Order::query()->with('customer')->findOrFail($orderId);
+        $service = app(InvoiceSmsService::class);
+        $sms = SmsMessage::query()->where('order_id', $orderId)->firstOrFail();
+
+        $this->assertSame('https://dev.otragh3.ir/orders?invoice='.$orderNumber, $service->customerInvoiceUrl($order));
+        $this->assertStringContainsString('https://dev.otragh3.ir/orders?invoice='.$orderNumber, $sms->body);
+
+        $params = [];
+        foreach ($service->verifyParameters($order) as $row) {
+            $params[$row['name']] = $row['value'];
+        }
+        $this->assertSame($orderNumber, $params['PRICE']);
+        $this->assertSame('dev.otragh3.ir', $params['DOMAIN']);
+        $this->assertLessThanOrEqual(25, mb_strlen($params['DOMAIN'], 'UTF-8'));
+        $this->assertLessThanOrEqual(25, mb_strlen($params['PRICE'], 'UTF-8'));
     }
 
     /**

@@ -64,6 +64,8 @@ export interface ApiOrderDetail extends ApiOrderSummary {
   customer_id: number;
   notes?: string | null;
   delivery_address?: string | Record<string, unknown> | null;
+  feedback_rating?: number | null;
+  feedback_comment?: string | null;
   items: Array<{
     id: number;
     menu_item_id: number | null;
@@ -153,12 +155,14 @@ export async function createOrder(input: {
 
 export async function fetchOrders(params?: {
   status?: string;
+  order_number?: string;
   page?: number;
   per_page?: number;
 }): Promise<ApiOrderSummary[]> {
   await ensureCsrfCookie();
   const query = new URLSearchParams();
   if (params?.status) query.set('status', params.status);
+  if (params?.order_number) query.set('order_number', params.order_number);
   if (params?.page) query.set('page', String(params.page));
   if (params?.per_page) query.set('per_page', String(params.per_page));
   const suffix = query.toString() ? `?${query}` : '';

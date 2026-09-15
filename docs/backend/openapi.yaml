@@ -367,9 +367,17 @@ paths:
   /orders:
     get:
       summary: Customer order history
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: order_number
+          in: query
+          description: Exact invoice number; scoped to the authenticated customer
+          schema: { type: string }
       responses:
         '200':
-          description: Paginated orders
+          description: Paginated orders owned by the authenticated customer
     post:
       summary: Create order from quote
       parameters:
@@ -668,7 +676,10 @@ paths:
         '422':
           description: >
             Invoice Verify template is not configured (`SMSIR_INVOICE_TEMPLATE_ID`),
-            or the order is not a paid cash/POS invoice
+            or the order is not a paid cash/POS invoice.
+            Verify parameters are NAME, TOKEN, CODE, PRICE (invoice number), and DOMAIN
+            (APP_URL host). The SMS.ir template must include
+            `https://#DOMAIN#/orders?invoice=#PRICE#` so phones can open the customer order.
   /admin/customers:
     get:
       summary: List admin customers

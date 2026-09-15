@@ -69,7 +69,7 @@ Base URL: `/api/v1`
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
 | `POST /orders` | `quote_token`, `address_id|delivery_address`, `payment_method=online|pos|cash`, `accepted_terms_version`, optional `notes`; quote already binds immediate/pre-order type and any delivery date/slot; `Idempotency-Key` | Created order with validated order type/delivery window; Zarinpal next action only for `online` |
-| `GET /orders` | Customer auth; `status`, date range, pagination | Customer's paginated orders |
+| `GET /orders` | Customer auth; `status`, `order_number` (exact invoice number), date range, pagination | Customer's paginated orders; `order_number` never returns another customer's invoice |
 | `GET /orders/{order}` | Owned order ID/number | Order, item snapshots, totals, status history, payment summary |
 | `POST /orders/{order}/cancel` | `reason`; only allowed states | Updated order and reversal summary |
 | `PUT /orders/{order}/feedback` | `rating` 1–5, optional `comment` max 2000 | Feedback record and order reference |
@@ -98,7 +98,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `POST /admin/orders/{order}/transitions` | `to_status` in `confirmed\|completed\|cancelled`; optional `reason`, `estimated_ready_at`. Allowed: `pending→confirmed\|cancelled`, `confirmed→completed\|cancelled` | `{ order }` (updated); cancel path reverses inventory/coupon |
 | `POST /admin/orders/{order}/void` | `reason` required; optional `refund_method` in `cash\|pos\|online\|none` | `{ order, reversal: { inventory: true, refund_method } }`; rejects already cancelled/voided |
 | `GET /admin/orders/{order}/invoice` | Optional `format=json\|pdf` (JSON default) | Printable invoice JSON or PDF stream |
-| `POST /admin/orders/{order}/invoice-sms` | `Idempotency-Key` required; no body | Sends one invoice SMS via SMS.ir **Verify** (`SMSIR_INVOICE_TEMPLATE_ID`) in the request; already-sent returns the same record; failed rows may be retried. Cash/POS only. Parameters: `NAME` (customer name), `PRICE` (invoice number), `CODE` (total), `TOKEN` (`customer_code` / Admin «کد اشتراک»). Missing template id or unpaid (online) returns `422`. No bulk fallback. |
+| `POST /admin/orders/{order}/invoice-sms` | `Idempotency-Key` required; no body | Sends one invoice SMS via SMS.ir **Verify** (`SMSIR_INVOICE_TEMPLATE_ID`) in the request; already-sent returns the same record; failed rows may be retried. Cash/POS only. Parameters: `NAME` (customer name), `PRICE` (invoice number), `CODE` (total), `TOKEN` (`customer_code` / Admin «کد اشتراک»), `DOMAIN` (`APP_URL` host, max 25 chars). Stored body includes `https://{host}/orders?invoice={order_number}`. SMS.ir panel template must contain that URL as `https://#DOMAIN#/orders?invoice=#PRICE#` because Verify parameter values cannot exceed 25 characters ([status 114](https://sms.ir/rest-api/)). Missing template id or unpaid (online) returns `422`. No bulk fallback. |
 
 ## Admin customers
 

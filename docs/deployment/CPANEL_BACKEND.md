@@ -125,6 +125,7 @@ Set in `$HOME/otragh-app/shared/.env`:
 - `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` for `/api/v1/health/ready`
 - `OTRAGH_SMS_DRIVER=fake` until SMS.ir credentials are approved (`SMSIR_API_KEY`, `SMSIR_OTP_TEMPLATE_ID`)
 - Invoice SMS uses SMS.ir **Verify** (`POST /v1/send/verify`) with `SMSIR_INVOICE_TEMPLATE_ID` (separate from `SMSIR_OTP_TEMPLATE_ID`). Campaign SMS still uses **bulk** (`/v1/send/bulk`) and needs `SMSIR_LINE_NUMBER`. After changing shared `.env`, redeploy or run `php artisan config:cache`.
+- Invoice SMS Verify parameters include `PRICE` (invoice number) and `DOMAIN` (`APP_URL` host). SMS.ir parameter values are limited to 25 characters ([status 114](https://sms.ir/rest-api/)), so the live template must contain the clickable URL as `https://#DOMAIN#/orders?invoice=#PRICE#`. After login, that path opens Account → Orders for that invoice only.
 - Optional multi-channel OTP (same generated code fan-out; works on staging and production):
   - `OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED=true` + `TELEGRAM_GATEWAY_TOKEN` from [Telegram Gateway](https://gateway.telegram.org) ([API](https://core.telegram.org/gateway/api)) — delivery to Telegram **Verification Codes** by phone (no bot `/start`)
   - `OTRAGH_OTP_BALE_SAFIR_ENABLED=true` + `BALE_SAFIR_API_ACCESS_KEY` + `BALE_SAFIR_BOT_ID` from Bale business [Safir](https://docs.bale.ai/safir)

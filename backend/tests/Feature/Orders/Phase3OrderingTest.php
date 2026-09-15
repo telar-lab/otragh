@@ -132,6 +132,29 @@ class Phase3OrderingTest extends ApiTestCase
         $this->getJson("/api/v1/orders/{$orderId}")->assertForbidden();
     }
 
+    public function test_customer_can_filter_own_orders_by_order_number(): void
+    {
+        [$owner, $item] = $this->customerWithStockedItem(opening: 2, price: 120000);
+        $this->actingAs($owner);
+        $quote = $this->quote($item->id, 1)->json('data');
+        $created = $this->createOrder($quote['quote_token'], $quote['accepted_terms_version'])->json('data.order');
+        $orderNumber = $created['order_number'];
+
+        $this->getJson('/api/v1/orders?order_number='.$orderNumber)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $created['id'])
+            ->assertJsonPath('data.0.order_number', $orderNumber);
+
+        $intruder = Customer::factory()->claimed()->create();
+        $this->actingAs(User::query()->findOrFail($intruder->user_id));
+        $this->getJson('/api/v1/orders?order_number='.$orderNumber)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/orders/'.$created['id'])->assertForbidden();
+    }
+
     public function test_quote_uses_server_prices_not_client_prices(): void
     {
         [$user, $item] = $this->customerWithStockedItem(opening: 5, price: 200000);

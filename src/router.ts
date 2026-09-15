@@ -12,6 +12,7 @@ export interface AppRoute {
   showAuthModal: boolean;
   showAccountModal: boolean;
   accountTab: 'orders' | 'loyalty' | 'addresses' | 'profile';
+  invoiceNumber: string | null;
 }
 
 export function getCurrentPath(): string {
@@ -29,9 +30,39 @@ export function getCurrentPath(): string {
   return pathname;
 }
 
+export function parseInvoiceNumber(search: string): string | null {
+  const query = search.startsWith('?') ? search.slice(1) : search;
+  const raw = new URLSearchParams(query).get('invoice');
+  if (!raw) return null;
+
+  const normalized = raw
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .trim();
+
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(normalized)) {
+    return null;
+  }
+
+  return normalized;
+}
+
+function splitPathAndSearch(path: string): { pathname: string; search: string } {
+  const queryIndex = path.indexOf('?');
+  if (queryIndex >= 0) {
+    return { pathname: path.slice(0, queryIndex), search: path.slice(queryIndex) };
+  }
+
+  return {
+    pathname: path,
+    search: typeof window !== 'undefined' ? window.location.search : '',
+  };
+}
+
 export function parseRoute(path: string): AppRoute {
+  const split = splitPathAndSearch(path);
   // Normalize path
-  let clean = path.toLowerCase().trim();
+  let clean = split.pathname.toLowerCase().trim();
   if (!clean.startsWith('/')) {
     clean = '/' + clean;
   }
@@ -39,6 +70,7 @@ export function parseRoute(path: string): AppRoute {
   if (clean.length > 1 && clean.endsWith('/')) {
     clean = clean.slice(0, -1);
   }
+  const invoiceNumber = parseInvoiceNumber(split.search);
 
   // Admin routes
   if (clean.startsWith('/admin')) {
@@ -56,6 +88,7 @@ export function parseRoute(path: string): AppRoute {
       showAuthModal: false,
       showAccountModal: false,
       accountTab: 'orders',
+      invoiceNumber: null,
     };
   }
 
@@ -68,6 +101,7 @@ export function parseRoute(path: string): AppRoute {
       showAuthModal: true,
       showAccountModal: false,
       accountTab: 'orders',
+      invoiceNumber: null,
     };
   }
 
@@ -80,6 +114,7 @@ export function parseRoute(path: string): AppRoute {
       showAuthModal: false,
       showAccountModal: true,
       accountTab: 'profile',
+      invoiceNumber: null,
     };
   }
 
@@ -91,6 +126,7 @@ export function parseRoute(path: string): AppRoute {
       showAuthModal: false,
       showAccountModal: true,
       accountTab: 'orders',
+      invoiceNumber,
     };
   }
 
@@ -102,6 +138,7 @@ export function parseRoute(path: string): AppRoute {
       showAuthModal: false,
       showAccountModal: true,
       accountTab: 'loyalty',
+      invoiceNumber: null,
     };
   }
 
@@ -113,6 +150,7 @@ export function parseRoute(path: string): AppRoute {
       showAuthModal: false,
       showAccountModal: true,
       accountTab: 'addresses',
+      invoiceNumber: null,
     };
   }
 
@@ -124,18 +162,21 @@ export function parseRoute(path: string): AppRoute {
     showAuthModal: false,
     showAccountModal: false,
     accountTab: 'orders',
+    invoiceNumber: null,
   };
 }
 
 export function navigate(targetPath: string, options?: { replace?: boolean }) {
   if (typeof window === 'undefined') return;
 
-  let target = targetPath.startsWith('/') ? targetPath : '/' + targetPath;
-  if (target.length > 1 && target.endsWith('/')) {
-    target = target.slice(0, -1);
+  const url = new URL(targetPath.startsWith('/') ? targetPath : '/' + targetPath, window.location.origin);
+  let pathname = url.pathname || '/';
+  if (pathname.length > 1 && pathname.endsWith('/')) {
+    pathname = pathname.slice(0, -1);
   }
+  const target = pathname + url.search + url.hash;
+  const current = getCurrentPath() + window.location.search + window.location.hash;
 
-  const current = getCurrentPath();
   if (current !== target) {
     if (options?.replace) {
       window.history.replaceState({}, '', target);
