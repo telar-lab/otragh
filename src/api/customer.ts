@@ -1,7 +1,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { ApiCustomer, ApiCustomerAddress, ApiUser } from './types';
 import type { Customer, User } from '../types';
-import { formatNumericIdentifier } from '../utils';
+import { formatNumericIdentifier, convertPersianDigitsToEnglish } from '../utils';
 
 export type CustomerOtpPurpose = 'login' | 'register' | 'change_phone';
 
@@ -59,7 +59,7 @@ export async function requestCustomerOtp(
 ): Promise<OtpChallengeResponse> {
   await ensureCsrfCookie();
   return apiPost<OtpChallengeResponse>('/api/v1/auth/customer/otp/request', {
-    phone,
+    phone: convertPersianDigitsToEnglish(phone).trim(),
     purpose,
   });
 }
@@ -71,7 +71,10 @@ export async function verifyCustomerOtp(input: {
   address?: string;
 }): Promise<User> {
   await ensureCsrfCookie();
-  const data = await apiPost<CustomerAuthResponse>('/api/v1/auth/customer/otp/verify', input);
+  const data = await apiPost<CustomerAuthResponse>('/api/v1/auth/customer/otp/verify', {
+    ...input,
+    code: convertPersianDigitsToEnglish(input.code).replace(/\D/g, ''),
+  });
   return mapCustomerUser(data);
 }
 
@@ -90,7 +93,11 @@ export async function updateCustomerProfile(input: {
   verification_token?: string;
 }): Promise<Customer> {
   await ensureCsrfCookie();
-  const data = await apiPatch<ApiCustomer>('/api/v1/customer/profile', input);
+  const sanitizedInput = {
+    ...input,
+    phone: input.phone ? convertPersianDigitsToEnglish(input.phone).trim() : undefined,
+  };
+  const data = await apiPatch<ApiCustomer>('/api/v1/customer/profile', sanitizedInput);
   return mapApiCustomer(data);
 }
 
@@ -108,7 +115,11 @@ export async function createCustomerAddress(input: {
   is_default?: boolean;
 }): Promise<ApiCustomerAddress> {
   await ensureCsrfCookie();
-  return apiPost<ApiCustomerAddress>('/api/v1/customer/addresses', input);
+  return apiPost<ApiCustomerAddress>('/api/v1/customer/addresses', {
+    ...input,
+    recipient_phone: convertPersianDigitsToEnglish(input.recipient_phone).trim(),
+    postal_code: input.postal_code ? convertPersianDigitsToEnglish(input.postal_code).trim() : input.postal_code,
+  });
 }
 
 export async function updateCustomerAddress(
@@ -116,7 +127,14 @@ export async function updateCustomerAddress(
   input: Record<string, unknown>,
 ): Promise<ApiCustomerAddress> {
   await ensureCsrfCookie();
-  return apiPatch<ApiCustomerAddress>(`/api/v1/customer/addresses/${id}`, input);
+  const sanitized: Record<string, unknown> = { ...input };
+  if (typeof sanitized.recipient_phone === 'string') {
+    sanitized.recipient_phone = convertPersianDigitsToEnglish(sanitized.recipient_phone).trim();
+  }
+  if (typeof sanitized.postal_code === 'string') {
+    sanitized.postal_code = convertPersianDigitsToEnglish(sanitized.postal_code).trim();
+  }
+  return apiPatch<ApiCustomerAddress>(`/api/v1/customer/addresses/${id}`, sanitized);
 }
 
 export async function deleteCustomerAddress(id: number | string): Promise<void> {
@@ -129,7 +147,10 @@ export async function requestAdminPasswordOtp(input: {
   phone?: string;
 }): Promise<OtpChallengeResponse> {
   await ensureCsrfCookie();
-  return apiPost<OtpChallengeResponse>('/api/v1/auth/admin/password/otp/request', input);
+  return apiPost<OtpChallengeResponse>('/api/v1/auth/admin/password/otp/request', {
+    username: input.username ? convertPersianDigitsToEnglish(input.username).trim() : undefined,
+    phone: input.phone ? convertPersianDigitsToEnglish(input.phone).trim() : undefined,
+  });
 }
 
 export async function resetAdminPassword(input: {
@@ -139,5 +160,8 @@ export async function resetAdminPassword(input: {
   password_confirmation: string;
 }): Promise<void> {
   await ensureCsrfCookie();
-  await apiPost('/api/v1/auth/admin/password/reset', input);
+  await apiPost('/api/v1/auth/admin/password/reset', {
+    ...input,
+    code: convertPersianDigitsToEnglish(input.code).replace(/\D/g, ''),
+  });
 }

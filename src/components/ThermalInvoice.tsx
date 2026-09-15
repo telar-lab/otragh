@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Order, StoreSettings } from '../types';
-import { formatNumericIdentifier, logFormError } from '../utils';
+import { formatNumericIdentifier, formatPersianOrderDateTime, logFormError } from '../utils';
 import { Printer, X, Check } from 'lucide-react';
 
 import logoImage from '../assets/images/otragh.jpg';
@@ -132,7 +132,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               </div>
               <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
                 <span className="text-slate-500">تاریخ و ساعت:</span>
-                <span className="font-medium text-slate-800">{order.createdAt}</span>
+                <span className="font-medium text-slate-800 font-mono">{formatPersianOrderDateTime(order.createdAt)}</span>
               </div>
               <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
                 <span className="text-slate-500">نام مشتری:</span>
@@ -142,7 +142,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                 <span className="text-slate-500">تلفن تماس:</span>
                 <span className="font-bold text-slate-800">{order.customerPhone}</span>
               </div>
-              {order.customerAddress && (
+              {Boolean(order.customerAddress && order.customerAddress.trim() !== 'تحویل حضوری در فروشگاه' && order.deliveryType !== 'pickup') && (
                 <div className="flex flex-col text-right gap-1 pt-1">
                   <span className="shrink-0 text-slate-400">آدرس ارسال:</span>
                   <span className="font-medium text-[9px] break-words text-slate-700 leading-relaxed whitespace-pre-wrap bg-slate-50 p-1.5 rounded border border-slate-100">{order.customerAddress}</span>
@@ -187,10 +187,16 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                   <span className="font-bold">- {order.discount.toLocaleString('fa-IR')} تومان</span>
                 </div>
               )}
-              {order.deliveryFee > 0 && (
+              {Boolean(order.deliveryFee && order.deliveryFee > 0 && order.deliveryType !== 'pickup') && (
                 <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
                   <span className="text-slate-500">هزینه پیک / ارسال:</span>
                   <span className="font-medium text-slate-950">{order.deliveryFee.toLocaleString('fa-IR')} تومان</span>
+                </div>
+              )}
+              {Boolean((order.packagingFee ?? 0) > 0 && order.packagingType !== 'none') && (
+                <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                  <span className="text-slate-500">هزینه بسته‌بندی ({order.packagingType === 'special' ? 'ویژه' : 'ساده'}):</span>
+                  <span className="font-medium text-slate-950">{(order.packagingFee ?? 0).toLocaleString('fa-IR')} تومان</span>
                 </div>
               )}
               
@@ -282,7 +288,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             </div>
             <div className="flex justify-between">
               <span>تاریخ و ساعت:</span>
-              <span>{order.createdAt}</span>
+              <span>{formatPersianOrderDateTime(order.createdAt)}</span>
             </div>
             <div className="flex justify-between">
               <span>نام مشتری:</span>
@@ -292,7 +298,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               <span>تلفن تماس:</span>
               <span>{order.customerPhone}</span>
             </div>
-            {order.customerAddress && (
+            {Boolean(order.customerAddress && order.customerAddress.trim() !== 'تحویل حضوری در فروشگاه' && order.deliveryType !== 'pickup') && (
               <div className="flex justify-between text-right gap-2">
                 <span className="shrink-0">آدرس:</span>
                 <span className="text-[8px]">{order.customerAddress}</span>
@@ -329,10 +335,16 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                 <span>-{order.discount.toLocaleString('fa-IR')}</span>
               </div>
             )}
-            {order.deliveryFee > 0 && (
+            {Boolean(order.deliveryFee && order.deliveryFee > 0 && order.deliveryType !== 'pickup') && (
               <div className="flex justify-between">
                 <span>پیک:</span>
                 <span>{order.deliveryFee.toLocaleString('fa-IR')}</span>
+              </div>
+            )}
+            {Boolean((order.packagingFee ?? 0) > 0 && order.packagingType !== 'none') && (
+              <div className="flex justify-between">
+                <span>بسته‌بندی:</span>
+                <span>{(order.packagingFee ?? 0).toLocaleString('fa-IR')}</span>
               </div>
             )}
             <div className="border-t border-dashed border-black my-1"></div>

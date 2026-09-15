@@ -34,11 +34,34 @@ export function installFormErrorLogging(): () => void {
 }
 
 export function formatNumericIdentifier(value: string | number | null | undefined): string {
-  const normalized = String(value ?? '')
-    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  const normalized = convertPersianDigitsToEnglish(value);
   const digits = normalized.replace(/\D/g, '');
   return digits || String(value ?? '');
+}
+
+/**
+ * Converts Persian (۰-۹) and Arabic-Indic (٠-٩) digits to standard English digits (0-9).
+ */
+export function convertPersianDigitsToEnglish(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+}
+
+/**
+ * Normalizes any Iranian mobile phone number representation (Persian, Arabic, or English digits,
+ * spaces, hyphens, prefixes like +98, 0098, 98, or 9...) into standard 11-digit 09xxxxxxxxx.
+ */
+export function normalizeIranPhone(input: string | null | undefined): string | null {
+  if (!input) return null;
+  const english = convertPersianDigitsToEnglish(input);
+  const digits = english.replace(/\D/g, '');
+  if (/^09\d{9}$/.test(digits)) return digits;
+  if (/^9\d{9}$/.test(digits)) return `0${digits}`;
+  if (/^989\d{9}$/.test(digits)) return `0${digits.slice(2)}`;
+  if (/^00989\d{9}$/.test(digits)) return `0${digits.slice(4)}`;
+  return null;
 }
 
 /** Same «کد اشتراک» as Admin: customer_code, then membership_code. */
@@ -61,80 +84,121 @@ export function formatBirthDateInput(value: string): string {
   return value.replace(/-/g, '/');
 }
 
+function parseDatePartsInternal(value: string | null | undefined): {
+  date: string;
+  time: string;
+  raw: string;
+} {
+  if (!value) return { date: '', time: '', raw: '' };
+  const raw = String(value).trim();
+  if (!raw || raw === '—') return { date: '', time: '', raw };
+
+  const normalized = convertPersianDigitsToEnglish(raw);
+
+  // 1. Check for Persian Solar Date (13xx or 14xx)
+  const persianDateMatch = normalized.match(/(1[34]\d\d)[/-](\d{1,2})[/-](\d{1,2})/);
+  const timeMatch = normalized.match(/(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+
+  let extractedTime = '';
+  if (timeMatch) {
+    const hh = timeMatch[1].padStart(2, '0');
+    const mm = timeMatch[2].padStart(2, '0');
+    extractedTime = `${hh}:${mm}`;
+  }
+
+  if (persianDateMatch) {
+    const y = persianDateMatch[1];
+    const m = persianDateMatch[2].padStart(2, '0');
+    const d = persianDateMatch[3].padStart(2, '0');
+    return {
+      date: `${y}/${m}/${d}`,
+      time: extractedTime,
+      raw,
+    };
+  }
+
+  // 2. Check for Gregorian Date / ISO Candidate (e.g. 2026-09-15...)
+  const isoCandidate = normalized.replace(
+    /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}(?::\d{2})?)/,
+    '$1T$2',
+  );
+  const parsed = new Date(isoCandidate);
+
+  if (!Number.isNaN(parsed.getTime())) {
+    try {
+      const datePart = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+        calendar: 'persian',
+        timeZone: 'Asia/Tehran',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(parsed);
+
+      const timePart = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+        timeZone: 'Asia/Tehran',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(parsed);
+
+      return {
+        date: datePart,
+        time: timePart,
+        raw,
+      };
+    } catch {
+      // ignore and fallback
+    }
+  }
+
+  return {
+    date: '',
+    time: extractedTime,
+    raw,
+  };
+}
+
 export function formatOrderDateTime(value: string | null | undefined): string {
   if (!value) return '';
-  const str = String(value).trim();
-  const normalized = str
-    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  const { date, time, raw } = parseDatePartsInternal(value);
+  if (date && time) return `${date} ${time}`;
+  if (date) return date;
+  if (time) return time;
+  return raw;
+}
 
-  if (/^1[34]\d\d[/-]/.test(normalized)) {
-    return normalized.replace(/-/g, '/');
+/** Format date and time strictly in Persian Solar Calendar and Asia/Tehran timezone with Persian digits */
+export function formatPersianOrderDateTime(value: string | null | undefined): string {
+  if (!value) return '—';
+  const { date, time, raw } = parseDatePartsInternal(value);
+  const toPersianDigits = (s: string) =>
+    s.replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+
+  if (date && time) {
+    return `${toPersianDigits(date)} - ساعت ${toPersianDigits(time)}`;
   }
-
-  const parsed = new Date(str);
-  if (Number.isNaN(parsed.getTime())) return str;
-
-  try {
-    const date = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
-      calendar: 'persian',
-      timeZone: 'Asia/Tehran',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(parsed);
-    const time = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
-      timeZone: 'Asia/Tehran',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(parsed);
-
-    return `${date} ${time}`;
-  } catch {
-    return str;
+  if (date) {
+    return toPersianDigits(date);
   }
+  if (time) {
+    return `ساعت ${toPersianDigits(time)}`;
+  }
+  return toPersianDigits(raw);
 }
 
 export function formatIranDateTimeParts(value: string | null | undefined): { date: string; time: string; full: string } {
   if (!value) return { date: '—', time: '', full: '—' };
-  const str = String(value).trim();
-  const normalized = str
-    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-
-  if (/^1[34]\d\d[/-]/.test(normalized)) {
-    const parts = normalized.split(/\s+/);
-    const date = parts[0].replace(/-/g, '/');
-    const time = parts[1] || '';
-    return { date, time, full: time ? `${date} ${time}` : date };
-  }
-
-  const parsed = new Date(str);
-  if (Number.isNaN(parsed.getTime())) {
-    return { date: str, time: '', full: str };
-  }
-
-  try {
-    const date = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
-      calendar: 'persian',
-      timeZone: 'Asia/Tehran',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(parsed);
-
-    const time = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
-      timeZone: 'Asia/Tehran',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(parsed);
-
+  const { date, time, raw } = parseDatePartsInternal(value);
+  if (date && time) {
     return { date, time, full: `${date} ${time}` };
-  } catch {
-    return { date: str, time: '', full: str };
   }
+  if (date) {
+    return { date, time: '', full: date };
+  }
+  if (time) {
+    return { date: '', time, full: time };
+  }
+  return { date: raw, time: '', full: raw };
 }
 
 export function isValidSale(order: Pick<Order, 'status'>): boolean {
@@ -259,4 +323,42 @@ export function getDeliveryPriceForDistance(
     }
   }
   return sorted[sorted.length - 1]?.price ?? fallbackFee;
+}
+
+/**
+ * Formats a phone number or masked phone number so it displays in natural Iranian order (prefix first, suffix last)
+ * regardless of BiDi reversal anomalies or neutral asterisk characters.
+ */
+export function formatMaskedPhoneNumber(phone: string | null | undefined): string {
+  if (!phone) return '';
+  const trimmed = String(phone).trim();
+  if (!trimmed) return '';
+
+  const toEng = (s: string) =>
+    s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
+  // Check if string contains asterisks, dots, or bullets separating two digit segments
+  const match = trimmed.match(/^([0-9۰-۹٠-٩]+)([\*•\-\.]+)([0-9۰-۹٠-٩]+)$/);
+  if (match) {
+    const [, firstPart, mask, secondPart] = match;
+    const firstEng = toEng(firstPart);
+    const secondEng = toEng(secondPart);
+
+    // If second part looks like prefix (starts with 09, 9, +989, etc.) and first part does NOT start with 09:
+    // It means the string was inverted (e.g. "327***0911"). Restore natural Iranian order: prefix + mask + suffix
+    if ((secondEng.startsWith('09') || secondEng.startsWith('9')) && !firstEng.startsWith('09')) {
+      return `${secondPart}${mask}${firstPart}`;
+    }
+    return `${firstPart}${mask}${secondPart}`;
+  }
+
+  // If phone is raw digits without masking and is an 11-digit or 10-digit mobile, mask the middle digits
+  const digitsOnly = toEng(trimmed.replace(/\D/g, ''));
+  if (/^0?9\d{9}$/.test(digitsOnly)) {
+    const norm = digitsOnly.startsWith('0') ? digitsOnly : `0${digitsOnly}`;
+    return `${norm.slice(0, 4)}***${norm.slice(-3)}`;
+  }
+
+  return trimmed;
 }

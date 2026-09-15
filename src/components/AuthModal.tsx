@@ -3,7 +3,7 @@ import { User, StoreSettings } from '../types';
 import { Lock, MapPin, Phone, Eye, EyeOff, X, Sparkles, Smartphone, User as UserIcon } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { adminLogin } from '../api/admin';
-import { logFormError } from '../utils';
+import { logFormError, formatMaskedPhoneNumber, convertPersianDigitsToEnglish, normalizeIranPhone } from '../utils';
 import {
   requestAdminPasswordOtp,
   requestCustomerOtp,
@@ -30,14 +30,6 @@ type AuthView =
 
 const ADMIN_TRIGGERS = new Set(['ادمین', 'admin', '09117400281', '۰۹۱۱۷۴۰۰۲۸۱']);
 const ADMIN_LOGIN_USERNAME = 'admin';
-
-function normalizeIranPhone(input: string): string | null {
-  const digits = input.replace(/\D/g, '');
-  if (/^09\d{9}$/.test(digits)) return digits;
-  if (/^9\d{9}$/.test(digits)) return `0${digits}`;
-  if (/^989\d{9}$/.test(digits)) return `0${digits.slice(2)}`;
-  return null;
-}
 
 function looksLikePhone(input: string): boolean {
   return normalizeIranPhone(input) !== null;
@@ -217,12 +209,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccess('');
 
     if (!adminMode) {
-      if (!username) {
+      const cleanPhone = convertPersianDigitsToEnglish(username).trim();
+      if (!cleanPhone) {
         setError('لطفاً شماره همراه را وارد کنید.');
         return;
       }
 
-      await startCustomerOtp(username.trim(), 'login');
+      await startCustomerOtp(cleanPhone, 'login');
       return;
     }
 
@@ -263,7 +256,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('کد ورود منقضی شده است. لطفا مجددا ارسال کنید.');
       return;
     }
-    if (!/^\d{6}$/.test(rawCode)) {
+    const sanitizedCode = convertPersianDigitsToEnglish(rawCode).replace(/\D/g, '');
+    if (!/^\d{6}$/.test(sanitizedCode)) {
       setError('کد تأیید باید ۶ رقم باشد.');
       return;
     }
@@ -276,7 +270,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const user = await verifyCustomerOtp({
         challenge_id: challengeId,
-        code: rawCode,
+        code: sanitizedCode,
         ...(otpPurpose === 'register'
           ? { name: name.trim(), address: address.trim() || undefined }
           : {}),
@@ -305,7 +299,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (view !== 'customer_otp' || otpStep !== 2 || busy) {
       return;
     }
-    const code = userOtpInput.trim();
+    const code = convertPersianDigitsToEnglish(userOtpInput.trim()).replace(/\D/g, '');
     if (!/^\d{6}$/.test(code) || timer <= 0 || !challengeId) {
       return;
     }
@@ -327,12 +321,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError('');
     setSuccess('');
 
-    if (!name.trim() || !phone.trim()) {
+    const cleanPhone = convertPersianDigitsToEnglish(phone).trim();
+    if (!name.trim() || !cleanPhone) {
       setError('لطفاً فیلدهای ضروری ستاره‌دار را تکمیل کنید.');
       return;
     }
 
-    await startCustomerOtp(phone.trim(), 'register');
+    await startCustomerOtp(cleanPhone, 'register');
   };
 
   const handleAdminForgotRequest = async (e: React.FormEvent) => {
@@ -369,7 +364,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('چالش تأیید نامعتبر است.');
       return;
     }
-    if (!/^\d{6}$/.test(adminResetCode.trim())) {
+    const cleanResetCode = convertPersianDigitsToEnglish(adminResetCode.trim()).replace(/\D/g, '');
+    if (!/^\d{6}$/.test(cleanResetCode)) {
       setError('کد تأیید باید ۶ رقم باشد.');
       return;
     }
@@ -386,7 +382,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       await resetAdminPassword({
         challenge_id: adminResetChallengeId,
-        code: adminResetCode.trim(),
+        code: cleanResetCode,
         password: adminNewPassword,
         password_confirmation: adminNewPasswordConfirm,
       });
@@ -473,10 +469,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {view === 'customer_otp' && otpStep === 2 ? (
             <form onSubmit={handleVerifyCustomerOtp} className="space-y-4">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1">
-                <div className="text-[11px] text-slate-500">کد ۶ رقمی ارسال‌شده را وارد کنید:</div>
-                <div className="text-xs font-mono font-bold text-slate-800">
-                  {maskedDestination || otpPhone}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1.5">
+                <div className="text-[11px] text-slate-500 font-medium">کد ۶ رقمی ارسال‌شده را وارد کنید:</div>
+                <div className="flex items-center justify-center">
+                  <span
+                    dir="ltr"
+                    className="text-xs sm:text-sm font-mono font-black text-slate-800 tracking-wider inline-block px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs select-all"
+                    style={{ unicodeBidi: 'isolate' }}
+                  >
+                    {formatMaskedPhoneNumber(maskedDestination || otpPhone)}
+                  </span>
                 </div>
               </div>
 
@@ -494,7 +496,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   inputMode="numeric"
                   maxLength={6}
                   value={userOtpInput}
-                  onChange={(e) => setUserOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  onChange={(e) => setUserOtpInput(convertPersianDigitsToEnglish(e.target.value).replace(/\D/g, '').slice(0, 6))}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-3 px-3 text-center text-lg outline-none transition-all font-mono font-black tracking-widest"
                   placeholder="— — — — — —"
                 />
@@ -551,7 +553,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="text"
                   required
                   value={adminResetUsername}
-                  onChange={(e) => setAdminResetUsername(e.target.value)}
+                  onChange={(e) => setAdminResetUsername(convertPersianDigitsToEnglish(e.target.value))}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
                   placeholder="admin"
                 />
@@ -579,9 +581,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </form>
           ) : view === 'admin_forgot_verify' ? (
             <form onSubmit={handleAdminForgotReset} className="space-y-4">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1">
-                <div className="text-[11px] text-slate-500">کد ۶ رقمی ارسال‌شده را وارد کنید:</div>
-                <div className="text-xs font-mono font-bold text-slate-800">{maskedDestination}</div>
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1.5">
+                <div className="text-[11px] text-slate-500 font-medium">کد ۶ رقمی ارسال‌شده را وارد کنید:</div>
+                <div className="flex items-center justify-center">
+                  <span
+                    dir="ltr"
+                    className="text-xs sm:text-sm font-mono font-black text-slate-800 tracking-wider inline-block px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs select-all"
+                    style={{ unicodeBidi: 'isolate' }}
+                  >
+                    {formatMaskedPhoneNumber(maskedDestination)}
+                  </span>
+                </div>
               </div>
               <input
                 type="text"
@@ -589,7 +599,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 inputMode="numeric"
                 maxLength={6}
                 value={adminResetCode}
-                onChange={(e) => setAdminResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => setAdminResetCode(convertPersianDigitsToEnglish(e.target.value).replace(/\D/g, '').slice(0, 6))}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-3 text-center text-lg outline-none font-mono font-black tracking-widest"
                 placeholder="— — — — — —"
               />
@@ -631,9 +641,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   name="phone"
                   value={username}
                   onChange={(e) => {
-                    const nextValue = e.target.value;
-                    setUsername(nextValue);
-                    const isTrigger = ADMIN_TRIGGERS.has(nextValue.trim().toLocaleLowerCase());
+                    const rawVal = e.target.value;
+                    const converted = convertPersianDigitsToEnglish(rawVal);
+                    setUsername(converted);
+                    const isTrigger = ADMIN_TRIGGERS.has(rawVal.trim().toLocaleLowerCase()) || ADMIN_TRIGGERS.has(converted.trim().toLocaleLowerCase());
                     setAdminMode(isTrigger);
                     if (!isTrigger) setPassword('');
                     setError('');
@@ -747,7 +758,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="tel"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(convertPersianDigitsToEnglish(e.target.value))}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 px-3 text-base md:text-xs outline-none transition-all font-mono text-right"
                   placeholder="مثال: 09117400281"
                 />

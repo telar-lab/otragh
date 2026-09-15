@@ -1,153 +1,113 @@
 /**
- * Snake_case shapes returned by `/api/v1` public catalog endpoints.
+ * API Type Definitions for Otragh Storefront & Admin API
  */
 
-export interface ApiSuccess<T> {
+export interface ApiSuccess<T = unknown> {
+  success?: boolean;
   data: T;
   meta?: Record<string, unknown>;
+  message?: string;
+}
+
+export interface ApiUser {
+  id: number | string;
+  name: string;
+  phone?: string | null;
+  username?: string | null;
+  role?: 'admin' | 'customer' | string;
+  customer?: ApiCustomer | null;
+}
+
+export interface ApiCustomerAddress {
+  id: number | string;
+  customer_id?: number | string;
+  title?: string | null;
+  address_line: string;
+  postal_code?: string | null;
+  coordinates?: { lat: number; lng: number } | null;
+  is_default: boolean;
+  notes?: string | null;
+  created_at?: string;
+}
+
+export interface ApiCustomer {
+  id: number | string;
+  user_id?: number | string | null;
+  name?: string | null;
+  phone: string;
+  membership_code?: string | null;
+  customer_code?: string | null;
+  customer_code_is_manual?: boolean;
+  gender?: 'male' | 'female' | string | null;
+  birth_date?: string | null;
+  total_orders: number;
+  total_spent: number;
+  created_at?: string;
+  claimed_at?: string;
+  version?: number;
+  addresses?: ApiCustomerAddress[];
 }
 
 export interface ApiMedia {
   id: number;
-  disk: string;
-  mime_type: string;
-  size_bytes: number;
-  width: number | null;
-  height: number | null;
-  alt_text: string | null;
-  url: string | null;
-  created_at: string | null;
+  url: string;
+  alt_text?: string | null;
+  file_name?: string;
+  mime_type?: string;
+  size_bytes?: number;
 }
 
 export interface ApiMenuCategory {
-  id: number;
+  id: number | string;
   name: string;
-  slug: string;
-  sort_order: number;
-  is_active: boolean;
-  version: number;
-  archived_at: string | null;
-}
-
-export interface ApiMenuItemOptionValue {
-  id: number;
-  name: string;
-  price_delta: number;
-  is_default: boolean;
-  is_available: boolean;
-  sort_order: number;
-}
-
-export interface ApiMenuItemOption {
-  id: number;
-  name: string;
-  key: string;
-  selection_type: 'single' | 'multiple';
-  is_required: boolean;
-  min_selections: number;
-  max_selections: number;
-  sort_order: number;
-  version: number;
-  values?: ApiMenuItemOptionValue[];
+  slug?: string;
+  sort_order?: number;
+  is_active?: boolean;
+  version?: number;
+  backgroundColor?: string;
+  background_color?: string;
 }
 
 export interface ApiMenuItem {
-  id: number;
-  category_id: number;
-  category?: ApiMenuCategory;
+  id: number | string;
+  category_id: number | string;
   name: string;
-  slug: string;
-  description: string | null;
+  slug?: string;
+  description?: string | null;
   price: number;
-  unit?: string | null;
-  sales_unit?: string | null;
+  unit?: 'portion' | 'kg' | string;
+  sales_unit?: 'portion' | 'kg' | string;
   is_available: boolean;
-  is_featured: boolean;
-  tracks_daily_stock: boolean;
   is_sellable_today: boolean;
-  available_quantity: number | null;
-  sort_order: number;
-  version: number;
-  archived_at: string | null;
+  tracks_daily_stock: boolean;
+  available_quantity?: number;
+  version?: number;
   media?: ApiMedia | null;
-  option_groups?: ApiMenuItemOption[];
 }
 
 export interface ApiStoreSettings {
-  id: number;
   store_name: string;
-  phone: string | null;
-  address: string | null;
-  working_hours: string | null;
+  phone?: string | null;
+  address?: string | null;
+  working_hours?: string | null;
+  delivery_fee: number;
   is_open: boolean;
   online_ordering_enabled: boolean;
-  tax_enabled: boolean;
-  tax_percent: number;
-  delivery_fee: number;
+  daily_capacity?: number | null;
   free_delivery_enabled: boolean;
   free_delivery_minimum_subtotal: number;
-  service_area_mode: string;
-  service_areas: unknown[];
   display_money_unit: 'toman' | 'rial';
-  daily_capacity: number | null;
   preorder_enabled: boolean;
   preorder_horizon_days: number;
-  preorder_slots: string[];
-  preorder_cutoffs: unknown;
-  preorder_capacities: unknown;
-  status_message: string | null;
-  version: number;
-  updated_at: string | null;
+  preorder_slots?: Array<{ id: string; label: string; start_time: string; end_time: string }>;
+  status_message?: string | null;
+  version?: number;
 }
 
 export interface ApiStorefront {
+  categories: ApiMenuCategory[];
+  items: ApiMenuItem[];
   settings: ApiStoreSettings;
   server_time: string;
   business_date: string;
-  display_money_unit: 'toman' | 'rial';
-  categories?: ApiMenuCategory[];
-  items?: ApiMenuItem[];
-  featured_items?: ApiMenuItem[];
-}
-
-export interface ApiUser {
-  id: number;
-  role: 'admin' | 'customer';
-  username: string | null;
-  name: string;
-  phone: string | null;
-  phone_verified_at: string | null;
-  version: number;
-}
-
-export interface ApiCustomer {
-  id: number;
-  name: string | null;
-  phone: string;
-  membership_code: string;
-  customer_code: string;
-  birth_date: string | null;
-  gender?: 'male' | 'female' | null;
-  created_by_admin: boolean;
-  claimed_at: string | null;
-  created_at?: string | null;
-  total_orders: number;
-  total_spent: number;
-  version: number;
-}
-
-export interface ApiCustomerAddress {
-  id: number;
-  customer_id: number;
-  label: string;
-  recipient_name: string;
-  recipient_phone: string;
-  address_line: string;
-  postal_code: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  is_default: boolean;
-  version: number;
-  created_at: string | null;
-  updated_at: string | null;
 }

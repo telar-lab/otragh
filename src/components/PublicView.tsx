@@ -15,7 +15,7 @@ import {
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
   User as UserIcon, LogOut, CheckCircle, CreditCard, X, Printer, Check, FileText,
   Edit, UserCheck, Settings, Copy, Instagram, Send, Share2, Menu, MessageCircle,
-  Banknote, Calendar, Gift, Cake
+  Banknote, Calendar, Gift, Cake, ChevronDown, ChevronUp, Receipt, Loader2, RotateCw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
@@ -45,7 +45,8 @@ import type { ApiCustomerAddress } from '../api/types';
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { displaySubscriptionCode, formatBirthDateInput, formatNumericIdentifier, isValidSale, normalizeBirthDateForApi } from '../utils';
+import { displaySubscriptionCode, formatBirthDateInput, formatNumericIdentifier, isValidSale, normalizeBirthDateForApi, formatPersianOrderDateTime, convertPersianDigitsToEnglish } from '../utils';
+import { ThermalInvoice } from './ThermalInvoice';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -92,7 +93,7 @@ function mapApiOrderSummary(o: ApiOrderSummary, currentUser?: User | null): Orde
     totalAmount: o.total_amount,
     paymentMethod: mapPaymentMethod(o.payment_method),
     status: mapOrderStatus(o.status),
-    createdAt: o.created_at ?? '',
+    createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     isPreOrder: o.order_type === 'preorder',
     version: o.version,
   };
@@ -131,7 +132,7 @@ function mapCreatedOrder(
     totalAmount: o.total_amount,
     paymentMethod: mapPaymentMethod(o.payment_method),
     status: mapOrderStatus(o.status),
-    createdAt: o.created_at ?? getPersianDateTime(new Date()),
+    createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     notes: o.notes ?? fallback.notes,
     isPreOrder: o.order_type === 'preorder' || fallback.isPreOrder,
     preOrderTargetDate: fallback.preOrderDate,
@@ -177,6 +178,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [myAccountActiveTab, setMyAccountActiveTab] = useState<'orders' | 'loyalty' | 'addresses' | 'profile'>('orders');
   const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [loadingOrderDetails, setLoadingOrderDetails] = useState<Record<string, boolean>>({});
+  const [orderDetailsError, setOrderDetailsError] = useState<Record<string, string>>({});
   const [accountOrders, setAccountOrders] = useState<Order[]>([]);
   const [accountAddresses, setAccountAddresses] = useState<ApiCustomerAddress[]>([]);
   const [orderTerms, setOrderTerms] = useState<LegalDocument | null>(null);
@@ -315,6 +318,44 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
   // Active customer rating states
   const [activeFeedbackComments, setActiveFeedbackComments] = useState<Record<string, string>>({});
+  const [printingOrder, setPrintingOrder] = useState<Order | null>(null);
+  const [ratingModalOrder, setRatingModalOrder] = useState<Order | null>(null);
+  const [ratingScore, setRatingScore] = useState<number>(5);
+  const [ratingFeedbackText, setRatingFeedbackText] = useState<string>('');
+  const [submittingRating, setSubmittingRating] = useState<boolean>(false);
+
+  const handleOpenRatingModal = (order: Order) => {
+    setRatingModalOrder(order);
+    setRatingScore(order.rating || 5);
+    setRatingFeedbackText(order.feedback || '');
+  };
+
+  const handleSubmitRatingModal = async () => {
+    if (!ratingModalOrder) return;
+    setSubmittingRating(true);
+    try {
+      if (apiOnline) {
+        await submitOrderFeedback(ratingModalOrder.id, {
+          rating: ratingScore,
+          comment: ratingFeedbackText.trim() || undefined,
+        });
+      }
+      setAccountOrders((prev) =>
+        prev.map((o) =>
+          o.id === ratingModalOrder.id
+            ? { ...o, rating: ratingScore, feedback: ratingFeedbackText.trim() || undefined }
+            : o
+        )
+      );
+      setRatingModalOrder(null);
+      setCartToast('امتیاز و دیدگاه شما با موفقیت ثبت شد. متشکریم! ❤️');
+      setTimeout(() => setCartToast(null), 4000);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'ثبت نظر ممکن نشد.');
+    } finally {
+      setSubmittingRating(false);
+    }
+  };
 
   // Profile & Address management states
   const [profileName, setProfileName] = useState('');
@@ -415,7 +456,17 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setMyAccountActiveTab('orders');
     }
 
-    if (!apiOnline || currentUser.role !== 'customer') return;
+    if (!apiOnline || currentUser.role !== 'customer') {
+      const userLocalOrders = orders.filter(
+        (o) =>
+          (currentUser.id && o.customerId === currentUser.id) ||
+          (currentUser.phone && o.customerPhone === currentUser.phone)
+      );
+      if (userLocalOrders.length > 0) {
+        setAccountOrders(userLocalOrders);
+      }
+      return;
+    }
 
     let cancelled = false;
     (async () => {
@@ -437,7 +488,27 @@ export const PublicView: React.FC<PublicViewProps> = ({
         if (defaultAddr?.address_line && !deliveryAddress.trim()) {
           setDeliveryAddress(defaultAddr.address_line);
         }
-        setAccountOrders(apiOrders.map((o) => mapApiOrderSummary(o, currentUser)));
+        setAccountOrders((prev) => {
+          const prevMap = new Map<string, Order>(prev.map((o) => [o.id, o]));
+          orders.forEach((o) => {
+            if (o.items && o.items.length > 0) prevMap.set(o.id, o);
+          });
+          return apiOrders.map((o) => {
+            const base = mapApiOrderSummary(o, currentUser);
+            const cached = prevMap.get(String(o.id));
+            if (cached && cached.items && cached.items.length > 0) {
+              return {
+                ...base,
+                items: cached.items,
+                customerAddress: cached.customerAddress || base.customerAddress,
+                notes: cached.notes || base.notes,
+                rating: cached.rating ?? base.rating,
+                feedback: cached.feedback ?? base.feedback,
+              };
+            }
+            return base;
+          });
+        });
         setCurrentUser({
           ...currentUser,
           name: profile.name || currentUser.name,
@@ -459,7 +530,99 @@ export const PublicView: React.FC<PublicViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [currentUser?.id, showMyAccountModal, apiOnline]);
+  }, [currentUser?.id, showMyAccountModal, apiOnline, orders]);
+
+  // Load full order details (items, delivery address, notes, breakdown)
+  const loadOrderDetails = useCallback(async (orderId: string, force = false) => {
+    const target = accountOrders.find((o) => o.id === orderId);
+    if (!force && target && target.items && target.items.length > 0) {
+      return;
+    }
+
+    // Check local orders state first
+    const localMatch = orders.find((o) => o.id === orderId || (target && o.orderNumber === target.orderNumber));
+    if (!force && localMatch && localMatch.items && localMatch.items.length > 0) {
+      setAccountOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                items: localMatch.items,
+                customerAddress: localMatch.customerAddress || o.customerAddress,
+                notes: localMatch.notes || o.notes,
+                subtotal: localMatch.subtotal || o.subtotal,
+                discount: localMatch.discount ?? o.discount,
+                tax: localMatch.tax ?? o.tax,
+                deliveryFee: localMatch.deliveryFee ?? o.deliveryFee,
+                totalAmount: localMatch.totalAmount || o.totalAmount,
+              }
+            : o
+        )
+      );
+      return;
+    }
+
+    if (!apiOnline) return;
+
+    setLoadingOrderDetails((prev) => ({ ...prev, [orderId]: true }));
+    setOrderDetailsError((prev) => {
+      const next = { ...prev };
+      delete next[orderId];
+      return next;
+    });
+
+    try {
+      const detail = await fetchOrder(orderId);
+      const mappedItems = (detail.items || []).map((it) => ({
+        menuItemId: String(it.menu_item_id ?? it.id),
+        name: it.name,
+        price: it.unit_price,
+        quantity: it.quantity,
+      }));
+
+      const deliveryAddrStr =
+        typeof detail.delivery_address === 'string'
+          ? detail.delivery_address
+          : (detail.delivery_address as any)?.address_line || '';
+
+      setAccountOrders((prev) =>
+        prev.map((o) => {
+          if (o.id === orderId) {
+            return {
+              ...o,
+              items: mappedItems,
+              customerAddress: deliveryAddrStr || o.customerAddress,
+              notes: detail.notes ?? o.notes,
+              subtotal: detail.subtotal ?? o.subtotal,
+              discount: detail.discount_amount ?? o.discount,
+              tax: detail.tax_amount ?? o.tax,
+              deliveryFee: detail.delivery_fee ?? o.deliveryFee,
+              totalAmount: detail.total_amount ?? o.totalAmount,
+            };
+          }
+          return o;
+        })
+      );
+    } catch (err) {
+      console.warn('Failed to load order items:', err);
+      setOrderDetailsError((prev) => ({
+        ...prev,
+        [orderId]: err instanceof ApiError ? err.message : 'دریافت اقلام فاکتور ممکن نشد.',
+      }));
+    } finally {
+      setLoadingOrderDetails((prev) => ({ ...prev, [orderId]: false }));
+    }
+  }, [accountOrders, orders, apiOnline]);
+
+  // Prefetch order items for the first few orders in my account view
+  useEffect(() => {
+    if (showMyAccountModal && myAccountActiveTab === 'orders' && accountOrders.length > 0) {
+      const needFetch = accountOrders.slice(0, 3).filter((o) => !o.items || o.items.length === 0);
+      needFetch.forEach((o) => {
+        void loadOrderDetails(o.id);
+      });
+    }
+  }, [showMyAccountModal, myAccountActiveTab, accountOrders.length, loadOrderDetails]);
 
   // Load online order terms before checkout delivery step
   useEffect(() => {
@@ -518,7 +681,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
     e.preventDefault();
     if (!currentUser) return;
 
-    if (!profileName.trim() || !profilePhone.trim()) {
+    const cleanProfilePhone = convertPersianDigitsToEnglish(profilePhone).trim();
+    if (!profileName.trim() || !cleanProfilePhone) {
       alert('لطفاً نام و شماره تلفن همراه خود را وارد کنید.');
       return;
     }
@@ -551,14 +715,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
               version: existingDefault.version,
               address_line: profileAddress.trim(),
               recipient_name: profileName.trim() || currentUser.name,
-              recipient_phone: profilePhone.trim() || currentUser.phone,
+              recipient_phone: cleanProfilePhone || currentUser.phone,
             });
           }
         } else {
           await createCustomerAddress({
             label: 'اصلی',
             recipient_name: profileName.trim() || currentUser.name,
-            recipient_phone: profilePhone.trim() || currentUser.phone,
+            recipient_phone: cleanProfilePhone || currentUser.phone,
             address_line: profileAddress.trim(),
             is_default: true,
           });
@@ -569,7 +733,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setCurrentUser({
         ...currentUser,
         name: updated.name || profileName.trim(),
-        phone: updated.phone || profilePhone.trim(),
+        phone: updated.phone || cleanProfilePhone,
         birthDate: updated.birthDate || profileBirthDate,
         gender: updated.gender || profileGender,
         address: profileAddress.trim(),
@@ -2564,7 +2728,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <div className="text-center space-y-1 pb-3 border-b border-dashed border-slate-200">
                     <h4 className="font-black text-xs text-slate-900">{settings.name}</h4>
                     <p className="text-[10px] text-slate-400">فاکتور سفارش آنلاین مشتری</p>
-                    <p className="text-[9px] text-slate-500 font-mono">تاریخ ثبت: {currentActiveOrder.createdAt}</p>
+                    <p className="text-[10px] text-slate-500 font-mono">تاریخ ثبت: {formatPersianOrderDateTime(currentActiveOrder.createdAt)}</p>
                   </div>
 
                   {/* Customer details */}
@@ -3018,21 +3182,27 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           </p>
                         </div>
                       ) : (
-                        <div className="space-y-3 pr-0.5">
+                        <div className="space-y-3.5 pr-0.5">
                           {userOrders.map((order) => {
                             const isExpanded = expandedOrderId === order.id;
+                            const isLoadingItems = Boolean(loadingOrderDetails[order.id]);
+                            const loadError = orderDetailsError[order.id];
+                            const hasItems = Array.isArray(order.items) && order.items.length > 0;
                             
-                            // Status badge mapping
-                            let statusBadgeColor = 'bg-slate-100 text-slate-700 border-slate-200';
-                            let statusText = 'در انتظار تایید';
+                            // Status badge styling
+                            let statusBadgeColor = 'bg-amber-50 text-amber-800 border-amber-200/80';
+                            let statusText = 'در انتظار تأیید رستوران';
                             if (order.status === 'confirmed') {
-                              statusBadgeColor = 'bg-sky-50 text-sky-700 border-sky-200';
-                              statusText = 'در حال آماده‌سازی ⏱️';
+                              statusBadgeColor = 'bg-sky-50 text-sky-800 border-sky-200/80';
+                              statusText = 'در حال آماده‌سازی و پخت';
+                            } else if (order.status === 'ready') {
+                              statusBadgeColor = 'bg-indigo-50 text-indigo-800 border-indigo-200/80';
+                              statusText = 'تحویل پیک جهت ارسال';
                             } else if (order.status === 'completed') {
-                              statusBadgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                              statusText = 'تحویل شده ✓';
+                              statusBadgeColor = 'bg-emerald-50 text-emerald-800 border-emerald-200/80';
+                              statusText = 'تحویل شده به مشتری ✓';
                             } else if (order.status === 'cancelled') {
-                              statusBadgeColor = 'bg-red-50 text-red-700 border-red-200';
+                              statusBadgeColor = 'bg-red-50 text-red-700 border-red-200/80';
                               statusText = 'لغو شده';
                             } else if (order.status === 'voided') {
                               statusBadgeColor = 'bg-slate-100 text-slate-700 border-slate-300';
@@ -3040,53 +3210,116 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             }
 
                             return (
-                              <div key={order.id} className="p-3 sm:p-4 rounded-2xl border border-slate-150 bg-white shadow-xs hover:border-slate-300 transition-colors space-y-3">
-                                <div className="flex justify-between items-center">
-                                  {/* Right: Order number & Date */}
-                                  <div className="space-y-0.5 text-right">
-                                    <span className="text-[10px] bg-slate-100 text-slate-700 font-black px-2 py-0.5 rounded-md font-mono">{formatNumericIdentifier(order.orderNumber)}</span>
-                                    <span className="text-[10px] text-slate-400 block font-mono">{order.createdAt}</span>
+                              <div
+                                key={order.id}
+                                className={`rounded-2xl border transition-all duration-200 bg-white overflow-hidden shadow-2xs ${
+                                  isExpanded
+                                    ? 'border-brand-primary/40 ring-2 ring-brand-primary/10'
+                                    : 'border-slate-200/90 hover:border-slate-300'
+                                }`}
+                              >
+                                {/* Unified Header Summary - Clickable to toggle */}
+                                <div
+                                  onClick={() => {
+                                    if (isExpanded) {
+                                      setExpandedOrderId(null);
+                                    } else {
+                                      setExpandedOrderId(order.id);
+                                      void loadOrderDetails(order.id);
+                                    }
+                                  }}
+                                  className="p-3.5 sm:p-4 cursor-pointer hover:bg-slate-50/70 transition-colors select-none space-y-2.5"
+                                >
+                                  {/* Top Row: Order Number, Date, Status Badge */}
+                                  <div className="flex justify-between items-center gap-2">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="inline-flex items-center gap-1.5 text-[11px] bg-slate-100 text-slate-800 font-black px-2.5 py-1 rounded-lg font-mono">
+                                        <Receipt className="w-3.5 h-3.5 text-slate-500" />
+                                        فاکتور {formatNumericIdentifier(order.orderNumber)}
+                                      </span>
+                                      {order.isPreOrder && (
+                                        <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 font-bold px-2 py-0.5 rounded-md">
+                                          پیش‌سفارش
+                                        </span>
+                                      )}
+                                      <span className="text-[10px] text-slate-400 flex items-center gap-1 font-mono">
+                                        <Clock className="w-3 h-3 text-slate-400" />
+                                        {formatPersianOrderDateTime(order.createdAt)}
+                                      </span>
+                                    </div>
+
+                                    <span className={`text-[10px] font-black border px-2.5 py-1 rounded-lg shrink-0 ${statusBadgeColor}`}>
+                                      {statusText}
+                                    </span>
                                   </div>
-                                  {/* Left: Status badge */}
-                                  <span className={`text-[10px] font-black border px-2 py-1 rounded-lg ${statusBadgeColor}`}>
-                                    {statusText}
-                                  </span>
+
+                                  {/* Middle Row: Clean status & actions bar without duplicated items list */}
+                                  <div className="flex items-center justify-between gap-3 text-right pt-0.5">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="text-[10px] sm:text-[11px] bg-slate-100 text-slate-700 font-bold px-2.5 py-0.5 rounded-md">
+                                        {hasItems 
+                                          ? `${order.items.reduce((s, i) => s + i.quantity, 0).toLocaleString('fa-IR')} قلم کالا`
+                                          : isLoadingItems
+                                          ? 'در حال بارگذاری اقلام...'
+                                          : 'اقلام سفارش ثبت‌شده'}
+                                      </span>
+                                      {order.status === 'completed' && (
+                                        order.rating ? (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleOpenRatingModal(order);
+                                            }}
+                                            className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                                          >
+                                            <span>⭐ {order.rating.toLocaleString('fa-IR')} از ۵</span>
+                                            <span className="text-[9px] text-amber-600 font-normal">(ویرایش نظر)</span>
+                                          </button>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleOpenRatingModal(order);
+                                            }}
+                                            className="inline-flex items-center gap-1 text-[10px] font-black text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-md transition-all cursor-pointer shadow-2xs active:scale-95"
+                                          >
+                                            ⭐ ثبت نظر و امتیاز
+                                          </button>
+                                        )
+                                      )}
+                                    </div>
+
+                                    {/* Final Amount & Accordion Toggle */}
+                                    <div className="flex items-center gap-2.5 shrink-0">
+                                      <div className="text-left">
+                                        <span className="text-xs sm:text-sm font-black text-brand-primary font-mono">
+                                          {order.totalAmount.toLocaleString('fa-IR')}
+                                        </span>
+                                        <span className="text-[10px] font-bold text-slate-500 mr-1">تومان</span>
+                                      </div>
+                                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-colors ${
+                                        isExpanded 
+                                          ? 'bg-brand-light text-brand-primary border-brand-primary/30' 
+                                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                                      }`}>
+                                        <span>{isExpanded ? 'بستن فاکتور' : 'مشاهده ریز فاکتور'}</span>
+                                        <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                                      </span>
+                                    </div>
+                                  </div>
                                 </div>
 
-                                {/* Items summary */}
-                                <p className="text-[11px] sm:text-xs text-slate-500 text-right line-clamp-1 leading-relaxed">
-                                  <span className="font-bold text-slate-600">اقلام سفارش: </span>
-                                  {order.items.length > 0
-                                    ? order.items.map(it => `${it.name} (${it.quantity.toLocaleString('fa-IR')}x)`).join('، ')
-                                    : 'جزئیات اقلام پس از باز کردن سفارش نمایش داده می‌شود'}
-                                </p>
-
-                                <div className="flex justify-between items-center pt-2 border-t border-slate-100">
-                                  {/* Bold and Brand color amount */}
-                                  <span className="text-[11px] sm:text-xs font-black text-slate-900">
-                                    مبلغ نهایی: <span className="text-brand-primary font-extrabold">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
-                                  </span>
-                                  
-                                  {/* View details accordion toggle button */}
-                                  <button
-                                    type="button"
-                                    onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
-                                    className="text-slate-500 hover:text-brand-primary font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors border-none bg-transparent"
-                                  >
-                                    <span>{isExpanded ? 'بستن جزئیات ▲' : 'مشاهده جزئیات ▼'}</span>
-                                  </button>
-                                </div>
-
-                                {/* If status is confirmed, show simple progress bar */}
-                                {(order.status === 'pending' || order.status === 'confirmed') && (
-                                  <div className="space-y-3 pt-3 border-t border-slate-100">
-                                    <div className="relative flex justify-between items-center pt-2 px-2">
-                                      {/* Connector Line */}
-                                      <div className="absolute top-[14px] left-5 right-5 h-0.5 bg-slate-100 z-0" />
+                                {/* Active Order Progress Tracker */}
+                                {(order.status === 'pending' || order.status === 'confirmed' || order.status === 'ready') && (
+                                  <div className="bg-slate-50/80 border-t border-slate-150/80 px-4 py-3">
+                                    <div className="relative flex justify-between items-center px-3">
+                                      <div className="absolute top-[14px] left-6 right-6 h-0.5 bg-slate-200 z-0" />
                                       <div 
-                                        className="absolute top-[14px] right-5 h-0.5 bg-brand-primary z-0 transition-all duration-750" 
+                                        className="absolute top-[14px] right-6 h-0.5 bg-brand-primary z-0 transition-all duration-500" 
                                         style={{ 
-                                          left: order.status === 'pending' ? '75%' : '25%',
+                                          left: order.status === 'pending' ? '75%' : order.status === 'confirmed' ? '40%' : '10%',
                                           direction: 'rtl'
                                         }} 
                                       />
@@ -3095,7 +3328,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                       <div className="flex flex-col items-center gap-1 z-10">
                                         <div className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-[10px] transition-all ${
                                           order.status === 'pending'
-                                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/10 animate-pulse'
+                                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/15 animate-pulse'
                                             : 'bg-emerald-500 text-white'
                                         }`}>
                                           {order.status === 'pending' ? '⏱️' : '✓'}
@@ -3106,30 +3339,32 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                       {/* Step 2: Preparing */}
                                       <div className="flex flex-col items-center gap-1 z-10">
                                         <div className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-[10px] transition-all ${
-                                          order.status === 'pending'
-                                            ? 'bg-slate-50 text-slate-400 border border-slate-200'
-                                            : 'bg-brand-primary text-white ring-4 ring-brand-primary/10 animate-pulse'
+                                          order.status === 'confirmed'
+                                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/15 animate-pulse'
+                                            : order.status === 'ready'
+                                            ? 'bg-emerald-500 text-white'
+                                            : 'bg-white text-slate-400 border border-slate-200'
                                         }`}>
-                                          {order.status === 'pending' ? '🍳' : '🔥'}
+                                          {order.status === 'confirmed' ? '🔥' : order.status === 'ready' ? '✓' : '🍳'}
                                         </div>
-                                        <span className={`text-[9px] font-black ${order.status === 'pending' ? 'text-slate-400' : 'text-slate-800'}`}>آماده‌سازی</span>
+                                        <span className={`text-[9px] font-black ${order.status === 'confirmed' || order.status === 'ready' ? 'text-slate-800' : 'text-slate-400'}`}>آماده‌سازی</span>
                                       </div>
 
-                                      {/* Step 3: Sent */}
+                                      {/* Step 3: Courier / Sent */}
                                       <div className="flex flex-col items-center gap-1 z-10">
                                         <div className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-[10px] transition-all ${
-                                          order.status === 'confirmed'
-                                            ? 'bg-brand-light text-brand-primary border border-brand-primary/20 animate-pulse'
-                                            : 'bg-slate-50 text-slate-400 border border-slate-200'
+                                          order.status === 'ready'
+                                            ? 'bg-brand-primary text-white ring-4 ring-brand-primary/15 animate-pulse'
+                                            : 'bg-white text-slate-400 border border-slate-200'
                                         }`}>
                                           🛵
                                         </div>
-                                        <span className={`text-[9px] font-black ${order.status === 'pending' ? 'text-slate-400' : 'text-slate-800'}`}>ارسال پیک</span>
+                                        <span className={`text-[9px] font-black ${order.status === 'ready' ? 'text-slate-800' : 'text-slate-400'}`}>ارسال پیک</span>
                                       </div>
 
                                       {/* Step 4: Complete */}
                                       <div className="flex flex-col items-center gap-1 z-10">
-                                        <div className="w-7 h-7 rounded-full bg-slate-50 text-slate-400 border border-slate-200 flex items-center justify-center font-black text-[10px]">
+                                        <div className="w-7 h-7 rounded-full bg-white text-slate-400 border border-slate-200 flex items-center justify-center font-black text-[10px]">
                                           ✓
                                         </div>
                                         <span className="text-[9px] font-black text-slate-400">تحویل</span>
@@ -3138,120 +3373,201 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   </div>
                                 )}
 
-                                {/* Accordion content */}
+                                {/* Expanded Invoice Section - Styled cleanly like Admin Thermal / Order Invoice */}
                                 {isExpanded && (
-                                  <div className="mt-2 pt-3 border-t border-slate-150 space-y-2 text-right">
-                                    <p className="font-bold text-[11px] text-slate-700 mb-1">ریز فاکتور اقلام:</p>
-                                    <div className="space-y-1.5">
-                                      {order.items.map((it, idx) => (
-                                        <div key={idx} className="flex justify-between items-center p-2 bg-slate-50 rounded-xl border border-slate-100 text-[11px]">
-                                          <span className="text-slate-800 font-semibold">{it.name} <span className="text-slate-400 font-bold">({it.quantity.toLocaleString('fa-IR')}x)</span></span>
-                                          <span className="font-bold text-slate-700 font-mono">{(it.price * it.quantity).toLocaleString('fa-IR')} تومان</span>
-                                        </div>
-                                      ))}
-                                    </div>
-
-                                    {/* Extra order info */}
-                                    <div className="mt-3 p-2.5 bg-slate-50 rounded-xl border border-slate-100 space-y-1 text-[10px] text-slate-500">
-                                      <div className="flex justify-between">
-                                        <span>روش پرداخت:</span>
-                                        <span className="font-bold text-slate-700">
-                                          {order.paymentMethod === 'online' ? '💳 آنلاین بانکی' : order.paymentMethod === 'pos' ? '📟 کارتخوان پیک' : '💵 نقدی در محل'}
-                                        </span>
+                                  <div className="border-t border-slate-200 p-3.5 sm:p-5 bg-slate-50/60 space-y-4 text-right">
+                                    {/* Loading State for items */}
+                                    {isLoadingItems && !hasItems && (
+                                      <div className="py-7 flex flex-col items-center justify-center gap-2.5 text-slate-500 bg-white rounded-xl border border-slate-200/80">
+                                        <Loader2 className="w-6 h-6 animate-spin text-brand-primary" />
+                                        <p className="text-xs font-bold text-slate-700">در حال دریافت اقلام فاکتور از سرور...</p>
                                       </div>
-                                      {order.customerAddress && (
-                                        <div className="flex justify-between gap-4">
-                                          <span className="shrink-0">نشانی تحویل:</span>
-                                          <span className="font-medium text-slate-700 text-left line-clamp-1">{order.customerAddress}</span>
-                                        </div>
-                                      )}
-                                    </div>
-
-                                    {(order.status === 'cancelled' || order.status === 'voided') && (
-                                      <button
-                                        type="button"
-                                        disabled={reorderingOrderId === order.id}
-                                        onClick={() => void handleReorder(order)}
-                                        className="w-full mt-3 py-2.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-xs cursor-pointer disabled:cursor-wait border-none transition-colors"
-                                      >
-                                        {reorderingOrderId === order.id ? 'در حال آماده‌سازی سبد...' : 'سفارش مجدد'}
-                                      </button>
                                     )}
 
-                                    {/* Past order Rating & Feedback system inside the accordion */}
-                                    {order.status === 'completed' && (
-                                      <div className="pt-3 border-t border-dashed border-slate-200 mt-3 space-y-3">
-                                        <div className="flex items-center gap-2">
-                                          <span className="text-[10px] text-slate-500 font-extrabold flex items-center gap-1">
-                                            ⭐ امتیازدهی کیفیت غذا:
-                                          </span>
-                                          <div className="flex gap-1">
-                                            {[1, 2, 3, 4, 5].map((star) => (
-                                              <button
-                                                key={star}
-                                                type="button"
-                                                onClick={async () => {
-                                                  try {
-                                                    if (apiOnline) {
-                                                      await submitOrderFeedback(order.id, { rating: star });
-                                                    }
-                                                    setAccountOrders(prev => prev.map(o => o.id === order.id ? { ...o, rating: star } : o));
-                                                  } catch (err) {
-                                                    alert(err instanceof ApiError ? err.message : 'ثبت امتیاز ممکن نشد.');
-                                                  }
-                                                }}
-                                                className="text-amber-400 hover:scale-120 transition-transform cursor-pointer text-base bg-transparent border-none p-0"
-                                              >
-                                                {star <= (order.rating || 0) ? '★' : '☆'}
-                                              </button>
-                                            ))}
+                                    {/* Error State for items */}
+                                    {loadError && !hasItems && (
+                                      <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-center space-y-2">
+                                        <p className="text-xs text-red-600 font-bold">{loadError}</p>
+                                        <button
+                                          type="button"
+                                          onClick={() => void loadOrderDetails(order.id, true)}
+                                          className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border-none transition-colors"
+                                        >
+                                          <RotateCw className="w-3.5 h-3.5" />
+                                          تلاش مجدد
+                                        </button>
+                                      </div>
+                                    )}
+
+                                    {hasItems && (
+                                      <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-4 sm:p-5 shadow-xs space-y-4">
+                                        {/* Invoice Header */}
+                                        <div className="flex items-center justify-between border-b border-dashed border-slate-300 pb-3">
+                                          <div className="flex items-center gap-2.5">
+                                            <img 
+                                              src={logoImage} 
+                                              alt={settings.name} 
+                                              className="w-10 h-10 rounded-xl object-cover border border-slate-200"
+                                              referrerPolicy="no-referrer"
+                                            />
+                                            <div>
+                                              <h4 className="text-xs sm:text-sm font-black text-slate-900">{settings.name || 'مرغ بریان اتراق'}</h4>
+                                              <p className="text-[10px] text-slate-400">ریز فاکتور رسمی سفارش مشتری</p>
+                                            </div>
                                           </div>
-                                          {(order.rating || 0) > 0 && (
-                                            <span className="text-[9px] bg-brand-light text-brand-primary px-2 py-0.5 rounded-lg border border-brand-primary/10 font-extrabold">
-                                              امتیاز شما: {(order.rating || 0).toLocaleString('fa-IR')} از ۵
+                                          <div className="text-left space-y-0.5">
+                                            <span className="text-[11px] font-black font-mono text-slate-800 block">
+                                              فاکتور: {formatNumericIdentifier(order.orderNumber)}
                                             </span>
-                                          )}
+                                            <span className="text-[10px] font-mono text-slate-400 block">
+                                              {formatPersianOrderDateTime(order.createdAt)}
+                                            </span>
+                                          </div>
                                         </div>
 
-                                        {order.rating && !order.feedback && (
-                                          <div className="flex gap-2">
-                                            <input
-                                              type="text"
-                                              value={activeFeedbackComments[order.id] || ''}
-                                              onChange={(e) => setActiveFeedbackComments({ ...activeFeedbackComments, [order.id]: e.target.value })}
-                                              className="flex-1 bg-white border border-slate-200 focus:border-brand-primary rounded-xl py-1.5 px-3 text-[10px] font-medium outline-none"
-                                              placeholder="دیدگاه خود را بنویسید..."
-                                            />
-                                            <button
-                                              type="button"
-                                              onClick={async () => {
-                                                const comment = activeFeedbackComments[order.id] || '';
-                                                try {
-                                                  if (apiOnline) {
-                                                    await submitOrderFeedback(order.id, {
-                                                      rating: order.rating || 5,
-                                                      comment,
-                                                    });
-                                                  }
-                                                  setAccountOrders(prev => prev.map(o => o.id === order.id ? { ...o, feedback: comment } : o));
-                                                  alert('دیدگاه ارزشمند شما ثبت شد. ممنون از بازخورد شما! ❤️');
-                                                } catch (err) {
-                                                  alert(err instanceof ApiError ? err.message : 'ثبت دیدگاه ممکن نشد.');
-                                                }
-                                              }}
-                                              className="px-3 py-1.5 bg-brand-primary hover:bg-brand-primary/95 text-white font-black text-[10px] rounded-xl cursor-pointer border-none"
-                                            >
-                                              ثبت دیدگاه
-                                            </button>
+                                        {/* Invoice Meta Grid */}
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[10px] bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
+                                          <div>
+                                            <span className="text-slate-400 block">مشتری:</span>
+                                            <span className="font-bold text-slate-800">{order.customerName || currentUser?.name || 'مشتری گرامی'}</span>
+                                          </div>
+                                          <div>
+                                            <span className="text-slate-400 block">شماره تماس:</span>
+                                            <span dir="ltr" className="font-bold font-mono text-slate-800 inline-block">{order.customerPhone || currentUser?.phone || '—'}</span>
+                                          </div>
+                                          <div className="col-span-2 sm:col-span-1">
+                                            <span className="text-slate-400 block">روش تسویه:</span>
+                                            <span className="font-bold text-slate-800">
+                                              {order.paymentMethod === 'online' ? 'پرداخت آنلاین' : order.paymentMethod === 'pos' ? 'کارتخوان در محل' : 'نقدی / در محل'}
+                                            </span>
+                                          </div>
+                                        </div>
+
+                                        {/* Items Table - Matches Admin Thermal & POS Invoice format */}
+                                        <div className="overflow-x-auto">
+                                          <table className="w-full text-right text-[11px]">
+                                            <thead>
+                                              <tr className="border-b border-dashed border-slate-300 font-black text-slate-600 bg-slate-50/50">
+                                                <th className="py-2 px-2 text-center w-10">ردیف</th>
+                                                <th className="py-2 px-2 text-right">شرح کالا / اقلام</th>
+                                                <th className="py-2 px-2 text-center w-16">تعداد</th>
+                                                <th className="py-2 px-2 text-left w-24 sm:w-28">قیمت واحد</th>
+                                                <th className="py-2 px-2 text-left w-24 sm:w-32">مبلغ کل (تومان)</th>
+                                              </tr>
+                                            </thead>
+                                            <tbody>
+                                              {order.items.map((it, idx) => (
+                                                <tr key={idx} className="border-b border-dashed border-slate-200 text-slate-700 hover:bg-slate-50/40">
+                                                  <td className="py-2 px-2 text-center font-mono text-slate-400 text-[10px]">
+                                                    {(idx + 1).toLocaleString('fa-IR')}
+                                                  </td>
+                                                  <td className="py-2 px-2 text-right font-bold text-slate-800 break-words">
+                                                    {it.name}
+                                                  </td>
+                                                  <td className="py-2 px-2 text-center font-black font-mono text-slate-900">
+                                                    {it.quantity.toLocaleString('fa-IR')}
+                                                  </td>
+                                                  <td className="py-2 px-2 text-left font-mono text-slate-600">
+                                                    {it.price.toLocaleString('fa-IR')}
+                                                  </td>
+                                                  <td className="py-2 px-2 text-left font-black font-mono text-slate-900">
+                                                    {(it.price * it.quantity).toLocaleString('fa-IR')}
+                                                  </td>
+                                                </tr>
+                                              ))}
+                                            </tbody>
+                                          </table>
+                                        </div>
+
+                                        {/* Financial Breakdown */}
+                                        <div className="space-y-1.5 text-[11px] border-t border-dashed border-slate-300 pt-3">
+                                          <div className="flex justify-between items-center text-slate-600">
+                                            <span>جمع اقلام خرید:</span>
+                                            <span className="font-bold font-mono">
+                                              {(order.subtotal || order.items.reduce((s, i) => s + (i.price * i.quantity), 0)).toLocaleString('fa-IR')} تومان
+                                            </span>
+                                          </div>
+
+                                          {Boolean(order.discount && order.discount > 0) && (
+                                            <div className="flex justify-between items-center text-emerald-600 font-bold">
+                                              <span>تخفیف ویژه:</span>
+                                              <span className="font-mono">- {order.discount.toLocaleString('fa-IR')} تومان</span>
+                                            </div>
+                                          )}
+
+                                          {Boolean(order.deliveryFee && order.deliveryFee > 0 && order.deliveryType !== 'pickup') && (
+                                            <div className="flex justify-between items-center text-slate-600">
+                                              <span>هزینه پیک / ارسال:</span>
+                                              <span className="font-bold font-mono">
+                                                {order.deliveryFee.toLocaleString('fa-IR')} تومان
+                                              </span>
+                                            </div>
+                                          )}
+
+                                          {Boolean((order.packagingFee ?? 0) > 0 && order.packagingType !== 'none') && (
+                                            <div className="flex justify-between items-center text-slate-600">
+                                              <span>هزینه بسته‌بندی ({order.packagingType === 'special' ? 'ویژه' : 'ساده'}):</span>
+                                              <span className="font-bold font-mono">
+                                                {(order.packagingFee ?? 0).toLocaleString('fa-IR')} تومان
+                                              </span>
+                                            </div>
+                                          )}
+
+                                          {Boolean(order.tax && order.tax > 0) && (
+                                            <div className="flex justify-between items-center text-slate-600">
+                                              <span>مالیات بر ارزش افزوده:</span>
+                                              <span className="font-bold font-mono">{order.tax.toLocaleString('fa-IR')} تومان</span>
+                                            </div>
+                                          )}
+
+                                          <div className="border-t border-dashed border-slate-400 my-2 pt-2 flex justify-between items-center">
+                                            <span className="font-black text-slate-900 text-xs sm:text-sm">مبلغ نهایی فاکتور:</span>
+                                            <span className="font-black text-brand-primary text-sm sm:text-base font-mono">
+                                              {order.totalAmount.toLocaleString('fa-IR')} تومان
+                                            </span>
+                                          </div>
+                                        </div>
+
+                                        {/* Address & Notes */}
+                                        {((order.customerAddress && order.customerAddress.trim() !== 'تحویل حضوری در فروشگاه' && order.deliveryType !== 'pickup') || order.notes) && (
+                                          <div className="space-y-1.5 pt-3 border-t border-dashed border-slate-300 text-[10px]">
+                                            {Boolean(order.customerAddress && order.customerAddress.trim() !== 'تحویل حضوری در فروشگاه' && order.deliveryType !== 'pickup') && (
+                                              <div className="flex items-start gap-1.5 text-slate-600">
+                                                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                                <span><strong>نشانی تحویل: </strong>{order.customerAddress}</span>
+                                              </div>
+                                            )}
+                                            {order.notes && (
+                                              <div className="flex items-start gap-1.5 text-slate-600">
+                                                <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                                <span><strong>یادداشت سفارش: </strong>{order.notes}</span>
+                                              </div>
+                                            )}
                                           </div>
                                         )}
 
-                                        {order.feedback && (
-                                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-150 text-[10px] text-slate-600 leading-relaxed font-medium">
-                                            <span className="font-extrabold text-slate-800 block mb-0.5">💬 دیدگاه ثبت شده شما:</span>
-                                            <span>{order.feedback}</span>
-                                          </div>
-                                        )}
+                                        {/* Action Buttons: Print thermal slip & Reorder */}
+                                        <div className="pt-3 border-t border-dashed border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+                                          <button
+                                            type="button"
+                                            onClick={() => setPrintingOrder(order)}
+                                            className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-[11px] inline-flex items-center gap-1.5 cursor-pointer border border-slate-200 transition-colors"
+                                          >
+                                            <Printer className="w-3.5 h-3.5 text-slate-500" />
+                                            چاپ فاکتور (مشابه صندوق)
+                                          </button>
+
+                                          {(order.status === 'cancelled' || order.status === 'voided') && (
+                                            <button
+                                              type="button"
+                                              disabled={reorderingOrderId === order.id}
+                                              onClick={() => void handleReorder(order)}
+                                              className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs"
+                                            >
+                                              {reorderingOrderId === order.id ? 'در حال آماده‌سازی سبد...' : 'سفارش مجدد این اقلام'}
+                                            </button>
+                                          )}
+                                        </div>
                                       </div>
                                     )}
                                   </div>
@@ -3329,7 +3645,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 <div key={order.id} className="flex justify-between items-center p-3 bg-white border border-slate-150 rounded-2xl text-[11px]">
                                   <div className="space-y-0.5">
                                     <p className="font-bold text-slate-800">کسب امتیاز بابت سفارش {formatNumericIdentifier(order.orderNumber)}</p>
-                                    <p className="text-[9px] text-slate-400 font-mono">{order.createdAt}</p>
+                                    <p className="text-[9px] text-slate-400 font-mono">{formatPersianOrderDateTime(order.createdAt)}</p>
                                   </div>
                                   <span className="bg-emerald-50 text-emerald-700 font-extrabold px-2 py-1 rounded-lg border border-emerald-100 text-[10px] font-mono">
                                     +{earned.toLocaleString('fa-IR')} امتیاز
@@ -3509,7 +3825,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         type="text"
                         required
                         value={profilePhone}
-                        onChange={(e) => setProfilePhone(e.target.value)}
+                        onChange={(e) => setProfilePhone(convertPersianDigitsToEnglish(e.target.value))}
                         className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary rounded-xl py-2.5 px-3 text-xs outline-none focus:ring-1 focus:ring-brand-primary/20 font-mono font-bold text-right transition-all"
                         placeholder="مثال: 09117400281"
                       />
@@ -3779,6 +4095,132 @@ export const PublicView: React.FC<PublicViewProps> = ({
             <span className="text-emerald-500 text-sm font-black">✓</span>
             <span>{cartToast}</span>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Thermal Invoice Print Modal */}
+      {printingOrder && (
+        <ThermalInvoice
+          order={printingOrder}
+          settings={settings}
+          onClose={() => setPrintingOrder(null)}
+        />
+      )}
+
+      {/* Decoupled Rating & Feedback Modal */}
+      <AnimatePresence>
+        {ratingModalOrder && (
+          <div
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+            style={{ direction: 'rtl' }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !submittingRating) {
+                setRatingModalOrder(null);
+              }
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-100 flex flex-col"
+            >
+              {/* Header */}
+              <div className="bg-gradient-to-r from-amber-500 to-orange-500 p-5 text-white flex justify-between items-center">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-xl">
+                    ⭐
+                  </div>
+                  <div>
+                    <h3 className="font-black text-sm">نظر و امتیاز به سفارش</h3>
+                    <p className="text-[11px] text-white/80 font-mono">
+                      فاکتور {formatNumericIdentifier(ratingModalOrder.orderNumber)}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => !submittingRating && setRatingModalOrder(null)}
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer border-none"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-5 sm:p-6 space-y-5 text-right">
+                {/* Star rating selector */}
+                <div className="space-y-2 text-center">
+                  <label className="text-xs font-black text-slate-800 block">
+                    کیفیت غذا و تجربه سفارش چطور بود؟
+                  </label>
+                  <div className="flex items-center justify-center gap-2.5 pt-1" dir="ltr">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setRatingScore(star)}
+                        className="text-3xl transition-transform hover:scale-125 active:scale-95 bg-transparent border-none p-1 cursor-pointer"
+                        title={`${star} ستاره`}
+                      >
+                        <span className={star <= ratingScore ? 'text-amber-400 drop-shadow-sm' : 'text-slate-200'}>
+                          ★
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs font-bold text-amber-600 min-h-[18px]">
+                    {ratingScore === 5 && 'عالی و بی‌نظیر! 😍'}
+                    {ratingScore === 4 && 'خیلی خوب بود 👍'}
+                    {ratingScore === 3 && 'متوسط بود 😐'}
+                    {ratingScore === 2 && 'جای بهتر شدن داشت 🙁'}
+                    {ratingScore === 1 && 'ناراضی بودم 😞'}
+                  </p>
+                </div>
+
+                {/* Text comment */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-extrabold text-slate-700 block">
+                    دیدگاه یا پیشنهاد شما (اختیاری):
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={ratingFeedbackText}
+                    onChange={(e) => setRatingFeedbackText(e.target.value)}
+                    placeholder="کیفیت مرغ، طعم دورچین، بسته‌بندی، سرعت ارسال یا هر نکته دیگری..."
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:bg-white rounded-2xl p-3 text-xs text-slate-800 outline-none transition-all resize-none leading-relaxed"
+                  />
+                </div>
+
+                {/* Buttons */}
+                <div className="flex items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={submittingRating}
+                    onClick={() => void handleSubmitRatingModal()}
+                    className="flex-1 py-3 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white font-black text-xs rounded-xl cursor-pointer disabled:cursor-wait border-none transition-all shadow-md flex items-center justify-center gap-2"
+                  >
+                    {submittingRating ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                        <span>در حال ثبت...</span>
+                      </>
+                    ) : (
+                      'ثبت نظر و بازخورد'
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submittingRating}
+                    onClick={() => setRatingModalOrder(null)}
+                    className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer border-none transition-colors"
+                  >
+                    انصراف
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>

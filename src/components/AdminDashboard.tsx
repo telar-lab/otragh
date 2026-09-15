@@ -10,7 +10,7 @@ import {
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
   Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText, Palette,
-  Store, Truck, Package, Sparkles, DollarSign
+  Store, Truck, Package, Sparkles, DollarSign, Receipt, Utensils, RotateCw, Loader2
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { AdminDebugLogs } from './AdminDebugLogs';
@@ -245,7 +245,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online'>('pos');
   
   // POS Packaging and Delivery state
-  const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('simple');
+  const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('none');
   const [packagingPrices, setPackagingPrices] = useState<{ none: number; simple: number; special: number }>(() => {
     try {
       const saved = localStorage.getItem('otragh_packaging_prices');
@@ -276,6 +276,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Customer Manager State
   const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<Customer | null>(null);
+  const [loadingCustomerOrderIds, setLoadingCustomerOrderIds] = useState<Record<string, boolean>>({});
+  const attemptedOrderFetchIds = useRef<Set<string>>(new Set());
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetConfirmInput, setResetConfirmInput] = useState('');
@@ -380,7 +382,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ]);
         if (cancelled) return;
         setCustomers(custRes.customers);
-        setOrders(orderRes.orders);
+        setOrders(prev => {
+          const prevItemsMap = new Map<string, OrderItem[]>();
+          prev.forEach(o => {
+            if (o.items && o.items.length > 0) {
+              prevItemsMap.set(o.id, o.items);
+              if (o.orderNumber) prevItemsMap.set(o.orderNumber, o.items);
+            }
+          });
+          return orderRes.orders.map(o => {
+            if (!o.items || o.items.length === 0) {
+              const existing = prevItemsMap.get(o.id) || (o.orderNumber ? prevItemsMap.get(o.orderNumber) : undefined);
+              if (existing && existing.length > 0) {
+                return { ...o, items: existing };
+              }
+            }
+            return o;
+          });
+        });
         setSmsCampaigns(smsRes.campaigns);
       } catch (err) {
         if (!cancelled) {
@@ -865,6 +884,102 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
     }
   };
+
+  const fetchOrderItemsForCustomer = async (customer: Customer) => {
+    if (!customer) return;
+    const custId = customer.id;
+    const custPhone = customer.phone;
+
+    // 1. Instant hydration from localStorage `otragh_orders` if available
+    try {
+      const raw = localStorage.getItem('otragh_orders');
+      if (raw) {
+        const parsed: Order[] = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setOrders(prev => {
+            let changed = false;
+            const updated = prev.map(o => {
+              const belongs = (custId && o.customerId === custId) || (custPhone && o.customerPhone === custPhone);
+              if (belongs && (!o.items || o.items.length === 0)) {
+                const match = parsed.find(p => p.id === o.id || p.orderNumber === o.orderNumber);
+                if (match && match.items && match.items.length > 0) {
+                  changed = true;
+                  return { ...o, items: match.items };
+                }
+              }
+              return o;
+            });
+            return changed ? updated : prev;
+          });
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    // 2. Fetch full order for orders lacking items via API
+    if (isApiConnected) {
+      const custOrders = orders.filter(
+        o => (custId && o.customerId === custId) || (custPhone && o.customerPhone === custPhone)
+      );
+      const needFetch = custOrders.filter(
+        o => o.id && (!o.items || o.items.length === 0) && !attemptedOrderFetchIds.current.has(o.id)
+      );
+      if (needFetch.length === 0) return;
+
+      setLoadingCustomerOrderIds(prev => {
+        const next = { ...prev };
+        needFetch.forEach(o => {
+          next[o.id] = true;
+          attemptedOrderFetchIds.current.add(o.id);
+        });
+        return next;
+      });
+
+      await Promise.allSettled(
+        needFetch.map(async (o) => {
+          try {
+            const fullOrder = await fetchAdminOrder(o.id);
+            if (fullOrder && fullOrder.items && fullOrder.items.length > 0) {
+              setOrders(prev => prev.map(item => item.id === o.id ? { ...item, ...fullOrder, items: fullOrder.items } : item));
+            }
+          } catch (err) {
+            console.error(`Failed to fetch items for order ${o.id}:`, err);
+          } finally {
+            setLoadingCustomerOrderIds(prev => ({ ...prev, [o.id]: false }));
+          }
+        })
+      );
+    }
+  };
+
+  const handleFetchSingleOrderItems = async (orderId: string) => {
+    if (!isApiConnected || !orderId) return;
+    attemptedOrderFetchIds.current.delete(orderId);
+    setLoadingCustomerOrderIds(prev => ({ ...prev, [orderId]: true }));
+    try {
+      const fullOrder = await fetchAdminOrder(orderId);
+      if (fullOrder && fullOrder.items && fullOrder.items.length > 0) {
+        setOrders(prev => prev.map(item => item.id === orderId ? { ...item, ...fullOrder, items: fullOrder.items } : item));
+      }
+    } catch (err) {
+      console.error(`Failed to fetch items for order ${orderId}:`, err);
+    } finally {
+      attemptedOrderFetchIds.current.add(orderId);
+      setLoadingCustomerOrderIds(prev => ({ ...prev, [orderId]: false }));
+    }
+  };
+
+  const handleOpenCustomerDetail = (cust: Customer) => {
+    setSelectedCustomerDetail(cust);
+    setIsEditingCustomer(false);
+    void fetchOrderItemsForCustomer(cust);
+  };
+
+  useEffect(() => {
+    if (!selectedCustomerDetail) return;
+    void fetchOrderItemsForCustomer(selectedCustomerDetail);
+  }, [selectedCustomerDetail?.id, selectedCustomerDetail?.phone, isApiConnected]);
 
   const handleUpdateEditingItemQty = (menuItemId: string, newQty: number) => {
     if (newQty <= 0) {
@@ -1387,6 +1502,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           return;
         }
         const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
+        const packagingFee = packagingPrices[posPackagingType] || 0;
         const { order: newOrder } = await createAdminOrder({
           customer_id: customerIdNum,
           items: posCart.map((it) => ({
@@ -1398,6 +1514,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           delivery_fee: deliveryFeeAmount,
           idempotencyKey: crypto.randomUUID(),
         });
+        if (posDeliveryType === 'pickup') {
+          newOrder.deliveryType = 'pickup';
+          newOrder.deliveryFee = 0;
+          newOrder.customerAddress = 'تحویل حضوری در فروشگاه';
+        } else {
+          newOrder.deliveryType = 'delivery';
+          newOrder.deliveryFee = deliveryFeeAmount;
+        }
+        newOrder.packagingType = posPackagingType;
+        newOrder.packagingFee = packagingFee;
+
         setOrders(prev => [newOrder, ...prev]);
         setCustomers(prev => prev.map(c => {
           if (c.id === customer.id) {
@@ -1425,6 +1552,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setPosCart([]);
         setPosDiscount(0);
         setSelectedCustomerId('');
+        setPosPackagingType('none');
+        setPosDeliveryType('pickup');
+        setPosDeliveryFee(0);
+        setPosPaymentMethod('pos');
       } catch (err) {
         alert(catalogErrorMessage(err, 'ثبت سفارش در سرور ناموفق بود.'));
       }
@@ -1460,6 +1591,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       paymentMethod,
       status: 'completed',
       createdAt: getPersianDateTime(),
+      deliveryType: posDeliveryType === 'pickup' ? 'pickup' : 'delivery',
+      packagingType: posPackagingType,
+      packagingFee: packagingFee,
     };
 
     setCustomers(prev => prev.map(c => {
@@ -1493,7 +1627,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosCart([]);
     setPosDiscount(0);
     setSelectedCustomerId('');
-    setPosPackagingType('simple');
+    setPosPackagingType('none');
     setPosDeliveryType('pickup');
     setPosDeliveryFee(0);
     setPosPaymentMethod('pos');
@@ -3415,7 +3549,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         title="تنظیم نرخ پیش‌فرض بسته‌بندی و کرایه پیک"
                       >
                         <Settings className="w-3.5 h-3.5 text-slate-500" />
-                        <span>تنظیم نرخ‌ها</span>
+                        <span>تنظیم قیمت  بسته‌بندی و ارسال پیک</span>
                       </button>
                     </div>
 
@@ -3761,7 +3895,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center gap-2">
                           <button
-                            onClick={() => setSelectedCustomerDetail(cust)}
+                            onClick={() => handleOpenCustomerDetail(cust)}
                             className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:bg-orange-50 px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1"
                           >
                             مشاهده سوابق و فاکتورها
@@ -5220,7 +5354,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
         >
-          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl max-w-3xl w-full flex flex-col max-h-[90vh] overflow-hidden">
             
             {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
@@ -5354,76 +5488,203 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Specific Purchase orders history */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h5 className="font-black text-xs text-slate-900 flex items-center gap-1.5">
-                    <Award className="w-4 h-4 text-orange-600" />
-                    لیست کامل تراکنش‌ها و سفارشات قبلی
-                  </h5>
-                  <span className="bg-slate-100 text-slate-700 text-[10px] px-2.5 py-0.5 rounded-lg font-black font-mono">
-                    {orders.filter(o => o.customerId === selectedCustomerDetail.id || o.customerPhone === selectedCustomerDetail.phone).length.toLocaleString('fa-IR')} فاکتور
-                  </span>
-                </div>
+              {(() => {
+                const custId = selectedCustomerDetail.id;
+                const custPhone = selectedCustomerDetail.phone;
+                const customerOrders = orders.filter(
+                  o => (custId && o.customerId === custId) || (custPhone && o.customerPhone === custPhone)
+                );
 
-                <div className="space-y-2.5 pr-1 pl-1">
-                  {orders
-                    .filter(o => o.customerId === selectedCustomerDetail.id || o.customerPhone === selectedCustomerDetail.phone)
-                    .map(order => (
-                      <div key={order.id} className="bg-slate-50/50 p-3.5 rounded-xl border border-slate-150/80 flex flex-col sm:flex-row sm:items-center justify-between text-xs hover:border-slate-300 transition-all gap-3">
-                        <div className="space-y-1 text-right flex-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-black text-slate-900">{formatNumericIdentifier(order.orderNumber)}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">{order.createdAt}</span>
-                            {/* Order Status Badge */}
-                            <OrderStatusBadge status={order.status} />
-                          </div>
-                          <p className="text-[10px] text-slate-500 font-semibold break-words">
-                            {order.items.map(i => `${i.name} (${i.quantity} عدد)`).join('، ')}
-                          </p>
-                          {order.notes && (
-                            <p className="text-[9px] text-orange-600 bg-orange-50/40 px-2 py-1 rounded-md border border-dashed border-orange-100/60 inline-block break-words">
-                              📝 یادداشت فاکتور: {order.notes}
-                            </p>
-                          )}
-                          {order.rating && (
-                            <div className="flex flex-wrap items-center gap-1.5 text-[9px] text-amber-600 font-bold mt-1">
-                              <span>⭐ امتیاز ثبت شده: {order.rating.toLocaleString('fa-IR')} از ۵</span>
-                              {order.feedback && <span className="text-slate-400">({order.feedback})</span>}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="text-right sm:text-left space-y-1.5 shrink-0 flex flex-row sm:flex-col justify-between sm:justify-start items-center sm:items-end gap-2 sm:gap-1.5 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-slate-100 w-full sm:w-auto">
-                          <span className="font-black text-slate-800 block text-right">{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={() => {
-                                handleStartEditOrder(order);
-                              }}
-                              className="text-[10px] text-sky-600 hover:text-sky-700 font-bold bg-sky-50 hover:bg-sky-100 px-2 py-1.5 rounded-lg border border-sky-100 cursor-pointer flex items-center gap-1 transition-all whitespace-nowrap shrink-0"
-                            >
-                              <Edit2 className="w-2.5 h-2.5 shrink-0" />
-                              <span className="whitespace-nowrap">ویرایش سفارش</span>
-                            </button>
-                            <button
-                              onClick={() => handleOpenInvoice(order)}
-                              className="text-[10px] text-orange-600 hover:text-orange-700 font-bold bg-orange-50 hover:bg-orange-100 px-2 py-1.5 rounded-lg border border-orange-100 cursor-pointer flex items-center gap-1 transition-all whitespace-nowrap shrink-0"
-                            >
-                              <Printer className="w-2.5 h-2.5 shrink-0" />
-                              <span className="whitespace-nowrap">فاکتور چاپی</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-
-                  {orders.filter(o => o.customerId === selectedCustomerDetail.id || o.customerPhone === selectedCustomerDetail.phone).length === 0 && (
-                    <div className="text-center py-10 bg-slate-50 rounded-xl text-slate-400 text-xs font-bold border border-dashed border-slate-200">
-                      سوابقی یافت نشد (خرید آفلاین ثبت شده است).
+                return (
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between">
+                      <h5 className="font-black text-xs sm:text-sm text-slate-900 flex items-center gap-1.5">
+                        <Award className="w-4 h-4 text-orange-600" />
+                        لیست کامل تراکنش‌ها و اقلام فاکتورها
+                      </h5>
+                      <span className="bg-orange-50 text-orange-700 border border-orange-200/70 text-[11px] px-2.5 py-0.5 rounded-lg font-black font-mono">
+                        {customerOrders.length.toLocaleString('fa-IR')} فاکتور
+                      </span>
                     </div>
-                  )}
-                </div>
-              </div>
+
+                    <div className="space-y-3">
+                      {customerOrders.map(order => {
+                        const isLoadingItems = Boolean(loadingCustomerOrderIds[order.id]);
+                        const items = Array.isArray(order.items) ? order.items : [];
+                        const totalItemsCount = items.reduce((sum, it) => sum + (it.quantity || 1), 0);
+
+                        return (
+                          <div
+                            key={order.id}
+                            className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden transition-all hover:border-slate-300"
+                          >
+                            {/* Invoice Header */}
+                            <div className="p-3 sm:p-3.5 bg-slate-50/90 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex items-center gap-1.5 bg-slate-900 text-white px-2.5 py-1 rounded-lg text-xs font-black font-mono shadow-xs shrink-0">
+                                  <Receipt className="w-3.5 h-3.5 text-orange-400" />
+                                  <span>فاکتور {formatNumericIdentifier(order.orderNumber)}</span>
+                                </div>
+
+                                <span className="text-[11px] text-slate-500 font-mono font-medium flex items-center gap-1 shrink-0">
+                                  <Calendar className="w-3 h-3 text-slate-400" />
+                                  {order.createdAt}
+                                </span>
+
+                                <OrderStatusBadge status={order.status} />
+
+                                {order.paymentMethod && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 shrink-0">
+                                    {order.paymentMethod === 'pos' ? '💳 کارتخوان' : order.paymentMethod === 'cash' ? '💵 نقدی' : '🌐 آنلاین'}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200/60">
+                                <div className="text-right sm:text-left">
+                                  <span className="text-[9px] text-slate-400 block">مبلغ کل</span>
+                                  <span className="font-black text-slate-900 text-xs sm:text-sm font-mono">
+                                    {order.totalAmount.toLocaleString('fa-IR')}{' '}
+                                    <span className="text-[10px] font-normal text-slate-500">تومان</span>
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEditOrder(order)}
+                                    className="text-[11px] text-sky-700 hover:text-sky-800 font-bold bg-sky-50 hover:bg-sky-100 px-2.5 py-1.5 rounded-xl border border-sky-200/70 cursor-pointer flex items-center gap-1 transition-all whitespace-nowrap"
+                                    title="ویرایش سفارش"
+                                  >
+                                    <Edit2 className="w-3 h-3 text-sky-600 shrink-0" />
+                                    <span>ویرایش</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenInvoice(order)}
+                                    className="text-[11px] text-orange-700 hover:text-orange-800 font-bold bg-orange-50 hover:bg-orange-100 px-2.5 py-1.5 rounded-xl border border-orange-200/70 cursor-pointer flex items-center gap-1 transition-all whitespace-nowrap"
+                                    title="فاکتور چاپی حرارتی"
+                                  >
+                                    <Printer className="w-3 h-3 text-orange-600 shrink-0" />
+                                    <span>چاپ فاکتور</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Invoice Items Section */}
+                            <div className="p-3 sm:p-3.5 space-y-2.5 bg-white">
+                              <div className="flex items-center justify-between text-xs">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-slate-800 flex items-center gap-1.5 text-xs">
+                                    <Utensils className="w-3.5 h-3.5 text-orange-500" />
+                                    اقلام سفارش
+                                  </span>
+                                  {items.length > 0 && (
+                                    <span className="bg-orange-50 text-orange-700 border border-orange-200/70 text-[10px] px-2 py-0.5 rounded-md font-mono font-black">
+                                      {totalItemsCount.toLocaleString('fa-IR')} قلم در {items.length.toLocaleString('fa-IR')} ردیف
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                  {Boolean(order.discount) && (
+                                    <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100 font-semibold">
+                                      تخفیف: {(order.discount || 0).toLocaleString('fa-IR')} تومان
+                                    </span>
+                                  )}
+                                  {Boolean(order.deliveryFee && order.deliveryFee > 0 && order.deliveryType !== 'pickup') && (
+                                    <span className="text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md font-semibold">
+                                      هزینه ارسال: {(order.deliveryFee || 0).toLocaleString('fa-IR')} تومان
+                                    </span>
+                                  )}
+                                  {Boolean((order.packagingFee ?? 0) > 0 && order.packagingType !== 'none') && (
+                                    <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md font-semibold border border-amber-100">
+                                      هزینه بسته‌بندی ({order.packagingType === 'special' ? 'ویژه' : 'ساده'}): {(order.packagingFee || 0).toLocaleString('fa-IR')} تومان
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isLoadingItems ? (
+                                <div className="flex items-center justify-center gap-2 py-3.5 px-3 bg-slate-50/70 rounded-xl border border-dashed border-slate-200 text-slate-500 text-xs">
+                                  <Loader2 className="w-4 h-4 text-orange-500 animate-spin" />
+                                  <span>در حال فراخوانی اقلام فاکتور...</span>
+                                </div>
+                              ) : items.length > 0 ? (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  {items.map((item, idx) => (
+                                    <div
+                                      key={idx}
+                                      className="flex items-center justify-between p-2.5 bg-slate-50/80 hover:bg-orange-50/40 rounded-xl border border-slate-150 hover:border-orange-200 transition-all text-xs"
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0 pr-0.5">
+                                        <span className="min-w-6 px-1.5 h-6 rounded-lg bg-orange-100 text-orange-800 text-[11px] font-black font-mono flex items-center justify-center shrink-0 border border-orange-200/70">
+                                          {item.quantity.toLocaleString('fa-IR')}×
+                                        </span>
+                                        <span className="font-bold text-slate-800 truncate" title={item.name}>
+                                          {item.name}
+                                        </span>
+                                      </div>
+                                      <div className="text-left shrink-0 pl-1">
+                                        {item.price > 0 ? (
+                                          <span className="font-mono font-black text-slate-800 text-xs">
+                                            {((item.price || 0) * (item.quantity || 1)).toLocaleString('fa-IR')}
+                                            <span className="text-[9px] font-normal text-slate-400 mr-1">تومان</span>
+                                          </span>
+                                        ) : (
+                                          <span className="text-[10px] text-slate-400 font-mono">—</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="flex items-center justify-between py-2.5 px-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">
+                                  <span>اقلام این سفارش در دسترس نیست یا بارگذاری نشده است.</span>
+                                  {isApiConnected && order.id && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleFetchSingleOrderItems(order.id)}
+                                      className="text-orange-600 hover:text-orange-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-slate-200 hover:border-orange-300 transition-all"
+                                    >
+                                      <RotateCw className="w-3 h-3" />
+                                      دریافت اقلام
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+
+                              {(order.notes || order.rating || order.feedback) && (
+                                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+                                  {order.notes && (
+                                    <p className="text-[10px] text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200/70 inline-flex items-center gap-1.5">
+                                      <span>📝 یادداشت:</span>
+                                      <span className="font-semibold">{order.notes}</span>
+                                    </p>
+                                  )}
+                                  {order.rating && (
+                                    <div className="flex items-center gap-1 text-[10px] text-amber-700 bg-amber-50/60 px-2.5 py-1 rounded-lg border border-amber-100 font-bold">
+                                      <span>⭐ امتیاز: {order.rating.toLocaleString('fa-IR')} از ۵</span>
+                                      {order.feedback && <span className="text-slate-500 font-normal">({order.feedback})</span>}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {customerOrders.length === 0 && (
+                        <div className="text-center py-10 bg-slate-50 rounded-xl text-slate-400 text-xs font-bold border border-dashed border-slate-200">
+                          سوابقی یافت نشد (خرید آفلاین ثبت شده است).
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
             </div>
 
