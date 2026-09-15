@@ -31,6 +31,10 @@ final class OrderController extends Controller
             $query->where('status', $request->query('status'));
         }
 
+        if ($request->filled('order_number')) {
+            $query->where('order_number', (string) $request->query('order_number'));
+        }
+
         $paginator = $query->paginate($perPage);
 
         return ApiResponse::success(
