@@ -212,9 +212,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setShowMyAccountModal(false);
     }
 
-    if (route.showAuthModal) {
-      setShowAuthModalInPublic(true);
-    } else {
+    if (!route.showAuthModal) {
       setShowAuthModalInPublic(false);
     }
   }, [route, route.showAccountModal, route.accountTab, route.showAuthModal]);
