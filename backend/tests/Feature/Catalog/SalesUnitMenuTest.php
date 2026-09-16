@@ -234,4 +234,94 @@ class SalesUnitMenuTest extends ApiTestCase
             'payment_method' => 'cash',
         ])->assertStatus(422);
     }
+
+    public function test_pos_accepts_exact_kg_weights_that_are_not_250g_steps(): void
+    {
+        StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
+
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->tracksStock()->create([
+            'price' => 100000,
+            'unit' => SalesUnit::Kilogram,
+        ]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 20,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+
+        $this->actingAs($admin);
+        $cases = [
+            ['quantity' => 0.001, 'subtotal' => 100],
+            ['quantity' => 0.075, 'subtotal' => 7500],
+            ['quantity' => 0.250, 'subtotal' => 25000],
+            ['quantity' => 1.125, 'subtotal' => 112500],
+            ['quantity' => 2.400, 'subtotal' => 240000],
+            ['quantity' => 3.800, 'subtotal' => 380000],
+        ];
+
+        foreach ($cases as $case) {
+            $pos = $this->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => (string) Str::uuid(),
+            ])->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => $case['quantity']]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+            $pos->assertCreated()
+                ->assertJsonPath('data.order.items.0.unit', 'kg')
+                ->assertJsonPath('data.order.items.0.quantity', $case['quantity'])
+                ->assertJsonPath('data.invoice.items.0.quantity', $case['quantity'])
+                ->assertJsonPath('data.order.subtotal', $case['subtotal']);
+        }
+    }
+
+    public function test_pos_rejects_invalid_kg_quantities_and_oversell(): void
+    {
+        StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
+
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->tracksStock()->create([
+            'price' => 100000,
+            'unit' => SalesUnit::Kilogram,
+        ]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 1,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+
+        $this->actingAs($admin);
+        $headers = [...$this->sessionHeaders(), 'Idempotency-Key' => (string) Str::uuid()];
+
+        foreach ([0, -0.25, 0.0004] as $invalid) {
+            $this->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => (string) Str::uuid(),
+            ])->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => $invalid]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ])->assertStatus(422);
+        }
+
+        $this->withHeaders($headers)->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1.125]],
+            'discount' => 0,
+            'payment_method' => 'cash',
+        ])->assertStatus(409);
+    }
 }

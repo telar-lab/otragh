@@ -30,9 +30,24 @@ class SalesUnitQuantityTest extends TestCase
 
     public function test_kg_accepts_three_decimal_examples(): void
     {
-        $this->assertSame('0.250', SalesUnit::Kilogram->normalizeOrderQuantity(0.25));
         $this->assertSame('0.001', SalesUnit::Kilogram->normalizeOrderQuantity('0.001'));
-        $this->assertSame('1.250', SalesUnit::Kilogram->normalizeOrderQuantity(1.25));
+        $this->assertSame('0.075', SalesUnit::Kilogram->normalizeOrderQuantity('0.075'));
+        $this->assertSame('0.250', SalesUnit::Kilogram->normalizeOrderQuantity(0.25));
+        $this->assertSame('1.125', SalesUnit::Kilogram->normalizeOrderQuantity('1.125'));
+        $this->assertSame('2.400', SalesUnit::Kilogram->normalizeOrderQuantity('2.400'));
+        $this->assertSame('3.800', SalesUnit::Kilogram->normalizeOrderQuantity('3.800'));
+    }
+
+    public function test_kg_rejects_zero_and_negative_order_quantity(): void
+    {
+        $this->expectException(ValidationException::class);
+        SalesUnit::Kilogram->normalizeOrderQuantity(0);
+    }
+
+    public function test_kg_rejects_negative_order_quantity(): void
+    {
+        $this->expectException(ValidationException::class);
+        SalesUnit::Kilogram->normalizeOrderQuantity(-0.25);
     }
 
     public function test_sales_unit_alias_defaults_to_portion(): void

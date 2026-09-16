@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
+import { SalesQtyStepper } from './SalesQtyStepper';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
 import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from '../router';
 import { ApiError } from '../api/client';
@@ -1943,25 +1944,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 </div>
 
                                 <div className="flex items-center gap-3 shrink-0">
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => updateCartQty(item.menuItem.id, roundSalesQty(item.quantity - salesQtyStep(item.menuItem.unit), item.menuItem.unit))}
-                                      className="w-11 h-11 sm:w-7 sm:h-7 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
-                                    >
-                                      <Minus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
-                                    </button>
-                                    <span className="min-w-8 text-center text-sm sm:text-xs font-black font-mono text-slate-800">
-                                      {formatSalesQty(item.quantity, item.menuItem.unit)}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => updateCartQty(item.menuItem.id, roundSalesQty(item.quantity + salesQtyStep(item.menuItem.unit), item.menuItem.unit))}
-                                      className="w-11 h-11 sm:w-7 sm:h-7 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
-                                    >
-                                      <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
-                                    </button>
-                                  </div>
+                                  <SalesQtyStepper
+                                    size="cart"
+                                    unit={item.menuItem.unit}
+                                    quantity={item.quantity}
+                                    onChange={(qty) => updateCartQty(item.menuItem.id, qty)}
+                                  />
 
                                   <button
                                     type="button"

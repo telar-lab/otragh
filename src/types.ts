@@ -122,6 +122,63 @@ export function formatSalesQty(qty: number, unit?: string | null): string {
   return `${formatted} ${config.shortLabel}`;
 }
 
+export function formatKgInputValue(qty: number): string {
+  const milli = Math.round(Math.abs(qty) * 1000);
+  const whole = Math.floor(milli / 1000);
+  const frac = String(milli % 1000).padStart(3, '0');
+  return `${qty < 0 ? '-' : ''}${whole}.${frac}`;
+}
+
+export type ParseSalesQtyFailure = 'empty' | 'numeric' | 'decimals' | 'portion' | 'negative' | 'zero';
+
+export type ParseSalesQtyResult =
+  | { ok: true; qty: number }
+  | { ok: false; code: ParseSalesQtyFailure };
+
+export function parseSalesQtyInput(raw: string, unit?: string | null): ParseSalesQtyResult {
+  const config = getSalesUnitConfig(unit);
+  const normalized = String(raw)
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[٫،,]/g, '.')
+    .trim();
+
+  if (normalized === '' || normalized === '.') {
+    return { ok: false, code: 'empty' };
+  }
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) {
+    return { ok: false, code: 'numeric' };
+  }
+  if (normalized.startsWith('-')) {
+    return { ok: false, code: 'negative' };
+  }
+
+  const [wholePart, fracPart = ''] = normalized.split('.');
+  if (config.id === 'portion') {
+    if (fracPart.replace(/0/g, '') !== '') {
+      return { ok: false, code: 'portion' };
+    }
+    const qty = Number.parseInt(wholePart, 10);
+    if (!Number.isFinite(qty)) return { ok: false, code: 'numeric' };
+    if (qty === 0) return { ok: false, code: 'zero' };
+    return { ok: true, qty };
+  }
+
+  if (fracPart.length > 3) {
+    return { ok: false, code: 'decimals' };
+  }
+
+  const milli = Number.parseInt(wholePart, 10) * 1000 + Number.parseInt(fracPart.padEnd(3, '0') || '0', 10);
+  if (!Number.isFinite(milli)) {
+    return { ok: false, code: 'numeric' };
+  }
+  if (milli === 0) {
+    return { ok: false, code: 'zero' };
+  }
+
+  return { ok: true, qty: milli / 1000 };
+}
+
 export interface MenuItem {
   id: string;
   name: string;
