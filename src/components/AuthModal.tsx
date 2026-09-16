@@ -231,7 +231,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setTimeout(() => {
         onSuccess(adminUser);
         resetForm();
-        onClose();
       }, 400);
     } catch (err) {
       if (err instanceof ApiError && err.status === 422) {
@@ -280,7 +279,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setTimeout(() => {
         onSuccess(user);
         resetForm();
-        onClose();
       }, 600);
     } catch (err) {
       setError(mapApiError(err, 'کد وارد شده معتبر نیست.'));

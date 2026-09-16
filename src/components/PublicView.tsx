@@ -20,7 +20,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
-import { useAppRoute, navigate } from '../router';
+import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from '../router';
 import { ApiError } from '../api/client';
 import {
   createCheckoutQuote,
@@ -1376,7 +1376,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               </div>
             ) : (
               <button 
-                onClick={() => navigate('/login')}
+                onClick={() => navigate(loginPathForInvoice(route.invoiceNumber))}
                 className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-650 flex items-center justify-center cursor-pointer border-none shadow-sm transition-all focus:outline-none"
                 title="ورود / عضویت"
               >
@@ -2869,10 +2869,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
         onSuccess={(user) => {
           setCurrentUser(user);
           setShowAuthModalInPublic(false);
+          const invoicePath = invoiceReturnPath(route.invoiceNumber);
           if (user.role === 'admin') {
             navigate('/admin');
-          } else if (route.invoiceNumber) {
-            navigate(`/orders?invoice=${encodeURIComponent(route.invoiceNumber)}`);
+          } else if (invoicePath) {
+            navigate(invoicePath);
           } else {
             navigate('/');
             if (cart.length > 0) {

@@ -47,6 +47,19 @@ export function parseInvoiceNumber(search: string): string | null {
   return normalized;
 }
 
+/** Same-origin Account → Orders URL. Rejects anything parseInvoiceNumber would drop (no open redirect). */
+export function invoiceReturnPath(invoiceNumber: string | null | undefined): string | null {
+  const parsed = parseInvoiceNumber(`invoice=${invoiceNumber ?? ''}`);
+  if (!parsed) return null;
+  return `/orders?invoice=${encodeURIComponent(parsed)}`;
+}
+
+export function loginPathForInvoice(invoiceNumber: string | null | undefined): string {
+  const parsed = parseInvoiceNumber(`invoice=${invoiceNumber ?? ''}`);
+  if (!parsed) return '/login';
+  return `/login?invoice=${encodeURIComponent(parsed)}`;
+}
+
 function splitPathAndSearch(path: string): { pathname: string; search: string } {
   const queryIndex = path.indexOf('?');
   if (queryIndex >= 0) {
@@ -92,7 +105,7 @@ export function parseRoute(path: string): AppRoute {
     };
   }
 
-  // Login / Auth route
+  // Login / Auth route. Keep a validated invoice id in the query as the post-login return dest.
   if (clean === '/login' || clean === '/auth' || clean === '/signin' || clean === '/signup') {
     return {
       path: clean,
@@ -101,7 +114,7 @@ export function parseRoute(path: string): AppRoute {
       showAuthModal: true,
       showAccountModal: false,
       accountTab: 'orders',
-      invoiceNumber: null,
+      invoiceNumber,
     };
   }
 

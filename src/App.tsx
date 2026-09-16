@@ -11,7 +11,7 @@ import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthModal } from './components/AuthModal';
-import { useAppRoute, navigate } from './router';
+import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from './router';
 import { installFormErrorLogging } from './utils';
 
 export default function App() {
@@ -134,6 +134,16 @@ export default function App() {
       }
     } else {
       setCurrentView('public');
+      const waitingOnInvoiceLogin =
+        sessionReady &&
+        !currentUser &&
+        Boolean(invoiceReturnPath(route.invoiceNumber)) &&
+        (route.path === '/orders' || route.path === '/my-orders');
+      if (waitingOnInvoiceLogin) {
+        navigate(loginPathForInvoice(route.invoiceNumber), { replace: true });
+        setShowAuthModal(true);
+        return;
+      }
       setShowAuthModal(route.showAuthModal || Boolean(route.invoiceNumber && !currentUser));
     }
   }, [route, currentUser, sessionReady]);
@@ -177,10 +187,11 @@ export default function App() {
   const handleAuthSuccess = (user: User) => {
     setCurrentUser(user);
     setShowAuthModal(false);
+    const invoicePath = invoiceReturnPath(route.invoiceNumber);
     if (user.role === 'admin') {
       navigate('/admin');
-    } else if (route.invoiceNumber) {
-      navigate(`/orders?invoice=${encodeURIComponent(route.invoiceNumber)}`);
+    } else if (invoicePath) {
+      navigate(invoicePath);
     } else if (route.path === '/login' || route.path === '/auth') {
       navigate('/');
     }
@@ -269,8 +280,6 @@ export default function App() {
           setShowAuthModal(false);
           if (route.path === '/login' || route.path === '/auth' || route.path.startsWith('/admin')) {
             navigate('/');
-          } else if (route.invoiceNumber) {
-            navigate('/', { replace: true });
           }
         }}
         onSuccess={handleAuthSuccess}
