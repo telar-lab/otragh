@@ -237,6 +237,7 @@ final class OrderController extends Controller
             'items' => $order->items->map(static fn ($item) => [
                 'name' => $item->name,
                 'quantity' => Quantity::toApi($item->quantity),
+                'unit' => $item->unit->value,
                 'unit_price' => $item->unit_price,
                 'line_subtotal' => $item->line_subtotal,
             ])->values()->all(),

@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Order, StoreSettings } from '../types';
+import { Order, StoreSettings, formatSalesQty } from '../types';
 import { formatNumericIdentifier, formatPersianOrderDateTime, logFormError } from '../utils';
 import { Printer, X, Check } from 'lucide-react';
 
@@ -158,7 +158,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               <thead>
                 <tr className="border-b border-dashed border-slate-300 font-bold text-slate-500">
                   <th className="pb-1 text-right w-[42%]">آیتم</th>
-                  <th className="pb-1 text-center w-[16%]">تعداد</th>
+                  <th className="pb-1 text-center w-[16%]">مقدار</th>
                   <th className="pb-1 text-left w-[21%]">فی</th>
                   <th className="pb-1 text-left w-[21%]">جمع</th>
                 </tr>
@@ -167,7 +167,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                 {order.items.map((item, index) => (
                   <tr key={index} className="border-b border-dashed border-slate-200 text-slate-700">
                     <td className="py-2 text-right font-medium break-words leading-tight pl-1">{item.name}</td>
-                    <td className="py-2 text-center font-bold">{item.quantity.toLocaleString('fa-IR')}</td>
+                    <td className="py-2 text-center font-bold">{formatSalesQty(item.quantity, item.unit)}</td>
                     <td className="py-2 text-left font-medium">{item.price.toLocaleString('fa-IR')}</td>
                     <td className="py-2 text-left font-black text-slate-950">{(item.price * item.quantity).toLocaleString('fa-IR')}</td>
                   </tr>
@@ -310,7 +310,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             <thead>
               <tr className="border-b border-dashed border-black font-bold">
                 <th className="pb-1 text-right w-[55%]">آیتم</th>
-                <th className="pb-1 text-center w-[15%]">تعداد</th>
+                <th className="pb-1 text-center w-[15%]">مقدار</th>
                 <th className="pb-1 text-left w-[30%]">قیمت</th>
               </tr>
             </thead>
@@ -318,7 +318,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               {order.items.map((item, index) => (
                 <tr key={index} className="border-b border-dashed border-slate-300">
                   <td className="py-1 text-right break-words leading-tight pl-1">{item.name}</td>
-                  <td className="py-1 text-center">{item.quantity}</td>
+                  <td className="py-1 text-center">{formatSalesQty(item.quantity, item.unit)}</td>
                   <td className="py-1 text-left">{(item.price * item.quantity).toLocaleString('fa-IR')}</td>
                 </tr>
               ))}

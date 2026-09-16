@@ -31,6 +31,7 @@ export interface CheckoutQuote {
     menu_item_id: number;
     name: string;
     quantity: number;
+    unit?: string;
     unit_price: number;
     line_subtotal: number;
     options?: Array<{
@@ -72,6 +73,7 @@ export interface ApiOrderDetail extends ApiOrderSummary {
     name: string;
     unit_price: number;
     quantity: number;
+    unit?: string;
     line_subtotal: number;
     options?: Array<{
       option_key: string;
@@ -125,6 +127,7 @@ export type CreatedOrderPayload = ApiOrderSummary & {
     name: string;
     unit_price: number;
     quantity: number;
+    unit?: string;
     line_subtotal: number;
   }>;
   feedback_rating?: number | null;

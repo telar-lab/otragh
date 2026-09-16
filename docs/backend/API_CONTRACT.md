@@ -12,7 +12,7 @@ Base URL: `/api/v1`
 - List query parameters: `page` (default 1), `per_page` (default 25, max 100), `sort`, `direction`, and resource-specific filters.
 - Mutating order, payment, campaign, adjustment, and export endpoints require an `Idempotency-Key` UUID header where specified.
 - Admin updates send `If-Match: <version>` or a body `version`; stale updates return `409 CONFLICT`.
-- Dates are ISO-8601 UTC. Monetary request fields and canonical numeric response fields are integer Tomans. Menu/order/inventory **quantities** are numbers: integers for `unit=portion`, up to 3 decimal places for `unit=kg` (`0.001` kg = 1 gram). Line totals are `round(unit_price × quantity)` to integer Tomans. Responses also identify `display_money_unit=toman|rial`; clients convert Tomans to Rials by exactly ×10 for presentation only.
+- Dates are ISO-8601 UTC. Monetary request fields and canonical numeric response fields are integer Tomans. Menu/order/inventory **quantities** are numbers: integers for `unit=portion`, up to 3 decimal places for `unit=kg` (`0.001` kg = 1 gram). Order/invoice line items snapshot `unit` so kg lines are weight (e.g. `2.4` kg), not item counts. Line totals are `round(unit_price × quantity)` to integer Tomans. Responses also identify `display_money_unit=toman|rial`; clients convert Tomans to Rials by exactly ×10 for presentation only.
 - `401` means unauthenticated, `403` unauthorized, `409` conflict/out of stock, `422` invalid input, and `429` rate limited.
 
 ## Authentication and session

@@ -82,7 +82,8 @@ class SalesUnitMenuTest extends ApiTestCase
         ]);
         $quote->assertOk()
             ->assertJsonPath('data.subtotal', 75000)
-            ->assertJsonPath('data.lines.0.quantity', 0.75);
+            ->assertJsonPath('data.lines.0.quantity', 0.75)
+            ->assertJsonPath('data.lines.0.unit', 'kg');
 
         $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/checkout/quote', [
             'items' => [['menu_item_id' => $item->id, 'quantity' => 0.0004]],
@@ -137,6 +138,9 @@ class SalesUnitMenuTest extends ApiTestCase
         ]);
         $pos->assertCreated()
             ->assertJsonPath('data.order.items.0.quantity', 0.25)
+            ->assertJsonPath('data.order.items.0.unit', 'kg')
+            ->assertJsonPath('data.invoice.items.0.quantity', 0.25)
+            ->assertJsonPath('data.invoice.items.0.unit', 'kg')
             ->assertJsonPath('data.order.subtotal', 25000);
 
         $inventory = DailyInventory::query()
@@ -145,5 +149,89 @@ class SalesUnitMenuTest extends ApiTestCase
             ->firstOrFail();
         $this->assertTrue(Quantity::eq($inventory->sold_quantity, 0.25));
         $this->assertTrue(Quantity::eq($inventory->availableQuantity(), 2.25));
+    }
+
+    public function test_multiple_kg_pos_orders_deduct_weight_not_item_counts(): void
+    {
+        StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
+
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->tracksStock()->create([
+            'price' => 100000,
+            'unit' => SalesUnit::Kilogram,
+        ]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 10,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+
+        $this->actingAs($admin);
+        $quantities = [5, 2.4, 1.7];
+        $subtotals = [500000, 240000, 170000];
+
+        foreach ($quantities as $index => $quantity) {
+            $pos = $this->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => (string) Str::uuid(),
+            ])->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => $quantity]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+            $pos->assertCreated()
+                ->assertJsonPath('data.order.items.0.unit', 'kg')
+                ->assertJsonPath('data.order.items.0.quantity', $quantity)
+                ->assertJsonPath('data.invoice.items.0.unit', 'kg')
+                ->assertJsonPath('data.invoice.items.0.quantity', $quantity)
+                ->assertJsonPath('data.order.subtotal', $subtotals[$index]);
+        }
+
+        $inventory = DailyInventory::query()
+            ->where('menu_item_id', $item->id)
+            ->whereDate('business_date', BusinessDate::today())
+            ->firstOrFail();
+        $this->assertTrue(Quantity::eq($inventory->sold_quantity, 9.1));
+        $this->assertTrue(Quantity::eq($inventory->availableQuantity(), 0.9));
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 0.25]],
+            'discount' => 0,
+            'payment_method' => 'cash',
+        ])->assertCreated();
+
+        $inventory->refresh();
+        $this->assertTrue(Quantity::eq($inventory->availableQuantity(), 0.65));
+
+        $portion = MenuItem::factory()->tracksStock()->create([
+            'price' => 50000,
+            'unit' => SalesUnit::Portion,
+        ]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $portion->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 10,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $portion->id, 'quantity' => 0.25]],
+            'discount' => 0,
+            'payment_method' => 'cash',
+        ])->assertStatus(422);
     }
 }

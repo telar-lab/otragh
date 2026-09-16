@@ -26,6 +26,7 @@ export interface ApiAdminOrder {
     name: string;
     unit_price: number;
     quantity: number;
+    unit?: string;
     line_subtotal: number;
   }>;
   rating?: number | null;
@@ -66,6 +67,7 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     name: it.name ?? '',
     price: Number(it.unit_price ?? it.price ?? 0),
     quantity: Number(it.quantity ?? 1),
+    unit: it.unit ?? it.sales_unit,
   }));
   return {
     id: String(o.id),

@@ -63,6 +63,7 @@ return new class extends Migration
             $table->foreignId('order_id')->constrained('orders')->cascadeOnDelete();
             $table->foreignId('menu_item_id')->nullable()->constrained('menu_items')->nullOnDelete();
             $table->string('name');
+            $table->string('unit', 16)->default('portion');
             $table->unsignedBigInteger('unit_price');
             $table->decimal('quantity', 12, 3);
             $table->unsignedBigInteger('line_subtotal');

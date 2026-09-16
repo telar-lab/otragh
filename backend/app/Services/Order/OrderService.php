@@ -8,6 +8,7 @@ use App\Enums\InventoryMovementType;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
+use App\Enums\SalesUnit;
 use App\Models\CouponRedemption;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -108,6 +109,7 @@ final class OrderService
                 $orderItem = $order->items()->create([
                     'menu_item_id' => $line['menu_item_id'],
                     'name' => $line['name'],
+                    'unit' => $line['unit'] ?? SalesUnit::Portion->value,
                     'unit_price' => $line['unit_price'],
                     'quantity' => $line['quantity'],
                     'line_subtotal' => $line['line_subtotal'],
@@ -225,6 +227,7 @@ final class OrderService
                     'menu_item_id' => $item->id,
                     'name' => $item->name,
                     'quantity' => $qty,
+                    'unit' => $item->unit->value,
                     'unit_price' => $unit,
                     'line_subtotal' => $lineSubtotal,
                     'tracks_daily_stock' => $item->tracks_daily_stock,
@@ -269,6 +272,7 @@ final class OrderService
                 $order->items()->create([
                     'menu_item_id' => $line['menu_item_id'],
                     'name' => $line['name'],
+                    'unit' => $line['unit'] ?? SalesUnit::Portion->value,
                     'unit_price' => $line['unit_price'],
                     'quantity' => $line['quantity'],
                     'line_subtotal' => $line['line_subtotal'],
@@ -605,6 +609,7 @@ final class OrderService
             $order->items()->create([
                 'menu_item_id' => $menuItem->id,
                 'name' => $menuItem->name,
+                'unit' => $menuItem->unit->value,
                 'unit_price' => $unitPrice,
                 'quantity' => $quantity,
                 'line_subtotal' => $lineSubtotal,

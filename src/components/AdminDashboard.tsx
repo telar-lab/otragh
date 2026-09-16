@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
@@ -1003,7 +1003,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           menuItemId: menuItem.id,
           name: menuItem.name,
           price: menuItem.price,
-          quantity: initialSalesQty(menuItem.unit)
+          quantity: initialSalesQty(menuItem.unit),
+          unit: menuItem.unit,
         }];
       }
     });
@@ -1451,9 +1452,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
     if (existing) {
-      setPosCart(posCart.map(i => i.menuItemId === item.id ? { ...i, quantity: nextQty } : i));
+      setPosCart(posCart.map(i => i.menuItemId === item.id ? { ...i, quantity: nextQty, unit: item.unit } : i));
     } else {
-      setPosCart([...posCart, { menuItemId: item.id, name: item.name, price: item.price, quantity: nextQty }]);
+      setPosCart([...posCart, { menuItemId: item.id, name: item.name, price: item.price, quantity: nextQty, unit: item.unit }]);
     }
   };
 
@@ -2592,7 +2593,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   {order.preOrderTargetSlot || 'بازه عمومی'}
                                 </span>
                                 <span className="text-slate-600 font-medium">
-                                  اقلام: {order.items.map(i => `${i.name} (${i.quantity})`).join('، ')}
+                                  اقلام: {order.items.map(i => `${i.name} (${formatSalesQty(i.quantity, i.unit)})`).join('، ')}
                                 </span>
                               </div>
                               <div className="flex items-center gap-3 shrink-0 self-end md:self-auto">
@@ -3024,7 +3025,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className={`flex-1 py-1.5 min-h-[38px] flex items-center justify-center text-center text-[11px] sm:text-xs font-bold rounded-lg transition-all border-none cursor-pointer ${mobileShowCart ? 'bg-orange-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'} gap-1`}
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
-                ۲. سبد خرید ({posCart.reduce((sum, item) => sum + item.quantity, 0)} قلم)
+                                ۲. سبد خرید ({posCart.length.toLocaleString('fa-IR')} ردیف)
               </button>
             </div>
 
@@ -3439,7 +3440,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             >
                               -
                             </button>
-                            <span className="px-3 font-bold text-slate-700">{item.quantity.toLocaleString('fa-IR')}</span>
+                            <span className="px-3 font-bold text-slate-700">{formatSalesQty(item.quantity, item.unit ?? menuItems.find(m => m.id === item.menuItemId)?.unit)}</span>
                             <button
                               onClick={() => updateCartQty(item.menuItemId, roundSalesQty(item.quantity + salesQtyStep(menuItems.find(m => m.id === item.menuItemId)?.unit), menuItems.find(m => m.id === item.menuItemId)?.unit))}
                               className="px-2 py-1 bg-slate-50 hover:bg-slate-100 font-bold cursor-pointer"
@@ -3672,7 +3673,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {!mobileShowCart && posCart.length > 0 && (
               <div className="lg:hidden fixed bottom-4 left-4 right-4 bg-slate-900 text-white p-4 rounded-2xl shadow-xl flex justify-between items-center z-30 border border-slate-800 animate-fade-in no-print">
                 <div className="flex flex-col">
-                  <span className="text-[10px] text-slate-400 font-bold">مجموع فاکتور ({posCart.reduce((sum, i) => sum + i.quantity, 0).toLocaleString('fa-IR')} قلم):</span>
+                  <span className="text-[10px] text-slate-400 font-bold">مجموع فاکتور ({posCart.length.toLocaleString('fa-IR')} ردیف):</span>
                   <span className="text-xs font-black text-orange-500 mt-0.5">{cartTotal.toLocaleString('fa-IR')} تومان</span>
                 </div>
                 <button
@@ -5513,7 +5514,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {customerOrders.map(order => {
                         const isLoadingItems = Boolean(loadingCustomerOrderIds[order.id]);
                         const items = Array.isArray(order.items) ? order.items : [];
-                        const totalItemsCount = items.reduce((sum, it) => sum + (it.quantity || 1), 0);
+                        const totalLineCount = items.length;
 
                         return (
                           <div
@@ -5584,7 +5585,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   </span>
                                   {items.length > 0 && (
                                     <span className="bg-orange-50 text-orange-700 border border-orange-200/70 text-[10px] px-2 py-0.5 rounded-md font-mono font-black">
-                                      {totalItemsCount.toLocaleString('fa-IR')} قلم در {items.length.toLocaleString('fa-IR')} ردیف
+                                      {totalLineCount.toLocaleString('fa-IR')} ردیف
                                     </span>
                                   )}
                                 </div>
@@ -5622,7 +5623,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     >
                                       <div className="flex items-center gap-2 min-w-0 pr-0.5">
                                         <span className="min-w-6 px-1.5 h-6 rounded-lg bg-orange-100 text-orange-800 text-[11px] font-black font-mono flex items-center justify-center shrink-0 border border-orange-200/70">
-                                          {item.quantity.toLocaleString('fa-IR')}×
+                                          {formatSalesQty(item.quantity, item.unit)}
                                         </span>
                                         <span className="font-bold text-slate-800 truncate" title={item.name}>
                                           {item.name}
@@ -6131,7 +6132,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               
                               {/* Quantity display */}
                               <span className="font-extrabold font-mono text-slate-800 text-xs min-w-6 text-center">
-                                {item.quantity.toLocaleString('fa-IR')}
+                                {formatSalesQty(item.quantity, item.unit ?? menuItems.find(m => m.id === item.menuItemId)?.unit)}
                               </span>
 
                               {/* Plus/Add Button */}

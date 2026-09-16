@@ -9,7 +9,7 @@
 // No generic orange, no unrelated colors
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty } from '../types';
+import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
@@ -116,6 +116,7 @@ function mapCreatedOrder(
     name: it.name,
     price: it.unit_price,
     quantity: it.quantity,
+    unit: it.unit,
   }));
   return {
     id: String(o.id),
@@ -609,6 +610,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         name: it.name,
         price: it.unit_price,
         quantity: it.quantity,
+        unit: it.unit,
       }));
 
       const deliveryAddrStr =
@@ -1155,6 +1157,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
           name: i.menuItem.name,
           price: i.menuItem.price,
           quantity: i.quantity,
+          unit: i.menuItem.unit,
         })),
         notes: orderNotes.trim() || undefined,
         isPreOrder,
@@ -1951,7 +1954,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                       <Minus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                                     </button>
                                     <span className="min-w-8 text-center text-sm sm:text-xs font-black font-mono text-slate-800">
-                                      {item.quantity.toLocaleString('fa-IR')}
+                                      {formatSalesQty(item.quantity, item.menuItem.unit)}
                                     </span>
                                     <button
                                       type="button"
@@ -2718,7 +2721,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <div key={idx} className="flex justify-between text-xs text-slate-700">
                           <span className="font-semibold text-slate-800">{it.name}</span>
                           <div className="flex items-center gap-3">
-                            <span className="text-slate-400 font-bold">{it.quantity.toLocaleString('fa-IR')} عدد</span>
+                            <span className="text-slate-400 font-bold">{formatSalesQty(it.quantity, it.unit)}</span>
                             <span className="font-mono font-bold">{(it.price * it.quantity).toLocaleString('fa-IR')} تومان</span>
                           </div>
                         </div>
@@ -2789,13 +2792,13 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <div className="space-y-2 pb-3 border-b border-dashed border-slate-200">
                     <div className="flex justify-between font-bold text-slate-900 border-b border-slate-100 pb-1">
                       <span>آیتم‌های فاکتور</span>
-                      <span className="w-16 text-center">تعداد</span>
+                      <span className="w-16 text-center">مقدار</span>
                       <span>مبلغ</span>
                     </div>
                     {currentActiveOrder.items.map((it, idx) => (
                       <div key={idx} className="flex justify-between text-slate-700">
                         <span className="max-w-[180px] truncate">{it.name}</span>
-                        <span className="w-16 text-center">{it.quantity.toLocaleString('fa-IR')}</span>
+                        <span className="w-16 text-center">{formatSalesQty(it.quantity, it.unit)}</span>
                         <span>{(it.price * it.quantity).toLocaleString('fa-IR')}</span>
                       </div>
                     ))}
@@ -3305,7 +3308,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <span className="text-[10px] sm:text-[11px] bg-slate-100 text-slate-700 font-bold px-2.5 py-0.5 rounded-md">
                                         {hasItems 
-                                          ? `${order.items.reduce((s, i) => s + i.quantity, 0).toLocaleString('fa-IR')} قلم کالا`
+                                          ? `${order.items.length.toLocaleString('fa-IR')} ردیف کالا`
                                           : isLoadingItems
                                           ? 'در حال بارگذاری اقلام...'
                                           : 'اقلام سفارش ثبت‌شده'}
@@ -3497,7 +3500,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                               <tr className="border-b border-dashed border-slate-300 font-black text-slate-600 bg-slate-50/50">
                                                 <th className="py-2 px-2 text-center w-10">ردیف</th>
                                                 <th className="py-2 px-2 text-right">شرح کالا / اقلام</th>
-                                                <th className="py-2 px-2 text-center w-16">تعداد</th>
+                                                <th className="py-2 px-2 text-center w-16">مقدار</th>
                                                 <th className="py-2 px-2 text-left w-24 sm:w-28">قیمت واحد</th>
                                                 <th className="py-2 px-2 text-left w-24 sm:w-32">مبلغ کل (تومان)</th>
                                               </tr>
@@ -3512,7 +3515,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                                     {it.name}
                                                   </td>
                                                   <td className="py-2 px-2 text-center font-black font-mono text-slate-900">
-                                                    {it.quantity.toLocaleString('fa-IR')}
+                                                    {formatSalesQty(it.quantity, it.unit)}
                                                   </td>
                                                   <td className="py-2 px-2 text-left font-mono text-slate-600">
                                                     {it.price.toLocaleString('fa-IR')}

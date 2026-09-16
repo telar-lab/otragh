@@ -111,6 +111,17 @@ export function initialSalesQty(unit?: string | null): number {
   return getSalesUnitConfig(unit).defaultStep;
 }
 
+export function formatSalesQty(qty: number, unit?: string | null): string {
+  const config = getSalesUnitConfig(unit);
+  const milli = Math.round(Math.abs(qty) * 1000);
+  const hasFraction = milli % 1000 !== 0;
+  const formatted = qty.toLocaleString('fa-IR', {
+    minimumFractionDigits: config.id === 'kg' && hasFraction ? 3 : 0,
+    maximumFractionDigits: config.id === 'kg' ? 3 : 0,
+  });
+  return `${formatted} ${config.shortLabel}`;
+}
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -150,6 +161,7 @@ export interface OrderItem {
   name: string;
   price: number;
   quantity: number;
+  unit?: SalesUnit | string;
 }
 
 export interface Order {
