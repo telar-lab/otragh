@@ -106,6 +106,7 @@ final class CheckoutQuoteService
                 'menu_item_id' => $item->id,
                 'name' => $item->name,
                 'quantity' => Quantity::toApi($quantity),
+                'unit' => $item->unit->value,
                 'unit_price' => $unitPrice,
                 'line_subtotal' => $lineSubtotal,
                 'tracks_daily_stock' => $item->tracks_daily_stock,

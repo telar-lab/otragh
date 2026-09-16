@@ -64,6 +64,7 @@ class OrderResource extends JsonResource
                     'id' => $item->id,
                     'menu_item_id' => $item->menu_item_id,
                     'name' => $item->name,
+                    'unit' => $item->unit->value,
                     'unit_price' => $item->unit_price,
                     'quantity' => Quantity::toApi($item->quantity),
                     'line_subtotal' => $item->line_subtotal,

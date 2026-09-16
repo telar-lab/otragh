@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SalesUnit;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $order_id
  * @property int|null $menu_item_id
  * @property string $name
+ * @property SalesUnit $unit
  * @property int $unit_price
  * @property string $quantity
  * @property int $line_subtotal
@@ -26,6 +28,7 @@ class OrderItem extends Model
         'order_id',
         'menu_item_id',
         'name',
+        'unit',
         'unit_price',
         'quantity',
         'line_subtotal',
@@ -37,6 +40,7 @@ class OrderItem extends Model
     protected function casts(): array
     {
         return [
+            'unit' => SalesUnit::class,
             'unit_price' => 'integer',
             'quantity' => 'decimal:3',
             'line_subtotal' => 'integer',
