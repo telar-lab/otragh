@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\EnforcesOptimisticLock;
+use App\Support\Quantity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,9 +14,9 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $menu_item_id
  * @property Carbon $business_date
- * @property int $opening_quantity
- * @property int $reserved_quantity
- * @property int $sold_quantity
+ * @property string $opening_quantity
+ * @property string $reserved_quantity
+ * @property string $sold_quantity
  * @property int $version
  * @property-read MenuItem|null $item
  */
@@ -37,9 +38,9 @@ class DailyInventory extends Model
     {
         return [
             'business_date' => 'date',
-            'opening_quantity' => 'integer',
-            'reserved_quantity' => 'integer',
-            'sold_quantity' => 'integer',
+            'opening_quantity' => 'decimal:3',
+            'reserved_quantity' => 'decimal:3',
+            'sold_quantity' => 'decimal:3',
             'version' => 'integer',
         ];
     }
@@ -54,8 +55,11 @@ class DailyInventory extends Model
         return $this->hasMany(InventoryMovement::class);
     }
 
-    public function availableQuantity(): int
+    public function availableQuantity(): string
     {
-        return max(0, $this->opening_quantity - $this->reserved_quantity - $this->sold_quantity);
+        return Quantity::maxZero(Quantity::sub(
+            $this->opening_quantity,
+            Quantity::add($this->reserved_quantity, $this->sold_quantity),
+        ));
     }
 }

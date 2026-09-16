@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\SalesUnit;
 use App\Support\BusinessDate;
 use App\Support\EnforcesOptimisticLock;
+use App\Support\Quantity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +17,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int $price
+ * @property SalesUnit $unit
  * @property bool $tracks_daily_stock
  * @property bool $is_available
  * @property Carbon|null $archived_at
@@ -33,6 +37,7 @@ class MenuItem extends Model
         'slug',
         'description',
         'price',
+        'unit',
         'is_available',
         'is_featured',
         'tracks_daily_stock',
@@ -45,6 +50,7 @@ class MenuItem extends Model
     {
         return [
             'price' => 'integer',
+            'unit' => SalesUnit::class,
             'is_available' => 'boolean',
             'is_featured' => 'boolean',
             'tracks_daily_stock' => 'boolean',
@@ -77,7 +83,7 @@ class MenuItem extends Model
     public function todayInventory(): HasOne
     {
         return $this->hasOne(DailyInventory::class)
-            ->where('business_date', BusinessDate::today());
+            ->whereDate('business_date', BusinessDate::today());
     }
 
     public function scopeNotArchived(Builder $query): Builder
@@ -90,7 +96,12 @@ class MenuItem extends Model
         return $query->where('is_available', true)->whereNull('archived_at');
     }
 
-    public function availableQuantityToday(): ?int
+    public function salesUnit(): SalesUnit
+    {
+        return $this->unit instanceof SalesUnit ? $this->unit : SalesUnit::Portion;
+    }
+
+    public function availableQuantityToday(): ?string
     {
         if (! $this->tracks_daily_stock) {
             return null;
@@ -101,7 +112,7 @@ class MenuItem extends Model
             : $this->todayInventory()->first();
 
         if (! $inventory instanceof DailyInventory) {
-            return 0;
+            return Quantity::normalize(0);
         }
 
         return $inventory->availableQuantity();
@@ -117,6 +128,6 @@ class MenuItem extends Model
             return true;
         }
 
-        return ($this->availableQuantityToday() ?? 0) > 0;
+        return Quantity::cmp($this->availableQuantityToday() ?? 0, 0) > 0;
     }
 }

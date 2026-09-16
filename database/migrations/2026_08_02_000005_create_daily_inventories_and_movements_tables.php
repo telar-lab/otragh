@@ -12,9 +12,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('menu_item_id')->constrained('menu_items')->restrictOnDelete();
             $table->date('business_date');
-            $table->unsignedInteger('opening_quantity')->default(0);
-            $table->unsignedInteger('reserved_quantity')->default(0);
-            $table->unsignedInteger('sold_quantity')->default(0);
+            $table->decimal('opening_quantity', 12, 3)->default(0);
+            $table->decimal('reserved_quantity', 12, 3)->default(0);
+            $table->decimal('sold_quantity', 12, 3)->default(0);
             $table->unsignedInteger('version')->default(1);
             $table->timestamps();
 
@@ -27,7 +27,7 @@ return new class extends Migration
             $table->foreignId('menu_item_id')->constrained('menu_items')->restrictOnDelete();
             $table->foreignId('daily_inventory_id')->nullable()->constrained('daily_inventories')->nullOnDelete();
             $table->string('type', 32);
-            $table->integer('quantity_delta');
+            $table->decimal('quantity_delta', 12, 3);
             $table->string('reason')->nullable();
             $table->foreignId('actor_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->uuid('idempotency_key')->nullable()->unique();

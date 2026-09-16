@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\MenuItem;
 use Illuminate\Foundation\Http\FormRequest;
 
 class AdjustInventoryRequest extends FormRequest
@@ -14,8 +15,19 @@ class AdjustInventoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'quantity_delta' => ['required', 'integer', 'not_in:0'],
+            'quantity_delta' => ['required', 'numeric', 'not_in:0'],
             'reason' => ['required', 'string', 'max:500'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function (): void {
+            $item = $this->route('item');
+            if (! $item instanceof MenuItem) {
+                return;
+            }
+            $item->salesUnit()->normalizeDelta($this->input('quantity_delta'), 'quantity_delta');
+        });
     }
 }

@@ -23,7 +23,7 @@ class UpdateAdminOrderRequest extends FormRequest
             'payment_method' => ['sometimes', Rule::in(['online', 'pos', 'cash'])],
             'items' => ['sometimes', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required_with:items', 'integer', 'exists:menu_items,id'],
-            'items.*.quantity' => ['required_with:items', 'integer', 'min:1', 'max:100'],
+            'items.*.quantity' => ['required_with:items', 'numeric', 'gt:0', 'max:100'],
             'items.*.unit_price' => ['sometimes', 'integer', 'min:0'],
         ];
     }

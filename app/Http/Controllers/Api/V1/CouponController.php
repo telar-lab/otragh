@@ -8,6 +8,7 @@ use App\Models\MenuItem;
 use App\Models\User;
 use App\Services\Coupon\CouponService;
 use App\Support\ApiResponse;
+use App\Support\Quantity;
 use Illuminate\Http\JsonResponse;
 
 final class CouponController extends Controller
@@ -18,7 +19,8 @@ final class CouponController extends Controller
         foreach ($request->validated('items') as $row) {
             $item = MenuItem::query()->find($row['menu_item_id']);
             if ($item !== null) {
-                $subtotal += (int) $item->price * (int) $row['quantity'];
+                $quantity = $item->salesUnit()->normalizeOrderQuantity($row['quantity'], 'items.quantity');
+                $subtotal += Quantity::lineTotal((int) $item->price, $quantity);
             }
         }
 

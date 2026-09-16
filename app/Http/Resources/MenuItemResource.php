@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\MenuItem;
+use App\Support\Quantity;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,11 +23,14 @@ class MenuItemResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'price' => $this->price,
+            'unit' => $this->salesUnit()->value,
             'is_available' => $this->is_available,
             'is_featured' => $this->is_featured,
             'tracks_daily_stock' => $this->tracks_daily_stock,
             'is_sellable_today' => $this->isSellableToday(),
-            'available_quantity' => $this->availableQuantityToday(),
+            'available_quantity' => $this->availableQuantityToday() === null
+                ? null
+                : Quantity::toApi($this->availableQuantityToday()),
             'sort_order' => $this->sort_order,
             'version' => $this->version,
             'archived_at' => $this->archived_at?->toIso8601String(),

@@ -12,6 +12,7 @@ use App\Models\StoreSetting;
 use App\Services\Coupon\CouponService;
 use App\Services\Legal\LegalDocumentService;
 use App\Support\BusinessDate;
+use App\Support\Quantity;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -26,7 +27,7 @@ final class CheckoutQuoteService
     ) {}
 
     /**
-     * @param  array{items: list<array{menu_item_id:int,quantity:int,options?:list<array{option_id?:int,value_id:int}>}>, order_type: string, delivery_date?: ?string, delivery_slot_id?: ?string, coupon_code?: ?string, payment_method?: ?string}  $input
+     * @param  array{items: list<array{menu_item_id:int,quantity:mixed,options?:list<array{option_id?:int,value_id:int}>}>, order_type: string, delivery_date?: ?string, delivery_slot_id?: ?string, coupon_code?: ?string, payment_method?: ?string}  $input
      * @return array<string, mixed>
      */
     public function quote(array $input, ?Customer $customer = null): array
@@ -60,12 +61,7 @@ final class CheckoutQuoteService
                 ]);
             }
 
-            $quantity = (int) $row['quantity'];
-            if ($quantity < 1) {
-                throw ValidationException::withMessages([
-                    "items.{$index}.quantity" => ['Quantity must be at least 1.'],
-                ]);
-            }
+            $quantity = $item->salesUnit()->normalizeOrderQuantity($row['quantity'], "items.{$index}.quantity");
 
             $optionSnapshots = [];
             $optionDelta = 0;
@@ -99,17 +95,17 @@ final class CheckoutQuoteService
             }
 
             $unitPrice = (int) $item->price + $optionDelta;
-            $lineSubtotal = $unitPrice * $quantity;
+            $lineSubtotal = Quantity::lineTotal($unitPrice, $quantity);
             $subtotal += $lineSubtotal;
 
             if ($item->tracks_daily_stock) {
-                $stockChecks[$item->id] = ($stockChecks[$item->id] ?? 0) + $quantity;
+                $stockChecks[$item->id] = Quantity::add($stockChecks[$item->id] ?? 0, $quantity);
             }
 
             $lines[] = [
                 'menu_item_id' => $item->id,
                 'name' => $item->name,
-                'quantity' => $quantity,
+                'quantity' => Quantity::toApi($quantity),
                 'unit_price' => $unitPrice,
                 'line_subtotal' => $lineSubtotal,
                 'tracks_daily_stock' => $item->tracks_daily_stock,
@@ -123,8 +119,8 @@ final class CheckoutQuoteService
                 ->whereDate('business_date', $businessDate)
                 ->first();
 
-            $available = $inventory?->availableQuantity() ?? 0;
-            if ($available < $needed) {
+            $available = $inventory?->availableQuantity() ?? Quantity::normalize(0);
+            if (Quantity::cmp($available, $needed) < 0) {
                 throw new HttpException(409, 'Insufficient stock for one or more items.');
             }
         }

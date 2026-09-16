@@ -23,6 +23,7 @@ class MenuItemFactory extends Factory
             'slug' => Str::slug($name).'-'.fake()->unique()->numerify('###'),
             'description' => fake()->sentence(),
             'price' => fake()->numberBetween(10000, 400000),
+            'unit' => 'portion',
             'is_available' => true,
             'is_featured' => false,
             'tracks_daily_stock' => false,

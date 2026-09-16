@@ -2,15 +2,24 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\SalesUnit;
+use App\Http\Requests\Concerns\ResolvesSalesUnitInput;
 use App\Models\MenuItem;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateMenuItemRequest extends FormRequest
 {
+    use ResolvesSalesUnitInput;
+
     public function authorize(): bool
     {
         return $this->user()?->can('update', $this->route('item')) ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->prepareSalesUnitInput();
     }
 
     public function rules(): array
@@ -30,11 +39,13 @@ class UpdateMenuItemRequest extends FormRequest
             ],
             'category_id' => ['sometimes', 'integer', Rule::exists('menu_categories', 'id')->whereNull('archived_at')],
             'price' => ['sometimes', 'integer', 'min:0'],
+            'unit' => ['sometimes', Rule::enum(SalesUnit::class)],
+            'sales_unit' => ['sometimes', Rule::enum(SalesUnit::class)],
             'description' => ['nullable', 'string', 'max:5000'],
             'is_available' => ['sometimes', 'boolean'],
             'is_featured' => ['sometimes', 'boolean'],
             'tracks_daily_stock' => ['sometimes', 'boolean'],
-            'daily_stock' => ['nullable', 'integer', 'min:0'],
+            'daily_stock' => ['nullable', 'numeric', 'min:0'],
             'inventory_version' => ['nullable', 'integer', 'min:1'],
             'media_id' => ['nullable', 'integer', 'exists:media,id'],
             'sort_order' => ['sometimes', 'integer', 'min:0', 'max:100000'],
@@ -53,5 +64,18 @@ class UpdateMenuItemRequest extends FormRequest
             'option_groups.*.values.*.is_available' => ['nullable', 'boolean'],
             'option_groups.*.values.*.sort_order' => ['nullable', 'integer', 'min:0'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function (): void {
+            if (! $this->filled('daily_stock')) {
+                return;
+            }
+
+            /** @var MenuItem $item */
+            $item = $this->route('item');
+            $this->salesUnitForMenuItem($item)->normalizeStock($this->input('daily_stock'));
+        });
     }
 }

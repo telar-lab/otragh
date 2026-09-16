@@ -17,7 +17,7 @@ class ValidateCouponRequest extends FormRequest
             'code' => ['required', 'string', 'max:64'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
-            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
+            'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:100'],
             'items.*.options' => ['sometimes', 'array'],
             'items.*.options.*.value_id' => ['required_with:items.*.options', 'integer'],
         ];

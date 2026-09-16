@@ -21,7 +21,7 @@ class StoreAdminOrderRequest extends FormRequest
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
-            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
+            'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:100'],
             'discount' => ['sometimes', 'integer', 'min:0'],
             'payment_method' => ['required', Rule::in(['online', 'pos', 'cash'])],
             'delivery_fee' => ['sometimes', 'integer', 'min:0'],
