@@ -10,6 +10,7 @@ use App\Models\OrderItem;
 use App\Models\ReportExport;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\Quantity;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -100,7 +101,7 @@ final class ReportService
             'items' => $rows->map(fn ($row) => [
                 'menu_item_id' => $row->menu_item_id !== null ? (int) $row->menu_item_id : null,
                 'name' => (string) $row->name,
-                'quantity' => (int) $row->quantity,
+                'quantity' => Quantity::toApi($row->quantity),
                 'revenue' => (int) $row->revenue,
             ])->all(),
             'meta' => [

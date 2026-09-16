@@ -1,0 +1,149 @@
+<?php
+
+namespace Tests\Feature\Catalog;
+
+use App\Enums\SalesUnit;
+use App\Models\Customer;
+use App\Models\DailyInventory;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\StoreSetting;
+use App\Models\User;
+use App\Support\BusinessDate;
+use App\Support\Quantity;
+use Database\Seeders\LegalDocumentsSeeder;
+use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Str;
+use Tests\ApiTestCase;
+
+class SalesUnitMenuTest extends ApiTestCase
+{
+    public function test_admin_can_create_kg_item_via_sales_unit_alias(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = MenuCategory::factory()->create();
+        $this->actingAs($admin);
+
+        $create = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/menu/items', [
+            'name' => 'مرغ بریان کیلویی',
+            'category_id' => $category->id,
+            'price' => 400000,
+            'sales_unit' => 'kg',
+            'daily_stock' => 12.5,
+        ]);
+
+        $create->assertCreated()
+            ->assertJsonPath('data.unit', 'kg')
+            ->assertJsonPath('data.available_quantity', 12.5)
+            ->assertJsonMissingPath('data.sales_unit');
+
+        $this->assertSame(SalesUnit::Kilogram, MenuItem::query()->findOrFail($create->json('data.id'))->unit);
+    }
+
+    public function test_portion_item_rejects_decimal_daily_stock(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = MenuCategory::factory()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/menu/items', [
+            'name' => 'ساندویچ',
+            'category_id' => $category->id,
+            'price' => 80000,
+            'unit' => 'portion',
+            'daily_stock' => 1.5,
+        ])->assertStatus(422);
+    }
+
+    public function test_kg_checkout_quote_accepts_fractional_quantity(): void
+    {
+        StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
+        $this->seed(LegalDocumentsSeeder::class);
+
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $item = MenuItem::factory()->tracksStock()->create([
+            'price' => 100000,
+            'unit' => SalesUnit::Kilogram,
+        ]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 2.5,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+
+        $this->actingAs($user);
+        $quote = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/checkout/quote', [
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 0.75]],
+            'order_type' => 'immediate',
+        ]);
+        $quote->assertOk()
+            ->assertJsonPath('data.subtotal', 75000)
+            ->assertJsonPath('data.lines.0.quantity', 0.75);
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/checkout/quote', [
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 0.0004]],
+            'order_type' => 'immediate',
+        ])->assertStatus(422);
+
+        $portion = MenuItem::factory()->tracksStock()->create([
+            'price' => 50000,
+            'unit' => SalesUnit::Portion,
+        ]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $portion->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 10,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/checkout/quote', [
+            'items' => [['menu_item_id' => $portion->id, 'quantity' => 0.5]],
+            'order_type' => 'immediate',
+        ])->assertStatus(422);
+    }
+
+    public function test_admin_pos_accepts_fractional_kg_quantity(): void
+    {
+        StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
+
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->tracksStock()->create([
+            'price' => 100000,
+            'unit' => SalesUnit::Kilogram,
+        ]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 2.5,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+
+        $this->actingAs($admin);
+        $pos = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 0.25]],
+            'discount' => 0,
+            'payment_method' => 'cash',
+        ]);
+        $pos->assertCreated()
+            ->assertJsonPath('data.order.items.0.quantity', 0.25)
+            ->assertJsonPath('data.order.subtotal', 25000);
+
+        $inventory = DailyInventory::query()
+            ->where('menu_item_id', $item->id)
+            ->whereDate('business_date', BusinessDate::today())
+            ->firstOrFail();
+        $this->assertTrue(Quantity::eq($inventory->sold_quantity, 0.25));
+        $this->assertTrue(Quantity::eq($inventory->availableQuantity(), 2.25));
+    }
+}

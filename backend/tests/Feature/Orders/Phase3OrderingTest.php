@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Support\BusinessDate;
+use App\Support\Quantity;
 use Database\Seeders\CouponSeeder;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
@@ -50,8 +51,8 @@ class Phase3OrderingTest extends ApiTestCase
             ->where('menu_item_id', $item->id)
             ->whereDate('business_date', BusinessDate::today())
             ->firstOrFail();
-        $this->assertSame(1, $inventory->sold_quantity);
-        $this->assertSame(4, $inventory->availableQuantity());
+        $this->assertEquals(1, $inventory->sold_quantity);
+        $this->assertTrue(Quantity::eq($inventory->availableQuantity(), 4));
     }
 
     public function test_oversell_returns_conflict_and_keeps_sold_at_one(): void
@@ -72,7 +73,7 @@ class Phase3OrderingTest extends ApiTestCase
             ->where('menu_item_id', $item->id)
             ->whereDate('business_date', BusinessDate::today())
             ->firstOrFail();
-        $this->assertSame(1, $inventory->sold_quantity);
+        $this->assertEquals(1, $inventory->sold_quantity);
         $this->assertSame(1, Order::query()->count());
     }
 
@@ -112,7 +113,7 @@ class Phase3OrderingTest extends ApiTestCase
             ->where('menu_item_id', $item->id)
             ->whereDate('business_date', BusinessDate::today())
             ->firstOrFail();
-        $this->assertSame(0, $inventory->sold_quantity);
+        $this->assertEquals(0, $inventory->sold_quantity);
 
         $order = Order::query()->with('redemption')->findOrFail($orderId);
         $this->assertSame(CouponRedemptionStatus::Released, $order->redemption?->status);

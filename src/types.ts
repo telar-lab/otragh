@@ -86,7 +86,7 @@ export const SALES_UNIT_OPTIONS: readonly SalesUnitConfig[] = [
     stockLabel: 'میزان موجودی امروز (کیلوگرم):',
     stockPlaceholder: 'مثال: ۱۲.۵ (خالی برای نامحدود)',
     defaultStep: 0.25,
-    minStep: 0.1,
+    minStep: 0.001,
   },
 ] as const;
 
@@ -96,6 +96,19 @@ export function getSalesUnitConfig(unit?: string | null): SalesUnitConfig {
   if (found) return found;
   if (unit === 'کیلوگرم' || unit === 'کیلو') return SALES_UNIT_OPTIONS[1];
   return SALES_UNIT_OPTIONS[0];
+}
+
+export function roundSalesQty(qty: number, unit?: string | null): number {
+  const scale = getSalesUnitConfig(unit).id === 'kg' ? 1000 : 1;
+  return Math.round(qty * scale) / scale;
+}
+
+export function salesQtyStep(unit?: string | null): number {
+  return getSalesUnitConfig(unit).defaultStep;
+}
+
+export function initialSalesQty(unit?: string | null): number {
+  return getSalesUnitConfig(unit).defaultStep;
 }
 
 export interface MenuItem {

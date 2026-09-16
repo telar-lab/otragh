@@ -241,7 +241,7 @@ export function calculateOrderTotals(
   deliveryFee: number = 0,
   packagingFee: number = 0
 ) {
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + Math.round(item.price * item.quantity), 0);
   const taxableAmount = Math.max(0, subtotal - discount);
   const tax = 0;
   const total = taxableAmount + deliveryFee + packagingFee;

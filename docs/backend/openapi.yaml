@@ -333,7 +333,7 @@ paths:
                     required: [menu_item_id, quantity]
                     properties:
                       menu_item_id: { type: integer }
-                      quantity: { type: integer }
+                      quantity: { type: number }
       responses:
         '200':
           description: Validation result with discount preview
@@ -1111,7 +1111,7 @@ paths:
               required: [opening_quantity]
               properties:
                 opening_quantity:
-                  type: integer
+                  type: number
                   minimum: 0
                 reason:
                   type: string
@@ -1144,7 +1144,7 @@ paths:
               required: [quantity_delta, reason]
               properties:
                 quantity_delta:
-                  type: integer
+                  type: number
                 reason:
                   type: string
       responses:
@@ -1286,11 +1286,12 @@ components:
         slug: { type: string }
         description: { type: string, nullable: true }
         price: { type: integer }
+        unit: { type: string, enum: [portion, kg], default: portion }
         is_available: { type: boolean }
         is_featured: { type: boolean }
         tracks_daily_stock: { type: boolean }
         is_sellable_today: { type: boolean }
-        available_quantity: { type: integer, nullable: true }
+        available_quantity: { type: number, nullable: true }
         version: { type: integer }
         category:
           $ref: '#/components/schemas/MenuCategory'
@@ -1355,10 +1356,10 @@ components:
         id: { type: integer }
         menu_item_id: { type: integer }
         business_date: { type: string, format: date }
-        opening_quantity: { type: integer }
-        reserved_quantity: { type: integer }
-        sold_quantity: { type: integer }
-        available_quantity: { type: integer }
+        opening_quantity: { type: number }
+        reserved_quantity: { type: number }
+        sold_quantity: { type: number }
+        available_quantity: { type: number }
         version: { type: integer }
     MenuItemWrite:
       type: object
@@ -1372,6 +1373,13 @@ components:
         price:
           type: integer
           minimum: 0
+        unit:
+          type: string
+          enum: [portion, kg]
+        sales_unit:
+          type: string
+          enum: [portion, kg]
+          description: Write alias for unit; responses use unit only.
         description:
           type: string
         is_available:
@@ -1381,7 +1389,7 @@ components:
         tracks_daily_stock:
           type: boolean
         daily_stock:
-          type: integer
+          type: number
           minimum: 0
           nullable: true
         media_id:

@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
@@ -996,14 +996,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const existing = prev.find(item => item.menuItemId === menuItem.id);
       if (existing) {
         return prev.map(item => 
-          item.menuItemId === menuItem.id ? { ...item, quantity: item.quantity + 1 } : item
+          item.menuItemId === menuItem.id ? { ...item, quantity: roundSalesQty(item.quantity + salesQtyStep(menuItem.unit), menuItem.unit) } : item
         );
       } else {
         return [...prev, {
           menuItemId: menuItem.id,
           name: menuItem.name,
           price: menuItem.price,
-          quantity: 1
+          quantity: initialSalesQty(menuItem.unit)
         }];
       }
     });
@@ -1444,14 +1444,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!item.isAvailable) return;
     const existing = posCart.find(i => i.menuItemId === item.id);
     const currentQty = existing ? existing.quantity : 0;
-    if (item.dailyStock !== undefined && item.dailyStock >= 0 && currentQty >= item.dailyStock) {
-      alert(`موجودی روزانه برای ${item.name} کافی نیست. (موجودی باقیمانده: ${item.dailyStock} عدد)`);
+    const step = salesQtyStep(item.unit);
+    const nextQty = existing ? roundSalesQty(currentQty + step, item.unit) : initialSalesQty(item.unit);
+    if (item.dailyStock !== undefined && item.dailyStock >= 0 && nextQty > item.dailyStock) {
+      alert(`موجودی روزانه برای ${item.name} کافی نیست. (موجودی باقیمانده: ${item.dailyStock.toLocaleString('fa-IR')} ${getSalesUnitConfig(item.unit).shortLabel})`);
       return;
     }
     if (existing) {
-      setPosCart(posCart.map(i => i.menuItemId === item.id ? { ...i, quantity: i.quantity + 1 } : i));
+      setPosCart(posCart.map(i => i.menuItemId === item.id ? { ...i, quantity: nextQty } : i));
     } else {
-      setPosCart([...posCart, { menuItemId: item.id, name: item.name, price: item.price, quantity: 1 }]);
+      setPosCart([...posCart, { menuItemId: item.id, name: item.name, price: item.price, quantity: nextQty }]);
     }
   };
 
@@ -1466,7 +1468,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     const menuItem = menuItems.find(m => m.id === id);
     if (menuItem && menuItem.dailyStock !== undefined && menuItem.dailyStock >= 0 && qty > menuItem.dailyStock) {
-      alert(`موجودی روزانه برای ${menuItem.name} کافی نیست. (حداکثر موجودی قابل سفارش: ${menuItem.dailyStock} عدد)`);
+      alert(`موجودی روزانه برای ${menuItem.name} کافی نیست. (حداکثر موجودی قابل سفارش: ${menuItem.dailyStock.toLocaleString('fa-IR')} ${getSalesUnitConfig(menuItem.unit).shortLabel})`);
       return;
     }
     setPosCart(posCart.map(i => i.menuItemId === id ? { ...i, quantity: qty } : i));
@@ -3432,14 +3434,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {/* Qty edit buttons */}
                           <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden">
                             <button
-                              onClick={() => updateCartQty(item.menuItemId, item.quantity - 1)}
+                              onClick={() => updateCartQty(item.menuItemId, roundSalesQty(item.quantity - salesQtyStep(menuItems.find(m => m.id === item.menuItemId)?.unit), menuItems.find(m => m.id === item.menuItemId)?.unit))}
                               className="px-2 py-1 bg-slate-50 hover:bg-slate-100 font-bold cursor-pointer"
                             >
                               -
                             </button>
-                            <span className="px-3 font-bold text-slate-700">{item.quantity}</span>
+                            <span className="px-3 font-bold text-slate-700">{item.quantity.toLocaleString('fa-IR')}</span>
                             <button
-                              onClick={() => updateCartQty(item.menuItemId, item.quantity + 1)}
+                              onClick={() => updateCartQty(item.menuItemId, roundSalesQty(item.quantity + salesQtyStep(menuItems.find(m => m.id === item.menuItemId)?.unit), menuItems.find(m => m.id === item.menuItemId)?.unit))}
                               className="px-2 py-1 bg-slate-50 hover:bg-slate-100 font-bold cursor-pointer"
                             >
                               +
@@ -6121,21 +6123,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {/* Minus/Reduce Button */}
                               <button
                                 type="button"
-                                onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity - 1)}
+                                onClick={() => handleUpdateEditingItemQty(item.menuItemId, roundSalesQty(item.quantity - salesQtyStep(menuItems.find(m => m.id === item.menuItemId)?.unit), menuItems.find(m => m.id === item.menuItemId)?.unit))}
                                 className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
                               >
                                 <Minus className="w-3 h-3" />
                               </button>
                               
                               {/* Quantity display */}
-                              <span className="font-extrabold font-mono text-slate-800 text-xs w-6 text-center">
+                              <span className="font-extrabold font-mono text-slate-800 text-xs min-w-6 text-center">
                                 {item.quantity.toLocaleString('fa-IR')}
                               </span>
 
                               {/* Plus/Add Button */}
                               <button
                                 type="button"
-                                onClick={() => handleUpdateEditingItemQty(item.menuItemId, item.quantity + 1)}
+                                onClick={() => handleUpdateEditingItemQty(item.menuItemId, roundSalesQty(item.quantity + salesQtyStep(menuItems.find(m => m.id === item.menuItemId)?.unit), menuItems.find(m => m.id === item.menuItemId)?.unit))}
                                 className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer"
                               >
                                 <Plus className="w-3 h-3" />

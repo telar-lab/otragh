@@ -2,15 +2,24 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\SalesUnit;
+use App\Http\Requests\Concerns\ResolvesSalesUnitInput;
 use App\Models\MenuItem;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreMenuItemRequest extends FormRequest
 {
+    use ResolvesSalesUnitInput;
+
     public function authorize(): bool
     {
         return $this->user()?->can('create', MenuItem::class) ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->prepareSalesUnitInput();
     }
 
     public function rules(): array
@@ -20,11 +29,13 @@ class StoreMenuItemRequest extends FormRequest
             'slug' => ['nullable', 'string', 'max:96', 'alpha_dash', Rule::unique('menu_items', 'slug')],
             'category_id' => ['required', 'integer', Rule::exists('menu_categories', 'id')->whereNull('archived_at')],
             'price' => ['required', 'integer', 'min:0'],
+            'unit' => ['sometimes', Rule::enum(SalesUnit::class)],
+            'sales_unit' => ['sometimes', Rule::enum(SalesUnit::class)],
             'description' => ['nullable', 'string', 'max:5000'],
             'is_available' => ['nullable', 'boolean'],
             'is_featured' => ['nullable', 'boolean'],
             'tracks_daily_stock' => ['nullable', 'boolean'],
-            'daily_stock' => ['nullable', 'integer', 'min:0'],
+            'daily_stock' => ['nullable', 'numeric', 'min:0'],
             'media_id' => ['nullable', 'integer', 'exists:media,id'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'option_groups' => ['nullable', 'array'],
@@ -42,5 +53,12 @@ class StoreMenuItemRequest extends FormRequest
             'option_groups.*.values.*.is_available' => ['nullable', 'boolean'],
             'option_groups.*.values.*.sort_order' => ['nullable', 'integer', 'min:0'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function (): void {
+            $this->validateStockForUnit();
+        });
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Support\Quantity;
 use Illuminate\Support\Carbon;
 
 final class DashboardService
@@ -50,7 +51,7 @@ final class DashboardService
             ->get()
             ->map(fn ($row) => [
                 'name' => (string) $row->name,
-                'quantity' => (int) $row->quantity,
+                'quantity' => Quantity::toApi($row->quantity),
                 'revenue' => (int) $row->revenue,
             ])
             ->all();

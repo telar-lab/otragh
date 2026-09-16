@@ -2,6 +2,7 @@
 
 namespace App\Services\Catalog;
 
+use App\Enums\SalesUnit;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemOption;
@@ -103,6 +104,7 @@ final class MenuCatalogService
                 'slug' => $data['slug'] ?? $this->uniqueSlug($data['name'], 'menu_items'),
                 'description' => $data['description'] ?? null,
                 'price' => $data['price'],
+                'unit' => SalesUnit::fromInput($data['unit'] ?? null),
                 'is_available' => $data['is_available'] ?? true,
                 'is_featured' => $data['is_featured'] ?? false,
                 'tracks_daily_stock' => ($data['tracks_daily_stock'] ?? false)
@@ -112,10 +114,11 @@ final class MenuCatalogService
             ]);
 
             if (array_key_exists('daily_stock', $data) && $data['daily_stock'] !== null) {
+                $unit = $item->salesUnit();
                 app(InventoryService::class)->setOpeningQuantity(
                     item: $item,
                     date: BusinessDate::today(),
-                    openingQuantity: (int) $data['daily_stock'],
+                    openingQuantity: $unit->normalizeStock($data['daily_stock']),
                     actor: $actor,
                     reason: 'Initial daily stock on item create',
                 );
@@ -135,7 +138,7 @@ final class MenuCatalogService
 
             $this->catalogCache->flush();
 
-            return $item->load(['category', 'media', 'options.values', 'todayInventory']);
+            return $item->fresh()->load(['category', 'media', 'options.values', 'todayInventory']);
         });
     }
 
@@ -152,6 +155,9 @@ final class MenuCatalogService
                 'slug' => $data['slug'] ?? $item->slug,
                 'description' => array_key_exists('description', $data) ? $data['description'] : $item->description,
                 'price' => $data['price'] ?? $item->price,
+                'unit' => array_key_exists('unit', $data)
+                    ? SalesUnit::fromInput($data['unit'])
+                    : $item->salesUnit(),
                 'is_available' => $data['is_available'] ?? $item->is_available,
                 'is_featured' => $data['is_featured'] ?? $item->is_featured,
                 'tracks_daily_stock' => $data['tracks_daily_stock'] ?? $item->tracks_daily_stock,
@@ -164,7 +170,7 @@ final class MenuCatalogService
                     app(InventoryService::class)->setOpeningQuantity(
                         item: $item,
                         date: BusinessDate::today(),
-                        openingQuantity: (int) $data['daily_stock'],
+                        openingQuantity: $item->salesUnit()->normalizeStock($data['daily_stock']),
                         actor: $actor,
                         reason: 'Daily stock update from menu item',
                         expectedVersion: $data['inventory_version'] ?? null,

@@ -26,6 +26,7 @@ use App\Services\Checkout\CheckoutQuoteService;
 use App\Services\Payment\PaymentService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
+use App\Support\Quantity;
 use App\Support\SequentialIdentifiers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -214,11 +215,11 @@ final class OrderService
         return DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
             $lines = [];
             $subtotal = 0;
-            foreach ($input['items'] as $row) {
+            foreach ($input['items'] as $index => $row) {
                 $item = MenuItem::query()->available()->whereKey($row['menu_item_id'])->firstOrFail();
-                $qty = (int) $row['quantity'];
+                $qty = $item->salesUnit()->normalizeOrderQuantity($row['quantity'], "items.{$index}.quantity");
                 $unit = (int) $item->price;
-                $lineSubtotal = $unit * $qty;
+                $lineSubtotal = Quantity::lineTotal($unit, $qty);
                 $subtotal += $lineSubtotal;
                 $lines[] = [
                     'menu_item_id' => $item->id,
@@ -556,7 +557,7 @@ final class OrderService
                 ->lockForUpdate()
                 ->first();
             if ($inventory !== null) {
-                $inventory->sold_quantity = max(0, $inventory->sold_quantity - $existing->quantity);
+                $inventory->sold_quantity = Quantity::maxZero(Quantity::sub($inventory->sold_quantity, $existing->quantity));
                 $inventory->bumpVersion();
                 $inventory->save();
             }
@@ -569,9 +570,9 @@ final class OrderService
 
         foreach ($items as $index => $line) {
             $menuItem = MenuItem::query()->findOrFail($line['menu_item_id']);
-            $quantity = (int) $line['quantity'];
+            $quantity = $menuItem->salesUnit()->normalizeOrderQuantity($line['quantity'], 'items.'.$index.'.quantity');
             $unitPrice = (int) ($line['unit_price'] ?? $menuItem->price);
-            $lineSubtotal = $unitPrice * $quantity;
+            $lineSubtotal = Quantity::lineTotal($unitPrice, $quantity);
 
             if ($menuItem->tracks_daily_stock) {
                 $inventory = DailyInventory::query()
@@ -579,12 +580,12 @@ final class OrderService
                     ->whereDate('business_date', $businessDate)
                     ->lockForUpdate()
                     ->first();
-                if ($inventory === null || ($inventory->opening_quantity - $inventory->sold_quantity - $inventory->reserved_quantity) < $quantity) {
+                if ($inventory === null || Quantity::cmp($inventory->availableQuantity(), $quantity) < 0) {
                     throw ValidationException::withMessages([
                         'items' => ["Insufficient stock for {$menuItem->name}."],
                     ]);
                 }
-                $inventory->sold_quantity += $quantity;
+                $inventory->sold_quantity = Quantity::add($inventory->sold_quantity, $quantity);
                 $inventory->bumpVersion();
                 $inventory->save();
 
@@ -592,7 +593,7 @@ final class OrderService
                     'menu_item_id' => $menuItem->id,
                     'daily_inventory_id' => $inventory->id,
                     'type' => InventoryMovementType::Sale,
-                    'quantity_delta' => -$quantity,
+                    'quantity_delta' => Quantity::sub(0, $quantity),
                     'reason' => 'admin order edit',
                     'actor_user_id' => $actor->id,
                     'idempotency_key' => (string) Str::uuid(),
@@ -638,7 +639,7 @@ final class OrderService
                 continue;
             }
 
-            $inventory->sold_quantity = max(0, $inventory->sold_quantity - $item->quantity);
+            $inventory->sold_quantity = Quantity::maxZero(Quantity::sub($inventory->sold_quantity, $item->quantity));
             $inventory->bumpVersion();
             $inventory->save();
 
@@ -683,7 +684,7 @@ final class OrderService
     }
 
     /**
-     * @param  list<array{menu_item_id:int,quantity:int,tracks_daily_stock?:bool}>  $lines
+     * @param  list<array{menu_item_id:int,quantity:mixed,tracks_daily_stock?:bool}>  $lines
      */
     private function consumeStock(array $lines, string $businessDate, User $actor): void
     {
@@ -699,7 +700,7 @@ final class OrderService
             if ($item === null || ! $item->tracks_daily_stock) {
                 continue;
             }
-            $needed[$item->id] = ($needed[$item->id] ?? 0) + (int) $line['quantity'];
+            $needed[$item->id] = Quantity::add($needed[$item->id] ?? 0, $line['quantity']);
         }
 
         ksort($needed);
@@ -711,11 +712,11 @@ final class OrderService
                 ->lockForUpdate()
                 ->first();
 
-            if ($inventory === null || $inventory->availableQuantity() < $qty) {
+            if ($inventory === null || Quantity::cmp($inventory->availableQuantity(), $qty) < 0) {
                 throw new HttpException(409, 'Insufficient stock for one or more items.');
             }
 
-            $inventory->sold_quantity += $qty;
+            $inventory->sold_quantity = Quantity::add($inventory->sold_quantity, $qty);
             $inventory->bumpVersion();
             $inventory->save();
 
@@ -723,7 +724,7 @@ final class OrderService
                 'menu_item_id' => $menuItemId,
                 'daily_inventory_id' => $inventory->id,
                 'type' => InventoryMovementType::Sale,
-                'quantity_delta' => -$qty,
+                'quantity_delta' => Quantity::sub(0, $qty),
                 'reason' => 'order_sale',
                 'actor_user_id' => $actor->id,
                 'idempotency_key' => (string) Str::uuid(),

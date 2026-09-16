@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
+use App\Support\Quantity;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -64,7 +65,7 @@ class OrderResource extends JsonResource
                     'menu_item_id' => $item->menu_item_id,
                     'name' => $item->name,
                     'unit_price' => $item->unit_price,
-                    'quantity' => $item->quantity,
+                    'quantity' => Quantity::toApi($item->quantity),
                     'line_subtotal' => $item->line_subtotal,
                     'options' => $item->relationLoaded('options')
                         ? $item->options->map(fn ($opt) => [

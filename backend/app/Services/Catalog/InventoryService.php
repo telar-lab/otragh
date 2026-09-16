@@ -9,6 +9,7 @@ use App\Models\MenuItem;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\BusinessDate;
+use App\Support\Quantity;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,7 +24,7 @@ final class InventoryService
     public function setOpeningQuantity(
         MenuItem $item,
         string $date,
-        int $openingQuantity,
+        string $openingQuantity,
         User $actor,
         ?string $reason = null,
         ?int $expectedVersion = null,
@@ -54,15 +55,15 @@ final class InventoryService
             }
 
             $before = $inventory->exists ? $inventory->toArray() : null;
-            $previousOpening = $inventory->exists ? (int) $inventory->opening_quantity : 0;
+            $previousOpening = $inventory->exists ? Quantity::normalize($inventory->opening_quantity) : Quantity::normalize(0);
 
             if (! $inventory->exists) {
-                $inventory->reserved_quantity = 0;
-                $inventory->sold_quantity = 0;
+                $inventory->reserved_quantity = Quantity::normalize(0);
+                $inventory->sold_quantity = Quantity::normalize(0);
                 $inventory->version = 1;
             }
 
-            $inventory->opening_quantity = $openingQuantity;
+            $inventory->opening_quantity = Quantity::normalize($openingQuantity);
             if ($inventory->exists) {
                 $inventory->bumpVersion();
             }
@@ -77,7 +78,7 @@ final class InventoryService
                 'menu_item_id' => $item->id,
                 'daily_inventory_id' => $inventory->id,
                 'type' => $before === null ? InventoryMovementType::Opening : InventoryMovementType::Adjustment,
-                'quantity_delta' => $openingQuantity - $previousOpening,
+                'quantity_delta' => Quantity::sub($openingQuantity, $previousOpening),
                 'reason' => $reason,
                 'actor_user_id' => $actor->id,
                 'idempotency_key' => $idempotencyKey,
@@ -106,7 +107,7 @@ final class InventoryService
     public function adjust(
         MenuItem $item,
         string $date,
-        int $quantityDelta,
+        string $quantityDelta,
         string $reason,
         User $actor,
         ?string $idempotencyKey = null,
@@ -129,21 +130,21 @@ final class InventoryService
                 ->first();
 
             if ($inventory === null) {
-                if ($quantityDelta < 0) {
+                if (Quantity::cmp($quantityDelta, 0) < 0) {
                     abort(422, 'Cannot adjust inventory below zero for a date with no opening stock.');
                 }
 
                 $inventory = DailyInventory::query()->create([
                     'menu_item_id' => $item->id,
                     'business_date' => $businessDate,
-                    'opening_quantity' => $quantityDelta,
-                    'reserved_quantity' => 0,
-                    'sold_quantity' => 0,
+                    'opening_quantity' => Quantity::normalize($quantityDelta),
+                    'reserved_quantity' => Quantity::normalize(0),
+                    'sold_quantity' => Quantity::normalize(0),
                     'version' => 1,
                 ]);
             } else {
-                $next = $inventory->opening_quantity + $quantityDelta;
-                if ($next < 0) {
+                $next = Quantity::add($inventory->opening_quantity, $quantityDelta);
+                if (Quantity::cmp($next, 0) < 0) {
                     abort(422, 'Adjustment would make opening quantity negative.');
                 }
                 $inventory->opening_quantity = $next;
@@ -160,7 +161,7 @@ final class InventoryService
                 'menu_item_id' => $item->id,
                 'daily_inventory_id' => $inventory->id,
                 'type' => InventoryMovementType::Adjustment,
-                'quantity_delta' => $quantityDelta,
+                'quantity_delta' => Quantity::normalize($quantityDelta),
                 'reason' => $reason,
                 'actor_user_id' => $actor->id,
                 'idempotency_key' => $idempotencyKey ?? (string) Str::uuid(),

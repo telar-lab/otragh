@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property InventoryMovementType $type
- * @property int $quantity_delta
+ * @property string $quantity_delta
  * @property Carbon $created_at
  */
 class InventoryMovement extends Model
@@ -36,7 +36,7 @@ class InventoryMovement extends Model
     {
         return [
             'type' => InventoryMovementType::class,
-            'quantity_delta' => 'integer',
+            'quantity_delta' => 'decimal:3',
             'meta' => 'array',
             'created_at' => 'datetime',
         ];

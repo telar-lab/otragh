@@ -59,7 +59,7 @@ final class InventoryController extends Controller
         $inventory = $inventoryService->setOpeningQuantity(
             item: $item,
             date: $date,
-            openingQuantity: (int) $request->validated('opening_quantity'),
+            openingQuantity: $item->salesUnit()->normalizeStock($request->validated('opening_quantity'), 'opening_quantity'),
             actor: $request->user(),
             reason: $request->validated('reason'),
             expectedVersion: $request->validated('version'),
@@ -80,7 +80,7 @@ final class InventoryController extends Controller
         $inventory = $inventoryService->adjust(
             item: $item,
             date: $date,
-            quantityDelta: (int) $request->validated('quantity_delta'),
+            quantityDelta: $item->salesUnit()->normalizeDelta($request->validated('quantity_delta'), 'quantity_delta'),
             reason: $request->validated('reason'),
             actor: $request->user(),
             idempotencyKey: $request->header('Idempotency-Key'),

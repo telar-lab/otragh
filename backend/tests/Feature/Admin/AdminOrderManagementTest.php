@@ -116,7 +116,7 @@ class AdminOrderManagementTest extends ApiTestCase
             ->where('menu_item_id', $item->id)
             ->whereDate('business_date', BusinessDate::today())
             ->firstOrFail();
-        $this->assertSame(0, $inventory->sold_quantity);
+        $this->assertEquals(0, $inventory->sold_quantity);
 
         $again = $this->withHeaders($this->sessionHeaders())->postJson("/api/v1/admin/orders/{$order->id}/void", [
             'reason' => 'second attempt',

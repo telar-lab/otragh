@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $menu_item_id
  * @property string $name
  * @property int $unit_price
- * @property int $quantity
+ * @property string $quantity
  * @property int $line_subtotal
  * @property int $tax_amount
  * @property int $discount_amount
@@ -38,7 +38,7 @@ class OrderItem extends Model
     {
         return [
             'unit_price' => 'integer',
-            'quantity' => 'integer',
+            'quantity' => 'decimal:3',
             'line_subtotal' => 'integer',
             'tax_amount' => 'integer',
             'discount_amount' => 'integer',

@@ -12,7 +12,7 @@ Base URL: `/api/v1`
 - List query parameters: `page` (default 1), `per_page` (default 25, max 100), `sort`, `direction`, and resource-specific filters.
 - Mutating order, payment, campaign, adjustment, and export endpoints require an `Idempotency-Key` UUID header where specified.
 - Admin updates send `If-Match: <version>` or a body `version`; stale updates return `409 CONFLICT`.
-- Dates are ISO-8601 UTC. Monetary request fields and canonical numeric response fields are integer Tomans. Responses also identify `display_money_unit=toman|rial`; clients convert Tomans to Rials by exactly ×10 for presentation only.
+- Dates are ISO-8601 UTC. Monetary request fields and canonical numeric response fields are integer Tomans. Menu/order/inventory **quantities** are numbers: integers for `unit=portion`, up to 3 decimal places for `unit=kg` (`0.001` kg = 1 gram). Line totals are `round(unit_price × quantity)` to integer Tomans. Responses also identify `display_money_unit=toman|rial`; clients convert Tomans to Rials by exactly ×10 for presentation only.
 - `401` means unauthenticated, `403` unauthorized, `409` conflict/out of stock, `422` invalid input, and `429` rate limited.
 
 ## Authentication and session
@@ -35,10 +35,10 @@ Base URL: `/api/v1`
 |---|---|---|
 | `GET /storefront` | Optional `include=categories,featured` | Public store settings, categories, available menu items, server time; delivery and pre-order settings include flat fee, free-delivery state/threshold, service-area availability, horizon, slots, cutoffs and capacity availability |
 | `GET /menu/categories` | Optional `active` | Category collection |
-| `GET /menu/items` | Query `category_id`, `search`, `available`, pagination | Paginated menu item summaries including current sellable stock flag |
-| `GET /menu/items/{item}` | Path item ID | Menu item, option groups, images, availability |
+| `GET /menu/items` | Query `category_id`, `search`, `available`, pagination | Paginated menu item summaries including `unit` (`portion`\|`kg`, default `portion`) and current sellable stock |
+| `GET /menu/items/{item}` | Path item ID | Menu item, `unit`, option groups, images, availability |
 | `GET /store/status` | None | `is_open`, working hours, message, next opening time |
-| `POST /checkout/quote` | `items[{menu_item_id,quantity,options[]}]`, `order_type=immediate|preorder`; for pre-order: `delivery_date`, `delivery_slot_id`; optional `address_id|delivery_address`, `coupon_code`, `payment_method` | Server-priced quote, warnings, stock/capacity expiry, discount/tax/delivery lines, service-area result, free-delivery qualification, validated delivery date/slot and current terms version |
+| `POST /checkout/quote` | `items[{menu_item_id,quantity,options[]}]` (`quantity` integer for portion, up to 3 decimals for kg), `order_type=immediate|preorder`; for pre-order: `delivery_date`, `delivery_slot_id`; optional `address_id|delivery_address`, `coupon_code`, `payment_method` | Server-priced quote; kg line total is unit price × quantity rounded to integer Tomans |
 | `POST /coupons/validate` | `code`, `items[]`, optional `customer_id` inferred from session | `valid`, coupon summary, discount preview, rejection reason |
 
 ## Legal documents and consent
@@ -121,7 +121,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `PATCH /admin/menu/categories/{category}` | Fields plus `version` | Updated category |
 | `DELETE /admin/menu/categories/{category}` | `reason`; rejected if active dependencies exist | Archive result |
 | `GET /admin/menu/items` | Search/category/availability/pagination | Menu items |
-| `POST /admin/menu/items` | `name`, `category_id`, `price`, `description`, `is_available`, optional `daily_stock`, `media_id`, `option_groups[]` | Created item |
+| `POST /admin/menu/items` | `name`, `category_id`, `price`, optional `unit` (canonical; `sales_unit` accepted as write alias), `description`, `is_available`, optional `daily_stock` (decimal for kg), `media_id`, `option_groups[]` | Created item; responses use `unit` only |
 | `GET /admin/menu/items/{item}` | Item ID | Item and options/inventory |
 | `PATCH /admin/menu/items/{item}` | Editable fields plus `version` | Updated item |
 | `DELETE /admin/menu/items/{item}` | `reason`; soft delete | Archive result |

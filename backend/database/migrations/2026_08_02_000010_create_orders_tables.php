@@ -64,7 +64,7 @@ return new class extends Migration
             $table->foreignId('menu_item_id')->nullable()->constrained('menu_items')->nullOnDelete();
             $table->string('name');
             $table->unsignedBigInteger('unit_price');
-            $table->unsignedInteger('quantity');
+            $table->decimal('quantity', 12, 3);
             $table->unsignedBigInteger('line_subtotal');
             $table->unsignedBigInteger('tax_amount')->default(0);
             $table->unsignedBigInteger('discount_amount')->default(0);

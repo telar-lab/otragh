@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('slug', 96)->unique();
             $table->text('description')->nullable();
             $table->unsignedBigInteger('price');
+            $table->string('unit', 16)->default('portion');
             $table->boolean('is_available')->default(true);
             $table->boolean('is_featured')->default(false);
             $table->boolean('tracks_daily_stock')->default(false);

@@ -9,7 +9,7 @@
 // No generic orange, no unrelated colors
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { MenuItem, StoreSettings, User, Order, Customer, Category } from '../types';
+import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
@@ -897,6 +897,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const addToCart = (item: MenuItem) => {
     const baseId = item.id.split('-')[0];
     const originalItem = menuItems.find(m => m.id === baseId || m.id === item.id) || item;
+    const step = salesQtyStep(originalItem.unit);
 
     // 1. If item is completely unavailable today (out of stock today)
     if (!originalItem.isAvailable || (originalItem.dailyStock !== undefined && originalItem.dailyStock <= 0)) {
@@ -908,8 +909,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
         .filter(i => i.menuItem.id === baseId || i.menuItem.id.startsWith(baseId + '-'))
         .reduce((sum, i) => sum + i.quantity, 0);
 
-      if (currentCartQty + 1 > originalItem.dailyStock) {
-        if (confirm(`موجودی آماده تحویل امروز برای «${originalItem.name}» فقط ${originalItem.dailyStock} عدد است (که هم‌اکنون ${currentCartQty} عدد آن در سبد خرید شماست).\n\nامکان سفارش بیش از موجودی امروز وجود ندارد.\n\nآیا مایلید نوع سفارش به «پیش‌سفارش روزهای آینده» تغییر یابد تا بتوانید تعداد بیشتری سفارش دهید؟`)) {
+      if (roundSalesQty(currentCartQty + step, originalItem.unit) > originalItem.dailyStock) {
+        const unitLabel = getSalesUnitConfig(originalItem.unit).shortLabel;
+        if (confirm(`موجودی آماده تحویل امروز برای «${originalItem.name}» فقط ${originalItem.dailyStock.toLocaleString('fa-IR')} ${unitLabel} است (که هم‌اکنون ${currentCartQty.toLocaleString('fa-IR')} ${unitLabel} آن در سبد خرید شماست).\n\nامکان سفارش بیش از موجودی امروز وجود ندارد.\n\nآیا مایلید نوع سفارش به «پیش‌سفارش روزهای آینده» تغییر یابد تا بتوانید تعداد بیشتری سفارش دهید؟`)) {
           setIsPreOrder(true);
           setCartToast(`📅 نوع سفارش به پیش‌سفارش تغییر یافت و ${item.name} به سبد اضافه شد`);
         } else {
@@ -930,9 +932,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
     setCart(prev => {
       const existing = prev.find(i => i.menuItem.id === item.id);
       if (existing) {
-        return prev.map(i => i.menuItem.id === item.id ? { ...i, quantity: i.quantity + 1 } : i);
+        return prev.map(i => i.menuItem.id === item.id ? { ...i, quantity: roundSalesQty(i.quantity + step, originalItem.unit) } : i);
       }
-      return [...prev, { menuItem: item, quantity: 1 }];
+      return [...prev, { menuItem: item, quantity: initialSalesQty(originalItem.unit) }];
     });
   };
 
@@ -956,7 +958,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
         if (newTotal > originalMenuItem.dailyStock) {
           const maxAllowedForThisItem = Math.max(0, originalMenuItem.dailyStock - otherQtyInCart);
-          alert(`موجودی آماده تحویل امروز برای «${originalMenuItem.name}» حداکثر ${originalMenuItem.dailyStock} عدد است.\n\nبرای سفارش تعداد بیشتر (${newTotal} عدد)، لطفاً نوع سفارش را به «پیش‌سفارش روزهای آینده» تغییر دهید.`);
+          alert(`موجودی آماده تحویل امروز برای «${originalMenuItem.name}» حداکثر ${originalMenuItem.dailyStock.toLocaleString('fa-IR')} ${getSalesUnitConfig(originalMenuItem.unit).shortLabel} است.\n\nبرای سفارش تعداد بیشتر (${newTotal.toLocaleString('fa-IR')} ${getSalesUnitConfig(originalMenuItem.unit).shortLabel})، لطفاً نوع سفارش را به «پیش‌سفارش روزهای آینده» تغییر دهید.`);
           
           if (maxAllowedForThisItem > 0) {
             setCart(prev => prev.map(i => i.menuItem.id === id ? { ...i, quantity: maxAllowedForThisItem } : i));
@@ -1943,17 +1945,17 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
-                                      onClick={() => updateCartQty(item.menuItem.id, item.quantity - 1)}
+                                      onClick={() => updateCartQty(item.menuItem.id, roundSalesQty(item.quantity - salesQtyStep(item.menuItem.unit), item.menuItem.unit))}
                                       className="w-11 h-11 sm:w-7 sm:h-7 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
                                     >
                                       <Minus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                                     </button>
-                                    <span className="w-6 text-center text-sm sm:text-xs font-black font-mono text-slate-800">
+                                    <span className="min-w-8 text-center text-sm sm:text-xs font-black font-mono text-slate-800">
                                       {item.quantity.toLocaleString('fa-IR')}
                                     </span>
                                     <button
                                       type="button"
-                                      onClick={() => updateCartQty(item.menuItem.id, item.quantity + 1)}
+                                      onClick={() => updateCartQty(item.menuItem.id, roundSalesQty(item.quantity + salesQtyStep(item.menuItem.unit), item.menuItem.unit))}
                                       className="w-11 h-11 sm:w-7 sm:h-7 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0"
                                     >
                                       <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />

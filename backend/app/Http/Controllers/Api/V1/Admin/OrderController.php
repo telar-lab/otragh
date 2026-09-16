@@ -16,6 +16,7 @@ use App\Services\Order\OrderService;
 use App\Services\Pdf\PdfRenderer;
 use App\Services\Sms\InvoiceSmsService;
 use App\Support\ApiResponse;
+use App\Support\Quantity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -235,7 +236,7 @@ final class OrderController extends Controller
             'customer_phone' => $order->customer?->normalized_phone,
             'items' => $order->items->map(static fn ($item) => [
                 'name' => $item->name,
-                'quantity' => $item->quantity,
+                'quantity' => Quantity::toApi($item->quantity),
                 'unit_price' => $item->unit_price,
                 'line_subtotal' => $item->line_subtotal,
             ])->values()->all(),
