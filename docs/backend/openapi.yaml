@@ -678,8 +678,9 @@ paths:
             Invoice Verify template is not configured (`SMSIR_INVOICE_TEMPLATE_ID`),
             or the order is not a paid cash/POS invoice.
             Verify parameters are NAME, TOKEN, CODE, PRICE (invoice number), and DOMAIN
-            (APP_URL host). The SMS.ir template must include
-            `https://#DOMAIN#/orders?invoice=#PRICE#` so phones can open the customer order.
+            (APP_URL host). The SMS.ir template should match the approved copy, including
+            `جزئیات فاکتور در سایت` then `https://#DOMAIN#/orders?invoice=#PRICE#`
+            (no extra host-only line). Verify parameter values cannot exceed 25 characters.
   /admin/customers:
     get:
       summary: List admin customers

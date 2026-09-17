@@ -53,6 +53,7 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertStringContainsString('فاکتور '.$orderNumber.' ثبت شد', $sms->body);
         $this->assertStringContainsString('مبلغ: ۷۴۰,۰۰۰ تومان', $sms->body);
         $this->assertStringContainsString('کد اشتراک '.$customerCode, $sms->body);
+        $this->assertStringContainsString('جزئیات فاکتور در سایت', $sms->body);
         $this->assertStringContainsString('/orders?invoice='.$orderNumber, $sms->body);
         $this->assertStringNotContainsString('بریونی ویژه زغالی', $sms->body);
 
@@ -185,7 +186,8 @@ class InvoiceSmsTest extends ApiTestCase
         $sms = SmsMessage::query()->where('order_id', $orderId)->firstOrFail();
 
         $this->assertSame('https://dev.otragh3.ir/orders?invoice='.$orderNumber, $service->customerInvoiceUrl($order));
-        $this->assertStringContainsString('https://dev.otragh3.ir/orders?invoice='.$orderNumber, $sms->body);
+        $this->assertStringContainsString("جزئیات فاکتور در سایت\nhttps://dev.otragh3.ir/orders?invoice=".$orderNumber, $sms->body);
+        $this->assertStringNotContainsString("\ndev.otragh3.ir\n", $sms->body);
 
         $params = [];
         foreach ($service->verifyParameters($order) as $row) {
