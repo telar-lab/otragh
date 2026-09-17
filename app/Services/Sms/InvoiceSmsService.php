@@ -131,6 +131,7 @@ final class InvoiceSmsService
             'فاکتور '.$params['PRICE'].' ثبت شد',
             'مبلغ: '.$params['CODE'].' تومان',
             'کد اشتراک '.$params['TOKEN'],
+            'جزئیات فاکتور در سایت',
             $this->customerInvoiceUrl($order),
             'بدون کاغذ، برای طبیعت 🌱',
             '۰۹۱۱۷۴۰۰۲۸۱',
