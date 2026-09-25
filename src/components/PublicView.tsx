@@ -9,7 +9,7 @@
 // No generic orange, no unrelated colors
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty } from '../types';
+import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty, formatStockQty, isKgUnit } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
@@ -20,6 +20,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
 import { SalesQtyStepper } from './SalesQtyStepper';
+import { KgCardQty } from './KgCardQty';
 import { getPersianDateTime, getPersianDate } from '../data/initialData';
 import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from '../router';
 import { ApiError } from '../api/client';
@@ -939,6 +940,45 @@ export const PublicView: React.FC<PublicViewProps> = ({
     });
   };
 
+  const setCartItemQty = (item: MenuItem, qty: number) => {
+    const baseId = item.id.split('-')[0];
+    const originalItem = menuItems.find(m => m.id === baseId || m.id === item.id) || item;
+    const rounded = roundSalesQty(qty, originalItem.unit);
+
+    if (rounded <= 0) {
+      setCart(prev => prev.filter(i => i.menuItem.id !== item.id));
+      return;
+    }
+
+    if (!isPreOrder && originalItem.isAvailable && originalItem.dailyStock !== undefined) {
+      const otherQtyInCart = cart
+        .filter(i => i.menuItem.id !== item.id && (i.menuItem.id === baseId || i.menuItem.id.startsWith(baseId + '-')))
+        .reduce((sum, i) => sum + i.quantity, 0);
+      if (otherQtyInCart + rounded > originalItem.dailyStock) {
+        const unitLabel = getSalesUnitConfig(originalItem.unit).shortLabel;
+        alert(`موجودی آماده تحویل امروز برای «${originalItem.name}» حداکثر ${originalItem.dailyStock.toLocaleString('fa-IR')} ${unitLabel} است.\n\nبرای سفارش تعداد بیشتر، لطفاً نوع سفارش را به «پیش‌سفارش روزهای آینده» تغییر دهید.`);
+        return;
+      }
+    }
+
+    setCart(prev => {
+      const existing = prev.find(i => i.menuItem.id === item.id);
+      if (existing) {
+        return prev.map(i => i.menuItem.id === item.id ? { ...i, quantity: rounded } : i);
+      }
+      return [...prev, { menuItem: item, quantity: rounded }];
+    });
+  };
+
+  const addKgIfMissing = (item: MenuItem) => {
+    const existing = cart.find(i => i.menuItem.id === item.id);
+    if (existing) {
+      setCartToast(`✓ ${item.name} در سبد است`);
+      return;
+    }
+    addToCart(item);
+  };
+
   const updateCartQty = (id: string, qty: number) => {
     if (qty <= 0) {
       setCart(prev => prev.filter(i => i.menuItem.id !== id));
@@ -1631,6 +1671,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredItems.map((item) => {
               const cartQty = cart.reduce((sum, i) => (i.menuItem.id === item.id || i.menuItem.id.startsWith(item.id + '-')) ? sum + i.quantity : sum, 0);
+              const isKg = isKgUnit(item.unit);
 
               return (
                 <motion.div
@@ -1661,7 +1702,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   {cartQty > 0 && (
                     <span className="absolute top-3 left-12 z-10 bg-emerald-600 text-white text-[10px] font-black px-2.5 py-1.5 rounded-full flex items-center gap-1 shadow-md border border-emerald-500/20">
                       <span className="w-1.5 h-1.5 bg-white rounded-full animate-ping"></span>
-                      <span>{cartQty.toLocaleString('fa-IR')} عدد در سبد</span>
+                      <span>{isKg ? `${formatStockQty(cartQty, item.unit)} در سبد` : `${cartQty.toLocaleString('fa-IR')} عدد در سبد`}</span>
                     </span>
                   )}
 
@@ -1709,7 +1750,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <p className="text-slate-500 text-xs line-clamp-2 leading-relaxed h-10">
                         {item.description}
                       </p>
-                      {(() => {
+                      {!isKg && (() => {
                         const baseId = item.id.split('-')[0];
                         const qtyInCart = cart
                           .filter(c => c.menuItem.id === baseId || c.menuItem.id.startsWith(baseId + '-'))
@@ -1749,9 +1790,15 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         }
                         return null;
                       })()}
+                      {isKg && !item.isAvailable && (
+                        <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg w-fit border border-amber-200/60">
+                          <Calendar className="w-3 h-3 text-amber-600" />
+                          <span>موجود برای پیش‌سفارش روزهای آینده</span>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                    <div className={`flex flex-col ${isKg ? '' : 'sm:flex-row'} items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100`}>
                       <div className="text-right flex sm:flex-col justify-between items-center sm:items-start w-full sm:w-auto">
                         <span className="text-slate-400 text-[10px] block font-bold">قیمت محصول</span>
                         <span className="text-slate-950 font-black text-base sm:text-lg">
@@ -1760,7 +1807,47 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       </div>
 
                       <div className="w-full sm:w-auto">
-                        {item.isAvailable ? (
+                        {isKg ? (
+                          <div className="space-y-2">
+                            <KgCardQty
+                              size="card"
+                              unit={item.unit}
+                              stock={item.isAvailable ? item.dailyStock : undefined}
+                              selected={cartQty}
+                              onChange={(qty) => setCartItemQty(item, qty)}
+                            />
+                            {item.isAvailable ? (
+                              cartQty > 0 ? (
+                                <span className="w-full h-11 sm:h-10 justify-center px-3.5 py-2.5 sm:py-2 bg-emerald-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-emerald-600/10 select-none">
+                                  <Check className="w-3.5 h-3.5" />
+                                  در سبد
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    addKgIfMissing(item);
+                                  }}
+                                  className="w-full h-11 sm:h-10 justify-center px-3.5 py-2.5 sm:py-2 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-brand-primary/10 hover:shadow-brand-primary/20 active:scale-95 border-none"
+                                >
+                                  <ShoppingCart className="w-3.5 h-3.5" />
+                                  افزودن به سبد
+                                </button>
+                              )
+                            ) : (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  addKgIfMissing(item);
+                                }}
+                                className="w-full h-11 sm:h-10 justify-center px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-amber-600/10 active:scale-95 border-none"
+                              >
+                                <Calendar className="w-3.5 h-3.5" />
+                                <span>پیش‌سفارش روزهای آینده</span>
+                              </button>
+                            )}
+                          </div>
+                        ) : item.isAvailable ? (
                           addedItemId === item.id ? (
                             <span className="w-full sm:w-auto h-11 sm:h-10 justify-center px-3.5 py-2.5 sm:py-2 bg-emerald-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-emerald-600/10 select-none">
                               <Check className="w-3.5 h-3.5" />
@@ -1938,6 +2025,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               >
                                 <div className="space-y-1 text-right flex-1 min-w-0">
                                   <h4 className="font-bold text-slate-900 text-sm truncate">{item.menuItem.name}</h4>
+                                  <div className="text-xs text-slate-500 font-bold">
+                                    مقدار: {formatSalesQty(item.quantity, item.menuItem.unit)}
+                                  </div>
                                   <div className="text-xs text-slate-400">
                                     قیمت واحد: {item.menuItem.price.toLocaleString('fa-IR')} تومان
                                   </div>
@@ -2942,18 +3032,30 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         .filter(c => c.menuItem.id === baseId || c.menuItem.id.startsWith(baseId + '-'))
                         .reduce((sum, c) => sum + c.quantity, 0);
                       const effectiveStock = Math.max(0, selectedDetailItem.dailyStock - qtyInCart);
+                      const kg = isKgUnit(selectedDetailItem.unit);
                       return (
                         <div className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl w-fit mt-2 ${effectiveStock > 0 ? 'text-brand-primary bg-brand-light' : 'text-amber-800 bg-amber-50 border border-amber-200'}`}>
                           <span className={`w-2 h-2 rounded-full ${effectiveStock > 0 ? 'bg-brand-primary animate-pulse' : 'bg-amber-500'}`}></span>
                           <span>
                             {effectiveStock > 0
-                              ? `موجودی باقی‌مانده امروز: ${effectiveStock.toLocaleString('fa-IR')} عدد`
-                              : `تمام موجودی امروز (${selectedDetailItem.dailyStock.toLocaleString('fa-IR')} عدد) در سبد خرید شماست`}
-                            {qtyInCart > 0 && effectiveStock > 0 && ` (${qtyInCart.toLocaleString('fa-IR')} عدد هم‌اکنون در سبد شماست)`}
+                              ? `موجودی باقی‌مانده امروز: ${kg ? formatStockQty(effectiveStock, selectedDetailItem.unit) : `${effectiveStock.toLocaleString('fa-IR')} عدد`}`
+                              : `تمام موجودی امروز (${kg ? formatStockQty(selectedDetailItem.dailyStock, selectedDetailItem.unit) : `${selectedDetailItem.dailyStock.toLocaleString('fa-IR')} عدد`}) در سبد خرید شماست`}
+                            {qtyInCart > 0 && effectiveStock > 0 && ` (${kg ? formatStockQty(qtyInCart, selectedDetailItem.unit) : `${qtyInCart.toLocaleString('fa-IR')} عدد`} هم‌اکنون در سبد شماست)`}
                           </span>
                         </div>
                       );
                     })()
+                  )}
+                  {isKgUnit(selectedDetailItem.unit) && (
+                    <KgCardQty
+                      size="card"
+                      unit={selectedDetailItem.unit}
+                      stock={selectedDetailItem.isAvailable ? selectedDetailItem.dailyStock : undefined}
+                      selected={cart
+                        .filter(c => c.menuItem.id === selectedDetailItem.id)
+                        .reduce((sum, c) => sum + c.quantity, 0)}
+                      onChange={(qty) => setCartItemQty(selectedDetailItem, qty)}
+                    />
                   )}
                 </div>
 

@@ -22,7 +22,7 @@ interface SalesQtyStepperProps {
   unit?: string | null;
   quantity: number;
   onChange: (qty: number) => void;
-  size?: 'pos' | 'cart' | 'edit';
+  size?: 'pos' | 'cart' | 'edit' | 'card';
 }
 
 export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
@@ -44,7 +44,8 @@ export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
   }, [quantity, focused]);
 
   const bump = (direction: -1 | 1) => {
-    onChange(roundSalesQty(quantity + direction * step, unit));
+    const next = roundSalesQty(quantity + direction * step, unit);
+    onChange(next < 0 ? 0 : next);
   };
 
   const commitDraft = () => {
@@ -63,7 +64,7 @@ export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
   };
 
   const btnClass =
-    size === 'cart'
+    size === 'cart' || size === 'card'
       ? 'w-11 h-11 sm:w-7 sm:h-7 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0'
       : size === 'edit'
         ? 'w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer'
@@ -108,7 +109,7 @@ export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
           }
         }}
         className={
-          size === 'cart'
+          size === 'cart' || size === 'card'
             ? 'w-[5.5rem] h-11 sm:h-7 text-center text-sm sm:text-xs font-black font-mono text-slate-800 border border-slate-200 rounded-lg px-1'
             : size === 'edit'
               ? 'w-16 h-6 text-center font-extrabold font-mono text-slate-800 text-xs border border-slate-200 rounded-lg px-1'

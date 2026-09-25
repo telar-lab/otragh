@@ -111,6 +111,10 @@ export function initialSalesQty(unit?: string | null): number {
   return getSalesUnitConfig(unit).defaultStep;
 }
 
+export function isKgUnit(unit?: string | null): boolean {
+  return getSalesUnitConfig(unit).id === 'kg';
+}
+
 export function formatSalesQty(qty: number, unit?: string | null): string {
   const config = getSalesUnitConfig(unit);
   const milli = Math.round(Math.abs(qty) * 1000);
@@ -118,6 +122,18 @@ export function formatSalesQty(qty: number, unit?: string | null): string {
   const formatted = qty.toLocaleString('fa-IR', {
     minimumFractionDigits: config.id === 'kg' && hasFraction ? 3 : 0,
     maximumFractionDigits: config.id === 'kg' ? 3 : 0,
+  });
+  return `${formatted} ${config.shortLabel}`;
+}
+
+export function formatStockQty(qty: number, unit?: string | null): string {
+  const config = getSalesUnitConfig(unit);
+  if (config.id !== 'kg') {
+    return formatSalesQty(qty, unit);
+  }
+  const formatted = qty.toLocaleString('fa-IR', {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
   });
   return `${formatted} ${config.shortLabel}`;
 }

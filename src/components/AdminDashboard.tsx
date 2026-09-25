@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty, isKgUnit } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { SalesQtyStepper } from './SalesQtyStepper';
+import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
@@ -993,21 +994,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleAddEditingOrderItem = (menuItem: MenuItem) => {
+    const existing = editingOrderItems.find(item => item.menuItemId === menuItem.id);
+    const nextQty = existing
+      ? roundSalesQty(existing.quantity + salesQtyStep(menuItem.unit), menuItem.unit)
+      : initialSalesQty(menuItem.unit);
+    setEditingOrderItemQty(menuItem, nextQty);
+  };
+
+  const setEditingOrderItemQty = (menuItem: MenuItem, qty: number) => {
+    const rounded = roundSalesQty(qty, menuItem.unit);
+    if (rounded <= 0) {
+      setEditingOrderItems(prev => prev.filter(item => item.menuItemId !== menuItem.id));
+      return;
+    }
     setEditingOrderItems(prev => {
       const existing = prev.find(item => item.menuItemId === menuItem.id);
       if (existing) {
-        return prev.map(item => 
-          item.menuItemId === menuItem.id ? { ...item, quantity: roundSalesQty(item.quantity + salesQtyStep(menuItem.unit), menuItem.unit) } : item
-        );
-      } else {
-        return [...prev, {
-          menuItemId: menuItem.id,
-          name: menuItem.name,
-          price: menuItem.price,
-          quantity: initialSalesQty(menuItem.unit),
-          unit: menuItem.unit,
-        }];
+        return prev.map(item => item.menuItemId === menuItem.id ? { ...item, quantity: rounded, unit: menuItem.unit } : item);
       }
+      return [...prev, {
+        menuItemId: menuItem.id,
+        name: menuItem.name,
+        price: menuItem.price,
+        quantity: rounded,
+        unit: menuItem.unit,
+      }];
     });
   };
 
@@ -1448,32 +1459,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const currentQty = existing ? existing.quantity : 0;
     const step = salesQtyStep(item.unit);
     const nextQty = existing ? roundSalesQty(currentQty + step, item.unit) : initialSalesQty(item.unit);
-    if (item.dailyStock !== undefined && item.dailyStock >= 0 && nextQty > item.dailyStock) {
-      alert(`موجودی روزانه برای ${item.name} کافی نیست. (موجودی باقیمانده: ${item.dailyStock.toLocaleString('fa-IR')} ${getSalesUnitConfig(item.unit).shortLabel})`);
-      return;
-    }
-    if (existing) {
-      setPosCart(posCart.map(i => i.menuItemId === item.id ? { ...i, quantity: nextQty, unit: item.unit } : i));
-    } else {
-      setPosCart([...posCart, { menuItemId: item.id, name: item.name, price: item.price, quantity: nextQty, unit: item.unit }]);
-    }
+    setPosItemQty(item, nextQty);
   };
 
   const removeFromCart = (id: string) => {
     setPosCart(posCart.filter(i => i.menuItemId !== id));
   };
 
+  const setPosItemQty = (item: MenuItem, qty: number) => {
+    const rounded = roundSalesQty(qty, item.unit);
+    if (rounded <= 0) {
+      setPosCart(prev => prev.filter(i => i.menuItemId !== item.id));
+      return;
+    }
+    if (item.dailyStock !== undefined && item.dailyStock >= 0 && rounded > item.dailyStock) {
+      alert(`موجودی روزانه برای ${item.name} کافی نیست. (موجودی باقیمانده: ${item.dailyStock.toLocaleString('fa-IR')} ${getSalesUnitConfig(item.unit).shortLabel})`);
+      return;
+    }
+    setPosCart(prev => {
+      const existing = prev.find(i => i.menuItemId === item.id);
+      if (existing) {
+        return prev.map(i => i.menuItemId === item.id ? { ...i, quantity: rounded, unit: item.unit } : i);
+      }
+      return [...prev, { menuItemId: item.id, name: item.name, price: item.price, quantity: rounded, unit: item.unit }];
+    });
+  };
+
   const updateCartQty = (id: string, qty: number) => {
+    const menuItem = menuItems.find(m => m.id === id);
+    if (menuItem) {
+      setPosItemQty(menuItem, qty);
+      return;
+    }
     if (qty <= 0) {
       removeFromCart(id);
       return;
     }
-    const menuItem = menuItems.find(m => m.id === id);
-    if (menuItem && menuItem.dailyStock !== undefined && menuItem.dailyStock >= 0 && qty > menuItem.dailyStock) {
-      alert(`موجودی روزانه برای ${menuItem.name} کافی نیست. (حداکثر موجودی قابل سفارش: ${menuItem.dailyStock.toLocaleString('fa-IR')} ${getSalesUnitConfig(menuItem.unit).shortLabel})`);
-      return;
-    }
-    setPosCart(posCart.map(i => i.menuItemId === id ? { ...i, quantity: qty } : i));
+    setPosCart(prev => prev.map(i => i.menuItemId === id ? { ...i, quantity: qty } : i));
   };
 
   const { subtotal: cartSubtotal, tax: cartTax, total: cartTotal } = useMemo(() => {
@@ -3150,15 +3172,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {filteredMenuItems.map((item) => {
                     const itemCategory = categoriesList.find(c => c.id === item.category || c.name === item.category);
                     const catStyles = getCategoryColorStyles(itemCategory?.backgroundColor);
+                    const isKg = isKgUnit(item.unit);
+                    const itemInPosCart = posCart.find(i => i.menuItemId === item.id);
+                    const qtyInPosCart = itemInPosCart ? itemInPosCart.quantity : 0;
 
                     return (
-                      <button
+                      <div
                         key={item.id}
-                        onClick={() => addToCart(item)}
-                        disabled={!item.isAvailable}
-                        className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between min-h-[116px] cursor-pointer relative overflow-hidden group ${
+                        role={!isKg && item.isAvailable ? 'button' : undefined}
+                        tabIndex={!isKg && item.isAvailable ? 0 : undefined}
+                        onClick={() => {
+                          if (!isKg && item.isAvailable) addToCart(item);
+                        }}
+                        onKeyDown={(event) => {
+                          if (!isKg && item.isAvailable && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault();
+                            addToCart(item);
+                          }
+                        }}
+                        className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between min-h-[116px] relative overflow-hidden group ${
                           item.isAvailable 
-                            ? 'hover:shadow-md active:scale-[0.98]' 
+                            ? (isKg ? 'cursor-default' : 'cursor-pointer hover:shadow-md active:scale-[0.98]')
                             : 'opacity-50 cursor-not-allowed bg-slate-100 border-slate-200'
                         }`}
                         style={item.isAvailable ? {
@@ -3192,24 +3226,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </p>
                         </div>
 
-                        <div className="w-full flex justify-between items-center mt-2 pt-2 border-t border-slate-900/5">
-                          <span className="font-black text-xs text-slate-900 bg-white/70 px-2 py-0.5 rounded-lg border border-slate-200/60 shadow-2xs">
+                        <div className={`w-full mt-2 pt-2 border-t border-slate-900/5 ${isKg && item.isAvailable ? 'space-y-2' : 'flex justify-between items-center'}`}>
+                          <span className="font-black text-xs text-slate-900 bg-white/70 px-2 py-0.5 rounded-lg border border-slate-200/60 shadow-2xs inline-block">
                             {item.price.toLocaleString('fa-IR')} <span className="text-[9px] font-normal text-slate-600">تومان</span>
                           </span>
                           {item.isAvailable ? (
+                            isKg ? (
+                              <KgCardQty
+                                compact
+                                size="card"
+                                unit={item.unit}
+                                stock={item.dailyStock}
+                                selected={qtyInPosCart}
+                                onChange={(qty) => setPosItemQty(item, qty)}
+                              />
+                            ) : (
                             <div className="flex flex-col items-end gap-0.5">
                               {item.dailyStock !== undefined && (
-                                (() => {
-                                  const itemInPosCart = posCart.find(i => i.menuItemId === item.id);
-                                  const qtyInPosCart = itemInPosCart ? itemInPosCart.quantity : 0;
-                                  const effectiveStock = Math.max(0, item.dailyStock - qtyInPosCart);
-                                  return (
-                                    <span className={`text-[8px] font-black px-1.5 py-0.2 rounded-md ${effectiveStock > 0 ? 'text-orange-600 bg-orange-50' : 'text-red-700 bg-red-50 border border-red-100'}`}>
-                                      موجودی: {effectiveStock.toLocaleString('fa-IR')}
-                                      {qtyInPosCart > 0 && ` (${qtyInPosCart.toLocaleString('fa-IR')} در سبد)`}
-                                    </span>
-                                  );
-                                })()
+                                <span className={`text-[8px] font-black px-1.5 py-0.2 rounded-md ${Math.max(0, item.dailyStock - qtyInPosCart) > 0 ? 'text-orange-600 bg-orange-50' : 'text-red-700 bg-red-50 border border-red-100'}`}>
+                                  موجودی: {Math.max(0, item.dailyStock - qtyInPosCart).toLocaleString('fa-IR')}
+                                  {qtyInPosCart > 0 && ` (${qtyInPosCart.toLocaleString('fa-IR')} در سبد)`}
+                                </span>
                               )}
                               <span 
                                 className="text-[9px] font-extrabold px-2 py-0.5 rounded-md border shadow-2xs transition-colors"
@@ -3222,11 +3259,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 + افزودن
                               </span>
                             </div>
+                            )
                           ) : (
                             <span className="text-[9px] bg-red-50 text-red-700 border border-red-100 px-1.5 py-0.5 rounded-md font-bold">ناموجود</span>
                           )}
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -3429,6 +3467,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div key={item.menuItemId} className="flex items-center justify-between py-2 text-xs border-b border-slate-100">
                         <div className="space-y-1">
                           <p className="font-bold text-slate-800">{item.name}</p>
+                          <p className="text-[10px] text-slate-500">مقدار: {formatSalesQty(item.quantity, item.unit ?? menuItems.find(m => m.id === item.menuItemId)?.unit)}</p>
                           <p className="text-[10px] text-slate-400">فی: {item.price.toLocaleString('fa-IR')} تومان</p>
                         </div>
 
@@ -3453,7 +3492,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     {posCart.length === 0 && (
                       <div className="text-center py-8 text-slate-400 text-xs">
-                        سبد اقلام سفارش خالی است. از لیست غذاهای سمت راست، غذاها را کلیک کنید تا به سفارش افزوده شوند.
+                        سبد اقلام سفارش خالی است. غذاهای عددی را از کاتالوگ کلیک کنید؛ برای اقلام کیلوگرمی مقدار را روی کارت وارد کنید.
                       </div>
                     )}
                   </div>
@@ -6215,7 +6254,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="space-y-1.5 pr-1">
                     {menuItems
                       .filter(item => item.isAvailable && item.name.toLowerCase().includes(editingOrderSearchItem.toLowerCase()))
-                      .map(item => (
+                      .map(item => {
+                        const selectedQty = editingOrderItems.find(row => row.menuItemId === item.id)?.quantity ?? 0;
+                        if (isKgUnit(item.unit)) {
+                          return (
+                            <div
+                              key={item.id}
+                              className="w-full text-right bg-white p-2.5 rounded-xl border border-slate-150 space-y-2"
+                            >
+                              <div className="flex items-center justify-between text-xs">
+                                <div className="space-y-0.5">
+                                  <span className="font-bold text-slate-800">{item.name}</span>
+                                  <span className="text-[10px] text-slate-400 block font-mono font-bold">{item.price.toLocaleString('fa-IR')} تومان</span>
+                                </div>
+                              </div>
+                              <KgCardQty
+                                compact
+                                size="edit"
+                                unit={item.unit}
+                                stock={item.dailyStock}
+                                selected={selectedQty}
+                                onChange={(qty) => setEditingOrderItemQty(item, qty)}
+                              />
+                            </div>
+                          );
+                        }
+                        return (
                         <button
                           key={item.id}
                           type="button"
@@ -6231,7 +6295,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             افزودن
                           </span>
                         </button>
-                      ))}
+                        );
+                      })}
                   </div>
                 </div>
 
