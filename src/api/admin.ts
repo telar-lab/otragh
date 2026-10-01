@@ -137,3 +137,26 @@ export async function updateAdminSettings(input: Record<string, unknown>): Promi
   const data = await apiPatch<ApiStoreSettings>('/api/v1/admin/settings', input);
   return mapApiStoreSettings(data);
 }
+
+export interface PrelaunchResetResult {
+  deleted: Record<string, number>;
+  retained: Record<string, number>;
+  next_invoice_number: string;
+  next_customer_code: string;
+}
+
+export async function runPrelaunchReset(input: {
+  confirmation: string;
+  backupAcknowledged: boolean;
+  idempotencyKey: string;
+}): Promise<PrelaunchResetResult> {
+  await ensureCsrfCookie();
+  return apiPost<PrelaunchResetResult>(
+    '/api/v1/admin/operations/prelaunch-reset',
+    {
+      confirmation: input.confirmation,
+      backup_acknowledged: input.backupAcknowledged,
+    },
+    { headers: { 'Idempotency-Key': input.idempotencyKey } },
+  );
+}

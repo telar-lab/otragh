@@ -30,6 +30,8 @@ import {
   updateCategory,
   updateMenuItem,
   uploadMedia,
+  runPrelaunchReset,
+  type PrelaunchResetResult,
 } from '../api/admin';
 import {
   archiveAdminCustomer,
@@ -283,6 +285,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetConfirmInput, setResetConfirmInput] = useState('');
+  const [resetBackupAck, setResetBackupAck] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetIdempotencyKey, setResetIdempotencyKey] = useState('');
+  const [resetResult, setResetResult] = useState<PrelaunchResetResult | null>(null);
   const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('customerCode');
   const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('asc');
   const [customerPage, setCustomerPage] = useState(1);
@@ -370,6 +376,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return err.message || fallback;
     }
     return fallback;
+  };
+
+  const openPrelaunchResetModal = () => {
+    setResetConfirmInput('');
+    setResetBackupAck(false);
+    setResetResult(null);
+    setResetBusy(false);
+    setResetIdempotencyKey(
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `reset-${Date.now()}`,
+    );
+    setShowResetConfirm(true);
+  };
+
+  const handlePrelaunchReset = async () => {
+    if (!isApiConnected) {
+      setAdminToast({
+        message: 'بازنشانی پیش از افتتاح فقط وقتی سرور وصل است اجرا می‌شود.',
+        type: 'error',
+      });
+      return;
+    }
+    const confirmation = resetConfirmInput.trim();
+    if (!resetBackupAck || (confirmation.toUpperCase() !== 'RESET' && confirmation !== 'ریست')) {
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const result = await runPrelaunchReset({
+        confirmation,
+        backupAcknowledged: true,
+        idempotencyKey: resetIdempotencyKey,
+      });
+      setResetResult(result);
+      setCustomers([]);
+      setOrders([]);
+      setSmsCampaigns([]);
+      setPosCart([]);
+      setMenuItems([]);
+      setCategories?.([]);
+      await onCatalogRefresh?.();
+      setAdminToast({
+        message: `بازنشانی انجام شد. فاکتور بعدی ${result.next_invoice_number} و کد اشتراک بعدی ${result.next_customer_code} است.`,
+        type: 'success',
+      });
+    } catch (err) {
+      setAdminToast({
+        message: catalogErrorMessage(err, 'بازنشانی پیش از افتتاح ناموفق بود.'),
+        type: 'error',
+      });
+    } finally {
+      setResetBusy(false);
+    }
   };
 
   useEffect(() => {
@@ -5201,27 +5261,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             </form>
 
-            {/* DEVELOPER SETTINGS - LOCAL STATE CLEAR */}
+            {/* PRE-LAUNCH SERVER RESET */}
             <div className="mt-8 pt-6 border-t border-slate-150 space-y-3">
-              <h4 className="font-extrabold text-xs text-red-600">تنظیمات پیشرفته (پاکسازی نمایش محلی)</h4>
-              <p className="text-slate-400 text-[11px] leading-relaxed">
-                این دکمه فقط لیست مشتریان و سفارشات را در حافظه React پاک می‌کند و داده‌های سرور را حذف نمی‌کند.
+              <h4 className="font-extrabold text-xs text-red-600">بازنشانی پیش از افتتاح (داده سرور)</h4>
+              <p className="text-slate-500 text-[11px] leading-relaxed">
+                مشتریان، سفارش‌ها، فاکتورها، منو، تصاویر غذا، کوپن‌ها و پیامک‌های عملیاتی از سرور حذف می‌شوند. حساب مدیر، تنظیمات فروشگاه و لاگ‌های امنیتی/حسابرسی باقی می‌مانند. فاکتور بعدی ۱۰۱ و کد اشتراک بعدی ۱۰۰۱ خواهد بود. قبل از اجرا از cPanel نسخه پشتیبان بگیرید.
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setCustomers([]);
-                  setOrders([]);
-                  setSmsCampaigns([]);
-                  setAdminToast({
-                    message: 'لیست محلی مشتریان و سفارشات پاک شد. داده‌های سرور پاک نمی‌شوند.',
-                    type: 'success',
-                  });
-                }}
-                className="w-full py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 hover:border-red-300 font-bold rounded-lg text-xs cursor-pointer transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+                onClick={openPrelaunchResetModal}
+                disabled={!isApiConnected}
+                className="w-full py-2 bg-red-50 hover:bg-red-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-red-700 border border-red-200 hover:border-red-300 font-bold rounded-lg text-xs cursor-pointer transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
               >
                 <Trash2 className="w-4 h-4" />
-                پاک‌سازی نمایش محلی (بدون حذف داده سرور)
+                بازنشانی داده عملیاتی روی سرور
               </button>
             </div>
 
@@ -6792,84 +6845,97 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* MODAL: CONFIRM DATABASE RESET */}
+      {/* MODAL: CONFIRM PRE-LAUNCH SERVER RESET */}
       {showResetConfirm && (
         <div 
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in" 
           style={{ direction: 'rtl' }}
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full flex flex-col max-h-[90vh] overflow-hidden">
-            {/* Modal Header */}
             <div className="bg-slate-950 text-white px-5 py-4 flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 text-red-500 animate-pulse-slow" />
-                <span className="font-extrabold text-sm text-white">بازنشانی کامل پایگاه‌داده به کدهای سورس جدید</span>
+                <span className="font-extrabold text-sm text-white">بازنشانی پیش از افتتاح</span>
               </div>
               <button
                 type="button"
-                onClick={() => setShowResetConfirm(false)}
+                onClick={() => !resetBusy && setShowResetConfirm(false)}
                 className="text-slate-400 hover:text-white p-1.5 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 text-xs">
-              <p className="text-slate-600 text-[11px] leading-relaxed">
-                با این کار تمام تغییرات کش‌شده در مرورگر شما (LocalStorage) به طور کامل پاک شده و مقادیر تازه از کدهای سورس جدید بارگذاری خواهند شد:
-              </p>
-
-              <ul className="list-disc list-inside space-y-1 text-slate-500 pr-2 leading-relaxed text-[10px]">
-                <li>لیست مشتریان جدید شما (محمد گلی، احمد ایلالی، یاسر فرد و...) بارگذاری خواهند شد</li>
-                <li>تمامی قیمت‌ها و منو به کدهای سورس نوسازی می‌شوند</li>
-                <li>تنظیمات هویت شعبه و تلفن‌ها با مقادیر جدید همگام می‌شوند</li>
-              </ul>
-
-              <div className="bg-red-50 text-red-800 p-3.5 rounded-xl text-[10px] leading-relaxed border border-red-150 font-bold font-sans">
-                هشدار: تمام داده‌های قبلی ثبت‌شده روی مرورگر شما پاک شده و مجدداً لود می‌شوند. این عمل غیرقابل بازگشت است.
-              </div>
-
-              <div className="space-y-1.5 text-right">
-                <label className="block text-[10px] font-bold text-slate-700">
-                  جهت تایید، لطفاً کلمه <span className="text-red-600 font-extrabold font-mono select-all">RESET</span> یا <span className="text-red-600 font-extrabold select-all">ریست</span> را در کادر زیر تایپ کنید:
-                </label>
-                <input
-                  type="text"
-                  value={resetConfirmInput}
-                  onChange={(e) => setResetConfirmInput(e.target.value)}
-                  placeholder="تایپ کلمه تایید..."
-                  className="w-full bg-white border border-slate-200 focus:border-red-500 rounded-xl py-2 px-3 text-center text-xs font-bold outline-none transition-all"
-                />
-              </div>
+              {resetResult ? (
+                <div className="space-y-3">
+                  <p className="text-emerald-800 font-bold bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                    بازنشانی انجام شد. فاکتور بعدی {resetResult.next_invoice_number} و کد اشتراک بعدی {resetResult.next_customer_code} است.
+                  </p>
+                  <div className="text-[11px] text-slate-600 space-y-1">
+                    <p className="font-extrabold text-slate-800">حذف شد:</p>
+                    <p>مشتریان {resetResult.deleted.customers ?? 0}، سفارش‌ها {resetResult.deleted.orders ?? 0}، اقلام منو {resetResult.deleted.menu_items ?? 0}، دسته‌ها {resetResult.deleted.menu_categories ?? 0}، کوپن‌ها {resetResult.deleted.coupons ?? 0}، تصاویر {resetResult.deleted.media ?? 0}</p>
+                    <p className="font-extrabold text-slate-800 pt-2">باقی ماند:</p>
+                    <p>مدیران {resetResult.retained.admin_users ?? 0}، تنظیمات فروشگاه {resetResult.retained.store_settings ?? 0}، لاگ حسابرسی {resetResult.retained.audit_logs ?? 0}، کانال فروش {resetResult.retained.sales_channels ?? 0}</p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="text-slate-600 text-[11px] leading-relaxed">
+                    این کار داده‌های عملیاتی را از <strong>سرور</strong> حذف می‌کند (مشتریان، سفارش‌ها، فاکتورها، منو، کوپن‌ها، موجودی روز، پیامک‌های کمپین). حساب مدیر و تنظیمات فروشگاه پاک نمی‌شوند.
+                  </p>
+                  <div className="bg-red-50 text-red-800 p-3.5 rounded-xl text-[10px] leading-relaxed border border-red-150 font-bold font-sans">
+                    هشدار: قابل بازگشت فقط از روی نسخه پشتیبان cPanel است. لاگ‌های ورود و تغییرات مدیریتی باقی می‌مانند؛ پیامک‌ها و سوابق مشتری/سفارش حذف می‌شوند.
+                  </div>
+                  <label className="flex items-start gap-2 text-[11px] text-slate-700 font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={resetBackupAck}
+                      onChange={(e) => setResetBackupAck(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>پشتیبان پایگاه‌داده گرفته شد</span>
+                  </label>
+                  <div className="space-y-1.5 text-right">
+                    <label className="block text-[10px] font-bold text-slate-700">
+                      جهت تایید، لطفاً کلمه <span className="text-red-600 font-extrabold font-mono select-all">RESET</span> یا <span className="text-red-600 font-extrabold select-all">ریست</span> را در کادر زیر تایپ کنید:
+                    </label>
+                    <input
+                      type="text"
+                      value={resetConfirmInput}
+                      onChange={(e) => setResetConfirmInput(e.target.value)}
+                      placeholder="تایپ کلمه تایید..."
+                      className="w-full bg-white border border-slate-200 focus:border-red-500 rounded-xl py-2 px-3 text-center text-xs font-bold outline-none transition-all"
+                    />
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* Modal Footer */}
             <div className="p-4 bg-white border-t border-slate-150 flex justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(false)}
-                className="px-4 py-2.5 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer text-xs transition-colors hover:bg-slate-50"
+                disabled={resetBusy}
+                className="px-4 py-2.5 border border-slate-200 text-slate-600 font-bold rounded-xl cursor-pointer text-xs transition-colors hover:bg-slate-50 disabled:opacity-50"
               >
-                انصراف و لغو
+                {resetResult ? 'بستن' : 'انصراف و لغو'}
               </button>
-              <button
-                type="button"
-                disabled={resetConfirmInput.trim().toUpperCase() !== 'RESET' && resetConfirmInput.trim() !== 'ریست'}
-                onClick={() => {
-                  setCustomers([]);
-                  setOrders([]);
-                  setSmsCampaigns([]);
-                  setShowResetConfirm(false);
-                  setAdminToast({
-                    message: 'لیست محلی پاک شد. داده‌های سرور پاک نمی‌شوند.',
-                    type: 'success',
-                  });
-                }}
-                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors"
-              >
-                بله، نمایش محلی پاک شود
-              </button>
+              {!resetResult && (
+                <button
+                  type="button"
+                  disabled={
+                    resetBusy
+                    || !resetBackupAck
+                    || (resetConfirmInput.trim().toUpperCase() !== 'RESET' && resetConfirmInput.trim() !== 'ریست')
+                  }
+                  onClick={() => void handlePrelaunchReset()}
+                  className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold rounded-xl cursor-pointer shadow-md shadow-red-600/10 text-xs border-none transition-colors flex items-center gap-2"
+                >
+                  {resetBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                  بله، داده سرور پاک شود
+                </button>
+              )}
             </div>
           </div>
         </div>

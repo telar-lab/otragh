@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Api\V1\Admin\MenuCategoryController as AdminMenuCategoryController;
 use App\Http\Controllers\Api\V1\Admin\MenuItemController as AdminMenuItemController;
 use App\Http\Controllers\Api\V1\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Api\V1\Admin\PrelaunchResetController as AdminPrelaunchResetController;
 use App\Http\Controllers\Api\V1\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Api\V1\Admin\RetentionPolicyController as AdminRetentionPolicyController;
 use App\Http\Controllers\Api\V1\Admin\ShiftController as AdminShiftController;
@@ -123,6 +124,7 @@ Route::prefix('v1')->group(function (): void {
 
             Route::get('/settings', [AdminStoreSettingController::class, 'show']);
             Route::patch('/settings', [AdminStoreSettingController::class, 'update']);
+            Route::post('/operations/prelaunch-reset', [AdminPrelaunchResetController::class, 'store']);
 
             Route::get('/coupons', [AdminCouponController::class, 'index']);
             Route::post('/coupons', [AdminCouponController::class, 'store']);

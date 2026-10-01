@@ -202,4 +202,5 @@ These routes are not implemented, exposed, or required by version 1. Version 1 P
 | `GET /api/v1/health/ready` | Protected by monitoring token/IP | Database, cache, queue freshness, storage checks |
 | `GET /api/v1/meta` | None | API version, minimum frontend version, server time, timezone |
 | `GET /admin/operations/backups` | Admin auth | Redacted recovery policy, latest database/media backup status, integrity result, off-host replication state and next scheduled run; never returns credentials or archive URLs |
+| `POST /admin/operations/prelaunch-reset` | Admin auth; `Idempotency-Key`; `confirmation=RESET` or `ریست`; `backup_acknowledged=true` | One-shot pre-launch wipe of customers/orders/menu/coupons/SMS/inventory plus counts of deleted vs retained rows; next invoice `101` and next customer code `1001`. Replay of the same key returns the original summary. Audit logs and admin users are kept. See `docs/backend/PRELAUNCH_DATA_RESET.md`. |
 | `GET /admin/operations/restore-drills` | Admin auth; pagination | Quarterly staging restore-drill history, achieved RPO/RTO, verification checks and audit references |

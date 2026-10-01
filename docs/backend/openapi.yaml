@@ -1202,6 +1202,46 @@ paths:
           description: Updated settings
         '409':
           description: Version conflict
+  /admin/operations/prelaunch-reset:
+    post:
+      summary: Pre-launch operational data reset
+      description: >
+        Admin-only wipe of customers, orders, menu, coupons, and related operational
+        data after a manual cPanel backup. Requires Idempotency-Key, confirmation
+        RESET or ریست, and backup_acknowledged=true. Keeps admin users, store
+        settings, and audit logs. Next invoice is 101; next customer code is 1001.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmation, backup_acknowledged]
+              properties:
+                confirmation:
+                  type: string
+                  description: Must be RESET or ریست
+                backup_acknowledged:
+                  type: boolean
+                  description: Must be true; operator confirms a cPanel/database backup exists
+      responses:
+        '200':
+          description: Deleted and retained counts plus next invoice/customer numbers
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Not an admin
+        '409':
+          description: Reset already running, or idempotency key reused with a different payload
+        '422':
+          description: Missing confirmation, backup acknowledgement, or Idempotency-Key
 components:
   securitySchemes:
     monitoringToken:
