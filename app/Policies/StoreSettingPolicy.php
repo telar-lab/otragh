@@ -21,4 +21,9 @@ class StoreSettingPolicy
     {
         return $user->isAdmin();
     }
+
+    public function prelaunchReset(User $user): bool
+    {
+        return $user->isAdmin();
+    }
 }
