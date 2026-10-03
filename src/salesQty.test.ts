@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { formatKgInputValue, formatStockQty, parseSalesQtyInput } from './types';
+import {
+  cartLineVariantKey,
+  catalogMenuItemId,
+  formatKgInputValue,
+  formatStockQty,
+  isSameCartLine,
+  parseSalesQtyInput,
+} from './types';
 
 describe('kg quantity typing', () => {
   it('accepts exact weights that are not 0.250 steps and rejects invalid values', () => {
@@ -33,5 +40,20 @@ describe('kg quantity typing', () => {
     assert.match(formatStockQty(7.6, 'kg'), /۷٫۶۰۰/);
     assert.match(formatStockQty(10, 'kg'), /کیلوگرم/);
     assert.equal(formatStockQty(3, 'portion'), '۳ عدد');
+  });
+});
+
+describe('cart line identity', () => {
+  it('treats a plain catalog item and a default-customization suffix as the same line', () => {
+    assert.equal(catalogMenuItemId('19-معمولی--'), '19');
+    assert.equal(cartLineVariantKey({ id: '19' }), '');
+    assert.equal(cartLineVariantKey({ id: '19-معمولی--' }), '');
+    assert.equal(isSameCartLine({ id: '19' }, { id: '19-معمولی--' }), true);
+  });
+
+  it('keeps genuinely different options as separate lines', () => {
+    assert.equal(isSameCartLine({ id: '19' }, { id: '19-بسیار برشته و ترد--' }), false);
+    assert.equal(isSameCartLine({ id: '19-نان اضافه داغ-' }, { id: '19' }), false);
+    assert.equal(isSameCartLine({ id: '19' }, { id: '20' }), false);
   });
 });

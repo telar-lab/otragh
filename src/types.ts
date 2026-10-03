@@ -138,6 +138,36 @@ export function formatStockQty(qty: number, unit?: string | null): string {
   return `${formatted} ${config.shortLabel}`;
 }
 
+const DEFAULT_ROAST_VARIANT = 'معمولی';
+
+export function catalogMenuItemId(id: string): string {
+  const match = String(id).match(/^(\d+)/);
+  return match ? match[1] : String(id);
+}
+
+export function cartLineVariantKey(item: { id: string }): string {
+  const catalogId = catalogMenuItemId(item.id);
+  const prefix = `${catalogId}-`;
+  if (item.id === catalogId || !item.id.startsWith(prefix)) {
+    return '';
+  }
+  const rest = item.id.slice(prefix.length);
+  if (
+    rest === ''
+    || rest === DEFAULT_ROAST_VARIANT
+    || rest === `${DEFAULT_ROAST_VARIANT}-`
+    || rest === `${DEFAULT_ROAST_VARIANT}--`
+  ) {
+    return '';
+  }
+  return rest;
+}
+
+export function isSameCartLine(a: { id: string }, b: { id: string }): boolean {
+  return catalogMenuItemId(a.id) === catalogMenuItemId(b.id)
+    && cartLineVariantKey(a) === cartLineVariantKey(b);
+}
+
 export function formatKgInputValue(qty: number): string {
   const milli = Math.round(Math.abs(qty) * 1000);
   const whole = Math.floor(milli / 1000);

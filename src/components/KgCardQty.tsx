@@ -29,9 +29,34 @@ export const KgCardQty: React.FC<KgCardQtyProps> = ({
   const remaining = stock === undefined
     ? undefined
     : Math.max(0, roundSalesQty(stock - selected, unit));
-  const labelClass = compact
-    ? 'text-[8px] font-black leading-relaxed space-y-0.5'
-    : 'text-[10px] font-bold leading-relaxed space-y-0.5';
+
+  const stockLabels = stock !== undefined && (
+    compact ? (
+      <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[8px] font-black leading-relaxed">
+        <span className="text-slate-600">موجودی: {formatStockQty(stock, unit)}</span>
+        {selected > 0 && (
+          <span className="text-emerald-700">انتخاب‌شده: {formatStockQty(selected, unit)}</span>
+        )}
+        {remaining !== undefined && selected > 0 && (
+          <span className={remaining > 0 ? 'text-orange-700' : 'text-red-700'}>
+            باقی‌مانده: {formatStockQty(remaining, unit)}
+          </span>
+        )}
+      </div>
+    ) : (
+      <div className="text-[10px] font-bold leading-relaxed space-y-0.5">
+        <div className="text-slate-600">موجودی: {formatStockQty(stock, unit)}</div>
+        {selected > 0 && (
+          <div className="text-emerald-700">انتخاب‌شده: {formatStockQty(selected, unit)}</div>
+        )}
+        {remaining !== undefined && selected > 0 && (
+          <div className={remaining > 0 ? 'text-orange-700' : 'text-red-700'}>
+            باقی‌مانده: {formatStockQty(remaining, unit)}
+          </div>
+        )}
+      </div>
+    )
+  );
 
   return (
     <div
@@ -39,19 +64,7 @@ export const KgCardQty: React.FC<KgCardQtyProps> = ({
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      {stock !== undefined && (
-        <div className={labelClass}>
-          <div className="text-slate-600">موجودی: {formatStockQty(stock, unit)}</div>
-          {selected > 0 && (
-            <div className="text-emerald-700">انتخاب‌شده: {formatStockQty(selected, unit)}</div>
-          )}
-          {remaining !== undefined && selected > 0 && (
-            <div className={remaining > 0 ? 'text-orange-700' : 'text-red-700'}>
-              باقی‌مانده: {formatStockQty(remaining, unit)}
-            </div>
-          )}
-        </div>
-      )}
+      {stockLabels}
       <SalesQtyStepper unit={unit} quantity={selected} onChange={onChange} size={size} />
     </div>
   );

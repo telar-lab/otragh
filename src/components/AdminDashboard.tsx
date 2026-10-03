@@ -3250,7 +3250,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             addToCart(item);
                           }
                         }}
-                        className={`p-3 rounded-xl border text-right transition-all flex flex-col justify-between min-h-[116px] relative overflow-hidden group ${
+                        className={`p-3 rounded-xl border text-right transition-all flex flex-col relative group ${
+                          isKg
+                            ? 'min-h-0 overflow-visible gap-2'
+                            : 'justify-between min-h-[116px] overflow-hidden'
+                        } ${
                           item.isAvailable 
                             ? (isKg ? 'cursor-default' : 'cursor-pointer hover:shadow-md active:scale-[0.98]')
                             : 'opacity-50 cursor-not-allowed bg-slate-100 border-slate-200'
@@ -3294,7 +3298,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             isKg ? (
                               <KgCardQty
                                 compact
-                                size="card"
+                                size="pos"
                                 unit={item.unit}
                                 stock={item.dailyStock}
                                 selected={qtyInPosCart}

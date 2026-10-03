@@ -9,7 +9,7 @@
 // No generic orange, no unrelated colors
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty, formatStockQty, isKgUnit } from '../types';
+import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty, formatStockQty, isKgUnit, catalogMenuItemId, isSameCartLine } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
@@ -287,7 +287,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   // Check if cart contains any items that are out of stock today OR exceed daily stock for today
   const hasOutOfStockItemsInCart = useMemo(() => {
     return cart.some(i => {
-      const baseId = i.menuItem.id.split('-')[0];
+      const baseId = catalogMenuItemId(i.menuItem.id);
       const originalItem = menuItems.find(m => m.id === baseId || m.id === i.menuItem.id);
       if (!originalItem) return !i.menuItem.isAvailable;
       
@@ -897,7 +897,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
   // Cart operations
   const addToCart = (item: MenuItem) => {
-    const baseId = item.id.split('-')[0];
+    const baseId = catalogMenuItemId(item.id);
     const originalItem = menuItems.find(m => m.id === baseId || m.id === item.id) || item;
     const step = salesQtyStep(originalItem.unit);
 
@@ -932,27 +932,29 @@ export const PublicView: React.FC<PublicViewProps> = ({
     }, 1000);
 
     setCart(prev => {
-      const existing = prev.find(i => i.menuItem.id === item.id);
+      const existing = prev.find(i => isSameCartLine(i.menuItem, item));
       if (existing) {
-        return prev.map(i => i.menuItem.id === item.id ? { ...i, quantity: roundSalesQty(i.quantity + step, originalItem.unit) } : i);
+        return prev.map(i => isSameCartLine(i.menuItem, item)
+          ? { ...i, quantity: roundSalesQty(i.quantity + step, originalItem.unit) }
+          : i);
       }
       return [...prev, { menuItem: item, quantity: initialSalesQty(originalItem.unit) }];
     });
   };
 
   const setCartItemQty = (item: MenuItem, qty: number) => {
-    const baseId = item.id.split('-')[0];
+    const baseId = catalogMenuItemId(item.id);
     const originalItem = menuItems.find(m => m.id === baseId || m.id === item.id) || item;
     const rounded = roundSalesQty(qty, originalItem.unit);
 
     if (rounded <= 0) {
-      setCart(prev => prev.filter(i => i.menuItem.id !== item.id));
+      setCart(prev => prev.filter(i => !isSameCartLine(i.menuItem, item)));
       return;
     }
 
     if (!isPreOrder && originalItem.isAvailable && originalItem.dailyStock !== undefined) {
       const otherQtyInCart = cart
-        .filter(i => i.menuItem.id !== item.id && (i.menuItem.id === baseId || i.menuItem.id.startsWith(baseId + '-')))
+        .filter(i => !isSameCartLine(i.menuItem, item) && (i.menuItem.id === baseId || i.menuItem.id.startsWith(baseId + '-')))
         .reduce((sum, i) => sum + i.quantity, 0);
       if (otherQtyInCart + rounded > originalItem.dailyStock) {
         const unitLabel = getSalesUnitConfig(originalItem.unit).shortLabel;
@@ -962,16 +964,16 @@ export const PublicView: React.FC<PublicViewProps> = ({
     }
 
     setCart(prev => {
-      const existing = prev.find(i => i.menuItem.id === item.id);
+      const existing = prev.find(i => isSameCartLine(i.menuItem, item));
       if (existing) {
-        return prev.map(i => i.menuItem.id === item.id ? { ...i, quantity: rounded } : i);
+        return prev.map(i => isSameCartLine(i.menuItem, item) ? { ...i, quantity: rounded } : i);
       }
       return [...prev, { menuItem: item, quantity: rounded }];
     });
   };
 
   const addKgIfMissing = (item: MenuItem) => {
-    const existing = cart.find(i => i.menuItem.id === item.id);
+    const existing = cart.find(i => isSameCartLine(i.menuItem, item));
     if (existing) {
       setCartToast(`✓ ${item.name} در سبد است`);
       return;
@@ -987,7 +989,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
     const targetCartItem = cart.find(i => i.menuItem.id === id);
     if (targetCartItem) {
-      const baseId = targetCartItem.menuItem.id.split('-')[0];
+      const baseId = catalogMenuItemId(targetCartItem.menuItem.id);
       const originalMenuItem = menuItems.find(m => m.id === baseId || m.id === targetCartItem.menuItem.id);
 
       if (!isPreOrder && originalMenuItem && originalMenuItem.dailyStock !== undefined) {
@@ -1122,7 +1124,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
     }
 
     const quoteItems = cart.map((item) => {
-      const rawId = item.menuItem.id.split('-')[0];
+      const rawId = catalogMenuItemId(item.menuItem.id);
       return {
         menu_item_id: Number(rawId),
         quantity: item.quantity,
@@ -1751,7 +1753,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         {item.description}
                       </p>
                       {!isKg && (() => {
-                        const baseId = item.id.split('-')[0];
+                        const baseId = catalogMenuItemId(item.id);
                         const qtyInCart = cart
                           .filter(c => c.menuItem.id === baseId || c.menuItem.id.startsWith(baseId + '-'))
                           .reduce((sum, c) => sum + c.quantity, 0);
@@ -3027,7 +3029,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   {/* Real-time remaining stock indicator */}
                   {selectedDetailItem.dailyStock !== undefined && selectedDetailItem.isAvailable && (
                     (() => {
-                      const baseId = selectedDetailItem.id.split('-')[0];
+                      const baseId = catalogMenuItemId(selectedDetailItem.id);
                       const qtyInCart = cart
                         .filter(c => c.menuItem.id === baseId || c.menuItem.id.startsWith(baseId + '-'))
                         .reduce((sum, c) => sum + c.quantity, 0);
@@ -3167,9 +3169,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       const roastedStr = customRoasted !== 'معمولی' ? ` (${customRoasted})` : '';
                       const customItemName = `${selectedDetailItem.name}${roastedStr}${addonsStr}${notesStr}`;
                       
+                      const hasCustomOptions = customRoasted !== 'معمولی' || customAddons.length > 0 || customNotes.trim() !== '';
                       const customizedItem: MenuItem = {
                         ...selectedDetailItem,
-                        id: `${selectedDetailItem.id}-${customRoasted}-${customAddons.join('-')}-${customNotes.trim()}`,
+                        id: hasCustomOptions
+                          ? `${selectedDetailItem.id}-${customRoasted}-${customAddons.join('-')}-${customNotes.trim()}`
+                          : selectedDetailItem.id,
                         name: customItemName
                       };
 
