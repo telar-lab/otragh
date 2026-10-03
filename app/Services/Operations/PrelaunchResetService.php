@@ -37,6 +37,7 @@ use App\Models\StoreSetting;
 use App\Models\User;
 use App\Models\ZReport;
 use App\Services\Audit\AuditLogger;
+use App\Services\Catalog\CatalogCache;
 use App\Support\SequentialIdentifiers;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
@@ -48,7 +49,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class PrelaunchResetService
 {
-    public function __construct(private readonly AuditLogger $auditLogger) {}
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+        private readonly CatalogCache $catalogCache,
+    ) {}
 
     /**
      * @return array{deleted: array<string, int>, retained: array<string, int>}
@@ -140,6 +144,8 @@ final class PrelaunchResetService
         foreach ($exportPaths as $path) {
             Storage::disk('local')->delete((string) $path);
         }
+
+        $this->catalogCache->flush();
 
         $this->auditLogger->record(
             action: 'admin.prelaunch_reset',
