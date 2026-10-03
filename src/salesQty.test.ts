@@ -7,6 +7,7 @@ import {
   formatStockQty,
   isSameCartLine,
   parseSalesQtyInput,
+  resolveStorefrontCategories,
 } from './types';
 
 describe('kg quantity typing', () => {
@@ -55,5 +56,28 @@ describe('cart line identity', () => {
     assert.equal(isSameCartLine({ id: '19' }, { id: '19-بسیار برشته و ترد--' }), false);
     assert.equal(isSameCartLine({ id: '19-نان اضافه داغ-' }, { id: '19' }), false);
     assert.equal(isSameCartLine({ id: '19' }, { id: '20' }), false);
+  });
+});
+
+describe('storefront categories', () => {
+  it('does not inject demo categories when the live catalog is empty', () => {
+    const pills = resolveStorefrontCategories([], [], { apiOnline: true });
+    assert.deepEqual(pills.map((c) => c.id), ['all']);
+    assert.equal(pills.some((c) => c.id === 'roasted'), false);
+  });
+
+  it('shows live catalog categories and keeps the all-items filter', () => {
+    const pills = resolveStorefrontCategories(
+      [{ id: '12', name: 'تست کیلو' }],
+      [{ category: '12' }],
+      { apiOnline: true },
+    );
+    assert.deepEqual(pills.map((c) => c.id), ['all', '12']);
+    assert.equal(pills[1]?.name, 'تست کیلو');
+  });
+
+  it('keeps offline demo categories only when the API is unavailable', () => {
+    const pills = resolveStorefrontCategories([], [], { apiOnline: false });
+    assert.equal(pills.some((c) => c.id === 'roasted'), true);
   });
 });

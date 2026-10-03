@@ -19,6 +19,10 @@ Customers (and customer-role users/sessions), orders/invoices, payments, SMS cam
 
 SMS operational messages are deleted because they contain customer phones. That is required for a clean customer-facing launch.
 
+The catalog cache (`CatalogCache`) is flushed after the wipe so public `/api/v1/storefront` and admin menu lists do not keep deleted categories or items for the remaining TTL.
+
+The public storefront category pills come from that live catalog. An empty catalog stays empty (only the «همه آیتم‌ها» filter chrome). Hardcoded demo category names are not shown while the API is online.
+
 ## What is kept
 
 Admin/staff users, store settings, legal documents, sales channels, notification templates, retention policies, and **audit logs** (login and administrative security records). A new `admin.prelaunch_reset` audit row is appended with delete **counts only** (no phones).

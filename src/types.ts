@@ -11,6 +11,48 @@ export interface Category {
   backgroundColor?: string; // Hex color for visual identification (e.g., '#ea580c')
 }
 
+export const STOREFRONT_ALL_CATEGORY: Category = { id: 'all', name: 'همه آیتم‌ها' };
+
+const OFFLINE_DEMO_CATEGORIES: Category[] = [
+  { id: 'roasted', name: 'برشته و زغالی' },
+  { id: 'crispy', name: 'سوخاری و کرانچی' },
+  { id: 'combos', name: 'پکیج‌های اقتصادی' },
+  { id: 'sides', name: 'پیش‌غذا و دورچین' },
+  { id: 'drinks', name: 'نوشیدنی‌ها' },
+];
+
+/** Live catalog only. Demo names are for offline SPA, not an empty server catalog. */
+export function resolveStorefrontCategories(
+  catalog: Category[],
+  menuItems: Array<{ category?: string }>,
+  options?: { apiOnline?: boolean },
+): Category[] {
+  const list: Category[] = [STOREFRONT_ALL_CATEGORY];
+  const addedIds = new Set<string>(['all']);
+
+  catalog.forEach((category) => {
+    list.push({ id: category.id, name: category.name });
+    addedIds.add(category.id);
+    addedIds.add(category.name);
+  });
+
+  menuItems.forEach((item) => {
+    if (item.category && !addedIds.has(item.category)) {
+      list.push({ id: item.category, name: item.category });
+      addedIds.add(item.category);
+    }
+  });
+
+  if (list.length === 1 && options?.apiOnline === false) {
+    OFFLINE_DEMO_CATEGORIES.forEach((category) => {
+      list.push(category);
+      addedIds.add(category.id);
+    });
+  }
+
+  return list;
+}
+
 export interface CategoryColorSwatch {
   id: string;
   name: string;

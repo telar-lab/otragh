@@ -145,4 +145,30 @@ class PrelaunchResetTest extends ApiTestCase
 
         $this->assertSame(0, Customer::query()->count());
     }
+
+    public function test_reset_flushes_storefront_catalog_cache(): void
+    {
+        StoreSetting::factory()->create();
+        $admin = User::factory()->admin()->create();
+        MenuItem::factory()->create(['name' => 'Cached Wings']);
+
+        $warm = $this->getJson('/api/v1/storefront?include=categories');
+        $warm->assertOk();
+        $this->assertNotEmpty($warm->json('data.categories'));
+        $this->assertNotEmpty($warm->json('data.items'));
+
+        $this->actingAs($admin);
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/operations/prelaunch-reset', [
+            'confirmation' => 'RESET',
+            'backup_acknowledged' => true,
+        ])->assertOk();
+
+        $fresh = $this->getJson('/api/v1/storefront?include=categories');
+        $fresh->assertOk();
+        $this->assertSame([], $fresh->json('data.categories'));
+        $this->assertSame([], $fresh->json('data.items'));
+    }
 }

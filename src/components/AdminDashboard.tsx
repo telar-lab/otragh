@@ -332,16 +332,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editingCategoryColorInput, setEditingCategoryColorInput] = useState('#ea580c');
   const [categoryNotice, setCategoryNotice] = useState<string | null>(null);
 
-  // Unified Categories list
-  const categoriesList = useMemo(() => {
-    return categoriesProp || [
-      { id: 'roasted', name: 'برشته و زغالی (بریونی)', backgroundColor: '#ea580c' },
-      { id: 'crispy', name: 'سوخاری و کرانچی', backgroundColor: '#dc2626' },
-      { id: 'combos', name: 'پکیج‌های اقتصادی', backgroundColor: '#7c3aed' },
-      { id: 'sides', name: 'پیش‌غذا و دورچین', backgroundColor: '#059669' },
-      { id: 'drinks', name: 'نوشیدنی‌ها', backgroundColor: '#0284c7' },
-    ];
-  }, [categoriesProp]);
+  const categoriesList = useMemo(() => categoriesProp ?? [], [categoriesProp]);
 
   const defaultMenuCategoryId = categoriesList[0]?.id ?? '';
 

@@ -21,18 +21,7 @@ export default function App() {
 
   useEffect(() => installFormErrorLogging(), []);
 
-  const [categories, setCategories] = useState<Category[]>(() => {
-    try {
-      const saved = localStorage.getItem('otragh_categories');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return INITIAL_CATEGORIES;
-  });
+  const [categories, setCategories] = useState<Category[]>([]);
 
   useEffect(() => {
     try {
@@ -42,7 +31,7 @@ export default function App() {
     }
   }, [categories]);
 
-  const [menuItems, setMenuItems] = useState<MenuItem[]>(INITIAL_MENU_ITEMS);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [customers, setCustomers] = useState<Customer[]>(() => {
     try {
       const saved = localStorage.getItem('otragh_customers');
@@ -168,6 +157,8 @@ export default function App() {
         if (cancelled) return;
         setApiOnline(false);
         setApiLoadError(error instanceof Error ? error.message : 'API unavailable');
+        setCategories(INITIAL_CATEGORIES);
+        setMenuItems(INITIAL_MENU_ITEMS);
         try {
           const me = await fetchMe();
           if (!cancelled) setCurrentUser(me);

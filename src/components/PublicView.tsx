@@ -9,7 +9,7 @@
 // No generic orange, no unrelated colors
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty, formatStockQty, isKgUnit, catalogMenuItemId, isSameCartLine } from '../types';
+import { MenuItem, StoreSettings, User, Order, Customer, Category, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty, formatStockQty, isKgUnit, catalogMenuItemId, isSameCartLine, resolveStorefrontCategories } from '../types';
 import { 
   Search, Flame, MapPin, Phone, Clock, ShoppingBag, ShieldCheck, 
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
@@ -156,7 +156,7 @@ function newIdempotencyKey(): string {
 export const PublicView: React.FC<PublicViewProps> = ({ 
   menuItems, 
   setMenuItems,
-  categories: categoriesProp,
+  categories: categoriesProp = [],
   setCategories,
   settings, 
   onEnterAdmin,
@@ -826,41 +826,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
     }
   };
 
-  const categories = useMemo(() => {
-    const list: { id: string; name: string }[] = [{ id: 'all', name: 'همه آیتم‌ها' }];
-    const addedIds = new Set<string>();
-
-    if (categoriesProp && categoriesProp.length > 0) {
-      categoriesProp.forEach(c => {
-        list.push({ id: c.id, name: c.name });
-        addedIds.add(c.id);
-        addedIds.add(c.name);
-      });
-    } else {
-      const defaults = [
-        { id: 'roasted', name: 'برشته و زغالی' },
-        { id: 'crispy', name: 'سوخاری و کرانچی' },
-        { id: 'combos', name: 'پکیج‌های اقتصادی' },
-        { id: 'sides', name: 'پیش‌غذا و دورچین' },
-        { id: 'drinks', name: 'نوشیدنی‌ها' },
-      ];
-      defaults.forEach(c => {
-        list.push(c);
-        addedIds.add(c.id);
-        addedIds.add(c.name);
-      });
-    }
-
-    // Append any extra item categories
-    menuItems.forEach(item => {
-      if (item.category && !addedIds.has(item.category)) {
-        list.push({ id: item.category, name: item.category });
-        addedIds.add(item.category);
-      }
-    });
-
-    return list;
-  }, [categoriesProp, menuItems]);
+  const categories = useMemo(
+    () => resolveStorefrontCategories(categoriesProp, menuItems, { apiOnline }),
+    [categoriesProp, menuItems, apiOnline],
+  );
 
   const getCategoryName = (catId: string) => {
     if (!catId) return 'سایر';
