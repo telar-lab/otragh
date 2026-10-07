@@ -148,6 +148,18 @@ case "$PUBLIC_PATH/" in "$HOME/"*) ;; *) fail "PUBLIC_PATH must stay inside $HOM
 releases_root="${RELEASES_PATH:-$HOME/otragh-releases/backend}"
 case "$releases_root/" in "$HOME/"*) ;; *) fail "RELEASES_PATH must stay inside $HOME" ;; esac
 
+if [[ "${DEPLOY_BRANCH:-}" == "deploy/production" ]]; then
+  case "$PUBLIC_PATH" in
+    *dev.otragh3.ir*) fail "Production PUBLIC_PATH must not be the staging document root" ;;
+  esac
+  case "$APP_ROOT" in
+    */otragh-app) fail "Production APP_ROOT must not reuse the staging app root" ;;
+  esac
+  case "$releases_root" in
+    */otragh-releases/backend) fail "Production RELEASES_PATH must not reuse staging releases" ;;
+  esac
+fi
+
 prune_backend_releases() {
   local extra_id="${1:-}"
   local marker="" current_id="" wrapper_id=""
