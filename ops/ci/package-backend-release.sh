@@ -45,6 +45,7 @@ cp "$project_root/ops/cpanel/prune-backend-releases.sh" "$output_dir/ops/cpanel/
 cp "$project_root/ops/cpanel/run-scheduler.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/run-queue-worker.sh" "$output_dir/ops/cpanel/"
 cp "$project_root/ops/cpanel/backend-deploy.env.example" "$output_dir/ops/cpanel/"
+cp "$project_root/ops/cpanel/production-deploy.env.example" "$output_dir/ops/cpanel/"
 chmod 0755 "$output_dir/ops/cpanel/"*.sh
 
 # Overlay the compiled SPA into Laravel public/, but keep Laravel's front
