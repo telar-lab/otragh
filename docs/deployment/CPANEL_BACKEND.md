@@ -180,3 +180,66 @@ warnings, exception stacks). In `/admin/logs`, grep `Failed API` or a `request_i
 Re-run `deploy-backend.sh` with the previous 40-character release ID copied from `$HOME/otragh-releases/backend/`.
 
 Successful deploys prune older copies under `RELEASES_PATH`, keeping the newest `KEEP_RELEASES` (default **3**, override in `backend-deploy.env`). The live marker, `APP_ROOT/current`, and the release required by document-root `index.php` are never pruned. Poll also runs `--prune-only` when HEAD did not change, so leftovers are cleaned without a new apply. If the host file still has `KEEP_RELEASES=5`, edit it to `3` (that file is not in git). Health check runs before prune so a failing `/up` keeps rollback copies.
+
+## Production (`otragh3.ir`)
+
+`main` publishes **`deploy/staging` only**. Production moves only when someone runs **Promote staging release to production** (`.github/workflows/promote-production.yml`) with the full 40-character commit that is already on `deploy/staging`. That push is fast-forward only. It does not rebuild the app and it does not deploy from `main`.
+
+The value to promote is the **packaged** `deploy/staging` commit (the one cPanel checks out), not the `source_commit` inside `release-manifest.json`. Read it with:
+
+```bash
+git fetch origin deploy/staging
+git rev-parse origin/deploy/staging
+git show origin/deploy/staging:release-manifest.json
+```
+
+### Isolation
+
+Production must not reuse the staging database, app root, document root, storage, or release directory.
+
+| | Staging | Production |
+|---|---|---|
+| Domain | `https://dev.otragh3.ir` | `https://otragh3.ir` |
+| Deploy branch | `deploy/staging` | `deploy/production` |
+| Config file | `$HOME/.config/otragh/backend-deploy.env` | `$HOME/.config/otragh/production-deploy.env` |
+| App root | `$HOME/otragh-app` | `$HOME/otragh-production-app` |
+| Releases | `$HOME/otragh-releases/backend` | `$HOME/otragh-releases/production` |
+| Git clone | `repositories/otragh-backend` | `repositories/otragh-production` |
+
+`deploy-backend.sh` refuses a production config whose `PUBLIC_PATH` contains `dev.otragh3.ir`, whose `APP_ROOT` is `$HOME/otragh-app`, or whose `RELEASES_PATH` is the staging release directory.
+
+On `APP_URL=https://otragh3.ir`, `php artisan otragh:validate-environment --deploy` requires `APP_ENV=production`, `OTRAGH_SMS_DRIVER=smsir`, invoice template id, `OTRAGH_PAYMENT_DRIVER=zarinpal`, a Zarinpal callback on `otragh3.ir`, and a database name that does not contain `staging`. `OTRAGH_DEBUG_TOKEN` and the OTP ops mirror must be unset. Do not commit that `.env`.
+
+### One-time cPanel setup
+
+Do this in the cPanel dashboard. This repository cannot create the database, document root, or cron.
+
+1. Create a **new** MySQL database and user (InnoDB, `utf8mb4`). Do not grant it the staging database. Suggested short names: database `otragh_prod`, user `otragh_prd`. Confirm the cPanel-prefixed full names.
+2. Set the `otragh3.ir` document root to the production `PUBLIC_PATH` (not `dev.otragh3.ir`). The domain is not serving the app until this points at the Laravel `public/` publish path.
+3. Clone `https://github.com/telar-lab/otragh.git` outside the web root, for example `$HOME/repositories/otragh-production`, and check out `deploy/production`. Reuse the existing HTTPS token. Do not use the staging clone.
+4. Create `$HOME/otragh-production-app/shared/storage/{app/public,framework/{cache/data,sessions,views},logs}` and `$HOME/otragh-production-app/shared/.env` (`chmod 600`). Copy from `backend/.env.example`, then set production values: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://otragh3.ir`, the new `DB_*`, secure session cookies, `SESSION_DOMAIN=otragh3.ir`, live SMS.ir and Zarinpal values, and a new `APP_KEY`. Leave `OTRAGH_DEBUG_TOKEN` unset. Leave `OTRAGH_OTP_OPS_MIRROR_ENABLED` false.
+5. Copy `ops/cpanel/production-deploy.env.example` to `$HOME/.config/otragh/production-deploy.env` and set `PUBLIC_PATH` to the document root from step 2.
+6. After `deploy/production` exists, add cron. Every command must set `OTRAGH_BACKEND_CONFIG` so it does not read the staging config:
+
+```text
+OTRAGH_BACKEND_CONFIG=$HOME/.config/otragh/production-deploy.env /bin/bash $HOME/repositories/otragh-production/ops/cpanel/poll-and-deploy-backend.sh >> $HOME/logs/otragh-production-deploy.log 2>&1; OTRAGH_BACKEND_CONFIG=$HOME/.config/otragh/production-deploy.env /bin/bash $HOME/repositories/otragh-production/ops/cpanel/prune-backend-releases.sh >> $HOME/logs/otragh-production-prune.log 2>&1
+```
+
+```text
+OTRAGH_BACKEND_CONFIG=$HOME/.config/otragh/production-deploy.env flock -n $HOME/tmp/otragh-production-scheduler.lock /bin/bash $HOME/repositories/otragh-production/ops/cpanel/run-scheduler.sh >> $HOME/logs/otragh-production-scheduler.log 2>&1
+```
+
+```text
+OTRAGH_BACKEND_CONFIG=$HOME/.config/otragh/production-deploy.env flock -n $HOME/tmp/otragh-production-queue.lock /bin/bash $HOME/repositories/otragh-production/ops/cpanel/run-queue-worker.sh >> $HOME/logs/otragh-production-queue.log 2>&1
+```
+
+7. First boot migrates only. Seed once from the materialized release (`php artisan db:seed --force`) so the admin user and store settings exist. `DatabaseSeeder` also loads the demo catalog and coupons. Do **not** run **«بازنشانی داده عملیاتی روی سرور»** until the hosting owner comments `backup done` on the go-live issue. That reset stays on production only and keeps admin, settings, and audit logs.
+
+### Rollback
+
+Use a previous release id under `$HOME/otragh-releases/production` with the production config:
+
+```bash
+OTRAGH_BACKEND_CONFIG=$HOME/.config/otragh/production-deploy.env /bin/bash $HOME/repositories/otragh-production/ops/cpanel/deploy-backend.sh <40-character-release-id>
+```
+

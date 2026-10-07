@@ -106,6 +106,78 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
+    public function test_official_production_host_rejects_staging_services(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'production',
+            'APP_URL' => 'https://otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'DB_CONNECTION' => 'mysql',
+            'DB_HOST' => 'localhost',
+            'DB_DATABASE' => 'ybvjnaiu_otragh_staging',
+            'DB_USERNAME' => 'user',
+            'OTRAGH_SMS_DRIVER' => 'fake',
+            'OTRAGH_PAYMENT_DRIVER' => 'fake',
+            'OTRAGH_DEBUG_TOKEN' => 'secret',
+            'OTRAGH_OTP_OPS_MIRROR_ENABLED' => 'false',
+            'ZARINPAL_CALLBACK_URL' => 'https://dev.otragh3.ir/api/v1/payments/zarinpal/callback',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertContains('OTRAGH_DEBUG_TOKEN must be unset on https://otragh3.ir.', $result['errors']);
+        $this->assertContains('DB_DATABASE must be the production database, not staging.', $result['errors']);
+        $this->assertContains('OTRAGH_SMS_DRIVER must be smsir on https://otragh3.ir.', $result['errors']);
+        $this->assertContains('OTRAGH_PAYMENT_DRIVER must be zarinpal on https://otragh3.ir.', $result['errors']);
+        $this->assertContains('ZARINPAL_CALLBACK_URL must use https://otragh3.ir.', $result['errors']);
+        $this->assertContains('SESSION_DOMAIN must not be the staging host on https://otragh3.ir.', $result['errors']);
+    }
+
+    public function test_official_production_host_accepts_live_config(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'production',
+            'APP_URL' => 'https://otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'otragh3.ir',
+            'DB_CONNECTION' => 'mysql',
+            'DB_HOST' => 'localhost',
+            'DB_DATABASE' => 'ybvjnaiu_otragh_prod',
+            'DB_USERNAME' => 'user',
+            'OTRAGH_SMS_DRIVER' => 'smsir',
+            'SMSIR_API_KEY' => 'key',
+            'SMSIR_OTP_TEMPLATE_ID' => '1',
+            'SMSIR_INVOICE_TEMPLATE_ID' => '2',
+            'OTRAGH_PAYMENT_DRIVER' => 'zarinpal',
+            'ZARINPAL_MERCHANT_ID' => 'merchant',
+            'ZARINPAL_CALLBACK_URL' => 'https://otragh3.ir/api/v1/payments/zarinpal/callback',
+            'OTRAGH_DEBUG_TOKEN' => '',
+            'OTRAGH_OTP_OPS_MIRROR_ENABLED' => 'false',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertSame([], $result['errors']);
+    }
+
+    public function test_staging_host_is_not_subject_to_official_production_rules(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'OTRAGH_SMS_DRIVER' => 'fake',
+            'OTRAGH_PAYMENT_DRIVER' => 'fake',
+            'OTRAGH_DEBUG_TOKEN' => 'staging-token',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertSame([], $result['errors']);
+    }
+
     /** @param array<string, mixed> $overrides
      * @return array<string, mixed>
      */

@@ -142,7 +142,77 @@ final class EnvironmentValidator
             }
         }
 
+        if ($this->isOfficialProductionHost($this->appHost($env))) {
+            array_push($errors, ...$this->officialProductionErrors($env));
+        }
+
         return ['errors' => $errors, 'warnings' => $warnings];
+    }
+
+    /**
+     * @param  array<string, mixed>  $env
+     * @return list<string>
+     */
+    private function officialProductionErrors(array $env): array
+    {
+        $errors = [];
+
+        if ($this->string($env, 'APP_ENV') !== 'production') {
+            $errors[] = 'APP_ENV must be production when APP_URL is https://otragh3.ir.';
+        }
+
+        $appUrl = $this->string($env, 'APP_URL');
+        if (! str_starts_with($appUrl, 'https://otragh3.ir') && ! str_starts_with($appUrl, 'https://www.otragh3.ir')) {
+            $errors[] = 'APP_URL must be https://otragh3.ir for the official production host.';
+        }
+
+        if (! $this->blank($env, 'OTRAGH_DEBUG_TOKEN')) {
+            $errors[] = 'OTRAGH_DEBUG_TOKEN must be unset on https://otragh3.ir.';
+        }
+
+        if ($this->bool($env, 'OTRAGH_OTP_OPS_MIRROR_ENABLED', false)) {
+            $errors[] = 'OTRAGH_OTP_OPS_MIRROR_ENABLED must be false on https://otragh3.ir.';
+        }
+
+        if ($this->string($env, 'OTRAGH_SMS_DRIVER', 'fake') !== 'smsir') {
+            $errors[] = 'OTRAGH_SMS_DRIVER must be smsir on https://otragh3.ir.';
+        } elseif ($this->blank($env, 'SMSIR_INVOICE_TEMPLATE_ID')) {
+            $errors[] = 'SMSIR_INVOICE_TEMPLATE_ID is required on https://otragh3.ir.';
+        }
+
+        if ($this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake') !== 'zarinpal') {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be zarinpal on https://otragh3.ir.';
+        }
+
+        $callbackHost = $this->appHost(['APP_URL' => $this->string($env, 'ZARINPAL_CALLBACK_URL')]);
+        if ($callbackHost !== 'otragh3.ir' && $callbackHost !== 'www.otragh3.ir') {
+            $errors[] = 'ZARINPAL_CALLBACK_URL must use https://otragh3.ir.';
+        }
+
+        $database = strtolower($this->string($env, 'DB_DATABASE'));
+        if ($database === '' || str_contains($database, 'staging') || str_contains($database, 'memory')) {
+            $errors[] = 'DB_DATABASE must be the production database, not staging.';
+        }
+
+        $sessionDomain = strtolower($this->string($env, 'SESSION_DOMAIN'));
+        if (str_contains($sessionDomain, 'dev.otragh3.ir')) {
+            $errors[] = 'SESSION_DOMAIN must not be the staging host on https://otragh3.ir.';
+        }
+
+        return $errors;
+    }
+
+    /** @param array<string, mixed> $env */
+    private function appHost(array $env): string
+    {
+        $host = parse_url($this->string($env, 'APP_URL'), PHP_URL_HOST);
+
+        return is_string($host) ? strtolower($host) : '';
+    }
+
+    private function isOfficialProductionHost(string $host): bool
+    {
+        return $host === 'otragh3.ir' || $host === 'www.otragh3.ir';
     }
 
     /** @param array<string, mixed> $env */

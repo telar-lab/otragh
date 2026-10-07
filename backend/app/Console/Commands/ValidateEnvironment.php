@@ -43,6 +43,8 @@ final class ValidateEnvironment extends Command
             'OTRAGH_MONITORING_TOKEN' => config('otragh.monitoring.token'),
             'OTRAGH_MONITORING_ALLOWED_IPS' => implode(',', config('otragh.monitoring.allowed_ips', [])),
             'OTRAGH_ADMIN_PASSWORD' => config('otragh.admin.password'),
+            'OTRAGH_DEBUG_TOKEN' => config('otragh.debug_api.token'),
+            'OTRAGH_OTP_OPS_MIRROR_ENABLED' => config('otragh.otp.ops_mirror_enabled') ? 'true' : 'false',
         ];
 
         $result = $validator->validate($env, (bool) $this->option('deploy'));
