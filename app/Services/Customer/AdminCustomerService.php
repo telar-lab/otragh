@@ -64,7 +64,7 @@ final class AdminCustomerService
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sort, $direction);
 
-        return $query->paginate($perPage);
+        return $query->with('addresses')->paginate($perPage);
     }
 
     /**
