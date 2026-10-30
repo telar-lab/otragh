@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Support\EnforcesOptimisticLock;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -168,5 +169,45 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Effective gateway/ledger payment status for edit rules.
+     * No payment rows means unpaid (pending), not paid.
+     */
+    public function effectivePaymentStatus(): PaymentStatus
+    {
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        if ($payments->contains(fn (Payment $payment): bool => $payment->status === PaymentStatus::Paid)) {
+            return PaymentStatus::Paid;
+        }
+
+        $latest = $payments->sortByDesc('id')->first();
+        if ($latest === null) {
+            return PaymentStatus::Pending;
+        }
+
+        return $latest->status;
+    }
+
+    /**
+     * Invoice content may be edited for pending/confirmed, or completed-but-unpaid (B1).
+     * Cancelled, voided, and completed+paid (C1) stay locked.
+     */
+    public function isInvoiceEditable(): bool
+    {
+        if (in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+            return false;
+        }
+
+        if (in_array($this->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
+            return true;
+        }
+
+        return $this->status === OrderStatus::Completed
+            && $this->effectivePaymentStatus() !== PaymentStatus::Paid;
     }
 }

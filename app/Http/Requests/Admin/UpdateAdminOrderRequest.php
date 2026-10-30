@@ -16,7 +16,7 @@ class UpdateAdminOrderRequest extends FormRequest
     {
         return [
             'version' => ['required', 'integer', 'min:1'],
-            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'manual_discount' => ['sometimes', 'integer', 'min:0'],
             'delivery_fee' => ['sometimes', 'integer', 'min:0'],

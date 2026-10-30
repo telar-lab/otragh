@@ -309,14 +309,25 @@ final class OtpService
             }
 
             $addressProvided = $address !== null && trim($address) !== '';
-            if ($addressProvided && ! $customer->addresses()->exists()) {
-                $customer->addresses()->create([
-                    'label' => 'منزل',
-                    'recipient_name' => $name,
-                    'recipient_phone' => $challenge->normalized_phone,
-                    'address_line' => trim($address),
-                    'is_default' => true,
-                ]);
+            if ($addressProvided) {
+                $trimmedAddress = trim($address);
+                $defaultAddress = $customer->addresses()->where('is_default', true)->first()
+                    ?? $customer->addresses()->first();
+                if ($defaultAddress === null) {
+                    $customer->addresses()->create([
+                        'label' => 'منزل',
+                        'recipient_name' => $name,
+                        'recipient_phone' => $challenge->normalized_phone,
+                        'address_line' => $trimmedAddress,
+                        'is_default' => true,
+                    ]);
+                } elseif (trim((string) $defaultAddress->address_line) === '') {
+                    $defaultAddress->forceFill([
+                        'address_line' => $trimmedAddress,
+                        'recipient_name' => $defaultAddress->recipient_name ?: $name,
+                        'recipient_phone' => $defaultAddress->recipient_phone ?: $challenge->normalized_phone,
+                    ])->save();
+                }
             }
 
             $challenge->forceFill(['consumed_at' => now('UTC')])->save();
@@ -334,7 +345,7 @@ final class OtpService
             );
 
             return [
-                'user' => $user->load('customer'),
+                'user' => $user->load(['customer.addresses']),
                 'role' => $user->role->value,
                 'verification_token' => null,
             ];

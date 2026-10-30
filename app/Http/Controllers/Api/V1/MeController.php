@@ -15,7 +15,7 @@ final class MeController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        $user = $this->authenticatedUser($request)->load('customer');
+        $user = $this->authenticatedUser($request)->load(['customer.addresses']);
 
         return ApiResponse::success([
             'user' => UserResource::make($user),
@@ -40,9 +40,11 @@ final class MeController extends Controller
 
         $user->save();
 
+        $fresh = $user->fresh()->load(['customer.addresses']);
+
         return ApiResponse::success([
-            'user' => UserResource::make($user->fresh()->load('customer')),
-            'customer' => $user->customer ? CustomerResource::make($user->customer) : null,
+            'user' => UserResource::make($fresh),
+            'customer' => $fresh->customer ? CustomerResource::make($fresh->customer) : null,
         ]);
     }
 

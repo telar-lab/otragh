@@ -25,6 +25,10 @@ class CustomerResource extends JsonResource
             'total_orders' => $this->total_orders,
             'total_spent' => $this->total_spent,
             'version' => $this->version,
+            'addresses' => $this->whenLoaded(
+                'addresses',
+                fn () => CustomerAddressResource::collection($this->addresses)->resolve(),
+            ),
         ];
     }
 }

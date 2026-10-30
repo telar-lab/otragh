@@ -23,6 +23,11 @@ class UpdateCustomerRequest extends FormRequest
             'gender' => ['sometimes', 'nullable', Rule::enum(CustomerGender::class)],
             'customer_code' => ['sometimes', 'nullable', 'string', 'max:10'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'address' => ['sometimes', 'array'],
+            'address.label' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'address.recipient_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'address.recipient_phone' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'address.address_line' => ['required_with:address', 'string', 'max:1000'],
         ];
     }
 }
