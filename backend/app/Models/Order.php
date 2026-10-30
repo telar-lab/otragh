@@ -186,8 +186,11 @@ class Order extends Model
         }
 
         $latest = $payments->sortByDesc('id')->first();
+        if ($latest === null) {
+            return PaymentStatus::Pending;
+        }
 
-        return $latest?->status ?? PaymentStatus::Pending;
+        return $latest->status;
     }
 
     /**
