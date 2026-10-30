@@ -71,11 +71,12 @@ class AdminCustomerManagementTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('data.id', $customerId);
 
-        // List with search
+        // List with search (includes addresses for Admin UI after refresh)
         $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/customers?search=Rezaei')
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
-            ->assertJsonPath('data.0.id', $customerId);
+            ->assertJsonPath('data.0.id', $customerId)
+            ->assertJsonPath('data.0.addresses.0.address_line', 'Sari street 1');
 
         // Update with version
         $update = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [

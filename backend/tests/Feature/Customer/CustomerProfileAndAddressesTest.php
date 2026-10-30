@@ -136,7 +136,8 @@ class CustomerProfileAndAddressesTest extends ApiTestCase
             'name' => 'New Customer',
             'address' => 'Sari, Farhang street',
         ]);
-        $verify->assertOk();
+        $verify->assertOk()
+            ->assertJsonPath('data.customer.addresses.0.address_line', 'Sari, Farhang street');
 
         $customer = Customer::query()->where('normalized_phone', '09125556677')->firstOrFail();
         $this->assertDatabaseHas('customer_addresses', [
@@ -144,6 +145,19 @@ class CustomerProfileAndAddressesTest extends ApiTestCase
             'address_line' => 'Sari, Farhang street',
             'is_default' => true,
         ]);
+
+        $me = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/me');
+        $me->assertOk()
+            ->assertJsonPath('data.customer.addresses.0.address_line', 'Sari, Farhang street')
+            ->assertJsonPath('data.user.customer.addresses.0.address_line', 'Sari, Farhang street');
+
+        $profile = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/customer/profile');
+        $profile->assertOk()
+            ->assertJsonPath('data.addresses.0.address_line', 'Sari, Farhang street');
+
+        $addresses = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/customer/addresses');
+        $addresses->assertOk()
+            ->assertJsonPath('data.0.address_line', 'Sari, Farhang street');
     }
 
     public function test_phone_change_requires_otp_verification_token(): void

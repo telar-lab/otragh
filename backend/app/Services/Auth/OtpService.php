@@ -321,11 +321,13 @@ final class OtpService
                         'address_line' => $trimmedAddress,
                         'is_default' => true,
                     ]);
-                } elseif (trim((string) $defaultAddress->address_line) === '') {
+                } else {
+                    // Registration address always wins for the default row (including claim).
                     $defaultAddress->forceFill([
                         'address_line' => $trimmedAddress,
-                        'recipient_name' => $defaultAddress->recipient_name ?: $name,
-                        'recipient_phone' => $defaultAddress->recipient_phone ?: $challenge->normalized_phone,
+                        'recipient_name' => $name,
+                        'recipient_phone' => $challenge->normalized_phone,
+                        'is_default' => true,
                     ])->save();
                 }
             }

@@ -260,6 +260,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('کد تأیید باید ۶ رقم باشد.');
       return;
     }
+    if (otpPurpose === 'register' && !address.trim()) {
+      setError('لطفاً آدرس تحویل سفارش را وارد کنید.');
+      return;
+    }
     if (verifyInFlight.current || busy) {
       return;
     }
@@ -271,7 +275,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         challenge_id: challengeId,
         code: sanitizedCode,
         ...(otpPurpose === 'register'
-          ? { name: name.trim(), address: address.trim() || undefined }
+          ? { name: name.trim(), address: address.trim() }
           : {}),
       });
 
@@ -322,6 +326,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const cleanPhone = convertPersianDigitsToEnglish(phone).trim();
     if (!name.trim() || !cleanPhone) {
       setError('لطفاً فیلدهای ضروری ستاره‌دار را تکمیل کنید.');
+      return;
+    }
+    if (!address.trim()) {
+      setError('لطفاً آدرس تحویل سفارش را وارد کنید.');
       return;
     }
 
@@ -769,6 +777,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </label>
                 <textarea
                   rows={2}
+                  required
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2 px-3 text-base md:text-xs outline-none transition-all text-right resize-none"

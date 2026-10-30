@@ -58,7 +58,7 @@ interface PublicViewProps {
   settings: StoreSettings;
   onEnterAdmin: () => void;
   currentUser: User | null;
-  setCurrentUser: (user: User | null) => void;
+  setCurrentUser: React.Dispatch<React.SetStateAction<User | null>>;
   onLogout?: () => void | Promise<void>;
   orders: Order[];
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
@@ -477,10 +477,32 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
     let cancelled = false;
     (async () => {
+      // Load addresses independently so an orders/profile failure cannot wipe a saved address.
+      let addresses: Awaited<ReturnType<typeof fetchCustomerAddresses>> = [];
       try {
-        const [profile, addresses, apiOrders] = await Promise.all([
+        addresses = await fetchCustomerAddresses();
+        if (cancelled) return;
+        setAccountAddresses(addresses);
+        const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
+        setProfileAddress(defaultAddr?.address_line || '');
+        setProfileAddresses(addresses.filter((a) => a.id !== defaultAddr?.id).map((a) => a.address_line));
+        if (defaultAddr?.address_line) {
+          setDeliveryAddress((prev) => prev.trim() ? prev : defaultAddr.address_line);
+          setCurrentUser((prev) => prev ? {
+            ...prev,
+            address: defaultAddr.address_line,
+            addresses: addresses.map((a) => a.address_line),
+          } : prev);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.warn(err instanceof ApiError ? err.message : 'بارگذاری آدرس‌های حساب ممکن نشد.');
+        }
+      }
+
+      try {
+        const [profile, apiOrders] = await Promise.all([
           fetchCustomerProfile(),
-          fetchCustomerAddresses(),
           fetchOrders({ per_page: 50 }),
         ]);
         if (cancelled) return;
@@ -488,13 +510,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         setProfileName(profile.name || currentUser.name || '');
         setProfilePhone(profile.phone || currentUser.phone || '');
         setProfileBirthDate(profile.birthDate || '');
-        setAccountAddresses(addresses);
         const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
-        setProfileAddress(defaultAddr?.address_line || '');
-        setProfileAddresses(addresses.filter((a) => a.id !== defaultAddr?.id).map((a) => a.address_line));
-        if (defaultAddr?.address_line && !deliveryAddress.trim()) {
-          setDeliveryAddress(defaultAddr.address_line);
-        }
         const prevMap = new Map<string, Order>(accountOrders.map((o) => [o.id, o]));
         orders.forEach((o) => {
           if (o.items && o.items.length > 0) prevMap.set(o.id, o);
@@ -541,16 +557,16 @@ export const PublicView: React.FC<PublicViewProps> = ({
           setInvoiceLinkError(null);
         }
         setAccountOrders(mapped);
-        setCurrentUser({
-          ...currentUser,
-          name: profile.name || currentUser.name,
-          phone: profile.phone || currentUser.phone,
-          birthDate: profile.birthDate || currentUser.birthDate,
-          membershipCode: profile.membershipCode || currentUser.membershipCode,
-          customerCode: profile.customerCode || currentUser.customerCode,
-          address: defaultAddr?.address_line || currentUser.address,
-          addresses: addresses.map((a) => a.address_line),
-        });
+        setCurrentUser((prev) => prev ? {
+          ...prev,
+          name: profile.name || prev.name,
+          phone: profile.phone || prev.phone,
+          birthDate: profile.birthDate || prev.birthDate,
+          membershipCode: profile.membershipCode || prev.membershipCode,
+          customerCode: profile.customerCode || prev.customerCode,
+          address: defaultAddr?.address_line || prev.address,
+          addresses: addresses.length > 0 ? addresses.map((a) => a.address_line) : prev.addresses,
+        } : prev);
       } catch (err) {
         if (!cancelled) {
           const msg = err instanceof ApiError ? err.message : 'بارگذاری اطلاعات حساب ممکن نشد.';

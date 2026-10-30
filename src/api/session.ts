@@ -1,5 +1,5 @@
 import { apiGet, apiPost, ensureCsrfCookie, ApiError } from './client';
-import type { ApiCustomer, ApiUser } from './types';
+import type { ApiCustomer, ApiCustomerAddress, ApiUser } from './types';
 import type { User } from '../types';
 import { formatNumericIdentifier } from '../utils';
 
@@ -9,23 +9,31 @@ export interface MeResponse {
   customer?: ApiCustomer | null;
 }
 
+function primaryFromAddresses(addresses: ApiCustomerAddress[] | undefined): {
+  address: string;
+  addresses: string[] | undefined;
+} {
+  if (!Array.isArray(addresses) || addresses.length === 0) {
+    return { address: '', addresses: undefined };
+  }
+  const preferred = addresses.find((row) => row.is_default) ?? addresses[0];
+  return {
+    address: preferred?.address_line?.trim() || '',
+    addresses: addresses.map((row) => row.address_line).filter(Boolean),
+  };
+}
+
 export function mapMeToUser(data: MeResponse): User {
   const customer = data.customer ?? data.user.customer ?? null;
   const phone = data.user.phone ?? customer?.phone ?? '';
-  const addresses = customer?.addresses;
-  const preferred = Array.isArray(addresses)
-    ? (addresses.find((row) => row.is_default) ?? addresses[0])
-    : undefined;
-  const address = preferred?.address_line?.trim() || '';
+  const fromCustomer = primaryFromAddresses(customer?.addresses);
   return {
     id: String(data.user.id),
     username: data.user.username ?? phone,
     name: data.user.name,
     phone,
-    address,
-    addresses: Array.isArray(addresses)
-      ? addresses.map((row) => row.address_line).filter(Boolean)
-      : undefined,
+    address: fromCustomer.address,
+    addresses: fromCustomer.addresses,
     role: data.role,
     membershipCode: customer?.membership_code ? formatNumericIdentifier(customer.membership_code) : undefined,
     customerCode: customer?.customer_code ? formatNumericIdentifier(customer.customer_code) : undefined,
@@ -34,11 +42,31 @@ export function mapMeToUser(data: MeResponse): User {
   };
 }
 
+async function hydrateCustomerAddresses(user: User): Promise<User> {
+  if (user.role !== 'customer' || user.address.trim()) {
+    return user;
+  }
+  try {
+    const addresses = await apiGet<ApiCustomerAddress[]>('/api/v1/customer/addresses');
+    const mapped = primaryFromAddresses(addresses);
+    if (!mapped.address) {
+      return user;
+    }
+    return {
+      ...user,
+      address: mapped.address,
+      addresses: mapped.addresses,
+    };
+  } catch {
+    return user;
+  }
+}
+
 export async function fetchMe(): Promise<User | null> {
   await ensureCsrfCookie();
   try {
     const data = await apiGet<MeResponse>('/api/v1/me');
-    return mapMeToUser(data);
+    return hydrateCustomerAddresses(mapMeToUser(data));
   } catch (err) {
     if (typeof window !== 'undefined') {
       try {

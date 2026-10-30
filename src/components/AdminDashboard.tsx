@@ -36,6 +36,7 @@ import {
 import {
   archiveAdminCustomer,
   createAdminCustomer,
+  fetchAdminCustomer,
   fetchAdminCustomers,
   updateAdminCustomer,
 } from '../api/adminCustomers';
@@ -1034,6 +1035,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSelectedCustomerDetail(cust);
     setIsEditingCustomer(false);
     void fetchOrderItemsForCustomer(cust);
+    if (!isApiConnected) return;
+    void fetchAdminCustomer(cust.id)
+      .then((full) => {
+        setSelectedCustomerDetail(full);
+        setCustomers((prev) => prev.map((row) => (row.id === full.id ? { ...row, ...full } : row)));
+      })
+      .catch(() => {
+        // Keep list row if detail refetch fails.
+      });
   };
 
   useEffect(() => {
