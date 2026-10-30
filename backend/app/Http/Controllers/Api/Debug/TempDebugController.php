@@ -64,6 +64,22 @@ final class TempDebugController extends Controller
         return response()->json(['sessions' => $rows]);
     }
 
+    public function otpTest(Request $request, string $challengeId): JsonResponse
+    {
+        $this->assertAllowed($request);
+
+        if (! preg_match('/^[0-9a-fA-F-]{36}$/', $challengeId)) {
+            abort(404);
+        }
+
+        $code = cache()->get('otp:test:'.$challengeId);
+        if (! is_string($code) || $code === '') {
+            abort(404);
+        }
+
+        return response()->json(['challenge_id' => $challengeId, 'code' => $code]);
+    }
+
     public function smsMessages(Request $request): JsonResponse
     {
         $this->assertAllowed($request);

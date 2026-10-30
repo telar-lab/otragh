@@ -53,6 +53,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/sms-messages', [TempDebugController::class, 'smsMessages']);
         Route::get('/sms-config', [TempDebugController::class, 'smsConfig']);
         Route::get('/sms-delivery', [TempDebugController::class, 'smsDelivery']);
+        Route::get('/otp-test/{challengeId}', [TempDebugController::class, 'otpTest']);
     });
 
     Route::prefix('auth')->group(function (): void {
