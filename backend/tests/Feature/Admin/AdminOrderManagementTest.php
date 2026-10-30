@@ -5,10 +5,12 @@ namespace Tests\Feature\Admin;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Support\BusinessDate;
@@ -133,6 +135,81 @@ class AdminOrderManagementTest extends ApiTestCase
 
         $invoice = $this->withHeaders($this->sessionHeaders())->getJson("/api/v1/admin/orders/{$order->id}/invoice");
         $invoice->assertOk()->assertJsonPath('data.order_number', $order->order_number);
+    }
+
+    public function test_admin_can_edit_confirmed_order_items_with_reason(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$order, $item] = $this->createPosOrder($admin, status: 'confirmed', quantity: 2);
+
+        $this->actingAs($admin);
+
+        $edit = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+            'version' => $order->version,
+            'reason' => 'اصلاح تعداد اقلام',
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        ]);
+        $edit->assertOk()
+            ->assertJsonPath('data.order.version', $order->version + 1)
+            ->assertJsonPath('data.order.items.0.quantity', 1);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'order.admin_updated',
+            'resource_type' => 'order',
+            'resource_id' => (string) $order->id,
+        ]);
+
+        $history = $this->withHeaders($this->sessionHeaders())->getJson(
+            '/api/v1/admin/audit-logs?resource_type=order&resource_id='.$order->id.'&action=order.admin_updated'
+        );
+        $history->assertOk();
+        $this->assertGreaterThanOrEqual(1, count($history->json('data')));
+    }
+
+    public function test_admin_can_edit_completed_unpaid_order_b1(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$order, $item] = $this->createPosOrder($admin, status: 'confirmed', quantity: 2);
+        $order->forceFill(['status' => OrderStatus::Completed])->save();
+
+        $this->actingAs($admin);
+
+        $edit = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+            'version' => $order->fresh()->version,
+            'reason' => 'اصلاح فاکتور تکمیل‌شده پرداخت‌نشده',
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        ]);
+        $edit->assertOk()
+            ->assertJsonPath('data.order.status', 'completed')
+            ->assertJsonPath('data.order.order_number', $order->order_number)
+            ->assertJsonPath('data.order.items.0.quantity', 1);
+    }
+
+    public function test_admin_cannot_edit_completed_paid_order_c1(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$order, $item] = $this->createPosOrder($admin, status: 'confirmed', quantity: 1);
+        $order->forceFill(['status' => OrderStatus::Completed])->save();
+        Payment::query()->create([
+            'order_id' => $order->id,
+            'customer_id' => $order->customer_id,
+            'provider' => 'zarinpal',
+            'amount' => $order->total_amount,
+            'currency' => 'IRT',
+            'status' => PaymentStatus::Paid,
+            'authority' => 'A'.Str::upper(Str::random(10)),
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin);
+
+        $edit = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+            'version' => $order->fresh()->version,
+            'reason' => 'تلاش برای ویرایش فاکتور پرداخت‌شده',
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
+        ]);
+        $edit->assertStatus(422);
     }
 
     /**

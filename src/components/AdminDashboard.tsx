@@ -43,6 +43,7 @@ import {
   createAdminOrder,
   fetchAdminOrder,
   fetchAdminOrders,
+  patchAdminOrder,
   sendAdminInvoiceSms,
   transitionAdminOrder,
   voidAdminOrder,
@@ -691,6 +692,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- ORDER EDITING STATE (Modal) ---
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [editingOrderLoading, setEditingOrderLoading] = useState<boolean>(false);
+  const [editingOrderSaving, setEditingOrderSaving] = useState<boolean>(false);
   const [editingOrderItems, setEditingOrderItems] = useState<OrderItem[]>([]);
   const [editingOrderDiscount, setEditingOrderDiscount] = useState<number>(0);
   const [editingOrderDeliveryFee, setEditingOrderDeliveryFee] = useState<number>(0);
@@ -698,6 +700,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editingOrderPaymentMethod, setEditingOrderPaymentMethod] = useState<'cash' | 'pos' | 'online'>('pos');
   const [editingOrderStatus, setEditingOrderStatus] = useState<Order['status']>('pending');
   const [editingOrderSearchItem, setEditingOrderSearchItem] = useState('');
+  const [editingOrderReason, setEditingOrderReason] = useState('');
+  const [editingOrderError, setEditingOrderError] = useState<string | null>(null);
   const [showOrderDeleteConfirm, setShowOrderDeleteConfirm] = useState<boolean>(false);
   const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItem | null>(null);
 
@@ -874,6 +878,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrderPaymentMethod(order.paymentMethod);
     setEditingOrderStatus(order.status);
     setEditingOrderSearchItem('');
+    setEditingOrderReason('');
+    setEditingOrderError(null);
+    setEditingOrderSaving(false);
     setShowOrderDeleteConfirm(false);
 
     // Fetch full order with items from API if connected
@@ -6278,6 +6285,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </select>
                       </div>
                     </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">دلیل ویرایش اقلام/مبالغ (الزامی):</label>
+                      <textarea
+                        value={editingOrderReason}
+                        onChange={(e) => setEditingOrderReason(e.target.value)}
+                        rows={2}
+                        placeholder="مثال: اصلاح تعداد یا حذف قلم اشتباه"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-sky-500 resize-none"
+                      />
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        وضعیت پرداخت: {editingOrder.paymentStatus || 'نامشخص'}
+                        {editingOrder.invoiceEditable === false ? ' — این فاکتور قابل ویرایش محتوا نیست.' : ''}
+                      </p>
+                    </div>
+
+                    {editingOrderError && (
+                      <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold rounded-xl px-3 py-2">
+                        {editingOrderError}
+                      </div>
+                    )}
+
+                    {Array.isArray(editingOrder.statusHistory) && editingOrder.statusHistory.some((row) => row.meta && (row.meta as any).edit) && (
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+                        <h6 className="font-extrabold text-[11px] text-slate-800">تاریخچه ویرایش فاکتور</h6>
+                        {editingOrder.statusHistory
+                          .filter((row) => row.meta && (row.meta as any).edit)
+                          .slice()
+                          .reverse()
+                          .map((row, idx) => (
+                            <div key={`${row.created_at}-${idx}`} className="text-[10px] text-slate-600 border-t border-slate-200/80 pt-1.5">
+                              <div className="font-bold text-slate-800">{row.reason || 'بدون دلیل'}</div>
+                              <div className="font-mono text-slate-400">{row.created_at || ''}</div>
+                              {row.meta && (row.meta as any).before_totals && (row.meta as any).after_totals && (
+                                <div>
+                                  جمع قبل {(row.meta as any).before_totals.total_amount?.toLocaleString?.('fa-IR') ?? (row.meta as any).before_totals.total_amount}
+                                  {' → '}
+                                  جمع بعد {(row.meta as any).after_totals.total_amount?.toLocaleString?.('fa-IR') ?? (row.meta as any).after_totals.total_amount}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -6382,24 +6433,77 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
               <button
                 type="button"
+                disabled={editingOrderSaving}
                 onClick={async () => {
-                  if (isApiConnected && editingOrderStatus !== editingOrder.status
-                    && (editingOrderStatus === 'confirmed' || editingOrderStatus === 'completed' || editingOrderStatus === 'cancelled')) {
+                  const reason = editingOrderReason.trim();
+                  const contentChanged =
+                    JSON.stringify(editingOrderItems.map((i) => ({ id: i.menuItemId, q: i.quantity, p: i.price })))
+                      !== JSON.stringify((editingOrder.items || []).map((i) => ({ id: i.menuItemId, q: i.quantity, p: i.price })))
+                    || editingOrderDiscount !== (editingOrder.discount || 0)
+                    || editingOrderDeliveryFee !== (editingOrder.deliveryFee || 0)
+                    || editingOrderPaymentMethod !== editingOrder.paymentMethod;
+                  const statusChanged = editingOrderStatus !== editingOrder.status
+                    && (editingOrderStatus === 'confirmed' || editingOrderStatus === 'completed' || editingOrderStatus === 'cancelled');
+
+                  if (isApiConnected) {
+                    const lockedPaid = editingOrder.status === 'completed' && editingOrder.paymentStatus === 'paid';
+                    const explicitlyBlocked = editingOrder.invoiceEditable === false;
+                    if ((lockedPaid || explicitlyBlocked) && contentChanged) {
+                      setEditingOrderError(
+                        lockedPaid
+                          ? 'فاکتور پرداخت‌شده قابل ویرایش نیست. خرید جدید را به‌صورت سفارش جدا ثبت کنید.'
+                          : 'این فاکتور در وضعیت فعلی قابل ویرایش نیست.',
+                      );
+                      return;
+                    }
+                    if (contentChanged && reason.length < 3) {
+                      setEditingOrderError('برای ذخیره تغییرات مالی، دلیل ویرایش را به فارسی وارد کنید.');
+                      return;
+                    }
+                    if (editingOrderItems.length === 0 && contentChanged) {
+                      setEditingOrderError('فاکتور باید حداقل یک قلم کالا داشته باشد.');
+                      return;
+                    }
+
+                    setEditingOrderSaving(true);
+                    setEditingOrderError(null);
                     try {
-                      const updated = await transitionAdminOrder(editingOrder.id, editingOrderStatus);
-                      setOrders(prev => prev.map(o => (o.id === editingOrder.id ? {
-                        ...updated,
-                        items: editingOrderItems,
-                        subtotal: editingOrderSubtotal,
-                        discount: editingOrderDiscount,
-                        tax: editingOrderCalculatedTax,
-                        deliveryFee: editingOrderDeliveryFee,
-                        totalAmount: editingOrderCalculatedTotal,
-                        paymentMethod: editingOrderPaymentMethod,
-                      } : o)));
+                      let persisted = editingOrder;
+                      if (contentChanged) {
+                        persisted = await patchAdminOrder(editingOrder.id, {
+                          version: editingOrder.version ?? 1,
+                          reason,
+                          manual_discount: editingOrderDiscount,
+                          delivery_fee: editingOrderDeliveryFee,
+                          payment_method: editingOrderPaymentMethod,
+                          items: editingOrderItems.map((item) => ({
+                            menu_item_id: Number(item.menuItemId),
+                            quantity: item.quantity,
+                            unit_price: item.price,
+                          })),
+                        });
+                      }
+
+                      if (statusChanged) {
+                        // Keep content edits and status transitions as separate API calls.
+                        persisted = await transitionAdminOrder(editingOrder.id, editingOrderStatus, reason || undefined);
+                      }
+
+                      setOrders((prev) => prev.map((o) => (o.id === editingOrder.id ? persisted : o)));
+                      const updatedCustomers = handleRecalculateCustomerStats(
+                        orders.map((o) => (o.id === editingOrder.id ? persisted : o)),
+                        customers,
+                      );
+                      setCustomers(updatedCustomers);
+                      if (selectedCustomerDetail) {
+                        setSelectedCustomerDetail(updatedCustomers.find((c) => c.id === selectedCustomerDetail.id) || null);
+                      }
                       setEditingOrder(null);
+                      setAdminToast({ message: 'تغییرات فاکتور روی سرور ذخیره شد.', type: 'success' });
                     } catch (err) {
-                      alert(catalogErrorMessage(err, 'ذخیره تغییرات سفارش ناموفق بود.'));
+                      setEditingOrderError(catalogErrorMessage(err, 'ذخیره تغییرات سفارش ناموفق بود.'));
+                    } finally {
+                      setEditingOrderSaving(false);
                     }
                     return;
                   }
@@ -6428,9 +6532,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }
                   setEditingOrder(null);
                 }}
-                className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl cursor-pointer shadow-lg shadow-sky-600/10 text-xs border-none transition-colors flex items-center gap-1"
+                className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold rounded-xl cursor-pointer shadow-lg shadow-sky-600/10 text-xs border-none transition-colors flex items-center gap-1"
               >
-                <Check className="w-4 h-4" />
+                {editingOrderSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 <span>ثبت تغییرات سفارش</span>
               </button>
             </div>
@@ -6577,18 +6681,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       birth_date: editCustBirthDate ? normalizeBirthDateForApi(editCustBirthDate) : null,
                       gender: editCustGender,
                       customer_code: editCustResetToAuto ? null : trimmedCode,
+                      ...(editCustAddress.trim()
+                        ? {
+                            address: {
+                              label: 'منزل',
+                              recipient_name: editCustName,
+                              recipient_phone: editCustPhone,
+                              address_line: editCustAddress.trim(),
+                            },
+                          }
+                        : {}),
                     });
-                    setCustomers(prev => prev.map(c => (c.id === editingCustomer.id ? {
-                      ...updated,
-                      address: editCustAddress || updated.address,
-                      addresses: editCustAddresses.length > 0 ? editCustAddresses : updated.addresses,
-                    } : c)));
+                    setCustomers(prev => prev.map(c => (c.id === editingCustomer.id ? updated : c)));
                     if (selectedCustomerDetail?.id === editingCustomer.id) {
-                      setSelectedCustomerDetail({
-                        ...updated,
-                        address: editCustAddress || updated.address,
-                        addresses: editCustAddresses.length > 0 ? editCustAddresses : updated.addresses,
-                      });
+                      setSelectedCustomerDetail(updated);
                     }
                     setEditingCustomer(null);
                   } catch (err) {

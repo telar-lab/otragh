@@ -8,6 +8,8 @@ export interface ApiAdminOrder {
   status: string;
   order_type?: string;
   payment_method: string;
+  payment_status?: string;
+  invoice_editable?: boolean;
   subtotal: number;
   discount_amount: number;
   tax_amount: number;
@@ -28,6 +30,14 @@ export interface ApiAdminOrder {
     quantity: number;
     unit?: string;
     line_subtotal: number;
+  }>;
+  status_history?: Array<{
+    from_status?: string | null;
+    to_status?: string;
+    reason?: string | null;
+    actor_user_id?: number | null;
+    meta?: Record<string, unknown> | null;
+    created_at?: string;
   }>;
   rating?: number | null;
   feedback_comment?: string | null;
@@ -84,11 +94,14 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     totalAmount: o.total_amount,
     status: mapStatus(o.status),
     paymentMethod: mapPaymentMethod(o.payment_method),
+    paymentStatus: o.payment_status,
+    invoiceEditable: o.invoice_editable,
     createdAt: formatOrderDateTime(o.created_at),
     notes: o.notes ?? undefined,
     rating: o.rating ?? undefined,
     feedback: o.feedback_comment ?? undefined,
     version: o.version,
+    statusHistory: o.status_history,
   };
 }
 

@@ -17,6 +17,7 @@ final class CustomerProfileController extends Controller
     {
         $customer = $this->customer($request);
         $this->authorize('view', $customer);
+        $customer->loadMissing('addresses');
 
         return ApiResponse::success(CustomerResource::make($customer)->resolve());
     }
@@ -29,6 +30,7 @@ final class CustomerProfileController extends Controller
         $user = $this->authenticatedUser($request);
 
         $customer = $profiles->updateProfile($customer, $request->validated(), $user);
+        $customer->loadMissing('addresses');
 
         return ApiResponse::success(CustomerResource::make($customer)->resolve());
     }

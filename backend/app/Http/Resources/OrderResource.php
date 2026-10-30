@@ -36,6 +36,8 @@ class OrderResource extends JsonResource
             'status' => $this->status->value,
             'order_type' => $this->order_type->value,
             'payment_method' => $this->payment_method->value,
+            'payment_status' => $this->effectivePaymentStatus()->value,
+            'invoice_editable' => $this->isInvoiceEditable(),
             'subtotal' => $this->subtotal,
             'discount_amount' => $this->discount_amount,
             'tax_amount' => $this->tax_amount,
@@ -84,6 +86,8 @@ class OrderResource extends JsonResource
                         'from_status' => $row->from_status,
                         'to_status' => $row->to_status,
                         'reason' => $row->reason,
+                        'actor_user_id' => $row->actor_user_id,
+                        'meta' => $row->meta,
                         'created_at' => $row->created_at->toIso8601String(),
                     ];
                 })->values()->all();

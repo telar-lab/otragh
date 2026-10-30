@@ -26,6 +26,9 @@ final class AuditLogController extends Controller
         if ($request->filled('resource_type')) {
             $query->where('resource_type', $request->query('resource_type'));
         }
+        if ($request->filled('resource_id')) {
+            $query->where('resource_id', (string) $request->query('resource_id'));
+        }
         if ($request->filled('request_id')) {
             $query->where('request_id', $request->query('request_id'));
         }

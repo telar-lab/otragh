@@ -461,30 +461,54 @@ final class OrderService
     }
 
     /**
-     * Admin edit/reprice for pending or confirmed orders.
+     * Admin edit/reprice for editable invoices (pending/confirmed, or completed unpaid).
      *
      * @param  array<string, mixed>  $input
      */
     public function adminUpdate(Order $order, array $input, User $actor): Order
     {
+        $order->loadMissing(['items', 'payments']);
         $order->assertVersion($input['version'] ?? null);
 
-        if (! in_array($order->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
+        if (! $order->isInvoiceEditable()) {
             throw ValidationException::withMessages([
-                'order' => ['Only pending or confirmed orders can be edited.'],
+                'order' => ['This invoice cannot be edited in its current status and payment state.'],
             ]);
         }
 
         $financialKeys = ['items', 'manual_discount', 'delivery_fee', 'payment_method'];
         $touchesMoney = collect($financialKeys)->contains(fn (string $key): bool => array_key_exists($key, $input));
-        if ($touchesMoney && empty($input['reason'])) {
+        $reason = isset($input['reason']) ? trim((string) $input['reason']) : '';
+        if ($touchesMoney && $reason === '') {
             throw ValidationException::withMessages([
-                'reason' => ['Reason is required for financial edits.'],
+                'reason' => ['A Persian edit reason is required for financial invoice changes.'],
             ]);
         }
 
-        return DB::transaction(function () use ($order, $input, $actor, $touchesMoney): Order {
-            $before = $order->only(['subtotal', 'discount_amount', 'delivery_fee', 'total_amount', 'payment_method', 'notes', 'version']);
+        return DB::transaction(function () use ($order, $input, $actor, $touchesMoney, $reason): Order {
+            $beforeItems = $order->items->map(static fn ($item): array => [
+                'menu_item_id' => $item->menu_item_id,
+                'name' => $item->name,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+                'line_subtotal' => $item->line_subtotal,
+            ])->values()->all();
+
+            $before = [
+                'order_number' => $order->order_number,
+                'status' => $order->status->value,
+                'payment_status' => $order->effectivePaymentStatus()->value,
+                'subtotal' => $order->subtotal,
+                'discount_amount' => $order->discount_amount,
+                'delivery_fee' => $order->delivery_fee,
+                'total_amount' => $order->total_amount,
+                'payment_method' => $order->payment_method->value,
+                'notes' => $order->notes,
+                'version' => $order->version,
+                'items' => $beforeItems,
+            ];
+
+            $statusBeforeEdit = $order->status;
 
             if (array_key_exists('notes', $input)) {
                 $order->notes = $input['notes'];
@@ -508,17 +532,61 @@ final class OrderService
 
             $order->subtotal = (int) $order->items()->sum('line_subtotal');
             $order->total_amount = max(0, $order->subtotal - $order->discount_amount + $order->delivery_fee);
+            // Editing must not reopen or change lifecycle status as a side effect.
+            $order->status = $statusBeforeEdit;
             $order->bumpVersion();
             $order->save();
+
+            $order->load(['items']);
+            $afterItems = $order->items->map(static fn ($item): array => [
+                'menu_item_id' => $item->menu_item_id,
+                'name' => $item->name,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+                'line_subtotal' => $item->line_subtotal,
+            ])->values()->all();
+
+            $after = [
+                'order_number' => $order->order_number,
+                'status' => $order->status->value,
+                'payment_status' => $order->effectivePaymentStatus()->value,
+                'subtotal' => $order->subtotal,
+                'discount_amount' => $order->discount_amount,
+                'delivery_fee' => $order->delivery_fee,
+                'total_amount' => $order->total_amount,
+                'payment_method' => $order->payment_method->value,
+                'notes' => $order->notes,
+                'version' => $order->version,
+                'items' => $afterItems,
+                'reason' => $reason !== '' ? $reason : null,
+            ];
 
             if ($touchesMoney) {
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,
-                    'from_status' => $order->status->value,
-                    'to_status' => $order->status->value,
-                    'reason' => (string) $input['reason'],
+                    'from_status' => $statusBeforeEdit->value,
+                    'to_status' => $statusBeforeEdit->value,
+                    'reason' => $reason,
                     'actor_user_id' => $actor->id,
-                    'meta' => ['edit' => true],
+                    'meta' => [
+                        'edit' => true,
+                        'before_totals' => [
+                            'subtotal' => $before['subtotal'],
+                            'discount_amount' => $before['discount_amount'],
+                            'delivery_fee' => $before['delivery_fee'],
+                            'total_amount' => $before['total_amount'],
+                        ],
+                        'after_totals' => [
+                            'subtotal' => $after['subtotal'],
+                            'discount_amount' => $after['discount_amount'],
+                            'delivery_fee' => $after['delivery_fee'],
+                            'total_amount' => $after['total_amount'],
+                        ],
+                        'before_items' => $beforeItems,
+                        'after_items' => $afterItems,
+                        'version_before' => $before['version'],
+                        'version_after' => $after['version'],
+                    ],
                     'created_at' => now('UTC'),
                 ]);
             }
@@ -528,13 +596,13 @@ final class OrderService
                 resourceType: 'order',
                 resourceId: (string) $order->id,
                 before: $before,
-                after: $order->only(['subtotal', 'discount_amount', 'delivery_fee', 'total_amount', 'payment_method', 'notes', 'version']),
+                after: $after,
                 actor: $actor,
             );
 
             $this->catalogCache->flush();
 
-            return $order->fresh(['items.options', 'statusHistory', 'customer', 'salesChannel']);
+            return $order->fresh(['items.options', 'statusHistory', 'customer', 'salesChannel', 'payments']);
         });
     }
 

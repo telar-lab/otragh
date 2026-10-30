@@ -149,10 +149,33 @@ export async function updateAdminCustomer(
     gender?: 'male' | 'female' | null;
     customer_code?: string | null;
     notes?: string | null;
+    address?: {
+      label?: string;
+      recipient_name?: string;
+      recipient_phone?: string;
+      address_line: string;
+    };
   },
 ): Promise<Customer> {
   await ensureCsrfCookie();
-  const data = await apiPatch<ApiAdminCustomer>(`/api/v1/admin/customers/${id}`, input);
+  const body: Record<string, unknown> = {
+    version: input.version,
+    name: input.name,
+    phone: input.phone,
+    birth_date: input.birth_date,
+    gender: input.gender,
+    customer_code: input.customer_code,
+    notes: input.notes,
+  };
+  if (input.address?.address_line?.trim()) {
+    body.address = {
+      label: input.address.label ?? 'منزل',
+      recipient_name: input.address.recipient_name,
+      recipient_phone: input.address.recipient_phone,
+      address_line: input.address.address_line.trim(),
+    };
+  }
+  const data = await apiPatch<ApiAdminCustomer>(`/api/v1/admin/customers/${id}`, body);
   return mapAdminCustomer(data);
 }
 

@@ -44,7 +44,7 @@ final class CustomerOtpController extends Controller
         $request->session()->regenerate();
         $request->session()->save(); // force DB write before response; avoids terminate()-phase race on the next request
 
-        $user = $result['user']->loadMissing('customer');
+        $user = $result['user']->loadMissing(['customer.addresses']);
 
         return ApiResponse::success([
             'user' => UserResource::make($user)->resolve(),

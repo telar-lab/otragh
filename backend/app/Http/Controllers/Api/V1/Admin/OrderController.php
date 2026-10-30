@@ -29,7 +29,7 @@ final class OrderController extends Controller
         $this->authorize('viewAny', Order::class);
 
         $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
-        $query = Order::query()->with(['customer', 'salesChannel']);
+        $query = Order::query()->with(['customer', 'salesChannel', 'payments']);
 
         if ($request->filled('search')) {
             $search = '%'.$request->query('search').'%';
@@ -109,7 +109,7 @@ final class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        $order->load(['items.options', 'statusHistory', 'redemption', 'customer', 'salesChannel']);
+        $order->load(['items.options', 'statusHistory', 'redemption', 'customer', 'salesChannel', 'payments']);
 
         return ApiResponse::success(OrderResource::make($order)->resolve());
     }

@@ -176,6 +176,33 @@ final class AdminCustomerService
                 ])->save();
             }
 
+            // Only touch addresses when the address key is present; omit keeps existing rows.
+            if (array_key_exists('address', $input) && is_array($input['address'])) {
+                $line = trim((string) ($input['address']['address_line'] ?? ''));
+                if ($line !== '') {
+                    $default = $customer->addresses()->where('is_default', true)->first()
+                        ?? $customer->addresses()->first();
+                    if ($default === null) {
+                        $this->addresses->create($customer, [
+                            'label' => $input['address']['label'] ?? 'منزل',
+                            'recipient_name' => $input['address']['recipient_name'] ?? $customer->name,
+                            'recipient_phone' => $input['address']['recipient_phone'] ?? $customer->normalized_phone,
+                            'address_line' => $line,
+                            'is_default' => true,
+                        ], $actor);
+                    } else {
+                        $this->addresses->update($default, [
+                            'version' => $default->version,
+                            'label' => $input['address']['label'] ?? $default->label,
+                            'recipient_name' => $input['address']['recipient_name'] ?? $default->recipient_name,
+                            'recipient_phone' => $input['address']['recipient_phone'] ?? $default->recipient_phone,
+                            'address_line' => $line,
+                            'is_default' => true,
+                        ], $actor);
+                    }
+                }
+            }
+
             $this->auditLogger->record(
                 action: 'customer.admin.update',
                 resourceType: 'customer',

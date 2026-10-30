@@ -12,12 +12,20 @@ export interface MeResponse {
 export function mapMeToUser(data: MeResponse): User {
   const customer = data.customer ?? data.user.customer ?? null;
   const phone = data.user.phone ?? customer?.phone ?? '';
+  const addresses = customer?.addresses;
+  const preferred = Array.isArray(addresses)
+    ? (addresses.find((row) => row.is_default) ?? addresses[0])
+    : undefined;
+  const address = preferred?.address_line?.trim() || '';
   return {
     id: String(data.user.id),
     username: data.user.username ?? phone,
     name: data.user.name,
     phone,
-    address: '',
+    address,
+    addresses: Array.isArray(addresses)
+      ? addresses.map((row) => row.address_line).filter(Boolean)
+      : undefined,
     role: data.role,
     membershipCode: customer?.membership_code ? formatNumericIdentifier(customer.membership_code) : undefined,
     customerCode: customer?.customer_code ? formatNumericIdentifier(customer.customer_code) : undefined,

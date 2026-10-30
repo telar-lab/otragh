@@ -20,15 +20,24 @@ interface CustomerAuthResponse {
   customer?: ApiCustomer | null;
 }
 
+function primaryAddressLine(customer: ApiCustomer | null | undefined): string {
+  const addresses = customer?.addresses;
+  if (!Array.isArray(addresses) || addresses.length === 0) return '';
+  const preferred = addresses.find((row) => row.is_default) ?? addresses[0];
+  return preferred?.address_line?.trim() || '';
+}
+
 function mapCustomerUser(data: CustomerAuthResponse): User {
   const customer = data.customer ?? data.user.customer ?? null;
   const phone = data.user.phone ?? customer?.phone ?? '';
+  const address = primaryAddressLine(customer);
   return {
     id: String(data.user.id),
     username: phone,
     name: data.user.name,
     phone,
-    address: '',
+    address,
+    addresses: customer?.addresses?.map((row) => row.address_line).filter(Boolean),
     role: 'customer',
     membershipCode: customer?.membership_code ? formatNumericIdentifier(customer.membership_code) : undefined,
     customerCode: customer?.customer_code ? formatNumericIdentifier(customer.customer_code) : undefined,
@@ -37,11 +46,13 @@ function mapCustomerUser(data: CustomerAuthResponse): User {
 }
 
 export function mapApiCustomer(customer: ApiCustomer): Customer {
+  const address = primaryAddressLine(customer);
   return {
     id: String(customer.id),
     name: customer.name ?? '',
     phone: customer.phone,
-    address: '',
+    address,
+    addresses: customer.addresses?.map((row) => row.address_line).filter(Boolean) ?? (address ? [address] : []),
     joinDate: customer.created_at ?? customer.claimed_at ?? '',
     totalOrders: customer.total_orders,
     totalSpent: customer.total_spent,

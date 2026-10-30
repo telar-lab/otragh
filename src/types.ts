@@ -323,6 +323,8 @@ export interface Order {
   deliveryFee: number;
   totalAmount: number;
   paymentMethod: 'cash' | 'pos' | 'online';
+  paymentStatus?: string;
+  invoiceEditable?: boolean;
   status: 'pending' | 'confirmed' | 'ready' | 'completed' | 'cancelled' | 'voided';
   createdAt: string;
   notes?: string; // Optional driver/chef instructions
@@ -332,6 +334,14 @@ export interface Order {
   preOrderTargetDate?: string; // e.g. "1405/04/16"
   preOrderTargetSlot?: string; // e.g. "19:00 الی 20:30"
   version?: number;
+  statusHistory?: Array<{
+    from_status?: string | null;
+    to_status?: string;
+    reason?: string | null;
+    actor_user_id?: number | null;
+    meta?: Record<string, unknown> | null;
+    created_at?: string;
+  }>;
   courierName?: string;
   courierPhone?: string;
   courierPayoutAmount?: number;
