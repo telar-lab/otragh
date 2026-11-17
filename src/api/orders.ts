@@ -52,6 +52,7 @@ export interface ApiOrderSummary {
   status: string;
   order_type: OrderType;
   payment_method: PaymentMethod;
+  payment_status?: string;
   subtotal: number;
   discount_amount: number;
   tax_amount: number;

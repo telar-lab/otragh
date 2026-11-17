@@ -5,19 +5,28 @@
 
 import { useState, useEffect } from 'react';
 
+export interface PaymentCallbackParams {
+  trackId: string | null;
+  status: string | null;
+  success: string | null;
+  orderId: string | null;
+}
+
 export interface AppRoute {
   path: string;
-  view: 'public' | 'admin';
+  view: 'public' | 'admin' | 'pay';
   adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'logs' | 'settings';
   showAuthModal: boolean;
   showAccountModal: boolean;
   accountTab: 'orders' | 'loyalty' | 'addresses' | 'profile';
   invoiceNumber: string | null;
+  paymentLinkToken: string | null;
+  paymentCallback: PaymentCallbackParams | null;
 }
 
 export function getCurrentPath(): string {
   if (typeof window === 'undefined') return '/';
-  
+
   // Check hash route e.g. #/admin/pos
   if (window.location.hash) {
     const hashPath = window.location.hash.replace(/^#/, '');
@@ -47,6 +56,25 @@ export function parseInvoiceNumber(search: string): string | null {
   return normalized;
 }
 
+export function parsePaymentCallbackParams(search: string): PaymentCallbackParams | null {
+  const query = search.startsWith('?') ? search.slice(1) : search;
+  if (!query) return null;
+  const params = new URLSearchParams(query);
+  const trackId = params.get('trackId') || params.get('track_id') || params.get('Authority');
+  const status = params.get('status') || params.get('Status');
+  const success = params.get('success');
+  const orderId = params.get('orderId') || params.get('order_id');
+  if (!trackId && !status && !success && !orderId) {
+    return null;
+  }
+  return {
+    trackId: trackId ? trackId.trim() : null,
+    status: status ? status.trim() : null,
+    success: success ? success.trim() : null,
+    orderId: orderId ? orderId.trim() : null,
+  };
+}
+
 /** Same-origin Account → Orders URL. Rejects anything parseInvoiceNumber would drop (no open redirect). */
 export function invoiceReturnPath(invoiceNumber: string | null | undefined): string | null {
   const parsed = parseInvoiceNumber(`invoice=${invoiceNumber ?? ''}`);
@@ -58,6 +86,10 @@ export function loginPathForInvoice(invoiceNumber: string | null | undefined): s
   const parsed = parseInvoiceNumber(`invoice=${invoiceNumber ?? ''}`);
   if (!parsed) return '/login';
   return `/login?invoice=${encodeURIComponent(parsed)}`;
+}
+
+export function paymentLinkPath(token: string): string {
+  return `/pay/${encodeURIComponent(token.trim())}`;
 }
 
 function splitPathAndSearch(path: string): { pathname: string; search: string } {
@@ -74,16 +106,42 @@ function splitPathAndSearch(path: string): { pathname: string; search: string } 
 
 export function parseRoute(path: string): AppRoute {
   const split = splitPathAndSearch(path);
-  // Normalize path
-  let clean = split.pathname.toLowerCase().trim();
-  if (!clean.startsWith('/')) {
-    clean = '/' + clean;
+  let rawPath = split.pathname.trim();
+  if (!rawPath.startsWith('/')) {
+    rawPath = '/' + rawPath;
   }
-  // Remove trailing slash if not root
-  if (clean.length > 1 && clean.endsWith('/')) {
-    clean = clean.slice(0, -1);
+  if (rawPath.length > 1 && rawPath.endsWith('/')) {
+    rawPath = rawPath.slice(0, -1);
   }
+
+  const clean = rawPath.toLowerCase();
   const invoiceNumber = parseInvoiceNumber(split.search);
+  const paymentCallback = parsePaymentCallbackParams(split.search);
+
+  // Public unauthenticated Payment Link route: /pay/:token
+  if (clean.startsWith('/pay/')) {
+    const rawToken = rawPath.slice('/pay/'.length).split('/')[0] ?? '';
+    let decodedToken = rawToken;
+    try {
+      decodedToken = decodeURIComponent(rawToken);
+    } catch {
+      decodedToken = rawToken;
+    }
+    const token = /^[A-Za-z0-9._-]{4,160}$/.test(decodedToken) ? decodedToken : null;
+    if (token) {
+      return {
+        path: `/pay/${token}`,
+        view: 'pay',
+        adminTab: 'reports',
+        showAuthModal: false,
+        showAccountModal: false,
+        accountTab: 'orders',
+        invoiceNumber: null,
+        paymentLinkToken: token,
+        paymentCallback,
+      };
+    }
+  }
 
   // Admin routes
   if (clean.startsWith('/admin')) {
@@ -102,6 +160,8 @@ export function parseRoute(path: string): AppRoute {
       showAccountModal: false,
       accountTab: 'orders',
       invoiceNumber: null,
+      paymentLinkToken: null,
+      paymentCallback: null,
     };
   }
 
@@ -115,6 +175,8 @@ export function parseRoute(path: string): AppRoute {
       showAccountModal: false,
       accountTab: 'orders',
       invoiceNumber,
+      paymentLinkToken: null,
+      paymentCallback: null,
     };
   }
 
@@ -128,10 +190,12 @@ export function parseRoute(path: string): AppRoute {
       showAccountModal: true,
       accountTab: 'profile',
       invoiceNumber: null,
+      paymentLinkToken: null,
+      paymentCallback: null,
     };
   }
 
-  if (clean === '/orders' || clean === '/my-orders') {
+  if (clean === '/orders' || clean === '/my-orders' || clean === '/payment/result' || clean === '/payment/callback') {
     return {
       path: clean,
       view: 'public',
@@ -140,6 +204,8 @@ export function parseRoute(path: string): AppRoute {
       showAccountModal: true,
       accountTab: 'orders',
       invoiceNumber,
+      paymentLinkToken: null,
+      paymentCallback,
     };
   }
 
@@ -152,6 +218,8 @@ export function parseRoute(path: string): AppRoute {
       showAccountModal: true,
       accountTab: 'loyalty',
       invoiceNumber: null,
+      paymentLinkToken: null,
+      paymentCallback: null,
     };
   }
 
@@ -164,6 +232,8 @@ export function parseRoute(path: string): AppRoute {
       showAccountModal: true,
       accountTab: 'addresses',
       invoiceNumber: null,
+      paymentLinkToken: null,
+      paymentCallback: null,
     };
   }
 
@@ -176,6 +246,8 @@ export function parseRoute(path: string): AppRoute {
     showAccountModal: false,
     accountTab: 'orders',
     invoiceNumber: null,
+    paymentLinkToken: null,
+    paymentCallback,
   };
 }
 

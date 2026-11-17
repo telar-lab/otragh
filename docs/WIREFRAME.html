@@ -52,11 +52,11 @@
           <!-- Profile Dropdown Simulation -->
           <div class="relative inline-block text-right">
             <button onclick="toggleElement('profile-dropdown')" class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer">
-              👤 محمد گلی ▾
+              👤 کاربر نمونه ▾
             </button>
             <div id="profile-dropdown" class="hidden absolute left-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-3 z-40 space-y-2 text-right">
               <div class="border-b pb-2">
-                <p class="font-bold text-xs text-slate-800">محمد گلی (وفادار اتراق)</p>
+                <p class="font-bold text-xs text-slate-800">کاربر نمونه (وفادار اتراق)</p>
                 <p class="text-[10px] text-orange-500 font-bold mt-0.5">⭐ ۴۸ امتیاز وفاداری</p>
               </div>
               <a href="#" onclick="alert('نمایش ۳ سفارش اخیر')" class="block text-[11px] text-slate-600 hover:text-orange-600 py-1 transition-colors">📦 سوابق ۳ سفارش اخیر</a>
@@ -165,7 +165,7 @@
             <span class="text-orange-500 text-lg">🔥</span>
             <div>
               <h4 class="text-xs font-black">پنل مدیریت اتراق</h4>
-              <p class="text-[9px] text-slate-400">مجموعه داراب ساری</p>
+              <p class="text-[9px] text-slate-400">داشبورد و صندوق فروش</p>
             </div>
           </div>
           <nav class="space-y-2">
@@ -181,6 +181,20 @@
 
       <!-- Central Admin POS View -->
       <div class="flex-1 space-y-6">
+        <!-- Server Disconnected Fallback Simulation (Non-Demo) -->
+        <div class="bg-rose-50/70 border border-rose-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-sm shrink-0">⚠️</span>
+            <div>
+              <p class="text-xs font-extrabold text-slate-900">حالت قطع ارتباط (غیر-دمو): ارتباط با سرور برقرار نیست. دوباره تلاش کن.</p>
+              <p class="text-[10px] text-slate-500">در نبود اتصال سرور و خاموش بودن DEMO_MODE، به جای داده‌های نمایشی این پیام نمایش داده می‌شود.</p>
+            </div>
+          </div>
+          <button onclick="alert('شبیه‌سازی تلاش مجدد اتصال به سرور')" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-1.5 rounded-xl text-[11px] font-bold shrink-0 cursor-pointer">
+            تلاش مجدد
+          </button>
+        </div>
+
         <!-- Live Actions & Header -->
         <div class="bg-white p-4 rounded-2xl border flex justify-between items-center">
           <div>
@@ -192,10 +206,19 @@
           </button>
         </div>
 
-        <!-- Simulated CRM Table -->
+        <!-- Simulated CRM & POS Customer Search with Clear X & Loading Indicator -->
         <div class="bg-white rounded-2xl border overflow-hidden">
-          <div class="p-4 bg-slate-50 border-b">
-            <h4 class="text-xs font-extrabold text-slate-700">لیست مشترکین ساری</h4>
+          <div class="p-4 bg-slate-50 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <h4 class="text-xs font-extrabold text-slate-700">لیست مشترکین (جستجوی ایزوله CRM و POS)</h4>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div class="relative flex items-center bg-white border border-slate-200 rounded-xl px-3 py-1.5 w-full sm:w-64">
+                <span class="text-slate-400 text-xs ml-1.5">🔍</span>
+                <input id="wireframe-crm-search" type="text" value="نمونه" placeholder="جستجو نام، تلفن یا کد اشتراک..." class="flex-1 text-xs bg-transparent outline-none text-slate-700" oninput="toggleClearAndSpinner('wireframe-crm-search','wireframe-crm-clear','wireframe-crm-loading')" />
+                <span id="wireframe-crm-loading" class="text-[10px] text-orange-500 font-bold ml-1.5 animate-pulse">⏳</span>
+                <button id="wireframe-crm-clear" onclick="clearSearchBox('wireframe-crm-search','wireframe-crm-clear','wireframe-crm-loading')" title="پاک کردن جستجو" class="text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer">×</button>
+              </div>
+              <span class="text-[10px] text-orange-600 font-bold bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-lg">نشانگر در حال جستجوی مشتریان...</span>
+            </div>
           </div>
           <table class="w-full text-right text-xs">
             <thead>
@@ -208,8 +231,8 @@
             </thead>
             <tbody>
               <tr class="border-b">
-                <td class="p-3 font-bold">محمد گلی</td>
-                <td class="p-3 font-mono">09119561327</td>
+                <td class="p-3 font-bold">کاربر نمونه (ساختگی)</td>
+                <td class="p-3 font-mono">09000000000 (ساختگی)</td>
                 <td class="p-3 text-emerald-600 font-bold">۴۸۵,۰۰۰ تومان</td>
                 <td class="p-3">
                   <button onclick="openModal('customer-history-modal')" class="bg-slate-100 text-slate-700 px-3 py-1 rounded-lg hover:bg-slate-200">مشاهده سوابق و فاکتورها</button>
@@ -217,6 +240,24 @@
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- Simulated Sales History Search + Food Search Notice -->
+        <div class="bg-white rounded-2xl border p-4 space-y-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-extrabold text-slate-700">جستجو در سوابق و فیلتر فروش</h4>
+              <p class="text-[10px] text-slate-400">جستجوی نام مشتری، شماره ساختگی، شماره فاکتور و نام غذا</p>
+            </div>
+            <div class="relative flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 w-full sm:w-64">
+              <span class="text-slate-400 text-xs ml-1.5">🔍</span>
+              <input id="wireframe-history-search" type="text" value="بریونی" placeholder="جستجو..." class="flex-1 text-xs bg-transparent outline-none text-slate-700" oninput="toggleClearAndSpinner('wireframe-history-search','wireframe-history-clear',null)" />
+              <button id="wireframe-history-clear" onclick="clearSearchBox('wireframe-history-search','wireframe-history-clear',null)" title="پاک کردن جستجو" class="text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer">×</button>
+            </div>
+          </div>
+          <div class="min-h-[16px] flex items-center">
+            <p class="text-[10px] text-slate-400 font-medium">جستجوی نام غذا فقط روی سفارشهایی انجام میشود که اقلامشان بارگذاری شده.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -434,8 +475,8 @@
       <!-- Header -->
       <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
         <div>
-          <h3 class="text-xs font-black">پرونده و سوابق مشتری: محمد گلی</h3>
-          <p class="text-[9px] text-slate-400">عضویت با تلفن همراه 09119561327</p>
+          <h3 class="text-xs font-black">پرونده و سوابق مشتری: کاربر نمونه (ساختگی)</h3>
+          <p class="text-[9px] text-slate-400">عضویت با تلفن همراه ساختگی 09000000000</p>
         </div>
         <button onclick="closeModal('customer-history-modal')" class="text-slate-400 hover:text-white text-lg font-bold">×</button>
       </div>
@@ -592,6 +633,20 @@
     function saveAndStay() {
       alert('تغییرات فاکتور با موفقیت ذخیره شد! به پرونده مشتری باز می‌گردید.');
       closeModal('edit-order-modal');
+    }
+
+    function toggleClearAndSpinner(inputId, clearId, loadingId) {
+      const val = (document.getElementById(inputId)?.value || '').trim();
+      const clearBtn = document.getElementById(clearId);
+      const loadingEl = loadingId ? document.getElementById(loadingId) : null;
+      if (clearBtn) clearBtn.style.display = val ? 'inline' : 'none';
+      if (loadingEl) loadingEl.style.display = val ? 'inline' : 'none';
+    }
+
+    function clearSearchBox(inputId, clearId, loadingId) {
+      const input = document.getElementById(inputId);
+      if (input) input.value = '';
+      toggleClearAndSpinner(inputId, clearId, loadingId);
     }
   </script>
 </body>

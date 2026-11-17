@@ -31,6 +31,11 @@ type AuthView =
 const ADMIN_TRIGGERS = new Set(['ادمین', 'admin', '09117400281', '۰۹۱۱۷۴۰۰۲۸۱']);
 const ADMIN_LOGIN_USERNAME = 'admin';
 
+// Task 8: Named constants for admin auto-login
+export const AUTO_LOGIN_PASTE_DELAY_MS = 300;
+export const AUTO_LOGIN_TYPE_DELAY_MS = 1200;
+export const AUTO_LOGIN_MAX_FAILED_ATTEMPTS = 3;
+
 function looksLikePhone(input: string): boolean {
   return normalizeIranPhone(input) !== null;
 }
@@ -61,7 +66,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [timer, setTimer] = useState(120);
   const [maskedDestination, setMaskedDestination] = useState('');
   const verifyInFlight = useRef(false);
+  const inFlightRef = useRef(false);
   const autoSubmittedKey = useRef<string | null>(null);
+
+  // Task 8: Refs for admin auto-login
+  const adminAutoLoginTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const adminFailedAttemptsRef = useRef(0);
+  const adminLastAttemptedKeyRef = useRef<string>('');
+  const adminLastInputSourceRef = useRef<'type' | 'paste'>('type');
 
   const [adminResetUsername, setAdminResetUsername] = useState('');
   const [adminResetChallengeId, setAdminResetChallengeId] = useState<string | null>(null);
@@ -104,6 +116,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   }, [error]);
 
   const resetForm = () => {
+    if (adminAutoLoginTimerRef.current) {
+      clearTimeout(adminAutoLoginTimerRef.current);
+      adminAutoLoginTimerRef.current = null;
+    }
     setUsername('');
     setPassword('');
     setName('');
@@ -140,7 +156,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const first = Object.values(err.errors)[0]?.[0];
         if (first) return first;
       }
-      if (err.message) return err.message;
+      if (err.message && err.message !== 'Request failed.') return err.message;
     }
     return fallback;
   };
@@ -163,12 +179,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   const startCustomerOtp = async (rawPhone: string, purpose: 'login' | 'register') => {
+    if (inFlightRef.current || busy) return;
     const normalized = normalizeIranPhone(rawPhone);
     if (!normalized) {
       setError('شماره همراه وارد شده نامعتبر است. نمونه صحیح: 09117400281');
       return;
     }
 
+    inFlightRef.current = true;
     setBusy(true);
     setError('');
     setSuccess('');
@@ -199,12 +217,94 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
       setError(mapApiError(err, 'ارسال کد تأیید ممکن نشد. لطفاً دوباره تلاش کنید.'));
     } finally {
+      inFlightRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const executeAdminLogin = async (isManual = false) => {
+    if (adminAutoLoginTimerRef.current) {
+      clearTimeout(adminAutoLoginTimerRef.current);
+      adminAutoLoginTimerRef.current = null;
+    }
+    if (inFlightRef.current || busy) return;
+    if (!adminMode || view !== 'signin') return;
+
+    if (!isManual) {
+      const trimmedUser = username.trim().toLowerCase();
+      const convertedUser = convertPersianDigitsToEnglish(username).trim().toLowerCase();
+      const isTrigger = ADMIN_TRIGGERS.has(trimmedUser) || ADMIN_TRIGGERS.has(convertedUser);
+      if (!isTrigger || !password.trim()) return;
+
+      const currentAttemptKey = `${username.trim()}:${password.trim()}`;
+      if (adminLastAttemptedKeyRef.current === currentAttemptKey) return;
+      if (adminFailedAttemptsRef.current >= AUTO_LOGIN_MAX_FAILED_ATTEMPTS) return;
+    } else {
+      if (!password) {
+        setError('لطفاً رمز عبور مدیریت را وارد کنید.');
+        return;
+      }
+    }
+
+    const currentAttemptKey = `${username.trim()}:${password.trim()}`;
+    inFlightRef.current = true;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const adminUser = await adminLogin(ADMIN_LOGIN_USERNAME, password.trim());
+      adminFailedAttemptsRef.current = 0;
+      adminLastAttemptedKeyRef.current = '';
+      setSuccess(`خوش آمدید، جناب ${adminUser.name}!`);
+      setTimeout(() => {
+        onSuccess(adminUser);
+        resetForm();
+      }, 400);
+    } catch (err) {
+      adminLastAttemptedKeyRef.current = currentAttemptKey;
+
+      if (err instanceof ApiError) {
+        // If 429 (Too Many Requests) or 423 (Locked), immediately disable auto-login until page refresh:
+        if (err.status === 429 || err.status === 423) {
+          adminFailedAttemptsRef.current = AUTO_LOGIN_MAX_FAILED_ATTEMPTS;
+          setError((err.message && err.message !== 'Request failed.') ? err.message : 'درخواست‌های شما زیاد است. لطفاً کمی بعد دوباره تلاش کنید.');
+          return;
+        }
+
+        // Authentication failure responses: 401, 403, 422
+        if (err.status === 401 || err.status === 403 || err.status === 422) {
+          adminFailedAttemptsRef.current += 1;
+          if (err.code === 'DEV_CREDENTIALS_UNCONFIGURED' && err.message) {
+            setError(err.message);
+          } else {
+            setError('نام کاربری یا رمز عبور مدیریت نادرست است.');
+          }
+          return;
+        }
+
+        // Other 4xx client errors:
+        if (err.status >= 400 && err.status < 500) {
+          adminFailedAttemptsRef.current += 1;
+          setError((err.message && err.message !== 'Request failed.') ? err.message : 'نام کاربری یا رمز عبور مدیریت نادرست است.');
+          return;
+        }
+      }
+
+      // Network errors and 5xx server errors do NOT increment failed attempts:
+      setError('ورود مدیریت از طریق سرور ممکن نشد. لطفاً دوباره تلاش کنید.');
+    } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (adminAutoLoginTimerRef.current) {
+      clearTimeout(adminAutoLoginTimerRef.current);
+      adminAutoLoginTimerRef.current = null;
+    }
+    if (inFlightRef.current || busy) return;
     setError('');
     setSuccess('');
 
@@ -219,29 +319,55 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    if (!password) {
-      setError('لطفاً رمز عبور مدیریت را وارد کنید.');
+    await executeAdminLogin(true);
+  };
+
+  useEffect(() => {
+    if (adminAutoLoginTimerRef.current) {
+      clearTimeout(adminAutoLoginTimerRef.current);
+      adminAutoLoginTimerRef.current = null;
+    }
+
+    if (!adminMode || view !== 'signin') {
       return;
     }
 
-    setBusy(true);
-    try {
-      const adminUser = await adminLogin(ADMIN_LOGIN_USERNAME, password.trim());
-      setSuccess(`خوش آمدید، جناب ${adminUser.name}!`);
-      setTimeout(() => {
-        onSuccess(adminUser);
-        resetForm();
-      }, 400);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 422) {
-        setError('نام کاربری یا رمز عبور مدیریت نادرست است.');
-      } else {
-        setError('ورود مدیریت از طریق سرور ممکن نشد. لطفاً دوباره تلاش کنید.');
-      }
-    } finally {
-      setBusy(false);
+    const trimmedUser = username.trim().toLowerCase();
+    const convertedUser = convertPersianDigitsToEnglish(username).trim().toLowerCase();
+    const isTrigger = ADMIN_TRIGGERS.has(trimmedUser) || ADMIN_TRIGGERS.has(convertedUser);
+    if (!isTrigger || !password.trim()) {
+      return;
     }
-  };
+
+    const currentAttemptKey = `${username.trim()}:${password.trim()}`;
+    if (adminLastAttemptedKeyRef.current === currentAttemptKey) {
+      return;
+    }
+
+    if (adminFailedAttemptsRef.current >= AUTO_LOGIN_MAX_FAILED_ATTEMPTS) {
+      return;
+    }
+
+    if (busy || inFlightRef.current) {
+      return;
+    }
+
+    const delay = adminLastInputSourceRef.current === 'paste'
+      ? AUTO_LOGIN_PASTE_DELAY_MS
+      : AUTO_LOGIN_TYPE_DELAY_MS;
+
+    adminAutoLoginTimerRef.current = setTimeout(() => {
+      adminAutoLoginTimerRef.current = null;
+      void executeAdminLogin(false);
+    }, delay);
+
+    return () => {
+      if (adminAutoLoginTimerRef.current) {
+        clearTimeout(adminAutoLoginTimerRef.current);
+        adminAutoLoginTimerRef.current = null;
+      }
+    };
+  }, [adminMode, view, username, password, busy]);
 
   const submitCustomerOtp = async (rawCode: string) => {
     setError('');
@@ -314,12 +440,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   }, [view, otpStep, userOtpInput, busy, timer, challengeId]);
 
   const handleResendCustomerOtp = async () => {
-    if (!otpPhone) return;
+    if (!otpPhone || inFlightRef.current || busy || timer > 0) return;
     await startCustomerOtp(otpPhone, otpPurpose);
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current || busy) return;
     setError('');
     setSuccess('');
 
@@ -338,6 +465,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleAdminForgotRequest = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current || busy) return;
     setError('');
     setSuccess('');
     if (!adminResetUsername.trim()) {
@@ -345,6 +473,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    inFlightRef.current = true;
     setBusy(true);
     try {
       const challenge = await requestAdminPasswordOtp({ username: adminResetUsername.trim() });
@@ -357,12 +486,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     } catch (err) {
       setError(mapApiError(err, 'درخواست بازیابی رمز ممکن نشد.'));
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
 
   const handleAdminForgotReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current || busy) return;
     setError('');
     setSuccess('');
 
@@ -384,6 +515,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    inFlightRef.current = true;
     setBusy(true);
     try {
       await resetAdminPassword({
@@ -406,6 +538,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     } catch (err) {
       setError(mapApiError(err, 'بازیابی رمز عبور انجام نشد.'));
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
@@ -646,13 +779,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   autoComplete="tel"
                   name="phone"
                   value={username}
+                  onPaste={() => {
+                    adminLastInputSourceRef.current = 'paste';
+                  }}
                   onChange={(e) => {
                     const rawVal = e.target.value;
                     const converted = convertPersianDigitsToEnglish(rawVal);
                     setUsername(converted);
                     const isTrigger = ADMIN_TRIGGERS.has(rawVal.trim().toLocaleLowerCase()) || ADMIN_TRIGGERS.has(converted.trim().toLocaleLowerCase());
                     setAdminMode(isTrigger);
-                    if (!isTrigger) setPassword('');
+                    if (!isTrigger) {
+                      setPassword('');
+                      if (adminAutoLoginTimerRef.current) {
+                        clearTimeout(adminAutoLoginTimerRef.current);
+                        adminAutoLoginTimerRef.current = null;
+                      }
+                    }
                     setError('');
                     setSuccess('');
                   }}
@@ -688,7 +830,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       autoComplete="current-password"
                       name="password"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onPaste={() => {
+                        adminLastInputSourceRef.current = 'paste';
+                      }}
+                      onChange={(e) => {
+                        const nativeEvent = e.nativeEvent as InputEvent | undefined;
+                        const isPasteEvent = nativeEvent?.inputType === 'insertFromPaste' || nativeEvent?.inputType === 'insertReplacementText';
+                        const isBulkInsert = (e.target.value.length - password.length) > 2;
+                        if (isPasteEvent || isBulkInsert) {
+                          adminLastInputSourceRef.current = 'paste';
+                        } else {
+                          adminLastInputSourceRef.current = 'type';
+                        }
+                        setPassword(e.target.value);
+                      }}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-base md:text-xs outline-none transition-all font-mono text-right"
                       placeholder="رمز عبور مدیریت"
                     />

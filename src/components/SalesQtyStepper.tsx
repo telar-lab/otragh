@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   formatKgInputValue,
-  formatSalesQty,
   getSalesUnitConfig,
   parseSalesQtyInput,
   roundSalesQty,
@@ -23,6 +22,15 @@ interface SalesQtyStepperProps {
   quantity: number;
   onChange: (qty: number) => void;
   size?: 'pos' | 'cart' | 'edit' | 'card';
+  /** Optional upper limit used to avoid mid-keystroke alert popups while typing. */
+  maxQty?: number;
+  /** Show unit short label next to count inputs when desired (e.g. on POS cards). */
+  showCountUnitLabel?: boolean;
+}
+
+function formatInputValue(qty: number, isKg: boolean): string {
+  const safe = Number.isFinite(qty) ? qty : 0;
+  return isKg ? formatKgInputValue(safe) : String(Math.max(0, Math.round(safe)));
 }
 
 export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
@@ -30,37 +38,88 @@ export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
   quantity,
   onChange,
   size = 'pos',
+  maxQty,
+  showCountUnitLabel = false,
 }) => {
   const config = getSalesUnitConfig(unit);
   const isKg = config.id === 'kg';
   const step = salesQtyStep(unit);
-  const [draft, setDraft] = useState(() => formatKgInputValue(quantity));
+
+  const [draft, setDraft] = useState(() => formatInputValue(quantity, isKg));
   const [focused, setFocused] = useState(false);
 
+  const draftRef = useRef(draft);
+  const focusedRef = useRef(focused);
+  const latestQtyRef = useRef(quantity);
+  latestQtyRef.current = quantity;
+
   useEffect(() => {
-    if (!focused) {
-      setDraft(formatKgInputValue(quantity));
+    if (!focusedRef.current) {
+      const formatted = formatInputValue(quantity, isKg);
+      draftRef.current = formatted;
+      setDraft(formatted);
     }
-  }, [quantity, focused]);
+  }, [quantity, isKg]);
 
   const bump = (direction: -1 | 1) => {
-    const next = roundSalesQty(quantity + direction * step, unit);
-    onChange(next < 0 ? 0 : next);
+    let baseQty = latestQtyRef.current;
+    if (focusedRef.current) {
+      const parsedDraft = parseSalesQtyInput(draftRef.current, unit);
+      if (parsedDraft.ok) {
+        baseQty = parsedDraft.qty;
+      } else if ('code' in parsedDraft && (parsedDraft.code === 'empty' || parsedDraft.code === 'zero')) {
+        baseQty = 0;
+      }
+    }
+    const rawNext = roundSalesQty(baseQty + direction * step, unit);
+    const next = rawNext < 0 ? 0 : rawNext;
+    const formatted = formatInputValue(next, isKg);
+    draftRef.current = formatted;
+    setDraft(formatted);
+    onChange(next);
   };
 
   const commitDraft = () => {
-    const parsed = parseSalesQtyInput(draft, unit);
+    const parsed = parseSalesQtyInput(draftRef.current, unit);
     if (parsed.ok === true) {
-      onChange(parsed.qty);
-      setDraft(formatKgInputValue(parsed.qty));
+      if (parsed.qty !== latestQtyRef.current) {
+        onChange(parsed.qty);
+      }
+      const formatted = formatInputValue(parsed.qty, isKg);
+      draftRef.current = formatted;
+      setDraft(formatted);
       return;
     }
     if (parsed.ok === false && (parsed.code === 'empty' || parsed.code === 'zero')) {
-      onChange(0);
-    } else if (parsed.ok === false) {
+      if (latestQtyRef.current !== 0) {
+        onChange(0);
+      }
+      const zeroText = formatInputValue(0, isKg);
+      draftRef.current = zeroText;
+      setDraft(zeroText);
+      return;
+    }
+    if (parsed.ok === false) {
       alert(PARSE_MESSAGES[parsed.code]);
     }
-    setDraft(formatKgInputValue(quantity));
+    const fallback = formatInputValue(latestQtyRef.current, isKg);
+    draftRef.current = fallback;
+    setDraft(fallback);
+  };
+
+  const handleInputChange = (nextRaw: string) => {
+    draftRef.current = nextRaw;
+    setDraft(nextRaw);
+
+    const parsed = parseSalesQtyInput(nextRaw, unit);
+    if (parsed.ok === true) {
+      if (maxQty !== undefined && maxQty >= 0 && parsed.qty > maxQty) {
+        return;
+      }
+      if (parsed.qty !== latestQtyRef.current) {
+        onChange(parsed.qty);
+      }
+    }
   };
 
   const btnClass =
@@ -68,37 +127,55 @@ export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
       ? 'w-11 h-11 sm:w-7 sm:h-7 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-full bg-white border border-slate-200 hover:border-brand-primary hover:text-brand-primary text-slate-600 flex items-center justify-center cursor-pointer transition-all active:scale-90 p-0'
       : size === 'edit'
         ? 'w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center font-bold text-xs cursor-pointer'
-        : 'px-2 py-1 bg-slate-50 hover:bg-slate-100 font-bold cursor-pointer border-none';
+        : 'w-7 h-7 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold cursor-pointer flex items-center justify-center transition-colors';
 
-  if (!isKg) {
-    return (
-      <div className={size === 'pos' ? 'flex items-center border border-slate-200 rounded-lg overflow-hidden' : 'flex items-center gap-2'}>
-        <button type="button" onClick={() => bump(-1)} className={btnClass} aria-label="کاهش مقدار">−</button>
-        <span className={size === 'cart' ? 'min-w-8 text-center text-sm sm:text-xs font-black font-mono text-slate-800' : 'px-3 font-bold text-slate-700 font-mono text-xs'}>
-          {formatSalesQty(quantity, unit)}
-        </span>
-        <button type="button" onClick={() => bump(1)} className={btnClass} aria-label="افزایش مقدار">+</button>
-      </div>
-    );
-  }
+  const inputClass =
+    size === 'cart' || size === 'card'
+      ? (isKg
+          ? 'w-[5.5rem] h-11 sm:h-7 text-center text-sm sm:text-xs font-black font-mono text-slate-800 bg-white border border-slate-200 rounded-lg px-1 outline-none focus:border-brand-primary'
+          : 'w-14 h-11 sm:h-7 text-center text-sm sm:text-xs font-black font-mono text-slate-800 bg-white border border-slate-200 rounded-lg px-1 outline-none focus:border-brand-primary')
+      : size === 'edit'
+        ? (isKg
+            ? 'w-16 h-6 text-center font-extrabold font-mono text-slate-800 text-xs bg-white border border-slate-200 rounded-lg px-1 outline-none focus:border-sky-500'
+            : 'w-12 h-6 text-center font-extrabold font-mono text-slate-800 text-xs bg-white border border-slate-200 rounded-lg px-1 outline-none focus:border-sky-500')
+        : (isKg
+            ? 'w-[4.5rem] h-7 px-1 text-center font-bold text-slate-800 font-mono text-xs bg-white border border-slate-200 rounded-lg outline-none focus:border-orange-500'
+            : 'w-12 h-7 px-1 text-center font-bold text-slate-800 font-mono text-xs bg-white border border-slate-200 rounded-lg outline-none focus:border-orange-500');
 
   return (
-    <div className="flex items-center gap-1" dir="ltr">
-      <button type="button" onClick={() => bump(-1)} className={btnClass} aria-label="کاهش ۲۵۰ گرم">−</button>
+    <div
+      className="flex items-center gap-1"
+      dir="ltr"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => bump(-1)}
+        className={btnClass}
+        aria-label={isKg ? 'کاهش ۲۵۰ گرم' : 'کاهش تعداد'}
+      >
+        −
+      </button>
       <input
         type="text"
-        inputMode="decimal"
+        inputMode={isKg ? 'decimal' : 'numeric'}
         autoComplete="off"
         enterKeyHint="done"
-        aria-label="مقدار کیلوگرم"
-        value={focused ? draft : formatKgInputValue(quantity)}
+        aria-label={isKg ? 'مقدار کیلوگرم' : 'تعداد'}
+        value={focused ? draft : formatInputValue(quantity, isKg)}
         onFocus={(event) => {
+          focusedRef.current = true;
           setFocused(true);
-          setDraft(formatKgInputValue(quantity));
+          const formatted = formatInputValue(latestQtyRef.current, isKg);
+          draftRef.current = formatted;
+          setDraft(formatted);
           event.currentTarget.select();
         }}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => handleInputChange(event.target.value)}
         onBlur={() => {
+          focusedRef.current = false;
           commitDraft();
           setFocused(false);
         }}
@@ -108,16 +185,22 @@ export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
             event.currentTarget.blur();
           }
         }}
-        className={
-          size === 'cart' || size === 'card'
-            ? 'w-[5.5rem] h-11 sm:h-7 text-center text-sm sm:text-xs font-black font-mono text-slate-800 border border-slate-200 rounded-lg px-1'
-            : size === 'edit'
-              ? 'w-16 h-6 text-center font-extrabold font-mono text-slate-800 text-xs border border-slate-200 rounded-lg px-1'
-              : 'w-[4.5rem] px-1 py-1 text-center font-bold text-slate-700 font-mono text-xs border-y-0 border-x border-slate-200'
-        }
+        className={inputClass}
       />
-      <button type="button" onClick={() => bump(1)} className={btnClass} aria-label="افزایش ۲۵۰ گرم">+</button>
-      <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap" dir="rtl">{config.shortLabel}</span>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => bump(1)}
+        className={btnClass}
+        aria-label={isKg ? 'افزایش ۲۵۰ گرم' : 'افزایش تعداد'}
+      >
+        +
+      </button>
+      {(isKg || showCountUnitLabel) && (
+        <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap" dir="rtl">
+          {config.shortLabel}
+        </span>
+      )}
     </div>
   );
 };

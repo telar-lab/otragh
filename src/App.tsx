@@ -6,17 +6,104 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MenuItem, Customer, Order, StoreSettings, User, Category, CATEGORY_COLOR_SWATCHES } from './types';
 import { INITIAL_MENU_ITEMS, INITIAL_SETTINGS, INITIAL_CATEGORIES, INITIAL_CUSTOMERS, INITIAL_ORDERS } from './data/initialData';
+import { DEMO_MODE_ENABLED } from './config/features';
 import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
-import { AdminDashboard } from './components/AdminDashboard';
+import { PublicPaymentPage } from './components/PublicPaymentPage';
 import { AuthModal } from './components/AuthModal';
 import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from './router';
 import { installFormErrorLogging } from './utils';
 
+const ADMIN_CHUNK_RELOAD_KEY = 'otragh_admin_chunk_reloaded';
+
+const AdminDashboard = React.lazy(async () => {
+  try {
+    const mod = await import('./components/AdminDashboard');
+    try {
+      sessionStorage.removeItem(ADMIN_CHUNK_RELOAD_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    return { default: mod.AdminDashboard };
+  } catch (error) {
+    let alreadyReloaded = false;
+    try {
+      alreadyReloaded = sessionStorage.getItem(ADMIN_CHUNK_RELOAD_KEY) === '1';
+      if (!alreadyReloaded) {
+        sessionStorage.setItem(ADMIN_CHUNK_RELOAD_KEY, '1');
+      }
+    } catch {
+      // ignore storage errors
+    }
+    if (!alreadyReloaded && typeof window !== 'undefined') {
+      window.location.reload();
+      return new Promise<never>(() => {});
+    }
+    throw error;
+  }
+});
+
+class AdminChunkErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  declare props: { children: React.ReactNode };
+  declare state: { hasError: boolean };
+
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          className="min-h-screen bg-slate-100 flex items-center justify-center p-4"
+          style={{ direction: 'rtl' }}
+        >
+          <div className="text-center space-y-3">
+            <p className="text-slate-600 text-sm font-medium">
+              بارگذاری پنل انجام نشد. صفحه را دوباره بارگذاری کن.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  sessionStorage.removeItem(ADMIN_CHUNK_RELOAD_KEY);
+                } catch {
+                  // ignore
+                }
+                window.location.reload();
+              }}
+              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer"
+            >
+              بارگذاری مجدد
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   useEffect(() => {
     purgeLegacyLocalStorage();
+    if (!DEMO_MODE_ENABLED && typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('otragh_customers');
+        localStorage.removeItem('otragh_orders');
+      } catch {
+        // ignore
+      }
+    }
   }, []);
 
   useEffect(() => installFormErrorLogging(), []);
@@ -33,6 +120,7 @@ export default function App() {
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [customers, setCustomers] = useState<Customer[]>(() => {
+    if (!DEMO_MODE_ENABLED) return [];
     try {
       const saved = localStorage.getItem('otragh_customers');
       if (saved) {
@@ -46,6 +134,7 @@ export default function App() {
   });
 
   useEffect(() => {
+    if (!DEMO_MODE_ENABLED) return;
     try {
       localStorage.setItem('otragh_customers', JSON.stringify(customers));
     } catch {
@@ -54,6 +143,7 @@ export default function App() {
   }, [customers]);
 
   const [orders, setOrders] = useState<Order[]>(() => {
+    if (!DEMO_MODE_ENABLED) return [];
     try {
       const saved = localStorage.getItem('otragh_orders');
       if (saved) {
@@ -67,6 +157,7 @@ export default function App() {
   });
 
   useEffect(() => {
+    if (!DEMO_MODE_ENABLED) return;
     try {
       localStorage.setItem('otragh_orders', JSON.stringify(orders));
     } catch {
@@ -79,7 +170,9 @@ export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
 
   const [route] = useAppRoute();
-  const [currentView, setCurrentView] = useState<'public' | 'admin'>('public');
+  const [currentView, setCurrentView] = useState<'public' | 'admin' | 'pay'>(() =>
+    route.view === 'pay' && route.paymentLinkToken ? 'pay' : 'public',
+  );
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(false);
@@ -104,15 +197,25 @@ export default function App() {
   }, []);
 
   const refreshCatalogFromApi = useCallback(async () => {
-    const snapshot = await fetchStorefrontSnapshot();
-    setCategories(mergeCategoryColors(snapshot.categories));
-    setMenuItems(snapshot.menuItems);
-    setSettings(snapshot.settings);
-    setApiOnline(true);
-    setApiLoadError(null);
+    try {
+      const snapshot = await fetchStorefrontSnapshot();
+      setCategories(mergeCategoryColors(snapshot.categories));
+      setMenuItems(snapshot.menuItems);
+      setSettings(snapshot.settings);
+      setApiOnline(true);
+      setApiLoadError(null);
+    } catch (err) {
+      setApiOnline(false);
+      setApiLoadError(err instanceof Error ? err.message : 'ارتباط با سرور برقرار نشد.');
+    }
   }, [mergeCategoryColors]);
 
   useEffect(() => {
+    if (route.view === 'pay' && route.paymentLinkToken) {
+      setCurrentView('pay');
+      setShowAuthModal(false);
+      return;
+    }
     if (route.view === 'admin') {
       if (currentUser?.role === 'admin') {
         setCurrentView('admin');
@@ -156,9 +259,13 @@ export default function App() {
       } catch (error) {
         if (cancelled) return;
         setApiOnline(false);
-        setApiLoadError(error instanceof Error ? error.message : 'API unavailable');
-        setCategories(INITIAL_CATEGORIES);
-        setMenuItems(INITIAL_MENU_ITEMS);
+        if (DEMO_MODE_ENABLED) {
+          setCategories(INITIAL_CATEGORIES);
+          setMenuItems(INITIAL_MENU_ITEMS);
+        } else {
+          setCategories([]);
+          setMenuItems([]);
+        }
         try {
           const me = await fetchMe();
           if (!cancelled) setCurrentUser(me);
@@ -228,7 +335,14 @@ export default function App() {
         </div>
       )}
 
-      {currentView === 'public' ? (
+      {currentView === 'pay' && route.paymentLinkToken ? (
+        <PublicPaymentPage
+          token={route.paymentLinkToken}
+          settings={settings}
+          callbackParams={route.paymentCallback}
+          onNavigateHome={() => navigate('/')}
+        />
+      ) : currentView === 'public' ? (
         <PublicView
           menuItems={menuItems}
           setMenuItems={setMenuItems}
@@ -246,23 +360,33 @@ export default function App() {
           apiOnline={apiOnline}
         />
       ) : (
-        <AdminDashboard
-          menuItems={menuItems}
-          setMenuItems={setMenuItems}
-          categories={categories}
-          setCategories={setCategories}
-          customers={customers}
-          setCustomers={setCustomers}
-          orders={orders}
-          setOrders={setOrders}
-          settings={settings}
-          setSettings={setSettings}
-          onExit={() => navigate('/')}
-          onLogout={handleLogout}
-          apiOnline={apiOnline}
-          catalogFromApi={apiOnline}
-          onCatalogRefresh={refreshCatalogFromApi}
-        />
+        <AdminChunkErrorBoundary>
+          <React.Suspense
+            fallback={
+              <div className="min-h-screen bg-slate-100 flex items-center justify-center text-slate-500 text-sm" style={{ direction: 'rtl' }}>
+                در حال بارگذاری پنل مدیریت…
+              </div>
+            }
+          >
+            <AdminDashboard
+              menuItems={menuItems}
+              setMenuItems={setMenuItems}
+              categories={categories}
+              setCategories={setCategories}
+              customers={customers}
+              setCustomers={setCustomers}
+              orders={orders}
+              setOrders={setOrders}
+              settings={settings}
+              setSettings={setSettings}
+              onExit={() => navigate('/')}
+              onLogout={handleLogout}
+              apiOnline={apiOnline}
+              catalogFromApi={apiOnline}
+              onCatalogRefresh={refreshCatalogFromApi}
+            />
+          </React.Suspense>
+        </AdminChunkErrorBoundary>
       )}
 
       <AuthModal

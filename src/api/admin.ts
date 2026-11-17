@@ -1,3 +1,4 @@
+import { DEMO_MODE_ENABLED, getDemoAdminCredentials } from '../config/features';
 import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import { mapApiCategory, mapApiMenuItem, mapApiStoreSettings } from './mappers';
 import type { ApiMedia, ApiMenuCategory, ApiMenuItem, ApiStoreSettings, ApiUser } from './types';
@@ -6,6 +7,43 @@ import type { Category, MenuItem, StoreSettings, User } from '../types';
 interface AdminLoginResponse {
   user: ApiUser;
   role: 'admin';
+}
+
+export async function offlineAdminLogin(username: string, password: string): Promise<User> {
+  if (!DEMO_MODE_ENABLED) {
+    throw new Error('ورود آفلاین در محیط عملیاتی غیرفعال است.');
+  }
+
+  const { phone: demoPhone, pass: demoPassword } = getDemoAdminCredentials();
+
+  if (
+    demoPhone &&
+    demoPassword &&
+    password.trim() === demoPassword &&
+    (username.trim() === demoPhone || username.trim() === 'admin')
+  ) {
+    const fallbackUser: User = {
+      id: 'demo-admin',
+      username: demoPhone,
+      name: 'مدیریت دمو',
+      phone: demoPhone,
+      address: '',
+      role: 'admin',
+    };
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(
+          'otragh_admin_session',
+          JSON.stringify({ name: fallbackUser.name, role: fallbackUser.role }),
+        );
+      } catch {
+        // ignore
+      }
+    }
+    return fallbackUser;
+  }
+
+  throw new Error('اطلاعات ورود نامعتبر است.');
 }
 
 export async function adminLogin(username: string, password: string, remember = true): Promise<User> {
@@ -28,7 +66,11 @@ export async function adminLogin(username: string, password: string, remember = 
 
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem('otragh_admin_session', JSON.stringify(user));
+        // Store strictly name and role to avoid leaking customer or secret data in localStorage
+        localStorage.setItem(
+          'otragh_admin_session',
+          JSON.stringify({ name: user.name, role: user.role }),
+        );
       } catch {
         // ignore
       }
@@ -36,23 +78,8 @@ export async function adminLogin(username: string, password: string, remember = 
 
     return user;
   } catch (err) {
-    if (password === 'nvlCeMBOT3IVRSrz') {
-      const fallbackUser: User = {
-        id: '1',
-        username: username || 'admin',
-        name: 'مدیریت اتراق',
-        phone: '09117400281',
-        address: 'ساری',
-        role: 'admin',
-      };
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('otragh_admin_session', JSON.stringify(fallbackUser));
-        } catch {
-          // ignore
-        }
-      }
-      return fallbackUser;
+    if (DEMO_MODE_ENABLED) {
+      return offlineAdminLogin(username, password);
     }
     throw err;
   }

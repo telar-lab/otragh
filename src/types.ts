@@ -112,19 +112,19 @@ export interface SalesUnitConfig {
 export const SALES_UNIT_OPTIONS: readonly SalesUnitConfig[] = [
   {
     id: 'portion',
-    label: 'عددی (پرسی/عدد)',
+    label: 'عددی / تعدادی (هر عدد با قیمت مشخص)',
     shortLabel: 'عدد',
-    priceLabel: 'قیمت هر عدد (به تومان):',
+    priceLabel: 'قیمت هر عدد (به ریال):',
     stockLabel: 'تعداد قابل سفارش امروز (موجودی روزانه):',
-    stockPlaceholder: 'مثال: ۵۰ (خالی برای نامحدود)',
+    stockPlaceholder: 'مثال: ۵۰ عدد (خالی برای نامحدود)',
     defaultStep: 1,
     minStep: 1,
   },
   {
     id: 'kg',
-    label: 'کیلوگرم',
+    label: 'کیلوگرم (وزنی)',
     shortLabel: 'کیلوگرم',
-    priceLabel: 'قیمت هر کیلوگرم (به تومان):',
+    priceLabel: 'قیمت هر کیلوگرم (به ریال):',
     stockLabel: 'میزان موجودی امروز (کیلوگرم):',
     stockPlaceholder: 'مثال: ۱۲.۵ (خالی برای نامحدود)',
     defaultStep: 0.25,
@@ -132,12 +132,21 @@ export const SALES_UNIT_OPTIONS: readonly SalesUnitConfig[] = [
   },
 ] as const;
 
-export function getSalesUnitConfig(unit?: string | null): SalesUnitConfig {
-  if (!unit) return SALES_UNIT_OPTIONS[0];
-  const found = SALES_UNIT_OPTIONS.find(u => u.id === unit);
-  if (found) return found;
-  if (unit === 'کیلوگرم' || unit === 'کیلو') return SALES_UNIT_OPTIONS[1];
-  return SALES_UNIT_OPTIONS[0];
+export function getSalesUnitConfig(
+  unit?: string | null,
+  moneyUnit: 'toman' | 'rial' = 'rial',
+): SalesUnitConfig {
+  const base = !unit
+    ? SALES_UNIT_OPTIONS[0]
+    : SALES_UNIT_OPTIONS.find(u => u.id === unit)
+      ?? (unit === 'کیلوگرم' || unit === 'کیلو' ? SALES_UNIT_OPTIONS[1] : SALES_UNIT_OPTIONS[0]);
+  const currencyName = moneyUnit === 'toman' ? 'تومان' : 'ریال';
+  return {
+    ...base,
+    priceLabel: base.id === 'kg'
+      ? `قیمت هر کیلوگرم (به ${currencyName}):`
+      : `قیمت هر عدد (به ${currencyName}):`,
+  };
 }
 
 export function roundSalesQty(qty: number, unit?: string | null): number {
@@ -298,6 +307,9 @@ export interface Customer {
   customerCodeIsManual?: boolean; // Whether the customer code was manually assigned by admin
   gender?: 'male' | 'female' | string; // 'male' (آقا) or 'female' (خانم)
   birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵)
+  notes?: string | null; // Customer administrative notes (max 500 chars, admin-only)
+  source?: string | null; // Customer origin ('direct' | 'snappfood' | ...)
+  isSnappfood?: boolean; // Convenience flag indicating Snappfood origin
   version?: number;
 }
 
@@ -308,6 +320,37 @@ export interface OrderItem {
   quantity: number;
   unit?: SalesUnit | string;
 }
+
+export type PaymentStatus =
+  | 'unpaid'
+  | 'pending'
+  | 'processing'
+  | 'paid'
+  | 'failed'
+  | 'cancelled'
+  | 'expired'
+  | 'refunded'
+  | 'unknown';
+
+export type PaymentLinkStatus =
+  | 'active'
+  | 'expired'
+  | 'disabled'
+  | 'paid'
+  | 'amount_changed'
+  | 'cancelled';
+
+export type PaymentAttemptStatus =
+  | 'initiated'
+  | 'redirected'
+  | 'pending'
+  | 'processing'
+  | 'verified'
+  | 'paid'
+  | 'failed'
+  | 'cancelled'
+  | 'expired'
+  | 'unknown';
 
 export interface Order {
   id: string;
@@ -322,11 +365,18 @@ export interface Order {
   tax: number;
   deliveryFee: number;
   totalAmount: number;
-  paymentMethod: 'cash' | 'pos' | 'online';
-  paymentStatus?: string;
+  paymentMethod: 'cash' | 'pos' | 'online' | 'card_to_card';
+  paymentStatus?: PaymentStatus | string;
+  paidAmount?: number;
+  remainingAmount?: number;
+  paymentLinksCount?: number;
   invoiceEditable?: boolean;
+  isSnappfood?: boolean; // Order-level snapshot of Snappfood status
   status: 'pending' | 'confirmed' | 'ready' | 'completed' | 'cancelled' | 'voided';
   createdAt: string;
+  invoiceSmsStatus?: 'sent' | 'failed' | 'unsent' | null;
+  invoiceSmsSentAt?: string | null;
+  invoiceSmsCount?: number | null;
   notes?: string; // Optional driver/chef instructions
   rating?: number; // Customer star rating 1-5
   feedback?: string; // Customer optional feedback message

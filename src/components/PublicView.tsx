@@ -15,7 +15,7 @@ import {
   ArrowLeft, Star, Heart, ShoppingCart, Trash2, Plus, Minus, 
   User as UserIcon, LogOut, CheckCircle, CreditCard, X, Printer, Check, FileText,
   Edit, UserCheck, Settings, Copy, Instagram, Send, Share2, Menu, MessageCircle,
-  Banknote, Calendar, Gift, Cake, ChevronDown, ChevronUp, Receipt, Loader2, RotateCw
+  Banknote, Calendar, Gift, Cake, ChevronDown, ChevronUp, Receipt, Loader2, RotateCw, RefreshCw, AlertTriangle, XCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthModal } from './AuthModal';
@@ -42,13 +42,21 @@ import {
   deleteCustomerAddress,
 } from '../api/customer';
 import { fetchCurrentLegalDocument, startOrderPayment, type LegalDocument } from '../api/legal';
+import {
+  fetchOrderPaymentStatus,
+  normalizePaymentStatus,
+  type OrderPaymentStatusResponse,
+} from '../api/payments';
 import type { ApiCustomerAddress } from '../api/types';
 
 import heroImage from '../assets/images/hero.png';
 import logoImage from '../assets/images/otragh.jpg';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
 import { displaySubscriptionCode, formatBirthDateInput, formatNumericIdentifier, isValidSale, normalizeBirthDateForApi, formatPersianOrderDateTime, convertPersianDigitsToEnglish } from '../utils';
+import { currencyLabel, formatMoney, formatMoneyValue, resolveDisplayMoneyUnit } from '../utils/currency';
 import { ThermalInvoice } from './ThermalInvoice';
+import { PaymentStatusBadge } from './PaymentStatusBadge';
+import { useAsyncAction } from './AsyncAction';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -75,7 +83,7 @@ function mapOrderStatus(status: string): Order['status'] {
 }
 
 function mapPaymentMethod(method: string): Order['paymentMethod'] {
-  if (method === 'cash' || method === 'online' || method === 'pos') return method;
+  if (method === 'cash' || method === 'online' || method === 'pos' || method === 'card_to_card') return method;
   return 'online';
 }
 
@@ -94,6 +102,7 @@ function mapApiOrderSummary(o: ApiOrderSummary, currentUser?: User | null): Orde
     deliveryFee: o.delivery_fee,
     totalAmount: o.total_amount,
     paymentMethod: mapPaymentMethod(o.payment_method),
+    paymentStatus: o.payment_status,
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     isPreOrder: o.order_type === 'preorder',
@@ -134,6 +143,7 @@ function mapCreatedOrder(
     deliveryFee: o.delivery_fee,
     totalAmount: o.total_amount,
     paymentMethod: mapPaymentMethod(o.payment_method),
+    paymentStatus: o.payment_status,
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     notes: o.notes ?? fallback.notes,
@@ -169,6 +179,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
   setCustomers,
   apiOnline = false,
 }) => {
+  const displayUnit = resolveDisplayMoneyUnit(settings);
+  const unitLabel = currencyLabel(displayUnit);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [favoriteItems, setFavoriteItems] = useState<string[]>([]);
@@ -192,6 +204,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [profileVersion, setProfileVersion] = useState<number | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [reorderingOrderId, setReorderingOrderId] = useState<string | null>(null);
+  const [paymentVerificationMap, setPaymentVerificationMap] = useState<Record<string, OrderPaymentStatusResponse>>({});
+  const [verifyingPaymentOrderId, setVerifyingPaymentOrderId] = useState<string | null>(null);
+  const [paymentRetryOrderId, setPaymentRetryOrderId] = useState<string | null>(null);
+  const [activeGatewayReturnOrderId, setActiveGatewayReturnOrderId] = useState<string | null>(null);
+  const [paymentActionError, setPaymentActionError] = useState<string | null>(null);
 
   // Centralized Account Modal Close Handler
   const handleCloseAccountModal = useCallback(() => {
@@ -224,6 +241,62 @@ export const PublicView: React.FC<PublicViewProps> = ({
     document.getElementById(`account-order-${expandedOrderId}`)?.scrollIntoView({ block: 'nearest' });
   }, [route.invoiceNumber, expandedOrderId]);
 
+  const verifyOrderPaymentFromServer = useCallback(async (orderId: string, trackId?: string | null) => {
+    if (!apiOnline) return;
+    setVerifyingPaymentOrderId(orderId);
+    setPaymentActionError(null);
+    try {
+      const res = await fetchOrderPaymentStatus(orderId, trackId);
+      setPaymentVerificationMap((prev) => ({ ...prev, [orderId]: res }));
+      setAccountOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: res.payment_status, paidAmount: res.paid_amount, remainingAmount: res.remaining_amount } : o)),
+      );
+      try {
+        sessionStorage.removeItem('otragh_pending_payment');
+      } catch {
+        // ignore
+      }
+    } catch (err) {
+      setPaymentActionError(err instanceof ApiError ? err.message : 'بررسی وضعیت پرداخت از سرور ناموفق بود.');
+    } finally {
+      setVerifyingPaymentOrderId(null);
+    }
+  }, [apiOnline]);
+
+  const handleRetryOrderPayment = async (order: Order) => {
+    if (!apiOnline || paymentRetryOrderId) return;
+    setPaymentRetryOrderId(order.id);
+    setPaymentActionError(null);
+    try {
+      const returnUrl = `${window.location.origin}/orders?invoice=${encodeURIComponent(order.orderNumber)}&orderId=${encodeURIComponent(order.id)}`;
+      try {
+        sessionStorage.setItem('otragh_pending_payment', JSON.stringify({ orderId: order.id, orderNumber: order.orderNumber }));
+      } catch {
+        // ignore
+      }
+      const payment = await startOrderPayment(order.id, {
+        return_url: returnUrl,
+        idempotencyKey: newIdempotencyKey(),
+      });
+      if (payment.next_action?.type === 'redirect' && 'redirect_url' in payment.next_action) {
+        const redirectUrl = String(payment.next_action.redirect_url || '');
+        if (redirectUrl) {
+          window.location.assign(redirectUrl);
+          return;
+        }
+      }
+      if (payment.next_action?.type === 'payment_required' && 'message' in payment.next_action) {
+        setPaymentActionError(String(payment.next_action.message));
+      }
+      await verifyOrderPaymentFromServer(order.id);
+    } catch (err) {
+      setPaymentActionError(err instanceof ApiError ? err.message : 'شروع مجدد پرداخت ناموفق بود.');
+      await verifyOrderPaymentFromServer(order.id).catch(() => {});
+    } finally {
+      setPaymentRetryOrderId(null);
+    }
+  };
+
   // Item customization states
   const [customRoasted, setCustomRoasted] = useState<string>('معمولی'); // معمولی, بسیار برشته, آبدار
   const [customAddons, setCustomAddons] = useState<string[]>([]); // سس سیر, پیاز جعفری, نان اضافه, کنجد اضافه
@@ -236,7 +309,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'pos' | 'online'>('online');
   const [orderSuccessDetails, setOrderSuccessDetails] = useState<Order | null>(null);
-  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderNotes, setOrderNotes] = useState(''); // Overall order delivery/kitchen notes
 
   // Pre-Order States (horizon/slots prefer server settings when present)
@@ -552,9 +624,18 @@ export const PublicView: React.FC<PublicViewProps> = ({
           } else {
             setInvoiceLinkError(null);
             setExpandedOrderId(match.id);
+            if (route.paymentCallback || match.paymentMethod === 'online') {
+              setActiveGatewayReturnOrderId(match.id);
+              void verifyOrderPaymentFromServer(match.id, route.paymentCallback?.trackId);
+            }
           }
         } else {
           setInvoiceLinkError(null);
+          if (route.paymentCallback?.orderId) {
+            setActiveGatewayReturnOrderId(route.paymentCallback.orderId);
+            setExpandedOrderId(route.paymentCallback.orderId);
+            void verifyOrderPaymentFromServer(route.paymentCallback.orderId, route.paymentCallback.trackId);
+          }
         }
         setAccountOrders(mapped);
         setCurrentUser((prev) => prev ? {
@@ -829,7 +910,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
     }
   };
 
-  const handleDeleteAccountAddress = async (address: ApiCustomerAddress) => {
+  const { isLoading: isDeletingAddress, execute: handleDeleteAccountAddress } = useAsyncAction(async (address: ApiCustomerAddress) => {
     if (!apiOnline) {
       alert('اتصال به سرور برقرار نیست.');
       return;
@@ -840,7 +921,13 @@ export const PublicView: React.FC<PublicViewProps> = ({
     } catch (err) {
       alert(err instanceof ApiError ? err.message : 'حذف آدرس ممکن نشد.');
     }
-  };
+  });
+
+  const { isLoading: isDeletingAccount, execute: handleDeleteAccount } = useAsyncAction(async () => {
+    await onLogout?.();
+    handleCloseAccountModal();
+    alert('از حساب خارج شدید. برای حذف دائم داده‌ها با پشتیبانی اتراق تماس بگیرید.');
+  });
 
   const categories = useMemo(
     () => resolveStorefrontCategories(categoriesProp, menuItems, { apiOnline }),
@@ -1077,7 +1164,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const cartTotal = cartSubtotal > 0 ? Math.max(0, cartSubtotal + cartDeliveryFee - cartTotalDiscount) : 0;
 
   // Checkout submission via API (no localStorage orders)
-  const handlePlaceOrder = async () => {
+  const { isLoading: isPlacingOrder, execute: handlePlaceOrder } = useAsyncAction(async () => {
     if (!currentUser || currentUser.role !== 'customer' || !apiOnline) {
       setShowAuthModalInPublic(true);
       return;
@@ -1121,7 +1208,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
       return;
     }
 
-    setIsPlacingOrder(true);
     const idemKey = checkoutIdempotencyKey;
 
     try {
@@ -1192,17 +1278,57 @@ export const PublicView: React.FC<PublicViewProps> = ({
       });
 
       if (paymentMethod === 'online') {
-        const payment = await startOrderPayment(created.order.id, {
-          return_url: `${window.location.origin}/orders`,
-          idempotencyKey: newIdempotencyKey(),
-        });
-        if (payment.next_action?.type === 'redirect' && 'redirect_url' in payment.next_action) {
-          const redirectUrl = String(payment.next_action.redirect_url || '');
-          if (redirectUrl) {
-            window.location.assign(redirectUrl);
-            return;
-          }
+        const returnUrl = `${window.location.origin}/orders?invoice=${encodeURIComponent(created.order.order_number)}&orderId=${encodeURIComponent(String(created.order.id))}`;
+        try {
+          sessionStorage.setItem(
+            'otragh_pending_payment',
+            JSON.stringify({ orderId: String(created.order.id), orderNumber: created.order.order_number }),
+          );
+        } catch {
+          // ignore
         }
+
+        // Clear cart immediately after server order creation so returning via browser back does not duplicate order
+        setAccountOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)]);
+        setCart([]);
+        setOrderNotes('');
+        setPromoInput('');
+        setActiveCoupon('');
+        setUseLoyaltyPoints(false);
+        setTermsAccepted(false);
+        setIsCartOpen(false);
+        setCheckoutIdempotencyKey(newIdempotencyKey());
+
+        try {
+          const payment = await startOrderPayment(created.order.id, {
+            return_url: returnUrl,
+            idempotencyKey: newIdempotencyKey(),
+          });
+          if (payment.next_action?.type === 'redirect' && 'redirect_url' in payment.next_action) {
+            const redirectUrl = String(payment.next_action.redirect_url || '');
+            if (redirectUrl) {
+              window.location.assign(redirectUrl);
+              return;
+            }
+          }
+          setPaymentActionError(
+            payment.next_action?.type === 'payment_required' && 'message' in payment.next_action
+              ? String(payment.next_action.message)
+              : 'انتقال خودکار به درگاه انجام نشد. می‌توانید از صفحه سفارش اقدام به پرداخت کنید.',
+          );
+        } catch (payErr) {
+          setPaymentActionError(
+            payErr instanceof ApiError
+              ? payErr.message
+              : 'سفارش شما ثبت شد اما اتصال به درگاه پرداخت ناموفق بود. از بخش زیر پرداخت را ادامه دهید.',
+          );
+        }
+
+        setActiveGatewayReturnOrderId(mappedOrder.id);
+        setExpandedOrderId(mappedOrder.id);
+        navigate(`/orders?invoice=${encodeURIComponent(created.order.order_number)}&orderId=${encodeURIComponent(String(created.order.id))}`);
+        void verifyOrderPaymentFromServer(mappedOrder.id);
+        return;
       }
 
       if (checkoutGender || checkoutBirthDate) {
@@ -1229,10 +1355,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
         ? err.message
         : 'ثبت سفارش ممکن نشد. لطفاً دوباره تلاش کنید.';
       alert(msg);
-    } finally {
-      setIsPlacingOrder(false);
     }
-  };
+  });
 
   const triggerPrint = () => {
     window.print();
@@ -1488,15 +1612,15 @@ export const PublicView: React.FC<PublicViewProps> = ({
       </nav>
 
       {/* Hero Header Section */}
-      <div 
-        className="relative w-full min-h-[55vh] md:min-h-[70vh] lg:min-h-[85vh] flex items-center justify-center overflow-hidden no-print"
-        style={{
-          backgroundImage: `url(${heroImage})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center 20%',
-          backgroundRepeat: 'no-repeat'
-        }}
-      >
+      <div className="relative w-full min-h-[55vh] md:min-h-[70vh] lg:min-h-[85vh] flex items-center justify-center overflow-hidden no-print">
+        <img
+          src={heroImage}
+          alt="مرغ بریان اتراق ساری"
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover object-[center_20%] pointer-events-none select-none"
+        />
         {/* overlay برای خوانایی متن روی تصویر */}
         <div className="absolute inset-0 bg-black/50" />
         
@@ -1789,7 +1913,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <div className="text-right flex sm:flex-col justify-between items-center sm:items-start w-full sm:w-auto">
                         <span className="text-slate-400 text-[10px] block font-bold">قیمت محصول</span>
                         <span className="text-slate-950 font-black text-base sm:text-lg">
-                          {item.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-brand-primary">تومان</span>
+                          {formatMoneyValue(item.price, displayUnit)} <span className="text-xs font-bold text-brand-primary">{unitLabel}</span>
                         </span>
                       </div>
 
@@ -1897,7 +2021,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               {cart.reduce((sum, i) => sum + i.quantity, 0)}
             </span>
             <span className="border-r border-white/20 h-5 mx-1"></span>
-            <span className="font-mono">{cartTotal.toLocaleString('fa-IR')} تومان</span>
+            <span className="font-mono">{formatMoney(cartTotal, displayUnit)}</span>
           </button>
         </div>
       )}
@@ -2016,7 +2140,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     مقدار: {formatSalesQty(item.quantity, item.menuItem.unit)}
                                   </div>
                                   <div className="text-xs text-slate-400">
-                                    قیمت واحد: {item.menuItem.price.toLocaleString('fa-IR')} تومان
+                                    قیمت واحد: {formatMoney(item.menuItem.price, displayUnit)}
                                   </div>
                                 </div>
 
@@ -2048,7 +2172,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           <div className="flex justify-between items-center text-xs">
                             <span className="font-bold text-slate-900">🏆 آفر ارسال رایگان مرغ بریان اتراق</span>
                             <span className="font-bold text-brand-primary font-mono text-[11px]">
-                              {isFreeDelivery ? 'فعال شد! 🎉' : `${(freeDeliveryThreshold - cartSubtotal).toLocaleString('fa-IR')} تومان دیگر`}
+                              {isFreeDelivery ? 'فعال شد! 🎉' : `${formatMoney(freeDeliveryThreshold - cartSubtotal, displayUnit)} دیگر`}
                             </span>
                           </div>
                           
@@ -2062,7 +2186,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           <p className="text-[10px] text-slate-500 leading-normal">
                             {isFreeDelivery 
                               ? 'سفارش شما شامل طرح ارسال کاملاً رایگان اتراق ساری گردید!' 
-                              : `با خرید بالای ${freeDeliveryThreshold.toLocaleString('fa-IR')} تومان، هزینه پیک موتوری کاملاً رایگان خواهد بود!`}
+                              : `با خرید بالای ${formatMoney(freeDeliveryThreshold, displayUnit)}، هزینه پیک موتوری کاملاً رایگان خواهد بود!`}
                           </p>
                         </div>
                         )}
@@ -2080,7 +2204,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                               </span>
                             </div>
                             <p className="text-[10px] text-slate-500 leading-relaxed">
-                              با استفاده از امتیازهای خود تخفیف نقدی بگیرید (هر امتیاز = ۱,۰۰۰ تومان تخفیف روی فاکتور).
+                              با استفاده از امتیازهای خود تخفیف نقدی بگیرید (هر امتیاز = {formatMoney(1000, displayUnit)} تخفیف روی فاکتور).
                             </p>
                             {userPoints > 0 ? (
                               <label className="flex items-center gap-2 pt-1.5 cursor-pointer">
@@ -2091,12 +2215,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   className="w-4 h-4 accent-brand-primary rounded cursor-pointer shrink-0"
                                 />
                                 <span className="text-[10px] font-black text-slate-900 leading-tight">
-                                  کسر تخفیف امتیازی (حداکثر {maxRedeemablePoints.toLocaleString('fa-IR')} امتیاز = {(maxRedeemablePoints * 1000).toLocaleString('fa-IR')} تومان)
+                                  کسر تخفیف امتیازی (حداکثر {maxRedeemablePoints.toLocaleString('fa-IR')} امتیاز = {formatMoney(maxRedeemablePoints * 1000, displayUnit)})
                                 </span>
                               </label>
                             ) : (
                               <div className="text-[9px] text-slate-500 bg-slate-100 p-2 rounded-xl border border-dashed border-slate-200 font-bold">
-                                با اولین ثبت سفارش، به ازای هر ۱۰ هزار تومان ۱ امتیاز وفاداری هدیه بگیرید!
+                                با اولین ثبت سفارش، به ازای هر {formatMoney(10000, displayUnit)} ۱ امتیاز وفاداری هدیه بگیرید!
                               </div>
                             )}
                           </div>
@@ -2148,27 +2272,27 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <div className="bg-slate-50 rounded-2xl p-4 space-y-3">
                           <div className="flex justify-between text-sm text-slate-500">
                             <span>جمع اقلام سبد:</span>
-                            <span className="font-mono font-bold">{cartSubtotal.toLocaleString('fa-IR')} تومان</span>
+                            <span className="font-mono font-bold">{formatMoney(cartSubtotal, displayUnit)}</span>
                           </div>
                           {cartPromoDiscount > 0 && (
                             <div className="flex justify-between text-sm text-emerald-600 font-bold">
                               <span>تخفیف کد ({activeCoupon}):</span>
-                              <span className="font-mono">-{cartPromoDiscount.toLocaleString('fa-IR')} تومان</span>
+                              <span className="font-mono">-{formatMoney(cartPromoDiscount, displayUnit)}</span>
                             </div>
                           )}
                           {cartLoyaltyDiscount > 0 && (
                             <div className="flex justify-between text-sm text-emerald-600 font-bold">
                               <span>تخفیف صندوق وفاداری:</span>
-                              <span className="font-mono">-{cartLoyaltyDiscount.toLocaleString('fa-IR')} تومان</span>
+                              <span className="font-mono">-{formatMoney(cartLoyaltyDiscount, displayUnit)}</span>
                             </div>
                           )}
                           <div className="flex justify-between text-sm text-slate-500">
                             <span>هزینه ارسال با پیک موتوری:</span>
-                            <span className="font-mono">{cartDeliveryFee.toLocaleString('fa-IR')} تومان</span>
+                            <span className="font-mono">{formatMoney(cartDeliveryFee, displayUnit)}</span>
                           </div>
                           <div className="flex justify-between items-center text-slate-900 font-black pt-3 border-t border-dashed border-slate-200 mt-2 text-base">
                             <span>مبلغ کل قابل پرداخت:</span>
-                            <span className="font-mono text-brand-primary font-black">{cartTotal.toLocaleString('fa-IR')} تومان</span>
+                            <span className="font-mono text-brand-primary font-black">{formatMoney(cartTotal, displayUnit)}</span>
                           </div>
                         </div>
                       </div>
@@ -2533,27 +2657,27 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <div className="bg-slate-50 rounded-2xl p-4 space-y-3 mt-4 border border-slate-100">
                           <div className="flex justify-between text-sm text-slate-500">
                             <span>جمع اقلام سبد:</span>
-                            <span className="font-mono font-bold">{cartSubtotal.toLocaleString('fa-IR')} تومان</span>
+                            <span className="font-mono font-bold">{formatMoney(cartSubtotal, displayUnit)}</span>
                           </div>
                           {cartPromoDiscount > 0 && (
                             <div className="flex justify-between text-sm text-emerald-600 font-bold">
                               <span>تخفیف کد ({activeCoupon}):</span>
-                              <span className="font-mono">-{cartPromoDiscount.toLocaleString('fa-IR')} تومان</span>
+                              <span className="font-mono">-{formatMoney(cartPromoDiscount, displayUnit)}</span>
                             </div>
                           )}
                           {cartLoyaltyDiscount > 0 && (
                             <div className="flex justify-between text-sm text-emerald-600 font-bold">
                               <span>تخفیف صندوق وفاداری:</span>
-                              <span className="font-mono">-{cartLoyaltyDiscount.toLocaleString('fa-IR')} تومان</span>
+                              <span className="font-mono">-{formatMoney(cartLoyaltyDiscount, displayUnit)}</span>
                             </div>
                           )}
                           <div className="flex justify-between text-sm text-slate-500">
                             <span>هزینه ارسال با پیک موتوری:</span>
-                            <span className="font-mono">{cartDeliveryFee.toLocaleString('fa-IR')} تومان</span>
+                            <span className="font-mono">{formatMoney(cartDeliveryFee, displayUnit)}</span>
                           </div>
                           <div className="flex justify-between items-center text-slate-900 font-black pt-3 border-t border-dashed border-slate-200 mt-2 text-base">
                             <span>مبلغ کل قابل پرداخت:</span>
-                            <span className="font-mono text-brand-primary font-black">{cartTotal.toLocaleString('fa-IR')} تومان</span>
+                            <span className="font-mono text-brand-primary font-black">{formatMoney(cartTotal, displayUnit)}</span>
                           </div>
                         </div>
 
@@ -2637,9 +2761,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         className="flex-1 h-12 bg-brand-primary hover:bg-brand-primary/95 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-xs rounded-xl cursor-pointer transition-all border-none flex items-center justify-center gap-1.5 shadow-md shadow-brand-primary/10"
                       >
                         <CheckCircle className="w-4 h-4" />
-                        <span>
-                          {isPlacingOrder ? 'در حال ارسال سفارش...' : `ثبت سفارش`}
-                        </span>
+                        <span>ثبت سفارش</span>
                       </button>
                     </>
                   )}
@@ -2785,14 +2907,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           <span className="font-semibold text-slate-800">{it.name}</span>
                           <div className="flex items-center gap-3">
                             <span className="text-slate-400 font-bold">{formatSalesQty(it.quantity, it.unit)}</span>
-                            <span className="font-mono font-bold">{(it.price * it.quantity).toLocaleString('fa-IR')} تومان</span>
+                            <span className="font-mono font-bold">{formatMoney(it.price * it.quantity, displayUnit)}</span>
                           </div>
                         </div>
                       ))}
                     </div>
                     <div className="border-t border-dashed border-slate-200 pt-3 flex justify-between items-center text-xs font-black">
                       <span className="text-slate-800">مبلغ نهایی پرداخت شده:</span>
-                      <span className="text-brand-primary text-sm font-extrabold">{currentActiveOrder.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                      <span className="text-brand-primary text-sm font-extrabold">{formatMoney(currentActiveOrder.totalAmount, displayUnit)}</span>
                     </div>
                     <div className="flex justify-between items-center text-[10px] text-slate-500 mt-1">
                       <span>روش پرداخت:</span>
@@ -2862,7 +2984,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <div key={idx} className="flex justify-between text-slate-700">
                         <span className="max-w-[180px] truncate">{it.name}</span>
                         <span className="w-16 text-center">{formatSalesQty(it.quantity, it.unit)}</span>
-                        <span>{(it.price * it.quantity).toLocaleString('fa-IR')}</span>
+                        <span>{formatMoneyValue(it.price * it.quantity, displayUnit)}</span>
                       </div>
                     ))}
                   </div>
@@ -2871,15 +2993,15 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <div className="space-y-1.5 pt-1">
                     <div className="flex justify-between text-slate-500">
                       <span>جمع اقلام:</span>
-                      <span>{currentActiveOrder.subtotal.toLocaleString('fa-IR')} تومان</span>
+                      <span>{formatMoney(currentActiveOrder.subtotal, displayUnit)}</span>
                     </div>
                     <div className="flex justify-between text-slate-500">
                       <span>هزینه پیک موتوری:</span>
-                      <span>{currentActiveOrder.deliveryFee.toLocaleString('fa-IR')} تومان</span>
+                      <span>{formatMoney(currentActiveOrder.deliveryFee, displayUnit)}</span>
                     </div>
                     <div className="flex justify-between text-slate-950 font-black text-xs border-t border-dashed border-slate-200 pt-2">
                       <span>جمع نهایی فاکتور:</span>
-                      <span className="text-brand-primary">{currentActiveOrder.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                      <span className="text-brand-primary">{formatMoney(currentActiveOrder.totalAmount, displayUnit)}</span>
                     </div>
                     <div className="flex justify-between text-[10px] text-slate-500 mt-2">
                       <span>روش پرداخت:</span>
@@ -3006,7 +3128,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   <div className="flex justify-between items-start gap-4">
                     <h3 className="text-xl font-black text-slate-900 mb-1">{selectedDetailItem.name}</h3>
                     <span className="text-brand-primary font-black text-2xl font-mono shrink-0">
-                      {selectedDetailItem.price.toLocaleString('fa-IR')} <span className="text-xs font-bold text-brand-primary">تومان</span>
+                      {formatMoneyValue(selectedDetailItem.price, displayUnit)} <span className="text-xs font-bold text-brand-primary">{unitLabel}</span>
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 font-normal leading-relaxed">{selectedDetailItem.description}</p>
@@ -3290,7 +3412,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         </div>
                         <div className="bg-slate-50 border border-slate-150 p-3 rounded-2xl text-right">
                           <p className="text-[10px] text-slate-400 font-bold">مجموع خریدها</p>
-                          <p className="text-sm font-black text-brand-primary mt-1">{totalSpent.toLocaleString('fa-IR')} تومان</p>
+                          <p className="text-sm font-black text-brand-primary mt-1">{formatMoney(totalSpent, displayUnit)}</p>
                         </div>
                       </div>
 
@@ -3299,6 +3421,93 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           {invoiceLinkError}
                         </div>
                       )}
+
+                      {paymentActionError && (
+                        <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl px-3 py-2.5">
+                          {paymentActionError}
+                        </div>
+                      )}
+
+                      {activeGatewayReturnOrderId && (() => {
+                        const targetOrder = userOrders.find((o) => o.id === activeGatewayReturnOrderId);
+                        const verification = paymentVerificationMap[activeGatewayReturnOrderId];
+                        const isVerifying = verifyingPaymentOrderId === activeGatewayReturnOrderId;
+                        if (!targetOrder && !verification && !isVerifying) return null;
+
+                        const resolvedStatus = normalizePaymentStatus(
+                          verification?.payment_status ?? targetOrder?.paymentStatus ?? 'unpaid',
+                        );
+                        return (
+                          <div className={`rounded-2xl border p-4 space-y-2.5 ${
+                            resolvedStatus === 'paid'
+                              ? 'bg-emerald-50 border-emerald-200'
+                              : resolvedStatus === 'failed' || resolvedStatus === 'cancelled'
+                                ? 'bg-red-50 border-red-200'
+                                : 'bg-amber-50 border-amber-200'
+                          }`}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 font-black text-xs text-slate-900">
+                                {isVerifying ? (
+                                  <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
+                                ) : resolvedStatus === 'paid' ? (
+                                  <CheckCircle className="w-4 h-4 text-emerald-600" />
+                                ) : resolvedStatus === 'failed' || resolvedStatus === 'cancelled' ? (
+                                  <XCircle className="w-4 h-4 text-red-600" />
+                                ) : (
+                                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                                )}
+                                <span>
+                                  {isVerifying
+                                    ? 'در حال استعلام نتیجه واقعی پرداخت از سرور...'
+                                    : resolvedStatus === 'paid'
+                                      ? `پرداخت سفارش ${formatNumericIdentifier(verification?.order_number ?? targetOrder?.orderNumber ?? '')} تأیید شد`
+                                      : resolvedStatus === 'failed'
+                                        ? 'پرداخت آنلاین ناموفق بود'
+                                        : resolvedStatus === 'cancelled'
+                                          ? 'پرداخت در درگاه بانکی لغو شد'
+                                          : 'وضعیت پرداخت در انتظار تأیید نهایی سرور است'}
+                                </span>
+                              </div>
+                              <PaymentStatusBadge status={resolvedStatus} />
+                            </div>
+
+                            {verification?.latest_payment?.ref_number && resolvedStatus === 'paid' && (
+                              <div className="text-[11px] font-mono font-bold text-emerald-900 bg-white/80 rounded-xl px-3 py-1.5 border border-emerald-200 inline-block">
+                                کد پیگیری بانکی: {verification.latest_payment.ref_number}
+                              </div>
+                            )}
+
+                            {verification?.latest_payment?.message && resolvedStatus !== 'paid' && (
+                              <p className="text-[11px] font-medium text-slate-700 leading-relaxed">
+                                {verification.latest_payment.message}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isVerifying}
+                                onClick={() => void verifyOrderPaymentFromServer(activeGatewayReturnOrderId, route.paymentCallback?.trackId)}
+                                className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? 'animate-spin' : ''}`} />
+                                <span>بررسی مجدد وضعیت پرداخت</span>
+                              </button>
+                              {targetOrder && targetOrder.status !== 'cancelled' && targetOrder.status !== 'voided' && resolvedStatus !== 'paid' && (
+                                <button
+                                  type="button"
+                                  disabled={paymentRetryOrderId === targetOrder.id}
+                                  onClick={() => void handleRetryOrderPayment(targetOrder)}
+                                  className="px-3.5 py-1.5 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-xl text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer border-none disabled:opacity-50"
+                                >
+                                  <CreditCard className="w-3.5 h-3.5" />
+                                  <span>{paymentRetryOrderId === targetOrder.id ? 'در حال انتقال به درگاه...' : 'پرداخت مجدد آنلاین'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {/* Orders list */}
                       {userOrders.length === 0 ? (
@@ -3377,9 +3586,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                       </span>
                                     </div>
 
-                                    <span className={`text-[10px] font-black border px-2.5 py-1 rounded-lg shrink-0 ${statusBadgeColor}`}>
-                                      {statusText}
-                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {order.paymentMethod === 'online' && <PaymentStatusBadge status={order.paymentStatus} />}
+                                      <span className={`text-[10px] font-black border px-2.5 py-1 rounded-lg shrink-0 ${statusBadgeColor}`}>
+                                        {statusText}
+                                      </span>
+                                    </div>
                                   </div>
 
                                   {/* Middle Row: Clean status & actions bar without duplicated items list */}
@@ -3424,9 +3636,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     <div className="flex items-center gap-2.5 shrink-0">
                                       <div className="text-left">
                                         <span className="text-xs sm:text-sm font-black text-brand-primary font-mono">
-                                          {order.totalAmount.toLocaleString('fa-IR')}
+                                          {formatMoneyValue(order.totalAmount, displayUnit)}
                                         </span>
-                                        <span className="text-[10px] font-bold text-slate-500 mr-1">تومان</span>
+                                        <span className="text-[10px] font-bold text-slate-500 mr-1">{unitLabel}</span>
                                       </div>
                                       <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-colors ${
                                         isExpanded 
@@ -3564,11 +3776,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                             <span className="text-slate-400 block">شماره تماس:</span>
                                             <span dir="ltr" className="font-bold font-mono text-slate-800 inline-block">{order.customerPhone || currentUser?.phone || '—'}</span>
                                           </div>
-                                          <div className="col-span-2 sm:col-span-1">
-                                            <span className="text-slate-400 block">روش تسویه:</span>
-                                            <span className="font-bold text-slate-800">
-                                              {order.paymentMethod === 'online' ? 'پرداخت آنلاین' : order.paymentMethod === 'pos' ? 'کارتخوان در محل' : 'نقدی / در محل'}
-                                            </span>
+                                          <div className="col-span-2 sm:col-span-1 space-y-1">
+                                            <span className="text-slate-400 block">روش و وضعیت تسویه:</span>
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span className="font-bold text-slate-800">
+                                                {order.paymentMethod === 'online' ? 'پرداخت آنلاین' : order.paymentMethod === 'pos' ? 'کارتخوان در محل' : order.paymentMethod === 'card_to_card' ? 'کارت به کارت' : 'نقدی / در محل'}
+                                              </span>
+                                              {order.paymentStatus && <PaymentStatusBadge status={order.paymentStatus} />}
+                                            </div>
                                           </div>
                                         </div>
 
@@ -3581,7 +3796,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                                 <th className="py-2 px-2 text-right">شرح کالا / اقلام</th>
                                                 <th className="py-2 px-2 text-center w-16">مقدار</th>
                                                 <th className="py-2 px-2 text-left w-24 sm:w-28">قیمت واحد</th>
-                                                <th className="py-2 px-2 text-left w-24 sm:w-32">مبلغ کل (تومان)</th>
+                                                <th className="py-2 px-2 text-left w-24 sm:w-32">مبلغ کل ({unitLabel})</th>
                                               </tr>
                                             </thead>
                                             <tbody>
@@ -3597,10 +3812,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                                     {formatSalesQty(it.quantity, it.unit)}
                                                   </td>
                                                   <td className="py-2 px-2 text-left font-mono text-slate-600">
-                                                    {it.price.toLocaleString('fa-IR')}
+                                                    {formatMoneyValue(it.price, displayUnit)}
                                                   </td>
                                                   <td className="py-2 px-2 text-left font-black font-mono text-slate-900">
-                                                    {(it.price * it.quantity).toLocaleString('fa-IR')}
+                                                    {formatMoneyValue(it.price * it.quantity, displayUnit)}
                                                   </td>
                                                 </tr>
                                               ))}
@@ -3613,14 +3828,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                           <div className="flex justify-between items-center text-slate-600">
                                             <span>جمع اقلام خرید:</span>
                                             <span className="font-bold font-mono">
-                                              {(order.subtotal || order.items.reduce((s, i) => s + (i.price * i.quantity), 0)).toLocaleString('fa-IR')} تومان
+                                              {formatMoney(order.subtotal || order.items.reduce((s, i) => s + (i.price * i.quantity), 0), displayUnit)}
                                             </span>
                                           </div>
 
                                           {Boolean(order.discount && order.discount > 0) && (
                                             <div className="flex justify-between items-center text-emerald-600 font-bold">
                                               <span>تخفیف ویژه:</span>
-                                              <span className="font-mono">- {order.discount.toLocaleString('fa-IR')} تومان</span>
+                                              <span className="font-mono">- {formatMoney(order.discount, displayUnit)}</span>
                                             </div>
                                           )}
 
@@ -3628,7 +3843,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                             <div className="flex justify-between items-center text-slate-600">
                                               <span>هزینه پیک / ارسال:</span>
                                               <span className="font-bold font-mono">
-                                                {order.deliveryFee.toLocaleString('fa-IR')} تومان
+                                                {formatMoney(order.deliveryFee, displayUnit)}
                                               </span>
                                             </div>
                                           )}
@@ -3637,7 +3852,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                             <div className="flex justify-between items-center text-slate-600">
                                               <span>هزینه بسته‌بندی ({order.packagingType === 'special' ? 'ویژه' : 'ساده'}):</span>
                                               <span className="font-bold font-mono">
-                                                {(order.packagingFee ?? 0).toLocaleString('fa-IR')} تومان
+                                                {formatMoney(order.packagingFee ?? 0, displayUnit)}
                                               </span>
                                             </div>
                                           )}
@@ -3645,14 +3860,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                           {Boolean(order.tax && order.tax > 0) && (
                                             <div className="flex justify-between items-center text-slate-600">
                                               <span>مالیات بر ارزش افزوده:</span>
-                                              <span className="font-bold font-mono">{order.tax.toLocaleString('fa-IR')} تومان</span>
+                                              <span className="font-bold font-mono">{formatMoney(order.tax, displayUnit)}</span>
                                             </div>
                                           )}
 
                                           <div className="border-t border-dashed border-slate-400 my-2 pt-2 flex justify-between items-center">
                                             <span className="font-black text-slate-900 text-xs sm:text-sm">مبلغ نهایی فاکتور:</span>
                                             <span className="font-black text-brand-primary text-sm sm:text-base font-mono">
-                                              {order.totalAmount.toLocaleString('fa-IR')} تومان
+                                              {formatMoney(order.totalAmount, displayUnit)}
                                             </span>
                                           </div>
                                         </div>
@@ -3675,7 +3890,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                           </div>
                                         )}
 
-                                        {/* Action Buttons: Print thermal slip & Reorder */}
+                                        {/* Action Buttons: Print thermal slip, Online Pay/Retry & Reorder */}
                                         <div className="pt-3 border-t border-dashed border-slate-200 flex items-center justify-between gap-2 flex-wrap">
                                           <button
                                             type="button"
@@ -3686,16 +3901,47 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                             چاپ فاکتور (مشابه صندوق)
                                           </button>
 
-                                          {(order.status === 'cancelled' || order.status === 'voided') && (
-                                            <button
-                                              type="button"
-                                              disabled={reorderingOrderId === order.id}
-                                              onClick={() => void handleReorder(order)}
-                                              className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs"
-                                            >
-                                              {reorderingOrderId === order.id ? 'در حال آماده‌سازی سبد...' : 'سفارش مجدد این اقلام'}
-                                            </button>
-                                          )}
+                                          <div className="flex items-center gap-2 flex-wrap">
+                                            {order.status !== 'cancelled' &&
+                                              order.status !== 'voided' &&
+                                              normalizePaymentStatus(order.paymentStatus) !== 'paid' &&
+                                              (order.paymentMethod === 'online' ||
+                                                ['pending', 'processing', 'failed', 'cancelled', 'unknown'].includes(
+                                                  normalizePaymentStatus(order.paymentStatus),
+                                                )) && (
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  disabled={verifyingPaymentOrderId === order.id}
+                                                  onClick={() => void verifyOrderPaymentFromServer(order.id)}
+                                                  className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                                >
+                                                  <RefreshCw className={`w-3.5 h-3.5 ${verifyingPaymentOrderId === order.id ? 'animate-spin' : ''}`} />
+                                                  <span>بررسی پرداخت</span>
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  disabled={paymentRetryOrderId === order.id}
+                                                  onClick={() => void handleRetryOrderPayment(order)}
+                                                  className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs inline-flex items-center gap-1.5"
+                                                >
+                                                  <CreditCard className="w-3.5 h-3.5" />
+                                                  <span>{paymentRetryOrderId === order.id ? 'در حال انتقال...' : 'پرداخت آنلاین فاکتور'}</span>
+                                                </button>
+                                              </>
+                                            )}
+
+                                            {(order.status === 'cancelled' || order.status === 'voided') && (
+                                              <button
+                                                type="button"
+                                                disabled={reorderingOrderId === order.id}
+                                                onClick={() => void handleReorder(order)}
+                                                className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs"
+                                              >
+                                                {reorderingOrderId === order.id ? 'در حال آماده‌سازی سبد...' : 'سفارش مجدد این اقلام'}
+                                              </button>
+                                            )}
+                                          </div>
                                         </div>
                                       </div>
                                     )}
@@ -3731,7 +3977,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                           <p className="text-[11px] text-slate-400 font-extrabold">امتیاز باشگاه وفاداری شما</p>
                           <p className="text-5xl font-black text-brand-primary mt-1 font-mono">{(currentPoints).toLocaleString('fa-IR')}</p>
                           <p className="text-xs text-slate-500 font-bold mt-2">
-                            معادل <span className="text-emerald-600 font-black">{(currentPoints * 1000).toLocaleString('fa-IR')} تومان</span> تخفیف نقدی
+                            معادل <span className="text-emerald-600 font-black">{formatMoney(currentPoints * 1000, displayUnit)}</span> تخفیف نقدی
                           </p>
                         </div>
 
@@ -3758,7 +4004,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <h4 className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
                           <span>🕒 تاریخچه امتیازات شما</span>
                           <span className="text-[9px] bg-slate-100 text-slate-550 px-2 py-0.5 rounded-lg border border-slate-200 font-normal">
-                            با هر ۱۰,۰۰۰ تومان خرید، ۱ امتیاز
+                            با هر {formatMoney(10000, displayUnit)} خرید، ۱ امتیاز
                           </span>
                         </h4>
                         
@@ -3791,10 +4037,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         <p className="font-black text-slate-800 text-[11px] border-b pb-1.5">💡 راهنمای کامل استفاده از باشگاه وفاداری اتراق ساری</p>
                         <div className="space-y-1.5 text-[10px] text-slate-500">
                           <p>
-                            <span className="font-bold text-slate-800">چطور امتیاز بگیرم؟</span> با هر بار خرید آنلاین یا ثبت سفارش با شماره همراه شما، به ازای هر ۱۰,۰۰۰ تومان مبلغ نهایی فاکتور، ۱ امتیاز مستقیماً به حساب کاربری شما اضافه می‌گردد.
+                            <span className="font-bold text-slate-800">چطور امتیاز بگیرم؟</span> با هر بار خرید آنلاین یا ثبت سفارش با شماره همراه شما، به ازای هر {formatMoney(10000, displayUnit)} مبلغ نهایی فاکتور، ۱ امتیاز مستقیماً به حساب کاربری شما اضافه می‌گردد.
                           </p>
                           <p>
-                            <span className="font-bold text-slate-800">چطور امتیاز خرج کنم؟</span> در مرحله تسویه حساب (سبد خرید دو مرحله‌ای)، تیک کسر امتیاز را فعال کنید. هر ۱ امتیاز شما معادل ۱,۰۰۰ تومان تخفیف بدون سقف روی مبلغ سفارش جاری شما خواهد بود!
+                            <span className="font-bold text-slate-800">چطور امتیاز خرج کنم؟</span> در مرحله تسویه حساب (سبد خرید دو مرحله‌ای)، تیک کسر امتیاز را فعال کنید. هر ۱ امتیاز شما معادل {formatMoney(1000, displayUnit)} تخفیف بدون سقف روی مبلغ سفارش جاری شما خواهد بود!
                           </p>
                         </div>
                       </div>
@@ -3871,11 +4117,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                   <div className="flex gap-2 justify-end">
                                     <button
                                       type="button"
+                                      disabled={isDeletingAddress}
                                       onClick={async () => {
                                         await handleDeleteAccountAddress(addr);
                                         setConfirmDeleteSubAddressIdx(null);
                                       }}
-                                      className="px-3 py-1.5 bg-red-700 text-white rounded-lg font-bold text-xs cursor-pointer border-none"
+                                      className="px-3 py-1.5 bg-red-700 hover:bg-red-800 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg font-bold text-xs cursor-pointer border-none"
                                     >
                                       بله، حذف شود
                                     </button>
@@ -4029,12 +4276,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={async () => {
-                                await onLogout?.();
-                                handleCloseAccountModal();
-                                alert('از حساب خارج شدید. برای حذف دائم داده‌ها با پشتیبانی اتراق تماس بگیرید.');
-                              }}
-                              className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-[10px] font-black hover:bg-red-700 transition-colors cursor-pointer border-none"
+                              disabled={isDeletingAccount}
+                              onClick={handleDeleteAccount}
+                              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-[10px] font-black transition-colors cursor-pointer border-none"
                             >
                               بله، خروج و حذف درخواست
                             </button>

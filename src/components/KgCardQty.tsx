@@ -14,6 +14,7 @@ interface KgCardQtyProps {
   onChange: (qty: number) => void;
   size?: 'pos' | 'cart' | 'edit' | 'card';
   compact?: boolean;
+  enforceMaxLive?: boolean;
 }
 
 export const KgCardQty: React.FC<KgCardQtyProps> = ({
@@ -23,6 +24,7 @@ export const KgCardQty: React.FC<KgCardQtyProps> = ({
   onChange,
   size = 'card',
   compact = false,
+  enforceMaxLive = false,
 }) => {
   if (!isKgUnit(unit)) return null;
 
@@ -65,7 +67,13 @@ export const KgCardQty: React.FC<KgCardQtyProps> = ({
       onPointerDown={(event) => event.stopPropagation()}
     >
       {stockLabels}
-      <SalesQtyStepper unit={unit} quantity={selected} onChange={onChange} size={size} />
+      <SalesQtyStepper
+        unit={unit}
+        quantity={selected}
+        onChange={onChange}
+        size={size}
+        maxQty={enforceMaxLive ? stock : undefined}
+      />
     </div>
   );
 };

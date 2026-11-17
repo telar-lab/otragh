@@ -1,6 +1,7 @@
 import { ApiError, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { Order, OrderItem } from '../types';
 import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
+import { CARD_TO_CARD_ENABLED } from '../config/features';
 
 export interface ApiAdminOrder {
   id: number;
@@ -22,6 +23,10 @@ export interface ApiAdminOrder {
   notes?: string | null;
   version: number;
   created_at: string | null;
+  paid_amount?: number;
+  remaining_amount?: number;
+  payment_links_count?: number;
+  is_snappfood?: boolean;
   items?: Array<{
     id: number;
     menu_item_id: number;
@@ -41,6 +46,9 @@ export interface ApiAdminOrder {
   }>;
   rating?: number | null;
   feedback_comment?: string | null;
+  invoice_sms_status?: 'sent' | 'failed' | 'unsent' | null;
+  invoice_sms_sent_at?: string | null;
+  invoice_sms_count?: number | null;
 }
 
 export interface PageMeta {
@@ -48,12 +56,10 @@ export interface PageMeta {
   per_page: number;
   total: number;
   last_page: number;
-  orders_count?: number;
-  total_amount_sum?: number;
 }
 
 function mapPaymentMethod(method: string): Order['paymentMethod'] {
-  if (method === 'cash' || method === 'online' || method === 'pos') return method;
+  if (method === 'cash' || method === 'online' || method === 'pos' || method === 'card_to_card') return method;
   return 'pos';
 }
 
@@ -95,6 +101,9 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     status: mapStatus(o.status),
     paymentMethod: mapPaymentMethod(o.payment_method),
     paymentStatus: o.payment_status,
+    paidAmount: o.paid_amount,
+    remainingAmount: o.remaining_amount,
+    paymentLinksCount: o.payment_links_count,
     invoiceEditable: o.invoice_editable,
     createdAt: formatOrderDateTime(o.created_at),
     notes: o.notes ?? undefined,
@@ -102,6 +111,10 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     feedback: o.feedback_comment ?? undefined,
     version: o.version,
     statusHistory: o.status_history,
+    invoiceSmsStatus: o.invoice_sms_status ?? (o as any).invoiceSmsStatus ?? null,
+    invoiceSmsSentAt: o.invoice_sms_sent_at ?? (o as any).invoiceSmsSentAt ?? null,
+    invoiceSmsCount: o.invoice_sms_count ?? (o as any).invoiceSmsCount ?? null,
+    isSnappfood: o.is_snappfood !== undefined ? Boolean(o.is_snappfood) : ((o as any).isSnappfood ?? undefined),
   };
 }
 
@@ -123,8 +136,10 @@ export async function fetchAdminOrders(params?: {
   to?: string;
   page?: number;
   per_page?: number;
+  invoice_sms?: 'sent' | 'unsent';
 }): Promise<{ orders: Order[]; meta: PageMeta }> {
   await ensureCsrfCookie();
+  const requestedPerPage = params?.per_page ?? 50;
   const { data, meta } = await apiGetWithMeta<ApiAdminOrder[]>(
     `/api/v1/admin/orders${toQuery({
       search: params?.search,
@@ -133,18 +148,30 @@ export async function fetchAdminOrders(params?: {
       from: params?.from,
       to: params?.to,
       page: params?.page,
-      per_page: params?.per_page ?? 50,
+      per_page: requestedPerPage,
+      invoice_sms: params?.invoice_sms,
     })}`,
   );
+  const reportedPerPage = Number(meta.per_page ?? (meta as any).perPage ?? requestedPerPage);
+  const reportedTotal = Number(
+    meta.total ??
+    (meta as any).count ??
+    (meta as any).total_count ??
+    data.length
+  );
+  const computedLastPage = Number(
+    meta.last_page ??
+    (meta as any).lastPage ??
+    (reportedTotal > 0 && reportedPerPage > 0 ? Math.ceil(reportedTotal / reportedPerPage) : 1)
+  );
+
   return {
     orders: data.map(mapAdminOrder),
     meta: {
-      page: Number(meta.page ?? 1),
-      per_page: Number(meta.per_page ?? 50),
-      total: Number(meta.total ?? data.length),
-      last_page: Number(meta.last_page ?? 1),
-      orders_count: meta.orders_count !== undefined ? Number(meta.orders_count) : undefined,
-      total_amount_sum: meta.total_amount_sum !== undefined ? Number(meta.total_amount_sum) : undefined,
+      page: Number(meta.page ?? (meta as any).current_page ?? 1),
+      per_page: reportedPerPage,
+      total: reportedTotal,
+      last_page: Math.max(1, computedLastPage),
     },
   };
 }
@@ -152,7 +179,8 @@ export async function fetchAdminOrders(params?: {
 export async function createAdminOrder(input: {
   customer_id: number;
   items: Array<{ menu_item_id: number; quantity: number }>;
-  payment_method: 'online' | 'pos' | 'cash';
+  payment_method: 'online' | 'pos' | 'cash' | 'card_to_card';
+  is_snappfood?: boolean;
   discount?: number;
   delivery_fee?: number;
   notes?: string;
@@ -160,6 +188,9 @@ export async function createAdminOrder(input: {
 }): Promise<{ order: Order }> {
   await ensureCsrfCookie();
   const { idempotencyKey, ...body } = input;
+  if (!CARD_TO_CARD_ENABLED) {
+    delete (body as any).is_snappfood;
+  }
   const data = await apiPost<{ order: ApiAdminOrder; invoice?: unknown }>(
     '/api/v1/admin/orders',
     body,
@@ -216,8 +247,9 @@ export async function sendAdminInvoiceSms(id: string | number): Promise<{ id: nu
 
 export async function fetchAdminOrder(id: string | number): Promise<Order> {
   await ensureCsrfCookie();
-  const data = await apiGet<ApiAdminOrder>(`/api/v1/admin/orders/${id}`);
-  return mapAdminOrder(data);
+  const data = await apiGet<ApiAdminOrder | { order: ApiAdminOrder }>(`/api/v1/admin/orders/${id}`);
+  const orderPayload = (data as any)?.order ?? data;
+  return mapAdminOrder(orderPayload);
 }
 
 export async function patchAdminOrder(

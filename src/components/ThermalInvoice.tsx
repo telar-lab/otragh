@@ -6,7 +6,8 @@
 import React from 'react';
 import { Order, StoreSettings, formatSalesQty } from '../types';
 import { formatNumericIdentifier, formatPersianOrderDateTime, logFormError } from '../utils';
-import { Printer, X, Check } from 'lucide-react';
+import { formatMoney, formatMoneyValue, resolveDisplayMoneyUnit } from '../utils/currency';
+import { Printer, X, Check, Link2 } from 'lucide-react';
 
 import logoImage from '../assets/images/otragh.jpg';
 
@@ -15,23 +16,50 @@ interface ThermalInvoiceProps {
   settings: StoreSettings;
   onClose: () => void;
   onSendSMS?: () => void | Promise<void>;
+  onCreatePaymentLink?: () => void;
 }
 
-export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings, onClose, onSendSMS }) => {
+export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings, onClose, onSendSMS, onCreatePaymentLink }) => {
   const [smsSentSuccess, setSmsSentSuccess] = React.useState(false);
   const [smsBusy, setSmsBusy] = React.useState(false);
+  const smsInFlight = React.useRef(false);
   const [smsError, setSmsError] = React.useState('');
+  const [smsSentInfo, setSmsSentInfo] = React.useState<{
+    count: number;
+    formattedTime: string;
+  } | null>(() => {
+    const raw = order as any;
+    if (raw?.invoice_sms_sent_at || raw?.invoiceSmsSentAt) {
+      return {
+        count: Number(raw.invoice_sms_count ?? raw.invoiceSmsCount ?? 1),
+        formattedTime: formatPersianOrderDateTime(raw.invoice_sms_sent_at || raw.invoiceSmsSentAt),
+      };
+    }
+    return null;
+  });
 
   React.useEffect(() => {
     if (order) {
       document.body.style.overflow = 'hidden';
       document.documentElement.style.overflow = 'hidden';
+      const raw = order as any;
+      const sentAt = order.invoiceSmsSentAt || raw?.invoice_sms_sent_at;
+      if (sentAt) {
+        setSmsSentInfo({
+          count: Number(order.invoiceSmsCount ?? raw?.invoice_sms_count ?? 1),
+          formattedTime: formatPersianOrderDateTime(sentAt),
+        });
+      } else {
+        setSmsSentInfo(null);
+      }
+      setSmsError('');
+      setSmsSentSuccess(false);
     }
     return () => {
       document.body.style.overflow = '';
       document.documentElement.style.overflow = '';
     };
-  }, [order]);
+  }, [order?.id, order?.invoiceSmsSentAt, order?.invoiceSmsCount]);
 
   if (!order) return null;
 
@@ -40,29 +68,34 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
   };
 
   const handleSendSMS = async () => {
-    if (!order || !onSendSMS || smsBusy) return;
+    if (!order || !onSendSMS || smsInFlight.current || smsBusy) return;
 
+    smsInFlight.current = true;
     setSmsBusy(true);
     setSmsError('');
     try {
       await onSendSMS();
+      const nowFormatted = formatPersianOrderDateTime(new Date().toISOString());
+      setSmsSentInfo(prev => ({
+        count: (prev?.count ?? 0) + 1,
+        formattedTime: nowFormatted,
+      }));
       setSmsSentSuccess(true);
       setTimeout(() => {
         setSmsSentSuccess(false);
       }, 4000);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'ارسال پیامک فاکتور ناموفق بود.';
-      logFormError(message, err);
-      setSmsError(message);
+      logFormError('ارسال پیامک ناموفق بود', err);
+      setSmsSentInfo(null);
+      setSmsError('✗ ارسال پیامک ناموفق بود، دوباره تلاش کن');
     } finally {
+      smsInFlight.current = false;
       setSmsBusy(false);
     }
   };
 
-  // Helper to format currency
-  const formatPrice = (price: number) => {
-    return price.toLocaleString('fa-IR') + ' تومان';
-  };
+  const displayUnit = resolveDisplayMoneyUnit(settings);
+  const formatPrice = (price: number) => formatMoney(price, displayUnit);
 
   return (
     <>
@@ -84,18 +117,6 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             <X className="w-5 h-5" />
           </button>
         </div>
-
-        {smsError && (
-          <div role="alert" className="bg-red-600 text-white px-4 py-2 text-center text-[11px] font-black animate-fade-in shrink-0">
-            {smsError}
-          </div>
-        )}
-        {smsSentSuccess && (
-          <div className="bg-green-600 text-white px-4 py-2 text-center text-[11px] font-black animate-fade-in flex items-center justify-center gap-1.5 shadow-md shrink-0">
-            <Check className="w-3.5 h-3.5" />
-            پیامک فاکتور ارسال شد 📱🌱
-          </div>
-        )}
 
         {/* Scrollable container for the preview */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100">
@@ -168,8 +189,8 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                   <tr key={index} className="border-b border-dashed border-slate-200 text-slate-700">
                     <td className="py-2 text-right font-medium break-words leading-tight pl-1">{item.name}</td>
                     <td className="py-2 text-center font-bold">{formatSalesQty(item.quantity, item.unit)}</td>
-                    <td className="py-2 text-left font-medium">{item.price.toLocaleString('fa-IR')}</td>
-                    <td className="py-2 text-left font-black text-slate-950">{(item.price * item.quantity).toLocaleString('fa-IR')}</td>
+                    <td className="py-2 text-left font-medium">{formatMoneyValue(item.price, displayUnit)}</td>
+                    <td className="py-2 text-left font-black text-slate-950">{formatMoneyValue(item.price * item.quantity, displayUnit)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -179,24 +200,24 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             <div className="space-y-1.5 text-[10px] border-t border-dashed border-slate-300 pt-2">
               <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
                 <span className="text-slate-500">جمع کل خرید:</span>
-                <span className="font-medium text-slate-950">{order.subtotal.toLocaleString('fa-IR')} تومان</span>
+                <span className="font-medium text-slate-950">{formatPrice(order.subtotal)}</span>
               </div>
               {order.discount > 0 && (
                 <div className="flex flex-wrap justify-between gap-x-2 items-baseline text-red-600">
                   <span>تخفیف ویژه:</span>
-                  <span className="font-bold">- {order.discount.toLocaleString('fa-IR')} تومان</span>
+                  <span className="font-bold">- {formatPrice(order.discount)}</span>
                 </div>
               )}
               {Boolean(order.deliveryFee && order.deliveryFee > 0 && order.deliveryType !== 'pickup') && (
                 <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
                   <span className="text-slate-500">هزینه پیک / ارسال:</span>
-                  <span className="font-medium text-slate-950">{order.deliveryFee.toLocaleString('fa-IR')} تومان</span>
+                  <span className="font-medium text-slate-950">{formatPrice(order.deliveryFee)}</span>
                 </div>
               )}
               {Boolean((order.packagingFee ?? 0) > 0 && order.packagingType !== 'none') && (
                 <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
                   <span className="text-slate-500">هزینه بسته‌بندی ({order.packagingType === 'special' ? 'ویژه' : 'ساده'}):</span>
-                  <span className="font-medium text-slate-950">{(order.packagingFee ?? 0).toLocaleString('fa-IR')} تومان</span>
+                  <span className="font-medium text-slate-950">{formatPrice(order.packagingFee ?? 0)}</span>
                 </div>
               )}
               
@@ -204,13 +225,14 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               
               <div className="flex flex-wrap justify-between gap-x-2 items-baseline text-xs font-black text-slate-950">
                 <span>مبلغ قابل پرداخت:</span>
-                <span>{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
+                <span>{formatPrice(order.totalAmount)}</span>
               </div>
               <div className="flex flex-wrap justify-between gap-x-2 items-baseline text-[10px] mt-1 text-slate-500">
                 <span>روش پرداخت:</span>
                 <span className="font-bold text-slate-800">
                   {order.paymentMethod === 'pos' ? 'کارتخوان فروشگاهی' : 
-                   order.paymentMethod === 'cash' ? 'نقدی / پرداخت در محل' : 'پرداخت آنلاین'}
+                   order.paymentMethod === 'cash' ? 'نقدی / پرداخت در محل' :
+                   order.paymentMethod === 'card_to_card' ? 'کارت به کارت' : 'پرداخت آنلاین'}
                 </span>
               </div>
             </div>
@@ -255,11 +277,57 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               <button
                 onClick={handleSendSMS}
                 disabled={smsBusy}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white py-3.5 px-3 rounded-xl font-black flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/10 active:scale-[0.98] transition-all text-xs border-none cursor-pointer"
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 px-3 rounded-xl font-black flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/10 active:scale-[0.98] transition-all text-xs border-none cursor-pointer"
               >
-                {smsBusy ? 'در حال ارسال...' : 'ارسال پیامکی فاکتور 📱'}
+                ارسال پیامکی فاکتور 📱
               </button>
             )}
+          </div>
+          {onCreatePaymentLink && order.status !== 'cancelled' && order.status !== 'voided' && order.paymentStatus !== 'paid' && (
+            <button
+              type="button"
+              onClick={onCreatePaymentLink}
+              className="w-full py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl font-bold flex items-center justify-center gap-1.5 transition-all text-xs cursor-pointer"
+            >
+              <Link2 className="w-4 h-4" />
+              <span>ایجاد لینک پرداخت</span>
+            </button>
+          )}
+          {/* Reserved single-line status container to eliminate layout shift (CLS) */}
+          <div className="h-5 min-h-[20px] max-h-5 flex items-center justify-center select-none shrink-0" aria-live="polite">
+            {(() => {
+              if (!order || order.status === 'cancelled' || order.status === 'voided') return null;
+              if (smsBusy) return null;
+
+              if (smsError || order.invoiceSmsStatus === 'failed') {
+                return (
+                  <div className="text-[11px] font-bold text-red-600 text-center select-none whitespace-nowrap truncate" dir="rtl">
+                    ✗ ارسال پیامک ناموفق بود، دوباره تلاش کن
+                  </div>
+                );
+              }
+
+              if (smsSentInfo) {
+                return (
+                  <div className="text-[11px] font-bold text-emerald-700 flex items-center justify-center gap-1 text-center select-none whitespace-nowrap truncate" dir="rtl">
+                    <span>✓ پیامک شد — {smsSentInfo.formattedTime}</span>
+                    {smsSentInfo.count > 1 && (
+                      <span className="text-[10px] text-emerald-800 font-extrabold">({smsSentInfo.count.toLocaleString('fa-IR')} بار)</span>
+                    )}
+                  </div>
+                );
+              }
+
+              if (order.invoiceSmsStatus === 'unsent') {
+                return (
+                  <div className="text-[11px] font-medium text-slate-400 text-center select-none whitespace-nowrap truncate" dir="rtl">
+                    پیامک نشده
+                  </div>
+                );
+              }
+
+              return null;
+            })()}
           </div>
           <button
             onClick={onClose}
@@ -319,7 +387,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                 <tr key={index} className="border-b border-dashed border-slate-300">
                   <td className="py-1 text-right break-words leading-tight pl-1">{item.name}</td>
                   <td className="py-1 text-center">{formatSalesQty(item.quantity, item.unit)}</td>
-                  <td className="py-1 text-left">{(item.price * item.quantity).toLocaleString('fa-IR')}</td>
+                  <td className="py-1 text-left">{formatMoneyValue(item.price * item.quantity, displayUnit)}</td>
                 </tr>
               ))}
             </tbody>
@@ -327,30 +395,30 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
           <div className="space-y-1 text-[9px] border-t border-dashed border-black pt-2">
             <div className="flex justify-between">
               <span>جمع خرید:</span>
-              <span>{order.subtotal.toLocaleString('fa-IR')}</span>
+              <span>{formatMoneyValue(order.subtotal, displayUnit)}</span>
             </div>
             {order.discount > 0 && (
               <div className="flex justify-between">
                 <span>تخفیف:</span>
-                <span>-{order.discount.toLocaleString('fa-IR')}</span>
+                <span>-{formatMoneyValue(order.discount, displayUnit)}</span>
               </div>
             )}
             {Boolean(order.deliveryFee && order.deliveryFee > 0 && order.deliveryType !== 'pickup') && (
               <div className="flex justify-between">
                 <span>پیک:</span>
-                <span>{order.deliveryFee.toLocaleString('fa-IR')}</span>
+                <span>{formatMoneyValue(order.deliveryFee, displayUnit)}</span>
               </div>
             )}
             {Boolean((order.packagingFee ?? 0) > 0 && order.packagingType !== 'none') && (
               <div className="flex justify-between">
                 <span>بسته‌بندی:</span>
-                <span>{(order.packagingFee ?? 0).toLocaleString('fa-IR')}</span>
+                <span>{formatMoneyValue(order.packagingFee ?? 0, displayUnit)}</span>
               </div>
             )}
             <div className="border-t border-dashed border-black my-1"></div>
             <div className="flex justify-between text-xs font-bold">
               <span>مبلغ پرداختی:</span>
-              <span>{order.totalAmount.toLocaleString('fa-IR')} تومان</span>
+              <span>{formatPrice(order.totalAmount)}</span>
             </div>
           </div>
           <div className="border-t border-dashed border-black my-2"></div>

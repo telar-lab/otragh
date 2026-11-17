@@ -68,20 +68,41 @@ export async function fetchMe(): Promise<User | null> {
     const data = await apiGet<MeResponse>('/api/v1/me');
     return hydrateCustomerAddresses(mapMeToUser(data));
   } catch (err) {
+    // If the server explicitly responded with 401 or 403, the session is expired or invalid.
+    // Purge stale local cache and return null so the user is cleanly prompted to log in.
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem('otragh_admin_session');
+        } catch {
+          // ignore
+        }
+      }
+      return null;
+    }
+
+    // Only fallback to local cached admin session for network/offline errors:
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('otragh_admin_session');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.role === 'admin') {
-            return parsed;
+            return {
+              id: 'admin',
+              username: 'admin',
+              name: parsed.name || 'مدیریت',
+              phone: '',
+              address: '',
+              role: 'admin',
+            };
           }
         }
       } catch {
         // ignore
       }
     }
-    if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 500)) {
+    if (err instanceof ApiError) {
       return null;
     }
     throw err;

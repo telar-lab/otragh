@@ -30,3 +30,7 @@ backend/public/hot
 backend/public/storage
 backend/bootstrap/cache/*.php
 !backend/bootstrap/cache/.gitignore
+
+# Local development database and uploaded media
+.data/
+

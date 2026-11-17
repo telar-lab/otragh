@@ -9,11 +9,11 @@ export const FORM_ERROR_LOG_PREFIX = '[otragh-form-error]';
 
 export function logFormError(message: string, detail?: unknown): void {
   const text = message.trim();
-  if (!text) return;
+  if (!text || text === 'Request failed.') return;
   if (detail !== undefined) {
-    console.error(FORM_ERROR_LOG_PREFIX, text, detail);
+    console.warn(FORM_ERROR_LOG_PREFIX, text, detail);
   } else {
-    console.error(FORM_ERROR_LOG_PREFIX, text);
+    console.warn(FORM_ERROR_LOG_PREFIX, text);
   }
 }
 
@@ -205,6 +205,138 @@ export function isValidSale(order: Pick<Order, 'status'>): boolean {
   return order.status !== 'cancelled' && order.status !== 'voided';
 }
 
+/**
+ * Calculates today's date strictly in Persian Solar Calendar and Asia/Tehran timezone (UTC+3:30).
+ * Prevents device local timezone discrepancies from altering "today".
+ */
+export function getTehranTodayDate(date: Date = new Date()): string {
+  try {
+    const formatter = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+      calendar: 'persian',
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    return formatter.format(date);
+  } catch {
+    const d = new Date(date.getTime() + (3.5 * 60 + date.getTimezoneOffset()) * 60 * 1000);
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  }
+}
+
+/**
+ * Validates and normalizes Solar/Persian date input to strict "YYYY/MM/DD" with zero padding.
+ * Handles English and Persian digits and replaces hyphens with slashes.
+ * Returns null if format is invalid.
+ */
+export function normalizeSolarDate(str: string | null | undefined): string | null {
+  if (!str) return null;
+  const digits = convertPersianDigitsToEnglish(str.trim().replace(/-/g, '/'));
+  const m = digits.match(/^(1[34]\d{2})\/(\d{1,2})\/(\d{1,2})$/);
+  if (!m) return null;
+  const y = m[1];
+  const mm = m[2].padStart(2, '0');
+  const dd = m[3].padStart(2, '0');
+  const monthNum = parseInt(mm, 10);
+  const dayNum = parseInt(dd, 10);
+  if (monthNum < 1 || monthNum > 12) return null;
+  if (dayNum < 1 || dayNum > 31) return null;
+  return `${y}/${mm}/${dd}`;
+}
+
+/**
+ * Extracts and normalizes the Solar date (YYYY/MM/DD) from an order's createdAt string.
+ * Strictly applies Asia/Tehran (UTC+3:30) timezone for ISO datetime strings and supports Persian Solar dates.
+ */
+export function extractOrderSolarDate(orderCreatedAt: string | null | undefined): string | null {
+  if (!orderCreatedAt) return null;
+  const { date } = parseDatePartsInternal(orderCreatedAt);
+  if (date) {
+    return normalizeSolarDate(date);
+  }
+  const normalized = convertPersianDigitsToEnglish(orderCreatedAt.trim());
+  const m = normalized.match(/(1[34]\d{2})[/-](\d{1,2})[/-](\d{1,2})/);
+  if (!m) return null;
+  return `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`;
+}
+
+/**
+ * Determines whether an order is eligible for the Daily Report:
+ * - Must NOT be cancelled or voided.
+ * - Must be delivered (status === 'completed') OR paid (paymentStatus === 'paid').
+ * - Pending/confirmed/ready orders that have not been paid are excluded.
+ */
+export function isOrderEligibleForDailyReport(order: Pick<Order, 'status' | 'paymentStatus'>): boolean {
+  if (order.status === 'cancelled' || order.status === 'voided') return false;
+  if (order.status === 'completed') return true;
+  if (order.paymentStatus === 'paid') return true;
+  return false;
+}
+
+export interface DailyReportData {
+  date: string;
+  invoiceCount: number;
+  cashSales: number;
+  posSales: number;
+  onlineSales: number;
+  cardToCardSales: number;
+  snappFoodCount: number;
+  snappFoodAmount: number;
+  totalSales: number;
+  totalDiscounts: number;
+  popularDishes: Array<{ name: string; quantity: number; revenue: number }>;
+}
+
+export function computeDailyReportData(targetDateStr: string, orders: Order[]): DailyReportData {
+  const eligibleOrders = orders.filter((o) => {
+    const oDate = extractOrderSolarDate(o.createdAt);
+    return oDate === targetDateStr && isOrderEligibleForDailyReport(o);
+  });
+
+  const invoiceCount = eligibleOrders.length;
+
+  const cashSales = eligibleOrders.filter(o => o.paymentMethod === 'cash').reduce((sum, o) => sum + o.totalAmount, 0);
+  const posSales = eligibleOrders.filter(o => o.paymentMethod === 'pos').reduce((sum, o) => sum + o.totalAmount, 0);
+  const onlineSales = eligibleOrders.filter(o => o.paymentMethod === 'online').reduce((sum, o) => sum + o.totalAmount, 0);
+  const cardToCardSales = eligibleOrders.filter(o => o.paymentMethod === 'card_to_card').reduce((sum, o) => sum + o.totalAmount, 0);
+
+  // Snappfood informational subset (NOT a payment method, never included in payment totals or totalSales)
+  const snappFoodOrders = eligibleOrders.filter(o => o.isSnappfood === true);
+  const snappFoodCount = snappFoodOrders.length;
+  const snappFoodAmount = snappFoodOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+
+  const totalSales = cashSales + posSales + onlineSales + cardToCardSales;
+  const totalDiscounts = eligibleOrders.reduce((sum, o) => sum + o.discount, 0);
+
+  const dishCounts: Record<string, { name: string; quantity: number; revenue: number }> = {};
+  eligibleOrders.forEach(o => {
+    (o.items || []).forEach(it => {
+      if (!dishCounts[it.menuItemId]) {
+        dishCounts[it.menuItemId] = { name: it.name, quantity: 0, revenue: 0 };
+      }
+      dishCounts[it.menuItemId].quantity += it.quantity;
+      dishCounts[it.menuItemId].revenue += it.quantity * it.price;
+    });
+  });
+
+  const popularDishes = Object.values(dishCounts).sort((a, b) => b.quantity - a.quantity);
+
+  return {
+    date: targetDateStr,
+    invoiceCount,
+    cashSales,
+    posSales,
+    onlineSales,
+    cardToCardSales,
+    snappFoodCount,
+    snappFoodAmount,
+    totalSales,
+    totalDiscounts,
+    popularDishes,
+  };
+}
+
 export function normalizeDateDigits(str: string | null | undefined): string {
   if (!str) return '';
   return str
@@ -220,17 +352,125 @@ export function normalizePersianString(str: string): string {
   if (!str) return '';
   const persianDigits = [/۰/g, /۱/g, /۲/g, /۳/g, /۴/g, /۵/g, /۶/g, /۷/g, /۸/g, /۹/g];
   const arabicDigits  = [/٠/g, /١/g, /٢/g, /٣/g, /٤/g, /٥/g, /٦/g, /٧/g, /٨/g, /٩/g];
-  let normalized = str;
+  let normalized = String(str);
   for (let i = 0; i < 10; i++) {
     normalized = normalized.replace(persianDigits[i], String(i)).replace(arabicDigits[i], String(i));
   }
   return normalized
-    .replace(/ي/g, 'ی')
-    .replace(/ك/g, 'ک')
-    .replace(/ة/g, 'ه')
-    .replace(/[\u064B-\u065F]/g, '') // remove diacritics
+    .replace(/[\u064A\u0649\u0626]/g, 'ی') // Arabic Yeh (ي), Alef Maksura (ى), Yeh with hamza (ئ) -> Persian Yeh (ی)
+    .replace(/[\u0643]/g, 'ک')             // Arabic Kaf (ك) -> Persian Kaf (ک)
+    .replace(/[\u0629]/g, 'ه')             // Arabic Teh Marbuta (ة) -> Persian Heh (ه)
+    .replace(/[\u0622\u0623\u0625\u0671]/g, 'ا') // Alef variants (آ، أ، إ، ٱ) -> Alef (ا)
+    .replace(/[\u064B-\u065F\u0670]/g, '') // Remove Arabic diacritics (harakat, tanwin, tashdeed)
+    .replace(/[\u200c\u200d\u200e\u200f\u061c\ufeff]/g, '') // Remove ZWNJ, ZWJ, LRM, RLM, ALM, BOM
+    .replace(/\s+/g, ' ')                  // Collapse multiple whitespace
     .trim()
     .toLowerCase();
+}
+
+/**
+ * Normalizes phone numbers for flexible search (supports +98, 0098, 98, leading 0, or raw digits)
+ */
+export function normalizePhoneForSearch(phone: string): string {
+  if (!phone) return '';
+  const normalizedStr = normalizePersianString(phone);
+  const startsWithPlus = normalizedStr.startsWith('+');
+  let digits = normalizedStr.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0098')) {
+    digits = digits.slice(4);
+  } else if (startsWithPlus && digits.startsWith('98')) {
+    digits = digits.slice(2);
+  } else if (digits.length >= 11 && digits.startsWith('98')) {
+    digits = digits.slice(2);
+  }
+  if (!digits.startsWith('0') && digits.length > 0) {
+    digits = '0' + digits;
+  }
+  return digits;
+}
+
+/**
+ * Comprehensive customer search matcher:
+ * Matches part of first/last name, full name, phone number, customerCode, membershipCode.
+ * Never mutates original customer data; normalization is strictly used for comparison.
+ */
+export function customerMatchesSearchQuery(
+  customer: { name?: string; phone?: string; customerCode?: string; membershipCode?: string },
+  rawQuery: string,
+): boolean {
+  if (!rawQuery) return true;
+  const q = normalizePersianString(rawQuery);
+  if (!q) return true;
+
+  // 1. Name match: direct substring
+  const nameNorm = normalizePersianString(customer.name || '');
+  if (nameNorm.includes(q)) return true;
+
+  // 1b. Name match: space-stripped substring (e.g. "مهدی زاده" matches "مهدی‌زاده" or "مهدیزاده")
+  const qNoSpaces = q.replace(/\s/g, '');
+  const nameNoSpaces = nameNorm.replace(/\s/g, '');
+  if (qNoSpaces && nameNoSpaces.includes(qNoSpaces)) return true;
+
+  // 1c. Multi-token name match: all words in query appear in the customer's name
+  const qTokens = q.split(' ').filter(Boolean);
+  if (qTokens.length > 1 && qTokens.every(tok => nameNorm.includes(tok) || nameNoSpaces.includes(tok))) {
+    return true;
+  }
+
+  // 2. Phone match: digit-based matching (handles Persian/Arabic digits, 0912 vs 912 vs +98912)
+  const phoneDigits = normalizePhoneForSearch(customer.phone || '');
+  const qPhoneDigits = normalizePhoneForSearch(rawQuery);
+  const qRawDigits = q.replace(/\D/g, '');
+  if (phoneDigits && qRawDigits) {
+    if (phoneDigits.includes(qPhoneDigits) || phoneDigits.includes(qRawDigits)) return true;
+    const phoneNoZero = phoneDigits.replace(/^0+/, '');
+    const qNoZero = (qPhoneDigits || qRawDigits).replace(/^0+/, '');
+    if (qNoZero && phoneNoZero.includes(qNoZero)) return true;
+  }
+
+  // 3. Customer subscription code & membership code
+  const codeNorm = normalizePersianString(customer.customerCode || '');
+  const memCodeNorm = normalizePersianString(customer.membershipCode || '');
+  if (codeNorm) {
+    if (codeNorm.includes(q)) return true;
+    const codeDigits = codeNorm.replace(/\D/g, '');
+    if (qRawDigits && codeDigits && (codeDigits.includes(qRawDigits) || qRawDigits.includes(codeDigits))) return true;
+  }
+  if (memCodeNorm) {
+    if (memCodeNorm.includes(q)) return true;
+    const memDigits = memCodeNorm.replace(/\D/g, '');
+    if (qRawDigits && memDigits && (memDigits.includes(qRawDigits) || qRawDigits.includes(memDigits))) return true;
+  }
+
+  return false;
+}
+
+export function filterCustomersForCrm<
+  T extends { name?: string; phone?: string; customerCode?: string; membershipCode?: string },
+>(
+  customers: readonly T[],
+  searchQuery: string,
+  serverSearchResults: readonly T[] | null = null,
+): T[] {
+  const trimmed = searchQuery.trim();
+  if (!trimmed) {
+    return [...customers];
+  }
+  if (serverSearchResults !== null) {
+    return [...serverSearchResults];
+  }
+  return customers.filter((c) => customerMatchesSearchQuery(c, trimmed));
+}
+
+export function mergeCustomerSearchResults<T extends { id: string }>(
+  serverCustomers: readonly T[],
+  localMatches: readonly T[],
+): T[] {
+  const resultMap = new Map<string, T>();
+  serverCustomers.forEach((c) => resultMap.set(c.id, c));
+  localMatches.forEach((c) => resultMap.set(c.id, c));
+  return Array.from(resultMap.values());
 }
 
 // Reusable order totals calculator (VAT/tax removed from system)
@@ -361,4 +601,236 @@ export function formatMaskedPhoneNumber(phone: string | null | undefined): strin
   }
 
   return trimmed;
+}
+
+/**
+ * Matches an order to a customer: checks customerId first, and only falls back to
+ * normalized phone comparison (normalizePhoneForSearch on both sides) when customerId
+ * is missing or does not match.
+ */
+export function orderBelongsToCustomer(
+  order: { customerId?: string | null; customerPhone?: string | null },
+  customer: { id?: string | null; phone?: string | null },
+): boolean {
+  const custId = customer.id !== undefined && customer.id !== null ? String(customer.id).trim() : '';
+  const orderCustId = order.customerId !== undefined && order.customerId !== null ? String(order.customerId).trim() : '';
+  if (custId && orderCustId && orderCustId === custId) {
+    return true;
+  }
+  const custPhone = normalizePhoneForSearch(customer.phone || '');
+  const orderPhone = normalizePhoneForSearch(order.customerPhone || '');
+  if (!custPhone || !orderPhone) {
+    return false;
+  }
+  return orderPhone === custPhone;
+}
+
+/**
+ * Pure merge + cache hydration step used by fetchOrderItemsForCustomer so Step 4
+ * inspects the merged order list rather than a stale pre-merge orders array.
+ */
+export function mergeCustomerOrdersAndHydrateCache(
+  prevOrders: readonly Order[],
+  fetchedCustomerOrders: readonly Order[],
+  customer: { id?: string | null; phone?: string | null },
+  itemsCache: Map<string, OrderItem[]>,
+): Order[] {
+  const map = new Map<string, Order>();
+  prevOrders.forEach((o) => map.set(o.id, o));
+
+  for (const o of fetchedCustomerOrders) {
+    const existing = map.get(o.id);
+    const cachedItems = itemsCache.get(o.id);
+    const resolvedItems = (o.items && o.items.length > 0)
+      ? o.items
+      : (cachedItems && cachedItems.length > 0)
+        ? cachedItems
+        : (existing?.items && existing.items.length > 0)
+          ? existing.items
+          : [];
+    if (resolvedItems.length > 0) {
+      itemsCache.set(o.id, resolvedItems);
+    }
+    if (!existing) {
+      map.set(o.id, { ...o, items: resolvedItems });
+    } else if (!existing.items || existing.items.length === 0) {
+      map.set(o.id, { ...existing, ...o, items: resolvedItems });
+    }
+  }
+
+  let changed = fetchedCustomerOrders.length > 0;
+  const merged = Array.from(map.values()).map((o) => {
+    if (orderBelongsToCustomer(o, customer) && (!o.items || o.items.length === 0)) {
+      const cached = itemsCache.get(o.id);
+      if (cached && cached.length > 0) {
+        changed = true;
+        return { ...o, items: cached };
+      }
+    }
+    return o;
+  });
+
+  return changed ? merged : [...prevOrders];
+}
+
+export type DiscountMode = 'amount' | 'percent';
+
+export function validateDiscountPercentInput(
+  raw: string,
+): { ok: true; percent: number } | { ok: false; message: string } {
+  const normalized = convertPersianDigitsToEnglish(raw)
+    .replace(/[٫،,]/g, '.')
+    .trim();
+  if (!normalized) {
+    return { ok: true, percent: 0 };
+  }
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) {
+    return { ok: false, message: 'درصد تخفیف باید عدد معتبر بین ۰ تا ۱۰۰ باشد.' };
+  }
+  const value = Number.parseFloat(normalized);
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    return { ok: false, message: 'درصد تخفیف باید بین ۰ تا ۱۰۰ باشد.' };
+  }
+  return { ok: true, percent: Math.round(value * 100) / 100 };
+}
+
+export function resolveOrderDiscountAmount(
+  subtotal: number,
+  mode: DiscountMode,
+  amountValue: number,
+  percentValue: number,
+): number {
+  const safeSubtotal = Math.max(0, Math.round(subtotal || 0));
+  if (mode === 'percent') {
+    const clampedPercent = Math.min(100, Math.max(0, Number.isFinite(percentValue) ? percentValue : 0));
+    return Math.min(safeSubtotal, Math.round((safeSubtotal * clampedPercent) / 100));
+  }
+  return Math.max(0, Math.round(Number.isFinite(amountValue) ? amountValue : 0));
+}
+
+export type DashboardDateFilter = 'all' | 'today' | 'yesterday' | 'last7' | 'last30' | 'single_day' | 'custom';
+
+export function filterOrdersByDashboardRange<T extends { createdAt?: string | null }>(
+  orders: readonly T[],
+  filter: DashboardDateFilter,
+  options?: {
+    todayDate?: string;
+    singleDate?: string;
+    startDate?: string;
+    endDate?: string;
+  },
+): T[] {
+  if (filter === 'all') {
+    return [...orders];
+  }
+
+  const now = new Date();
+  const cleanToday = options?.todayDate || getTehranTodayDate(now);
+  const cleanYesterday = getTehranTodayDate(new Date(now.getTime() - 86400000));
+  const last7Days = Array.from({ length: 7 }, (_, i) =>
+    getTehranTodayDate(new Date(now.getTime() - i * 24 * 60 * 60 * 1000)),
+  );
+  const last30Days = Array.from({ length: 30 }, (_, i) =>
+    getTehranTodayDate(new Date(now.getTime() - i * 24 * 60 * 60 * 1000)),
+  );
+
+  const normalizedSingle = options?.singleDate ? normalizeSolarDate(options.singleDate) : null;
+  const normalizedStart = options?.startDate ? normalizeSolarDate(options.startDate) : null;
+  const normalizedEnd = options?.endDate ? normalizeSolarDate(options.endDate) : null;
+
+  return orders.filter((order) => {
+    if (!order.createdAt) return false;
+    const orderDate = extractOrderSolarDate(order.createdAt) || normalizeDateDigits(order.createdAt.split(' ')[0]);
+    if (!orderDate) return false;
+
+    if (filter === 'today') return orderDate === cleanToday;
+    if (filter === 'yesterday') return orderDate === cleanYesterday;
+    if (filter === 'last7') return last7Days.includes(orderDate);
+    if (filter === 'last30') return last30Days.includes(orderDate);
+    if (filter === 'single_day') {
+      if (!normalizedSingle) return false;
+      return orderDate === normalizedSingle;
+    }
+    if (filter === 'custom') {
+      if (normalizedStart && normalizedEnd && normalizedStart > normalizedEnd) {
+        return false;
+      }
+      if (normalizedStart && orderDate < normalizedStart) return false;
+      if (normalizedEnd && orderDate > normalizedEnd) return false;
+      return Boolean(normalizedStart || normalizedEnd);
+    }
+    return true;
+  });
+}
+
+export interface SoldItemAggregate {
+  menuItemId: string;
+  name: string;
+  quantity: number;
+  revenue: number;
+  unit?: string;
+}
+
+export function aggregateSoldMenuItems(
+  validSaleOrders: readonly Pick<Order, 'items'>[],
+  menuItems: readonly { id: string; name: string; price: number; unit?: string }[],
+): SoldItemAggregate[] {
+  const menuById = new Map(menuItems.map((m) => [m.id, m]));
+  const aggregateMap = new Map<string, SoldItemAggregate>();
+
+  for (const order of validSaleOrders) {
+    for (const item of order.items || []) {
+      const key = item.menuItemId || item.name;
+      if (!key) continue;
+      const menuMeta = item.menuItemId ? menuById.get(item.menuItemId) : undefined;
+      const resolvedUnit = item.unit ?? menuMeta?.unit;
+      const existing = aggregateMap.get(key) ?? {
+        menuItemId: item.menuItemId || key,
+        name: item.name || menuMeta?.name || 'آیتم',
+        quantity: 0,
+        revenue: 0,
+        unit: resolvedUnit,
+      };
+      const qty = Number(item.quantity) || 0;
+      const lineRevenue = Math.round((Number(item.price) || 0) * qty);
+      existing.quantity = Math.round((existing.quantity + qty) * 1000) / 1000;
+      existing.revenue += lineRevenue;
+      if (!existing.unit && resolvedUnit) existing.unit = resolvedUnit;
+      aggregateMap.set(key, existing);
+    }
+  }
+
+  return Array.from(aggregateMap.values())
+    .filter((entry) => entry.quantity > 0)
+    .sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue);
+}
+
+export interface PaymentGatewayShare {
+  key: 'pos' | 'cash' | 'online' | 'card_to_card';
+  name: string;
+  value: number;
+  percent: number;
+  color: string;
+}
+
+export function computePaymentGatewayShares(
+  sales: { pos: number; cash: number; online: number; cardToCard: number },
+  includeCardToCard: boolean,
+): PaymentGatewayShare[] {
+  const raw: Array<Omit<PaymentGatewayShare, 'percent'>> = [
+    { key: 'pos', name: 'کارتخوان (POS)', value: Math.max(0, sales.pos || 0), color: '#f97316' },
+    { key: 'cash', name: 'نقدی / محل', value: Math.max(0, sales.cash || 0), color: '#eab308' },
+    { key: 'online', name: 'آنلاین', value: Math.max(0, sales.online || 0), color: '#6366f1' },
+    ...(includeCardToCard
+      ? [{ key: 'card_to_card' as const, name: 'کارت به کارت', value: Math.max(0, sales.cardToCard || 0), color: '#a855f7' }]
+      : []),
+  ];
+
+  const positive = raw.filter((d) => d.value > 0);
+  const total = positive.reduce((sum, d) => sum + d.value, 0);
+
+  return positive.map((d) => ({
+    ...d,
+    percent: total > 0 ? Math.round((d.value / total) * 1000) / 10 : 0,
+  }));
 }

@@ -2,6 +2,8 @@ import { apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie 
 import type { Customer } from '../types';
 import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 
+import { SNAPFOOD_CUSTOMER_FIELDS_ENABLED } from '../config/features';
+
 export interface ApiAdminCustomer {
   id: number;
   name: string | null;
@@ -12,6 +14,9 @@ export interface ApiAdminCustomer {
   birth_date: string | null;
   gender?: 'male' | 'female' | null;
   notes?: string | null;
+  source?: string | null;
+  customer_source?: string | null;
+  is_snappfood?: boolean;
   created_by_admin: boolean;
   is_claimed?: boolean;
   claimed_at: string | null;
@@ -42,6 +47,11 @@ export type CustomerSegment = 'all' | 'birthday_today' | 'inactive' | 'churn';
 
 export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
   const primary = c.addresses?.find((a) => a.is_default) ?? c.addresses?.[0];
+  const customerSource = c.customer_source ?? c.source ?? undefined;
+  const isSnappfood = customerSource !== undefined && customerSource !== null
+    ? customerSource === 'snappfood'
+    : undefined;
+
   return {
     id: String(c.id),
     name: c.name ?? '',
@@ -56,6 +66,9 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
     customerCodeIsManual: Boolean(c.customer_code_is_manual),
     birthDate: c.birth_date ?? undefined,
     gender: c.gender ?? undefined,
+    notes: c.notes ? c.notes : undefined,
+    source: customerSource,
+    isSnappfood,
     version: c.version,
   };
 }
@@ -78,26 +91,42 @@ export async function fetchAdminCustomers(params?: {
   per_page?: number;
   sort?: string;
   direction?: 'asc' | 'desc';
+  signal?: AbortSignal;
 }): Promise<{ customers: Customer[]; meta: PageMeta }> {
   await ensureCsrfCookie();
+  const requestedPerPage = params?.per_page ?? 50;
   const { data, meta } = await apiGetWithMeta<ApiAdminCustomer[]>(
     `/api/v1/admin/customers${toQuery({
       search: params?.search,
       segment: params?.segment === 'all' ? undefined : params?.segment,
       include_archived: params?.include_archived ? '1' : undefined,
       page: params?.page,
-      per_page: params?.per_page ?? 50,
+      per_page: requestedPerPage,
       sort: params?.sort,
       direction: params?.direction,
     })}`,
+    params?.signal ? { signal: params.signal } : undefined,
   );
+  const reportedPerPage = Number(meta.per_page ?? (meta as any).perPage ?? requestedPerPage);
+  const reportedTotal = Number(
+    meta.total ??
+    (meta as any).count ??
+    (meta as any).total_count ??
+    data.length
+  );
+  const computedLastPage = Number(
+    meta.last_page ??
+    (meta as any).lastPage ??
+    (reportedTotal > 0 && reportedPerPage > 0 ? Math.ceil(reportedTotal / reportedPerPage) : 1)
+  );
+
   return {
     customers: data.map(mapAdminCustomer),
     meta: {
-      page: Number(meta.page ?? 1),
-      per_page: Number(meta.per_page ?? 50),
-      total: Number(meta.total ?? data.length),
-      last_page: Number(meta.last_page ?? 1),
+      page: Number(meta.page ?? (meta as any).current_page ?? 1),
+      per_page: reportedPerPage,
+      total: reportedTotal,
+      last_page: Math.max(1, computedLastPage),
     },
   };
 }
@@ -109,6 +138,8 @@ export async function createAdminCustomer(input: {
   gender?: 'male' | 'female' | null;
   customer_code?: string | null;
   notes?: string | null;
+  is_snappfood?: boolean;
+  customer_source?: string | null;
   address?: {
     label?: string;
     recipient_name: string;
@@ -122,8 +153,17 @@ export async function createAdminCustomer(input: {
     phone: input.phone,
     birth_date: input.birth_date ?? null,
     gender: input.gender ?? null,
-    notes: input.notes ?? null,
   };
+  if (SNAPFOOD_CUSTOMER_FIELDS_ENABLED) {
+    if (input.notes !== undefined && input.notes !== null) {
+      body.notes = input.notes.trim() || null;
+    }
+    if (input.customer_source !== undefined && input.customer_source !== null) {
+      body.customer_source = input.customer_source;
+    } else if (input.is_snappfood !== undefined) {
+      body.customer_source = input.is_snappfood ? 'snappfood' : 'direct';
+    }
+  }
   if (input.customer_code) {
     body.customer_code = input.customer_code;
   }
@@ -149,6 +189,8 @@ export async function updateAdminCustomer(
     gender?: 'male' | 'female' | null;
     customer_code?: string | null;
     notes?: string | null;
+    is_snappfood?: boolean;
+    customer_source?: string | null;
     address?: {
       label?: string;
       recipient_name?: string;
@@ -165,8 +207,17 @@ export async function updateAdminCustomer(
     birth_date: input.birth_date,
     gender: input.gender,
     customer_code: input.customer_code,
-    notes: input.notes,
   };
+  if (SNAPFOOD_CUSTOMER_FIELDS_ENABLED) {
+    if (input.notes !== undefined) {
+      body.notes = input.notes ? input.notes.trim() : null;
+    }
+    if (input.customer_source !== undefined && input.customer_source !== null) {
+      body.customer_source = input.customer_source;
+    } else if (input.is_snappfood !== undefined) {
+      body.customer_source = input.is_snappfood ? 'snappfood' : 'direct';
+    }
+  }
   if (input.address?.address_line?.trim()) {
     body.address = {
       label: input.address.label ?? 'منزل',
