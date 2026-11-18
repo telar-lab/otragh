@@ -7,6 +7,7 @@ import {
   resolveOrderDiscountAmount,
   validateDiscountPercentInput,
 } from './utils';
+import { parseSmartDiscountInput } from './utils/currency';
 import { parseSalesQtyInput } from './types';
 
 describe('percentage and amount discounts', () => {
@@ -17,6 +18,55 @@ describe('percentage and amount discounts', () => {
     assert.equal(validateDiscountPercentInput('105').ok, false);
     assert.equal(validateDiscountPercentInput('-5').ok, false);
     assert.equal(validateDiscountPercentInput('abc').ok, false);
+  });
+
+  it('auto-detects fixed amounts vs percentages in parseSmartDiscountInput', () => {
+    assert.deepEqual(parseSmartDiscountInput('', 'rial'), {
+      ok: true,
+      mode: 'amount',
+      amount: 0,
+      percent: 0,
+    });
+    assert.deepEqual(parseSmartDiscountInput('50,000', 'rial'), {
+      ok: true,
+      mode: 'amount',
+      amount: 5000,
+      percent: 0,
+    });
+    assert.deepEqual(parseSmartDiscountInput('۵۰۰۰۰', 'toman'), {
+      ok: true,
+      mode: 'amount',
+      amount: 50000,
+      percent: 0,
+    });
+    assert.deepEqual(parseSmartDiscountInput('10%', 'rial'), {
+      ok: true,
+      mode: 'percent',
+      amount: 0,
+      percent: 10,
+    });
+    assert.deepEqual(parseSmartDiscountInput('۱۲٫۵٪', 'rial'), {
+      ok: true,
+      mode: 'percent',
+      amount: 0,
+      percent: 12.5,
+    });
+    assert.deepEqual(parseSmartDiscountInput('%15', 'rial'), {
+      ok: true,
+      mode: 'percent',
+      amount: 0,
+      percent: 15,
+    });
+    assert.deepEqual(parseSmartDiscountInput('۲۰ درصد', 'rial'), {
+      ok: true,
+      mode: 'percent',
+      amount: 0,
+      percent: 20,
+    });
+    assert.equal(parseSmartDiscountInput('120%', 'rial').ok, false);
+    assert.equal(parseSmartDiscountInput('%', 'rial').ok, false);
+    assert.equal(parseSmartDiscountInput('1%5', 'rial').ok, false);
+    assert.equal(parseSmartDiscountInput('50005', 'rial').ok, false);
   });
 
   it('resolves discount amount dynamically from subtotal in percent mode and fixed in amount mode', () => {

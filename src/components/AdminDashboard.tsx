@@ -10,20 +10,18 @@ import {
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
   Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText, Palette,
-  Store, Truck, Package, Sparkles, DollarSign, Receipt, Utensils, RotateCw, Loader2, Link2,
-  Layers, LayoutGrid
+  Store, Truck, Package, Sparkles, DollarSign, Receipt, Utensils, RotateCw, Loader2, Link2
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { AdminPaymentLinkModal } from './AdminPaymentLinkModal';
 import { SalesQtyStepper } from './SalesQtyStepper';
 import { KgCardQty } from './KgCardQty';
-import { AdminFloatingWindow, type AdminWindowInstance } from './AdminFloatingWindow';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, validateDiscountPercentInput, resolveOrderDiscountAmount, filterOrdersByDashboardRange, aggregateSoldMenuItems, computePaymentGatewayShares, type DashboardDateFilter, type DiscountMode } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, aggregateSoldMenuItems, computePaymentGatewayShares, type DashboardDateFilter, type DiscountMode } from '../utils';
 import { normalizePaymentStatus } from '../api/payments';
 import {
   currencyLabel,
@@ -33,6 +31,7 @@ import {
   formatInputMoneyValue,
   resolveDisplayMoneyUnit,
   validateMoneyInput,
+  parseSmartDiscountInput,
   type MoneyUnit,
 } from '../utils/currency';
 import { ApiError } from '../api/client';
@@ -259,11 +258,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
   const [dashboardApi, setDashboardApi] = useState<AdminDashboardData | null>(null);
 
-  // Multi-window & Drag-and-Drop Workspace state
-  const [isMultiWindowMode, setIsMultiWindowMode] = useState<boolean>(false);
-  const [openWindows, setOpenWindows] = useState<AdminWindowInstance[]>([]);
-  const windowCanvasRef = useRef<HTMLDivElement | null>(null);
-  const nextWindowZRef = useRef<number>(12);
+  // Browser-style Multi-Tab Workspace state
+  const [openTabs, setOpenTabs] = useState<AdminTab[]>(() => [route.adminTab || 'reports']);
+  const [isNewTabScreen, setIsNewTabScreen] = useState<boolean>(false);
+  const [showNewTabPicker, setShowNewTabPicker] = useState<boolean>(false);
+  const [draggedTab, setDraggedTab] = useState<AdminTab | null>(null);
+  const [dragOverTab, setDragOverTab] = useState<AdminTab | null>(null);
+  const newTabPickerRef = useRef<HTMLDivElement | null>(null);
 
   const ADMIN_SECTION_TITLES: Record<AdminTab, string> = {
     reports: 'داشبورد و گزارشات',
@@ -289,133 +290,83 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  const rebaseWindowZIndices = (windows: AdminWindowInstance[], focusId?: string): AdminWindowInstance[] => {
-    const sorted = [...windows].sort((a, b) => a.zIndex - b.zIndex);
-    const reordered = focusId
-      ? [...sorted.filter(w => w.id !== focusId), ...sorted.filter(w => w.id === focusId)]
-      : sorted;
-    return reordered.map((w, idx) => ({ ...w, zIndex: 10 + idx }));
-  };
-
-  const openOrFocusAdminWindow = useCallback((tab: AdminTab) => {
-    setOpenWindows(prev => {
-      const existing = prev.find(w => w.tab === tab);
-      if (existing) {
-        return rebaseWindowZIndices(
-          prev.map(w => (w.id === existing.id ? { ...w, minimized: false } : w)),
-          existing.id,
-        );
+  useEffect(() => {
+    if (!showNewTabPicker) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (newTabPickerRef.current && !newTabPickerRef.current.contains(event.target as Node)) {
+        setShowNewTabPicker(false);
       }
-      const offsetIndex = prev.length % 6;
-      const canvasWidth = windowCanvasRef.current?.clientWidth ?? 1080;
-      const defaultWidth = Math.min(Math.max(540, canvasWidth - 64), 940);
-      const defaultHeight = tab === 'pos' || tab === 'history' || tab === 'reports' ? 660 : 580;
-      const newWin: AdminWindowInstance = {
-        id: `win-${tab}`,
-        tab,
-        title: ADMIN_SECTION_TITLES[tab],
-        x: Math.min(20 + offsetIndex * 32, Math.max(0, canvasWidth - defaultWidth - 16)),
-        y: 16 + offsetIndex * 30,
-        width: defaultWidth,
-        height: defaultHeight,
-        zIndex: 10 + prev.length,
-        minimized: false,
-        maximized: false,
-      };
-      return rebaseWindowZIndices([...prev, newWin], newWin.id);
-    });
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowNewTabPicker(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [showNewTabPicker]);
+
+  const focusAdminBrowserTab = useCallback((tab: AdminTab) => {
+    setOpenTabs(prev => (prev.includes(tab) ? prev : [...prev, tab]));
+    setIsNewTabScreen(false);
+    setShowNewTabPicker(false);
+    setActiveTab(tab);
+    navigate('/admin/' + tab);
   }, []);
 
-  const focusAdminWindow = useCallback((id: string) => {
-    setOpenWindows(prev =>
-      rebaseWindowZIndices(
-        prev.map(w => (w.id === id ? { ...w, minimized: false } : w)),
-        id,
-      ),
-    );
-  }, []);
-
-  const moveAdminWindow = useCallback((id: string, x: number, y: number) => {
-    setOpenWindows(prev => prev.map(w => (w.id === id ? { ...w, x, y } : w)));
-  }, []);
-
-  const resizeAdminWindow = useCallback((id: string, width: number, height: number) => {
-    setOpenWindows(prev => prev.map(w => (w.id === id ? { ...w, width, height } : w)));
-  }, []);
-
-  const minimizeAdminWindow = useCallback((id: string) => {
-    setOpenWindows(prev => prev.map(w => (w.id === id ? { ...w, minimized: true } : w)));
-  }, []);
-
-  const toggleMaximizeAdminWindow = useCallback((id: string) => {
-    setOpenWindows(prev =>
-      rebaseWindowZIndices(
-        prev.map(w => (w.id === id ? { ...w, maximized: !w.maximized } : w)),
-        id,
-      ),
-    );
-  }, []);
-
-  const closeAdminWindow = useCallback((id: string) => {
-    setOpenWindows(prev => rebaseWindowZIndices(prev.filter(w => w.id !== id)));
-  }, []);
-
-  const cascadeAdminWindows = useCallback(() => {
-    const canvasWidth = windowCanvasRef.current?.clientWidth ?? 1080;
-    const defaultWidth = Math.min(Math.max(540, canvasWidth - 80), 920);
-    setOpenWindows(prev => prev.map((w, idx) => {
-      const offset = idx % 6;
-      return {
-        ...w,
-        minimized: false,
-        maximized: false,
-        x: Math.min(20 + offset * 34, Math.max(0, canvasWidth - defaultWidth - 16)),
-        y: 16 + offset * 32,
-        width: defaultWidth,
-        height: 620,
-        zIndex: 10 + idx,
-      };
-    }));
-  }, []);
-
-  const toggleMultiWindowMode = useCallback(() => {
-    setIsMultiWindowMode(prev => {
-      const next = !prev;
-      if (next) {
-        setOpenWindows(curr => {
-          if (curr.length > 0) return curr;
-          return [{
-            id: `win-${activeTab}`,
-            tab: activeTab,
-            title: ADMIN_SECTION_TITLES[activeTab],
-            x: 20,
-            y: 16,
-            width: 920,
-            height: 640,
-            zIndex: 10,
-            minimized: false,
-            maximized: false,
-          }];
-        });
+  const closeAdminBrowserTab = useCallback((tab: AdminTab) => {
+    setOpenTabs(prev => {
+      const closedIdx = prev.indexOf(tab);
+      if (closedIdx === -1) return prev;
+      const next = prev.filter(t => t !== tab);
+      if (next.length === 0) {
+        setIsNewTabScreen(true);
+      } else if (tab === activeTab || isNewTabScreen) {
+        const nextActive = next[Math.min(closedIdx, next.length - 1)];
+        setIsNewTabScreen(false);
+        setActiveTab(nextActive);
+        navigate('/admin/' + nextActive);
       }
       return next;
     });
-  }, [activeTab]);
+  }, [activeTab, isNewTabScreen]);
+
+  const closeOtherAdminBrowserTabs = useCallback(() => {
+    if (isNewTabScreen) return;
+    setOpenTabs([activeTab]);
+  }, [activeTab, isNewTabScreen]);
+
+  const reorderAdminTabs = useCallback((sourceTab: AdminTab, targetTab: AdminTab) => {
+    if (sourceTab === targetTab) return;
+    setOpenTabs(prev => {
+      const fromIdx = prev.indexOf(sourceTab);
+      const toIdx = prev.indexOf(targetTab);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (route.view === 'admin' && route.adminTab) {
       setActiveTab(route.adminTab);
+      setIsNewTabScreen(false);
+      setOpenTabs(prev => (prev.includes(route.adminTab!) ? prev : [...prev, route.adminTab!]));
     }
   }, [route.view, route.adminTab]);
 
   const handleTabChange = (tab: AdminTab) => {
+    setOpenTabs(prev => (prev.includes(tab) ? prev : [...prev, tab]));
+    setIsNewTabScreen(false);
+    setShowNewTabPicker(false);
     setActiveTab(tab);
     setSelectedCustomerDetail(null);
     setMobileMenuOpen(false);
     navigate('/admin/' + tab);
-    if (isMultiWindowMode) {
-      openOrFocusAdminWindow(tab);
-    }
   };
 
   const [smsCampaigns, setSmsCampaigns] = useState<SMSCampaign[]>([]);
@@ -477,8 +428,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDiscountInput, setPosDiscountInput] = useState<string>('');
   const [posDiscountError, setPosDiscountError] = useState<string | null>(null);
   const [posDiscountPercent, setPosDiscountPercent] = useState<number>(0);
-  const [posDiscountPercentInput, setPosDiscountPercentInput] = useState<string>('');
-  const [posDiscountPercentError, setPosDiscountPercentError] = useState<string | null>(null);
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>('pos');
   const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(false);
   const [posOrderError, setPosOrderError] = useState<string | null>(null);
@@ -526,9 +475,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDeliveryFeeFixedError(null);
     setPosDeliveryFeeInput(formatInputMoneyValue(posDeliveryFee, displayUnit));
     setPosDeliveryFeeError(null);
-    setPosDiscountInput(posDiscount > 0 ? formatInputMoneyValue(posDiscount, displayUnit) : '');
+    if (posDiscountMode === 'amount') {
+      setPosDiscountInput(posDiscount > 0 ? formatInputMoneyValue(posDiscount, displayUnit) : '');
+    }
     setPosDiscountError(null);
-    setPosDiscountPercentError(null);
   }, [displayUnit]);
   
   const [showEODModal, setShowEODModal] = useState(false);
@@ -1269,9 +1219,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
   }, [isApiConnected, posCustomerSearch]);
 
-  const isReportsViewActive =
-    activeTab === 'reports' ||
-    (isMultiWindowMode && openWindows.some(w => w.tab === 'reports' && !w.minimized));
+  const isReportsViewActive = activeTab === 'reports' && !isNewTabScreen;
 
   useEffect(() => {
     if (!isApiConnected || !isReportsViewActive) return;
@@ -1495,7 +1443,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editingOrderDiscount, setEditingOrderDiscount] = useState<number>(0);
   const [editingOrderDiscountInput, setEditingOrderDiscountInput] = useState<string>('0');
   const [editingOrderDiscountPercent, setEditingOrderDiscountPercent] = useState<number>(0);
-  const [editingOrderDiscountPercentInput, setEditingOrderDiscountPercentInput] = useState<string>('0');
   const [editingOrderDeliveryFee, setEditingOrderDeliveryFee] = useState<number>(0);
   const [editingOrderDeliveryFeeInput, setEditingOrderDeliveryFeeInput] = useState<string>('0');
   const [editingOrderTax, setEditingOrderTax] = useState<number>(0);
@@ -1729,7 +1676,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrderDiscount(order.discount || 0);
     setEditingOrderDiscountInput(formatInputMoneyValue(order.discount || 0, displayUnit));
     setEditingOrderDiscountPercent(0);
-    setEditingOrderDiscountPercentInput('');
     setEditingOrderDeliveryFee(order.deliveryFee || 0);
     setEditingOrderDeliveryFeeInput(formatInputMoneyValue(order.deliveryFee || 0, displayUnit));
     setEditingOrderTax(order.tax || 0);
@@ -1798,27 +1744,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const { isLoading: editingOrderSaving, execute: handleSaveOrderEdit } = useAsyncAction(async () => {
     if (!editingOrder) return;
-    let resolvedDiscount = 0;
-    if (editingOrderDiscountMode === 'percent') {
-      const pctCheck = validateDiscountPercentInput(editingOrderDiscountPercentInput);
-      if (!pctCheck.ok) {
-        setEditingOrderError(`تخفیف نامعتبر: ${'message' in pctCheck ? pctCheck.message : 'درصد تخفیف نامعتبر است.'}`);
-        return;
-      }
-      resolvedDiscount = resolveOrderDiscountAmount(
-        editingOrderSubtotal,
-        'percent',
-        0,
-        pctCheck.percent,
-      );
-    } else {
-      const discountCheck = validateMoneyInput(editingOrderDiscountInput, displayUnit, { allowEmptyAsZero: true });
-      if (!discountCheck.ok) {
-        setEditingOrderError(`تخفیف نامعتبر: ${discountCheck.message}`);
-        return;
-      }
-      resolvedDiscount = discountCheck.apiAmount;
+    const smartDiscount = parseSmartDiscountInput(editingOrderDiscountInput, displayUnit);
+    if (!smartDiscount.ok) {
+      setEditingOrderError(`تخفیف نامعتبر: ${smartDiscount.message || 'مقدار تخفیف نامعتبر است.'}`);
+      return;
     }
+    const rawEditingSubtotal = editingOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const resolvedDiscount = resolveOrderDiscountAmount(
+      rawEditingSubtotal,
+      smartDiscount.mode,
+      smartDiscount.amount,
+      smartDiscount.percent,
+    );
 
     const deliveryCheck = validateMoneyInput(editingOrderDeliveryFeeInput, displayUnit, { allowEmptyAsZero: true });
     if (!deliveryCheck.ok) {
@@ -2375,14 +2312,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountInput('');
     setPosDiscountError(null);
     setPosDiscountPercent(0);
-    setPosDiscountPercentInput('');
-    setPosDiscountPercentError(null);
     setPosPaymentMethod(order.paymentMethod);
-    setActiveTab('pos');
-    navigate('/admin/pos');
-    if (isMultiWindowMode) {
-      openOrFocusAdminWindow('pos');
-    }
+    focusAdminBrowserTab('pos');
     if (unavailable.length > 0) {
       alert(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
     }
@@ -3049,9 +2980,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
-    const activeDiscountError = posDiscountMode === 'percent' ? posDiscountPercentError : posDiscountError;
-    if (activeDiscountError) {
-      alert(activeDiscountError);
+    const discountCheck = parseSmartDiscountInput(posDiscountInput, displayUnit);
+    if (!discountCheck.ok) {
+      const msg = discountCheck.message || 'مقدار تخفیف نامعتبر است.';
+      setPosDiscountError(msg);
+      alert(msg);
       return;
     }
     if (posDeliveryType === 'delivery' && posDeliveryFeeError) {
@@ -3136,8 +3069,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setPosDiscountInput('');
         setPosDiscountError(null);
         setPosDiscountPercent(0);
-        setPosDiscountPercentInput('');
-        setPosDiscountPercentError(null);
         setSelectedCustomerId('');
         setSelectedPosCustomer(null);
         setPosPackagingType('none');
@@ -3230,8 +3161,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountInput('');
     setPosDiscountError(null);
     setPosDiscountPercent(0);
-    setPosDiscountPercentInput('');
-    setPosDiscountPercentError(null);
     setSelectedCustomerId('');
     setSelectedPosCustomer(null);
     setPosPackagingType('none');
@@ -3915,9 +3844,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>داشبورد و گزارشات</span>
               </div>
               <span className="min-w-[24px] flex items-center justify-end gap-1.5">
-                {isMultiWindowMode && openWindows.some(w => w.tab === 'reports') && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="پنجره باز" />
-                )}
                 {pendingOrdersCount > 0 && (
                   <span className="bg-rose-500/90 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center leading-none">
                     {pendingOrdersCount > 99 ? '+۹۹' : pendingOrdersCount.toLocaleString('fa-IR')}
@@ -3929,37 +3855,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <button
               onClick={() => handleTabChange('pos')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
-                activeTab === 'pos' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                activeTab === 'pos' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-3">
                 <ShoppingCart className="w-4 h-4" />
                 <span>ثبت سفارش جدید (POS)</span>
               </div>
-              {isMultiWindowMode && openWindows.some(w => w.tab === 'pos') && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="پنجره باز" />
-              )}
             </button>
 
             <button
               onClick={() => handleTabChange('customers')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
-                activeTab === 'customers' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                activeTab === 'customers' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-3">
                 <Users className="w-4 h-4" />
                 <span>مدیریت مشتریان</span>
               </div>
-              {isMultiWindowMode && openWindows.some(w => w.tab === 'customers') && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="پنجره باز" />
-              )}
             </button>
 
             <button
               onClick={() => handleTabChange('history')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between cursor-pointer border-none text-right ${
-                activeTab === 'history' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                activeTab === 'history' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -3967,9 +3887,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>سوابق و فیلتر فروش</span>
               </div>
               <span className="min-w-[24px] flex items-center justify-end gap-1.5">
-                {isMultiWindowMode && openWindows.some(w => w.tab === 'history') && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="پنجره باز" />
-                )}
                 {pendingOrdersCount > 0 && (
                   <span className="bg-rose-500/90 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center leading-none">
                     {pendingOrdersCount > 99 ? '+۹۹' : pendingOrdersCount.toLocaleString('fa-IR')}
@@ -3981,61 +3898,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <button
               onClick={() => handleTabChange('menu')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
-                activeTab === 'menu' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                activeTab === 'menu' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-3">
                 <ShoppingBag className="w-4 h-4" />
                 <span>مدیریت منوی غذاها</span>
               </div>
-              {isMultiWindowMode && openWindows.some(w => w.tab === 'menu') && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="پنجره باز" />
-              )}
             </button>
 
             <button
               onClick={() => handleTabChange('sms')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
-                activeTab === 'sms' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                activeTab === 'sms' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-3">
                 <Smartphone className="w-4 h-4" />
                 <span>پنل پیامک تبلیغاتی</span>
               </div>
-              {isMultiWindowMode && openWindows.some(w => w.tab === 'sms') && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="پنجره باز" />
-              )}
             </button>
 
             <button
               onClick={() => handleTabChange('logs')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
-                activeTab === 'logs' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                activeTab === 'logs' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-3">
                 <ScrollText className="w-4 h-4" />
                 <span>لاگ‌های دیباگ</span>
               </div>
-              {isMultiWindowMode && openWindows.some(w => w.tab === 'logs') && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="پنجره باز" />
-              )}
             </button>
 
             <button
               onClick={() => handleTabChange('settings')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
-                activeTab === 'settings' ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                activeTab === 'settings' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-3">
                 <Settings className="w-4 h-4" />
                 <span>تنظیمات فروشگاه</span>
               </div>
-              {isMultiWindowMode && openWindows.some(w => w.tab === 'settings') && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="پنجره باز" />
-              )}
             </button>
           </nav>
         </div>
@@ -4089,14 +3994,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="min-w-0 flex-1">
             <span className="text-slate-400 text-xs">مدیریت مرغ بریان اتراق</span>
             <h1 className="text-xl md:text-2xl font-black text-slate-800">
-              {activeTab === 'reports' && 'داشبورد، گزارش مالی و آمار فروش'}
-              {activeTab === 'pos' && 'میز فروشگاهی (صندوق ثبت سفارشات)'}
-              {activeTab === 'customers' && 'دفترچه الکترونیکی مشتریان'}
-              {activeTab === 'history' && 'سوابق کل فروش و فیلتر زمانی'}
-              {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
-              {activeTab === 'sms' && 'ارسال پیامک انبوه و کمپین‌ها'}
-              {activeTab === 'logs' && 'لاگ‌های دیباگ سرور (staging)'}
-              {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
+              {isNewTabScreen
+                ? 'باز کردن بخش جدید'
+                : (
+                  <>
+                    {activeTab === 'reports' && 'داشبورد، گزارش مالی و آمار فروش'}
+                    {activeTab === 'pos' && 'میز فروشگاهی (صندوق ثبت سفارشات)'}
+                    {activeTab === 'customers' && 'دفترچه الکترونیکی مشتریان'}
+                    {activeTab === 'history' && 'سوابق کل فروش و فیلتر زمانی'}
+                    {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
+                    {activeTab === 'sms' && 'ارسال پیامک انبوه و کمپین‌ها'}
+                    {activeTab === 'logs' && 'لاگ‌های دیباگ سرور (staging)'}
+                    {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
+                  </>
+                )}
             </h1>
           </div>
 
@@ -4104,19 +4015,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <span className="text-slate-500 text-xs font-bold font-mono bg-white px-3 h-9 inline-flex items-center rounded-xl border border-slate-200/60 shadow-xs whitespace-nowrap shrink-0">
               امروز: {getTehranTodayDate()}
             </span>
-            <button
-              type="button"
-              onClick={toggleMultiWindowMode}
-              title={isMultiWindowMode ? 'بازگشت به نمای استاندارد تک‌صفحه' : 'فعال‌سازی نمای چندپنجره‌ای و درگ اند دراپ بخش‌ها'}
-              className={`px-3 h-9 rounded-xl text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer border whitespace-nowrap shrink-0 ${
-                isMultiWindowMode
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200 shadow-2xs'
-              }`}
-            >
-              {isMultiWindowMode ? <LayoutGrid className="w-3.5 h-3.5 shrink-0" /> : <Layers className="w-3.5 h-3.5 shrink-0" />}
-              <span>{isMultiWindowMode ? 'نمای تک‌صفحه' : 'نمای چندپنجره‌ای'}</span>
-            </button>
             {(isReportsViewActive) && (
               <button
                 type="button"
@@ -5620,96 +5518,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {/* Discount and Payment Method */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="text-slate-600 text-[11px] font-bold">کاهش قیمت (تخفیف دستی):</span>
-                        <div className="flex bg-slate-100 p-0.5 rounded-lg gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPosDiscountMode('amount');
-                              setPosDiscountPercentError(null);
-                            }}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border-none cursor-pointer transition-all ${
-                              posDiscountMode === 'amount' ? 'bg-white text-orange-600 shadow-2xs' : 'bg-transparent text-slate-500 hover:text-slate-800'
-                            }`}
-                          >
-                            مبلغ
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPosDiscountMode('percent');
+                      <span className="text-slate-600 block text-[11px] font-bold mb-1.5">
+                        تخفیف دستی (مبلغ یا درصد):
+                      </span>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="text"
+                          placeholder="مثلاً ۵۰۰۰۰ یا ۱۰٪"
+                          value={posDiscountInput}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setPosDiscountInput(raw);
+                            const check = parseSmartDiscountInput(raw, displayUnit);
+                            setPosDiscountMode(check.mode);
+                            if (check.ok) {
+                              setPosDiscount(check.amount);
+                              setPosDiscountPercent(check.percent);
                               setPosDiscountError(null);
-                            }}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border-none cursor-pointer transition-all ${
-                              posDiscountMode === 'percent' ? 'bg-white text-orange-600 shadow-2xs' : 'bg-transparent text-slate-500 hover:text-slate-800'
-                            }`}
-                          >
-                            درصد (٪)
-                          </button>
-                        </div>
+                            } else {
+                              setPosDiscountError(check.message || 'مقدار تخفیف نامعتبر است.');
+                            }
+                          }}
+                          className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 pr-3 pl-12 font-bold outline-none text-slate-800 text-xs transition-all"
+                        />
+                        <span
+                          className={`absolute left-2.5 top-2 text-[11px] pointer-events-none px-1.5 py-0.5 rounded-md ${
+                            posDiscountMode === 'percent'
+                              ? 'text-orange-700 bg-orange-50 font-extrabold'
+                              : 'text-slate-400 font-medium'
+                          }`}
+                        >
+                          {posDiscountMode === 'percent' ? '٪' : currencyLabel(displayUnit)}
+                        </span>
                       </div>
 
-                      {posDiscountMode === 'amount' ? (
-                        <div className="relative">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            placeholder={`مبلغ به ${currencyLabel(displayUnit)}`}
-                            value={posDiscountInput}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              setPosDiscountInput(raw);
-                              const check = validateMoneyInput(raw, displayUnit, { allowEmptyAsZero: true });
-                              if (check.ok) {
-                                setPosDiscount(check.apiAmount);
-                                setPosDiscountError(null);
-                              } else {
-                                setPosDiscountError(check.message);
-                              }
-                            }}
-                            className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 pr-3 pl-10 font-bold outline-none text-slate-800 text-xs transition-all"
-                          />
-                          <span className="absolute left-2.5 top-2.5 text-[10px] text-slate-400 font-medium pointer-events-none">
-                            {currencyLabel(displayUnit)}
-                          </span>
-                        </div>
+                      {posDiscountError ? (
+                        <p className="text-[10px] text-red-600 font-bold mt-1">{posDiscountError}</p>
+                      ) : posDiscountMode === 'percent' && posDiscountPercent > 0 ? (
+                        <p className="text-[10px] text-emerald-700 font-bold mt-1">
+                          تخفیف {posDiscountPercent.toLocaleString('fa-IR')}٪ · معادل: {formatMoney(effectivePosDiscount, displayUnit)}
+                        </p>
+                      ) : posDiscountMode === 'amount' && posDiscount > 0 ? (
+                        <p className="text-[10px] text-slate-500 font-semibold mt-1">
+                          تخفیف مبلغی: {formatMoney(effectivePosDiscount, displayUnit)}
+                        </p>
                       ) : (
-                        <div className="space-y-1">
-                          <div className="relative">
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              placeholder="مثلاً ۱۰"
-                              value={posDiscountPercentInput}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                setPosDiscountPercentInput(raw);
-                                const check = validateDiscountPercentInput(raw);
-                                if (check.ok) {
-                                  setPosDiscountPercent(check.percent);
-                                  setPosDiscountPercentError(null);
-                                } else {
-                                  setPosDiscountPercentError('message' in check ? check.message : 'درصد تخفیف نامعتبر است.');
-                                }
-                              }}
-                              className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 pr-3 pl-8 font-bold outline-none text-slate-800 text-xs transition-all font-mono"
-                            />
-                            <span className="absolute left-2.5 top-2.5 text-[10px] text-slate-400 font-bold pointer-events-none">
-                              ٪
-                            </span>
-                          </div>
-                          {posDiscountPercent > 0 && !posDiscountPercentError && (
-                            <p className="text-[10px] text-emerald-700 font-bold">
-                              معادل: {formatMoney(effectivePosDiscount, displayUnit)}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {(posDiscountMode === 'amount' ? posDiscountError : posDiscountPercentError) && (
-                        <p className="text-[10px] text-red-600 font-bold mt-1">
-                          {posDiscountMode === 'amount' ? posDiscountError : posDiscountPercentError}
+                        <p className="text-[10px] text-slate-400 mt-1">
+                          عدد تنها = مبلغ ({currencyLabel(displayUnit)}) · عدد با ٪ = درصد
                         </p>
                       )}
                     </div>
@@ -7632,116 +7488,185 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </>
           );
 
-          if (!isMultiWindowMode) {
-            return renderAdminTabSection(activeTab);
-          }
-
-          const focusedWindowId = openWindows.reduce<string | null>((bestId, win) => {
-            if (win.minimized) return bestId;
-            if (!bestId) return win.id;
-            const bestWin = openWindows.find(w => w.id === bestId);
-            return !bestWin || win.zIndex > bestWin.zIndex ? win.id : bestId;
-          }, null);
-
           return (
-            <div className="space-y-3 no-print">
-              {/* Multi-window taskbar & launcher */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-xs flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {openWindows.map((win) => {
-                    const isFocusedWin = win.id === focusedWindowId && !win.minimized;
-                    return (
-                      <div
-                        key={win.id}
-                        className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition-all ${
-                          isFocusedWin
-                            ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
-                            : win.minimized
-                              ? 'bg-slate-100 text-slate-500 border-slate-200'
-                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => focusAdminWindow(win.id)}
-                          className="inline-flex items-center gap-1.5 bg-transparent border-none text-inherit font-bold cursor-pointer p-0"
-                        >
-                          {getAdminTabIcon(win.tab as AdminTab, 'w-3.5 h-3.5 shrink-0')}
-                          <span>{win.title}</span>
-                          {win.minimized && <span className="text-[9px] opacity-75">(کوچک‌شده)</span>}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => closeAdminWindow(win.id)}
-                          title="بستن پنجره"
-                          aria-label={`بستن ${win.title}`}
-                          className="p-0.5 rounded hover:bg-black/15 bg-transparent border-none text-inherit cursor-pointer flex items-center"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                  {openWindows.length === 0 && (
-                    <span className="text-xs text-slate-400 font-semibold px-2">
-                      هیچ پنجره‌ای باز نیست. از منوی کنار یا منوی باز کردن بخش استفاده کنید.
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      const tabVal = e.target.value as AdminTab;
-                      if (tabVal) openOrFocusAdminWindow(tabVal);
-                    }}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-slate-700 outline-none cursor-pointer"
-                    aria-label="باز کردن بخش در پنجره جدید"
+            <div className="space-y-5">
+              {/* Browser-style Tab Strip */}
+              <div className="no-print relative" ref={newTabPickerRef}>
+                <div className="flex items-end gap-1.5 bg-slate-200/80 border border-slate-300/80 rounded-t-2xl px-2 pt-2">
+                  <div
+                    role="tablist"
+                    aria-label="تب‌های باز پنل مدیریت"
+                    className="flex items-end gap-1 overflow-x-auto flex-1 min-w-0 select-none"
                   >
-                    <option value="">+ باز کردن بخش در پنجره جدید</option>
-                    {(Object.keys(ADMIN_SECTION_TITLES) as AdminTab[]).map((tabKey) => (
-                      <option key={tabKey} value={tabKey}>
-                        {ADMIN_SECTION_TITLES[tabKey]}
-                      </option>
-                    ))}
-                  </select>
-                  {openWindows.length > 1 && (
+                    {openTabs.map((tabKey) => {
+                      const isActive = tabKey === activeTab && !isNewTabScreen;
+                      const isDragTarget = dragOverTab === tabKey && draggedTab !== tabKey;
+                      return (
+                        <div
+                          key={tabKey}
+                          role="tab"
+                          aria-selected={isActive}
+                          draggable
+                          onDragStart={(e) => {
+                            setDraggedTab(tabKey);
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', tabKey);
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (dragOverTab !== tabKey) setDragOverTab(tabKey);
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverTab === tabKey) setDragOverTab(null);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            const source = (draggedTab || e.dataTransfer.getData('text/plain')) as AdminTab;
+                            if (source && source !== tabKey) {
+                              reorderAdminTabs(source, tabKey);
+                            }
+                            setDraggedTab(null);
+                            setDragOverTab(null);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedTab(null);
+                            setDragOverTab(null);
+                          }}
+                          onAuxClick={(e) => {
+                            if (e.button === 1) {
+                              e.preventDefault();
+                              closeAdminBrowserTab(tabKey);
+                            }
+                          }}
+                          className={`group relative flex items-center gap-2 px-3.5 py-2 rounded-t-xl text-xs transition-colors shrink-0 max-w-[230px] cursor-grab active:cursor-grabbing ${
+                            isActive
+                              ? 'bg-slate-100 text-slate-900 font-extrabold border border-slate-300/80 border-b-slate-100 -mb-px z-10'
+                              : 'bg-slate-200/40 text-slate-600 hover:bg-slate-100/75 hover:text-slate-900 font-semibold border border-transparent'
+                          } ${isDragTarget ? 'ring-2 ring-orange-500/60' : ''}`}
+                        >
+                          {isActive && (
+                            <span className="absolute inset-x-3 top-0 h-0.5 bg-orange-600 rounded-full" aria-hidden="true" />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => focusAdminBrowserTab(tabKey)}
+                            className="flex items-center gap-2 min-w-0 bg-transparent border-none p-0 text-inherit font-inherit cursor-pointer text-right"
+                          >
+                            <span className={isActive ? 'text-orange-600 shrink-0' : 'text-slate-500 shrink-0'}>
+                              {getAdminTabIcon(tabKey, 'w-3.5 h-3.5')}
+                            </span>
+                            <span className="truncate whitespace-nowrap">{ADMIN_SECTION_TITLES[tabKey]}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              closeAdminBrowserTab(tabKey);
+                            }}
+                            title={`بستن تب ${ADMIN_SECTION_TITLES[tabKey]}`}
+                            aria-label={`بستن تب ${ADMIN_SECTION_TITLES[tabKey]}`}
+                            className="w-5 h-5 rounded-md flex items-center justify-center bg-transparent hover:bg-slate-300/70 hover:text-slate-900 text-slate-400 border-none cursor-pointer transition-colors shrink-0 p-0"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+
+                    {openTabs.length === 0 && (
+                      <span className="text-[11px] font-semibold text-slate-500 px-3 py-2 whitespace-nowrap">
+                        هیچ تبی باز نیست
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Browser New Tab (+) Button & Actions — outside overflow-x-auto so dropdown never clips */}
+                  <div className="pb-1.5 flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={cascadeAdminWindows}
-                      className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold border border-slate-200 cursor-pointer"
+                      onClick={() => setShowNewTabPicker(prev => !prev)}
+                      title="باز کردن بخش در تب جدید"
+                      aria-label="باز کردن بخش در تب جدید"
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center border-none cursor-pointer transition-colors ${
+                        showNewTabPicker
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-transparent hover:bg-slate-300/70 text-slate-600 hover:text-slate-900'
+                      }`}
                     >
-                      چیدمان آبشاری
+                      <Plus className="w-4 h-4" />
                     </button>
-                  )}
+                    {openTabs.length > 1 && !isNewTabScreen && (
+                      <button
+                        type="button"
+                        onClick={closeOtherAdminBrowserTabs}
+                        title="بستن سایر تب‌های باز"
+                        className="hidden sm:inline-flex px-2 py-1 rounded-lg text-[10px] font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-300/60 bg-transparent border-none cursor-pointer whitespace-nowrap transition-colors"
+                      >
+                        بستن سایر تب‌ها
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {showNewTabPicker && (
+                  <div className="absolute left-0 top-full mt-1.5 w-60 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 z-40">
+                    <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 border-b border-slate-100">
+                      انتخاب بخش برای باز کردن در تب
+                    </div>
+                    {(Object.keys(ADMIN_SECTION_TITLES) as AdminTab[]).map((tabKey) => {
+                      const alreadyOpen = openTabs.includes(tabKey);
+                      return (
+                        <button
+                          key={tabKey}
+                          type="button"
+                          onClick={() => focusAdminBrowserTab(tabKey)}
+                          className="w-full px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-orange-600 bg-transparent border-none cursor-pointer flex items-center justify-between gap-2 text-right transition-colors"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="text-slate-400 shrink-0">{getAdminTabIcon(tabKey, 'w-3.5 h-3.5')}</span>
+                            <span className="truncate">{ADMIN_SECTION_TITLES[tabKey]}</span>
+                          </span>
+                          {alreadyOpen && (
+                            <span className="text-[10px] text-slate-400 font-medium shrink-0">باز</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {/* Floating Windows Canvas */}
-              <div
-                ref={windowCanvasRef}
-                dir="ltr"
-                className="relative w-full min-h-[700px] rounded-2xl border border-slate-300/70 bg-slate-200/50 overflow-auto shadow-inner"
-              >
-                {openWindows.map((win) => (
-                  <AdminFloatingWindow
-                    key={win.id}
-                    win={win}
-                    isFocused={win.id === focusedWindowId}
-                    icon={getAdminTabIcon(win.tab as AdminTab, 'w-4 h-4')}
-                    containerRef={windowCanvasRef}
-                    onFocus={focusAdminWindow}
-                    onMove={moveAdminWindow}
-                    onResize={resizeAdminWindow}
-                    onMinimize={minimizeAdminWindow}
-                    onToggleMaximize={toggleMaximizeAdminWindow}
-                    onClose={closeAdminWindow}
-                  >
-                    {renderAdminTabSection(win.tab as AdminTab)}
-                  </AdminFloatingWindow>
-                ))}
-              </div>
+              {/* Active Browser Tab Content */}
+              {isNewTabScreen ? (
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 space-y-5 shadow-xs no-print">
+                  <div className="space-y-1">
+                    <h2 className="text-sm font-black text-slate-800">باز کردن بخش در تب مرورگر</h2>
+                    <p className="text-xs text-slate-500">
+                      هر یک از بخش‌های زیر را انتخاب کنید تا به‌صورت تب در نوار بالا باز شود. می‌توانید ترتیب تب‌ها را با کشیدن (Drag & Drop) جابه‌جا کنید.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {(Object.keys(ADMIN_SECTION_TITLES) as AdminTab[]).map((tabKey) => (
+                      <button
+                        key={tabKey}
+                        type="button"
+                        onClick={() => focusAdminBrowserTab(tabKey)}
+                        className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-orange-50/60 hover:border-orange-300 text-right cursor-pointer transition-all group"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-600 group-hover:text-orange-600 group-hover:border-orange-200 flex items-center justify-center shrink-0">
+                          {getAdminTabIcon(tabKey, 'w-4 h-4')}
+                        </div>
+                        <span className="text-xs font-extrabold text-slate-800 group-hover:text-orange-700">
+                          {ADMIN_SECTION_TITLES[tabKey]}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                renderAdminTabSection(activeTab)
+              )}
             </div>
           );
         })()}
@@ -8899,75 +8824,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="space-y-3 pt-2 border-t border-slate-100">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <div className="flex items-center justify-between gap-1 mb-1">
-                          <label className="block text-[10px] font-bold text-slate-500">
-                            {editingOrderDiscountMode === 'percent' ? 'تخفیف درصدی (٪):' : `مبلغ تخفیف (${currencyLabel(displayUnit)}):`}
-                          </label>
-                          <div className="flex bg-slate-100 p-0.5 rounded-md gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => setEditingOrderDiscountMode('amount')}
-                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold border-none cursor-pointer ${
-                                editingOrderDiscountMode === 'amount' ? 'bg-white text-sky-700 shadow-2xs' : 'bg-transparent text-slate-500'
-                              }`}
-                            >
-                              مبلغ
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingOrderDiscountMode('percent')}
-                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold border-none cursor-pointer ${
-                                editingOrderDiscountMode === 'percent' ? 'bg-white text-sky-700 shadow-2xs' : 'bg-transparent text-slate-500'
-                              }`}
-                            >
-                              درصد (٪)
-                            </button>
-                          </div>
-                        </div>
-                        {editingOrderDiscountMode === 'amount' ? (
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                          تخفیف (مبلغ یا درصد):
+                        </label>
+                        <div className="relative">
                           <input
                             type="text"
-                            inputMode="numeric"
+                            inputMode="text"
+                            placeholder="مثلاً ۵۰۰۰۰ یا ۱۰٪"
                             value={editingOrderDiscountInput}
                             onChange={(e) => {
                               const raw = e.target.value;
                               setEditingOrderDiscountInput(raw);
-                              const check = validateMoneyInput(raw, displayUnit, { allowEmptyAsZero: true });
+                              const check = parseSmartDiscountInput(raw, displayUnit);
+                              setEditingOrderDiscountMode(check.mode);
                               if (check.ok) {
-                                setEditingOrderDiscount(check.apiAmount);
+                                setEditingOrderDiscount(check.amount);
+                                setEditingOrderDiscountPercent(check.percent);
                                 setEditingOrderError(null);
                               } else {
-                                setEditingOrderError(`تخفیف نامعتبر: ${check.message}`);
+                                setEditingOrderError(`تخفیف نامعتبر: ${check.message || 'مقدار تخفیف نامعتبر است.'}`);
                               }
                             }}
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 font-mono text-xs text-left outline-none"
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 pr-3 pl-10 font-mono text-xs text-left outline-none"
                           />
-                        ) : (
-                          <div className="space-y-1">
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              placeholder="۰ تا ۱۰۰"
-                              value={editingOrderDiscountPercentInput}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                setEditingOrderDiscountPercentInput(raw);
-                                const check = validateDiscountPercentInput(raw);
-                                if (check.ok) {
-                                  setEditingOrderDiscountPercent(check.percent);
-                                  setEditingOrderError(null);
-                                } else {
-                                  setEditingOrderError(`تخفیف نامعتبر: ${'message' in check ? check.message : 'درصد تخفیف نامعتبر است.'}`);
-                                }
-                              }}
-                              className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 font-mono text-xs text-left outline-none"
-                            />
-                            {editingOrderDiscountPercent > 0 && (
-                              <span className="text-[9px] text-emerald-700 font-bold block">
-                                معادل: {formatMoney(effectiveEditingOrderDiscount, displayUnit)}
-                              </span>
-                            )}
-                          </div>
+                          <span
+                            className={`absolute left-2.5 top-1.5 text-[10px] pointer-events-none ${
+                              editingOrderDiscountMode === 'percent' ? 'text-sky-700 font-extrabold' : 'text-slate-400 font-medium'
+                            }`}
+                          >
+                            {editingOrderDiscountMode === 'percent' ? '٪' : currencyLabel(displayUnit)}
+                          </span>
+                        </div>
+                        {editingOrderDiscountMode === 'percent' && editingOrderDiscountPercent > 0 && (
+                          <span className="text-[9px] text-emerald-700 font-bold block mt-0.5">
+                            معادل: {formatMoney(effectiveEditingOrderDiscount, displayUnit)}
+                          </span>
                         )}
                       </div>
                       <div>

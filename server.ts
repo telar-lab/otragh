@@ -1,3 +1,4 @@
+import http from 'http';
 import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
@@ -54,7 +55,11 @@ async function forwardProxyRequest(req: Request, res: Response, targetBase: stri
   const getSetCookie = (upstream.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie;
   if (typeof getSetCookie === 'function') {
     const cookies = getSetCookie.call(upstream.headers).map((cookie) =>
-      cookie.replace(/;\s*Domain=[^;]+/gi, '').replace(/;\s*Secure/gi, ''),
+      cookie
+        .replace(/;\s*Domain=[^;]+/gi, '')
+        .replace(/;\s*Secure/gi, '')
+        .replace(/;\s*SameSite=None/gi, '; SameSite=Lax')
+        .replace(/;\s*Partitioned/gi, ''),
     );
     if (cookies.length > 0) {
       res.setHeader('Set-Cookie', cookies);
@@ -65,9 +70,71 @@ async function forwardProxyRequest(req: Request, res: Response, targetBase: stri
   res.send(buf);
 }
 
+const NOOP_VITE_CLIENT_SHIM = `
+const sheetsMap = new Map();
+if ("document" in globalThis) {
+  document.querySelectorAll("style[data-vite-dev-id]").forEach((el) => {
+    sheetsMap.set(el.getAttribute("data-vite-dev-id"), el);
+  });
+}
+const cspNonce = "document" in globalThis ? document.querySelector("meta[property=csp-nonce]")?.nonce : undefined;
+let lastInsertedStyle;
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement("style");
+    style.setAttribute("type", "text/css");
+    style.setAttribute("data-vite-dev-id", id);
+    style.textContent = content;
+    if (cspNonce) style.setAttribute("nonce", cspNonce);
+    if (!lastInsertedStyle) {
+      document.head.appendChild(style);
+      setTimeout(() => { lastInsertedStyle = undefined; }, 0);
+    } else {
+      lastInsertedStyle.insertAdjacentElement("afterend", style);
+    }
+    lastInsertedStyle = style;
+  } else {
+    style.textContent = content;
+  }
+  sheetsMap.set(id, style);
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    style.remove();
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    decline() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (url[0] !== "." && url[0] !== "/") return url;
+  const pathname = url.replace(/[?#].*$/, "");
+  const { search, hash } = new URL(url, "http://vite.dev");
+  return pathname + "?" + queryToInject + (search ? "&" + search.slice(1) : "") + (hash || "");
+}
+export class ErrorOverlay extends HTMLElement {}
+`.trim();
+
 async function startServer(): Promise<void> {
   const app = express();
   app.set('trust proxy', 1);
+  const httpServer = http.createServer(app);
+  const isCloudRun = Boolean(process.env.K_SERVICE || process.env.CLOUD_RUN_TIMEOUT_SECONDS);
+  const hmrDisabled = process.env.DISABLE_HMR === 'true' || isCloudRun;
 
   if (PROXY_TARGET) {
     app.use(['/api', '/sanctum', '/storage'], (req, res) => {
@@ -84,15 +151,31 @@ async function startServer(): Promise<void> {
     app.use(createDevApiRouter());
   }
 
+  if (hmrDisabled) {
+    app.get('/@vite/client', (_req, res) => {
+      res.type('application/javascript; charset=utf-8').send(NOOP_VITE_CLIENT_SHIM);
+    });
+  }
+
   const vite = await createViteServer({
-    server: { middlewareMode: true },
+    server: {
+      middlewareMode: true,
+      hmr: hmrDisabled ? false : { server: httpServer },
+      watch: hmrDisabled ? null : { ignored: ['**/.data/**', '**/dist/**'] },
+    },
     appType: 'spa',
   });
   app.use(vite.middlewares);
 
-  app.listen(PORT, HOST, () => {
+  httpServer.listen(PORT, HOST, () => {
     const modeLabel = PROXY_TARGET ? `proxy -> ${PROXY_TARGET}` : 'persistent-local-store (.data/dev-db.json)';
-    console.info(`[otragh-dev] Listening on http://${HOST}:${PORT} (${modeLabel})`);
+    const hmrLabel = hmrDisabled ? 'hmr:disabled' : 'hmr:ws';
+    console.info(`[otragh-dev] Listening on http://${HOST}:${PORT} (${modeLabel}, ${hmrLabel})`);
+    if (!PROXY_TARGET && (!process.env.DEV_ADMIN_USERNAME?.trim() || !process.env.DEV_ADMIN_PASSWORD?.trim())) {
+      console.warn(
+        '[otragh-dev] WARNING: DEV_ADMIN_USERNAME / DEV_ADMIN_PASSWORD are not set in .env.local — admin login will return DEV_CREDENTIALS_UNCONFIGURED unless configured or VITE_DEV_API_PROXY is set.',
+      );
+    }
   });
 }
 

@@ -1,5 +1,9 @@
 import type { StoreSettings } from '../types';
-import { convertPersianDigitsToEnglish } from '../utils';
+import {
+  convertPersianDigitsToEnglish,
+  validateDiscountPercentInput,
+  type DiscountMode,
+} from '../utils';
 
 export type MoneyUnit = 'toman' | 'rial';
 
@@ -189,4 +193,107 @@ export function parseMoneyInputToApi(
 ): number | null {
   const result = validateMoneyInput(raw, displayUnit, options);
   return result.ok ? result.apiAmount : null;
+}
+
+export interface SmartDiscountParseResult {
+  ok: boolean;
+  mode: DiscountMode;
+  amount: number;
+  percent: number;
+  message?: string;
+}
+
+/**
+ * Parses a single unified discount input string:
+ * - If it includes '%' / '٪' (prefix or suffix) or 'درصد' suffix, parses as percentage (0..100).
+ * - Otherwise parses as a fixed money amount in `displayUnit` and converts to API unit (Toman).
+ */
+export function parseSmartDiscountInput(
+  raw: string,
+  displayUnit: MoneyUnit = DEFAULT_DISPLAY_MONEY_UNIT,
+): SmartDiscountParseResult {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) {
+    return { ok: true, mode: 'amount', amount: 0, percent: 0 };
+  }
+
+  const hasPercentSymbol = /[%٪]/.test(trimmed);
+  const hasPersianPercentWord = /درصد/.test(trimmed);
+
+  if (hasPercentSymbol || hasPersianPercentWord) {
+    const symbolCount = (trimmed.match(/[%٪]/g) || []).length;
+    const wordCount = (trimmed.match(/درصد/g) || []).length;
+    if (symbolCount + wordCount > 1) {
+      return {
+        ok: false,
+        mode: 'percent',
+        amount: 0,
+        percent: 0,
+        message: 'علامت درصد را فقط یک بار وارد کنید (مثلاً ۱۰٪).',
+      };
+    }
+
+    const compact = convertPersianDigitsToEnglish(trimmed).replace(/\s+/g, '');
+    const validPlacement =
+      hasPercentSymbol
+        ? /^([%٪][^%٪]+|[^%٪]+[%٪])$/.test(compact)
+        : /^.+درصد$/.test(compact);
+
+    if (!validPlacement) {
+      return {
+        ok: false,
+        mode: 'percent',
+        amount: 0,
+        percent: 0,
+        message: 'علامت درصد را در ابتدا یا انتهای عدد وارد کنید (مثلاً ۱۰٪).',
+      };
+    }
+
+    const stripped = trimmed.replace(/[%٪]/g, '').replace(/درصد/g, '').trim();
+    if (!stripped) {
+      return {
+        ok: false,
+        mode: 'percent',
+        amount: 0,
+        percent: 0,
+        message: 'لطفاً عدد درصد تخفیف را وارد کنید (مثلاً ۱۰٪).',
+      };
+    }
+
+    const pctCheck = validateDiscountPercentInput(stripped);
+    if (!pctCheck.ok) {
+      return {
+        ok: false,
+        mode: 'percent',
+        amount: 0,
+        percent: 0,
+        message: 'message' in pctCheck ? pctCheck.message : 'درصد تخفیف باید بین ۰ تا ۱۰۰ باشد.',
+      };
+    }
+
+    return {
+      ok: true,
+      mode: 'percent',
+      amount: 0,
+      percent: pctCheck.percent,
+    };
+  }
+
+  const moneyCheck = validateMoneyInput(trimmed, displayUnit, { allowEmptyAsZero: true });
+  if (!moneyCheck.ok) {
+    return {
+      ok: false,
+      mode: 'amount',
+      amount: 0,
+      percent: 0,
+      message: moneyCheck.message ?? 'لطفاً مبلغ یا درصد معتبر وارد کنید.',
+    };
+  }
+
+  return {
+    ok: true,
+    mode: 'amount',
+    amount: moneyCheck.apiAmount ?? 0,
+    percent: 0,
+  };
 }

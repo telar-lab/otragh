@@ -48,11 +48,23 @@ async function parseJson(response: Response): Promise<unknown> {
   }
 }
 
+let csrfRefreshPromise: Promise<void> | null = null;
+
+export async function refreshCsrfShared(): Promise<void> {
+  if (!csrfRefreshPromise) {
+    csrfRefreshPromise = ensureCsrfCookie().finally(() => {
+      csrfRefreshPromise = null;
+    });
+  }
+  return csrfRefreshPromise;
+}
+
 async function apiRequest<T>(
   method: string,
   path: string,
   body?: unknown,
   init?: RequestInit,
+  isRetry = false,
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -80,6 +92,12 @@ async function apiRequest<T>(
         ? (body as FormData)
         : JSON.stringify(body),
   });
+
+  // If 419 (CSRF token expired / mismatch), refresh token once and retry
+  if (response.status === 419 && !isRetry) {
+    await refreshCsrfShared();
+    return apiRequest<T>(method, path, body, init, true);
+  }
 
   const payload = await parseJson(response);
 
@@ -115,6 +133,7 @@ export function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
 export async function apiGetWithMeta<T>(
   path: string,
   init?: RequestInit,
+  isRetry = false,
 ): Promise<{ data: T; meta: Record<string, unknown> }> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -131,6 +150,12 @@ export async function apiGetWithMeta<T>(
     method: 'GET',
     headers,
   });
+
+  // If 419 (CSRF token expired / mismatch), refresh token once and retry
+  if (response.status === 419 && !isRetry) {
+    await refreshCsrfShared();
+    return apiGetWithMeta<T>(path, init, true);
+  }
 
   const payload = await parseJson(response);
   if (!response.ok) {

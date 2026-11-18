@@ -16,10 +16,20 @@ import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from '.
 import { installFormErrorLogging } from './utils';
 
 const ADMIN_CHUNK_RELOAD_KEY = 'otragh_admin_chunk_reloaded';
+const ADMIN_CHUNK_RELOAD_COOLDOWN_MS = 10_000;
+
+async function loadAdminDashboardWithRetry() {
+  try {
+    return await import('./components/AdminDashboard');
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    return await import('./components/AdminDashboard');
+  }
+}
 
 const AdminDashboard = React.lazy(async () => {
   try {
-    const mod = await import('./components/AdminDashboard');
+    const mod = await loadAdminDashboardWithRetry();
     try {
       sessionStorage.removeItem(ADMIN_CHUNK_RELOAD_KEY);
     } catch {
@@ -27,16 +37,18 @@ const AdminDashboard = React.lazy(async () => {
     }
     return { default: mod.AdminDashboard };
   } catch (error) {
-    let alreadyReloaded = false;
+    let recentlyReloaded = false;
     try {
-      alreadyReloaded = sessionStorage.getItem(ADMIN_CHUNK_RELOAD_KEY) === '1';
-      if (!alreadyReloaded) {
-        sessionStorage.setItem(ADMIN_CHUNK_RELOAD_KEY, '1');
+      const raw = sessionStorage.getItem(ADMIN_CHUNK_RELOAD_KEY);
+      const lastTs = raw === '1' ? Date.now() : Number(raw || 0);
+      recentlyReloaded = Number.isFinite(lastTs) && lastTs > 0 && Date.now() - lastTs < ADMIN_CHUNK_RELOAD_COOLDOWN_MS;
+      if (!recentlyReloaded) {
+        sessionStorage.setItem(ADMIN_CHUNK_RELOAD_KEY, String(Date.now()));
       }
     } catch {
       // ignore storage errors
     }
-    if (!alreadyReloaded && typeof window !== 'undefined') {
+    if (!recentlyReloaded && typeof window !== 'undefined') {
       window.location.reload();
       return new Promise<never>(() => {});
     }
@@ -46,18 +58,23 @@ const AdminDashboard = React.lazy(async () => {
 
 class AdminChunkErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean }
+  { hasError: boolean; errorDetail: string | null }
 > {
   declare props: { children: React.ReactNode };
-  declare state: { hasError: boolean };
+  declare state: { hasError: boolean; errorDetail: string | null };
 
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorDetail: null };
   }
 
-  static getDerivedStateFromError(): { hasError: boolean } {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error): { hasError: boolean; errorDetail: string | null } {
+    const message = error instanceof Error && error.message ? error.message.slice(0, 240) : null;
+    return { hasError: true, errorDetail: message };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    console.error('[otragh] AdminDashboard load/render error:', error, info);
   }
 
   render() {
@@ -67,24 +84,48 @@ class AdminChunkErrorBoundary extends React.Component<
           className="min-h-screen bg-slate-100 flex items-center justify-center p-4"
           style={{ direction: 'rtl' }}
         >
-          <div className="text-center space-y-3">
-            <p className="text-slate-600 text-sm font-medium">
+          <div className="text-center space-y-3 max-w-md">
+            <p className="text-slate-700 text-sm font-bold">
               بارگذاری پنل انجام نشد. صفحه را دوباره بارگذاری کن.
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  sessionStorage.removeItem(ADMIN_CHUNK_RELOAD_KEY);
-                } catch {
-                  // ignore
-                }
-                window.location.reload();
-              }}
-              className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer"
-            >
-              بارگذاری مجدد
-            </button>
+            {this.state.errorDetail && (
+              <p
+                className="text-[11px] font-mono text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 break-words"
+                dir="ltr"
+              >
+                {this.state.errorDetail}
+              </p>
+            )}
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    sessionStorage.removeItem(ADMIN_CHUNK_RELOAD_KEY);
+                  } catch {
+                    // ignore
+                  }
+                  window.location.reload();
+                }}
+                className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                بارگذاری مجدد
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    sessionStorage.removeItem(ADMIN_CHUNK_RELOAD_KEY);
+                  } catch {
+                    // ignore
+                  }
+                  navigate('/');
+                }}
+                className="border border-slate-200 bg-slate-200/70 hover:bg-slate-200 text-slate-700 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                بازگشت به سایت
+              </button>
+            </div>
           </div>
         </div>
       );

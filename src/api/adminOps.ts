@@ -1,145 +1,250 @@
-import { apiGet, apiGetWithMeta, apiPost, ensureCsrfCookie } from './client';
-import type { SMSCampaign, SmsDelivery } from '../types';
+import { apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import type { Customer } from '../types';
+import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 
-export interface AdminDashboardData {
-  range: { from: string; to: string };
-  sales: {
-    total_amount: number;
-    orders_count: number;
-    average_ticket: number;
-  };
-  payments: { paid_amount: number };
-  customers: { new_count: number };
-  top_items: Array<{ name: string; quantity: number; revenue: number; unit?: string }>;
-}
+import { SNAPFOOD_CUSTOMER_FIELDS_ENABLED } from '../config/features';
 
-export type SmsCampaignSegment = 'all' | 'birthday_today' | 'inactive' | 'churn' | 'loyal';
-
-export interface ApiSmsCampaign {
+export interface ApiAdminCustomer {
   id: number;
-  title: string;
-  message: string | null;
-  segment: string;
-  status: string;
-  scheduled_at: string | null;
-  dry_run?: boolean;
-  estimated_recipients: number;
-  estimated_cost?: number;
-  sent_count: number;
-  failed_count: number;
-  cancelled_at: string | null;
-  created_at: string | null;
+  name: string | null;
+  phone: string;
+  membership_code: string;
+  customer_code: string;
+  customer_code_is_manual?: boolean;
+  birth_date: string | null;
+  gender?: 'male' | 'female' | null;
+  notes?: string | null;
+  source?: string | null;
+  customer_source?: string | null;
+  is_snappfood?: boolean;
+  created_by_admin: boolean;
+  is_claimed?: boolean;
+  claimed_at: string | null;
+  total_orders: number;
+  total_spent: number;
+  archived_at?: string | null;
   version: number;
+  created_at?: string | null;
+  addresses?: Array<{
+    id: number;
+    label: string;
+    recipient_name: string;
+    recipient_phone: string;
+    address_line: string;
+    postal_code: string | null;
+    is_default: boolean;
+  }>;
 }
 
-interface ApiSmsMessage {
-  id: number;
-  sms_campaign_id: number | null;
-  normalized_phone: string;
-  status: string;
-  failure_reason: string | null;
-  provider_message_id: string | null;
-  sent_at: string | null;
+export interface PageMeta {
+  page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
 }
 
-function mapSmsStatus(c: ApiSmsCampaign): SMSCampaign['status'] {
-  if (c.dry_run) return 'preview';
-  if (c.status === 'queued' || c.status === 'sending') return 'pending';
-  if (c.status === 'failed') return 'failed';
-  if (c.status === 'cancelled') return 'cancelled';
-  if (c.status === 'completed') return 'sent';
-  return 'pending';
-}
+export type CustomerSegment = 'all' | 'birthday_today' | 'inactive' | 'churn';
 
-export function mapSmsCampaign(c: ApiSmsCampaign): SMSCampaign {
-  const segment = c.segment;
-  let targetGroup: SMSCampaign['targetGroup'] = 'all';
-  if (segment === 'inactive' || segment === 'churn' || segment === 'loyal' || segment === 'birthday_today') {
-    targetGroup = segment;
-  }
+export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
+  const primary = c.addresses?.find((a) => a.is_default) ?? c.addresses?.[0];
+  const customerSource = c.customer_source ?? c.source ?? undefined;
+  const isSnappfood = customerSource !== undefined && customerSource !== null
+    ? customerSource === 'snappfood'
+    : undefined;
+
   return {
     id: String(c.id),
-    title: c.title,
-    message: c.message ?? '',
-    recipientCount: c.estimated_recipients || c.sent_count || 0,
-    estimatedCost: c.estimated_cost,
-    sentCount: c.sent_count,
-    failedCount: c.failed_count,
-    targetGroup,
-    sentAt: c.created_at ?? '',
-    status: mapSmsStatus(c),
-    dryRun: Boolean(c.dry_run),
+    name: c.name ?? '',
+    phone: c.phone,
+    address: primary?.address_line ?? '',
+    addresses: c.addresses?.map((a) => a.address_line) ?? (primary ? [primary.address_line] : []),
+    joinDate: formatOrderDateTime(c.created_at ?? c.claimed_at) || c.created_at || c.claimed_at || '',
+    totalOrders: c.total_orders,
+    totalSpent: c.total_spent,
+    membershipCode: formatNumericIdentifier(c.membership_code),
+    customerCode: formatNumericIdentifier(c.customer_code),
+    customerCodeIsManual: Boolean(c.customer_code_is_manual),
+    birthDate: c.birth_date ?? undefined,
+    gender: c.gender ?? undefined,
+    notes: c.notes ? c.notes : undefined,
+    source: customerSource,
+    isSnappfood,
+    version: c.version,
   };
 }
 
-export function mapSmsDelivery(m: ApiSmsMessage): SmsDelivery {
-  return {
-    id: String(m.id),
-    campaignId: String(m.sms_campaign_id ?? ''),
-    phone: m.normalized_phone,
-    status: m.status,
-    failureReason: m.failure_reason,
-    providerMessageId: m.provider_message_id,
-    sentAt: m.sent_at,
-  };
+function toQuery(params: Record<string, string | number | boolean | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === '') continue;
+    q.set(k, String(v));
+  }
+  const s = q.toString();
+  return s ? `?${s}` : '';
 }
 
-export async function fetchAdminDashboard(range?: string): Promise<AdminDashboardData> {
-  await ensureCsrfCookie();
-  const suffix = range && range !== 'all' ? `?range=${encodeURIComponent(range)}` : '';
-  return apiGet<AdminDashboardData>(`/api/v1/admin/dashboard${suffix}`);
-}
-
-export async function fetchSmsCampaigns(params?: {
+export async function fetchAdminCustomers(params?: {
+  search?: string;
+  segment?: CustomerSegment;
+  include_archived?: boolean;
   page?: number;
   per_page?: number;
-}): Promise<{ campaigns: SMSCampaign[]; total: number }> {
+  sort?: string;
+  direction?: 'asc' | 'desc';
+  signal?: AbortSignal;
+}): Promise<{ customers: Customer[]; meta: PageMeta }> {
   await ensureCsrfCookie();
-  const q = new URLSearchParams();
-  if (params?.page) q.set('page', String(params.page));
-  q.set('per_page', String(params?.per_page ?? 50));
-  const suffix = q.toString() ? `?${q}` : '';
-  const { data, meta } = await apiGetWithMeta<ApiSmsCampaign[]>(`/api/v1/admin/sms/campaigns${suffix}`);
+  const requestedPerPage = params?.per_page ?? 50;
+  const { data, meta } = await apiGetWithMeta<ApiAdminCustomer[]>(
+    `/api/v1/admin/customers${toQuery({
+      search: params?.search,
+      segment: params?.segment === 'all' ? undefined : params?.segment,
+      include_archived: params?.include_archived ? '1' : undefined,
+      page: params?.page,
+      per_page: requestedPerPage,
+      sort: params?.sort,
+      direction: params?.direction,
+    })}`,
+    params?.signal ? { signal: params.signal } : undefined,
+  );
+  const reportedPerPage = Number(meta.per_page ?? (meta as any).perPage ?? requestedPerPage);
+  const reportedTotal = Number(
+    meta.total ??
+    (meta as any).count ??
+    (meta as any).total_count ??
+    data.length
+  );
+  const computedLastPage = Number(
+    meta.last_page ??
+    (meta as any).lastPage ??
+    (reportedTotal > 0 && reportedPerPage > 0 ? Math.ceil(reportedTotal / reportedPerPage) : 1)
+  );
+
   return {
-    campaigns: data.map(mapSmsCampaign),
-    total: Number(meta.total ?? data.length),
+    customers: data.map(mapAdminCustomer),
+    meta: {
+      page: Number(meta.page ?? (meta as any).current_page ?? 1),
+      per_page: reportedPerPage,
+      total: reportedTotal,
+      last_page: Math.max(1, computedLastPage),
+    },
   };
 }
 
-export async function fetchSmsMessages(params: {
-  campaignId: string | number;
-  per_page?: number;
-}): Promise<{ messages: SmsDelivery[]; total: number }> {
-  await ensureCsrfCookie();
-  const q = new URLSearchParams();
-  q.set('campaign_id', String(params.campaignId));
-  q.set('per_page', String(params.per_page ?? 50));
-  const { data, meta } = await apiGetWithMeta<ApiSmsMessage[]>(`/api/v1/admin/sms/messages?${q}`);
-  return {
-    messages: data.map(mapSmsDelivery),
-    total: Number(meta.total ?? data.length),
+export async function createAdminCustomer(input: {
+  name: string;
+  phone: string;
+  birth_date?: string | null;
+  gender?: 'male' | 'female' | null;
+  customer_code?: string | null;
+  notes?: string | null;
+  is_snappfood?: boolean;
+  customer_source?: string | null;
+  address?: {
+    label?: string;
+    recipient_name: string;
+    recipient_phone: string;
+    address_line: string;
   };
+}): Promise<Customer> {
+  await ensureCsrfCookie();
+  const body: Record<string, unknown> = {
+    name: input.name,
+    phone: input.phone,
+    birth_date: input.birth_date ?? null,
+    gender: input.gender ?? null,
+  };
+  if (SNAPFOOD_CUSTOMER_FIELDS_ENABLED) {
+    if (input.notes !== undefined && input.notes !== null) {
+      body.notes = input.notes.trim() || null;
+    }
+    if (input.customer_source !== undefined && input.customer_source !== null) {
+      body.customer_source = input.customer_source;
+    } else if (input.is_snappfood !== undefined) {
+      body.customer_source = input.is_snappfood ? 'snappfood' : 'direct';
+    }
+  }
+  if (input.customer_code) {
+    body.customer_code = input.customer_code;
+  }
+  if (input.address) {
+    body.address = {
+      label: input.address.label ?? 'منزل',
+      recipient_name: input.address.recipient_name,
+      recipient_phone: input.address.recipient_phone,
+      address_line: input.address.address_line,
+    };
+  }
+  const data = await apiPost<ApiAdminCustomer>('/api/v1/admin/customers', body);
+  return mapAdminCustomer(data);
 }
 
-export async function createSmsCampaign(input: {
-  title: string;
-  message: string;
-  segment: SmsCampaignSegment;
-  dry_run?: boolean;
-  idempotencyKey: string;
-}): Promise<SMSCampaign> {
+export async function updateAdminCustomer(
+  id: string | number,
+  input: {
+    version: number;
+    name?: string;
+    phone?: string;
+    birth_date?: string | null;
+    gender?: 'male' | 'female' | null;
+    customer_code?: string | null;
+    notes?: string | null;
+    is_snappfood?: boolean;
+    customer_source?: string | null;
+    address?: {
+      label?: string;
+      recipient_name?: string;
+      recipient_phone?: string;
+      address_line: string;
+    };
+  },
+): Promise<Customer> {
   await ensureCsrfCookie();
-  const { idempotencyKey, ...body } = input;
-  const data = await apiPost<ApiSmsCampaign>('/api/v1/admin/sms/campaigns', body, {
-    headers: { 'Idempotency-Key': idempotencyKey },
-  });
-  return mapSmsCampaign(data);
+  const body: Record<string, unknown> = {
+    version: input.version,
+    name: input.name,
+    phone: input.phone,
+    birth_date: input.birth_date,
+    gender: input.gender,
+    customer_code: input.customer_code,
+  };
+  if (SNAPFOOD_CUSTOMER_FIELDS_ENABLED) {
+    if (input.notes !== undefined) {
+      body.notes = input.notes ? input.notes.trim() : null;
+    }
+    if (input.customer_source !== undefined && input.customer_source !== null) {
+      body.customer_source = input.customer_source;
+    } else if (input.is_snappfood !== undefined) {
+      body.customer_source = input.is_snappfood ? 'snappfood' : 'direct';
+    }
+  }
+  if (input.address?.address_line?.trim()) {
+    body.address = {
+      label: input.address.label ?? 'منزل',
+      recipient_name: input.address.recipient_name,
+      recipient_phone: input.address.recipient_phone,
+      address_line: input.address.address_line.trim(),
+    };
+  }
+  const data = await apiPatch<ApiAdminCustomer>(`/api/v1/admin/customers/${id}`, body);
+  return mapAdminCustomer(data);
 }
 
-export async function cancelSmsCampaign(id: string | number, reason?: string): Promise<SMSCampaign> {
+export async function archiveAdminCustomer(
+  id: string | number,
+  version: number,
+  reason: string,
+): Promise<Customer> {
   await ensureCsrfCookie();
-  const data = await apiPost<ApiSmsCampaign>(`/api/v1/admin/sms/campaigns/${id}/cancel`, {
-    reason: reason ?? 'cancelled_by_admin',
-  });
-  return mapSmsCampaign(data);
+  const data = await apiDelete<{ archived: boolean; customer: ApiAdminCustomer }>(
+    `/api/v1/admin/customers/${id}`,
+    { version, reason },
+  );
+  return mapAdminCustomer(data.customer);
+}
+
+export async function fetchAdminCustomer(id: string | number): Promise<Customer> {
+  await ensureCsrfCookie();
+  const data = await apiGet<ApiAdminCustomer>(`/api/v1/admin/customers/${id}`);
+  return mapAdminCustomer(data);
 }
