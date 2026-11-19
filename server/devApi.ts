@@ -972,34 +972,61 @@ export function createDevApiRouter(): express.Router {
 
   // --- Auth & Session ---
   router.post('/api/v1/auth/admin/login', (req, res) => {
-    const expectedUsername = (process.env.DEV_ADMIN_USERNAME ?? '').trim();
-    const expectedPassword = (process.env.DEV_ADMIN_PASSWORD ?? '').trim();
-
-    if (!expectedUsername || !expectedPassword) {
-      sendError(
-        res,
-        401,
-        'اعتبارنامه محیط تست در .env.local تنظیم نشده است.',
-        'DEV_CREDENTIALS_UNCONFIGURED',
-      );
-      return;
-    }
+    const db = getDevDb();
+    const envUsername = (process.env.DEV_ADMIN_USERNAME ?? '').trim();
+    const envPassword = (process.env.DEV_ADMIN_PASSWORD ?? '').trim();
+    const fallbackPhone = '09117400281';
+    const storePhoneNormalized = normalizeIranPhone(db.settings.phone);
+    const expectedUsername = envUsername || fallbackPhone;
 
     const inputUsername = normalizeDigits(req.body?.username).trim();
     const rawPassword = String(req.body?.password ?? '').trim();
-    const passwordMatches =
-      rawPassword === expectedPassword ||
-      (/^\d+$/.test(expectedPassword) && normalizeDigits(rawPassword) === expectedPassword);
+    const normalizedInputPassword = normalizeDigits(rawPassword);
+
+    let passwordMatches = false;
+    if (envPassword) {
+      const normalizedEnvPassword = normalizeDigits(envPassword);
+      passwordMatches =
+        rawPassword === envPassword ||
+        (/^\d+$/.test(normalizedEnvPassword) && normalizedInputPassword === normalizedEnvPassword);
+    } else {
+      const storePhoneRaw = String(db.settings.phone ?? '').trim();
+      const storePhoneDigits = normalizeDigits(storePhoneRaw).replace(/\D/g, '');
+      passwordMatches =
+        normalizedInputPassword === fallbackPhone ||
+        (Boolean(storePhoneRaw) && rawPassword === storePhoneRaw) ||
+        (Boolean(storePhoneDigits) && normalizedInputPassword === storePhoneDigits);
+    }
+
+    const normalizedInputPhone = normalizeIranPhone(inputUsername);
+    const normalizedExpectedPhone = normalizeIranPhone(expectedUsername);
+    const lowerInput = inputUsername.toLowerCase();
+    const isAdminAlias = lowerInput === 'admin' || inputUsername === 'ادمین';
+    const expectedIsStandardAdmin =
+      expectedUsername.toLowerCase() === 'admin' ||
+      expectedUsername === 'ادمین' ||
+      expectedUsername === fallbackPhone ||
+      normalizedExpectedPhone === fallbackPhone ||
+      (storePhoneNormalized !== null && normalizedExpectedPhone === storePhoneNormalized);
+
     const usernameMatches =
       inputUsername === expectedUsername ||
-      (inputUsername === 'admin' && (expectedUsername === '09117400281' || expectedUsername === 'ادمین'));
+      lowerInput === expectedUsername.toLowerCase() ||
+      (normalizedInputPhone !== null && normalizedInputPhone === normalizedExpectedPhone) ||
+      (!envUsername &&
+        (isAdminAlias ||
+          normalizedInputPhone === fallbackPhone ||
+          (storePhoneNormalized !== null && normalizedInputPhone === storePhoneNormalized))) ||
+      (isAdminAlias && expectedIsStandardAdmin);
 
     if (!usernameMatches || !passwordMatches) {
+      console.warn(
+        `[otragh-dev] Admin login rejected (usernameMatch=${usernameMatches}, passwordMatch=${passwordMatches}, envUserSet=${Boolean(envUsername)}, envPassSet=${Boolean(envPassword)})`,
+      );
       sendError(res, 401, 'نام کاربری یا رمز عبور مدیریت نادرست است.', 'INVALID_CREDENTIALS');
       return;
     }
 
-    const db = getDevDb();
     const sid = crypto.randomBytes(24).toString('hex');
     const session: DevSession = {
       id: sid,

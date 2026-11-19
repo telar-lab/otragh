@@ -31,6 +31,28 @@ type AuthView =
 const ADMIN_TRIGGERS = new Set(['ادمین', 'admin', '09117400281', '۰۹۱۱۷۴۰۰۲۸۱']);
 const ADMIN_LOGIN_USERNAME = 'admin';
 
+function isAdminLoginTrigger(raw: string): boolean {
+  const trimmed = raw.trim().toLocaleLowerCase();
+  const converted = convertPersianDigitsToEnglish(raw).trim().toLocaleLowerCase();
+  return (
+    ADMIN_TRIGGERS.has(trimmed) ||
+    ADMIN_TRIGGERS.has(converted) ||
+    normalizeIranPhone(converted) === '09117400281'
+  );
+}
+
+function resolveAdminLoginUsername(raw: string): string {
+  const normalizedPhone = normalizeIranPhone(raw);
+  if (normalizedPhone === '09117400281') {
+    return '09117400281';
+  }
+  const converted = convertPersianDigitsToEnglish(raw).trim().toLocaleLowerCase();
+  if (converted === 'admin' || raw.trim() === 'ادمین') {
+    return ADMIN_LOGIN_USERNAME;
+  }
+  return converted || ADMIN_LOGIN_USERNAME;
+}
+
 // Task 8: Named constants for admin auto-login
 export const AUTO_LOGIN_PASTE_DELAY_MS = 300;
 export const AUTO_LOGIN_TYPE_DELAY_MS = 1200;
@@ -231,10 +253,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (!adminMode || view !== 'signin') return;
 
     if (!isManual) {
-      const trimmedUser = username.trim().toLowerCase();
-      const convertedUser = convertPersianDigitsToEnglish(username).trim().toLowerCase();
-      const isTrigger = ADMIN_TRIGGERS.has(trimmedUser) || ADMIN_TRIGGERS.has(convertedUser);
-      if (!isTrigger || !password.trim()) return;
+      if (!isAdminLoginTrigger(username) || !password.trim()) return;
 
       const currentAttemptKey = `${username.trim()}:${password.trim()}`;
       if (adminLastAttemptedKeyRef.current === currentAttemptKey) return;
@@ -252,7 +271,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError('');
     setSuccess('');
     try {
-      const adminUser = await adminLogin(ADMIN_LOGIN_USERNAME, password.trim());
+      const adminUser = await adminLogin(resolveAdminLoginUsername(username), password.trim());
       adminFailedAttemptsRef.current = 0;
       adminLastAttemptedKeyRef.current = '';
       setSuccess(`خوش آمدید، جناب ${adminUser.name}!`);
@@ -268,6 +287,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (err.status === 429 || err.status === 423) {
           adminFailedAttemptsRef.current = AUTO_LOGIN_MAX_FAILED_ATTEMPTS;
           setError((err.message && err.message !== 'Request failed.') ? err.message : 'درخواست‌های شما زیاد است. لطفاً کمی بعد دوباره تلاش کنید.');
+          return;
+        }
+
+        if (err.status === 404) {
+          setError('مسیر ورود مدیریت یافت نشد (خطای 404). اگر در محیط لوکال هستید، سرور را حتماً با دستور npm run dev اجرا کنید.');
           return;
         }
 
@@ -332,10 +356,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    const trimmedUser = username.trim().toLowerCase();
-    const convertedUser = convertPersianDigitsToEnglish(username).trim().toLowerCase();
-    const isTrigger = ADMIN_TRIGGERS.has(trimmedUser) || ADMIN_TRIGGERS.has(convertedUser);
-    if (!isTrigger || !password.trim()) {
+    if (!isAdminLoginTrigger(username) || !password.trim()) {
       return;
     }
 
@@ -786,7 +807,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     const rawVal = e.target.value;
                     const converted = convertPersianDigitsToEnglish(rawVal);
                     setUsername(converted);
-                    const isTrigger = ADMIN_TRIGGERS.has(rawVal.trim().toLocaleLowerCase()) || ADMIN_TRIGGERS.has(converted.trim().toLocaleLowerCase());
+                    const isTrigger = isAdminLoginTrigger(rawVal);
                     setAdminMode(isTrigger);
                     if (!isTrigger) {
                       setPassword('');
@@ -843,6 +864,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           adminLastInputSourceRef.current = 'type';
                         }
                         setPassword(e.target.value);
+                        setError('');
+                        setSuccess('');
                       }}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 rounded-xl py-2.5 pr-3 pl-10 text-base md:text-xs outline-none transition-all font-mono text-right"
                       placeholder="رمز عبور مدیریت"

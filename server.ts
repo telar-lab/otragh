@@ -14,11 +14,26 @@ const PROXY_TARGET = (process.env.VITE_DEV_API_PROXY ?? '').replace(/\/$/, '');
 
 async function forwardProxyRequest(req: Request, res: Response, targetBase: string): Promise<void> {
   const targetUrl = `${targetBase}${req.originalUrl}`;
+  const targetOrigin = new URL(targetBase).origin;
   const headers = new Headers();
   for (const [key, val] of Object.entries(req.headers)) {
     if (!val) continue;
     const lower = key.toLowerCase();
     if (lower === 'host' || lower === 'connection' || lower === 'content-length') continue;
+    if (lower === 'origin') {
+      headers.set('origin', targetOrigin);
+      continue;
+    }
+    if (lower === 'referer') {
+      const rawRef = Array.isArray(val) ? val[0] : val;
+      try {
+        const refUrl = new URL(rawRef);
+        headers.set('referer', `${targetOrigin}${refUrl.pathname}${refUrl.search}`);
+      } catch {
+        headers.set('referer', targetOrigin);
+      }
+      continue;
+    }
     if (Array.isArray(val)) {
       for (const item of val) headers.append(key, item);
     } else {
@@ -47,8 +62,14 @@ async function forwardProxyRequest(req: Request, res: Response, targetBase: stri
   res.status(upstream.status);
   upstream.headers.forEach((value, key) => {
     const lower = key.toLowerCase();
-    if (lower === 'content-encoding' || lower === 'transfer-encoding') return;
-    if (lower === 'set-cookie') return;
+    if (
+      lower === 'content-encoding' ||
+      lower === 'transfer-encoding' ||
+      lower === 'content-length' ||
+      lower === 'set-cookie'
+    ) {
+      return;
+    }
     res.setHeader(key, value);
   });
 
@@ -64,6 +85,11 @@ async function forwardProxyRequest(req: Request, res: Response, targetBase: stri
     if (cookies.length > 0) {
       res.setHeader('Set-Cookie', cookies);
     }
+  }
+
+  if (upstream.status === 204 || upstream.status === 304) {
+    res.end();
+    return;
   }
 
   const buf = Buffer.from(await upstream.arrayBuffer());
@@ -172,8 +198,8 @@ async function startServer(): Promise<void> {
     const hmrLabel = hmrDisabled ? 'hmr:disabled' : 'hmr:ws';
     console.info(`[otragh-dev] Listening on http://${HOST}:${PORT} (${modeLabel}, ${hmrLabel})`);
     if (!PROXY_TARGET && (!process.env.DEV_ADMIN_USERNAME?.trim() || !process.env.DEV_ADMIN_PASSWORD?.trim())) {
-      console.warn(
-        '[otragh-dev] WARNING: DEV_ADMIN_USERNAME / DEV_ADMIN_PASSWORD are not set in .env.local — admin login will return DEV_CREDENTIALS_UNCONFIGURED unless configured or VITE_DEV_API_PROXY is set.',
+      console.info(
+        '[otragh-dev] DEV_ADMIN_USERNAME / DEV_ADMIN_PASSWORD not set in .env.local — using default local store admin credentials.',
       );
     }
   });

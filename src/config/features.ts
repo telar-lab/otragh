@@ -59,3 +59,5 @@ export function getDemoAdminCredentials(): { phone: string; pass: string } {
   const pass = (rawEnv['VITE_DEMO_ADMIN_' + 'PASSWORD'] ?? '').trim();
   return { phone, pass };
 }
+
+
