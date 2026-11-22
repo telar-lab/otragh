@@ -8,6 +8,7 @@ import { Order, StoreSettings, formatSalesQty } from '../types';
 import { formatNumericIdentifier, formatPersianOrderDateTime, logFormError } from '../utils';
 import { formatMoney, formatMoneyValue, resolveDisplayMoneyUnit } from '../utils/currency';
 import { Printer, X, Check, Link2 } from 'lucide-react';
+import { PAYMENT_LINKS_ENABLED } from '../config/features';
 
 import logoImage from '../assets/images/otragh.jpg';
 
@@ -283,7 +284,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               </button>
             )}
           </div>
-          {onCreatePaymentLink && order.status !== 'cancelled' && order.status !== 'voided' && order.paymentStatus !== 'paid' && (
+          {PAYMENT_LINKS_ENABLED && onCreatePaymentLink && order.status !== 'cancelled' && order.status !== 'voided' && order.paymentStatus !== 'paid' && (
             <button
               type="button"
               onClick={onCreatePaymentLink}

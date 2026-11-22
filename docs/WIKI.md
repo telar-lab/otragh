@@ -201,6 +201,8 @@
 | :--- | :--- | :--- | :--- |
 | `VITE_SNAPFOOD_FIELDS` | فعال‌سازی فیلد منبع اسنپ‌فود و توضیحات ۵۰۰ کاراکتری مشتری | `false` | خوانده‌شدن در `SNAPFOOD_CUSTOMER_FIELDS_ENABLED`؛ فقط با مقدار دقیق `'true'` روشن می‌شود. |
 | `VITE_CARD_TO_CARD` | روش پرداخت `card_to_card` و نشانگر اسنپ‌فود روی فاکتور | `false` | خوانده‌شدن در `CARD_TO_CARD_ENABLED`؛ صرف‌نظر از خاموش‌بودن آن، ردیف‌های تاریخی بالای صفر در گزارش EOD نمایش داده می‌شوند. |
+| `VITE_PAYMENT_LINKS` | فعال‌سازی لینک پرداخت فاکتور در پنل ادمین و صفحه عمومی `/pay/:token` | `false` | خوانده‌شدن در `PAYMENT_LINKS_ENABLED`؛ در حالت `false` دکمه‌های «لینک پرداخت»/«ایجاد لینک پرداخت» پنهان هستند، `AdminPaymentLinkModal` و `PublicPaymentPage` بارگذاری نمی‌شوند و مسیر `/pay/:token` بدون ارسال هیچ درخواست API صرفاً پیام «این لینک در دسترس نیست» را نمایش می‌دهد. |
+| `VITE_ONLINE_PAYMENT` | فعال‌سازی جریان جدید Online Checkout (پاکسازی فوری سبد، استعلام وضعیت و دکمه پرداخت مجدد) | `false` | خوانده‌شدن در `ONLINE_PAYMENT_ENABLED`؛ در حالت `false` جریان پرداخت آنلاین در `PublicView.tsx` دقیقاً مطابق رفتار پیش از کار پرداخت عمل می‌کند و ستون/فیلتر وضعیت پرداخت ادمین تنها زمانی فعال است که دست‌کم یکی از `VITE_PAYMENT_LINKS` یا `VITE_ONLINE_PAYMENT` روشن باشد. |
 | `VITE_ORDERS_POLLING` | تازه‌سازی خودکار سفارش‌های جدید در پنل مدیریت | `true` | خوانده‌شدن در `ORDERS_POLLING_ENABLED`؛ فقط با مقدار صریح `'false'` خاموش می‌شود. |
 | `VITE_DEMO_MODE` | فعال‌سازی داده‌های نمایشی، ذخیره آفلاین و ورود نمایشی ادمین | `false` | خوانده‌شدن در `DEMO_MODE_ENABLED`؛ در محیط واقعی و production باید همیشه `false` بماند. |
 | `VITE_DEMO_ADMIN_PHONE` | شماره ساختگی ورود نمایشی در حالت دمو | خالی | فقط درون `getDemoAdminCredentials()` و زمانی که `DEMO_MODE_ENABLED === true` باشد به صورت پویا خوانده می‌شود. |
@@ -209,9 +211,9 @@
 | `VITE_DEV_API_PROXY` | هدف پروکسی مسیرهای `/api` و `/sanctum` در سرور توسعه Vite | تعریف‌نشده | فقط توسط `vite.config.ts` در محیط `npm run dev` خوانده می‌شود (در باندل `dist` وارد نمی‌شود). |
 
 #### قوانین تنظیم `.env.local` و امنیت باندل Production
-- **جداسازی `.env.example` و `.env.local`:** فایل `.env.example` صرفاً الگو بوده و در مخزن نگهداری می‌شود (`VITE_DEMO_MODE=false` و مقادیر `VITE_DEMO_ADMIN_*` خالی هستند). برای توسعه لوکال آفلاین یا تست پروکسی، فایل `.env.local` را (که در `.gitignore` است) به صورت دستی در ریشه پروژه بسازید و پس از هر تغییر، سرور توسعه (`npm run dev`) را متوقف و دوباره اجرا کنید.
+- **جداسازی `.env.example` و `.env.local`:** فایل `.env.example` صرفاً الگو بوده و در مخزن نگهداری می‌شود (`VITE_DEMO_MODE=false`، `VITE_PAYMENT_LINKS=false`، `VITE_ONLINE_PAYMENT=false` و مقادیر `VITE_DEMO_ADMIN_*` خالی هستند). برای توسعه لوکال آفلاین یا تست پروکسی، فایل `.env.local` را (که در `.gitignore` است) به صورت دستی در ریشه پروژه بسازید و پس از هر تغییر، سرور توسعه (`npm run dev`) را متوقف و دوباره اجرا کنید.
 - **منع تزریق متغیرهای دمو در بیلد Production:** متغیرهای `VITE_*` هنگام بیلد (`npm run build`) درون باندل جایگذاری می‌شوند. هیچ‌گاه `VITE_DEMO_MODE=true`، `VITE_DEMO_ADMIN_PHONE` یا `VITE_DEMO_ADMIN_PASSWORD` را در محیط‌های بیلد production تنظیم نکنید.
-- **راستی‌آزمایی عدم نشت نشانگر در `dist/`:** تابع `getDemoAdminCredentials()` در `src/config/features.ts` دسترسی به `VITE_DEMO_ADMIN_*` را به صورت پویا و تنها پشت شرط `if (!DEMO_MODE_ENABLED) return { phone: '', pass: '' }` انجام می‌دهد. برای اطمینان از عدم درج مقادیر حساس در باندل خروجی، می‌توان پس از بیلد production با یک مقدار آزمایشی در محیط محلی (یا بررسی نشانگر غیرحساس مانند `zz_test_marker_123`) خروجی پوشه `dist/` را جستجو کرد و مطمئن شد تعداد تطابق برابر `0` است.
+- **راستی‌آزمایی عدم نشت نشانگر در `dist/`:** تابع `getDemoAdminCredentials()` در `src/config/features.ts` دسترسی به `VITE_DEMO_ADMIN_*` را به صورت پویا و تنها پشت شرط `if (!DEMO_MODE_ENABLED) return { phone: '', pass: '' }` انجام می‌دهد. برای اطمینان از عدم درج مقادیر حساس در باندل خروجی، می‌توان پس از بیلد production با یک مقدار آزمایشی در محیط محلی (یا بررسی نشانگر غیرحساس مانند `zz_test_marker_123`) خروجی پوشه `dist/` را جستجو کرد و مطمئن شد تعداد تطابق برابر `0` است. همچنین با خاموش‌بودن `VITE_PAYMENT_LINKS` و `VITE_ONLINE_PAYMENT`، کدهای `AdminPaymentLinkModal` و `PublicPaymentPage` از باندل بیلد حذف می‌شوند.
 - **رفتار قطع ارتباط در حالت غیر-دمو (`!DEMO_MODE_ENABLED`):** در `AdminDashboard.tsx` هنگام `!isApiConnected && !DEMO_MODE_ENABLED` به جای نمایش داده‌های نمایشی، صفحه خطای «ارتباط با سرور برقرار نیست. دوباره تلاش کن.» با دکمه «تلاش مجدد» نمایش داده می‌شود.
 
 ---
@@ -227,7 +229,8 @@
 | `otragh_customers` | `localStorage` | `src/App.tsx`, `AdminDashboard.tsx` | **فقط در `DEMO_MODE_ENABLED === true`** خوانده و نوشته می‌شود؛ در بوت غیر-دمو صراحتاً پاک می‌شود. |
 | `otragh_orders` | `localStorage` | `src/App.tsx`, `AdminDashboard.tsx` | **فقط در `DEMO_MODE_ENABLED === true`** خوانده و نوشته می‌شود؛ در بوت غیر-دمو صراحتاً پاک می‌شود. |
 | `otragh_admin_chunk_reloaded` | `sessionStorage` | `src/App.tsx` | پرچم جلوگیری از حلقه رفرش بی‌نهایت هنگام خطای بارگذاری chunk پنل مدیریت؛ پس از بارگذاری موفق پاک می‌شود. |
-| `otragh.debug_token` | `sessionStorage` | `AdminDebugLogs.tsx` | نگهداری موقت توکن دیباگ در نشست جاری صفحه staging. |
+| `otragh_pending_payment` | `sessionStorage` | `PublicView.tsx` | **فقط در `ONLINE_PAYMENT_ENABLED === true`** صرفاً `{ orderId, orderNumber }` (بدون توکن پرداخت یا `trackId`) را هنگام شروع پرداخت آنلاین ذخیره و پس از استعلام پاک می‌کند. |
+| `otragh.debug_token` | `sessionStorage` | `AdminDebugLogs.tsx` | نگهداری موقت توکن دیباگ در نشست جاری صفحه staging (مربوط به لاگ‌های staging و غیرمرتبط با لینک پرداخت). |
 
 - **پاکسازی کلیدهای قدیمی (`LEGACY_STORAGE_KEYS`):** در راه‌اندازی برنامه، تابع `purgeLegacyLocalStorage()` (`src/api/session.ts`) فهرست ۱۳ کلید قدیمی مربوط به نسخه‌های پیشین با پیشوند `beryoon_*` و `pachini_*` را به صورت خودکار از `localStorage` حذف می‌کند.
 
@@ -393,11 +396,12 @@
 ```bash
 npx tsx --test src/*.test.ts
 ```
-- **نتیجه تاییدشده فعلی:** `11` مجموعه (`suite`)، `35` تست — **`35` passed، `0` failed** (پوشه `server/` فایل تست واحد ندارد):
+- **نتیجه تاییدشده فعلی:** `16` مجموعه (`suite`)، `46` تست — **`46` passed، `0` failed** (پوشه `server/` فایل تست واحد ندارد):
+  - `src/adminReportsDiscount.test.ts` (`10` تست در `5` مجموعه): محاسبات تخفیف/ارزش گزارش‌های ادمین و سناریوهای مرزی گزارش‌گیری.
   - `src/currency.test.ts` (`5` تست در `3` مجموعه): واحد پول تومانی API، فرمت و تبدیل تومان/ریال و اعتبارسنجی ارقام فارسی/عربی.
   - `src/dailyReport.test.ts` (`1` تست در `1` مجموعه): تجمیع گزارش پایان روز (`computeDailyReportData`) و زیرمجموعه اسنپ‌فود.
   - `src/dates.test.ts` (`2` تست در `1` مجموعه): تبدیل و نرمال‌سازی تاریخ خورشیدی در افق زمانی `Asia/Tehran`.
-  - `src/payment.test.ts` (`8` تست در `1` مجموعه): روتینگ `/pay/:token` و `/orders`، نگاشت وضعیت‌های لینک/پرداخت، جلوگیری از XSS/Open Redirect و عدم تبدیل مضاعف تومان/ریال.
+  - `src/payment.test.ts` (`9` تست در `1` مجموعه): روتینگ `/pay/:token` و `/orders`، نگاشت وضعیت‌های لینک/پرداخت (`PublicPaymentUiState`)، جلوگیری از XSS/Open Redirect، عدم تبدیل مضاعف تومان/ریال و ماسک‌شدن توکن و `trackId` در `debugLogFormat`.
   - `src/router.test.ts` (`2` تست در `1` مجموعه): پارس امن `?invoice=`، تبدیل ارقام فارسی/عربی و مسدودسازی Open Redirect.
   - `src/salesQty.test.ts` (`7` تست در `3` مجموعه): پارس و فرمت مقادیر `portion` و `kg`، هویت سطرهای سبد و دسته‌های آفلاین.
   - `src/search.test.ts` (`10` تست در `1` مجموعه): نرمال‌سازی فارسی/عربی، ارقام و نیم‌فاصله، نرمال‌سازی شماره تلفن و ۴ رقم آخر، ایزوله‌بودن CRM، تطبیق سفارش مشتری (`orderBelongsToCustomer` شامل شماره خالی/بی‌ارقام) و ادغام مرحله ۴ (`mergeCustomerOrdersAndHydrateCache`).
@@ -421,3 +425,5 @@ npx tsx --test src/*.test.ts
 4. **عدم ارسال `Idempotency-Key` در ویرایش سفارش (`patchAdminOrder`):** برخلاف ثبت سفارش POS (`createAdminOrder`)، تابع `patchAdminOrder` فعلاً هدر `Idempotency-Key` را روی درخواست `PATCH` ارسال نمی‌کند.
 5. **نمایش تولتیپ پیامک روی صفحات لمسی:** پیام راهنمای وضعیت پیامک فاکتور متکی به `hover` ماوس است و در دستگاه‌های تمام‌لمسی بدون نگه داشتن لمس به سادگی دیده نمی‌شود.
 6. **عدم ماندگاری وضعیت پیامک بدون پشتیبانی بک‌اند:** تا زمان پیاده‌سازی فیلدهای `invoice_sms_status` در پاسخ سرور، وضعیت پیامک پس از رفرش کامل صفحه بازیابی نمی‌شود.
+
+

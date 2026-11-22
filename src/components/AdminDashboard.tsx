@@ -13,7 +13,6 @@ import {
   Store, Truck, Package, Sparkles, DollarSign, Receipt, Utensils, RotateCw, Loader2, Link2
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
-import { AdminPaymentLinkModal } from './AdminPaymentLinkModal';
 import { SalesQtyStepper } from './SalesQtyStepper';
 import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
@@ -21,8 +20,8 @@ import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, aggregateSoldMenuItems, computePaymentGatewayShares, type DashboardDateFilter, type DiscountMode } from '../utils';
-import { normalizePaymentStatus } from '../api/payments';
+import { formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, aggregateSoldMenuItems, computePaymentGatewayShares, computeNextTabsAfterClose, type DashboardDateFilter, type DiscountMode } from '../utils';
+import { normalizePaymentStatus } from '../utils/paymentStatus';
 import {
   currencyLabel,
   shortCurrencyLabel,
@@ -86,6 +85,8 @@ import { useAsyncAction, useRowAsyncAction, createIdempotencyKey } from './Async
 import {
   SNAPFOOD_CUSTOMER_FIELDS_ENABLED,
   CARD_TO_CARD_ENABLED,
+  PAYMENT_LINKS_ENABLED,
+  ONLINE_PAYMENT_ENABLED,
   ORDERS_POLLING_ENABLED,
   DEMO_MODE_ENABLED,
   ORDERS_POLL_INTERVAL_MS,
@@ -94,6 +95,15 @@ import {
 } from '../config/features';
 
 import logoImage from '../assets/images/otragh.jpg';
+
+const PAYMENT_UI_ENABLED = PAYMENT_LINKS_ENABLED || ONLINE_PAYMENT_ENABLED;
+
+const LazyAdminPaymentLinkModal = PAYMENT_LINKS_ENABLED
+  ? React.lazy(async () => {
+      const mod = await import('./AdminPaymentLinkModal');
+      return { default: mod.AdminPaymentLinkModal };
+    })
+  : null;
 
 function smsDeliveryStatusFa(status: string): string {
   if (status === 'pending') return 'در انتظار';
@@ -317,21 +327,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, []);
 
   const closeAdminBrowserTab = useCallback((tab: AdminTab) => {
-    setOpenTabs(prev => {
-      const closedIdx = prev.indexOf(tab);
-      if (closedIdx === -1) return prev;
-      const next = prev.filter(t => t !== tab);
-      if (next.length === 0) {
-        setIsNewTabScreen(true);
-      } else if (tab === activeTab || isNewTabScreen) {
-        const nextActive = next[Math.min(closedIdx, next.length - 1)];
-        setIsNewTabScreen(false);
-        setActiveTab(nextActive);
-        navigate('/admin/' + nextActive);
-      }
-      return next;
+    const result = computeNextTabsAfterClose({
+      openTabs,
+      closedTab: tab,
+      activeTab,
+      isNewTabScreen,
     });
-  }, [activeTab, isNewTabScreen]);
+    if (!result.changed) return;
+    setOpenTabs(result.nextOpenTabs);
+    setIsNewTabScreen(result.nextIsNewTabScreen);
+    if (result.shouldNavigateToActive) {
+      setActiveTab(result.nextActiveTab);
+      navigate('/admin/' + result.nextActiveTab);
+    }
+  }, [openTabs, activeTab, isNewTabScreen]);
 
   const closeOtherAdminBrowserTabs = useCallback(() => {
     if (isNewTabScreen) return;
@@ -1354,20 +1363,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     if (setCategories) {
-      setCategories(prev => {
-        const remaining = prev.filter(c => c.id !== catId && c.name !== catId);
-        const fallbackId = remaining.length > 0 ? remaining[0].id : 'roasted';
-        
-        // Reassign menu items using deleted category to fallback
-        setMenuItems(menuPrev => menuPrev.map(item => {
-          if (item.category === catId || item.category === catName) {
-            return { ...item, category: fallbackId };
-          }
-          return item;
-        }));
+      const remaining = categoriesList.filter(c => c.id !== catId && c.name !== catId);
+      const fallbackId = remaining.length > 0 ? remaining[0].id : 'roasted';
+      setCategories(remaining);
 
-        return remaining;
-      });
+      // Reassign menu items using deleted category to fallback
+      setMenuItems(menuPrev => menuPrev.map(item => {
+        if (item.category === catId || item.category === catName) {
+          return { ...item, category: fallbackId };
+        }
+        return item;
+      }));
     }
 
     setCategoryNotice(`دسته‌بندی "${catName}" حذف شد`);
@@ -1562,7 +1568,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
 
       // 3.3. Payment status filter
-      if (historyPaymentStatusFilter !== 'all') {
+      if (PAYMENT_UI_ENABLED && historyPaymentStatusFilter !== 'all') {
         const normPayStatus = normalizePaymentStatus(order.paymentStatus);
         if (historyPaymentStatusFilter === 'paid' && normPayStatus !== 'paid') return false;
         if (historyPaymentStatusFilter === 'unpaid' && normPayStatus !== 'unpaid') return false;
@@ -4587,7 +4593,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span>فاکتور</span>
                             </button>
 
-                            {order.status !== 'cancelled' && order.status !== 'voided' && (
+                            {PAYMENT_LINKS_ENABLED && order.status !== 'cancelled' && order.status !== 'voided' && (
                               <button
                                 type="button"
                                 onClick={() => setPaymentLinkOrder(order)}
@@ -6223,20 +6229,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Payment Status Filter */}
-                <div className="w-full">
-                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">وضعیت پرداخت:</label>
-                  <select
-                    value={historyPaymentStatusFilter}
-                    onChange={(e) => setHistoryPaymentStatusFilter(e.target.value as any)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 transition-all font-bold"
-                  >
-                    <option value="all">همه وضعیت‌های پرداخت</option>
-                    <option value="paid">پرداخت‌شده</option>
-                    <option value="unpaid">پرداخت‌نشده</option>
-                    <option value="pending">در انتظار پرداخت</option>
-                    <option value="failed">ناموفق / لغو</option>
-                  </select>
-                </div>
+                {PAYMENT_UI_ENABLED && (
+                  <div className="w-full">
+                    <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">وضعیت پرداخت:</label>
+                    <select
+                      value={historyPaymentStatusFilter}
+                      onChange={(e) => setHistoryPaymentStatusFilter(e.target.value as any)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500 transition-all font-bold"
+                    >
+                      <option value="all">همه وضعیت‌های پرداخت</option>
+                      <option value="paid">پرداخت‌شده</option>
+                      <option value="unpaid">پرداخت‌نشده</option>
+                      <option value="pending">در انتظار پرداخت</option>
+                      <option value="failed">ناموفق / لغو</option>
+                    </select>
+                  </div>
+                )}
 
                 {/* Invoice SMS Filter */}
                 <div className={`w-full ${!hasInvoiceSmsData ? 'opacity-60' : ''}`} title={!hasInvoiceSmsData ? 'غیرفعال: سرور فیلدهای وضعیت پیامک را ارسال نکرده است' : undefined}>
@@ -6433,7 +6441,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {order.paymentMethod === 'online' && <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md text-[10px] font-bold">🌐 آنلاین</span>}
                             {order.paymentMethod === 'card_to_card' && <span className="bg-purple-50 text-purple-700 px-2 py-0.5 rounded-md text-[10px] font-bold">💳 کارت به کارت</span>}
                             {order.isSnappfood && <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-md text-[9px] font-extrabold">🛵 اسنپ‌فود</span>}
-                            {order.paymentStatus && <PaymentStatusBadge status={order.paymentStatus} />}
+                            {PAYMENT_UI_ENABLED && order.paymentStatus && <PaymentStatusBadge status={order.paymentStatus} />}
                           </div>
                         </td>
                         <td className="p-4">
@@ -6525,7 +6533,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span>فاکتور</span>
                             </button>
 
-                            {order.status !== 'cancelled' && order.status !== 'voided' && (
+                            {PAYMENT_LINKS_ENABLED && order.status !== 'cancelled' && order.status !== 'voided' && (
                               <button
                                 type="button"
                                 onClick={() => setPaymentLinkOrder(order)}
@@ -8091,7 +8099,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </div>
 
                                 <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2.5">
-                                  {order.status !== 'cancelled' && order.status !== 'voided' && (
+                                  {PAYMENT_LINKS_ENABLED && order.status !== 'cancelled' && order.status !== 'voided' && (
                                     <button
                                       type="button"
                                       onClick={() => setPaymentLinkOrder(order)}
@@ -8702,7 +8710,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         order={selectedInvoiceOrder}
         settings={settings}
         onClose={() => setSelectedInvoiceOrder(null)}
-        onCreatePaymentLink={selectedInvoiceOrder ? () => {
+        onCreatePaymentLink={PAYMENT_LINKS_ENABLED && selectedInvoiceOrder ? () => {
           const target = selectedInvoiceOrder;
           setSelectedInvoiceOrder(null);
           setPaymentLinkOrder(target);
@@ -9095,7 +9103,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Footer: Fixed */}
             <div className="p-4 bg-white border-t border-slate-150 flex justify-between items-center gap-2 shrink-0">
               <div>
-                {editingOrder.status !== 'cancelled' && editingOrder.status !== 'voided' && (
+                {PAYMENT_LINKS_ENABLED && editingOrder.status !== 'cancelled' && editingOrder.status !== 'voided' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -10471,35 +10479,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* ADMIN PAYMENT LINK MANAGEMENT MODAL */}
-      <AdminPaymentLinkModal
-        order={paymentLinkOrder}
-        settings={settings}
-        apiOnline={apiOnline}
-        onClose={() => setPaymentLinkOrder(null)}
-        onNotify={(message, type) => setAdminToast({ message, type })}
-        onOrderPaymentSynced={(orderId, paymentStatus, paidAmount) => {
-          setOrders((prev) =>
-            prev.map((o) =>
-              o.id === orderId
-                ? {
-                    ...o,
-                    paymentStatus,
-                    ...(paidAmount !== undefined ? { paidAmount } : {}),
-                  }
-                : o,
-            ),
-          );
-          setPaymentLinkOrder((prev) =>
-            prev && prev.id === orderId
-              ? {
-                  ...prev,
-                  paymentStatus,
-                  ...(paidAmount !== undefined ? { paidAmount } : {}),
-                }
-              : prev,
-          );
-        }}
-      />
+      {PAYMENT_LINKS_ENABLED && LazyAdminPaymentLinkModal && paymentLinkOrder && (
+        <React.Suspense fallback={null}>
+          <LazyAdminPaymentLinkModal
+            order={paymentLinkOrder}
+            settings={settings}
+            apiOnline={apiOnline}
+            onClose={() => setPaymentLinkOrder(null)}
+            onNotify={(message, type) => setAdminToast({ message, type })}
+            onOrderPaymentSynced={(orderId, paymentStatus, paidAmount) => {
+              setOrders((prev) =>
+                prev.map((o) =>
+                  o.id === orderId
+                    ? {
+                        ...o,
+                        paymentStatus,
+                        ...(paidAmount !== undefined ? { paidAmount } : {}),
+                      }
+                    : o,
+                ),
+              );
+              setPaymentLinkOrder((prev) =>
+                prev && prev.id === orderId
+                  ? {
+                      ...prev,
+                      paymentStatus,
+                      ...(paidAmount !== undefined ? { paidAmount } : {}),
+                    }
+                  : prev,
+              );
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* FLOATING SYSTEM TOAST */}
       {adminToast && (

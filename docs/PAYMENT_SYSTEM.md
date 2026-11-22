@@ -16,9 +16,10 @@
 
 ## ۲. قابلیت‌های پیاده‌سازی‌شده
 
-- **مدیریت Payment Link در پنل ادمین:** دکمه‌های دسترسی یکپارچه در ردیف سفارش‌های داشبورد، جدول تاریخچه سفارش‌ها، پروفایل مشتری، فاکتور حرارتی و مودال ویرایش سفارش؛ ساخت لینک با قفل شدن مبلغ از فاکتور، انتخاب انقضا (`۱h` تا `۷d`)، یادداشت اختیاری، ارسال پیامک اختیاری، کپی، اشتراک‌گذاری، ارسال مجدد پیامک، غیرفعالسازی دو مرحله‌ای (Inline) و جدول تاریخچه تلاش‌های درگاه (`trackId`، `refNumber`).
-- **صفحه عمومی پرداخت (`/pay/:token`):** نمایش امن اقلام و مبالغ فاکتور **بدون نمایش اطلاعات حساس مشتری (PII)**، پشتیبانی از هر ۱۲ حالت صفحه (معتبر، منقضی، غیرفعال، پرداخت‌شده، لغوشده، مبلغ تغییرکرده، Pending، Processing، Failed، Cancelled، Unknown و خطای دریافت اطلاعات) + دکمه بررسی مجدد وضعیت پرداخت.
-- **تکمیل Online Checkout:** پاکسازی فوری سبد خرید پس از ایجاد سفارش، هدایت به زیبال، عدم اعتماد به query params بازگشت، استعلام مستقیم `GET /api/v1/orders/{id}/payment-status`، بنر وضعیت تاییدشده و دکمه «پرداخت مجدد آنلاین».
+- **پرچم‌های ایمنی انتشار (`VITE_PAYMENT_LINKS` و `VITE_ONLINE_PAYMENT` با پیش‌فرض `false`):** تمام مسیرها و دکمه‌های جدید پشت پرچم ایمنی قرار دارند؛ تا زمانی که هر پرچم صراحتاً در محیط `'true'` نشده باشد، لینک پرداخت ادمین و `/pay/:token` غیرفعال است (مسیر `/pay/:token` بدون هیچ درخواست API پیام «این لینک در دسترس نیست» نشان می‌دهد) و Online Checkout عیناً مطابق رفتار پیش از کار پرداخت عمل می‌کند.
+- **مدیریت Payment Link در پنل ادمین (تحت `VITE_PAYMENT_LINKS`):** دکمه‌های دسترسی یکپارچه در ردیف سفارش‌های داشبورد، جدول تاریخچه سفارش‌ها، پروفایل مشتری، فاکتور حرارتی و مودال ویرایش سفارش؛ ساخت لینک با قفل شدن مبلغ از فاکتور، انتخاب انقضا (`۱h` تا `۷d`)، یادداشت اختیاری، ارسال پیامک اختیاری، کپی، اشتراک‌گذاری، ارسال مجدد پیامک، غیرفعالسازی دو مرحله‌ای (Inline) و جدول تاریخچه تلاش‌های درگاه (`trackId`، `refNumber`). با خاموش‌بودن پرچم، دکمه‌ها و `AdminPaymentLinkModal` بارگذاری نمی‌شوند.
+- **صفحه عمومی پرداخت (`/pay/:token`، تحت `VITE_PAYMENT_LINKS`):** نمایش امن اقلام و مبالغ فاکتور **بدون نمایش اطلاعات حساس مشتری (PII)**، پشتیبانی از ۱۱ وضعیت جدول وضعیت (`PublicPaymentUiState`: `valid`, `expired`, `disabled`, `paid`, `cancelled`, `amount_changed`, `pending`, `processing`, `failed`, `gateway_cancelled`, `unknown`) به علاوه حالت خطای بارگذاری صفحه + دکمه بررسی مجدد وضعیت پرداخت، همراه با سخت‌سازی متاتگ‌های `noindex,nofollow` / `no-referrer` و عدم درج توکن/`trackId` در عنوان صفحه، `sessionStorage` و لاگ‌ها.
+- **تکمیل Online Checkout (تحت `VITE_ONLINE_PAYMENT`):** پاکسازی فوری سبد خرید پس از ایجاد سفارش، هدایت به زیبال، عدم اعتماد به query params بازگشت، استعلام مستقیم `GET /api/v1/orders/{id}/payment-status`، بنر وضعیت تاییدشده و دکمه «پرداخت مجدد آنلاین». با خاموش‌بودن `VITE_ONLINE_PAYMENT`، جریان پرداخت آنلاین دقیقاً به رفتار قبلی برمی‌گردد.
 
 ---
 
@@ -27,7 +28,7 @@
 ### ۳.۱. بررسی زیرساخت موجود Frontend
 - **فریم‌ورک و Build:** React 19 + TypeScript + Vite 6 (`vite.config.ts`) + Tailwind CSS v4 (`src/index.css`).
 - **Routing (`src/router.ts`):** روتر سبک History/Hash با پارس query params (`?invoice=...`) بدون نیاز به `react-router`.
-- **API Client (`src/api/client.ts`):** `apiGet`, `apiPost`, `apiPatch`, `apiDelete`, `ensureCsrfCookie`, `ApiError` مبتنی بر Sanctum CSRF و Cookie Session (`credentials: 'include'`). این ساختار دست‌نخورده حفظ شد.
+- **API Client (`src/api/client.ts`):** `apiGet`, `apiPost`, `apiPatch`, `apiDelete`, `ensureCsrfCookie`, `ApiError` مبتنی بر Sanctum CSRF و Cookie Session (`credentials: 'same-origin'`). این ساختار دست‌نخورده حفظ شد.
 - **State Management:** State در `App.tsx`، `PublicView.tsx` و `AdminDashboard.tsx` (React Hooks) بدون کتابخانه جانبی.
 - **واحد پول (`src/utils/currency.ts`):** `API_MONEY_UNIT = 'toman'` و نمایش UI از طریق `formatMoney(amountToman, resolveDisplayMoneyUnit(settings))` (پیش‌فرض ریال با قابلیت تغییر به تومان).
 - **الگوهای UI قابل استفاده مجدد:**
@@ -96,17 +97,19 @@ payments (N) <──── payment_attempts (N)
 - `src/utils/paymentStatus.ts`: نگاشت خالص وضعیت‌ها و `resolvePublicPaymentUiState`.
 - `src/api/payments.ts`: کلاینت تایپ‌شده تمام Endpointهای پرداخت و لینک پرداخت.
 - `src/components/PaymentStatusBadge.tsx`: کامپوننت Badge منطبق با `OrderStatusBadge.tsx`.
-- `src/components/AdminPaymentLinkModal.tsx`: مودال ایجاد و مدیریت لینک پرداخت با هدر `bg-slate-950` و تأییدیه Inline (بدون `window.confirm`).
-- `src/components/PublicPaymentPage.tsx`: صفحه عمومی `/pay/:token`.
-- `src/payment.test.ts`: تست‌های واحد روتینگ، ماشین وضعیت و واحد پول.
+- `src/components/AdminPaymentLinkModal.tsx`: مودال ایجاد و مدیریت لینک پرداخت با هدر `bg-slate-950` و تأییدیه Inline (بدون `window.confirm`). در `AdminDashboard.tsx` به صورت تنبل و تنها با روشن‌بودن `VITE_PAYMENT_LINKS` بارگذاری می‌شود.
+- `src/components/PublicPaymentPage.tsx`: صفحه عمومی `/pay/:token` (در `App.tsx` با `React.lazy` و تنها با `VITE_PAYMENT_LINKS=true` بارگذاری می‌شود).
+- `src/payment.test.ts`: تست‌های واحد روتینگ، ماشین وضعیت، واحد پول و ماسک‌سازی توکن/`trackId` در لاگ‌ها.
 
 ### فایل‌های توسعه‌یافته Frontend (بدون تغییر معماری و Design System)
+- `src/config/features.ts` و `.env.example`: تعریف پرچم‌های ایمنی `PAYMENT_LINKS_ENABLED` (`VITE_PAYMENT_LINKS=false`) و `ONLINE_PAYMENT_ENABLED` (`VITE_ONLINE_PAYMENT=false`).
 - `src/types.ts`: تایپ‌های `PaymentStatus`, `PaymentLinkStatus`, `PaymentAttemptStatus` و فیلدهای اختیاری روی `Order`.
 - `src/router.ts`: پشتیبانی از `/pay/:token` (با حفظ Case حروف توکن) و پارامترهای بازگشت درگاه (`parsePaymentCallbackParams`).
-- `src/App.tsx`: رندر `PublicPaymentPage` برای `route.view === 'pay'` بدون نمایش مودال احراز هویت.
+- `src/App.tsx`: رندر تنبل `PublicPaymentPage` در حالت `VITE_PAYMENT_LINKS=true`، نمایش صفحه ساده «این لینک در دسترس نیست» بدون هیچ درخواست API در حالت خاموش، و مدیریت متاتگ‌های `robots` / `referrer` و `document.title` ایمن.
 - `src/api/orders.ts` و `src/api/adminOrders.ts`: نگاشت `paid_amount`, `remaining_amount`, `payment_links_count`.
-- `src/components/ThermalInvoice.tsx`, `src/components/AdminDashboard.tsx`: افزودن Actionهای «لینک پرداخت» / «ایجاد لینک پرداخت» و نمایش `PaymentStatusBadge`.
-- `src/components/PublicView.tsx`: پاکسازی فوری سبد پس از ایجاد سفارش آنلاین، استعلام سرور پس از بازگشت از درگاه، بنر وضعیت تاییدشده و دکمه پرداخت مجدد.
+- `src/components/debugLogFormat.ts` و `src/components/AdminDebugLogs.tsx`: ماسک‌کردن توکن‌های `/pay/:token`، `/payment-links/:token` و مقادیر `trackId`/`track_id` پیش از نمایش یا کپی در نمایشگر لاگ دیباگ.
+- `src/components/ThermalInvoice.tsx`, `src/components/AdminDashboard.tsx`: کنترل دکمه‌های «لینک پرداخت» / «ایجاد لینک پرداخت» و فیلتر/نشانگر وضعیت پرداخت زیر پرچم‌های ایمنی.
+- `src/components/PublicView.tsx`: ایزوله‌کردن جریان جدید Online Checkout پشت پرچم `VITE_ONLINE_PAYMENT` و بازگشت دقیق به رفتار قبلی در حالت خاموش.
 
 ### فایل‌های Mock توسعه محلی (خارج از بیلد Production)
 - `server/devStore.ts` و `server/devApi.ts`.
@@ -127,7 +130,7 @@ payments (N) <──── payment_attempts (N)
 ## ۸. جریان کامل Online Checkout
 
 1. انتخاب محصول ← سبد خرید ← آدرس و نوع سفارش ← کوپن ← `POST /api/v1/checkout/quote` ← تایید قوانین ← `POST /api/v1/orders` (با `Idempotency-Key` یکتا).
-2. اگر روش پرداخت `online` باشد، بلافاصله پس از ساخت سفارش در سرور، سبد خرید پاک و زمینه پرداخت در `sessionStorage` ثبت می‌شود تا زدن دکمه Back یا رفرش صفحه باعث ساخت سفارش تکراری نشود.
+2. اگر روش پرداخت `online` باشد و `VITE_ONLINE_PAYMENT=true` فعال باشد، بلافاصله پس از ساخت سفارش در سرور، سبد خرید پاک و صرفاً شناسه سفارش (`{ orderId, orderNumber }` — **بدون توکن پرداخت یا `trackId`**) در `sessionStorage` ثبت می‌شود تا زدن دکمه Back یا رفرش صفحه باعث ساخت سفارش تکراری نشود. (در حالت پیش‌فرض `VITE_ONLINE_PAYMENT=false`، سبد خرید فقط هنگام هدایت `redirect` یا پاسخ `payment_required` پاک می‌شود و در خطای `startOrderPayment`، سفارش با همان سبد و پیام خطای قبلی متوقف می‌گردد.)
 3. `POST /api/v1/orders/{orderId}/payments` اجرا و کاربر به زیبال هدایت می‌شود. در صورت خطای شبکه پیش از انتقال، صفحه سفارش‌های مشتری (`/orders`) باز می‌شود تا کاربر بدون ساخت سفارش جدید، «پرداخت مجدد آنلاین» را بزند.
 4. در بازگشت از درگاه به `/orders?invoice=...&orderId=...&trackId=...`، کامپوننت `PublicView` صرفاً وضعیت تأییدشده را از `GET /api/v1/orders/{orderId}/payment-status` می‌گیرد و نمایش می‌دهد.
 
@@ -290,6 +293,8 @@ payments (N) <──── payment_attempts (N)
 - **قفل مبلغ و ابطال خودکار:** محاسبه مبلغ همیشه در سرور؛ تغییر مبلغ فاکتور لینک فعال قبلی را با `409 AMOUNT_CHANGED` مسدود می‌کند.
 - **جلوگیری از Open Redirect:** اعتبارسنجی دقیق `return_url` در برابر Originهای مجاز.
 - **Idempotency و قفل هم‌زمانی:** نگهداری `Idempotency-Key` روی POSTهای ساخت سفارش، صدور لینک، ارسال مجدد پیامک و شروع پرداخت + قفل ردیف سفارش حین Verify برای جلوگیری از Double Spending.
+- **سخت‌سازی سمت SPA برای صفحه `/pay/:token`:** هنگام ورود به `/pay/:token` متاتگ‌های `<meta name="robots" content="noindex,nofollow">` و `<meta name="referrer" content="no-referrer">` در DOM تزریق/تنظیم می‌شوند و هنگام خروج به وضعیت قبلی بازمی‌گردند؛ `document.title` هرگز شامل توکن یا `trackId` نمی‌شود؛ توکن و `trackId` در `sessionStorage` یا لاگ‌های مرورگر ذخیره نمی‌شوند، `trackId` و پارامترهای کوئری فقط به عنوان پارامتر API ارسال می‌شوند (بدون رندر HTML خام)، و در `AdminDebugLogs` الگوهای `/pay/:token`، `/payment-links/:token` و `trackId` قبل از نمایش یا کپی ماسک (`[MASKED]`) می‌شوند. *(تذکر: تنظیم هدرهای HTTP پاسخ سرور مانند `Referrer-Policy` و `X-Robots-Tag` بر عهده پیکربندی وب‌سرور / Backend است و خارج از دامنه SPA است.)*
+- **پرچم‌های ایمنی انتشار:** `VITE_PAYMENT_LINKS=false` و `VITE_ONLINE_PAYMENT=false` به صورت پیش‌فرض در `.env.example` برای استقرار تدریجی و ایمن قبل از آماده شدن Backend.
 - **Rate Limiting و Audit Log:** محدودیت نرخ روی `/api/v1/payment-links/*` و ثبت تاریخچه رویدادها در `status_history`.
 
 ---
@@ -317,7 +322,7 @@ payments (N) <──── payment_attempts (N)
 |---|---|---|---|
 | Static | TypeScript (`tsc --noEmit` / `lint_applet`) | **PASS** | بدون خطا پس از آخرین ویرایش |
 | Static | Production Build (`vite build` / `compile_applet`) | **PASS** | بیلد موفق؛ `grep` روی `dist/` هیچ کدی از `devApi`/`devStore`/`dev-zibal`/`DEV_ADMIN_` نیافت |
-| Automated Unit | تست‌های واحد (`npx tsx --test src/*.test.ts`) | **PASS** | **۳۲ از ۳۲** تست در ۱۱ مجموعه پاس شد (شامل روتینگ `/pay/:token`، امنیت XSS/Open Redirect، تمام ۱۱ وضعیت UI، عدم تبدیل مضاعف تومان/ریال) |
+| Automated Unit | تست‌های واحد (`npx tsx --test src/*.test.ts`) | **PASS** | **۴۶ از ۴۶** تست در **۱۶ مجموعه** پاس شد (شامل ۹ تست اختصاصی در `src/payment.test.ts`: روتینگ `/pay/:token`، امنیت XSS/Open Redirect، تمام ۱۱ وضعیت `PublicPaymentUiState`، عدم تبدیل مضاعف تومان/ریال و ماسک‌کردن توکن/`trackId` در `debugLogFormat`) |
 | Functional (E2E) | ایجاد لینک با قفل مبلغ (رد دستکاری کلاینت) | **PASS** | روی سرور زنده `localhost:3000` تأیید شد |
 | Functional (E2E) | دسترسی مهمان `/pay/:token` بدون لاگین و بدون نشت PII | **PASS** | کد ۲۰۰ با حذف تلفن، آدرس و اطلاعات خصوصی مشتری |
 | Functional (E2E) | شبیه‌ساز زیبال با ریال (`toman * 10`) و شکست (`failed`) | **PASS** | وضعیت `failed` و امکان تلاش مجدد تأیید شد |
@@ -470,7 +475,7 @@ payments (N) <──── payment_attempts (N)
 #### Issue 7.1: `[Testing & Staging] Build automated backend integration suite and validate Zibal sandbox end-to-end on Staging`
 - **GitHub Label:** `API / SMS / Payment Report`
 - **Objective:** Guarantee zero regressions and verified staging readiness before production launch.
-- **Technical Description:** Write comprehensive PHPUnit/Pest Feature tests covering: admin link creation & amount-lock, PII exclusion on public link responses, all 12 payment/link lifecycle states, spoofed callback rejection, Toman->Rial `x10` Zibal payload assertions, duplicate callback idempotency, checkout retry flow, and rate limit enforcement. Execute full Staging QA checklist with `merchant="zibal"` against the Otragh frontend build.
+- **Technical Description:** Write comprehensive PHPUnit/Pest Feature tests covering: admin link creation & amount-lock, PII exclusion on public link responses, all 11 `PublicPaymentUiState` payment/link states plus page load-error handling, spoofed callback rejection, Toman->Rial `x10` Zibal payload assertions, duplicate callback idempotency, checkout retry flow, and rate limit enforcement. Execute full Staging QA checklist with `merchant="zibal"` against the Otragh frontend build.
 - **Endpoints:** All endpoints in Sections 10.1–10.2.
 - **Required Data Model:** Complete staging database schema.
 - **Security:** Verify audit trails, HTTPS enforcement, and zero secret exposure in staging logs.
@@ -651,3 +656,4 @@ payments (N) <──── payment_attempts (N)
 3. تکمیل تست‌های مرورگر واقعی (Playwright / دستی روی موبایل `390px` و دسکتاپ `1280px` با زبان فارسی و RTL) بدون هیچ خطای Console/Runtime.
 4. تایید کتبی تصمیم‌های محصولی بخش ۱۸.۵ (به‌ویژه سیاست استرداد و تداخل هم‌زمان) توسط مالک محصول.
 5. فعال‌بودن HTTPS اجباری، Rate Limiting، Cron مغایرت‌گیری ۵ دقیقه‌ای و پشتیبان‌گیری دیتابیس پیش از سویچ `ZIBAL_MERCHANT_ID` واقعی.
+

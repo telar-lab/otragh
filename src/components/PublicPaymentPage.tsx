@@ -26,6 +26,7 @@ import {
   type PublicPaymentLinkView,
 } from '../api/payments';
 import { ApiError } from '../api/client';
+import { PAYMENT_LINKS_ENABLED } from '../config/features';
 import type { PaymentCallbackParams } from '../router';
 import { formatNumericIdentifier, formatPersianOrderDateTime } from '../utils';
 import { formatMoney, formatMoneyValue, resolveDisplayMoneyUnit } from '../utils/currency';
@@ -54,6 +55,10 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
   const [actionError, setActionError] = useState<string | null>(null);
 
   const loadLink = useCallback(async () => {
+    if (!PAYMENT_LINKS_ENABLED) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setLoadError(null);
     try {
@@ -92,6 +97,10 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
   }, [token, callbackParams?.trackId, callbackParams?.status, callbackParams?.success]);
 
   useEffect(() => {
+    if (!PAYMENT_LINKS_ENABLED) {
+      setLoading(false);
+      return;
+    }
     void loadLink();
   }, [loadLink]);
 
@@ -156,6 +165,23 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
     view !== null &&
     (uiState === 'valid' || uiState === 'failed' || uiState === 'gateway_cancelled') &&
     view.payable_amount > 0;
+
+  if (!PAYMENT_LINKS_ENABLED) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ direction: 'rtl' }}>
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 max-w-md w-full text-center space-y-4">
+          <p className="text-base font-black text-slate-900">این لینک در دسترس نیست</p>
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="px-4 py-2.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+          >
+            بازگشت به صفحه اصلی
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans" style={{ direction: 'rtl' }}>

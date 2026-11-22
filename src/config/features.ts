@@ -22,6 +22,26 @@ export const CARD_TO_CARD_ENABLED: boolean =
   import.meta.env.VITE_CARD_TO_CARD === 'true';
 
 /**
+ * Feature Safety Switch for Task R (Payment Links):
+ * Controls invoice payment link buttons/badges in Admin, AdminPaymentLinkModal loading,
+ * and the /pay/:token public payment page (shows unavailable message & fires zero API calls when false).
+ *
+ * Read from env variable VITE_PAYMENT_LINKS (default: false).
+ */
+export const PAYMENT_LINKS_ENABLED: boolean =
+  import.meta.env.VITE_PAYMENT_LINKS === 'true';
+
+/**
+ * Feature Safety Switch for Task R (Online Payment Checkout):
+ * Controls the new online checkout verification/retry flow in PublicView.
+ * When false, restores pre-payment-work online checkout behavior.
+ *
+ * Read from env variable VITE_ONLINE_PAYMENT (default: false).
+ */
+export const ONLINE_PAYMENT_ENABLED: boolean =
+  import.meta.env.VITE_ONLINE_PAYMENT === 'true';
+
+/**
  * Polling Constants & Safety Switch for Task C:
  * Automatic background polling for incoming orders in Admin Dashboard.
  */

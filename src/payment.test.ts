@@ -8,6 +8,7 @@ import {
 import type { PublicPaymentLinkView } from './api/payments';
 import { parsePaymentCallbackParams, parseRoute, paymentLinkPath } from './router';
 import { formatMoney, resolveDisplayMoneyUnit, tomanToRial } from './utils/currency';
+import { groupLogEvents, redactSensitivePaymentUrls } from './components/debugLogFormat';
 
 function buildBasePublicView(overrides?: Partial<PublicPaymentLinkView>): PublicPaymentLinkView {
   return {
@@ -178,5 +179,41 @@ describe('Zibal Payment Links & Routing Unit Tests', () => {
       ),
       'cancelled',
     );
+  });
+
+  it('redacts /pay/:token, /payment-links/:token, encoded URLs, and trackId from strings and log events', () => {
+    const sampleToken = 'Zx9QwErTy123456_SecretTok';
+    const sampleTrackId = '987654321';
+    const maskedUrl = redactSensitivePaymentUrls(
+      `GET https://otragh.test/pay/${sampleToken}?trackId=${sampleTrackId}&status=2`,
+    );
+    assert.equal(maskedUrl.includes(sampleToken), false);
+    assert.equal(maskedUrl.includes(sampleTrackId), false);
+    assert.equal(maskedUrl.includes('/pay/[MASKED]'), true);
+    assert.equal(maskedUrl.includes('trackId=[MASKED]'), true);
+
+    const maskedEncoded = redactSensitivePaymentUrls(
+      `redirect=%2Fpayment-links%2F${sampleToken}%2Fstatus%3Ftrack_id%3D${sampleTrackId}`,
+    );
+    assert.equal(maskedEncoded.includes(sampleToken), false);
+    assert.equal(maskedEncoded.includes(sampleTrackId), false);
+
+    const events = groupLogEvents([
+      `[2026-11-22 10:00:00] staging.ERROR: Failed callback on /pay/${sampleToken}?trackId=${sampleTrackId} {"url":"/api/v1/payment-links/${sampleToken}/status?track_id=${sampleTrackId}","trackId":${sampleTrackId},"token":"${sampleToken}","exception":"[object] (RuntimeException(code: 0): /pay/${sampleToken}?trackId=${sampleTrackId} at /var/www/app/PaymentController.php:42)"}`,
+      '#0 /var/www/app/PaymentController.php(42): verify(\'/payment-links/' + sampleToken + '\')',
+    ]);
+    assert.equal(events.length, 1);
+    const ev = events[0];
+    assert.equal(ev.headline.includes(sampleToken), false);
+    assert.equal(ev.headline.includes(sampleTrackId), false);
+    assert.equal(ev.exception?.includes(sampleToken), false);
+    assert.equal(ev.exception?.includes(sampleTrackId), false);
+    assert.equal(ev.stack[0]?.includes(sampleToken), false);
+    assert.equal(ev.raw.includes(sampleToken), false);
+    assert.equal(ev.raw.includes(sampleTrackId), false);
+    assert.equal(ev.context?.token, '[MASKED]');
+    assert.equal(ev.context?.trackId, '[MASKED]');
+    assert.equal(String(ev.context?.url ?? '').includes(sampleToken), false);
+    assert.equal(String(ev.context?.url ?? '').includes(sampleTrackId), false);
   });
 });

@@ -3,17 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { MenuItem, Customer, Order, StoreSettings, User, Category, CATEGORY_COLOR_SWATCHES } from './types';
 import { INITIAL_MENU_ITEMS, INITIAL_SETTINGS, INITIAL_CATEGORIES, INITIAL_CUSTOMERS, INITIAL_ORDERS } from './data/initialData';
-import { DEMO_MODE_ENABLED } from './config/features';
+import { DEMO_MODE_ENABLED, PAYMENT_LINKS_ENABLED } from './config/features';
 import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
-import { PublicPaymentPage } from './components/PublicPaymentPage';
 import { AuthModal } from './components/AuthModal';
 import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from './router';
 import { installFormErrorLogging } from './utils';
+
+const LazyPublicPaymentPage = PAYMENT_LINKS_ENABLED
+  ? React.lazy(async () => {
+      const mod = await import('./components/PublicPaymentPage');
+      return { default: mod.PublicPaymentPage };
+    })
+  : null;
 
 const ADMIN_CHUNK_RELOAD_KEY = 'otragh_admin_chunk_reloaded';
 const ADMIN_CHUNK_RELOAD_COOLDOWN_MS = 10_000;
@@ -218,6 +224,9 @@ export default function App() {
 
   const [apiOnline, setApiOnline] = useState(false);
   const [apiLoadError, setApiLoadError] = useState<string | null>(null);
+  const hasBootstrappedRef = useRef(false);
+  const isDisabledPayRoute =
+    !PAYMENT_LINKS_ENABLED && route.view === 'pay' && Boolean(route.paymentLinkToken);
 
   const mergeCategoryColors = useCallback((serverCats: Category[]) => {
     try {
@@ -282,6 +291,51 @@ export default function App() {
   }, [route, currentUser, sessionReady]);
 
   useEffect(() => {
+    if (typeof document === 'undefined' || currentView !== 'pay') return;
+
+    const managedMeta = [
+      { name: 'robots', content: 'noindex,nofollow' },
+      { name: 'referrer', content: 'no-referrer' },
+    ];
+
+    const restores = managedMeta.map(({ name, content }) => {
+      const existing = document.head.querySelector(`meta[name="${name}"]`) as HTMLMetaElement | null;
+      if (existing) {
+        const previousContent = existing.getAttribute('content');
+        existing.setAttribute('content', content);
+        return () => {
+          if (previousContent === null) {
+            existing.removeAttribute('content');
+          } else {
+            existing.setAttribute('content', previousContent);
+          }
+        };
+      }
+      const meta = document.createElement('meta');
+      meta.setAttribute('name', name);
+      meta.setAttribute('content', content);
+      document.head.appendChild(meta);
+      return () => {
+        meta.remove();
+      };
+    });
+
+    const previousTitle = document.title;
+    document.title = PAYMENT_LINKS_ENABLED
+      ? 'پرداخت آنلاین فاکتور — بریونی اتراق ساری'
+      : 'این لینک در دسترس نیست — بریونی اتراق ساری';
+
+    return () => {
+      document.title = previousTitle;
+      for (const restore of restores) {
+        restore();
+      }
+    };
+  }, [currentView]);
+
+  useEffect(() => {
+    if (isDisabledPayRoute || hasBootstrappedRef.current) return;
+    hasBootstrappedRef.current = true;
     let cancelled = false;
 
     (async () => {
@@ -320,8 +374,11 @@ export default function App() {
 
     return () => {
       cancelled = true;
+      if (!sessionReady) {
+        hasBootstrappedRef.current = false;
+      }
     };
-  }, []);
+  }, [isDisabledPayRoute]);
 
   const handleAuthSuccess = (user: User) => {
     setCurrentUser(user);
@@ -355,7 +412,7 @@ export default function App() {
     }
   };
 
-  if (!sessionReady) {
+  if (!sessionReady && !isDisabledPayRoute) {
     return (
       <div className="font-sans min-h-screen flex items-center justify-center text-slate-500 text-sm">
         در حال بارگذاری…
@@ -365,7 +422,7 @@ export default function App() {
 
   return (
     <div className="font-sans min-h-screen text-slate-800 selection:bg-orange-500 selection:text-white">
-      {apiLoadError && !apiOnline && (
+      {apiLoadError && !apiOnline && !isDisabledPayRoute && (
         <div className="bg-amber-50 text-amber-900 text-xs text-center py-1.5 px-3 border-b border-amber-200" role="status">
           ارتباط با سرور برقرار نشد. منو ممکن است ناقص باشد.
         </div>
@@ -377,12 +434,35 @@ export default function App() {
       )}
 
       {currentView === 'pay' && route.paymentLinkToken ? (
-        <PublicPaymentPage
-          token={route.paymentLinkToken}
-          settings={settings}
-          callbackParams={route.paymentCallback}
-          onNavigateHome={() => navigate('/')}
-        />
+        PAYMENT_LINKS_ENABLED && LazyPublicPaymentPage ? (
+          <React.Suspense
+            fallback={
+              <div className="font-sans min-h-screen flex items-center justify-center text-slate-500 text-sm" style={{ direction: 'rtl' }}>
+                در حال بارگذاری…
+              </div>
+            }
+          >
+            <LazyPublicPaymentPage
+              token={route.paymentLinkToken}
+              settings={settings}
+              callbackParams={route.paymentCallback}
+              onNavigateHome={() => navigate('/')}
+            />
+          </React.Suspense>
+        ) : (
+          <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ direction: 'rtl' }}>
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 max-w-md w-full text-center space-y-4">
+              <p className="text-base font-black text-slate-900">این لینک در دسترس نیست</p>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="px-4 py-2.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                بازگشت به صفحه اصلی
+              </button>
+            </div>
+          </div>
+        )
       ) : currentView === 'public' ? (
         <PublicView
           menuItems={menuItems}

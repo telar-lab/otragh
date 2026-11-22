@@ -835,4 +835,56 @@ export function computePaymentGatewayShares(
   }));
 }
 
+export interface CloseTabResult<T extends string> {
+  changed: boolean;
+  nextOpenTabs: T[];
+  nextActiveTab: T;
+  nextIsNewTabScreen: boolean;
+  shouldNavigateToActive: boolean;
+}
 
+export function computeNextTabsAfterClose<T extends string>(params: {
+  openTabs: readonly T[];
+  closedTab: T;
+  activeTab: T;
+  isNewTabScreen: boolean;
+}): CloseTabResult<T> {
+  const { openTabs, closedTab, activeTab, isNewTabScreen } = params;
+  const closedIdx = openTabs.indexOf(closedTab);
+  if (closedIdx === -1) {
+    return {
+      changed: false,
+      nextOpenTabs: [...openTabs],
+      nextActiveTab: activeTab,
+      nextIsNewTabScreen: isNewTabScreen,
+      shouldNavigateToActive: false,
+    };
+  }
+  const nextOpenTabs = openTabs.filter((t) => t !== closedTab);
+  if (nextOpenTabs.length === 0) {
+    return {
+      changed: true,
+      nextOpenTabs,
+      nextActiveTab: activeTab,
+      nextIsNewTabScreen: true,
+      shouldNavigateToActive: false,
+    };
+  }
+  if (closedTab === activeTab || isNewTabScreen) {
+    const nextActiveTab = nextOpenTabs[Math.min(closedIdx, nextOpenTabs.length - 1)];
+    return {
+      changed: true,
+      nextOpenTabs,
+      nextActiveTab,
+      nextIsNewTabScreen: false,
+      shouldNavigateToActive: true,
+    };
+  }
+  return {
+    changed: true,
+    nextOpenTabs,
+    nextActiveTab: activeTab,
+    nextIsNewTabScreen: isNewTabScreen,
+    shouldNavigateToActive: false,
+  };
+}

@@ -56,6 +56,7 @@ import { displaySubscriptionCode, formatBirthDateInput, formatNumericIdentifier,
 import { currencyLabel, formatMoney, formatMoneyValue, resolveDisplayMoneyUnit } from '../utils/currency';
 import { ThermalInvoice } from './ThermalInvoice';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
+import { ONLINE_PAYMENT_ENABLED } from '../config/features';
 import { useAsyncAction } from './AsyncAction';
 
 interface PublicViewProps {
@@ -242,7 +243,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   }, [route.invoiceNumber, expandedOrderId]);
 
   const verifyOrderPaymentFromServer = useCallback(async (orderId: string, trackId?: string | null) => {
-    if (!apiOnline) return;
+    if (!ONLINE_PAYMENT_ENABLED || !apiOnline) return;
     setVerifyingPaymentOrderId(orderId);
     setPaymentActionError(null);
     try {
@@ -264,7 +265,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   }, [apiOnline]);
 
   const handleRetryOrderPayment = async (order: Order) => {
-    if (!apiOnline || paymentRetryOrderId) return;
+    if (!ONLINE_PAYMENT_ENABLED || !apiOnline || paymentRetryOrderId) return;
     setPaymentRetryOrderId(order.id);
     setPaymentActionError(null);
     try {
@@ -624,14 +625,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
           } else {
             setInvoiceLinkError(null);
             setExpandedOrderId(match.id);
-            if (route.paymentCallback || match.paymentMethod === 'online') {
+            if (ONLINE_PAYMENT_ENABLED && (route.paymentCallback || match.paymentMethod === 'online')) {
               setActiveGatewayReturnOrderId(match.id);
               void verifyOrderPaymentFromServer(match.id, route.paymentCallback?.trackId);
             }
           }
         } else {
           setInvoiceLinkError(null);
-          if (route.paymentCallback?.orderId) {
+          if (ONLINE_PAYMENT_ENABLED && route.paymentCallback?.orderId) {
             setActiveGatewayReturnOrderId(route.paymentCallback.orderId);
             setExpandedOrderId(route.paymentCallback.orderId);
             void verifyOrderPaymentFromServer(route.paymentCallback.orderId, route.paymentCallback.trackId);
@@ -1278,57 +1279,84 @@ export const PublicView: React.FC<PublicViewProps> = ({
       });
 
       if (paymentMethod === 'online') {
-        const returnUrl = `${window.location.origin}/orders?invoice=${encodeURIComponent(created.order.order_number)}&orderId=${encodeURIComponent(String(created.order.id))}`;
-        try {
-          sessionStorage.setItem(
-            'otragh_pending_payment',
-            JSON.stringify({ orderId: String(created.order.id), orderNumber: created.order.order_number }),
-          );
-        } catch {
-          // ignore
-        }
-
-        // Clear cart immediately after server order creation so returning via browser back does not duplicate order
-        setAccountOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)]);
-        setCart([]);
-        setOrderNotes('');
-        setPromoInput('');
-        setActiveCoupon('');
-        setUseLoyaltyPoints(false);
-        setTermsAccepted(false);
-        setIsCartOpen(false);
-        setCheckoutIdempotencyKey(newIdempotencyKey());
-
-        try {
-          const payment = await startOrderPayment(created.order.id, {
-            return_url: returnUrl,
-            idempotencyKey: newIdempotencyKey(),
-          });
-          if (payment.next_action?.type === 'redirect' && 'redirect_url' in payment.next_action) {
-            const redirectUrl = String(payment.next_action.redirect_url || '');
-            if (redirectUrl) {
-              window.location.assign(redirectUrl);
-              return;
-            }
+        if (ONLINE_PAYMENT_ENABLED) {
+          const returnUrl = `${window.location.origin}/orders?invoice=${encodeURIComponent(created.order.order_number)}&orderId=${encodeURIComponent(String(created.order.id))}`;
+          try {
+            sessionStorage.setItem(
+              'otragh_pending_payment',
+              JSON.stringify({ orderId: String(created.order.id), orderNumber: created.order.order_number }),
+            );
+          } catch {
+            // ignore
           }
-          setPaymentActionError(
-            payment.next_action?.type === 'payment_required' && 'message' in payment.next_action
-              ? String(payment.next_action.message)
-              : 'انتقال خودکار به درگاه انجام نشد. می‌توانید از صفحه سفارش اقدام به پرداخت کنید.',
-          );
-        } catch (payErr) {
-          setPaymentActionError(
-            payErr instanceof ApiError
-              ? payErr.message
-              : 'سفارش شما ثبت شد اما اتصال به درگاه پرداخت ناموفق بود. از بخش زیر پرداخت را ادامه دهید.',
-          );
+
+          // Clear cart immediately after server order creation so returning via browser back does not duplicate order
+          setAccountOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)]);
+          setCart([]);
+          setOrderNotes('');
+          setPromoInput('');
+          setActiveCoupon('');
+          setUseLoyaltyPoints(false);
+          setTermsAccepted(false);
+          setIsCartOpen(false);
+          setCheckoutIdempotencyKey(newIdempotencyKey());
+
+          try {
+            const payment = await startOrderPayment(created.order.id, {
+              return_url: returnUrl,
+              idempotencyKey: newIdempotencyKey(),
+            });
+            if (payment.next_action?.type === 'redirect' && 'redirect_url' in payment.next_action) {
+              const redirectUrl = String(payment.next_action.redirect_url || '');
+              if (redirectUrl) {
+                window.location.assign(redirectUrl);
+                return;
+              }
+            }
+            setPaymentActionError(
+              payment.next_action?.type === 'payment_required' && 'message' in payment.next_action
+                ? String(payment.next_action.message)
+                : 'انتقال خودکار به درگاه انجام نشد. می‌توانید از صفحه سفارش اقدام به پرداخت کنید.',
+            );
+          } catch (payErr) {
+            setPaymentActionError(
+              payErr instanceof ApiError
+                ? payErr.message
+                : 'سفارش شما ثبت شد اما اتصال به درگاه پرداخت ناموفق بود. از بخش زیر پرداخت را ادامه دهید.',
+            );
+          }
+
+          setActiveGatewayReturnOrderId(mappedOrder.id);
+          setExpandedOrderId(mappedOrder.id);
+          navigate(`/orders?invoice=${encodeURIComponent(created.order.order_number)}&orderId=${encodeURIComponent(String(created.order.id))}`);
+          void verifyOrderPaymentFromServer(mappedOrder.id);
+          return;
         }
 
-        setActiveGatewayReturnOrderId(mappedOrder.id);
-        setExpandedOrderId(mappedOrder.id);
-        navigate(`/orders?invoice=${encodeURIComponent(created.order.order_number)}&orderId=${encodeURIComponent(String(created.order.id))}`);
-        void verifyOrderPaymentFromServer(mappedOrder.id);
-        return;
+        // Legacy (pre-payment-work) online checkout when VITE_ONLINE_PAYMENT is false:
+        const payment = await startOrderPayment(created.order.id, {
+          return_url: `${window.location.origin}/orders?invoice=${encodeURIComponent(created.order.order_number)}`,
+          idempotencyKey: newIdempotencyKey(),
+        });
+        if (payment.next_action?.type === 'redirect' && 'redirect_url' in payment.next_action) {
+          const redirectUrl = String(payment.next_action.redirect_url || '');
+          if (redirectUrl) {
+            setAccountOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)]);
+            setCart([]);
+            setOrderNotes('');
+            setPromoInput('');
+            setActiveCoupon('');
+            setUseLoyaltyPoints(false);
+            setTermsAccepted(false);
+            setIsCartOpen(false);
+            setCheckoutIdempotencyKey(newIdempotencyKey());
+            window.location.assign(redirectUrl);
+            return;
+          }
+        }
+        if (payment.next_action?.type === 'payment_required' && 'message' in payment.next_action && payment.next_action.message) {
+          alert(String(payment.next_action.message));
+        }
       }
 
       if (checkoutGender || checkoutBirthDate) {
@@ -3422,13 +3450,13 @@ export const PublicView: React.FC<PublicViewProps> = ({
                         </div>
                       )}
 
-                      {paymentActionError && (
+                      {ONLINE_PAYMENT_ENABLED && paymentActionError && (
                         <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl px-3 py-2.5">
                           {paymentActionError}
                         </div>
                       )}
 
-                      {activeGatewayReturnOrderId && (() => {
+                      {ONLINE_PAYMENT_ENABLED && activeGatewayReturnOrderId && (() => {
                         const targetOrder = userOrders.find((o) => o.id === activeGatewayReturnOrderId);
                         const verification = paymentVerificationMap[activeGatewayReturnOrderId];
                         const isVerifying = verifyingPaymentOrderId === activeGatewayReturnOrderId;
@@ -3587,7 +3615,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                     </div>
 
                                     <div className="flex items-center gap-1.5 shrink-0">
-                                      {order.paymentMethod === 'online' && <PaymentStatusBadge status={order.paymentStatus} />}
+                                      {ONLINE_PAYMENT_ENABLED && order.paymentMethod === 'online' && <PaymentStatusBadge status={order.paymentStatus} />}
                                       <span className={`text-[10px] font-black border px-2.5 py-1 rounded-lg shrink-0 ${statusBadgeColor}`}>
                                         {statusText}
                                       </span>
@@ -3782,7 +3810,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                               <span className="font-bold text-slate-800">
                                                 {order.paymentMethod === 'online' ? 'پرداخت آنلاین' : order.paymentMethod === 'pos' ? 'کارتخوان در محل' : order.paymentMethod === 'card_to_card' ? 'کارت به کارت' : 'نقدی / در محل'}
                                               </span>
-                                              {order.paymentStatus && <PaymentStatusBadge status={order.paymentStatus} />}
+                                              {ONLINE_PAYMENT_ENABLED && order.paymentStatus && <PaymentStatusBadge status={order.paymentStatus} />}
                                             </div>
                                           </div>
                                         </div>
@@ -3902,7 +3930,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                           </button>
 
                                           <div className="flex items-center gap-2 flex-wrap">
-                                            {order.status !== 'cancelled' &&
+                                            {ONLINE_PAYMENT_ENABLED &&
+                                              order.status !== 'cancelled' &&
                                               order.status !== 'voided' &&
                                               normalizePaymentStatus(order.paymentStatus) !== 'paid' &&
                                               (order.paymentMethod === 'online' ||

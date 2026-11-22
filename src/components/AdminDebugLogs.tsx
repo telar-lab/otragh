@@ -23,6 +23,7 @@ import {
   groupLogEvents,
   levelTone,
   prettyValue,
+  redactSensitivePaymentUrls,
   shortenPath,
   type LogEvent,
 } from './debugLogFormat';
@@ -519,7 +520,7 @@ export const AdminDebugLogs: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => void copyText(logLines.join('\n'), 'all')}
+              onClick={() => void copyText(logLines.map(redactSensitivePaymentUrls).join('\n'), 'all')}
               disabled={logLines.length === 0}
               className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-[10px] font-bold border-none cursor-pointer flex items-center gap-1.5"
             >
