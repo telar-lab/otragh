@@ -23,7 +23,8 @@ class StoreAdminOrderRequest extends FormRequest
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:100'],
             'discount' => ['sometimes', 'integer', 'min:0'],
-            'payment_method' => ['required', Rule::in(['online', 'pos', 'cash'])],
+            'payment_method' => ['required', Rule::in(['online', 'pos', 'cash', 'card_to_card'])],
+            'is_snappfood' => ['sometimes', 'boolean'],
             'delivery_fee' => ['sometimes', 'integer', 'min:0'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
@@ -32,6 +33,17 @@ class StoreAdminOrderRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator): void {
+            $isSnappfood = filter_var($this->input('is_snappfood', false), FILTER_VALIDATE_BOOLEAN);
+            $method = (string) $this->input('payment_method');
+
+            if ($isSnappfood && $method !== 'card_to_card') {
+                $validator->errors()->add('payment_method', 'A Snappfood order must be settled with card_to_card.');
+            }
+
+            if (! $isSnappfood && $method === 'card_to_card') {
+                $validator->errors()->add('is_snappfood', 'card_to_card is only valid for Snappfood orders.');
+            }
+
             if (! $this->headers->has('Idempotency-Key') || ! is_string($this->header('Idempotency-Key')) || $this->header('Idempotency-Key') === '') {
                 $validator->errors()->add('Idempotency-Key', 'Idempotency-Key header is required.');
             }

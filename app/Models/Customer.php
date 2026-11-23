@@ -51,6 +51,7 @@ class Customer extends Model
         'total_orders',
         'total_spent',
         'notes',
+        'customer_source',
         'version',
         'archived_at',
     ];

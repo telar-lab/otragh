@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Payments\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\Payments\ZarinpalCallbackController;
+use App\Http\Controllers\Api\V1\Payments\ZibalCallbackController;
 use App\Http\Controllers\Api\V1\SmsIrWebhookController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\StoreStatusController;
@@ -73,6 +74,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/legal/documents/{type}/current', [LegalDocumentController::class, 'current']);
     Route::post('/coupons/validate', [CouponController::class, 'validate']);
 
+    Route::get('/payments/zibal/callback', ZibalCallbackController::class);
     Route::get('/payments/zarinpal/callback', ZarinpalCallbackController::class);
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class);
     Route::post('/webhooks/sms/smsir', SmsIrWebhookController::class);

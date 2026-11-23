@@ -22,6 +22,7 @@ class CustomerResource extends JsonResource
             'birth_date' => $this->birth_date?->format('Y-m-d'),
             'gender' => $this->gender?->value,
             'notes' => $this->notes,
+            'customer_source' => $this->customer_source,
             'created_by_admin' => $this->created_by_admin,
             'is_claimed' => $this->isClaimed(),
             'claimed_at' => $this->claimed_at?->toIso8601String(),

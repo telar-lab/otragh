@@ -140,7 +140,7 @@ final class InvoiceSmsService
 
     private function assertPaidInvoice(Order $order): void
     {
-        if (in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
+        if (in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos, PaymentMethod::CardToCard], true)) {
             return;
         }
 

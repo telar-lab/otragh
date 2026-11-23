@@ -36,6 +36,7 @@ class OrderResource extends JsonResource
             'status' => $this->status->value,
             'order_type' => $this->order_type->value,
             'payment_method' => $this->payment_method->value,
+            'is_snappfood' => (bool) $this->is_snappfood,
             'payment_status' => $this->effectivePaymentStatus()->value,
             'invoice_editable' => $this->isInvoiceEditable(),
             'subtotal' => $this->subtotal,

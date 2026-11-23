@@ -87,20 +87,15 @@ final class EnvironmentValidator
         }
 
         $paymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
-        if (! in_array($paymentDriver, ['fake', 'zarinpal'], true)) {
-            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake or zarinpal.';
+        if (! in_array($paymentDriver, ['fake', 'zibal', 'zarinpal'], true)) {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake, zibal or zarinpal.';
         }
-        if ($paymentDriver === 'zarinpal') {
-            foreach (['ZARINPAL_MERCHANT_ID', 'ZARINPAL_CALLBACK_URL'] as $key) {
+        if ($paymentDriver === 'zibal') {
+            foreach (['ZIBAL_MERCHANT_ID', 'ZIBAL_CALLBACK_URL'] as $key) {
                 if ($this->blank($env, $key)) {
                     $errors[] = "{$key} is required.";
                 }
             }
-        }
-
-        $paymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
-        if (! in_array($paymentDriver, ['fake', 'zarinpal'], true)) {
-            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake or zarinpal.';
         }
         if ($paymentDriver === 'zarinpal') {
             foreach (['ZARINPAL_MERCHANT_ID', 'ZARINPAL_CALLBACK_URL'] as $key) {
@@ -180,13 +175,21 @@ final class EnvironmentValidator
             $errors[] = 'SMSIR_INVOICE_TEMPLATE_ID is required on https://otragh3.ir.';
         }
 
-        if ($this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake') !== 'zarinpal') {
-            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be zarinpal on https://otragh3.ir.';
+        $productionPaymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
+        if (! in_array($productionPaymentDriver, ['zibal', 'zarinpal'], true)) {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be zibal or zarinpal on https://otragh3.ir.';
         }
 
-        $callbackHost = $this->appHost(['APP_URL' => $this->string($env, 'ZARINPAL_CALLBACK_URL')]);
-        if ($callbackHost !== 'otragh3.ir' && $callbackHost !== 'www.otragh3.ir') {
-            $errors[] = 'ZARINPAL_CALLBACK_URL must use https://otragh3.ir.';
+        // The configured provider callback (and any other callback that is set) must stay
+        // on the production host; an off-host value would leak payment redirects.
+        foreach (['ZIBAL_CALLBACK_URL', 'ZARINPAL_CALLBACK_URL'] as $callbackKey) {
+            if ($this->blank($env, $callbackKey)) {
+                continue;
+            }
+            $callbackHost = $this->appHost(['APP_URL' => $this->string($env, $callbackKey)]);
+            if ($callbackHost !== 'otragh3.ir' && $callbackHost !== 'www.otragh3.ir') {
+                $errors[] = $callbackKey.' must use https://otragh3.ir.';
+            }
         }
 
         $database = strtolower($this->string($env, 'DB_DATABASE'));

@@ -247,6 +247,7 @@ final class OrderService
                 'status' => OrderStatus::Confirmed,
                 'order_type' => OrderType::Immediate,
                 'payment_method' => $paymentMethod,
+                'is_snappfood' => (bool) ($input['is_snappfood'] ?? false),
                 'subtotal' => $subtotal,
                 'discount_amount' => $discount,
                 'tax_amount' => 0,
@@ -503,6 +504,7 @@ final class OrderService
                 'delivery_fee' => $order->delivery_fee,
                 'total_amount' => $order->total_amount,
                 'payment_method' => $order->payment_method->value,
+                'is_snappfood' => (bool) $order->is_snappfood,
                 'notes' => $order->notes,
                 'version' => $order->version,
                 'items' => $beforeItems,
@@ -516,6 +518,10 @@ final class OrderService
 
             if (array_key_exists('payment_method', $input)) {
                 $order->payment_method = PaymentMethod::from($input['payment_method']);
+            }
+
+            if (array_key_exists('is_snappfood', $input)) {
+                $order->is_snappfood = (bool) $input['is_snappfood'];
             }
 
             if (array_key_exists('delivery_fee', $input)) {
@@ -555,6 +561,7 @@ final class OrderService
                 'delivery_fee' => $order->delivery_fee,
                 'total_amount' => $order->total_amount,
                 'payment_method' => $order->payment_method->value,
+                'is_snappfood' => (bool) $order->is_snappfood,
                 'notes' => $order->notes,
                 'version' => $order->version,
                 'items' => $afterItems,
