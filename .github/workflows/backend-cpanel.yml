@@ -38,6 +38,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Reject committed secrets
+        run: |
+          bash ops/ci/test-secret-scan.sh
+          bash ops/ci/secret-scan.sh
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:

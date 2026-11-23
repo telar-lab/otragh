@@ -57,6 +57,8 @@ echo "OpenAPI contract path markers passed"
   bash -n "$project_root/ops/cpanel/deploy-backend.sh"
   bash -n "$project_root/ops/cpanel/poll-and-deploy-backend.sh"
   bash -n "$project_root/ops/ci/promote-backend-production.sh"
+  bash -n "$project_root/ops/ci/secret-scan.sh"
+  bash -n "$project_root/ops/ci/test-secret-scan.sh"
   bash -n "$project_root/ops/ci/test-backend-quality.sh"
 
   echo "Validating environment (local/testing defaults)"

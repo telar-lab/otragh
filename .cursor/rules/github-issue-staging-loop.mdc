@@ -3,6 +3,8 @@ description: Commit, wait for staging, verify on dev.otragh3.ir, use Debug API o
 alwaysApply: true
 ---
 
+> Delivery law: `AGENTS.md` at the repo root is authoritative. Staging is fed from `main` (push) or `workflow_dispatch` on `develop`; production moves only through the manual promotion workflow, never by pushing `main`.
+
 # GitHub issue loop (every chat)
 
 Work locally against `telar-lab/otragh`. Use `gh` for issues. Do **one open issue at a time** (oldest first unless the user names another).
