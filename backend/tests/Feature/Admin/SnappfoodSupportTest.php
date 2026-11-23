@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\SalesChannel;
 use App\Models\User;
 use App\Support\BusinessDate;
 use Database\Seeders\SalesChannelSeeder;
@@ -163,5 +164,68 @@ class SnappfoodSupportTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('data.order.payment_method', 'cash')
             ->assertJsonPath('data.order.is_snappfood', false);
+    }
+
+    public function test_customer_notes_are_limited_to_500_characters_on_create_and_update(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Too Long Notes',
+            'phone' => '09121234568',
+            'notes' => str_repeat('x', 501),
+        ])->assertUnprocessable()->assertJsonValidationErrors('notes');
+
+        $created = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Notes Boundary',
+            'phone' => '09121234567',
+            'notes' => str_repeat('x', 500),
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.notes', str_repeat('x', 500));
+
+        $customerId = (int) $created->json('data.id');
+        $version = (int) $created->json('data.version');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson("/api/v1/admin/customers/{$customerId}", [
+                'version' => $version,
+                'notes' => str_repeat('x', 501),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('notes');
+    }
+
+    public function test_customer_order_detail_does_not_expose_internal_snappfood_classification(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => 'confirmed',
+            'order_type' => 'immediate',
+            'payment_method' => 'card_to_card',
+            'is_snappfood' => true,
+            'subtotal' => 120000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 120000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->actingAs(User::query()->findOrFail($customer->user_id))
+            ->getJson("/api/v1/orders/{$order->id}")
+            ->assertOk()
+            ->assertJsonMissingPath('data.is_snappfood');
     }
 }

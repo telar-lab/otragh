@@ -22,7 +22,7 @@ class UpdateCustomerRequest extends FormRequest
             'birth_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'],
             'gender' => ['sometimes', 'nullable', Rule::enum(CustomerGender::class)],
             'customer_code' => ['sometimes', 'nullable', 'string', 'max:10'],
-            'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'notes' => ['sometimes', 'nullable', 'string', 'max:500'],
             'customer_source' => ['sometimes', 'nullable', Rule::in(['snappfood', 'direct'])],
             'address' => ['sometimes', 'array'],
             'address.label' => ['sometimes', 'nullable', 'string', 'max:64'],
