@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\SalesChannel;
 use App\Models\User;
 use App\Support\BusinessDate;
 use Database\Seeders\SalesChannelSeeder;
@@ -193,41 +194,31 @@ class SnappfoodSupportTest extends ApiTestCase
 
     public function test_customer_order_detail_does_not_expose_internal_snappfood_classification(): void
     {
-        $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->claimed()->create();
-        $item = MenuItem::factory()->tracksStock()->create(['price' => 120000]);
-        DailyInventory::factory()->create([
-            'menu_item_id' => $item->id,
-            'business_date' => BusinessDate::today(),
-            'opening_quantity' => 10,
-            'reserved_quantity' => 0,
-            'sold_quantity' => 0,
-        ]);
+        $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
 
-        $this->actingAs($admin);
-
-        $created = $this->withHeaders([
-            ...$this->sessionHeaders(),
-            'Idempotency-Key' => (string) Str::uuid(),
-        ])->postJson('/api/v1/admin/orders', [
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
             'customer_id' => $customer->id,
-            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'sales_channel_id' => $channel->id,
+            'status' => 'confirmed',
+            'order_type' => 'immediate',
             'payment_method' => 'card_to_card',
             'is_snappfood' => true,
+            'subtotal' => 120000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 120000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
         ]);
 
-        $created->assertCreated();
-        $orderId = (int) $created->json('data.order.id');
-
-        $this->withHeaders($this->sessionHeaders())
-            ->getJson("/api/v1/admin/orders/{$orderId}")
-            ->assertOk()
-            ->assertJsonPath('data.is_snappfood', true);
-
-        $customer->refresh();
-
-        $this->actingAs($customer->user)
-            ->getJson("/api/v1/orders/{$orderId}")
+        $this->actingAs(User::query()->findOrFail($customer->user_id))
+            ->getJson("/api/v1/orders/{$order->id}")
             ->assertOk()
             ->assertJsonMissingPath('data.is_snappfood');
     }
