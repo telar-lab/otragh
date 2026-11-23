@@ -129,7 +129,7 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertContains('OTRAGH_DEBUG_TOKEN must be unset on https://otragh3.ir.', $result['errors']);
         $this->assertContains('DB_DATABASE must be the production database, not staging.', $result['errors']);
         $this->assertContains('OTRAGH_SMS_DRIVER must be smsir on https://otragh3.ir.', $result['errors']);
-        $this->assertContains('OTRAGH_PAYMENT_DRIVER must be zarinpal on https://otragh3.ir.', $result['errors']);
+        $this->assertContains('OTRAGH_PAYMENT_DRIVER must be zibal or zarinpal on https://otragh3.ir.', $result['errors']);
         $this->assertContains('ZARINPAL_CALLBACK_URL must use https://otragh3.ir.', $result['errors']);
         $this->assertContains('SESSION_DOMAIN must not be the staging host on https://otragh3.ir.', $result['errors']);
     }
@@ -159,6 +159,47 @@ class EnvironmentValidatorTest extends TestCase
         ]), deploy: true);
 
         $this->assertSame([], $result['errors']);
+    }
+
+    public function test_official_production_host_accepts_zibal_as_the_active_gateway(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'production',
+            'APP_URL' => 'https://otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'otragh3.ir',
+            'DB_CONNECTION' => 'mysql',
+            'DB_HOST' => 'localhost',
+            'DB_DATABASE' => 'ybvjnaiu_otragh_prod',
+            'DB_USERNAME' => 'user',
+            'OTRAGH_SMS_DRIVER' => 'smsir',
+            'SMSIR_API_KEY' => 'key',
+            'SMSIR_OTP_TEMPLATE_ID' => '1',
+            'SMSIR_INVOICE_TEMPLATE_ID' => '2',
+            'OTRAGH_PAYMENT_DRIVER' => 'zibal',
+            'ZIBAL_MERCHANT_ID' => 'merchant',
+            'ZIBAL_CALLBACK_URL' => 'https://otragh3.ir/api/v1/payments/zibal/callback',
+            'OTRAGH_DEBUG_TOKEN' => '',
+            'OTRAGH_OTP_OPS_MIRROR_ENABLED' => 'false',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertSame([], $result['errors']);
+    }
+
+    public function test_zibal_driver_requires_merchant_and_callback(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_PAYMENT_DRIVER' => 'zibal',
+            'ZIBAL_MERCHANT_ID' => '',
+            'ZIBAL_CALLBACK_URL' => '',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('ZIBAL_MERCHANT_ID is required.', $result['errors']);
+        $this->assertContains('ZIBAL_CALLBACK_URL is required.', $result['errors']);
     }
 
     public function test_staging_host_is_not_subject_to_official_production_rules(): void

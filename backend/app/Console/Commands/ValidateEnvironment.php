@@ -38,6 +38,8 @@ final class ValidateEnvironment extends Command
             'SMSIR_INVOICE_TEMPLATE_ID' => config('services.smsir.invoice_template_id'),
             'SMSIR_LINE_NUMBER' => config('services.smsir.line_number'),
             'OTRAGH_PAYMENT_DRIVER' => config('otragh.payment.driver'),
+            'ZIBAL_MERCHANT_ID' => config('services.zibal.merchant_id'),
+            'ZIBAL_CALLBACK_URL' => config('services.zibal.callback_url'),
             'ZARINPAL_MERCHANT_ID' => config('services.zarinpal.merchant_id'),
             'ZARINPAL_CALLBACK_URL' => config('services.zarinpal.callback_url'),
             'OTRAGH_MONITORING_TOKEN' => config('otragh.monitoring.token'),

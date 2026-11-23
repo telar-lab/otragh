@@ -65,6 +65,15 @@ return [
         'bale_chat_id' => env('OTRAGH_OTP_OPS_BALE_CHAT_ID'),
     ],
 
+    'zibal' => [
+        'merchant_id' => env('ZIBAL_MERCHANT_ID', env('APP_ENV', 'production') === 'production' ? null : 'zibal'),
+        'callback_url' => env('ZIBAL_CALLBACK_URL'),
+        'allowed_return_hosts' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('ZIBAL_ALLOWED_RETURN_HOSTS', '')),
+        ))),
+    ],
+
     'zarinpal' => [
         'merchant_id' => env('ZARINPAL_MERCHANT_ID'),
         'sandbox' => filter_var(env('ZARINPAL_SANDBOX', true), FILTER_VALIDATE_BOOLEAN),

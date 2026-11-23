@@ -774,6 +774,18 @@ paths:
       responses:
         '201':
           description: Payment attempt and redirect next_action
+  /payments/zibal/callback:
+    get:
+      summary: Zibal browser return callback (trackId)
+      parameters:
+        - name: trackId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to same-origin payment result page after server-side verify
   /payments/zarinpal/callback:
     get:
       summary: Zarinpal browser return callback

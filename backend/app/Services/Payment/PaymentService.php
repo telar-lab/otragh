@@ -139,7 +139,25 @@ final class PaymentService
      */
     public function handleZarinpalCallback(string $authority, string $status): array
     {
-        return DB::transaction(function () use ($authority, $status): array {
+        return $this->completeCallback($authority, $status !== 'OK', 'Provider returned non-OK status.');
+    }
+
+    /**
+     * @return array{payment: ?Payment, outcome: string}
+     */
+    public function handleZibalCallback(string $trackId): array
+    {
+        // Zibal's redirect carries success/status flags, but they are never trusted here:
+        // verifyWithProvider() settles only when /v1/verify returns a matching amount.
+        return $this->completeCallback($trackId, false, 'Provider returned non-OK status.');
+    }
+
+    /**
+     * @return array{payment: ?Payment, outcome: string}
+     */
+    private function completeCallback(string $authority, bool $providerFailed, string $failureMessage): array
+    {
+        return DB::transaction(function () use ($authority, $providerFailed, $failureMessage): array {
             $payment = Payment::query()->where('authority', $authority)->lockForUpdate()->first();
 
             if ($payment === null) {
@@ -154,7 +172,7 @@ final class PaymentService
                 return ['payment' => $payment, 'outcome' => $payment->status->value];
             }
 
-            if ($status !== 'OK') {
+            if ($providerFailed) {
                 $payment->forceFill(['status' => PaymentStatus::Failed, 'failed_at' => Carbon::now('UTC')]);
                 $payment->bumpVersion();
                 $payment->save();
@@ -163,7 +181,7 @@ final class PaymentService
                     'payment_id' => $payment->id,
                     'attempt_type' => PaymentAttemptType::Verify,
                     'success' => false,
-                    'error_message' => 'Provider returned non-OK status.',
+                    'error_message' => $failureMessage,
                     'created_at' => Carbon::now('UTC'),
                 ]);
 
@@ -282,14 +300,25 @@ final class PaymentService
 
     private function providerName(): string
     {
-        return (string) config('otragh.payment.driver', 'fake') === 'zarinpal' ? 'zarinpal' : 'fake';
+        $driver = (string) config('otragh.payment.driver', 'fake');
+
+        return in_array($driver, ['zibal', 'zarinpal'], true) ? $driver : 'fake';
     }
 
     private function callbackUrl(): string
     {
-        $configured = (string) config('services.zarinpal.callback_url', '');
+        $driver = $this->providerName();
+        $configured = (string) config('services.'.$driver.'.callback_url', '');
 
-        return $configured !== '' ? $configured : rtrim((string) config('app.url'), '/').'/api/v1/payments/zarinpal/callback';
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        $path = $driver === 'zibal'
+            ? '/api/v1/payments/zibal/callback'
+            : '/api/v1/payments/zarinpal/callback';
+
+        return rtrim((string) config('app.url'), '/').$path;
     }
 
     private function sanitizeReturnUrl(?string $returnUrl): ?string
@@ -299,7 +328,7 @@ final class PaymentService
         }
 
         $host = parse_url($returnUrl, PHP_URL_HOST);
-        $allowed = (array) config('services.zarinpal.allowed_return_hosts', []);
+        $allowed = (array) config('services.'.$this->providerName().'.allowed_return_hosts', []);
 
         if ($host === null || ($allowed !== [] && ! in_array($host, $allowed, true))) {
             return null;

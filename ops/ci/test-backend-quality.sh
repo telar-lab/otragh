@@ -31,6 +31,7 @@ required_paths=(
   '/admin/audit-logs:'
   '/admin/retention-policy:'
   '/orders/{order}/payments:'
+  '/payments/zibal/callback:'
   '/payments/zarinpal/callback:'
   '/storefront:'
 )
