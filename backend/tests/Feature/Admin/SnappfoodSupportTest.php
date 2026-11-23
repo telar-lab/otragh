@@ -231,5 +231,4 @@ class SnappfoodSupportTest extends ApiTestCase
             ->assertOk()
             ->assertJsonMissingPath('data.is_snappfood');
     }
-
 }
