@@ -66,15 +66,15 @@ final class ZibalPaymentProvider implements PaymentProvider
         $reportedStatus = array_key_exists('status', $data) ? (int) $data['status'] : null;
 
         // 100 = freshly verified, 201 = already verified. Both are only accepted when the
-        // gateway-reported Rial amount matches this payment exactly (tamper guard) and, when
-        // Zibal returns a transaction status, that status is the paid state (1).
+        // gateway-reported Rial amount matches this payment exactly (tamper guard) and the transaction status is explicitly the paid state (1).
         $ok = in_array($result, [100, 201], true)
-            && ($reportedAmount === null || $reportedAmount === $amountTomans * 10)
-            && ($reportedStatus === null || $reportedStatus === 1);
+            && $reportedAmount !== null
+            && $reportedAmount === $amountTomans * 10
+            && $reportedStatus === 1;
 
         return [
             'ok' => $ok,
-            'already_verified' => $result === 201,
+            'already_verified' => $ok && $result === 201,
             'ref_id' => isset($data['refNumber']) ? (string) $data['refNumber'] : null,
             'card_pan' => isset($data['cardNumber']) ? (string) $data['cardNumber'] : null,
             'code' => $result,

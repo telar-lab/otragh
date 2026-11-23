@@ -36,6 +36,7 @@ class ZibalCallbackTest extends ApiTestCase
             'gateway.zibal.ir/v1/verify' => Http::response([
                 'result' => 100,
                 'amount' => 250000,
+                'status' => 1,
                 'refNumber' => 'ZIBAL-REF-1',
                 'cardNumber' => '6037****9876',
             ]),
@@ -58,6 +59,7 @@ class ZibalCallbackTest extends ApiTestCase
             'gateway.zibal.ir/v1/verify' => Http::response([
                 'result' => 100,
                 'amount' => 1000,
+                'status' => 1,
                 'refNumber' => 'ZIBAL-REF-2',
             ]),
         ]);

@@ -60,7 +60,7 @@ class ZibalPaymentProviderTest extends TestCase
     public function test_verify_treats_201_as_already_verified(): void
     {
         Http::fake([
-            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 201, 'amount' => 100000, 'refNumber' => 'REF-3']),
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 201, 'amount' => 100000, 'status' => 1, 'refNumber' => 'REF-3']),
         ]);
 
         $result = (new ZibalPaymentProvider(merchantId: 'zibal'))->verifyPayment('1', 10000);
@@ -68,6 +68,40 @@ class ZibalPaymentProviderTest extends TestCase
         $this->assertTrue($result['ok']);
         $this->assertTrue($result['already_verified']);
         $this->assertSame(201, $result['code']);
+    }
+
+    public function test_verify_rejects_successful_results_when_gateway_omits_amount(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::sequence()
+                ->push(['result' => 100, 'status' => 1, 'refNumber' => 'REF-NO-AMOUNT'])
+                ->push(['result' => 201, 'status' => 1, 'refNumber' => 'REF-ALREADY-NO-AMOUNT']),
+        ]);
+
+        $provider = new ZibalPaymentProvider(merchantId: 'zibal');
+
+        $fresh = $provider->verifyPayment('159634451', 50000);
+        $this->assertFalse($fresh['ok']);
+        $this->assertFalse($fresh['already_verified']);
+
+        $alreadyVerified = $provider->verifyPayment('159634451', 50000);
+        $this->assertFalse($alreadyVerified['ok']);
+        $this->assertFalse($alreadyVerified['already_verified']);
+    }
+
+    public function test_verify_rejects_successful_result_when_transaction_status_is_missing(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 100,
+                'amount' => 500000,
+                'refNumber' => 'REF-NO-STATUS',
+            ]),
+        ]);
+
+        $result = (new ZibalPaymentProvider(merchantId: 'zibal'))->verifyPayment('159634451', 50000);
+
+        $this->assertFalse($result['ok']);
     }
 
     public function test_request_payment_without_a_merchant_id_fails_closed(): void
