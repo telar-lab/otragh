@@ -164,4 +164,72 @@ class SnappfoodSupportTest extends ApiTestCase
             ->assertJsonPath('data.order.payment_method', 'cash')
             ->assertJsonPath('data.order.is_snappfood', false);
     }
+
+    public function test_customer_notes_are_limited_to_500_characters_on_create_and_update(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $created = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Notes Boundary',
+            'phone' => '09121234567',
+            'notes' => str_repeat('x', 500),
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.notes', str_repeat('x', 500));
+
+        $customerId = (int) $created->json('data.id');
+        $version = (int) $created->json('data.version');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson("/api/v1/admin/customers/{$customerId}", [
+                'version' => $version,
+                'notes' => str_repeat('x', 501),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('notes');
+    }
+
+    public function test_customer_order_detail_does_not_expose_internal_snappfood_classification(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->tracksStock()->create(['price' => 120000]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 10,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+
+        $this->actingAs($admin);
+
+        $created = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'payment_method' => 'card_to_card',
+            'is_snappfood' => true,
+        ]);
+
+        $created->assertCreated();
+        $orderId = (int) $created->json('data.order.id');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.is_snappfood', true);
+
+        $customer->refresh();
+
+        $this->actingAs($customer->user)
+            ->getJson("/api/v1/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonMissingPath('data.is_snappfood');
+    }
+
 }
