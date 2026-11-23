@@ -71,6 +71,26 @@ class PrelaunchResetTest extends ApiTestCase
         ])->assertStatus(422);
     }
 
+    public function test_admin_reset_is_blocked_in_production_without_deleting_business_data(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $this->actingAs($admin);
+
+        app()->detectEnvironment(fn (): string => 'production');
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/operations/prelaunch-reset', [
+            'confirmation' => 'RESET',
+            'backup_acknowledged' => true,
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('customers', ['id' => $customer->id]);
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
     public function test_admin_reset_wipes_business_data_keeps_admin_and_audit_logs(): void
     {
         Storage::fake('public');
