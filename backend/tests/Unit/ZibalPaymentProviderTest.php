@@ -70,6 +70,25 @@ class ZibalPaymentProviderTest extends TestCase
         $this->assertSame(201, $result['code']);
     }
 
+    public function test_verify_rejects_successful_results_when_gateway_omits_amount(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::sequence()
+                ->push(['result' => 100, 'status' => 1, 'refNumber' => 'REF-NO-AMOUNT'])
+                ->push(['result' => 201, 'status' => 1, 'refNumber' => 'REF-ALREADY-NO-AMOUNT']),
+        ]);
+
+        $provider = new ZibalPaymentProvider(merchantId: 'zibal');
+
+        $fresh = $provider->verifyPayment('159634451', 50000);
+        $this->assertFalse($fresh['ok']);
+        $this->assertFalse($fresh['already_verified']);
+
+        $alreadyVerified = $provider->verifyPayment('159634451', 50000);
+        $this->assertFalse($alreadyVerified['ok']);
+        $this->assertTrue($alreadyVerified['already_verified']);
+    }
+
     public function test_request_payment_without_a_merchant_id_fails_closed(): void
     {
         $this->expectExceptionMessage('Zibal merchant id is not configured.');
