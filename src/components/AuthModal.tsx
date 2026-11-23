@@ -13,6 +13,11 @@ import {
 } from '../api/customer';
 import logoImage from '../assets/images/otragh.jpg';
 import { requestSmsWebOtp } from '../otp/webOtp';
+import {
+  ADMIN_LOGIN_USERNAME,
+  isAdminLoginTrigger,
+  resolveAdminLoginUsername,
+} from '../auth/adminLoginInput';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -27,31 +32,6 @@ type AuthView =
   | 'customer_otp'
   | 'admin_forgot'
   | 'admin_forgot_verify';
-
-const ADMIN_TRIGGERS = new Set(['ادمین', 'admin', '09117400281', '۰۹۱۱۷۴۰۰۲۸۱']);
-const ADMIN_LOGIN_USERNAME = 'admin';
-
-function isAdminLoginTrigger(raw: string): boolean {
-  const trimmed = raw.trim().toLocaleLowerCase();
-  const converted = convertPersianDigitsToEnglish(raw).trim().toLocaleLowerCase();
-  return (
-    ADMIN_TRIGGERS.has(trimmed) ||
-    ADMIN_TRIGGERS.has(converted) ||
-    normalizeIranPhone(converted) === '09117400281'
-  );
-}
-
-function resolveAdminLoginUsername(raw: string): string {
-  const normalizedPhone = normalizeIranPhone(raw);
-  if (normalizedPhone === '09117400281') {
-    return '09117400281';
-  }
-  const converted = convertPersianDigitsToEnglish(raw).trim().toLocaleLowerCase();
-  if (converted === 'admin' || raw.trim() === 'ادمین') {
-    return ADMIN_LOGIN_USERNAME;
-  }
-  return converted || ADMIN_LOGIN_USERNAME;
-}
 
 // Task 8: Named constants for admin auto-login
 export const AUTO_LOGIN_PASTE_DELAY_MS = 300;
