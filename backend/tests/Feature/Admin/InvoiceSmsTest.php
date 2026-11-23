@@ -65,6 +65,28 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertSame(1, SmsMessage::query()->where('order_id', $orderId)->count());
     }
 
+    public function test_invoice_sms_is_allowed_for_card_to_card_snappfood_orders(): void
+    {
+        [$admin, $orderId] = $this->createPosOrder(
+            '09121110013',
+            'بریونی اسنپ‌فود',
+            50000,
+            'مشتری اسنپ',
+            'card_to_card',
+            true,
+        );
+
+        $this->actingAs($admin);
+        $response = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms");
+
+        $response->assertOk()
+            ->assertJsonPath('data.order_id', $orderId)
+            ->assertJsonPath('data.status', 'sent');
+    }
+
     public function test_invoice_sms_records_provider_failure_and_can_retry(): void
     {
         $provider = new class implements SmsProvider
@@ -208,6 +230,7 @@ class InvoiceSmsTest extends ApiTestCase
         int $price,
         string $name = 'مشتری تست',
         string $paymentMethod = 'cash',
+        bool $isSnappfood = false,
     ): array {
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create([
@@ -235,6 +258,7 @@ class InvoiceSmsTest extends ApiTestCase
             'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
             'discount' => 0,
             'payment_method' => $paymentMethod,
+            'is_snappfood' => $isSnappfood,
         ]);
         $response->assertCreated();
 

@@ -23,6 +23,7 @@ class StoreCustomerRequest extends FormRequest
             'gender' => ['sometimes', 'nullable', Rule::enum(CustomerGender::class)],
             'customer_code' => ['sometimes', 'nullable', 'string', 'max:10'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'customer_source' => ['sometimes', 'nullable', Rule::in(['snappfood', 'direct'])],
             'address' => ['sometimes', 'array'],
             'address.label' => ['required_with:address', 'string', 'max:64'],
             'address.recipient_name' => ['required_with:address', 'string', 'max:120'],
