@@ -79,8 +79,9 @@ Base URL: `/api/v1`
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
-| `POST /orders/{order}/payments` | `provider=zarinpal`, optional allow-listed `return_url`; idempotent | Payment attempt, amount, redirect URL/authority, expiry |
+| `POST /orders/{order}/payments` | Selected driver (`zibal` primary, `zarinpal` fallback), optional allow-listed `return_url`; idempotent | Payment attempt, amount, redirect URL/authority, expiry |
 | `GET /payments/{payment}` | Owned payment ID | Status, amount, provider reference, paid/refunded timestamps |
+| `GET /payments/zibal/callback` | Zibal browser-return `trackId` (query flags are ignored) | Server calls Zibal `/v1/verify`, checks `result IN (100,201)`, paid status and `amount === stored * 10`, then redirects to the same-origin payment result page |
 | `GET /payments/zarinpal/callback` | Zarinpal browser-return parameters such as authority/status | Server verifies the stored amount/order with Zarinpal, records the result idempotently, then redirects to the same-origin payment result page |
 | `POST /webhooks/payments/{provider}` | Reserved for a future provider that documents signed server webhooks; not assumed for Zarinpal | Provider-required acknowledgement; event stored idempotently |
 
@@ -92,7 +93,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 |---|---|---|
 | `GET /admin/dashboard` | `range=today|yesterday|7d|30d|custom`, optional `from`, `to` | Sales/payment/order/customer/top-item summaries |
 | `GET /admin/orders` | `search`, `status`, `order_type=immediate|preorder`, `delivery_date`, `delivery_slot_id`, `payment_method`, `sales_channel`, `customer_id`, `from`, `to`, pagination (`per_page` 1–100, default 25), `sort` in `created_at\|total_amount\|status` (default `created_at`), `direction` asc/desc (default desc) | Paginated order summaries (includes nested `customer` `{id,name,phone}` when loaded) and aggregate `meta.orders_count` / `meta.total_amount_sum`; version 1 channels are `storefront` and `pos` |
-| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method`, optional `delivery_fee`, `notes`; idempotent; server assigns the `pos` sales channel | Transactionally created order and printable invoice payload (does **not** send SMS) |
+| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method=online\|pos\|cash\|card_to_card`, optional `is_snappfood`, `delivery_fee`, `notes`; `card_to_card` and `is_snappfood=true` must be sent together; idempotent; server assigns the `pos` sales channel | Transactionally created order and printable invoice payload including `is_snappfood` (does **not** send SMS) |
 | `GET /admin/orders/{order}` | Order ID | Full order (`items.options`, `status_history`, `customer`, `sales_channel`, void fields); payments/audit references deferred |
 | `PATCH /admin/orders/{order}` | `version` required; optional `items[]`, `manual_discount`, `delivery_fee`, `payment_method`, `notes`; `reason` required for financial edits. Allowed on `pending`/`confirmed` only | Repriced order, inventory adjustments, new version |
 | `POST /admin/orders/{order}/transitions` | `to_status` in `confirmed\|completed\|cancelled`; optional `reason`, `estimated_ready_at`. Allowed: `pending→confirmed\|cancelled`, `confirmed→completed\|cancelled` | `{ order }` (updated); cancel path reverses inventory/coupon |
@@ -105,7 +106,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
 | `GET /admin/customers` | `search`, `segment=all|birthday_today|inactive|churn`, date filters, pagination/sort | Paginated customer summaries |
-| `POST /admin/customers` | `name`, `phone`, optional `birth_date`, `address`, `addresses[]`, `notes` | Created unclaimed customer and membership/customer codes |
+| `POST /admin/customers` | `name`, `phone`, optional `birth_date`, `address`, `addresses[]`, `notes`, `customer_source=snappfood\|direct` | Created unclaimed customer, membership/customer codes and `customer_source` |
 | `GET /admin/customers/{customer}` | Customer ID, membership code, or customer code | Profile, addresses, aggregates, claim state, recent orders |
 | `PATCH /admin/customers/{customer}` | `version`; editable fields including `birth_date` | Updated customer |
 | `DELETE /admin/customers/{customer}` | `reason`; archive/anonymize policy, never delete financial records | Archive/anonymization result |

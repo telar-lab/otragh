@@ -49,6 +49,9 @@ jobs:
         run: npm test
 
       - name: Build production frontend
+        env:
+          VITE_SNAPFOOD_FIELDS: 'true'
+          VITE_CARD_TO_CARD: 'true'
         run: npm run build
 
       - name: Test cPanel packaging, deployment, and pull trigger

@@ -10,8 +10,8 @@
 ## تصمیم اتخاذ شده (Decision)
 1. تمرکز تمامی فلگ‌های رفتاری در ماژول پیکربندی یکپارچه `src/config/features.ts`.
 2. مقید کردن فعال‌سازی قابلیت‌ها به متغیرهای محیطی با پیشوند استاندارد `VITE_`:
-   - `SNAPFOOD_CUSTOMER_FIELDS_ENABLED`: مشروط به `import.meta.env.VITE_SNAPFOOD_FIELDS === 'true'` (پیش‌فرض: `false`).
-   - `CARD_TO_CARD_ENABLED`: مشروط به `import.meta.env.VITE_CARD_TO_CARD === 'true'` (پیش‌فرض: `false`).
+   - `SNAPFOOD_CUSTOMER_FIELDS_ENABLED`: مشروط به `import.meta.env.VITE_SNAPFOOD_FIELDS === 'true'`. از نوامبر ۲۰۲۶ بک‌اند این فیلدها را پشتیبانی می‌کند و مقدار آن در بیلدهای CI برابر `'true'` است.
+   - `CARD_TO_CARD_ENABLED`: مشروط به `import.meta.env.VITE_CARD_TO_CARD === 'true'`. از نوامبر ۲۰۲۶ بک‌اند `card_to_card` را می‌پذیرد و مقدار آن در بیلدهای CI برابر `'true'` است.
    - `ORDERS_POLLING_ENABLED`: فعال به صورت پیش‌فرض، مگر آنکه `import.meta.env.VITE_ORDERS_POLLING === 'false'` باشد (`true`).
    - `DEMO_MODE_ENABLED`: مشروط به `import.meta.env.VITE_DEMO_MODE === 'true'` (پیش‌فرض: `false`)؛ کنترل‌کننده فعال بودن داده‌های نمایشی، ذخیره‌سازی آفلاین `otragh_customers`/`otragh_orders` و حالت بدون اتصال به سرور.
    - `getDemoAdminCredentials()`: دسترسی پویا به `VITE_DEMO_ADMIN_PHONE` و `VITE_DEMO_ADMIN_PASSWORD` **فقط** زمانی که `DEMO_MODE_ENABLED === true` باشد؛ در غیر این صورت رشته خالی برمی‌گرداند تا مقادیر ورود نمایشی به صورت ایستا وارد باندل پروداکشن نشوند.
@@ -25,4 +25,5 @@
 ## پیامدها (Consequences)
 - فایل الگوی `.env.example` شامل پیش‌فرض‌های ایمن است (`VITE_DEMO_MODE=false` و مقادیر خالی برای `VITE_DEMO_ADMIN_PHONE` و `VITE_DEMO_ADMIN_PASSWORD`).
 - فایل `.env.local` فقط برای توسعه محلی استفاده می‌شود و نباید در مخزن یا روی بیلد پروداکشن قرار گیرد.
-- تا زمان اعلام آمادگی رسمی سرور بک‌اند برای پذیرش فیلدهای جدید، قابلیت‌های وابسته به سرور در محیط پروداکشن به صورت پیش‌فرض در وضعیت خاموش نگه داشته می‌شوند.
+- بک‌اند از نوامبر ۲۰۲۶ فیلدهای `is_snappfood`، `customer_source` و روش پرداخت `card_to_card` را ذخیره می‌کند؛ بنابراین این دو فلگ در ورک‌فلوی بیلد (`frontend-cpanel.yml` و `backend-cpanel.yml`) با `VITE_SNAPFOOD_FIELDS: 'true'` و `VITE_CARD_TO_CARD: 'true'` روشن می‌شوند. خاموش‌کردن اضطراری = حذف همان دو خط env و بیلد مجدد.
+- `VITE_PAYMENT_LINKS` و `VITE_ONLINE_PAYMENT` همچنان خاموش می‌مانند تا اندپوینت‌های لینک پرداخت/چک‌اوت جدید در بک‌اند پیاده‌سازی شوند (باگ نبودن قابلیت نیست؛ وابستگی به بک‌اند است).

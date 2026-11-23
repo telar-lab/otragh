@@ -131,6 +131,7 @@ Set in `$HOME/otragh-app/shared/.env`:
   - `OTRAGH_OTP_BALE_SAFIR_ENABLED=true` + `BALE_SAFIR_API_ACCESS_KEY` + `BALE_SAFIR_BOT_ID` from Bale business [Safir](https://docs.bale.ai/safir)
   - Staging-only ops mirror (plaintext OTP to staff chats): `OTRAGH_OTP_OPS_MIRROR_ENABLED=true` + `OTRAGH_OTP_OPS_TELEGRAM_BOT_TOKEN` + `OTRAGH_OTP_OPS_TELEGRAM_CHAT_ID` (and/or Bale bot token + chat id). **Leave disabled on production.** After editing shared `.env`, you must **redeploy backend** (or run `php artisan config:cache`) — deploy writes `config:cache`, so flag changes are invisible until then. Empty git commits do **not** trigger Backend CI (path filters).
   - If cPanel cannot reach Telegram (outbound timeouts to `api.telegram.org` / `gatewayapi.telegram.org`), deploy [`ops/telegram-relay`](../../ops/telegram-relay/README.md) on Vercel and set `OTRAGH_OTP_TELEGRAM_RELAY_URL` + `OTRAGH_OTP_TELEGRAM_RELAY_SECRET` (same secret as Vercel `RELAY_SECRET`). Ops mirror and Gateway then call Vercel; tokens stay in Laravel `.env`.
+- Payment gateway (Zibal): `OTRAGH_PAYMENT_DRIVER=zibal`, `ZIBAL_MERCHANT_ID` (from panel.zibal.ir → درگاه پرداخت), and `ZIBAL_CALLBACK_URL=https://<host>/api/v1/payments/zibal/callback`. Outside production, `ZIBAL_MERCHANT_ID` falls back to the sandbox merchant `zibal`, so staging can pass a real test round-trip before the live merchant is pasted. `ZIBAL_ALLOWED_RETURN_HOSTS` is a comma-separated allow-list for SPA return URLs (empty = same-request Host only). Zarinpal stays available via `OTRAGH_PAYMENT_DRIVER=zarinpal` + `ZARINPAL_*` as a rollback path.
 - `OTRAGH_DEBUG_TOKEN` on staging only, for the temporary diagnostic API (see below); leave unset on production so the routes 404
 
 `ops/cpanel/deploy-backend.sh` runs `php artisan otragh:validate-environment --deploy` before migrations. Locally: `php artisan otragh:validate-environment`.
@@ -208,7 +209,7 @@ Production must not reuse the staging database, app root, document root, storage
 
 `deploy-backend.sh` refuses a production config whose `PUBLIC_PATH` contains `dev.otragh3.ir`, whose `APP_ROOT` is `$HOME/otragh-app`, or whose `RELEASES_PATH` is the staging release directory.
 
-On `APP_URL=https://otragh3.ir`, `php artisan otragh:validate-environment --deploy` requires `APP_ENV=production`, `OTRAGH_SMS_DRIVER=smsir`, invoice template id, `OTRAGH_PAYMENT_DRIVER=zarinpal`, a Zarinpal callback on `otragh3.ir`, and a database name that does not contain `staging`. `OTRAGH_DEBUG_TOKEN` and the OTP ops mirror must be unset. Do not commit that `.env`.
+On `APP_URL=https://otragh3.ir`, `php artisan otragh:validate-environment --deploy` requires `APP_ENV=production`, `OTRAGH_SMS_DRIVER=smsir`, invoice template id, `OTRAGH_PAYMENT_DRIVER=zibal` (or `zarinpal` during a rollback), the matching callback on `otragh3.ir` (`ZIBAL_CALLBACK_URL` or `ZARINPAL_CALLBACK_URL`), and a database name that does not contain `staging`. `OTRAGH_DEBUG_TOKEN` and the OTP ops mirror must be unset. Do not commit that `.env`.
 
 ### One-time cPanel setup
 
