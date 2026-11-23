@@ -16,6 +16,8 @@ final class PrelaunchResetController extends Controller
         PrelaunchResetService $reset,
         IdempotencyService $idempotency,
     ): JsonResponse {
+        $reset->assertEnabled();
+
         $key = $request->header('Idempotency-Key');
         if (! is_string($key) || $key === '') {
             return ApiResponse::error('Idempotency-Key header is required.', 'VALIDATION_FAILED', 422, [
