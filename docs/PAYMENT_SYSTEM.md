@@ -275,6 +275,10 @@ payments (N) <──── payment_attempts (N)
 
 ---
 
+### Zibal verify amount guard
+
+The gateway response must include a non-null `amount` exactly equal to the stored Toman amount multiplied by 10. Missing, null, or mismatched amounts are rejected for both result 100 and 201; the payment is never settled based on result code alone.
+
 ## ۱۱. پروتکل اتصال Backend به درگاه زیبال
 
 1. **Request (`POST https://gateway.zibal.ir/v1/request`):** ارسال `merchant`, `amount: payable_toman * 10` (ریال), `callbackUrl`, و `orderId` یکتای تلاش پرداخت. دریافت `trackId` در صورت `result === 100` و ریدایرکت کاربر به `https://gateway.zibal.ir/start/{trackId}`.
