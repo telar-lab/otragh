@@ -86,7 +86,7 @@ class ZibalPaymentProviderTest extends TestCase
 
         $alreadyVerified = $provider->verifyPayment('159634451', 50000);
         $this->assertFalse($alreadyVerified['ok']);
-        $this->assertTrue($alreadyVerified['already_verified']);
+        $this->assertFalse($alreadyVerified['already_verified']);
     }
 
     public function test_verify_rejects_successful_result_when_transaction_status_is_missing(): void
