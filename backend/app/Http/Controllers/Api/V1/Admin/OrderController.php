@@ -8,7 +8,7 @@ use App\Http\Requests\Admin\StoreAdminOrderRequest;
 use App\Http\Requests\Admin\TransitionOrderRequest;
 use App\Http\Requests\Admin\UpdateAdminOrderRequest;
 use App\Http\Requests\Admin\VoidOrderRequest;
-use App\Http\Resources\OrderResource;
+use App\Http\Resources\AdminOrderResource;
 use App\Http\Resources\SmsMessageResource;
 use App\Models\Order;
 use App\Services\Idempotency\IdempotencyService;
@@ -93,7 +93,7 @@ final class OrderController extends Controller
         )->first();
 
         return ApiResponse::success(
-            OrderResource::collection($paginator->items())->resolve(),
+            AdminOrderResource::collection($paginator->items())->resolve(),
             [
                 'page' => $paginator->currentPage(),
                 'per_page' => $paginator->perPage(),
@@ -111,7 +111,7 @@ final class OrderController extends Controller
 
         $order->load(['items.options', 'statusHistory', 'redemption', 'customer', 'salesChannel', 'payments']);
 
-        return ApiResponse::success(OrderResource::make($order)->resolve());
+        return ApiResponse::success(AdminOrderResource::make($order)->resolve());
     }
 
     public function store(
@@ -128,7 +128,7 @@ final class OrderController extends Controller
                 $order = $orders->createPosOrder($request->validated(), $request->user());
 
                 return ApiResponse::success([
-                    'order' => OrderResource::make($order)->resolve(),
+                    'order' => AdminOrderResource::make($order)->resolve(),
                     'invoice' => $this->invoicePayload($order),
                 ], status: 201);
             },
@@ -139,7 +139,7 @@ final class OrderController extends Controller
     {
         $updated = $orders->adminUpdate($order, $request->validated(), $request->user());
 
-        return ApiResponse::success(['order' => OrderResource::make($updated)->resolve()]);
+        return ApiResponse::success(['order' => AdminOrderResource::make($updated)->resolve()]);
     }
 
     public function transitions(TransitionOrderRequest $request, Order $order, OrderService $orders): JsonResponse
@@ -152,7 +152,7 @@ final class OrderController extends Controller
             $request->user(),
         );
 
-        return ApiResponse::success(['order' => OrderResource::make($updated)->resolve()]);
+        return ApiResponse::success(['order' => AdminOrderResource::make($updated)->resolve()]);
     }
 
     public function void(VoidOrderRequest $request, Order $order, OrderService $orders): JsonResponse
@@ -165,7 +165,7 @@ final class OrderController extends Controller
         );
 
         return ApiResponse::success([
-            'order' => OrderResource::make($updated)->resolve(),
+            'order' => AdminOrderResource::make($updated)->resolve(),
             'reversal' => ['inventory' => true, 'refund_method' => $updated->refund_method],
         ]);
     }
