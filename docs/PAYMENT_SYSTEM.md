@@ -290,7 +290,7 @@ The gateway response must include a non-null `amount` exactly equal to the store
 3. **Inquiry (`POST https://gateway.zibal.ir/v1/inquiry`):** برای تعیین تکلیف تراکنش‌های `pending` و `unknown` هنگام کلیک کاربر روی «بررسی مجدد وضعیت پرداخت» یا در Cron Job مغایرت‌گیری.
 
 ### وضعیت پیاده‌سازی بک‌اند (نوامبر ۲۰۲۶)
-- آداپتور `App\Services\Payment\ZibalPaymentProvider` با `PaymentProvider` پیاده‌سازی شده است: درخواست با `amount = toman * 10`، verify با بررسی `result IN (100,201)`، تطبیق `amount` و (در صورت وجود) `status === 1`.
+- آداپتور `App\Services\Payment\ZibalPaymentProvider` با `PaymentProvider` پیاده‌سازی شده است: درخواست با `amount = toman * 10`؛ Verify فقط با `result IN (100,201)`، وجود و تطبیق دقیق `amount` و وجود `status === 1` معتبر است. نبودن هر یک از فیلدهای مبلغ یا وضعیت، پرداخت را رد می‌کند.
 - مسیر بازگشت `GET /api/v1/payments/zibal/callback` با پارامتر `trackId` پیاده‌سازی شده و تسویه فقط داخل تراکنش دیتابیس و پس از Verify سرور به سرور انجام می‌شود؛ پارامترهای `success`/`status` مرورگر هرگز ملاک نیستند.
 - انتخاب درگاه با `OTRAGH_PAYMENT_DRIVER=zibal` و کلید `ZIBAL_MERCHANT_ID` انجام می‌شود. مسیر و آداپتور زرین‌پال برای بازگشت اضطراری حفظ شده است.
 - **لینک پرداخت فاکتور (`/pay/:token`) هنوز در بک‌اند پیاده‌سازی نشده است** و فلگ `VITE_PAYMENT_LINKS` عمداً خاموش است؛ این بخش با پیاده‌سازی زیبال هم‌ارز نیست.
