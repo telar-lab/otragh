@@ -65,6 +65,13 @@ final class PrelaunchResetService
         ];
     }
 
+    public function assertEnabled(): void
+    {
+        if (app()->environment('production')) {
+            throw new HttpException(403, 'Pre-launch reset is disabled in production.');
+        }
+    }
+
     /**
      * @return array{
      *     deleted: array<string, int>,
@@ -73,13 +80,6 @@ final class PrelaunchResetService
      *     next_customer_code: string
      * }
      */
-    public function assertEnabled(): void
-    {
-        if (app()->environment('production')) {
-            throw new HttpException(403, 'Pre-launch reset is disabled in production.');
-        }
-    }
-
     public function run(?Authenticatable $actor = null): array
     {
         $this->assertEnabled();
