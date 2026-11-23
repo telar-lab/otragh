@@ -171,6 +171,12 @@ class SnappfoodSupportTest extends ApiTestCase
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
 
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Too Long Notes',
+            'phone' => '09121234568',
+            'notes' => str_repeat('x', 501),
+        ])->assertUnprocessable()->assertJsonValidationErrors('notes');
+
         $created = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
             'name' => 'Notes Boundary',
             'phone' => '09121234567',
