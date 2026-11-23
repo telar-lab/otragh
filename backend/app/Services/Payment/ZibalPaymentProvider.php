@@ -70,7 +70,7 @@ final class ZibalPaymentProvider implements PaymentProvider
         // Zibal returns a transaction status, that status is the paid state (1).
         $ok = in_array($result, [100, 201], true)
             && ($reportedAmount === null || $reportedAmount === $amountTomans * 10)
-            && ($reportedStatus === null || $reportedStatus === 1);
+            && $reportedStatus === 1;
 
         return [
             'ok' => $ok,
