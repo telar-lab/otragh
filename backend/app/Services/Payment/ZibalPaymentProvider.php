@@ -71,7 +71,7 @@ final class ZibalPaymentProvider implements PaymentProvider
         $ok = in_array($result, [100, 201], true)
             && $reportedAmount !== null
             && $reportedAmount === $amountTomans * 10
-            && ($reportedStatus === null || $reportedStatus === 1);
+            && $reportedStatus === 1;
 
         return [
             'ok' => $ok,
