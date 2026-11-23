@@ -16,6 +16,7 @@ import { requestSmsWebOtp } from '../otp/webOtp';
 import {
   ADMIN_LOGIN_USERNAME,
   isAdminLoginTrigger,
+  normalizeLoginIdentifierInput,
   resolveAdminLoginUsername,
 } from '../auth/adminLoginInput';
 
@@ -775,17 +776,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <span>شماره همراه:</span>
                 </label>
                 <input
-                  type="tel"
+                  type="text"
+                  inputMode="text"
                   required
-                  autoComplete="tel"
-                  name="phone"
+                  autoComplete="username"
+                  name="username"
                   value={username}
                   onPaste={() => {
                     adminLastInputSourceRef.current = 'paste';
                   }}
                   onChange={(e) => {
                     const rawVal = e.target.value;
-                    const converted = convertPersianDigitsToEnglish(rawVal);
+                    const converted = normalizeLoginIdentifierInput(rawVal);
                     setUsername(converted);
                     const isTrigger = isAdminLoginTrigger(rawVal);
                     setAdminMode(isTrigger);

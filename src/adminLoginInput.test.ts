@@ -6,7 +6,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ADMIN_LOGIN_USERNAME, isAdminLoginTrigger, resolveAdminLoginUsername } from './auth/adminLoginInput';
+import {
+  ADMIN_LOGIN_USERNAME,
+  isAdminLoginTrigger,
+  normalizeLoginIdentifierInput,
+  resolveAdminLoginUsername,
+} from './auth/adminLoginInput';
 
 describe('Admin login input (production parity)', () => {
   it('authenticates the admin phone number as the admin username, not the phone itself', () => {
@@ -33,6 +38,16 @@ describe('Admin login input (production parity)', () => {
   it('does not treat ordinary customer phone numbers as admin logins', () => {
     assert.equal(isAdminLoginTrigger('09121234567'), false);
     assert.equal(isAdminLoginTrigger(''), false);
+  });
+
+  it('keeps letters typable in the sign-in identifier field and only converts digits', () => {
+    // Regression: the field used a numeric keyboard/input, so "admin" or "ادمین" could not be typed.
+    assert.equal(normalizeLoginIdentifierInput('admin'), 'admin');
+    assert.equal(normalizeLoginIdentifierInput('Admin'), 'Admin');
+    assert.equal(normalizeLoginIdentifierInput('ادمین'), 'ادمین');
+    assert.equal(normalizeLoginIdentifierInput('۰۹۱۱۷۴۰۰۲۸۱'), '09117400281');
+    assert.equal(normalizeLoginIdentifierInput('admin ۱۲۳'), 'admin 123');
+    assert.equal(normalizeLoginIdentifierInput(''), '');
   });
 
   it('falls back to the admin username when the input is empty', () => {

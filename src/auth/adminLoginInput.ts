@@ -25,6 +25,18 @@ export function isAdminLoginTrigger(raw: string): boolean {
   );
 }
 
+/**
+ * Normalizes what the operator types in the sign-in identifier field.
+ *
+ * Only Persian/Arabic-Indic digits are converted to English digits; letters and spaces are kept
+ * untouched so `admin` / `ادمین` can be typed on desktop and mobile keyboards. Stripping to digits
+ * here (or using a numeric-only input) is what previously made the username field impossible to type
+ * into on phones.
+ */
+export function normalizeLoginIdentifierInput(raw: string): string {
+  return convertPersianDigitsToEnglish(raw);
+}
+
 /** Resolve any accepted admin trigger (including the admin phone) to the real admin username. */
 export function resolveAdminLoginUsername(raw: string): string {
   if (isAdminLoginTrigger(raw)) {
