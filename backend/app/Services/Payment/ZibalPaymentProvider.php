@@ -74,7 +74,7 @@ final class ZibalPaymentProvider implements PaymentProvider
 
         return [
             'ok' => $ok,
-            'already_verified' => $result === 201,
+            'already_verified' => $ok && $result === 201,
             'ref_id' => isset($data['refNumber']) ? (string) $data['refNumber'] : null,
             'card_pan' => isset($data['cardNumber']) ? (string) $data['cardNumber'] : null,
             'code' => $result,
