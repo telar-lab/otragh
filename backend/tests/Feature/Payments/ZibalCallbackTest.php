@@ -72,6 +72,63 @@ class ZibalCallbackTest extends ApiTestCase
         $this->assertNull($payment->paid_at);
     }
 
+    public function test_incomplete_verify_response_leaves_the_payment_reconcilable(): void
+    {
+        [$payment] = $this->createPayment('T-ZIBAL-3', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 100,
+                'refNumber' => 'ZIBAL-REF-NO-AMOUNT',
+            ]),
+        ]);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-3&success=1')
+            ->assertRedirect();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+        $this->assertNull($payment->failed_at);
+    }
+
+    public function test_fractional_verify_amount_does_not_settle_the_payment(): void
+    {
+        [$payment] = $this->createPayment('T-ZIBAL-4', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 100,
+                'amount' => 250000.5,
+                'status' => 1,
+                'refNumber' => 'ZIBAL-REF-FRACTION',
+            ]),
+        ]);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-4&success=1')
+            ->assertRedirect();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+    }
+
+    public function test_provider_outage_leaves_the_payment_pending_instead_of_failed(): void
+    {
+        [$payment] = $this->createPayment('T-ZIBAL-5', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 100], 500),
+        ]);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-5&success=1')
+            ->assertRedirect();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->failed_at);
+    }
+
     public function test_callback_without_track_id_redirects_to_invalid(): void
     {
         $this->get('/api/v1/payments/zibal/callback?success=1')

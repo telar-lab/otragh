@@ -1,0 +1,242 @@
+<?php
+
+namespace Tests\Feature\Payments;
+
+use App\Enums\PaymentStatus;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\SalesChannel;
+use App\Models\StoreSetting;
+use App\Services\Payment\PaymentService;
+use Database\Seeders\LegalDocumentsSeeder;
+use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Tests\ApiTestCase;
+
+class ZibalReconciliationTest extends ApiTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
+        $this->seed(LegalDocumentsSeeder::class);
+        config([
+            'otragh.payment.driver' => 'zibal',
+            'services.zibal.merchant_id' => 'zibal',
+            'app.url' => 'https://dev.otragh3.ir',
+        ]);
+    }
+
+    public function test_inquiry_paid_but_unverified_status_is_settled_only_by_a_matching_verify(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-1', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response([
+                'result' => 100,
+                'status' => 2,
+                'amount' => 250000,
+                'refNumber' => 'REF-INQ-1',
+            ]),
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 100,
+                'amount' => 250000,
+                'status' => 1,
+                'refNumber' => 'REF-INQ-1',
+                'cardNumber' => '6037****2222',
+            ]),
+        ]);
+
+        $this->assertSame(1, app(PaymentService::class)->reconcilePending());
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame('REF-INQ-1', $payment->ref_id);
+        $this->assertNotNull($payment->paid_at);
+
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/v1/verify'));
+    }
+
+    public function test_inquiry_paid_but_unverified_status_is_not_settled_when_verify_reports_a_failed_transaction(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-2', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 2, 'amount' => 250000]),
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 202, 'message' => 'transaction failed']),
+        ]);
+
+        app(PaymentService::class)->reconcilePending();
+
+        $payment->refresh();
+        $this->assertNotSame(PaymentStatus::Paid, $payment->status);
+        $this->assertNull($payment->paid_at);
+        $this->assertNull($payment->ref_id);
+    }
+
+    public function test_inquiry_paid_but_unverified_status_is_not_settled_when_verify_amount_differs(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-3', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 2, 'amount' => 250000]),
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 100, 'amount' => 1000, 'status' => 1]),
+        ]);
+
+        app(PaymentService::class)->reconcilePending();
+
+        $payment->refresh();
+        $this->assertNotSame(PaymentStatus::Paid, $payment->status);
+        $this->assertNull($payment->paid_at);
+    }
+
+    public function test_inquiry_paid_status_alone_never_settles_the_payment(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-4', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 1, 'amount' => 250000]),
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 202, 'message' => 'transaction failed']),
+        ]);
+
+        app(PaymentService::class)->reconcilePending();
+
+        $payment->refresh();
+        $this->assertNotSame(PaymentStatus::Paid, $payment->status);
+        $this->assertNull($payment->paid_at);
+    }
+
+    public function test_inquiry_paid_status_with_an_incomplete_verify_response_stays_reconcilable(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-5', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 1, 'amount' => 250000]),
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 100, 'refNumber' => 'REF-NO-AMOUNT']),
+        ]);
+
+        app(PaymentService::class)->reconcilePending();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+    }
+
+    public function test_inquiry_reports_a_definitive_failure_without_calling_verify(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-6', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 3]),
+        ]);
+
+        app(PaymentService::class)->reconcilePending();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Failed, $payment->status);
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/v1/verify'));
+    }
+
+    public function test_inquiry_with_a_fractional_status_leaves_the_payment_pending(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-7', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response('{"result": 100, "status": 2.0, "amount": 250000}'),
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 100, 'amount' => 250000, 'status' => 1]),
+        ]);
+
+        app(PaymentService::class)->reconcilePending();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/v1/verify'));
+    }
+
+    public function test_inquiry_transport_failure_leaves_the_payment_pending(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-8', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => fn () => throw new ConnectionException('Operation timed out'),
+        ]);
+
+        $this->assertSame(1, app(PaymentService::class)->reconcilePending());
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+    }
+
+    public function test_providers_without_inquiry_still_reconcile_through_verify(): void
+    {
+        config([
+            'otragh.payment.driver' => 'zarinpal',
+            'services.zarinpal.merchant_id' => 'merchant',
+            'services.zarinpal.sandbox' => true,
+        ]);
+
+        [$payment] = $this->createPayment('T-RECON-9', 25000, provider: 'zarinpal');
+
+        Http::fake([
+            'sandbox.zarinpal.com/pg/v4/payment/verify.json' => Http::response([
+                'data' => ['code' => 100, 'ref_id' => 'ZP-RECON-1', 'card_pan' => '6037****3333'],
+                'errors' => [],
+            ]),
+        ]);
+
+        app(PaymentService::class)->reconcilePending();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame('ZP-RECON-1', $payment->ref_id);
+    }
+
+    /**
+     * @return array{0: Payment, 1: Order}
+     */
+    private function createPayment(string $trackId, int $amountTomans, string $provider = 'zibal'): array
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $channelId = SalesChannel::query()->where('code', 'storefront')->value('id');
+
+        $order = Order::query()->create([
+            'order_number' => 'T-'.$trackId,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channelId,
+            'status' => 'pending',
+            'order_type' => 'immediate',
+            'payment_method' => 'online',
+            'subtotal' => $amountTomans,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => $amountTomans,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'x'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $payment = Payment::query()->create([
+            'order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'provider' => $provider,
+            'status' => PaymentStatus::Redirected,
+            'amount' => $amountTomans,
+            'currency' => 'IRT',
+            'authority' => $trackId,
+            'version' => 1,
+        ]);
+
+        $payment->forceFill(['created_at' => now('UTC')->subMinutes(30)]);
+        $payment->save();
+
+        return [$payment, $order];
+    }
+}

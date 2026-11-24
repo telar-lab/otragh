@@ -57,6 +57,9 @@ final class PaymentService
         try {
             $result = $this->provider->requestPayment(
                 amountTomans: $amount,
+                // order_number is the stable, unique business identifier of the order; the
+                // gateway orderId must never be the human-readable description.
+                orderId: (string) $order->order_number,
                 description: 'سفارش '.$order->order_number,
                 callbackUrl: $this->callbackUrl(),
                 mobile: $customer->normalized_phone,
@@ -188,31 +191,34 @@ final class PaymentService
                 return ['payment' => $payment, 'outcome' => 'failed'];
             }
 
-            $result = $this->verifyWithProvider($payment);
+            try {
+                $result = $this->verifyWithProvider($payment);
+            } catch (Throwable $e) {
+                // A transport failure or provider outage is not a payment decision: keep the
+                // payment reconcilable instead of failing it.
+                $this->recordFailedAttempt($payment, PaymentAttemptType::Verify, $e->getMessage());
+                Log::warning('Payment verify failed transiently; payment left pending.', ['payment_id' => $payment->id]);
+
+                return ['payment' => $payment, 'outcome' => 'pending'];
+            }
+
+            if ($result['state'] === 'unknown') {
+                Log::warning('Payment verify was inconclusive; payment left pending.', [
+                    'payment_id' => $payment->id,
+                    'provider_code' => $result['code'],
+                ]);
+
+                return ['payment' => $payment, 'outcome' => 'pending'];
+            }
 
             if (! $result['ok']) {
-                $payment->forceFill(['status' => PaymentStatus::Failed, 'failed_at' => Carbon::now('UTC')]);
-                $payment->bumpVersion();
-                $payment->save();
+                $this->recordFailedAttempt($payment, PaymentAttemptType::Verify, 'Provider reported an unsuccessful payment.');
+                $this->markFailed($payment);
 
                 return ['payment' => $payment, 'outcome' => 'failed'];
             }
 
-            $payment->forceFill([
-                'status' => PaymentStatus::Paid,
-                'ref_id' => $result['ref_id'],
-                'card_pan' => $result['card_pan'],
-                'paid_at' => Carbon::now('UTC'),
-            ]);
-            $payment->bumpVersion();
-            $payment->save();
-
-            $this->auditLogger->record(
-                action: 'payment.paid',
-                resourceType: 'payment',
-                resourceId: (string) $payment->id,
-                after: ['order_id' => $payment->order_id, 'ref_id' => $result['ref_id']],
-            );
+            $this->markPaid($payment, $result);
 
             return ['payment' => $payment, 'outcome' => 'paid'];
         });
@@ -254,33 +260,73 @@ final class PaymentService
             }
 
             try {
+                $inquiry = $this->provider->inquiryPayment((string) $locked->authority);
+            } catch (Throwable) {
+                Log::warning('Payment inquiry failed; payment left pending.', ['payment_id' => $locked->id]);
+
+                return;
+            }
+
+            PaymentAttempt::query()->create([
+                'payment_id' => $locked->id,
+                'attempt_type' => PaymentAttemptType::Reconcile,
+                'provider_status_code' => $inquiry['code'],
+                'success' => $inquiry['ok'],
+                'meta' => [
+                    'supported' => $inquiry['supported'],
+                    'state' => $inquiry['state'],
+                    'status' => $inquiry['status'],
+                    'amount' => $inquiry['amount'],
+                ],
+                'created_at' => Carbon::now('UTC'),
+            ]);
+
+            if ($inquiry['supported']) {
+                if ($inquiry['state'] === 'failed') {
+                    $this->markFailed($locked);
+
+                    return;
+                }
+
+                if ($inquiry['state'] === 'pending') {
+                    if ($locked->expires_at !== null && $locked->expires_at->isPast()) {
+                        $locked->forceFill(['status' => PaymentStatus::Expired]);
+                        $locked->bumpVersion();
+                        $locked->save();
+                    }
+
+                    return;
+                }
+
+                // Only `paid` and `verify_required` move on to verify. Inquiry by itself,
+                // including Zibal status 1, never settles a payment.
+                if (! in_array($inquiry['state'], ['paid', 'verify_required'], true)) {
+                    return;
+                }
+            }
+
+            try {
                 $result = $this->verifyWithProvider($locked);
             } catch (Throwable) {
-                Log::warning('Payment reconcile request failed.', ['payment_id' => $locked->id]);
+                Log::warning('Payment reconcile verify failed; payment left pending.', ['payment_id' => $locked->id]);
 
                 return;
             }
 
             if ($result['ok']) {
-                $locked->forceFill([
-                    'status' => PaymentStatus::Paid,
-                    'ref_id' => $result['ref_id'],
-                    'card_pan' => $result['card_pan'],
-                    'paid_at' => Carbon::now('UTC'),
-                ]);
-            } elseif ($locked->expires_at !== null && $locked->expires_at->isPast()) {
-                $locked->forceFill(['status' => PaymentStatus::Expired]);
-            } else {
+                $this->markPaid($locked, $result);
+
                 return;
             }
 
-            $locked->bumpVersion();
-            $locked->save();
+            if ($result['state'] === 'unpaid') {
+                $this->markFailed($locked);
+            }
         });
     }
 
     /**
-     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int}
+     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string}
      */
     private function verifyWithProvider(Payment $payment): array
     {
@@ -292,10 +338,54 @@ final class PaymentService
             'provider_status_code' => $result['code'],
             'provider_ref' => $result['ref_id'],
             'success' => $result['ok'],
+            'meta' => ['state' => $result['state']],
             'created_at' => Carbon::now('UTC'),
         ]);
 
         return $result;
+    }
+
+    /**
+     * @param  array{ref_id: ?string, card_pan: ?string}  $result
+     */
+    private function markPaid(Payment $payment, array $result): void
+    {
+        $payment->forceFill([
+            'status' => PaymentStatus::Paid,
+            'ref_id' => $result['ref_id'],
+            'card_pan' => $result['card_pan'],
+            'paid_at' => Carbon::now('UTC'),
+        ]);
+        $payment->bumpVersion();
+        $payment->save();
+
+        $this->auditLogger->record(
+            action: 'payment.paid',
+            resourceType: 'payment',
+            resourceId: (string) $payment->id,
+            after: ['order_id' => $payment->order_id, 'ref_id' => $result['ref_id']],
+        );
+    }
+
+    private function markFailed(Payment $payment): void
+    {
+        $payment->forceFill([
+            'status' => PaymentStatus::Failed,
+            'failed_at' => Carbon::now('UTC'),
+        ]);
+        $payment->bumpVersion();
+        $payment->save();
+    }
+
+    private function recordFailedAttempt(Payment $payment, PaymentAttemptType $type, string $message): void
+    {
+        PaymentAttempt::query()->create([
+            'payment_id' => $payment->id,
+            'attempt_type' => $type,
+            'success' => false,
+            'error_message' => substr($message, 0, 500),
+            'created_at' => Carbon::now('UTC'),
+        ]);
     }
 
     private function providerName(): string
