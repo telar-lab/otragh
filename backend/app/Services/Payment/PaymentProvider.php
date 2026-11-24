@@ -22,10 +22,16 @@ interface PaymentProvider
      * `state` is the settlement decision:
      * - `paid`: the provider confirms a successful payment for the exact stored amount;
      * - `unpaid`: the provider definitively reports no successful payment;
+     * - `review_required`: the payment is neither settled nor failed automatically (reported
+     *   amount differs from the stored amount, or the provider reports a refund/reversal);
+     *   the payment stays reconcilable and needs a financial review;
      * - `unknown`: the answer is inconclusive (transport/config/incomplete payload), so the
      *   payment must stay pending and be retried, never settled or failed.
      *
-     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string}
+     * `amount` and `expected_amount` are the reported and expected Rial amounts when the
+     * provider exposes them, so a discrepancy can be investigated later.
+     *
+     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string, amount?: ?int, expected_amount?: ?int}
      */
     public function verifyPayment(string $authority, int $amountTomans): array;
 
@@ -37,8 +43,10 @@ interface PaymentProvider
      * - `paid`: the provider reports a verified payment;
      * - `verify_required`: the payment happened but is not verified yet (Zibal status 2);
      * - `pending`: still awaiting payment;
-     * - `failed`: definitively unsuccessful;
-     * - `unknown`: inconclusive.
+     * - `failed`: definitively unsuccessful (documented decline statuses only);
+     * - `review_required`: refund/reversal states: money moved, so the payment needs review
+     *   and must be neither settled nor failed automatically;
+     * - `unknown`: inconclusive (configuration errors, missing or malformed payload).
      *
      * Inquiry never settles a payment on its own: `paid` and `verify_required` only ask the
      * caller to run a server-side verify.

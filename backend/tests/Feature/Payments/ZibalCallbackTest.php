@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Enums\PaymentAttemptType;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use Database\Seeders\LegalDocumentsSeeder;
@@ -68,8 +70,19 @@ class ZibalCallbackTest extends ApiTestCase
             ->assertRedirect();
 
         $payment->refresh();
-        $this->assertSame(PaymentStatus::Failed, $payment->status);
+        // A spoofed amount is a financial discrepancy: never settled, never auto-failed.
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
         $this->assertNull($payment->paid_at);
+        $this->assertNull($payment->failed_at);
+
+        $verify = PaymentAttempt::query()
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', PaymentAttemptType::Verify)
+            ->first();
+        $this->assertNotNull($verify);
+        $this->assertSame('review_required', $verify->meta['state']);
+        $this->assertSame(1000, $verify->meta['amount']);
+        $this->assertSame(250000, $verify->meta['expected_amount']);
     }
 
     public function test_incomplete_verify_response_leaves_the_payment_reconcilable(): void

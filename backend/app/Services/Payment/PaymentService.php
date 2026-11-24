@@ -202,10 +202,13 @@ final class PaymentService
                 return ['payment' => $payment, 'outcome' => 'pending'];
             }
 
-            if ($result['state'] === 'unknown') {
-                Log::warning('Payment verify was inconclusive; payment left pending.', [
+            // `review_required` covers amount discrepancies and refund states: financial
+            // facts that neither settle nor fail a payment on their own.
+            if (in_array($result['state'], ['unknown', 'review_required'], true)) {
+                Log::warning('Payment verify was inconclusive or needs review; payment left pending.', [
                     'payment_id' => $payment->id,
                     'provider_code' => $result['code'],
+                    'state' => $result['state'],
                 ]);
 
                 return ['payment' => $payment, 'outcome' => 'pending'];
@@ -319,6 +322,8 @@ final class PaymentService
                 return;
             }
 
+            // Only a documented decline fails the payment; `unknown` and `review_required`
+            // (amount mismatch, refunds) stay open for the next reconciliation.
             if ($result['state'] === 'unpaid') {
                 $this->markFailed($locked);
             }
@@ -326,7 +331,7 @@ final class PaymentService
     }
 
     /**
-     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string}
+     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string, amount?: ?int, expected_amount?: ?int}
      */
     private function verifyWithProvider(Payment $payment): array
     {
@@ -338,7 +343,11 @@ final class PaymentService
             'provider_status_code' => $result['code'],
             'provider_ref' => $result['ref_id'],
             'success' => $result['ok'],
-            'meta' => ['state' => $result['state']],
+            'meta' => [
+                'state' => $result['state'],
+                'amount' => $result['amount'] ?? null,
+                'expected_amount' => $result['expected_amount'] ?? null,
+            ],
             'created_at' => Carbon::now('UTC'),
         ]);
 

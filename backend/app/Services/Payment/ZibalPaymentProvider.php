@@ -30,11 +30,25 @@ final class ZibalPaymentProvider implements PaymentProvider
     private const VERIFY_FAILED_RESULT = 202;
 
     /**
-     * Zibal status values that end a payment session without a successful payment.
-     * -1 (awaiting), 2 (paid but not verified) and -2 (internal error) are deliberately
-     * excluded: they are not a final decision.
+     * Zibal status values that definitively end a payment attempt without payment:
+     * 3 cancelled by the payer and 4-12 the documented decline answers.
+     *
+     * -1 (awaiting), 2 (paid but not verified) and -2 (internal error) are not a final
+     * decision. Refund/reversal states (15, 16, 18) and 21 (invalid merchant) are excluded
+     * too: money may already have moved, or the merchant configuration is wrong, so they
+     * must stay reviewable instead of failing the payment.
      */
-    private const TERMINAL_FAILURE_STATUSES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 18, 21];
+    private const TERMINAL_FAILURE_STATUSES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+    /**
+     * Zibal refund states: 15 refunded, 16 refund in progress, 18 reversed. The payment was
+     * taken and then returned, so it needs a financial review: it is neither a success nor
+     * a definitive failure.
+     */
+    private const REVIEW_REQUIRED_STATUSES = [15, 16, 18];
+
+    /** Zibal status 21: the merchant is invalid, a configuration error, not a payment result. */
+    private const INVALID_MERCHANT_STATUS = 21;
 
     public function __construct(
         private readonly string $merchantId,
@@ -79,7 +93,8 @@ final class ZibalPaymentProvider implements PaymentProvider
         $result = $this->intValue($data['result'] ?? null);
         $reportedAmount = $this->intValue($data['amount'] ?? null);
         $reportedStatus = $this->intValue($data['status'] ?? null);
-        $state = $this->classifyVerify($result, $reportedAmount, $reportedStatus, $amountTomans * 10);
+        $expectedAmount = $amountTomans * 10;
+        $state = $this->classifyVerify($result, $reportedAmount, $reportedStatus, $expectedAmount);
 
         return [
             'ok' => $state === 'paid',
@@ -88,6 +103,9 @@ final class ZibalPaymentProvider implements PaymentProvider
             'card_pan' => isset($data['cardNumber']) ? (string) $data['cardNumber'] : null,
             'code' => $result ?? 0,
             'state' => $state,
+            // Kept so an amount discrepancy stays reviewable after the payment is stored.
+            'amount' => $reportedAmount,
+            'expected_amount' => $expectedAmount,
         ];
     }
 
@@ -119,6 +137,11 @@ final class ZibalPaymentProvider implements PaymentProvider
      * Result 202 is the documented "order was not paid or the transaction failed" answer.
      * Merchant/IP/trackId errors (102-115, 203) say nothing about the payment itself, so they
      * stay inconclusive instead of failing a payable session.
+     *
+     * An amount discrepancy is a financial inconsistency, not a failed payment: it returns
+     * `review_required` so the payment stays open for reconciliation and manual review
+     * instead of being failed (or settled) automatically. Refund states are treated the same
+     * way; only the documented decline statuses become `unpaid`.
      */
     private function classifyVerify(?int $result, ?int $amountRial, ?int $status, int $expectedRial): string
     {
@@ -135,11 +158,15 @@ final class ZibalPaymentProvider implements PaymentProvider
         }
 
         if ($amountRial !== $expectedRial) {
-            return 'unpaid';
+            return 'review_required';
         }
 
         if ($status === 1) {
             return 'paid';
+        }
+
+        if (in_array($status, self::REVIEW_REQUIRED_STATUSES, true)) {
+            return 'review_required';
         }
 
         return in_array($status, self::TERMINAL_FAILURE_STATUSES, true) ? 'unpaid' : 'unknown';
@@ -148,6 +175,9 @@ final class ZibalPaymentProvider implements PaymentProvider
     /**
      * Inquiry never settles a payment: `paid` and `verify_required` only mean the server
      * must run /v1/verify. Status 2 is "paid but not verified", which a verify call finalises.
+     *
+     * Refund/reversal states return `review_required` (never `failed`, never settled), and
+     * 21 (invalid merchant) is a configuration error that stays `unknown`.
      */
     private function classifyInquiry(?int $result, ?int $status): string
     {
@@ -165,6 +195,14 @@ final class ZibalPaymentProvider implements PaymentProvider
 
         if ($status === -1) {
             return 'pending';
+        }
+
+        if ($status === self::INVALID_MERCHANT_STATUS) {
+            return 'unknown';
+        }
+
+        if (in_array($status, self::REVIEW_REQUIRED_STATUSES, true)) {
+            return 'review_required';
         }
 
         return in_array($status, self::TERMINAL_FAILURE_STATUSES, true) ? 'failed' : 'unknown';

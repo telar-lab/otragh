@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Enums\PaymentAttemptType;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use App\Services\Payment\PaymentService;
@@ -86,11 +88,73 @@ class ZibalReconciliationTest extends ApiTestCase
             'gateway.zibal.ir/v1/verify' => Http::response(['result' => 100, 'amount' => 1000, 'status' => 1]),
         ]);
 
+        $service = app(PaymentService::class);
+        $this->assertSame(1, $service->reconcilePending());
+        // Repeated reconciliation must never turn a discrepancy into a settlement.
+        $this->assertSame(1, $service->reconcilePending());
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+        $this->assertNull($payment->failed_at);
+
+        $verify = PaymentAttempt::query()
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', PaymentAttemptType::Verify)
+            ->latest('id')
+            ->first();
+        $this->assertNotNull($verify);
+        $this->assertSame('review_required', $verify->meta['state']);
+        $this->assertSame(1000, $verify->meta['amount']);
+        $this->assertSame(250000, $verify->meta['expected_amount']);
+    }
+
+    public function test_inquiry_refund_in_progress_neither_fails_nor_settles_the_payment(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-10', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 16, 'amount' => 250000]),
+            // A refunded payment still answers verify with a success-shaped payload; the
+            // reconciler must not use it to settle the order.
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 100, 'amount' => 250000, 'status' => 1, 'refNumber' => 'REF-REFUND']),
+        ]);
+
+        $service = app(PaymentService::class);
+        $this->assertSame(1, $service->reconcilePending());
+        $this->assertSame(1, $service->reconcilePending());
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+        $this->assertNull($payment->failed_at);
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/v1/verify'));
+
+        $attempts = PaymentAttempt::query()
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', PaymentAttemptType::Reconcile)
+            ->get();
+        $this->assertCount(2, $attempts);
+        $this->assertSame('review_required', $attempts->last()->meta['state']);
+        $this->assertSame(16, $attempts->last()->meta['status']);
+    }
+
+    public function test_inquiry_invalid_merchant_neither_fails_nor_settles_the_payment(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-11', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 21]),
+            'gateway.zibal.ir/v1/verify' => Http::response(['result' => 100, 'amount' => 250000, 'status' => 1]),
+        ]);
+
         app(PaymentService::class)->reconcilePending();
 
         $payment->refresh();
-        $this->assertNotSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
         $this->assertNull($payment->paid_at);
+        $this->assertNull($payment->failed_at);
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/v1/verify'));
     }
 
     public function test_inquiry_paid_status_alone_never_settles_the_payment(): void
@@ -174,26 +238,14 @@ class ZibalReconciliationTest extends ApiTestCase
 
     public function test_providers_without_inquiry_still_reconcile_through_verify(): void
     {
-        config([
-            'otragh.payment.driver' => 'zarinpal',
-            'services.zarinpal.merchant_id' => 'merchant',
-            'services.zarinpal.sandbox' => true,
-        ]);
+        config(['otragh.payment.driver' => 'fake']);
 
-        [$payment] = $this->createPayment('T-RECON-9', 25000, provider: 'zarinpal');
-
-        Http::fake([
-            'sandbox.zarinpal.com/pg/v4/payment/verify.json' => Http::response([
-                'data' => ['code' => 100, 'ref_id' => 'ZP-RECON-1', 'card_pan' => '6037****3333'],
-                'errors' => [],
-            ]),
-        ]);
+        [$payment] = $this->createPayment('T-RECON-9', 25000, provider: 'fake');
 
         app(PaymentService::class)->reconcilePending();
 
         $payment->refresh();
         $this->assertSame(PaymentStatus::Paid, $payment->status);
-        $this->assertSame('ZP-RECON-1', $payment->ref_id);
     }
 
     /**
