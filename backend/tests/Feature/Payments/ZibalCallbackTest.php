@@ -85,6 +85,38 @@ class ZibalCallbackTest extends ApiTestCase
         $this->assertSame(250000, $verify->meta['expected_amount']);
     }
 
+    public function test_callback_with_a_refunded_verify_result_is_neither_settled_nor_failed(): void
+    {
+        [$payment] = $this->createPayment('T-ZIBAL-REFUND', 25000);
+
+        // Zibal documents verify result 202 as "not paid or failed" and points at the status
+        // table, which includes the refund states. Status 15 means the money was returned.
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 202,
+                'status' => 15,
+                'amount' => 250000,
+                'message' => 'transaction failed',
+            ]),
+        ]);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-REFUND&success=0&status=15')
+            ->assertRedirect();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+        $this->assertNull($payment->failed_at);
+
+        $verify = PaymentAttempt::query()
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', PaymentAttemptType::Verify)
+            ->first();
+        $this->assertNotNull($verify);
+        $this->assertSame('review_required', $verify->meta['state']);
+        $this->assertSame(15, $verify->meta['status']);
+    }
+
     public function test_incomplete_verify_response_leaves_the_payment_reconcilable(): void
     {
         [$payment] = $this->createPayment('T-ZIBAL-3', 25000);

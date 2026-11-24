@@ -200,6 +200,130 @@ class ZibalPaymentProviderTest extends TestCase
         $this->assertSame('unpaid', $result['state']);
     }
 
+    /**
+     * Zibal's verify result 202 means "the order was not paid or the transaction failed" and
+     * its own documentation points at the status table for the reason, which includes the
+     * refund/reversal states. A refunded transaction must never be failed automatically.
+     */
+    public function test_verify_result_202_with_status_15_refunded_requires_review(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 202,
+                'status' => 15,
+                'amount' => 500000,
+                'message' => 'transaction failed',
+            ]),
+        ]);
+
+        $result = (new ZibalPaymentProvider(merchantId: 'zibal'))->verifyPayment('159634451', 50000);
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('review_required', $result['state']);
+        $this->assertNotSame('paid', $result['state']);
+        $this->assertNotSame('unpaid', $result['state']);
+        $this->assertSame(15, $result['status']);
+    }
+
+    public function test_verify_result_202_with_status_16_refund_in_progress_requires_review(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 202,
+                'status' => 16,
+                'amount' => 500000,
+                'message' => 'transaction failed',
+            ]),
+        ]);
+
+        $result = (new ZibalPaymentProvider(merchantId: 'zibal'))->verifyPayment('159634451', 50000);
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('review_required', $result['state']);
+        $this->assertNotSame('paid', $result['state']);
+        $this->assertNotSame('unpaid', $result['state']);
+        $this->assertSame(16, $result['status']);
+    }
+
+    public function test_verify_result_202_with_status_18_reversed_requires_review(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 202,
+                'status' => 18,
+                'amount' => 500000,
+                'message' => 'transaction failed',
+            ]),
+        ]);
+
+        $result = (new ZibalPaymentProvider(merchantId: 'zibal'))->verifyPayment('159634451', 50000);
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('review_required', $result['state']);
+        $this->assertNotSame('paid', $result['state']);
+        $this->assertNotSame('unpaid', $result['state']);
+        $this->assertSame(18, $result['status']);
+    }
+
+    public function test_verify_result_202_with_a_documented_decline_status_stays_unpaid(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::sequence()
+                ->push(['result' => 202, 'status' => 3, 'message' => 'transaction failed'])
+                ->push(['result' => 202, 'status' => 6, 'message' => 'transaction failed'])
+                ->push(['result' => 202, 'status' => 12, 'message' => 'transaction failed']),
+        ]);
+
+        $provider = new ZibalPaymentProvider(merchantId: 'zibal');
+
+        // Documented decline statuses keep their existing definitive-failure behaviour.
+        foreach ([3, 6, 12] as $status) {
+            $result = $provider->verifyPayment('159634451', 50000);
+            $this->assertFalse($result['ok']);
+            $this->assertSame('unpaid', $result['state'], 'Status '.$status.' must stay a definitive failure.');
+        }
+    }
+
+    public function test_verify_result_202_with_a_configuration_or_contradictory_status_stays_inconclusive(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::sequence()
+                ->push(['result' => 202, 'status' => 21, 'message' => 'transaction failed'])
+                ->push(['result' => 202, 'status' => -2, 'message' => 'transaction failed'])
+                ->push(['result' => 202, 'status' => -1, 'message' => 'transaction failed'])
+                ->push(['result' => 202, 'status' => 1, 'message' => 'transaction failed']),
+        ]);
+
+        $provider = new ZibalPaymentProvider(merchantId: 'zibal');
+
+        // 21 is a configuration error; -2/-1 and a "paid" status contradicting result 202
+        // say nothing definitive, so they stay reconcilable instead of failing the payment.
+        foreach ([21, -2, -1, 1] as $status) {
+            $result = $provider->verifyPayment('159634451', 50000);
+            $this->assertFalse($result['ok']);
+            $this->assertSame('unknown', $result['state'], 'Status '.$status.' must stay inconclusive.');
+        }
+    }
+
+    public function test_verify_success_shaped_result_with_a_refund_status_requires_review(): void
+    {
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::sequence()
+                ->push(['result' => 100, 'status' => 15, 'amount' => 500000, 'refNumber' => 'REF-15'])
+                ->push(['result' => 201, 'status' => 16, 'amount' => 500000, 'refNumber' => 'REF-16'])
+                ->push(['result' => 100, 'status' => 18, 'amount' => 500000, 'refNumber' => 'REF-18']),
+        ]);
+
+        $provider = new ZibalPaymentProvider(merchantId: 'zibal');
+
+        // A refund can also surface on a success-shaped result with a matching amount.
+        foreach ([15, 16, 18] as $status) {
+            $result = $provider->verifyPayment('159634451', 50000);
+            $this->assertFalse($result['ok'], 'Status '.$status.' must not settle.');
+            $this->assertSame('review_required', $result['state'], 'Status '.$status.' must need review.');
+        }
+    }
+
     public function test_verify_keeps_merchant_configuration_errors_inconclusive(): void
     {
         Http::fake([

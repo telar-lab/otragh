@@ -29,9 +29,11 @@ interface PaymentProvider
      *   payment must stay pending and be retried, never settled or failed.
      *
      * `amount` and `expected_amount` are the reported and expected Rial amounts when the
-     * provider exposes them, so a discrepancy can be investigated later.
+     * provider exposes them, so a discrepancy can be investigated later. `status` is the
+     * provider's own transaction status (Zibal: the status table value, including the refund
+     * states 15/16/18) and is stored alongside them for the same reason.
      *
-     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string, amount?: ?int, expected_amount?: ?int}
+     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string, status?: ?int, amount?: ?int, expected_amount?: ?int}
      */
     public function verifyPayment(string $authority, int $amountTomans): array;
 

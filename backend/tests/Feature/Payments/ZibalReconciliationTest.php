@@ -139,6 +139,41 @@ class ZibalReconciliationTest extends ApiTestCase
         $this->assertSame(16, $attempts->last()->meta['status']);
     }
 
+    public function test_verify_result_202_with_a_refund_status_is_never_failed_by_reconciliation(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-12', 25000);
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 2, 'amount' => 250000]),
+            // The refund arrived between the inquiry and the verify call, so verify answers
+            // 202 with the refund status instead of a success-shaped payload.
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 202,
+                'status' => 16,
+                'amount' => 250000,
+                'message' => 'transaction failed',
+            ]),
+        ]);
+
+        $service = app(PaymentService::class);
+        $this->assertSame(1, $service->reconcilePending());
+        $this->assertSame(1, $service->reconcilePending());
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+        $this->assertNull($payment->failed_at);
+
+        $verify = PaymentAttempt::query()
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', PaymentAttemptType::Verify)
+            ->latest('id')
+            ->first();
+        $this->assertNotNull($verify);
+        $this->assertSame('review_required', $verify->meta['state']);
+        $this->assertSame(16, $verify->meta['status']);
+    }
+
     public function test_inquiry_invalid_merchant_neither_fails_nor_settles_the_payment(): void
     {
         [$payment] = $this->createPayment('T-RECON-11', 25000);

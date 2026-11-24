@@ -331,7 +331,7 @@ final class PaymentService
     }
 
     /**
-     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string, amount?: ?int, expected_amount?: ?int}
+     * @return array{ok: bool, already_verified: bool, ref_id: ?string, card_pan: ?string, code: int, state: string, status?: ?int, amount?: ?int, expected_amount?: ?int}
      */
     private function verifyWithProvider(Payment $payment): array
     {
@@ -345,6 +345,7 @@ final class PaymentService
             'success' => $result['ok'],
             'meta' => [
                 'state' => $result['state'],
+                'status' => $result['status'] ?? null,
                 'amount' => $result['amount'] ?? null,
                 'expected_amount' => $result['expected_amount'] ?? null,
             ],

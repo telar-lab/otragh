@@ -103,7 +103,9 @@ final class ZibalPaymentProvider implements PaymentProvider
             'card_pan' => isset($data['cardNumber']) ? (string) $data['cardNumber'] : null,
             'code' => $result ?? 0,
             'state' => $state,
-            // Kept so an amount discrepancy stays reviewable after the payment is stored.
+            // Kept so an amount discrepancy or a refund state stays reviewable after the
+            // payment is stored.
+            'status' => $reportedStatus,
             'amount' => $reportedAmount,
             'expected_amount' => $expectedAmount,
         ];
@@ -135,6 +137,8 @@ final class ZibalPaymentProvider implements PaymentProvider
      * reported Rial amount matches this payment exactly and whose status is paid/verified.
      *
      * Result 202 is the documented "order was not paid or the transaction failed" answer.
+     * Zibal's own schema returns `status` alongside it and points at the status table for the
+     * reason, so the status decides how final that answer is (see classifyFailedVerify).
      * Merchant/IP/trackId errors (102-115, 203) say nothing about the payment itself, so they
      * stay inconclusive instead of failing a payable session.
      *
@@ -150,7 +154,9 @@ final class ZibalPaymentProvider implements PaymentProvider
         }
 
         if (! in_array($result, self::VERIFY_SUCCESS_RESULTS, true)) {
-            return $result === self::VERIFY_FAILED_RESULT ? 'unpaid' : 'unknown';
+            return $result === self::VERIFY_FAILED_RESULT
+                ? $this->classifyFailedVerify($status)
+                : 'unknown';
         }
 
         if ($amountRial === null || $status === null) {
@@ -167,6 +173,40 @@ final class ZibalPaymentProvider implements PaymentProvider
 
         if (in_array($status, self::REVIEW_REQUIRED_STATUSES, true)) {
             return 'review_required';
+        }
+
+        return in_array($status, self::TERMINAL_FAILURE_STATUSES, true) ? 'unpaid' : 'unknown';
+    }
+
+    /**
+     * Zibal documents verify result 202 as "the order was not paid or the transaction failed"
+     * and directs callers to its status table for the reason; the verified OpenAPI schema
+     * returns `status` with every verify answer. The status therefore decides how final the
+     * 202 is:
+     *
+     * - 15/16/18 (refunded, refund in progress, reversed): money moved and was returned, so
+     *   the payment needs a financial review instead of being failed automatically;
+     * - 21 (invalid merchant) and -2 (internal error): configuration/infrastructure answers,
+     *   not payment decisions, so they stay inconclusive;
+     * - 3-12: the documented decline statuses, a definitive failure;
+     * - anything else (-1 awaiting payment, 1/2 contradicting result 202, undocumented
+     *   values) is inconclusive and stays reconcilable.
+     *
+     * A 202 without any status keeps its documented meaning as a failed transaction, which is
+     * what a live capture of an unpaid session returns (result + message only).
+     */
+    private function classifyFailedVerify(?int $status): string
+    {
+        if ($status === null) {
+            return 'unpaid';
+        }
+
+        if (in_array($status, self::REVIEW_REQUIRED_STATUSES, true)) {
+            return 'review_required';
+        }
+
+        if ($status === self::INVALID_MERCHANT_STATUS || $status === -2) {
+            return 'unknown';
         }
 
         return in_array($status, self::TERMINAL_FAILURE_STATUSES, true) ? 'unpaid' : 'unknown';
