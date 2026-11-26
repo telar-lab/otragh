@@ -4,6 +4,17 @@
 
 ---
 
+## [3.5.6] - تثبیت منبع مشتری و backfill داده‌های قدیمی - نوامبر ۲۰۲۶
+
+### Fixed
+- **منبع مشتری:** مقادیر قدیمی `NULL` به `direct` تبدیل می‌شوند؛ ستون `customer_source` اکنون non-null با default برابر `direct` است و API ادمین مقدارهای null یا خارج از `direct|snappfood` را رد می‌کند.
+- **ثبت ممیزی:** تغییر `customer_source` در snapshot قبل/بعد Audit مشتری ثبت می‌شود.
+
+### Tests
+- تست default، رد مقدار null/نامعتبر، حفظ مرز API مشتری و migration fresh/rollback.
+
+---
+
 ## [3.5.4] - سخت‌سازی چرخه Verify/Inquiry پرداخت - نوامبر ۲۰۲۶
 
 ### Added
