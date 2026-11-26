@@ -303,7 +303,7 @@ final class PaymentService
     }
 
     /**
-     * @param array{success?: string|null, status?: string|null, orderId?: string|null} $metadata
+     * @param  array{success?: string|null, status?: string|null, orderId?: string|null}  $metadata
      * @return array{payment: ?Payment, outcome: string, payment_link_id: ?int}
      */
     public function handleZibalCallback(
@@ -429,6 +429,7 @@ final class PaymentService
 
         if (! $claimed) {
             $fresh = $event->fresh();
+
             return [
                 'payment' => $payment->fresh(),
                 'outcome' => $fresh?->status === 'processed' ? 'already_processed' : 'processing',
@@ -443,7 +444,7 @@ final class PaymentService
                 true,
             ));
 
-        DB::transaction(function () use ($event, $terminal, $result): void {
+        DB::transaction(function () use ($event, $terminal): void {
             $locked = PaymentCallbackEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
             $locked->forceFill([
                 'status' => $terminal ? 'processed' : 'pending',
