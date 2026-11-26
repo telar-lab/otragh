@@ -1022,6 +1022,12 @@ final class PaymentService
             return false;
         }
 
+        if ($order->payment_method !== PaymentMethod::Online) {
+            $this->markReviewRequired($payment, 'order_payment_method_changed_before_settlement');
+
+            return false;
+        }
+
         if ((int) $order->total_amount !== (int) $payment->amount) {
             $this->markReviewRequired($payment, 'order_amount_changed_before_settlement');
 
