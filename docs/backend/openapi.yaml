@@ -528,7 +528,8 @@ paths:
           schema: { type: string }
         - name: payment_method
           in: query
-          schema: { type: string, enum: [online, pos, cash] }
+          description: Admin report/order filter. card_to_card is a POS-only method for Snappfood orders; invoice-link card-to-card submissions remain pending_review and are not this order payment method.
+          schema: { type: string, enum: [online, pos, cash, card_to_card] }
         - name: sales_channel
           in: query
           schema: { type: string, enum: [storefront, pos] }
