@@ -3,7 +3,6 @@
 namespace Tests\Feature\Payments;
 
 use App\Enums\PaymentStatus;
-use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\IdempotencyKey;
 use App\Models\Order;
