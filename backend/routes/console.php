@@ -13,7 +13,7 @@ Schedule::command('otragh:prune-otp-challenges')->dailyAt('03:30');
 
 // Disabled by default. Enable only after release readiness and Staging approval.
 if (config('otragh.payment.reconciliation.enabled')) {
-    Schedule::job(new ReconcilePendingPaymentsJob())
+    Schedule::job(new ReconcilePendingPaymentsJob)
         ->everyFifteenMinutes()
         ->withoutOverlapping();
 }
