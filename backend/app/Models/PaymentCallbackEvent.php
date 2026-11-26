@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property int $attempts
  * @property Carbon|null $processing_started_at
+ * @property Carbon|null $retry_after_at
  * @property string|null $last_error
  * @property Carbon $received_at
  * @property Carbon|null $processed_at
@@ -32,6 +33,7 @@ class PaymentCallbackEvent extends Model
         'status',
         'attempts',
         'processing_started_at',
+        'retry_after_at',
         'last_error',
         'received_at',
         'processed_at',
@@ -43,6 +45,7 @@ class PaymentCallbackEvent extends Model
             'payload' => 'array',
             'attempts' => 'integer',
             'processing_started_at' => 'datetime',
+            'retry_after_at' => 'datetime',
             'received_at' => 'datetime',
             'processed_at' => 'datetime',
         ];
