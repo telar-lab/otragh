@@ -36,12 +36,22 @@ return new class extends Migration
                 }
             });
 
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('sms_messages', function (Blueprint $table): void {
+                $table->dropForeign(['order_id']);
+            });
+        }
+
         Schema::table('sms_messages', function (Blueprint $table): void {
-            // Add a non-unique supporting index before removing the unique
-            // index, which may also support the MySQL foreign key.
             $table->index('order_id');
             $table->dropUnique('sms_messages_order_id_unique');
         });
+
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('sms_messages', function (Blueprint $table): void {
+                $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
+            });
+        }
     }
 
     public function down(): void
@@ -59,10 +69,22 @@ return new class extends Migration
             );
         }
 
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('sms_messages', function (Blueprint $table): void {
+                $table->dropForeign(['order_id']);
+            });
+        }
+
         Schema::table('sms_messages', function (Blueprint $table): void {
             $table->dropIndex('sms_messages_order_id_index');
             $table->unique('order_id');
         });
+
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('sms_messages', function (Blueprint $table): void {
+                $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
+            });
+        }
 
         Schema::table('orders', function (Blueprint $table): void {
             $table->dropColumn([
