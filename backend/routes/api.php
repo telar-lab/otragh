@@ -188,7 +188,6 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice']);
             Route::post('/orders/{order}/invoice-sms', [AdminOrderController::class, 'sendInvoiceSms']);
             Route::get('/orders/{order}/payment-links', [PaymentLinkController::class, 'index']);
-            Route::get('/orders/{order}/card-to-card-submissions', [CardToCardPaymentController::class, 'index']);
             Route::post('/card-to-card-submissions/{submission}/review', [CardToCardPaymentController::class, 'review']);
             Route::get('/card-to-card-submissions/{submission}/receipt', [CardToCardPaymentController::class, 'receipt']);
             Route::post('/orders/{order}/payment-links', [PaymentLinkController::class, 'store']);
