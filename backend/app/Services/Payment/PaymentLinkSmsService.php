@@ -96,13 +96,13 @@ final class PaymentLinkSmsService
             $result = $this->provider->sendVerify(
                 $customer->normalized_phone,
                 $templateId,
-                [
-                    ['name' => 'NAME', 'value' => $this->clip((string) ($customer->name ?: 'مشتری'))],
-                    ['name' => 'PRICE', 'value' => $this->clip(PersianDigits::tomanAmount((int) $locked->payable_amount))],
-                    ['name' => 'CODE', 'value' => $this->clip((string) $order->order_number)],
-                    ['name' => 'LINK', 'value' => $token],
-                    ['name' => 'DOMAIN', 'value' => $this->clip($domain)],
-                ],
+                $this->buildTemplateParameters(
+                    name: (string) ($customer->name ?: 'مشتری'),
+                    price: PersianDigits::tomanAmount((int) $locked->payable_amount),
+                    orderNumber: (string) $order->order_number,
+                    token: $token,
+                    domain: $domain,
+                ),
             );
         } catch (Throwable $e) {
             $message->forceFill([
@@ -135,6 +135,55 @@ final class PaymentLinkSmsService
             'sms_status' => 'sent',
             'message' => 'پیامک لینک پرداخت با موفقیت ارسال شد.',
         ];
+    }
+
+    /**
+     * @return list<array{name: string, value: string}>
+     */
+    private function buildTemplateParameters(
+        string $name,
+        string $price,
+        string $orderNumber,
+        string $token,
+        string $domain,
+    ): array {
+        $configuredNames = (array) config('services.smsir.payment_link_parameters', []);
+        $keys = ['name', 'order_number', 'amount', 'domain', 'link'];
+        $names = [];
+        foreach ($keys as $key) {
+            $parameterName = trim((string) ($configuredNames[$key] ?? ''));
+            if (! preg_match('/^[A-Za-z][A-Za-z0-9_]{0,31}$/', $parameterName)) {
+                throw ValidationException::withMessages([
+                    'sms' => ['نام پارامترهای قالب SMS.ir معتبر نیست؛ آن‌ها باید دقیقاً با placeholderهای قالب یکسان باشند.'],
+                ]);
+            }
+            $names[$key] = $parameterName;
+        }
+
+        if (count(array_unique(array_map('strtolower', $names))) !== count($keys)) {
+            throw ValidationException::withMessages([
+                'sms' => ['نام پارامترهای قالب SMS.ir باید یکتا باشد.'],
+            ]);
+        }
+
+        if (mb_strlen($token, 'UTF-8') > 25) {
+            throw new RuntimeException('Payment-link token exceeds the SMS.ir Verify parameter limit.');
+        }
+
+        $values = [
+            'name' => $this->clip($name),
+            'order_number' => $this->clip($orderNumber),
+            'amount' => $this->clip($price),
+            'domain' => $this->clip($domain),
+            'link' => $token,
+        ];
+
+        $parameters = [];
+        foreach ($keys as $key) {
+            $parameters[] = ['name' => $names[$key], 'value' => $values[$key]];
+        }
+
+        return $parameters;
     }
 
     private function clip(string $value): string
