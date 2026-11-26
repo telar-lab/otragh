@@ -70,6 +70,25 @@ class SnappfoodSupportTest extends ApiTestCase
         ]);
     }
 
+    public function test_customer_source_database_default_is_direct(): void
+    {
+        $customer = Customer::factory()->create();
+
+        $this->assertSame('direct', $customer->fresh()->customer_source);
+    }
+
+    public function test_customer_source_cannot_be_created_as_null(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Invalid Source',
+            'phone' => '09121230003',
+            'customer_source' => null,
+        ])->assertUnprocessable()->assertJsonValidationErrors('customer_source');
+    }
+
     public function test_customer_source_cannot_be_cleared_to_null(): void
     {
         $admin = User::factory()->admin()->create();
