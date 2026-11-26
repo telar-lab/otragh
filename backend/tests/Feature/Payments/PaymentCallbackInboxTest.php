@@ -43,22 +43,22 @@ class PaymentCallbackInboxTest extends ApiTestCase
 
         $provider = Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
-            $this->get('/api/v1/payments/zibal/callback?trackId=EARLY-ZIBAL-1&success=1&status=2')
+            $this->get('/api/v1/payments/zibal/callback?trackId=12345678901&success=1&status=2')
                 ->assertRedirect();
             $this->assertDatabaseHas('payment_callback_events', [
                 'provider' => 'zibal',
-                'track_id' => 'EARLY-ZIBAL-1',
+                'track_id' => '12345678901',
                 'status' => 'pending',
             ]);
 
             return [
-                'authority' => 'EARLY-ZIBAL-1',
-                'redirect_url' => 'https://gateway.zibal.ir/start/EARLY-ZIBAL-1',
+                'authority' => '12345678901',
+                'redirect_url' => 'https://gateway.zibal.ir/start/12345678901',
                 'expires_at' => Carbon::now('UTC')->addMinutes(30),
             ];
         });
         $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount): array {
-            $this->assertSame('EARLY-ZIBAL-1', $authority);
+            $this->assertSame('12345678901', $authority);
             $this->assertSame(0, DB::transactionLevel(), 'Provider HTTP verification must run outside database transactions.');
 
             return [
@@ -79,14 +79,14 @@ class PaymentCallbackInboxTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson('/api/v1/orders/'.$order->id.'/payments', [])
-            ->assertCreated();
+            ->assertOk();
 
-        $payment = Payment::query()->where('authority', 'EARLY-ZIBAL-1')->firstOrFail();
+        $payment = Payment::query()->where('authority', '12345678901')->firstOrFail();
         $this->assertSame(PaymentStatus::Paid, $payment->status);
         $this->assertSame('EARLY-REF-1', $payment->ref_id);
         $this->assertDatabaseHas('payment_callback_events', [
             'provider' => 'zibal',
-            'track_id' => 'EARLY-ZIBAL-1',
+            'track_id' => '12345678901',
             'status' => 'processed',
         ]);
         $this->assertSame(1, PaymentAttempt::query()
@@ -103,18 +103,18 @@ class PaymentCallbackInboxTest extends ApiTestCase
 
         $provider = Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
-            $url = '/api/v1/payments/zibal/callback?trackId=EARLY-ZIBAL-DUP&success=1&status=2';
+            $url = '/api/v1/payments/zibal/callback?trackId=12345678902&success=1&status=2';
             $this->get($url)->assertRedirect();
             $this->get($url)->assertRedirect();
 
             $this->assertSame(1, DB::table('payment_callback_events')
                 ->where('provider', 'zibal')
-                ->where('track_id', 'EARLY-ZIBAL-DUP')
+                ->where('track_id', '12345678902')
                 ->count());
 
             return [
-                'authority' => 'EARLY-ZIBAL-DUP',
-                'redirect_url' => 'https://gateway.zibal.ir/start/EARLY-ZIBAL-DUP',
+                'authority' => '12345678902',
+                'redirect_url' => 'https://gateway.zibal.ir/start/12345678902',
                 'expires_at' => Carbon::now('UTC')->addMinutes(30),
             ];
         });
@@ -137,21 +137,21 @@ class PaymentCallbackInboxTest extends ApiTestCase
         ])->postJson('/api/v1/orders/'.$order->id.'/payments', [])
             ->assertCreated();
 
-        $payment = Payment::query()->where('authority', 'EARLY-ZIBAL-DUP')->firstOrFail();
+        $payment = Payment::query()->where('authority', '12345678902')->firstOrFail();
         $this->assertSame(PaymentStatus::Paid, $payment->status);
         $this->assertSame(1, DB::table('payment_callback_events')
             ->where('provider', 'zibal')
-            ->where('track_id', 'EARLY-ZIBAL-DUP')
+            ->where('track_id', '12345678902')
             ->count());
     }
 
     public function test_callback_verification_is_not_performed_inside_a_database_transaction(): void
     {
-        [$payment] = $this->createRedirectedPayment('ZIBAL-TX-OUTSIDE');
+        [$payment] = $this->createRedirectedPayment('12345678903');
 
         $provider = Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount): array {
-            $this->assertSame('ZIBAL-TX-OUTSIDE', $authority);
+            $this->assertSame('12345678903', $authority);
             $this->assertSame(0, DB::transactionLevel(), 'Provider HTTP verification must run outside database transactions.');
 
             return [
@@ -168,7 +168,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
         });
         $this->app->instance(PaymentProvider::class, $provider);
 
-        $this->get('/api/v1/payments/zibal/callback?trackId=ZIBAL-TX-OUTSIDE&success=1')
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678903&success=1')
             ->assertRedirect();
 
         $this->assertSame(PaymentStatus::Paid, $payment->fresh()->status);
