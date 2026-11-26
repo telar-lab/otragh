@@ -23,6 +23,45 @@ command_path() {
   command -v "$fallback" 2>/dev/null || return 1
 }
 
+# Publish new static assets without deleting files from previous releases.
+# Existing browser sessions can continue loading their old hashed asset URLs.
+sync_public_assets() {
+  local source_dir="$1"
+  local target_dir="$2"
+  local entry
+  local name
+
+  mkdir -p "$target_dir"
+
+  if [[ -n "$rsync_bin" ]]; then
+    "$rsync_bin" --archive \
+      --exclude='index.php' \
+      --exclude='.well-known/' \
+      --exclude='cgi-bin/' \
+      --exclude='.otragh-release' \
+      "$source_dir/" "$target_dir/"
+    return 0
+  fi
+
+  shopt -s dotglob nullglob
+  for entry in "$source_dir"/*; do
+    name="$(basename "$entry")"
+    case "$name" in
+      index.php|.well-known|cgi-bin|.otragh-release)
+        continue
+        ;;
+    esac
+
+    if [[ -d "$entry" ]]; then
+      mkdir -p "$target_dir/$name"
+      "$cp_bin" -a "$entry/." "$target_dir/$name/"
+    else
+      "$cp_bin" -a "$entry" "$target_dir/"
+    fi
+  done
+  shopt -u dotglob nullglob
+}
+
 # Sync source_dir/ into target_dir/. When preserve_host_dirs=1, keep
 # .well-known/ and cgi-bin/ in the target (document-root AutoSSL / host dirs).
 sync_tree() {
@@ -228,30 +267,14 @@ mkdir -p "$shared_storage/"{app/public,framework/{cache/data,sessions,views},log
 rm -rf "$release_dir/storage"
 ln -sfn "$shared_storage" "$release_dir/storage"
 
-mkdir -p "$PUBLIC_PATH"
-log "Publishing public/ to $PUBLIC_PATH"
-sync_tree "$release_dir/public" "$PUBLIC_PATH" 1
-
-# Document-root copies of public/index.php resolve ../vendor relative to
-# PUBLIC_PATH's parent (wrong on cPanel). Require the release front controller
-# so __DIR__ stays inside that release's public/ directory. Written immediately
-# after the public/ sync so a later validation/migration failure still leaves
-# the docroot serving the previous good release instead of a broken skeleton.
 release_public_index="$release_dir/public/index.php"
 [[ -f "$release_public_index" ]] || fail "Release front controller missing: $release_public_index"
-cat > "$PUBLIC_PATH/index.php" <<EOF
-<?php
 
-declare(strict_types=1);
-
-require '$release_public_index';
-EOF
-
-log "Validating environment (deploy rules)"
+log "Validating environment and release-scoped database preflight"
 (
   cd "$release_dir"
-  "$PHP_BIN" artisan otragh:validate-environment --deploy
-) || fail "Environment validation failed"
+  "$PHP_BIN" artisan otragh:validate-environment --deploy --release-sha="$release_id"
+) || fail "Environment validation or database preflight failed"
 
 log "Running database migrations"
 (
@@ -262,7 +285,23 @@ log "Running database migrations"
   "$PHP_BIN" artisan view:cache
 )
 
+# Do not expose the new application code or assets until validation and
+# migrations have succeeded. Keep previous hashed assets for open sessions.
 ln -sfn "$release_dir" "$APP_ROOT/current"
+mkdir -p "$PUBLIC_PATH"
+log "Publishing public assets to $PUBLIC_PATH"
+sync_public_assets "$release_dir/public" "$PUBLIC_PATH"
+
+# Pin the document-root wrapper to the fully materialized release. This keeps
+# __DIR__ inside that release so Laravel resolves its own vendor/autoload.php.
+cat > "$PUBLIC_PATH/index.php" <<EOF
+<?php
+
+declare(strict_types=1);
+
+require '$release_public_index';
+EOF
+
 printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
 
 [[ -d "$APP_ROOT/current" && -f "$APP_ROOT/current/artisan" ]] || fail "APP_ROOT/current does not point at a materialized release"
