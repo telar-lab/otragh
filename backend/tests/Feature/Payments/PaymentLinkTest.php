@@ -6,6 +6,8 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SalesChannel;
 use App\Models\User;
+use App\Models\IdempotencyKey;
+use App\Services\Payment\PaymentProvider;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -120,8 +122,8 @@ class PaymentLinkTest extends ApiTestCase
         config(['otragh.payment.driver' => 'fake']);
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
-        $token = 'PaymentLinkStartToken123456';
-        $this->createActiveLink($order, $token);
+        $token = 'PayLinkStartToken1234567';
+        $this->createActiveLink($order, $token, $admin);
 
         $provider = \\Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->withArgs(function ($amountTomans, $orderId, $description, $callbackUrl, $mobile) use ($order) {
@@ -179,11 +181,13 @@ class PaymentLinkTest extends ApiTestCase
         ]);
     }
 
-    private function createActiveLink(Order $order, string $token): void
+    private function createActiveLink(Order $order, string $token, ?User $createdBy = null): void
     {
         // The table/model are intentionally part of the implementation under test.
         DB::table('payment_links')->insert([
             'order_id' => $order->id,
+            'created_by_user_id' => $createdBy?->id,
+            'token_encrypted' => $createdBy !== null ? \\Illuminate\\Support\\Facades\\Crypt::encryptString($token) : null,
             'token_hash' => hash('sha256', $token),
             'status' => 'active',
             'payable_amount' => $order->total_amount,
