@@ -154,3 +154,47 @@ Workflow بک‌اند در `.github/workflows/backend-cpanel.yml` انتشار 
 7. After Production is confirmed healthy, review the full `develop` delta and PR #32, then integrate the remaining changes in small reviewed batches. Do not merge all of `develop` to `main` as an unreviewed bulk action.
 
 **Current state:** repository-side payment implementation and CI are complete; Staging release is blocked on external host/database evidence and manual workflow execution. Production remains untouched.
+
+
+## 10. Owner-confirmed operating constraint and updated Staging execution path
+
+### No Terminal/SSH on the hosting account
+
+The owner has confirmed that cPanel provides no usable Terminal/SSH. This is a permanent project constraint for every AI agent, developer and operator:
+
+- Never ask the owner to open Terminal/SSH, run shell commands, or provide CLI output.
+- Owner-operated steps must use cPanel UI: File Manager, Git Version Control, Cron Jobs, phpMyAdmin, and GitHub Actions UI.
+- Server commands run only through the already-configured Cron/deployment scripts or approved application endpoints. phpMyAdmin is for read-only preflight queries only; never run migrations or destructive SQL there.
+- Private env values are edited only through File Manager. Never request the values in chat or store them in GitHub/Notion.
+
+Canonical owner instructions: [docs/operations/OWNER_ACCESS_GUIDE_FA.md](../operations/OWNER_ACCESS_GUIDE_FA.md). This rule is also mandatory in root `AGENTS.md`.
+
+### cPanel publisher inventory correction
+
+Owner confirmed the Git Version Control list contains exactly two repositories:
+- `otragh-backend` on `deploy/staging`
+- `otragh-production` on `deploy/production`
+
+The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and queue jobs, plus Production backend poll/deploy, scheduler and queue jobs. It does not show a separate frontend poll/deploy Cron. No third frontend repository exists in the Git Version Control list. Therefore the earlier assumption that an active cPanel frontend publisher is a confirmed blocker is withdrawn. The example `frontend-deploy.env` path overlap alone is not proof of an active publisher. Issue #24 remains open only for any remaining unverified deployment hooks/manual path evidence; do not block the backend Staging path solely because of a nonexistent third repository.
+
+### Safe no-Terminal Staging sequence
+
+1. Refresh `develop`, `deploy/staging`, workflow and manifest state from GitHub.
+2. Before dispatch, decide how to hold the Staging poll/deploy Cron so it cannot pick up the new package before release-scoped Preflight is configured. If using cPanel Cron Jobs to pause it, change only the first Staging backend poll/deploy entry; do not disable scheduler/queue or any Production Cron. Record the original command and restore it after the preflight/env is ready.
+3. Obtain the actual owner preflight record. Use phpMyAdmin against Staging only for the two read-only checks in `docs/operations/OWNER_ACCESS_GUIDE_FA.md`: duplicate active-payment groups and paid+active conflicts. Do not edit payment rows.
+4. Q2 must be exactly `0`. Q1 and Q3–Q6 remain undefined in accessible repository sources; do not invent values. If no authoritative record defines them, resolve that ambiguity as a development/documentation gate before release.
+5. Run GitHub Actions → **Backend CI and cPanel release** with Branch=`develop`. The connected agent tools do not expose workflow_dispatch, so this click is performed by the owner in GitHub UI.
+6. Read the exact packaged `deploy/staging` HEAD SHA from GitHub. Set the approved Preflight values and exact release SHA in the private Staging `.env` through File Manager only after all values are validated. Do not share the values.
+7. Restore/enable the Staging backend poll/deploy Cron only when Preflight is ready. Watch the existing deploy log through File Manager and verify `release.json`, `/up`, and `/api/v1/meta`.
+8. Run the Staging QC in section 7. Keep SMS real-send and real-money payment tests disabled unless separately authorized.
+
+**Important unresolved design issue:** the current release validator requires Q1 and Q3–Q6 to be non-empty, but their meaning is not documented in the repository and no owner preflight record has been located. This must be clarified; never fill those fields with arbitrary values just to make deployment pass.
+
+### Current status
+
+- Payment implementation and PR #64 CI: complete.
+- Staging package: not yet published; current Staging release is old.
+- cPanel Terminal/SSH: unavailable; all owner steps must be UI-only.
+- Frontend repository/poller: not present in owner-provided cPanel inventory; no confirmed separate publisher.
+- Database preflight Q1–Q6: unresolved; Q2 requires database-backed zero result.
+- Production: untouched; no promotion is authorized.
