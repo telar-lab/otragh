@@ -1,21 +1,21 @@
 <?php
 
-namespace Tests\\Feature\\Payments;
+namespace Tests\Feature\Payments;
 
-use App\\Enums\\PaymentStatus;
-use App\\Models\\Customer;
-use App\\Models\\Order;
-use App\\Models\\Payment;
-use App\\Models\\PaymentCallbackEvent;
-use App\\Models\\SalesChannel;
-use App\\Models\\StoreSetting;
-use App\\Models\\User;
-use App\\Services\\Payment\\PaymentCallbackService;
-use Database\\Seeders\\LegalDocumentsSeeder;
-use Database\\Seeders\\SalesChannelSeeder;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Http;
-use Tests\\ApiTestCase;
+use App\Enums\PaymentStatus;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentCallbackEvent;
+use App\Models\SalesChannel;
+use App\Models\StoreSetting;
+use App\Models\User;
+use App\Services\Payment\PaymentCallbackService;
+use Database\Seeders\LegalDocumentsSeeder;
+use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\ApiTestCase;
 
 class PaymentCallbackInboxTest extends ApiTestCase
 {
@@ -159,7 +159,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
 
     public function test_callback_rejects_invalid_track_id_without_persisting_an_event(): void
     {
-        $this->expectException(\\Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException::class);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
 
         app(PaymentCallbackService::class)->handleZibalCallback(str_repeat('x', 65));
     }
