@@ -32,6 +32,7 @@ import { ApiError } from '../api/client';
 import { formatNumericIdentifier, formatPersianOrderDateTime } from '../utils';
 import { formatMoney, resolveDisplayMoneyUnit } from '../utils/currency';
 import { PaymentLinkStatusBadge, PaymentStatusBadge } from './PaymentStatusBadge';
+import { AdminCardToCardReviewPanel } from './AdminCardToCardReviewPanel';
 
 interface AdminPaymentLinkModalProps {
   order: Order | null;
@@ -321,6 +322,12 @@ export const AdminPaymentLinkModal: React.FC<AdminPaymentLinkModalProps> = ({
               <PaymentStatusBadge status={effectivePaymentStatus} />
             </div>
           </div>
+
+          <AdminCardToCardReviewPanel
+            submissions={data?.card_to_card_submissions ?? []}
+            onRefresh={loadLinks}
+            onNotify={onNotify}
+          />
 
           {/* Newly created / highlighted active link */}
           {activeOrLatest && activeOrLatest.status === 'active' && (
