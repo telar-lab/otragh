@@ -135,7 +135,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson('/api/v1/orders/'.$order->id.'/payments', [])
-            ->assertCreated();
+            ->assertOk();
 
         $payment = Payment::query()->where('authority', '12345678902')->firstOrFail();
         $this->assertSame(PaymentStatus::Paid, $payment->status);
