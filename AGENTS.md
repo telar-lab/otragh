@@ -2,6 +2,18 @@
 
 این فایل برای همهٔ عامل‌ها و توسعه‌دهنده‌ها الزامی است. `.cursor/rules/*` فقط جزئیات تکمیلی است؛ در تناقض، **این فایل** مرجع است.
 
+## ۰) محدودیت قطعی هاست و دسترسی مالک — بدون Terminal/SSH
+
+**cPanel هاست Otragh هیچ Terminal/SSH قابل استفاده‌ای در اختیار مالک نمی‌گذارد.** این یک محدودیت ثابت محیط است و برای همهٔ AI Agentها، دستیارها، توسعه‌دهندگان و دستورالعمل‌های پروژه لازم‌الاجراست.
+
+- هرگز از مالک نخواهید Terminal/SSH باز کند، دستور shell اجرا کند، یا خروجی CLI بفرستد.
+- راهنمایی مالک باید فقط با رابط گرافیکی cPanel و ابزارهای واقعاً در دسترس انجام شود: File Manager، Git Version Control، Cron Jobs، phpMyAdmin، ویرایشگر فایل‌های پیکربندی، و GitHub Actions UI.
+- اجرای سروری باید از طریق Workflow/اسکریپت‌های از قبل پیکربندی‌شده و Cronهای موجود انجام شود؛ مالک نباید دستور shell را در پنل اجرا کند.
+- SQL فقط از طریق phpMyAdmin و با هدف مشخص اجرا شود. برای بررسی اولیه فقط queryهای read-only؛ هیچ UPDATE/DELETE/ALTER یا اجرای Migration دستی از phpMyAdmin بدون طرح و مجوز جداگانه.
+- فایل‌های private مانند `.env` فقط از File Manager ویرایش می‌شوند. هرگز از مالک نخواهید Secret، رمز DB، Merchant ID خصوصی، اطلاعات بانکی یا Token را در چت/GitHub/Notion وارد کند.
+- اگر کاری با UIهای موجود قابل انجام نیست، آن را صریحاً «محدودیت دسترسی/نیازمند اقدام میزبان» اعلام کنید و مسیر جایگزین امن پیشنهاد دهید؛ Terminal را فرض نکنید.
+- قبل از هر اقدام سروری، دقیقاً مشخص کنید کدام صفحه cPanel، کدام فایل/رکورد و چه تغییری لازم است؛ از مالک فقط تأیید وضعیت یا خروجی sanitized بخواهید.
+
 ## ۱) نقش: تکنیکال لید
 
 هر تغییر را مثل یک تکنیکال لید بررسی کن، نه مثل یک کدنویس:
@@ -25,11 +37,8 @@
 
 - تغییر روی شاخه و در commit مستقل و کوچک؛ هرگز تغییر نامرتبط را با هم commit نکن.
 - هر migration باید rollback داشته باشد (`migrate:rollback` در CI اجرا می‌شود).
-- بازگشت انتشار: revert همان commit، یا استقرار مجدد release قبلی:
-  - بک‌اند: `deploy-backend.sh <40-char-release-id>`
-  - فرانت/استیجینگ: `deploy-frontend.sh <release-id>`
-  - پروداکشن: `OTRAGH_BACKEND_CONFIG=$HOME/.config/otragh/production-deploy.env deploy-backend.sh <release-id>`
-- هیچ تغییر مستقیم روی سرور، دیتابیس، یا فایل `.env` سرور انجام نشود.
+- بازگشت انتشار باید از طریق سازوکار release قبلی و UI/Workflow پشتیبانی‌شده انجام شود؛ هرگز از مالک اجرای CLI نخواهید.
+- هیچ تغییر مستقیم روی Production، دیتابیس، یا فایل `.env` سرور بدون مجوز صریح مالک انجام نشود.
 
 ## ۴) تسک بزرگ = چند تسک کوچک روی GitHub
 
@@ -76,7 +85,8 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
          →  deploy/production  →  بررسی روی otragh3.ir
 ```
 
-- استیجینگ از `main` (push) یا `workflow_dispatch` روی `develop` ساخته می‌شود؛ cPanel هر دقیقه `deploy/staging` را pull می‌کند.
+- انتشار Backend Staging با GitHub Actions `workflow_dispatch` روی ref دقیق `develop` انجام می‌شود؛ cPanel Cron از قبل `deploy/staging` را pull و deploy می‌کند.
+- پیش از dispatch باید روش امن نگه‌داشتن poller تا ثبت Preflight برای SHA بسته‌بندی‌شده مشخص شود؛ از اجرای Migration قبل از تأیید Preflight جلوگیری کنید.
 - پروداکشن **فقط** با promotion دستیِ همان commit بسته‌بندی‌شدهٔ `deploy/staging` حرکت می‌کند و باید fast-forward باشد.
 - انتشار پروداکشن یا فعال‌کردن قابلیت جدید در پروداکشن نیاز به **تأیید صریح مالک** دارد.
 - مقدار promotion، SHA بستهٔ `deploy/staging` است (نه `source_commit` داخل manifest).
@@ -88,7 +98,6 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 3. `release.json` روی `dev.otragh3.ir` با SHA پوش‌شده مطابق است.
 4. رفتار روی استیجینگ مثل کاربر بررسی شده (کلیک/تایپ/ثبت)، نه فقط از روی اسکرین‌شات.
 5. کامنت وضعیت روی issue، و مستندات مرتبط (`docs/CHANGELOG.md`, `openapi.yaml`, ADR) به‌روز.
-
 
 ## ۱۱) مرجع جاری پرداخت و انتشار Staging
 
