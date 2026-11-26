@@ -8,7 +8,8 @@ use Illuminate\Console\Command;
 final class ValidateEnvironment extends Command
 {
     protected $signature = 'otragh:validate-environment
-                            {--deploy : Apply staging/production deploy rules from CPANEL_BACKEND.md}';
+                            {--deploy : Apply staging/production deploy rules from CPANEL_BACKEND.md}
+                            {--release-sha= : Require a database preflight approved for this exact release SHA}';
 
     protected $description = 'Validate required Otragh environment configuration';
 
@@ -43,6 +44,14 @@ final class ValidateEnvironment extends Command
             'SMSIR_PAYMENT_LINK_DOMAIN_PARAM' => config('services.smsir.payment_link_parameters.domain'),
             'SMSIR_PAYMENT_LINK_TOKEN_PARAM' => config('services.smsir.payment_link_parameters.link'),
             'SMSIR_LINE_NUMBER' => config('services.smsir.line_number'),
+            'OTRAGH_DB_PREFLIGHT_APPROVED' => config('otragh.db_preflight.approved') ? 'true' : 'false',
+            'OTRAGH_DB_PREFLIGHT_RELEASE_SHA' => config('otragh.db_preflight.release_sha'),
+            'OTRAGH_DB_PREFLIGHT_Q1' => config('otragh.db_preflight.q1'),
+            'OTRAGH_DB_PREFLIGHT_Q2' => config('otragh.db_preflight.q2'),
+            'OTRAGH_DB_PREFLIGHT_Q3' => config('otragh.db_preflight.q3'),
+            'OTRAGH_DB_PREFLIGHT_Q4' => config('otragh.db_preflight.q4'),
+            'OTRAGH_DB_PREFLIGHT_Q5' => config('otragh.db_preflight.q5'),
+            'OTRAGH_DB_PREFLIGHT_Q6' => config('otragh.db_preflight.q6'),
             'OTRAGH_PAYMENT_DRIVER' => config('otragh.payment.driver'),
             'OTRAGH_CARD_TO_CARD_ENABLED' => config('services.card_to_card.enabled') ? 'true' : 'false',
             'OTRAGH_CARD_TO_CARD_BANK_NAME' => config('services.card_to_card.bank_name'),
@@ -58,7 +67,7 @@ final class ValidateEnvironment extends Command
             'OTRAGH_OTP_OPS_MIRROR_ENABLED' => config('otragh.otp.ops_mirror_enabled') ? 'true' : 'false',
         ];
 
-        $result = $validator->validate($env, (bool) $this->option('deploy'));
+        $result = $validator->validate($env, (bool) $this->option('deploy'), $this->option('release-sha') ?: null);
 
         foreach ($result['warnings'] as $warning) {
             $this->warn($warning);
