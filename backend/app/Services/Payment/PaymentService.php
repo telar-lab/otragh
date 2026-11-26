@@ -304,14 +304,6 @@ final class PaymentService
     }
 
     /**
-     * @return array{payment: ?Payment, outcome: string}
-     */
-    public function handleZarinpalCallback(string $authority, string $status): array
-    {
-        return $this->completeCallback($authority, $status !== 'OK', 'Provider returned non-OK status.', $this->providerName());
-    }
-
-    /**
      * @param  array{success?: string|null, status?: string|null, orderId?: string|null}  $metadata
      * @return array{payment: ?Payment, outcome: string, payment_link_id: ?int}
      */
