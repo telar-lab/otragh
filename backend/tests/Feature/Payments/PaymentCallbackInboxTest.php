@@ -84,6 +84,8 @@ class PaymentCallbackInboxTest extends ApiTestCase
             ->assertSuccessful();
 
         $payment = Payment::query()->where('authority', '12345678901')->firstOrFail();
+        $this->assertDatabaseHas('payment_callback_events', ['track_id' => '12345678901', 'status' => 'processed']);
+        $this->assertDatabaseHas('payment_attempts', ['payment_id' => $payment->id, 'attempt_type' => PaymentAttemptType::Verify, 'success' => true]);
         $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertSame('EARLY-REF-1', $payment->ref_id);
         $this->assertDatabaseHas('payment_callback_events', [
@@ -185,6 +187,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
         ]);
 
         $this->get($url)->assertRedirect();
+        $this->assertDatabaseHas('payment_callback_events', ['track_id' => '12345678904', 'status' => 'processed', 'attempts' => 2]);
         $this->assertSame(PaymentStatus::Paid->value, $payment->fresh()->status->value);
         $this->assertDatabaseHas('payment_callback_events', [
             'track_id' => '12345678904',
@@ -228,6 +231,8 @@ class PaymentCallbackInboxTest extends ApiTestCase
         $this->get('/api/v1/payments/zibal/callback?trackId=12345678903&success=1')
             ->assertRedirect();
 
+        $this->assertDatabaseHas('payment_callback_events', ['track_id' => '12345678903', 'status' => 'processed']);
+        $this->assertDatabaseHas('payment_attempts', ['payment_id' => $payment->id, 'attempt_type' => PaymentAttemptType::Verify, 'success' => true]);
         $this->assertSame(PaymentStatus::Paid->value, $payment->fresh()->status->value);
     }
 
