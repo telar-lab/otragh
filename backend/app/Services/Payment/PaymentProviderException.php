@@ -2,7 +2,7 @@
 
 namespace App\Services\Payment;
 
-final class PaymentProviderException extends \\RuntimeException
+final class PaymentProviderException extends \RuntimeException
 {
     public const OUTCOME_UNKNOWN = 'unknown';
 
@@ -11,7 +11,7 @@ final class PaymentProviderException extends \\RuntimeException
     public function __construct(
         string $message,
         public readonly string $outcome = self::OUTCOME_UNKNOWN,
-        ?\\Throwable $previous = null,
+        ?\Throwable $previous = null,
     ) {
         parent::__construct($message, 0, $previous);
     }
