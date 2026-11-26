@@ -535,6 +535,10 @@ paths:
         - name: customer_id
           in: query
           schema: { type: integer }
+        - name: invoice_sms
+          in: query
+          description: Admin-only invoice SMS state. unsent includes failed attempts when no successful send exists.
+          schema: { type: string, enum: [sent, unsent] }
         - name: from
           in: query
           schema: { type: string, format: date-time }
@@ -578,7 +582,7 @@ paths:
       summary: Admin order detail
       responses:
         '200':
-          description: Full order with items, status history, customer, sales channel, void fields
+          description: Full admin order with items, status history, customer, sales channel, void fields, and persisted invoice SMS state (status, last successful send timestamp, successful send count)
         '403':
           description: Forbidden
         '404':
@@ -671,11 +675,11 @@ paths:
             format: uuid
       responses:
         '200':
-          description: SMS message record (sent, existing sent, or failed after provider error)
+          description: SMS attempt record plus persisted invoice_sms_status, invoice_sms_sent_at, and invoice_sms_count. Each explicit operator click creates a separate attempt; sent means SMS.ir accepted the Verify request, not confirmed handset delivery.
         '422':
           description: >
             Invoice Verify template is not configured (`SMSIR_INVOICE_TEMPLATE_ID`),
-            or the order is not a paid cash/POS invoice.
+            or the order is not a settled cash/POS/card-to-card invoice.
             Verify parameters are NAME, TOKEN, CODE, PRICE (invoice number), and DOMAIN
             (APP_URL host). The SMS.ir template should match the approved copy, including
             `جزئیات فاکتور در سایت` then `https://#DOMAIN#/orders?invoice=#PRICE#`
