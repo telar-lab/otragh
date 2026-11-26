@@ -66,6 +66,14 @@ return [
         'bale_chat_id' => env('OTRAGH_OTP_OPS_BALE_CHAT_ID'),
     ],
 
+    'card_to_card' => [
+        'enabled' => env('OTRAGH_CARD_TO_CARD_ENABLED', false),
+        'bank_name' => env('OTRAGH_CARD_TO_CARD_BANK_NAME'),
+        'account_name' => env('OTRAGH_CARD_TO_CARD_ACCOUNT_NAME'),
+        'card_number' => env('OTRAGH_CARD_TO_CARD_CARD_NUMBER'),
+        'iban' => env('OTRAGH_CARD_TO_CARD_IBAN'),
+    ],
+
     'zibal' => [
         'merchant_id' => env('ZIBAL_MERCHANT_ID', env('APP_ENV', 'production') === 'production' ? null : 'zibal'),
         'callback_url' => env('ZIBAL_CALLBACK_URL'),
