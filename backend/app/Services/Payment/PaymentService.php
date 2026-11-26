@@ -5,6 +5,7 @@ namespace App\Services\Payment;
 use App\Enums\PaymentAttemptType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Models\CardToCardSubmission;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
@@ -59,6 +60,13 @@ final class PaymentService
 
                 if ($lockedOrder->payment_method !== PaymentMethod::Online) {
                     throw new HttpException(422, 'Order is not configured for online payment.');
+                }
+
+                if (CardToCardSubmission::query()
+                    ->where('order_id', $lockedOrder->id)
+                    ->where('status', 'pending_review')
+                    ->exists()) {
+                    throw new HttpException(409, 'A card-to-card submission is awaiting operator review.');
                 }
 
                 if (Payment::query()
