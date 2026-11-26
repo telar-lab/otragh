@@ -163,7 +163,19 @@ export const AdminPaymentLinkModal: React.FC<AdminPaymentLinkModalProps> = ({
       });
       setLatestCreatedLink(result.link);
       setNote('');
-      onNotify?.('لینک پرداخت آنلاین با موفقیت ایجاد شد.', 'success');
+      if (sendSmsOnCreate && result.sms_dispatched !== true) {
+        onNotify?.(
+          result.sms_message || 'لینک ساخته شد، اما ارسال پیامک انجام نشد. لینک را کپی و جداگانه ارسال کنید.',
+          'error',
+        );
+      } else {
+        onNotify?.(
+          sendSmsOnCreate
+            ? 'لینک پرداخت ساخته و پیامک آن ارسال شد.'
+            : 'لینک پرداخت آنلاین با موفقیت ایجاد شد.',
+          'success',
+        );
+      }
       await loadLinks();
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'ایجاد لینک پرداخت ناموفق بود.';
