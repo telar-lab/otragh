@@ -233,6 +233,10 @@ final class EnvironmentValidator
             $errors[] = 'OTRAGH_OTP_OPS_MIRROR_ENABLED must be false on https://otragh3.ir.';
         }
 
+        if ($this->bool($env, 'OTRAGH_PAYMENT_RECONCILIATION_ENABLED', false)) {
+            $errors[] = 'OTRAGH_PAYMENT_RECONCILIATION_ENABLED must be false on https://otragh3.ir.';
+        }
+
         if ($this->string($env, 'OTRAGH_SMS_DRIVER', 'fake') !== 'smsir') {
             $errors[] = 'OTRAGH_SMS_DRIVER must be smsir on https://otragh3.ir.';
         } elseif ($this->blank($env, 'SMSIR_INVOICE_TEMPLATE_ID')) {
