@@ -287,6 +287,10 @@ log "Running database migrations"
 
 # Do not expose the new application code or assets until validation and
 # migrations have succeeded. Keep previous hashed assets for open sessions.
+previous_current_target=""
+if [[ -L "$APP_ROOT/current" ]]; then
+  previous_current_target="$(readlink -f "$APP_ROOT/current")"
+fi
 ln -sfn "$release_dir" "$APP_ROOT/current"
 mkdir -p "$PUBLIC_PATH"
 log "Publishing public assets to $PUBLIC_PATH"
@@ -309,8 +313,20 @@ if [[ -n "$wrapper_id" && ! -f "$releases_root/$wrapper_id/public/index.php" ]];
 fi
 
 health_url="${HEALTHCHECK_URL:-}"
-if [[ -n "$health_url" ]]; then
-  curl -fsS "$health_url/up" >/dev/null || fail "Health check failed for $health_url/up"
+if [[ -n "$health_url" ]] && ! curl -fsS "$health_url/up" >/dev/null; then
+  if [[ -n "$previous_current_target" && -f "$previous_current_target/public/index.php" ]]; then
+    ln -sfn "$previous_current_target" "$APP_ROOT/current"
+    previous_public_index="$previous_current_target/public/index.php"
+    cat > "$PUBLIC_PATH/index.php" <<EOF
+<?php
+
+declare(strict_types=1);
+
+require '$previous_public_index';
+EOF
+    log "Health check failed; application code was rolled back to $(basename "$previous_current_target"). Database migrations remain additive and were not rolled back."
+  fi
+  fail "Health check failed for $health_url/up"
 fi
 
 printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
