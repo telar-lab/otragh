@@ -11,7 +11,7 @@ class PaymentReconciliationScheduleTest extends TestCase
     {
         require_once base_path('routes/console.php');
 
-        $event = collect(Schedule::events())
+        $event = collect(app(Schedule::class)->events())
             ->first(static fn ($event): bool => $event->description === 'otragh-payment-reconciliation');
 
         $this->assertNotNull($event);
