@@ -1204,7 +1204,7 @@ final class PaymentService
     {
         $driver = (string) config('otragh.payment.driver', 'fake');
 
-        return in_array($driver, ['zibal', 'zarinpal'], true) ? $driver : 'fake';
+        return $driver === 'zibal' ? 'zibal' : 'fake';
     }
 
     private function callbackUrl(?int $paymentLinkId = null): string
@@ -1215,11 +1215,7 @@ final class PaymentService
         if ($configured !== '') {
             $callback = $configured;
         } else {
-            $path = $driver === 'zibal'
-                ? '/api/v1/payments/zibal/callback'
-                : '/api/v1/payments/zarinpal/callback';
-
-            $callback = rtrim((string) config('app.url'), '/').$path;
+            $callback = rtrim((string) config('app.url'), '/').'/api/v1/payments/zibal/callback';
         }
 
         if ($paymentLinkId === null) {
