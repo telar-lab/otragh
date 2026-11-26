@@ -16,6 +16,7 @@ use App\Support\BusinessDate;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\ApiTestCase;
 
 class PaymentFlowTest extends ApiTestCase
@@ -31,6 +32,25 @@ class PaymentFlowTest extends ApiTestCase
 
     public function test_online_order_creates_payment_and_callback_marks_paid(): void
     {
+        config(['otragh.payment.driver' => 'zibal']);
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturn([
+            'authority' => '12345678901',
+            'redirect_url' => 'https://gateway.zibal.ir/start/12345678901',
+            'expires_at' => now('UTC')->addMinutes(30),
+        ]);
+        $provider->shouldReceive('verifyPayment')->once()->andReturn([
+            'ok' => true,
+            'already_verified' => false,
+            'ref_id' => 'ZIBAL-PAYMENT-FLOW-1',
+            'card_pan' => '****1234',
+            'code' => 100,
+            'state' => 'paid',
+            'status' => 1,
+            'amount' => 500000,
+            'expected_amount' => 500000,
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
         $customer = Customer::factory()->claimed()->create();
         $user = User::query()->findOrFail($customer->user_id);
         $item = MenuItem::factory()->tracksStock()->create(['price' => 50000]);
@@ -76,7 +96,7 @@ class PaymentFlowTest extends ApiTestCase
         $payment = Payment::query()->where('authority', $authority)->firstOrFail();
         $this->assertSame(PaymentStatus::Redirected, $payment->status);
 
-        $callback = $this->get('/api/v1/payments/zarinpal/callback?Authority='.$authority.'&Status=OK');
+        $callback = $this->get('/api/v1/payments/zibal/callback?trackId='.$authority.'&success=1');
         $callback->assertRedirect();
 
         $payment->refresh();
@@ -226,7 +246,7 @@ class PaymentFlowTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson('/api/v1/orders/'.$order->id.'/payments', [
-            'provider' => 'zarinpal',
+            'provider' => 'zibal',
         ])->assertForbidden();
     }
 }
