@@ -3,8 +3,7 @@ info:
   title: Otragh API
   version: 1.0.0
   description: >
-    Otragh API. Phases 1–4 backend surfaces are implemented. SMS.ir and Zarinpal adapters are
-    driver-gated (fake by default); flip with staging secrets when ready.
+    Otragh API. Public invoice links use Zibal for online payments; card-to-card transfers are recorded separately and require explicit operator review. Provider and SMS integrations are environment-gated.
 servers:
   - url: /api/v1
 paths:
