@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\SmsMessageStatus;
+use App\Models\Order;
 use App\Models\SmsMessage;
 use App\Services\Sms\InvoiceSmsService;
 use App\Services\Sms\SmsProvider;
@@ -11,6 +12,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 final class SendInvoiceSmsJob implements ShouldQueue
@@ -43,6 +45,8 @@ final class SendInvoiceSmsJob implements ShouldQueue
         }
 
         try {
+            // "sent" means SMS.ir accepted the Verify request. It does not
+            // claim handset delivery; delivery status is a separate provider signal.
             $result = $provider->sendVerify(
                 $message->normalized_phone,
                 (int) config('services.smsir.invoice_template_id'),
@@ -62,5 +66,49 @@ final class SendInvoiceSmsJob implements ShouldQueue
                 'failure_reason' => substr($e->getMessage(), 0, 500),
             ])->save();
         }
+
+        $this->syncOrderInvoiceSmsState((int) $order->id);
+    }
+
+    private function syncOrderInvoiceSmsState(int $orderId): void
+    {
+        DB::transaction(function () use ($orderId): void {
+            $order = Order::query()->whereKey($orderId)->lockForUpdate()->first();
+            if ($order === null) {
+                return;
+            }
+
+            $latest = SmsMessage::query()
+                ->where('order_id', $orderId)
+                ->orderByDesc('id')
+                ->first();
+
+            $successfulStatuses = [
+                SmsMessageStatus::Sent->value,
+                SmsMessageStatus::Delivered->value,
+            ];
+
+            $successfulCount = SmsMessage::query()
+                ->where('order_id', $orderId)
+                ->whereIn('status', $successfulStatuses)
+                ->count();
+
+            $lastSuccessfulAt = SmsMessage::query()
+                ->where('order_id', $orderId)
+                ->whereIn('status', $successfulStatuses)
+                ->max('sent_at');
+
+            $latestStatus = match ($latest?->status) {
+                SmsMessageStatus::Sent, SmsMessageStatus::Delivered => 'sent',
+                SmsMessageStatus::Failed => 'failed',
+                default => null,
+            };
+
+            $order->forceFill([
+                'invoice_sms_status' => $latestStatus,
+                'invoice_sms_sent_at' => $lastSuccessfulAt,
+                'invoice_sms_count' => $successfulCount,
+            ])->save();
+        });
     }
 }
