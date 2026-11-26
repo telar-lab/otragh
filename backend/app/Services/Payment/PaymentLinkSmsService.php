@@ -170,7 +170,7 @@ final class PaymentLinkSmsService
     }
 
     /**
-     * @param array{name: string, order_number: string, amount: string, domain: string, link: string} $parameterNames
+     * @param  array{name: string, order_number: string, amount: string, domain: string, link: string}  $parameterNames
      * @return list<array{name: string, value: string}>
      */
     private function buildTemplateParameters(
