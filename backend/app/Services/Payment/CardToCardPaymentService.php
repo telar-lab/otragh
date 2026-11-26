@@ -234,6 +234,17 @@ final class CardToCardPaymentService
                     throw new HttpException(409, 'برای این فاکتور یک پرداخت آنلاین فعال وجود دارد.');
                 }
 
+                $onlinePaymentNeedsReview = Payment::query()
+                    ->where('order_id', $order->id)
+                    ->where('provider', 'zibal')
+                    ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Redirected])
+                    ->whereNotNull('review_required_at')
+                    ->exists();
+
+                if ($onlinePaymentNeedsReview) {
+                    throw new HttpException(409, 'یک پرداخت آنلاین این فاکتور نیازمند بررسی مالی است؛ تا تعیین تکلیف آن امکان تسویه کارت‌به‌کارت وجود ندارد.');
+                }
+
                 $payment = Payment::query()->create([
                     'order_id' => $order->id,
                     'payment_link_id' => $link->id,
