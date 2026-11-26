@@ -361,8 +361,15 @@ final class PaymentLinkService
         }
 
         if ($nextStatus !== null) {
-            $link->forceFill(['status' => $nextStatus, 'active_order_id' => null])->save();
-            $this->cancelPendingCardToCardSubmissions($link, 'payment_link_'.$nextStatus);
+            DB::transaction(function () use ($link, $nextStatus): void {
+                $locked = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->first();
+                if ($locked === null || $locked->status !== 'active') {
+                    return;
+                }
+
+                $locked->forceFill(['status' => $nextStatus, 'active_order_id' => null])->save();
+                $this->cancelPendingCardToCardSubmissions($locked, 'payment_link_'.$nextStatus);
+            });
         }
     }
 
