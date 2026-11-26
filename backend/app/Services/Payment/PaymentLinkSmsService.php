@@ -47,6 +47,7 @@ final class PaymentLinkSmsService
                 'sms' => ['قالب اختصاصی لینک پرداخت در SMS.ir تنظیم نشده است. ابتدا قالب دارای پارامتر LINK را ایجاد و شناسه آن را در SMSIR_PAYMENT_LINK_TEMPLATE_ID قرار دهید.'],
             ]);
         }
+        $parameterNames = $this->parameterNames();
 
         $locked = DB::transaction(function () use ($link, $isResend): PaymentLink {
             $current = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->firstOrFail();
@@ -102,6 +103,7 @@ final class PaymentLinkSmsService
                     orderNumber: (string) $order->order_number,
                     token: $token,
                     domain: $domain,
+                    parameterNames: $parameterNames,
                 ),
             );
         } catch (Throwable $e) {
@@ -140,13 +142,11 @@ final class PaymentLinkSmsService
     /**
      * @return list<array{name: string, value: string}>
      */
-    private function buildTemplateParameters(
-        string $name,
-        string $price,
-        string $orderNumber,
-        string $token,
-        string $domain,
-    ): array {
+    /**
+     * @return array{name: string, order_number: string, amount: string, domain: string, link: string}
+     */
+    private function parameterNames(): array
+    {
         $configuredNames = (array) config('services.smsir.payment_link_parameters', []);
         $keys = ['name', 'order_number', 'amount', 'domain', 'link'];
         $names = [];
@@ -165,6 +165,24 @@ final class PaymentLinkSmsService
                 'sms' => ['نام پارامترهای قالب SMS.ir باید یکتا باشد.'],
             ]);
         }
+
+        return $names;
+    }
+
+    /**
+     * @param array{name: string, order_number: string, amount: string, domain: string, link: string} $parameterNames
+     * @return list<array{name: string, value: string}>
+     */
+    private function buildTemplateParameters(
+        string $name,
+        string $price,
+        string $orderNumber,
+        string $token,
+        string $domain,
+        array $parameterNames,
+    ): array {
+        $keys = ['name', 'order_number', 'amount', 'domain', 'link'];
+        $names = $parameterNames;
 
         if (mb_strlen($token, 'UTF-8') > 25) {
             throw new RuntimeException('Payment-link token exceeds the SMS.ir Verify parameter limit.');
