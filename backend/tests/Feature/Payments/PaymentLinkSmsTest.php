@@ -5,7 +5,6 @@ namespace Tests\Feature\Payments;
 use App\Enums\SmsMessageStatus;
 use App\Models\Customer;
 use App\Models\Order;
-use App\Models\PaymentLink;
 use App\Models\SalesChannel;
 use App\Models\SmsMessage;
 use App\Models\User;
