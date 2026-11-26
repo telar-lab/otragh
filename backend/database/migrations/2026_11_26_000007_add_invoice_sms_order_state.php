@@ -36,8 +36,10 @@ return new class extends Migration
             });
 
         Schema::table('sms_messages', function (Blueprint $table): void {
-            $table->dropUnique('sms_messages_order_id_unique');
+            // Add a non-unique supporting index before removing the unique
+            // index, which may also support the MySQL foreign key.
             $table->index('order_id');
+            $table->dropUnique('sms_messages_order_id_unique');
         });
     }
 
