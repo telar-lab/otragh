@@ -4,7 +4,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 
 return new class extends Migration
 {
@@ -52,7 +51,7 @@ return new class extends Migration
             ->exists();
 
         if ($duplicatesExist) {
-            throw new RuntimeException(
+            throw new \RuntimeException(
                 'Cannot restore unique sms_messages.order_id while multiple invoice SMS attempts exist. Preserve history and resolve the rollback plan before retrying.',
             );
         }
