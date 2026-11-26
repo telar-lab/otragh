@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\InvoiceSmsHistoryRollbackBlocked;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -7,7 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table): void {
@@ -44,7 +44,6 @@ return new class extends Migration
         });
     }
 
-
     public function down(): void
     {
         $duplicatesExist = DB::table('sms_messages')
@@ -55,7 +54,7 @@ return new class extends Migration
             ->exists();
 
         if ($duplicatesExist) {
-            throw new \RuntimeException(
+            throw new InvoiceSmsHistoryRollbackBlocked(
                 'Cannot restore unique sms_messages.order_id while multiple invoice SMS attempts exist. Preserve history and resolve the rollback plan before retrying.',
             );
         }
