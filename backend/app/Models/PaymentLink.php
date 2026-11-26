@@ -78,4 +78,10 @@ class PaymentLink extends Model
     {
         return $this->hasMany(Payment::class);
     }
+
+    /** @return HasMany<PaymentLinkSmsMessage, $this> */
+    public function smsMessages(): HasMany
+    {
+        return $this->hasMany(PaymentLinkSmsMessage::class);
+    }
 }
