@@ -43,6 +43,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
         $order = $this->createOnlineOrder($customer);
         $transactionLevel = DB::transactionLevel();
 
+        $baselineTransactionLevel = DB::transactionLevel();
         $provider = Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
             $this->get('/api/v1/payments/zibal/callback?trackId=12345678901&success=1&status=2')
@@ -154,6 +155,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
     {
         [$payment] = $this->createRedirectedPayment('12345678904');
         $transactionLevel = DB::transactionLevel();
+        $baselineTransactionLevel = DB::transactionLevel();
         $provider = Mockery::mock(PaymentProvider::class);
         $attempt = 0;
         $provider->shouldReceive('verifyPayment')->twice()->andReturnUsing(function (string $authority, int $amount) use (&$attempt, $transactionLevel): array {
