@@ -23,6 +23,7 @@ class PaymentLinkTest extends ApiTestCase
     {
         parent::setUp();
         $this->seed(SalesChannelSeeder::class);
+        config(['app.url' => 'https://dev.otragh3.ir']);
     }
 
     public function test_admin_can_create_a_payment_link_for_an_unpaid_invoice_without_persisting_the_raw_token(): void
