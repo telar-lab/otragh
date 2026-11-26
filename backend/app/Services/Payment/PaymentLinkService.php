@@ -281,6 +281,7 @@ final class PaymentLinkService
     public function disable(PaymentLink $link, User $actor, ?string $reason = null): PaymentLink
     {
         return DB::transaction(function () use ($link, $actor, $reason): PaymentLink {
+            Order::query()->whereKey($link->order_id)->lockForUpdate()->firstOrFail();
             $locked = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->firstOrFail();
             if ($locked->status === 'active') {
                 $locked->forceFill([
@@ -349,28 +350,30 @@ final class PaymentLinkService
             return;
         }
 
-        $nextStatus = null;
-        if ($order->status === OrderStatus::Cancelled || $order->status === OrderStatus::Voided) {
-            $nextStatus = 'cancelled';
-        } elseif ((int) $order->total_amount !== (int) $link->invoice_amount_snapshot) {
-            $nextStatus = 'amount_changed';
-        } elseif ($link->expires_at->isPast()) {
-            $nextStatus = 'expired';
-        } elseif ($order->payments()->where('status', PaymentStatus::Paid)->exists()) {
-            $nextStatus = 'paid';
-        }
+        DB::transaction(function () use ($link, $order): void {
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+            $lockedLink = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->first();
 
-        if ($nextStatus !== null) {
-            DB::transaction(function () use ($link, $nextStatus): void {
-                $locked = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->first();
-                if ($locked === null || $locked->status !== 'active') {
-                    return;
-                }
+            if ($lockedOrder === null || $lockedLink === null || $lockedLink->status !== 'active') {
+                return;
+            }
 
-                $locked->forceFill(['status' => $nextStatus, 'active_order_id' => null])->save();
-                $this->cancelPendingCardToCardSubmissions($locked, 'payment_link_'.$nextStatus);
-            });
-        }
+            $nextStatus = null;
+            if (in_array($lockedOrder->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+                $nextStatus = 'cancelled';
+            } elseif ((int) $lockedOrder->total_amount !== (int) $lockedLink->invoice_amount_snapshot) {
+                $nextStatus = 'amount_changed';
+            } elseif ($lockedLink->expires_at->isPast()) {
+                $nextStatus = 'expired';
+            } elseif ($lockedOrder->payments()->where('status', PaymentStatus::Paid)->exists()) {
+                $nextStatus = 'paid';
+            }
+
+            if ($nextStatus !== null) {
+                $lockedLink->forceFill(['status' => $nextStatus, 'active_order_id' => null])->save();
+                $this->cancelPendingCardToCardSubmissions($lockedLink, 'payment_link_'.$nextStatus);
+            }
+        });
     }
 
     private function cancelPendingCardToCardSubmissions(PaymentLink $link, string $reason): void
