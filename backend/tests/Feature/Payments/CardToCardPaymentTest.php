@@ -127,6 +127,26 @@ class CardToCardPaymentTest extends ApiTestCase
         ]);
     }
 
+    public function test_amount_change_cancels_pending_card_to_card_review_and_closes_the_path(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $submissionId = $this->submitCardToCard();
+
+        $order->forceFill(['total_amount' => 30000])->save();
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.link_status', 'amount_changed')
+            ->assertJsonPath('data.card_to_card.available', false);
+
+        $this->assertDatabaseHas('card_to_card_submissions', [
+            'id' => $submissionId,
+            'status' => 'cancelled',
+            'active_payment_link_id' => null,
+        ]);
+    }
+
     public function test_expired_invoice_closes_the_card_to_card_submission_path(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
