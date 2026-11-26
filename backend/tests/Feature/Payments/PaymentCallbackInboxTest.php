@@ -102,6 +102,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
         $customer = Customer::factory()->claimed()->create();
         $user = User::query()->findOrFail($customer->user_id);
         $order = $this->createOnlineOrder($customer);
+        $transactionLevel = DB::transactionLevel();
 
         $provider = Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
