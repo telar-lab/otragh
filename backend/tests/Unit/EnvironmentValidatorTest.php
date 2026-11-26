@@ -209,6 +209,7 @@ class EnvironmentValidatorTest extends TestCase
             'DB_USERNAME' => 'user',
             'OTRAGH_SMS_DRIVER' => 'fake',
             'OTRAGH_PAYMENT_DRIVER' => 'fake',
+            'OTRAGH_PAYMENT_RECONCILIATION_ENABLED' => 'true',
             'OTRAGH_DEBUG_TOKEN' => 'secret',
             'OTRAGH_OTP_OPS_MIRROR_ENABLED' => 'false',
             'ZIBAL_CALLBACK_URL' => 'https://dev.otragh3.ir/api/v1/payments/zibal/callback',
@@ -219,6 +220,7 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertContains('DB_DATABASE must be the production database, not staging.', $result['errors']);
         $this->assertContains('OTRAGH_SMS_DRIVER must be smsir on https://otragh3.ir.', $result['errors']);
         $this->assertContains('OTRAGH_PAYMENT_DRIVER must be zibal on https://otragh3.ir.', $result['errors']);
+        $this->assertContains('OTRAGH_PAYMENT_RECONCILIATION_ENABLED must be false on https://otragh3.ir.', $result['errors']);
         $this->assertContains('ZIBAL_CALLBACK_URL must use https://otragh3.ir.', $result['errors']);
         $this->assertContains('SESSION_DOMAIN must not be the staging host on https://otragh3.ir.', $result['errors']);
     }
