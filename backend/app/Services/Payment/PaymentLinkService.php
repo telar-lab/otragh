@@ -147,7 +147,7 @@ final class PaymentLinkService
 
         return [
             ...$this->adminLinkPayload($link),
-            'url' => rtrim((string) config('app.url'), '/').'/pay/'.$token,
+            'url' => (string) $link->token_encrypted,
         ];
     }
 
