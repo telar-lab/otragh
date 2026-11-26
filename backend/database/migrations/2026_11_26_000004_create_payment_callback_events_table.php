@@ -23,7 +23,7 @@ return new class extends Migration
             $table->timestamp('processed_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['provider', 'payload_hash']);
+            $table->unique(['provider', 'track_id']);
             $table->index(['provider', 'track_id', 'status']);
             $table->index(['status', 'received_at']);
         });
