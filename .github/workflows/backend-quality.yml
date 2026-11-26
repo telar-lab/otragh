@@ -85,12 +85,6 @@ jobs:
       - name: Build production frontend
         run: npm run build
 
-      - name: Temporary Pint formatting diff
-        working-directory: backend
-        run: |
-          php vendor/bin/pint
-          git -C .. diff -- backend
-
       - name: Run backend quality gates
         run: bash ops/ci/test-backend-quality.sh
 
