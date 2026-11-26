@@ -219,6 +219,42 @@ class PaymentCallbackInboxTest extends ApiTestCase
         $this->assertSame(PaymentStatus::Redirected->value, $payment->fresh()->status->value);
     }
 
+    public function test_callback_retry_limit_moves_payment_to_manual_review_without_marking_it_failed(): void
+    {
+        [$payment] = $this->createRedirectedPayment('12345678907');
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('verifyPayment')->times(8)->andThrow(new RuntimeException('temporary provider timeout'));
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $url = '/api/v1/payments/zibal/callback?trackId=12345678907&success=1';
+        $backoffMinutes = [1, 2, 4, 8, 16, 30, 30, 30];
+
+        foreach ($backoffMinutes as $index => $delay) {
+            if ($index > 0) {
+                $this->travel($delay)->minutes();
+            }
+
+            $this->get($url)->assertRedirect();
+            $event = DB::table('payment_callback_events')->where('track_id', '12345678907')->first();
+            $this->assertSame($index + 1, (int) $event->attempts);
+        }
+
+        $this->assertDatabaseHas('payment_callback_events', [
+            'track_id' => '12345678907',
+            'status' => 'review_required',
+            'attempts' => 8,
+        ]);
+        $this->assertNotNull($payment->fresh()->review_required_at);
+        $this->assertSame(PaymentStatus::Redirected->value, $payment->fresh()->status->value);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'payment.callback_event.review_required',
+            'resource_type' => 'payment_callback_event',
+        ]);
+
+        $this->travelBack();
+    }
+
     public function test_callback_metadata_variations_for_the_same_track_id_reuse_one_durable_event(): void
     {
         [$payment] = $this->createRedirectedPayment('12345678905');
