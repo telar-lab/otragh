@@ -379,7 +379,7 @@ final class PaymentService
             $link = $payment->paymentLink;
             if ($link !== null && $link->token_encrypted !== null) {
                 try {
-                    $token = \\Illuminate\\Support\\Facades\\Crypt::decryptString($link->token_encrypted);
+                    $token = \Illuminate\Support\Facades\Crypt::decryptString($link->token_encrypted);
                     $query = http_build_query([
                         'trackId' => $payment->authority,
                         'payment' => $outcome,
@@ -521,7 +521,7 @@ final class PaymentService
         $payment->save();
 
         if ($payment->payment_link_id !== null) {
-            \\App\\Models\\PaymentLink::query()
+            \App\Models\PaymentLink::query()
                 ->whereKey($payment->payment_link_id)
                 ->where('status', 'active')
                 ->update(['status' => 'paid', 'active_order_id' => null, 'updated_at' => Carbon::now('UTC')]);
