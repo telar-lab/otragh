@@ -13,7 +13,6 @@ use Illuminate\Support\Carbon;
  * @property int|null $sms_campaign_id
  * @property int|null $customer_id
  * @property int|null $order_id
- * @property int|null $payment_link_id
  * @property string $normalized_phone
  * @property string|null $body
  * @property SmsMessageStatus $status
@@ -33,7 +32,6 @@ class SmsMessage extends Model
         'sms_campaign_id',
         'customer_id',
         'order_id',
-        'payment_link_id',
         'normalized_phone',
         'body',
         'status',
