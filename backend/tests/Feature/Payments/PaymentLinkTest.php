@@ -123,7 +123,7 @@ class PaymentLinkTest extends ApiTestCase
 
     public function test_public_payment_start_binds_the_payment_to_the_link_and_uses_server_order_amount(): void
     {
-        config(['otragh.payment.driver' => 'zibal']);
+        config(['otragh.payment.driver' => 'zibal', 'app.url' => 'https://dev.otragh3.ir']);
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
         $token = 'PayLinkStartToken1234567';
