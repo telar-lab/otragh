@@ -46,27 +46,21 @@ Workflow بک‌اند در `.github/workflows/backend-cpanel.yml` انتشار 
 
 پس از انتشار شاخه `deploy/staging`، poller سمت cPanel طبق اسکریپت `ops/cpanel/poll-and-deploy-backend.sh` هر دقیقه شاخه را fetch و fast-forward می‌کند و `deploy-backend.sh` را اجرا می‌کند.
 
-## 4. پیش‌بررسی دیتابیس (Q1–Q6) — هیچ مقداری را حدس نزنید
+## 4. پیش‌بررسی دیتابیس — کنترل واقعی در Migration
 
-فایل‌های مرجع:
-- `docs/deployment/CPANEL_BACKEND.md`
-- `backend/app/Console/Commands/ValidateEnvironment.php`
-- `backend/app/Support/EnvironmentValidator.php`
-- Migration: `backend/database/migrations/2026_11_26_000001_add_payment_d1_lifecycle_columns.php`
-
-گیت انتشار قبل از اجرای Migration به موارد زیر نیاز دارد:
+گیت انتشار قبل از اجرای Migration فقط به دو مقدار خصوصی و Release-scoped نیاز دارد:
 
 - `OTRAGH_DB_PREFLIGHT_APPROVED=true`
 - `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=<exact 40-character deploy/staging HEAD SHA>`
-- `OTRAGH_DB_PREFLIGHT_Q1` تا `OTRAGH_DB_PREFLIGHT_Q6` همگی غیرخالی باشند.
-- `OTRAGH_DB_PREFLIGHT_Q2` باید دقیقاً رشته `0` باشد.
 
-**یافته مهم درباره Qها:**
-- مستند Deployment می‌گوید Q1 تا Q6 باید از «owner's preflight record» گرفته شوند.
-- در کد اعتبارسنجی، برای Q1 و Q3 تا Q6 فقط non-empty بودن enforce شده است؛ تعریف معنایی/مقدار مورد انتظارشان در فایل‌های بررسی‌شده Repository مشخص نشده است.
-- Q2 دقیقاً باید `0` باشد. Migration پرداخت نیز وجود چند پرداخت فعال برای یک سفارش را با پیام «Q2 must be zero» متوقف می‌کند. Migration همچنین حالت وجود هم‌زمان یک پرداخت Paid و یک پرداخت Active برای همان سفارش را جداگانه رد می‌کند.
-- بنابراین Agentها حق ندارند Q1 یا Q3–Q6 را با مقادیر ساختگی پر کنند یا Q2 را بدون بررسی دیتابیس صفر فرض کنند. باید preflight record اصلی/شواهد دیتابیس از منبع مجاز سرور به دست آید.
-- این مقادیر و خروجی‌های دارای اطلاعات دیتابیس نباید در GitHub، Notion عمومی، Issue یا چت ذخیره شوند. فقط نتیجه sanitized و تأییدشده ثبت شود.
+کلیدهای قدیمی Q1 تا Q6 حذف شده‌اند: Q1 و Q3 تا Q6 تعریف قابل استنادی در کد نداشتند و Q2 همان کنترل پرداخت‌های فعال را به‌صورت دستی تکرار می‌کرد.
+
+Migrationهای D1 قبل از تغییر Schema مستقیماً روی دیتابیس مقصد بررسی می‌کنند:
+1. هیچ سفارشی بیش از یک پرداخت فعال با وضعیت `pending` یا `redirected` نداشته باشد.
+2. هیچ سفارشی هم‌زمان پرداخت `paid` و پرداخت فعال نداشته باشد.
+3. Migration بعدی، یکتایی `active_order_id` را پیش از ساخت Unique Index کنترل می‌کند.
+
+برای مشاهده قبل از انتشار، مالک می‌تواند دو Query خواندنی موجود در `docs/operations/OWNER_ACCESS_GUIDE_FA.md` را در phpMyAdmin اجرا کند؛ هر دو باید صفر برگردند. این Queryها فقط خواندنی هستند. هیچ UPDATE/DELETE یا تغییر دستی وضعیت پرداخت مجاز نیست. Migrationها همین کنترل‌ها را دوباره روی دیتابیس واقعی اجرا می‌کنند و در صورت تعارض قبل از انتشار کد متوقف می‌شوند.
 
 گیت SHA به یک Release خاص متصل است. مقدار `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` باید با HEAD دقیق `deploy/staging` پس از انتشار همان Release برابر باشد. SHA را از روی `develop` حدس نزنید.
 
