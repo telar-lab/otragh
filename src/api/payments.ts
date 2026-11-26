@@ -7,7 +7,7 @@ export interface PaymentAttemptRecord {
   payment_id: number;
   order_id: number;
   payment_link_id: number | null;
-  gateway: 'zibal';
+  gateway: 'zibal' | 'card_to_card';
   status: PaymentAttemptStatus;
   amount: number;
   currency: 'IRT';
@@ -29,7 +29,7 @@ export interface PaymentSummaryRecord {
   paid_amount: number;
   remaining_amount: number;
   currency: 'IRT';
-  gateway: 'zibal';
+  gateway: 'zibal' | 'card_to_card';
   status: PaymentStatus;
   track_id: string | null;
   ref_number: string | null;
@@ -66,6 +66,32 @@ export interface AdminPaymentLink {
   attempts: PaymentAttemptRecord[];
 }
 
+export interface CardToCardSubmissionRecord {
+  id: number;
+  order_id: number;
+  payment_link_id: number;
+  status: 'pending_review' | 'approved' | 'rejected' | 'review_required' | 'cancelled';
+  amount: number;
+  currency: 'IRT';
+  transfer_reference: string;
+  submitted_at: string;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  review_reason: string | null;
+  payment_id: number | null;
+  receipt_url: string;
+}
+
+export interface PublicCardToCardOptions {
+  available: boolean;
+  bank_name: string | null;
+  account_name: string | null;
+  card_number: string | null;
+  iban: string | null;
+  submission_status: CardToCardSubmissionRecord['status'] | null;
+  submitted_at: string | null;
+}
+
 export interface AdminOrderPaymentLinksResponse {
   order_id: number;
   order_number: string;
@@ -79,6 +105,7 @@ export interface AdminOrderPaymentLinksResponse {
   cannot_create_reason: string | null;
   links: AdminPaymentLink[];
   attempts: PaymentAttemptRecord[];
+  card_to_card_submissions: CardToCardSubmissionRecord[];
 }
 
 export interface PublicPaymentLinkItem {
@@ -90,6 +117,7 @@ export interface PublicPaymentLinkItem {
 }
 
 export interface PublicPaymentLinkView {
+  card_to_card: PublicCardToCardOptions;
   token_preview: string;
   business_name: string;
   business_phone: string | null;
@@ -114,6 +142,7 @@ export interface PublicPaymentLinkView {
   created_at: string;
   latest_payment: {
     id: number;
+    gateway: 'zibal' | 'card_to_card';
     status: PaymentStatus;
     track_id: string | null;
     ref_number: string | null;
@@ -240,6 +269,27 @@ export async function startPublicPaymentLinkPayment(
   return apiPost(`/api/v1/payment-links/${encodeURIComponent(token)}/payments`, body, {
     headers: { 'Idempotency-Key': input?.idempotencyKey || createPaymentIdempotencyKey() },
   });
+}
+
+export async function submitPublicCardToCardPayment(
+  token: string,
+  input: { receipt: File; transfer_reference: string; idempotencyKey?: string },
+): Promise<{ submission: { id: number; status: 'pending_review'; amount: number; submitted_at: string } }> {
+  await ensureCsrfCookie();
+  const form = new FormData();
+  form.append('receipt', input.receipt);
+  form.append('transfer_reference', input.transfer_reference);
+  return apiPost(`/api/v1/payment-links/${encodeURIComponent(token)}/card-to-card`, form, {
+    headers: { 'Idempotency-Key': input.idempotencyKey || createPaymentIdempotencyKey() },
+  });
+}
+
+export async function reviewAdminCardToCardSubmission(
+  submissionId: string | number,
+  input: { decision: 'approve' | 'reject'; reason: string },
+): Promise<{ submission: CardToCardSubmissionRecord }> {
+  await ensureCsrfCookie();
+  return apiPost(`/api/v1/admin/card-to-card-submissions/${submissionId}/review`, input);
 }
 
 export async function fetchPublicPaymentLinkStatus(

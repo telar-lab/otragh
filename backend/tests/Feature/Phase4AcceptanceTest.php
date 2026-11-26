@@ -12,11 +12,13 @@ use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Services\Payment\PaymentProvider;
 use App\Support\BusinessDate;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\ApiTestCase;
 
 /**
@@ -119,6 +121,25 @@ class Phase4AcceptanceTest extends ApiTestCase
 
     public function test_phase4_online_payment_callback_marks_paid(): void
     {
+        config(['otragh.payment.driver' => 'zibal']);
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturn([
+            'authority' => '12345678902',
+            'redirect_url' => 'https://gateway.zibal.ir/start/12345678902',
+            'expires_at' => now('UTC')->addMinutes(30),
+        ]);
+        $provider->shouldReceive('verifyPayment')->once()->andReturn([
+            'ok' => true,
+            'already_verified' => false,
+            'ref_id' => 'ZIBAL-PHASE4-1',
+            'card_pan' => '****1234',
+            'code' => 100,
+            'state' => 'paid',
+            'status' => 1,
+            'amount' => 400000,
+            'expected_amount' => 400000,
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
         $owner = Customer::factory()->claimed()->create();
         $user = User::query()->findOrFail($owner->user_id);
         $item = MenuItem::factory()->tracksStock()->create(['price' => 40000]);
@@ -157,11 +178,11 @@ class Phase4AcceptanceTest extends ApiTestCase
         $this->assertSame('redirect', $order->json('data.payment.next_action.type'));
         $authority = $order->json('data.payment.next_action.authority');
 
-        $this->get('/api/v1/payments/zarinpal/callback?Authority='.$authority.'&Status=OK')
+        $this->get('/api/v1/payments/zibal/callback?trackId='.$authority.'&success=1')
             ->assertRedirect();
 
         $payment = Payment::query()->where('authority', $authority)->firstOrFail();
-        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
     }
 
     public function test_phase4_sms_campaign_dry_run(): void

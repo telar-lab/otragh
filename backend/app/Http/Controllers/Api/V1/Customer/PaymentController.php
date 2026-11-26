@@ -38,10 +38,18 @@ final class PaymentController extends Controller
                     $request->validated('return_url'),
                 );
 
+                if (isset($result['error_code'])) {
+                    return ApiResponse::error(
+                        $result['error_message'],
+                        $result['error_code'],
+                        $result['response_status'],
+                    );
+                }
+
                 return ApiResponse::success([
                     'payment' => PaymentResource::make($result['payment'])->resolve(),
                     'next_action' => $result['next_action'],
-                ], status: 201);
+                ], status: $result['response_status']);
             },
         );
     }

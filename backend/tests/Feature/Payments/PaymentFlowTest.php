@@ -11,10 +11,13 @@ use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Services\Payment\PaymentProvider;
 use App\Support\BusinessDate;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\ApiTestCase;
 
 class PaymentFlowTest extends ApiTestCase
@@ -30,6 +33,25 @@ class PaymentFlowTest extends ApiTestCase
 
     public function test_online_order_creates_payment_and_callback_marks_paid(): void
     {
+        config(['otragh.payment.driver' => 'zibal']);
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturn([
+            'authority' => '12345678901',
+            'redirect_url' => 'https://gateway.zibal.ir/start/12345678901',
+            'expires_at' => now('UTC')->addMinutes(30),
+        ]);
+        $provider->shouldReceive('verifyPayment')->once()->andReturn([
+            'ok' => true,
+            'already_verified' => false,
+            'ref_id' => 'ZIBAL-PAYMENT-FLOW-1',
+            'card_pan' => '****1234',
+            'code' => 100,
+            'state' => 'paid',
+            'status' => 1,
+            'amount' => 500000,
+            'expected_amount' => 500000,
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
         $customer = Customer::factory()->claimed()->create();
         $user = User::query()->findOrFail($customer->user_id);
         $item = MenuItem::factory()->tracksStock()->create(['price' => 50000]);
@@ -75,12 +97,147 @@ class PaymentFlowTest extends ApiTestCase
         $payment = Payment::query()->where('authority', $authority)->firstOrFail();
         $this->assertSame(PaymentStatus::Redirected, $payment->status);
 
-        $callback = $this->get('/api/v1/payments/zarinpal/callback?Authority='.$authority.'&Status=OK');
+        $callback = $this->get('/api/v1/payments/zibal/callback?trackId='.$authority.'&success=1');
         $callback->assertRedirect();
 
         $payment->refresh();
-        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertNotNull($payment->ref_id);
+    }
+
+    public function test_repeated_payment_start_reuses_the_same_active_payment_instead_of_creating_a_duplicate(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+
+        $requestCount = 0;
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->andReturnUsing(function (...$arguments) use (&$requestCount): array {
+            $requestCount++;
+            $authority = 'D1-TRACK-'.$requestCount;
+
+            return [
+                'authority' => $authority,
+                'redirect_url' => 'https://gateway.zibal.ir/start/'.$authority,
+                'expires_at' => now('UTC')->addMinutes(30),
+            ];
+        });
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->actingAs($user);
+        $url = '/api/v1/orders/'.$order->id.'/payments';
+
+        $first = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $first->assertCreated();
+
+        $second = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $this->assertSame(1, $requestCount, 'An active payment must be reused without another provider request.');
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+        $second->assertOk();
+
+        $this->assertSame($first->json('data.payment.id'), $second->json('data.payment.id'));
+        $this->assertSame(
+            $first->json('data.next_action.redirect_url'),
+            $second->json('data.next_action.redirect_url'),
+        );
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertDatabaseCount('payment_attempts', 1);
+    }
+
+    public function test_concurrent_payment_start_does_not_send_a_second_provider_request_while_the_first_is_in_flight(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function () use ($order): array {
+            $second = $this->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => (string) Str::uuid(),
+            ])->postJson('/api/v1/orders/'.$order->id.'/payments', []);
+
+            $second->assertStatus(409)
+                ->assertJsonPath('code', 'PAYMENT_IN_PROGRESS');
+
+            return [
+                'authority' => '12345678912',
+                'redirect_url' => 'https://gateway.zibal.ir/start/12345678912',
+                'expires_at' => now('UTC')->addMinutes(30),
+            ];
+        });
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->actingAs($user);
+        $first = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders/'.$order->id.'/payments', []);
+
+        $first->assertCreated()
+            ->assertJsonPath('data.payment.status', 'redirected');
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertSame(1, DB::table('payment_attempts')->where('payment_id', Payment::query()->where('order_id', $order->id)->value('id'))->count());
+    }
+
+    public function test_unknown_provider_request_keeps_the_payment_active_and_blocks_a_second_attempt(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andThrow(new \RuntimeException('connection timed out'));
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->actingAs($user);
+        $url = '/api/v1/orders/'.$order->id.'/payments';
+
+        $first = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $first->assertCreated();
+
+        $second = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $second->assertStatus(409)->assertJsonPath('code', 'PAYMENT_IN_PROGRESS');
+
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        $this->assertSame(PaymentStatus::Pending, $payment->status);
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+    }
+
+    private function createOnlineOrder(Customer $customer): Order
+    {
+        $channelId = SalesChannel::query()->where('code', 'storefront')->value('id');
+
+        return Order::query()->create([
+            'order_number' => 'T-D1-'.$customer->id,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channelId,
+            'status' => 'pending',
+            'order_type' => 'immediate',
+            'payment_method' => 'online',
+            'subtotal' => 25000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 25000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'd1-test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
     }
 
     public function test_customer_cannot_start_payment_on_another_customers_order(): void
@@ -125,7 +282,7 @@ class PaymentFlowTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson('/api/v1/orders/'.$order->id.'/payments', [
-            'provider' => 'zarinpal',
+            'provider' => 'zibal',
         ])->assertForbidden();
     }
 }

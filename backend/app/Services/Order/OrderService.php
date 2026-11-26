@@ -468,14 +468,7 @@ final class OrderService
      */
     public function adminUpdate(Order $order, array $input, User $actor): Order
     {
-        $order->loadMissing(['items', 'payments']);
-        $order->assertVersion($input['version'] ?? null);
-
-        if (! $order->isInvoiceEditable()) {
-            throw ValidationException::withMessages([
-                'order' => ['This invoice cannot be edited in its current status and payment state.'],
-            ]);
-        }
+        $orderId = $order->id;
 
         $financialKeys = ['items', 'manual_discount', 'delivery_fee', 'payment_method'];
         $touchesMoney = collect($financialKeys)->contains(fn (string $key): bool => array_key_exists($key, $input));
@@ -486,7 +479,18 @@ final class OrderService
             ]);
         }
 
-        return DB::transaction(function () use ($order, $input, $actor, $touchesMoney, $reason): Order {
+        return DB::transaction(function () use ($orderId, $input, $actor, $touchesMoney, $reason): Order {
+            // Serialize invoice edits with payment reservation and final settlement.
+            $order = Order::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
+            $order->load(['items', 'payments']);
+            $order->assertVersion($input['version'] ?? null);
+
+            if (! $order->isInvoiceEditable()) {
+                throw ValidationException::withMessages([
+                    'order' => ['This invoice cannot be edited in its current status and payment state.'],
+                ]);
+            }
+
             $beforeItems = $order->items->map(static fn ($item): array => [
                 'menu_item_id' => $item->menu_item_id,
                 'name' => $item->name,

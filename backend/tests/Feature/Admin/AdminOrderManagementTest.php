@@ -166,6 +166,35 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->assertGreaterThanOrEqual(1, count($history->json('data')));
     }
 
+    public function test_admin_cannot_edit_pending_order_after_it_has_been_paid(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$order, $item] = $this->createPosOrder($admin, status: 'confirmed', quantity: 2);
+
+        Payment::query()->create([
+            'order_id' => $order->id,
+            'customer_id' => $order->customer_id,
+            'provider' => 'card_to_card',
+            'status' => PaymentStatus::Paid,
+            'amount' => $order->total_amount,
+            'currency' => 'IRT',
+            'authority' => null,
+            'ref_id' => 'MANUAL-SETTLEMENT-1',
+            'request_state' => 'manual_settled',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->patchJson('/api/v1/admin/orders/'.$order->id, [
+                'version' => $order->version,
+                'reason' => 'تلاش برای تغییر فاکتور تسویه‌شده',
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            ])->assertUnprocessable();
+
+        $this->assertSame($order->total_amount, $order->fresh()->total_amount);
+    }
+
     public function test_admin_can_edit_completed_unpaid_order_b1(): void
     {
         $admin = User::factory()->admin()->create();

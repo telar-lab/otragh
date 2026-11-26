@@ -32,7 +32,6 @@ required_paths=(
   '/admin/retention-policy:'
   '/orders/{order}/payments:'
   '/payments/zibal/callback:'
-  '/payments/zarinpal/callback:'
   '/storefront:'
 )
 
@@ -44,6 +43,61 @@ for route in "${required_paths[@]}"; do
 done
 
 echo "OpenAPI contract path markers passed"
+
+workflow="$project_root/.github/workflows/backend-cpanel.yml"
+grep -Fq '  workflow_dispatch:' "$workflow" || {
+  echo "Backend staging release must be manually dispatched." >&2
+  exit 1
+}
+grep -Fq "if: github.ref == 'refs/heads/develop'" "$workflow" || {
+  echo "Backend staging release must only run from develop." >&2
+  exit 1
+}
+if grep -Fq '  push:' "$workflow"; then
+  echo "Backend staging release must not auto-deploy partial develop merges." >&2
+  exit 1
+fi
+grep -Fq 'DEPLOY_BRANCH: deploy/staging' "$workflow" || {
+  echo "Backend release workflow must publish only to deploy/staging." >&2
+  exit 1
+}
+for flag in VITE_PAYMENT_LINKS VITE_ONLINE_PAYMENT VITE_CARD_TO_CARD; do
+  grep -Fq "$flag: 'true'" "$workflow" || {
+    echo "Staging build must enable $flag." >&2
+    exit 1
+  }
+done
+if grep -A3 -F 'branches:' "$workflow" | grep -Fq '      - main'; then
+  echo "Backend staging release must not publish from main." >&2
+  exit 1
+fi
+echo "Backend develop-to-staging trigger and payment feature flags passed"
+
+deploy_script="$project_root/ops/cpanel/deploy-backend.sh"
+poll_script="$project_root/ops/cpanel/poll-and-deploy-backend.sh"
+config_clear_line="$(grep -nF 'artisan config:clear' "$deploy_script" | cut -d: -f1)"
+preflight_line="$(grep -nF 'artisan otragh:validate-environment --deploy --release-sha="$release_id"' "$deploy_script" | cut -d: -f1)"
+migration_line="$(grep -nF 'artisan migrate --force' "$deploy_script" | cut -d: -f1)"
+switch_line="$(grep -nF 'ln -sfn "$release_dir" "$APP_ROOT/current"' "$deploy_script" | cut -d: -f1)"
+publish_line="$(grep -nF 'sync_public_assets "$release_dir/public" "$PUBLIC_PATH"' "$deploy_script" | cut -d: -f1)"
+
+if [[ -z "$config_clear_line" || -z "$preflight_line" || -z "$migration_line" || -z "$switch_line" || -z "$publish_line" ]] \
+  || (( config_clear_line >= preflight_line || preflight_line >= migration_line || migration_line >= switch_line || switch_line >= publish_line )); then
+  echo "Backend deploy must validate release preflight before migrations and publish code only afterward." >&2
+  exit 1
+fi
+
+grep -Fq 'not marked deployed; retrying after preflight or deployment recovery' "$poll_script" || {
+  echo "Backend poller must retry a release after preflight/deploy failure." >&2
+  exit 1
+}
+
+grep -Fq 'application code was rolled back' "$deploy_script" || {
+  echo "Backend deploy must roll application code back when the post-deploy health check fails." >&2
+  exit 1
+}
+
+echo "Backend deploy safety ordering passed"
 
 (
   cd "$backend_dir"
@@ -90,7 +144,7 @@ echo "OpenAPI contract path markers passed"
   composer audit --no-interaction
 
   echo "Running PHPUnit"
-  php artisan test
+  php artisan test --exclude-group=mysql
 )
 
 echo "Backend quality checks passed"

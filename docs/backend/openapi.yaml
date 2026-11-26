@@ -3,8 +3,7 @@ info:
   title: Otragh API
   version: 1.0.0
   description: >
-    Otragh API. Phases 1–4 backend surfaces are implemented. SMS.ir and Zarinpal adapters are
-    driver-gated (fake by default); flip with staging secrets when ready.
+    Otragh API. Public invoice links use Zibal for online payments; card-to-card transfers are recorded separately and require explicit operator review. Provider and SMS integrations are environment-gated.
 servers:
   - url: /api/v1
 paths:
@@ -788,12 +787,6 @@ paths:
       responses:
         '302':
           description: Redirect to same-origin payment result page after server-side verify
-  /payments/zarinpal/callback:
-    get:
-      summary: Zarinpal browser return callback
-      responses:
-        '302':
-          description: Redirect to same-origin payment result page
   /admin/legal/documents:
     get:
       summary: List legal document versions
@@ -1257,6 +1250,114 @@ paths:
           description: Reset already running, or idempotency key reused with a different payload
         '422':
           description: Missing confirmation, backup acknowledgement, or Idempotency-Key
+  /payment-links/{token}:
+    get:
+      summary: Read a public invoice payment link
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+            minLength: 24
+            maxLength: 24
+      responses:
+        '200':
+          description: Sanitized invoice, payment state and available payment methods
+        '404':
+          description: Unknown or invalid token
+  /payment-links/{token}/card-to-card:
+    post:
+      summary: Submit a card-to-card transfer for manual review
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [receipt, transfer_reference]
+              properties:
+                receipt:
+                  type: string
+                  format: binary
+                transfer_reference:
+                  type: string
+                  minLength: 6
+                  maxLength: 64
+      responses:
+        '201':
+          description: Submission recorded as pending_review; no payment is settled yet
+        '409':
+          description: Link is inactive, expired, paid, or another payment is in progress
+        '422':
+          description: Invalid receipt or transfer reference
+        '429':
+          description: Rate limited
+  /admin/card-to-card-submissions/{submission}/review:
+    post:
+      summary: Approve or reject a card-to-card submission
+      security:
+        - sanctumCookie: []
+      parameters:
+        - in: path
+          name: submission
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, reason]
+              properties:
+                decision:
+                  type: string
+                  enum: [approve, reject]
+                reason:
+                  type: string
+                  minLength: 10
+                  maxLength: 500
+      responses:
+        '200':
+          description: Manual review recorded; only approval creates a card_to_card payment ledger entry
+        '403':
+          description: Not authorized
+        '409':
+          description: Submission is no longer pending or invoice cannot be settled
+        '422':
+          description: Invalid review request
+  /admin/card-to-card-submissions/{submission}/receipt:
+    get:
+      summary: Stream a private card-to-card receipt to an authorized admin
+      security:
+        - sanctumCookie: []
+      parameters:
+        - in: path
+          name: submission
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Private receipt image
+        '403':
+          description: Not authorized
+        '404':
+          description: Receipt not found
 components:
   securitySchemes:
     monitoringToken:

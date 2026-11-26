@@ -45,6 +45,17 @@ return [
         'driver' => env('OTRAGH_PAYMENT_DRIVER', 'fake'),
     ],
 
+    'db_preflight' => [
+        'approved' => filter_var(env('OTRAGH_DB_PREFLIGHT_APPROVED', false), FILTER_VALIDATE_BOOLEAN),
+        'release_sha' => env('OTRAGH_DB_PREFLIGHT_RELEASE_SHA'),
+        'q1' => env('OTRAGH_DB_PREFLIGHT_Q1'),
+        'q2' => env('OTRAGH_DB_PREFLIGHT_Q2'),
+        'q3' => env('OTRAGH_DB_PREFLIGHT_Q3'),
+        'q4' => env('OTRAGH_DB_PREFLIGHT_Q4'),
+        'q5' => env('OTRAGH_DB_PREFLIGHT_Q5'),
+        'q6' => env('OTRAGH_DB_PREFLIGHT_Q6'),
+    ],
+
     'admin' => [
         'username' => env('OTRAGH_ADMIN_USERNAME', 'admin'),
         'password' => env('OTRAGH_ADMIN_PASSWORD'),

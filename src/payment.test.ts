@@ -12,6 +12,15 @@ import { groupLogEvents, redactSensitivePaymentUrls } from './components/debugLo
 
 function buildBasePublicView(overrides?: Partial<PublicPaymentLinkView>): PublicPaymentLinkView {
   return {
+    card_to_card: {
+      available: false,
+      bank_name: null,
+      account_name: null,
+      card_number: null,
+      iban: null,
+      submission_status: null,
+      submitted_at: null,
+    },
     token_preview: 'AbCd12...xy89',
     business_name: 'مرغ بریان اتراق ساری',
     business_phone: '01133334444',

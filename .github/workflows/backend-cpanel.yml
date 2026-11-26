@@ -1,19 +1,6 @@
 name: Backend CI and cPanel release
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'backend/**'
-      - 'docs/backend/**'
-      - 'ops/**'
-      - '.github/workflows/backend-cpanel.yml'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'src/**'
-      - 'public/**'
-      - 'vite.config.ts'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +15,7 @@ env:
 
 jobs:
   build-and-publish:
+    if: github.ref == 'refs/heads/develop'
     name: Build and publish staging deploy branch
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -77,6 +65,8 @@ jobs:
       - name: Build production frontend
         env:
           VITE_SNAPFOOD_FIELDS: 'true'
+          VITE_PAYMENT_LINKS: 'true'
+          VITE_ONLINE_PAYMENT: 'true'
           VITE_CARD_TO_CARD: 'true'
         run: npm run build
 

@@ -32,6 +32,7 @@ import { ApiError } from '../api/client';
 import { formatNumericIdentifier, formatPersianOrderDateTime } from '../utils';
 import { formatMoney, resolveDisplayMoneyUnit } from '../utils/currency';
 import { PaymentLinkStatusBadge, PaymentStatusBadge } from './PaymentStatusBadge';
+import { AdminCardToCardReviewPanel } from './AdminCardToCardReviewPanel';
 
 interface AdminPaymentLinkModalProps {
   order: Order | null;
@@ -163,7 +164,19 @@ export const AdminPaymentLinkModal: React.FC<AdminPaymentLinkModalProps> = ({
       });
       setLatestCreatedLink(result.link);
       setNote('');
-      onNotify?.('لینک پرداخت آنلاین با موفقیت ایجاد شد.', 'success');
+      if (sendSmsOnCreate && result.sms_dispatched !== true) {
+        onNotify?.(
+          result.sms_message || 'لینک ساخته شد، اما ارسال پیامک انجام نشد. لینک را کپی و جداگانه ارسال کنید.',
+          'error',
+        );
+      } else {
+        onNotify?.(
+          sendSmsOnCreate
+            ? 'لینک پرداخت ساخته و پیامک آن ارسال شد.'
+            : 'لینک پرداخت آنلاین با موفقیت ایجاد شد.',
+          'success',
+        );
+      }
       await loadLinks();
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'ایجاد لینک پرداخت ناموفق بود.';
@@ -309,6 +322,13 @@ export const AdminPaymentLinkModal: React.FC<AdminPaymentLinkModalProps> = ({
               <PaymentStatusBadge status={effectivePaymentStatus} />
             </div>
           </div>
+
+          <AdminCardToCardReviewPanel
+            submissions={data?.card_to_card_submissions ?? []}
+            displayUnit={displayUnit}
+            onRefresh={loadLinks}
+            onNotify={onNotify}
+          />
 
           {/* Newly created / highlighted active link */}
           {activeOrLatest && activeOrLatest.status === 'active' && (

@@ -47,11 +47,13 @@ class EnvironmentValidatorTest extends TestCase
             'OTRAGH_SMS_DRIVER' => 'smsir',
             'SMSIR_API_KEY' => '',
             'SMSIR_OTP_TEMPLATE_ID' => '',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '',
             'OTRAGH_MONITORING_TOKEN' => 'token',
         ]));
 
         $this->assertContains('SMSIR_API_KEY is required.', $result['errors']);
         $this->assertContains('SMSIR_OTP_TEMPLATE_ID is required.', $result['errors']);
+        $this->assertContains('SMSIR_PAYMENT_LINK_TEMPLATE_ID is required.', $result['errors']);
         $this->assertContains(
             'SMSIR_INVOICE_TEMPLATE_ID is required for invoice SMS (SMS.ir Verify). OTP uses SMSIR_OTP_TEMPLATE_ID.',
             $result['warnings'],
@@ -60,6 +62,39 @@ class EnvironmentValidatorTest extends TestCase
             'SMSIR_LINE_NUMBER is required for campaign SMS (SMS.ir bulk). Invoice SMS uses Verify and does not need a line.',
             $result['warnings'],
         );
+    }
+
+    public function test_smsir_payment_link_template_id_must_be_numeric(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_SMS_DRIVER' => 'smsir',
+            'SMSIR_API_KEY' => 'key',
+            'SMSIR_OTP_TEMPLATE_ID' => '1',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => 'not-a-number',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('SMSIR_PAYMENT_LINK_TEMPLATE_ID must be a positive integer.', $result['errors']);
+    }
+
+    public function test_smsir_payment_link_placeholder_names_must_be_unique_and_valid(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_SMS_DRIVER' => 'smsir',
+            'SMSIR_API_KEY' => 'key',
+            'SMSIR_OTP_TEMPLATE_ID' => '1',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => 'test-template-id',
+            'SMSIR_PAYMENT_LINK_NAME_PARAM' => 'SAME',
+            'SMSIR_PAYMENT_LINK_ORDER_PARAM' => 'SAME',
+            'SMSIR_PAYMENT_LINK_AMOUNT_PARAM' => 'AMOUNT',
+            'SMSIR_PAYMENT_LINK_DOMAIN_PARAM' => 'DOMAIN',
+            'SMSIR_PAYMENT_LINK_TOKEN_PARAM' => 'LINK',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('SMS.ir payment-link template parameter names must be unique.', $result['errors']);
     }
 
     public function test_telegram_gateway_enabled_requires_token(): void
@@ -106,6 +141,60 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
+    public function test_deploy_requires_release_scoped_q1_q6_approval_and_q2_zero(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'DB_CONNECTION' => 'mysql',
+            'DB_HOST' => '127.0.0.1',
+            'DB_DATABASE' => 'otragh_staging',
+            'DB_USERNAME' => 'otragh',
+            'OTRAGH_DB_PREFLIGHT_APPROVED' => 'false',
+            'OTRAGH_DB_PREFLIGHT_RELEASE_SHA' => str_repeat('a', 40),
+            'OTRAGH_DB_PREFLIGHT_Q1' => '',
+            'OTRAGH_DB_PREFLIGHT_Q2' => '1',
+            'OTRAGH_DB_PREFLIGHT_Q3' => 'verified',
+            'OTRAGH_DB_PREFLIGHT_Q4' => 'verified',
+            'OTRAGH_DB_PREFLIGHT_Q5' => 'verified',
+            'OTRAGH_DB_PREFLIGHT_Q6' => 'verified',
+        ]), true, str_repeat('b', 40));
+
+        $this->assertContains('OTRAGH_DB_PREFLIGHT_APPROVED must be true for this release.', $result['errors']);
+        $this->assertContains('OTRAGH_DB_PREFLIGHT_RELEASE_SHA must match the release being deployed.', $result['errors']);
+        $this->assertContains('OTRAGH_DB_PREFLIGHT_Q1 is required before migrations.', $result['errors']);
+        $this->assertContains('OTRAGH_DB_PREFLIGHT_Q2 must be exactly 0 before migrations.', $result['errors']);
+    }
+
+    public function test_deploy_accepts_preflight_only_for_the_exact_release_and_zero_q2(): void
+    {
+        $releaseSha = str_repeat('c', 40);
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'DB_CONNECTION' => 'mysql',
+            'DB_HOST' => '127.0.0.1',
+            'DB_DATABASE' => 'otragh_staging',
+            'DB_USERNAME' => 'otragh',
+            'OTRAGH_DB_PREFLIGHT_APPROVED' => 'true',
+            'OTRAGH_DB_PREFLIGHT_RELEASE_SHA' => $releaseSha,
+            'OTRAGH_DB_PREFLIGHT_Q1' => 'verified',
+            'OTRAGH_DB_PREFLIGHT_Q2' => '0',
+            'OTRAGH_DB_PREFLIGHT_Q3' => 'verified',
+            'OTRAGH_DB_PREFLIGHT_Q4' => 'verified',
+            'OTRAGH_DB_PREFLIGHT_Q5' => 'verified',
+            'OTRAGH_DB_PREFLIGHT_Q6' => 'verified',
+        ]), true, $releaseSha);
+
+        $this->assertSame([], $result['errors']);
+    }
+
     public function test_official_production_host_rejects_staging_services(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
@@ -122,15 +211,15 @@ class EnvironmentValidatorTest extends TestCase
             'OTRAGH_PAYMENT_DRIVER' => 'fake',
             'OTRAGH_DEBUG_TOKEN' => 'secret',
             'OTRAGH_OTP_OPS_MIRROR_ENABLED' => 'false',
-            'ZARINPAL_CALLBACK_URL' => 'https://dev.otragh3.ir/api/v1/payments/zarinpal/callback',
+            'ZIBAL_CALLBACK_URL' => 'https://dev.otragh3.ir/api/v1/payments/zibal/callback',
             'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
         ]), deploy: true);
 
         $this->assertContains('OTRAGH_DEBUG_TOKEN must be unset on https://otragh3.ir.', $result['errors']);
         $this->assertContains('DB_DATABASE must be the production database, not staging.', $result['errors']);
         $this->assertContains('OTRAGH_SMS_DRIVER must be smsir on https://otragh3.ir.', $result['errors']);
-        $this->assertContains('OTRAGH_PAYMENT_DRIVER must be zibal or zarinpal on https://otragh3.ir.', $result['errors']);
-        $this->assertContains('ZARINPAL_CALLBACK_URL must use https://otragh3.ir.', $result['errors']);
+        $this->assertContains('OTRAGH_PAYMENT_DRIVER must be zibal on https://otragh3.ir.', $result['errors']);
+        $this->assertContains('ZIBAL_CALLBACK_URL must use https://otragh3.ir.', $result['errors']);
         $this->assertContains('SESSION_DOMAIN must not be the staging host on https://otragh3.ir.', $result['errors']);
     }
 
@@ -150,9 +239,10 @@ class EnvironmentValidatorTest extends TestCase
             'SMSIR_API_KEY' => 'key',
             'SMSIR_OTP_TEMPLATE_ID' => '1',
             'SMSIR_INVOICE_TEMPLATE_ID' => '2',
-            'OTRAGH_PAYMENT_DRIVER' => 'zarinpal',
-            'ZARINPAL_MERCHANT_ID' => 'merchant',
-            'ZARINPAL_CALLBACK_URL' => 'https://otragh3.ir/api/v1/payments/zarinpal/callback',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '3',
+            'OTRAGH_PAYMENT_DRIVER' => 'zibal',
+            'ZIBAL_MERCHANT_ID' => 'merchant',
+            'ZIBAL_CALLBACK_URL' => 'https://otragh3.ir/api/v1/payments/zibal/callback',
             'OTRAGH_DEBUG_TOKEN' => '',
             'OTRAGH_OTP_OPS_MIRROR_ENABLED' => 'false',
             'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
@@ -177,6 +267,7 @@ class EnvironmentValidatorTest extends TestCase
             'SMSIR_API_KEY' => 'key',
             'SMSIR_OTP_TEMPLATE_ID' => '1',
             'SMSIR_INVOICE_TEMPLATE_ID' => '2',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '3',
             'OTRAGH_PAYMENT_DRIVER' => 'zibal',
             'ZIBAL_MERCHANT_ID' => 'merchant',
             'ZIBAL_CALLBACK_URL' => 'https://otragh3.ir/api/v1/payments/zibal/callback',
@@ -200,6 +291,34 @@ class EnvironmentValidatorTest extends TestCase
 
         $this->assertContains('ZIBAL_MERCHANT_ID is required.', $result['errors']);
         $this->assertContains('ZIBAL_CALLBACK_URL is required.', $result['errors']);
+    }
+
+    public function test_enabled_card_to_card_requires_complete_valid_bank_details(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_PAYMENT_DRIVER' => 'fake',
+            'OTRAGH_CARD_TO_CARD_ENABLED' => 'true',
+            'OTRAGH_CARD_TO_CARD_BANK_NAME' => 'Test Bank',
+            'OTRAGH_CARD_TO_CARD_ACCOUNT_NAME' => 'Test Store',
+            'OTRAGH_CARD_TO_CARD_CARD_NUMBER' => '1234',
+            'OTRAGH_CARD_TO_CARD_IBAN' => 'IR123',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('OTRAGH_CARD_TO_CARD_CARD_NUMBER must contain exactly 16 digits.', $result['errors']);
+        $this->assertContains('OTRAGH_CARD_TO_CARD_IBAN must use the IR + 24 digits format.', $result['errors']);
+    }
+
+    public function test_zarinpal_driver_is_rejected_as_unsupported(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_PAYMENT_DRIVER' => 'zarinpal',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('OTRAGH_PAYMENT_DRIVER must be fake or zibal.', $result['errors']);
     }
 
     public function test_staging_host_is_not_subject_to_official_production_rules(): void

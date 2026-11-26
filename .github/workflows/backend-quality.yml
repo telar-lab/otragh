@@ -27,7 +27,20 @@ jobs:
   quality:
     name: Format, analyse, migrate, test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: otragh_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
 
     steps:
       - name: Check out source
@@ -74,3 +87,19 @@ jobs:
 
       - name: Run backend quality gates
         run: bash ops/ci/test-backend-quality.sh
+
+      - name: Run MySQL/InnoDB payment reservation concurrency gate
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          OTRAGH_PAYMENT_DRIVER: fake
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php

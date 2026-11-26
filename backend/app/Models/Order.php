@@ -61,6 +61,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, OrderStatusHistory> $statusHistory
  * @property-read CouponRedemption|null $redemption
  * @property-read Collection<int, Payment> $payments
+ * @property-read Collection<int, PaymentLink> $paymentLinks
  */
 class Order extends Model
 {
@@ -173,6 +174,12 @@ class Order extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /** @return HasMany<PaymentLink, $this> */
+    public function paymentLinks(): HasMany
+    {
+        return $this->hasMany(PaymentLink::class);
+    }
+
     /**
      * Effective gateway/ledger payment status for edit rules.
      * No payment rows means unpaid (pending), not paid.
@@ -188,7 +195,7 @@ class Order extends Model
         }
 
         $latest = $payments->sortByDesc('id')->first();
-        if ($latest === null) {
+        if ($latest === null || $latest->review_required_at !== null || $latest->request_state === 'review_required') {
             return PaymentStatus::Pending;
         }
 
@@ -201,15 +208,17 @@ class Order extends Model
      */
     public function isInvoiceEditable(): bool
     {
-        if (in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+        if (
+            in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+            || $this->effectivePaymentStatus() === PaymentStatus::Paid
+        ) {
             return false;
         }
 
-        if (in_array($this->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
-            return true;
-        }
-
-        return $this->status === OrderStatus::Completed
-            && $this->effectivePaymentStatus() !== PaymentStatus::Paid;
+        return in_array($this->status, [
+            OrderStatus::Pending,
+            OrderStatus::Confirmed,
+            OrderStatus::Completed,
+        ], true);
     }
 }

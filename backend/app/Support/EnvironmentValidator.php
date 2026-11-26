@@ -8,10 +8,35 @@ final class EnvironmentValidator
      * @param  array<string, mixed>  $env
      * @return array{errors: list<string>, warnings: list<string>}
      */
-    public function validate(array $env, bool $deploy = false): array
+    public function validate(array $env, bool $deploy = false, ?string $expectedReleaseSha = null): array
     {
         $errors = [];
         $warnings = [];
+
+        if ($deploy && $expectedReleaseSha !== null) {
+            if (! preg_match('/^[a-f0-9]{40}$/', $expectedReleaseSha)) {
+                $errors[] = 'Deployment release SHA must be a full 40-character Git commit.';
+            }
+
+            if (! $this->bool($env, 'OTRAGH_DB_PREFLIGHT_APPROVED', false)) {
+                $errors[] = 'OTRAGH_DB_PREFLIGHT_APPROVED must be true for this release.';
+            }
+
+            $approvedSha = $this->string($env, 'OTRAGH_DB_PREFLIGHT_RELEASE_SHA');
+            if ($approvedSha === '' || ! hash_equals($expectedReleaseSha, $approvedSha)) {
+                $errors[] = 'OTRAGH_DB_PREFLIGHT_RELEASE_SHA must match the release being deployed.';
+            }
+
+            foreach (['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6'] as $question) {
+                if ($this->blank($env, 'OTRAGH_DB_PREFLIGHT_'.$question)) {
+                    $errors[] = "OTRAGH_DB_PREFLIGHT_{$question} is required before migrations.";
+                }
+            }
+
+            if ($this->string($env, 'OTRAGH_DB_PREFLIGHT_Q2') !== '0') {
+                $errors[] = 'OTRAGH_DB_PREFLIGHT_Q2 must be exactly 0 before migrations.';
+            }
+        }
 
         $appEnv = $this->string($env, 'APP_ENV', 'production');
         $strict = $deploy || in_array($appEnv, ['production', 'staging'], true);
@@ -44,10 +69,34 @@ final class EnvironmentValidator
             $errors[] = 'OTRAGH_SMS_DRIVER must be fake or smsir.';
         }
         if ($smsDriver === 'smsir') {
-            foreach (['SMSIR_API_KEY', 'SMSIR_OTP_TEMPLATE_ID'] as $key) {
+            foreach (['SMSIR_API_KEY', 'SMSIR_OTP_TEMPLATE_ID', 'SMSIR_PAYMENT_LINK_TEMPLATE_ID'] as $key) {
                 if ($this->blank($env, $key)) {
                     $errors[] = "{$key} is required.";
                 }
+            }
+
+            $paymentLinkTemplateId = $this->string($env, 'SMSIR_PAYMENT_LINK_TEMPLATE_ID');
+            if ($paymentLinkTemplateId !== '' && (! ctype_digit($paymentLinkTemplateId) || (int) $paymentLinkTemplateId < 1)) {
+                $errors[] = 'SMSIR_PAYMENT_LINK_TEMPLATE_ID must be a positive integer.';
+            }
+
+            $parameterDefaults = [
+                'SMSIR_PAYMENT_LINK_NAME_PARAM' => 'NAME',
+                'SMSIR_PAYMENT_LINK_ORDER_PARAM' => 'CODE',
+                'SMSIR_PAYMENT_LINK_AMOUNT_PARAM' => 'PRICE',
+                'SMSIR_PAYMENT_LINK_DOMAIN_PARAM' => 'DOMAIN',
+                'SMSIR_PAYMENT_LINK_TOKEN_PARAM' => 'LINK',
+            ];
+            $parameterNames = [];
+            foreach ($parameterDefaults as $key => $default) {
+                $name = $this->string($env, $key, $default);
+                if (! preg_match('/^[A-Za-z][A-Za-z0-9_]{0,31}$/', $name)) {
+                    $errors[] = "{$key} must be a valid SMS.ir template placeholder name.";
+                }
+                $parameterNames[] = strtolower($name);
+            }
+            if (count(array_unique($parameterNames)) !== count($parameterNames)) {
+                $errors[] = 'SMS.ir payment-link template parameter names must be unique.';
             }
             if ($this->blank($env, 'SMSIR_INVOICE_TEMPLATE_ID')) {
                 $warnings[] = 'SMSIR_INVOICE_TEMPLATE_ID is required for invoice SMS (SMS.ir Verify). OTP uses SMSIR_OTP_TEMPLATE_ID.';
@@ -87,8 +136,8 @@ final class EnvironmentValidator
         }
 
         $paymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
-        if (! in_array($paymentDriver, ['fake', 'zibal', 'zarinpal'], true)) {
-            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake, zibal or zarinpal.';
+        if (! in_array($paymentDriver, ['fake', 'zibal'], true)) {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake or zibal.';
         }
         if ($paymentDriver === 'zibal') {
             foreach (['ZIBAL_MERCHANT_ID', 'ZIBAL_CALLBACK_URL'] as $key) {
@@ -97,11 +146,26 @@ final class EnvironmentValidator
                 }
             }
         }
-        if ($paymentDriver === 'zarinpal') {
-            foreach (['ZARINPAL_MERCHANT_ID', 'ZARINPAL_CALLBACK_URL'] as $key) {
+        if ($this->bool($env, 'OTRAGH_CARD_TO_CARD_ENABLED', false)) {
+            foreach ([
+                'OTRAGH_CARD_TO_CARD_BANK_NAME',
+                'OTRAGH_CARD_TO_CARD_ACCOUNT_NAME',
+                'OTRAGH_CARD_TO_CARD_CARD_NUMBER',
+                'OTRAGH_CARD_TO_CARD_IBAN',
+            ] as $key) {
                 if ($this->blank($env, $key)) {
-                    $errors[] = "{$key} is required.";
+                    $errors[] = "{$key} is required when OTRAGH_CARD_TO_CARD_ENABLED is true.";
                 }
+            }
+
+            $cardNumber = preg_replace('/\\s+/', '', $this->string($env, 'OTRAGH_CARD_TO_CARD_CARD_NUMBER')) ?? '';
+            if ($cardNumber !== '' && ! preg_match('/^\\d{16}$/', $cardNumber)) {
+                $errors[] = 'OTRAGH_CARD_TO_CARD_CARD_NUMBER must contain exactly 16 digits.';
+            }
+
+            $iban = strtoupper(preg_replace('/\\s+/', '', $this->string($env, 'OTRAGH_CARD_TO_CARD_IBAN')) ?? '');
+            if ($iban !== '' && ! preg_match('/^IR\\d{24}$/', $iban)) {
+                $errors[] = 'OTRAGH_CARD_TO_CARD_IBAN must use the IR + 24 digits format.';
             }
         }
 
@@ -176,13 +240,12 @@ final class EnvironmentValidator
         }
 
         $productionPaymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
-        if (! in_array($productionPaymentDriver, ['zibal', 'zarinpal'], true)) {
-            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be zibal or zarinpal on https://otragh3.ir.';
+        if ($productionPaymentDriver !== 'zibal') {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be zibal on https://otragh3.ir.';
         }
 
-        // The configured provider callback (and any other callback that is set) must stay
-        // on the production host; an off-host value would leak payment redirects.
-        foreach (['ZIBAL_CALLBACK_URL', 'ZARINPAL_CALLBACK_URL'] as $callbackKey) {
+        // The Zibal callback must stay on the production host; an off-host value would leak payment redirects.
+        foreach (['ZIBAL_CALLBACK_URL'] as $callbackKey) {
             if ($this->blank($env, $callbackKey)) {
                 continue;
             }
