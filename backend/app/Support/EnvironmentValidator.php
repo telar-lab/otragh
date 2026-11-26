@@ -105,6 +105,29 @@ final class EnvironmentValidator
             }
         }
 
+        if ($this->bool($env, 'OTRAGH_CARD_TO_CARD_ENABLED', false)) {
+            foreach ([
+                'OTRAGH_CARD_TO_CARD_BANK_NAME',
+                'OTRAGH_CARD_TO_CARD_ACCOUNT_NAME',
+                'OTRAGH_CARD_TO_CARD_CARD_NUMBER',
+                'OTRAGH_CARD_TO_CARD_IBAN',
+            ] as $key) {
+                if ($this->blank($env, $key)) {
+                    $errors[] = "{$key} is required when OTRAGH_CARD_TO_CARD_ENABLED is true.";
+                }
+            }
+
+            $cardNumber = preg_replace('/\\s+/', '', $this->string($env, 'OTRAGH_CARD_TO_CARD_CARD_NUMBER')) ?? '';
+            if ($cardNumber !== '' && ! preg_match('/^\\d{16}$/', $cardNumber)) {
+                $errors[] = 'OTRAGH_CARD_TO_CARD_CARD_NUMBER must contain exactly 16 digits.';
+            }
+
+            $iban = strtoupper(preg_replace('/\\s+/', '', $this->string($env, 'OTRAGH_CARD_TO_CARD_IBAN')) ?? '');
+            if ($iban !== '' && ! preg_match('/^IR\\d{24}$/', $iban)) {
+                $errors[] = 'OTRAGH_CARD_TO_CARD_IBAN must use the IR + 24 digits format.';
+            }
+        }
+
         $monitoringToken = trim($this->string($env, 'OTRAGH_MONITORING_TOKEN'));
         $monitoringIps = trim($this->string($env, 'OTRAGH_MONITORING_ALLOWED_IPS'));
         if ($monitoringToken === '' && $monitoringIps === '') {
