@@ -32,6 +32,22 @@ final class PaymentLinkSmsService
      */
     public function send(PaymentLink $link, User $actor, bool $isResend = false): array
     {
+        $link->loadMissing(['order.customer']);
+        $order = $link->order;
+        $customer = $order?->customer;
+        if ($customer === null || trim((string) $customer->normalized_phone) === '') {
+            throw ValidationException::withMessages([
+                'sms' => ['شماره موبایل معتبر برای مشتری ثبت نشده است.'],
+            ]);
+        }
+
+        $templateId = (int) config('services.smsir.payment_link_template_id', 0);
+        if ($templateId <= 0) {
+            throw ValidationException::withMessages([
+                'sms' => ['قالب اختصاصی لینک پرداخت در SMS.ir تنظیم نشده است. ابتدا قالب دارای پارامتر LINK را ایجاد و شناسه آن را در SMSIR_PAYMENT_LINK_TEMPLATE_ID قرار دهید.'],
+            ]);
+        }
+
         $locked = DB::transaction(function () use ($link, $actor, $isResend): PaymentLink {
             $current = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->firstOrFail();
             if ($current->status !== 'active' || $current->expires_at->isPast()) {
@@ -60,21 +76,6 @@ final class PaymentLinkSmsService
 
             return $current->fresh();
         });
-
-        $order = $locked->order()->with('customer')->firstOrFail();
-        $customer = $order->customer;
-        if ($customer === null || trim((string) $customer->normalized_phone) === '') {
-            throw ValidationException::withMessages([
-                'sms' => ['شماره موبایل معتبر برای مشتری ثبت نشده است.'],
-            ]);
-        }
-
-        $templateId = (int) config('services.smsir.payment_link_template_id', 0);
-        if ($templateId <= 0) {
-            throw ValidationException::withMessages([
-                'sms' => ['قالب اختصاصی لینک پرداخت در SMS.ir تنظیم نشده است. ابتدا قالب دارای پارامتر LINK را ایجاد و شناسه آن را در SMSIR_PAYMENT_LINK_TEMPLATE_ID قرار دهید.'],
-            ]);
-        }
 
         $token = Crypt::decryptString((string) $locked->token_encrypted);
         $domain = WebOtpOrigin::host(
