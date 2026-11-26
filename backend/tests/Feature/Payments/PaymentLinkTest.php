@@ -5,8 +5,8 @@ namespace Tests\Feature\Payments;
 use App\Models\Customer;
 use App\Models\IdempotencyKey;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Enums\PaymentStatus;
+use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Payment\PaymentProvider;
@@ -195,7 +195,6 @@ class PaymentLinkTest extends ApiTestCase
             'status' => 'processed',
         ]);
     }
-
 
     public function test_new_payment_link_cannot_replace_a_link_while_an_online_payment_is_active(): void
     {
