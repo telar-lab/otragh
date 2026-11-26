@@ -80,7 +80,6 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/payment-links/{token}/payments', [PaymentLinkController::class, 'startPublic'])->middleware('throttle:10,1');
     Route::post('/payment-links/{token}/card-to-card', [CardToCardPaymentController::class, 'submitPublic'])->middleware('throttle:5,1');
     Route::get('/payment-links/{token}/status', [PaymentLinkController::class, 'statusPublic'])->middleware('throttle:60,1');
-    Route::get('/payments/zarinpal/callback', ZarinpalCallbackController::class);
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class);
     Route::post('/webhooks/sms/smsir', SmsIrWebhookController::class);
 
