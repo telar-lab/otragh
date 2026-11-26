@@ -608,7 +608,7 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
               <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>{selectedPaymentMethod === 'card_to_card' ? 'کارت‌به‌کارت فقط پس از تأیید اپراتور تسویه می‌شود' : 'پرداخت آنلاین زیبال با تأیید نهایی سمت سرور'}</span>
+                  <span>{view.latest_payment?.gateway === 'card_to_card' ? 'تسویه کارت‌به‌کارت پس از بررسی اپراتور تأیید شده است' : selectedPaymentMethod === 'card_to_card' ? 'کارت‌به‌کارت فقط پس از تأیید اپراتور تسویه می‌شود' : 'پرداخت آنلاین زیبال با تأیید نهایی سمت سرور'}</span>
                 </div>
                 {(view.business_phone || settings.phone) && (
                   <a
