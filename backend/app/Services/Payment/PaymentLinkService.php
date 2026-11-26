@@ -124,6 +124,7 @@ final class PaymentLinkService
 
         foreach ($links as $link) {
             $this->synchronizeLinkState($link, $order);
+            $link->refresh();
         }
 
         $paidAmount = (int) $order->payments
