@@ -126,7 +126,7 @@ class PaymentLinkTest extends ApiTestCase
     {
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
-        $token = 'PaymentMethodChangeToken12';
+        $token = 'PayMethodChangeToken1234';
         $this->createActiveLink($order, $token, $admin);
 
         $this->actingAs($admin)->withHeaders($this->sessionHeaders())
