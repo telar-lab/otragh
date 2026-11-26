@@ -109,6 +109,7 @@ class ZibalReconciliationTest extends ApiTestCase
         $this->assertSame('review_required', $verify->meta['state']);
         $this->assertSame(1000, $verify->meta['amount']);
         $this->assertSame(250000, $verify->meta['expected_amount']);
+        $this->assertNotNull($payment->fresh()->review_required_at);
     }
 
     public function test_inquiry_refund_in_progress_neither_fails_nor_settles_the_payment(): void
@@ -139,6 +140,7 @@ class ZibalReconciliationTest extends ApiTestCase
         $this->assertCount(2, $attempts);
         $this->assertSame('review_required', $attempts->last()->meta['state']);
         $this->assertSame(16, $attempts->last()->meta['status']);
+        $this->assertNotNull($payment->fresh()->review_required_at);
     }
 
     public function test_verify_result_202_with_a_refund_status_is_never_failed_by_reconciliation(): void
@@ -174,6 +176,7 @@ class ZibalReconciliationTest extends ApiTestCase
         $this->assertNotNull($verify);
         $this->assertSame('review_required', $verify->meta['state']);
         $this->assertSame(16, $verify->meta['status']);
+        $this->assertNotNull($payment->fresh()->review_required_at);
     }
 
     public function test_inquiry_invalid_merchant_neither_fails_nor_settles_the_payment(): void
@@ -315,6 +318,8 @@ class ZibalReconciliationTest extends ApiTestCase
             Schema::hasColumn('payments', 'review_required_at'),
             'Payments must persist the canonical review_required timestamp.',
         );
+
+        $this->assertNull($payment->fresh()->review_required_at);
     }
 
     /**
