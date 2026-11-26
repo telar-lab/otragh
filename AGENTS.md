@@ -88,3 +88,8 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 3. `release.json` روی `dev.otragh3.ir` با SHA پوش‌شده مطابق است.
 4. رفتار روی استیجینگ مثل کاربر بررسی شده (کلیک/تایپ/ثبت)، نه فقط از روی اسکرین‌شات.
 5. کامنت وضعیت روی issue، و مستندات مرتبط (`docs/CHANGELOG.md`, `openapi.yaml`, ADR) به‌روز.
+
+
+## ۱۱) مرجع جاری پرداخت و انتشار Staging
+
+برای هر کار مرتبط با درگاه پرداخت، Payment Link، کارت‌به‌کارت، SMS لینک پرداخت یا انتشار بک‌اند، پیش از اقدام باید آخرین وضعیت و گام بعدی را از [`docs/payments/STAGING_RELEASE_HANDOFF.md`](docs/payments/STAGING_RELEASE_HANDOFF.md) بخوانید. این سند وضعیت PR #64، SHAهای فعلی، Workflow انتشار، محدودیت‌های Q1–Q6، وضعیت واقعی Staging و QC را ثبت می‌کند. اطلاعات سرور/DB/.env را حدس نزنید؛ Q1 و Q3–Q6 از Repository قابل استخراج نیستند. این سند بر Snapshotهای قدیمی‌تر پرداخت در Notion یا گفتگوها تقدم دارد؛ وضعیت GitHub را پیش از اقدام Refresh کنید.
