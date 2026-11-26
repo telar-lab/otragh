@@ -72,7 +72,7 @@ class CardToCardPaymentTest extends ApiTestCase
             'active_payment_link_id' => DB::table('payment_links')->where('order_id', $order->id)->value('id'),
         ]);
         $this->assertSame('pending', $order->fresh()->effectivePaymentStatus()->value);
-        $this->assertSame(1, Storage::disk('local')->allFiles('card-to-card-receipts') |> count(...));
+        $this->assertCount(1, Storage::disk('local')->allFiles('card-to-card-receipts'));
     }
 
     public function test_same_idempotency_key_reuses_the_original_submission(): void
