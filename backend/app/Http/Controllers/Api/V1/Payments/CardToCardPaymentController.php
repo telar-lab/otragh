@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1\Payments;
 
 use App\Http\Controllers\Controller;
 use App\Models\CardToCardSubmission;
-use App\Models\Order;
 use App\Models\User;
 use App\Services\Payment\CardToCardPaymentService;
 use App\Support\ApiResponse;
@@ -48,16 +47,6 @@ final class CardToCardPaymentController extends Controller
                 'submitted_at' => $submission->submitted_at?->toIso8601String(),
             ],
         ], status: 201);
-    }
-
-    public function index(Order $order, CardToCardPaymentService $payments): JsonResponse
-    {
-        $this->authorize('manage', $order);
-
-        return ApiResponse::success([
-            'order_id' => $order->id,
-            'submissions' => $payments->adminForOrder($order),
-        ]);
     }
 
     public function review(
