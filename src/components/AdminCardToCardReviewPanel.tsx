@@ -16,6 +16,7 @@ const statusLabel: Record<CardToCardSubmissionRecord['status'], string> = {
   approved: 'تأیید شده',
   rejected: 'رد شده',
   review_required: 'نیازمند بررسی',
+  cancelled: 'لغو شده',
 };
 
 export const AdminCardToCardReviewPanel: React.FC<AdminCardToCardReviewPanelProps> = ({
