@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentAttempt;
+use App\Models\PaymentCallbackEvent;
 use App\Models\PaymentLink;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -143,7 +144,7 @@ final class PaymentService
                 // gateway orderId must never be the human-readable description.
                 orderId: (string) $order->order_number,
                 description: 'سفارش '.$order->order_number,
-                callbackUrl: $this->callbackUrl(),
+                callbackUrl: $this->callbackUrl($payment->payment_link_id),
                 mobile: $customer->normalized_phone,
             );
 
@@ -256,6 +257,23 @@ final class PaymentService
             return $lockedPayment;
         });
 
+        // A browser callback can race TX2. Any callback received before authority persistence
+        // is durably queued and retried immediately after the provider result is committed.
+        $this->processPendingCallbackEvents((string) $result['authority']);
+        $payment->refresh();
+
+        if ($payment->status === PaymentStatus::Paid) {
+            return [
+                'payment' => $payment,
+                'next_action' => [
+                    'type' => 'redirect',
+                    'redirect_url' => $this->resultRedirectUrl($payment, 'paid'),
+                    'authority' => (string) $payment->authority,
+                ],
+                'response_status' => 200,
+            ];
+        }
+
         return [
             'payment' => $payment,
             'next_action' => [
@@ -285,13 +303,157 @@ final class PaymentService
     }
 
     /**
+     * @param array{success?: string|null, status?: string|null, orderId?: string|null} $metadata
+     * @return array{payment: ?Payment, outcome: string, payment_link_id: ?int}
+     */
+    public function handleZibalCallback(
+        string $trackId,
+        array $metadata = [],
+        ?int $paymentLinkId = null,
+        ?string $paymentLinkSignature = null,
+    ): array {
+        $verifiedLinkId = $this->verifiedPaymentLinkId($paymentLinkId, $paymentLinkSignature);
+        $payload = [
+            'trackId' => $trackId,
+            'success' => $metadata['success'] ?? null,
+            'status' => $metadata['status'] ?? null,
+            'orderId' => $metadata['orderId'] ?? null,
+            'paymentLinkId' => $verifiedLinkId,
+        ];
+        $payloadHash = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+
+        DB::table('payment_callback_events')->insertOrIgnore([
+            'provider' => 'zibal',
+            'track_id' => $trackId,
+            'payment_link_id' => $verifiedLinkId,
+            'payload_hash' => $payloadHash,
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+            'status' => 'pending',
+            'attempts' => 0,
+            'received_at' => Carbon::now('UTC'),
+            'created_at' => Carbon::now('UTC'),
+            'updated_at' => Carbon::now('UTC'),
+        ]);
+
+        $event = PaymentCallbackEvent::query()
+            ->where('provider', 'zibal')
+            ->where('payload_hash', $payloadHash)
+            ->firstOrFail();
+
+        $result = $this->processCallbackEvent($event);
+
+        return [
+            ...$result,
+            'payment_link_id' => $verifiedLinkId,
+        ];
+    }
+
+    public function processPendingCallbackEvents(string $trackId): void
+    {
+        PaymentCallbackEvent::query()
+            ->where('provider', 'zibal')
+            ->where('track_id', $trackId)
+            ->whereIn('status', ['pending', 'processing'])
+            ->orderBy('id')
+            ->get()
+            ->each(fn (PaymentCallbackEvent $event) => $this->processCallbackEvent($event));
+    }
+
+    public function pendingLinkCallbackRedirectUrl(int $paymentLinkId, string $trackId): ?string
+    {
+        $link = PaymentLink::query()->find($paymentLinkId);
+        if ($link === null || $link->token_encrypted === null) {
+            return null;
+        }
+
+        try {
+            $token = Crypt::decryptString($link->token_encrypted);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return rtrim((string) config('app.url'), '/').'/pay/'.$token.'?'.http_build_query([
+            'trackId' => $trackId,
+            'payment' => 'pending',
+        ]);
+    }
+
+    private function verifiedPaymentLinkId(?int $paymentLinkId, ?string $signature): ?int
+    {
+        if ($paymentLinkId === null || $paymentLinkId < 1 || $signature === null) {
+            return null;
+        }
+
+        $expected = hash_hmac(
+            'sha256',
+            'payment-link:'.$paymentLinkId,
+            (string) config('app.key'),
+        );
+
+        return hash_equals($expected, $signature) ? $paymentLinkId : null;
+    }
+
+    /**
      * @return array{payment: ?Payment, outcome: string}
      */
-    public function handleZibalCallback(string $trackId): array
+    private function processCallbackEvent(PaymentCallbackEvent $event): array
     {
-        // Zibal's redirect carries success/status flags, but they are never trusted here:
-        // verifyWithProvider() settles only when /v1/verify returns a matching amount.
-        return $this->completeCallback($trackId, false, 'Provider returned non-OK status.');
+        $payment = Payment::query()->where('authority', $event->track_id)->first();
+        if ($payment === null) {
+            return ['payment' => null, 'outcome' => 'queued'];
+        }
+
+        $claimed = DB::transaction(function () use ($event): bool {
+            $locked = PaymentCallbackEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'processed') {
+                return false;
+            }
+
+            if (
+                $locked->status === 'processing'
+                && $locked->processing_started_at !== null
+                && $locked->processing_started_at->greaterThan(Carbon::now('UTC')->subSeconds(120))
+            ) {
+                return false;
+            }
+
+            $locked->forceFill([
+                'status' => 'processing',
+                'processing_started_at' => Carbon::now('UTC'),
+                'attempts' => $locked->attempts + 1,
+                'last_error' => null,
+            ])->save();
+
+            return true;
+        });
+
+        if (! $claimed) {
+            $fresh = $event->fresh();
+            return [
+                'payment' => $payment->fresh(),
+                'outcome' => $fresh?->status === 'processed' ? 'already_processed' : 'processing',
+            ];
+        }
+
+        $result = $this->completeCallback($event->track_id, false, 'Provider returned non-OK status.');
+        $terminal = in_array($result['outcome'], ['paid', 'failed', 'already_paid'], true)
+            || ($result['payment'] !== null && ! in_array(
+                $result['payment']->status,
+                [PaymentStatus::Pending, PaymentStatus::Redirected],
+                true,
+            ));
+
+        DB::transaction(function () use ($event, $terminal, $result): void {
+            $locked = PaymentCallbackEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
+            $locked->forceFill([
+                'status' => $terminal ? 'processed' : 'pending',
+                'processed_at' => $terminal ? Carbon::now('UTC') : null,
+                'processing_started_at' => null,
+                'last_error' => $terminal ? null : 'Provider verification is inconclusive or temporarily unavailable.',
+            ])->save();
+        });
+
+        return $result;
     }
 
     /**
@@ -299,60 +461,82 @@ final class PaymentService
      */
     private function completeCallback(string $authority, bool $providerFailed, string $failureMessage): array
     {
-        return DB::transaction(function () use ($authority, $providerFailed, $failureMessage): array {
-            $payment = Payment::query()->where('authority', $authority)->lockForUpdate()->first();
+        // Locate the payment without holding a lock while contacting the provider.
+        $payment = Payment::query()->where('authority', $authority)->first();
+        if ($payment === null) {
+            return ['payment' => null, 'outcome' => 'not_found'];
+        }
 
-            if ($payment === null) {
-                return ['payment' => null, 'outcome' => 'not_found'];
+        if ($payment->status === PaymentStatus::Paid) {
+            return ['payment' => $payment, 'outcome' => 'already_paid'];
+        }
+
+        if (! in_array($payment->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+            return ['payment' => $payment, 'outcome' => $payment->status->value];
+        }
+
+        if ($providerFailed) {
+            return DB::transaction(function () use ($payment, $failureMessage): array {
+                $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status === PaymentStatus::Paid) {
+                    return ['payment' => $locked, 'outcome' => 'already_paid'];
+                }
+                if (! in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+                    return ['payment' => $locked, 'outcome' => $locked->status->value];
+                }
+
+                $this->recordFailedAttempt($locked, PaymentAttemptType::Verify, $failureMessage);
+                $this->markFailed($locked);
+
+                return ['payment' => $locked, 'outcome' => 'failed'];
+            });
+        }
+
+        try {
+            // Provider HTTP and the corresponding attempt record are outside the settlement TX.
+            $verification = $this->verifyWithProvider($payment);
+        } catch (Throwable $e) {
+            DB::transaction(function () use ($payment, $e): void {
+                $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
+                if ($locked !== null && in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+                    $this->recordFailedAttempt($locked, PaymentAttemptType::Verify, $e->getMessage());
+                }
+            });
+            Log::warning('Payment verify failed transiently; payment left pending.', ['payment_id' => $payment->id]);
+
+            return ['payment' => $payment->fresh(), 'outcome' => 'pending'];
+        }
+
+        return DB::transaction(function () use ($payment, $verification): array {
+            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === PaymentStatus::Paid) {
+                return ['payment' => $locked, 'outcome' => 'already_paid'];
             }
 
-            if ($payment->status === PaymentStatus::Paid) {
-                return ['payment' => $payment, 'outcome' => 'already_paid'];
+            if (! in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+                return ['payment' => $locked, 'outcome' => $locked->status->value];
             }
 
-            if (! in_array($payment->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
-                return ['payment' => $payment, 'outcome' => $payment->status->value];
-            }
-
-            if ($providerFailed) {
-                $this->recordFailedAttempt($payment, PaymentAttemptType::Verify, $failureMessage);
-                $this->markFailed($payment);
-
-                return ['payment' => $payment, 'outcome' => 'failed'];
-            }
-
-            try {
-                $result = $this->verifyWithProvider($payment);
-            } catch (Throwable $e) {
-                // A transport failure or provider outage is not a payment decision: keep the
-                // payment reconcilable instead of failing it.
-                $this->recordFailedAttempt($payment, PaymentAttemptType::Verify, $e->getMessage());
-                Log::warning('Payment verify failed transiently; payment left pending.', ['payment_id' => $payment->id]);
-
-                return ['payment' => $payment, 'outcome' => 'pending'];
-            }
-
-            // review_required will become a sticky marker in the dedicated D1-3 slice.
-            if (in_array($result['state'], ['unknown', 'review_required'], true)) {
+            if (in_array($verification['state'], ['unknown', 'review_required'], true)) {
                 Log::warning('Payment verify was inconclusive or needs review; payment left pending.', [
-                    'payment_id' => $payment->id,
-                    'provider_code' => $result['code'],
-                    'state' => $result['state'],
+                    'payment_id' => $locked->id,
+                    'provider_code' => $verification['code'],
+                    'state' => $verification['state'],
                 ]);
 
-                return ['payment' => $payment, 'outcome' => 'pending'];
+                return ['payment' => $locked, 'outcome' => 'pending'];
             }
 
-            if (! $result['ok']) {
-                $this->recordFailedAttempt($payment, PaymentAttemptType::Verify, 'Provider reported an unsuccessful payment.');
-                $this->markFailed($payment);
+            if (! $verification['ok']) {
+                $this->markFailed($locked);
 
-                return ['payment' => $payment, 'outcome' => 'failed'];
+                return ['payment' => $locked, 'outcome' => 'failed'];
             }
 
-            $this->markPaid($payment, $result);
+            $this->markPaid($locked, $verification);
 
-            return ['payment' => $payment, 'outcome' => 'paid'];
+            return ['payment' => $locked, 'outcome' => 'paid'];
         });
     }
 
@@ -653,20 +837,32 @@ final class PaymentService
         return in_array($driver, ['zibal', 'zarinpal'], true) ? $driver : 'fake';
     }
 
-    private function callbackUrl(): string
+    private function callbackUrl(?int $paymentLinkId = null): string
     {
         $driver = $this->providerName();
         $configured = (string) config('services.'.$driver.'.callback_url', '');
 
         if ($configured !== '') {
-            return $configured;
+            $callback = $configured;
+        } else {
+            $path = $driver === 'zibal'
+                ? '/api/v1/payments/zibal/callback'
+                : '/api/v1/payments/zarinpal/callback';
+
+            $callback = rtrim((string) config('app.url'), '/').$path;
         }
 
-        $path = $driver === 'zibal'
-            ? '/api/v1/payments/zibal/callback'
-            : '/api/v1/payments/zarinpal/callback';
+        if ($paymentLinkId === null) {
+            return $callback;
+        }
 
-        return rtrim((string) config('app.url'), '/').$path;
+        $signature = hash_hmac('sha256', 'payment-link:'.$paymentLinkId, (string) config('app.key'));
+        $separator = str_contains($callback, '?') ? '&' : '?';
+
+        return $callback.$separator.http_build_query([
+            'paymentLinkId' => $paymentLinkId,
+            'paymentLinkSignature' => $signature,
+        ]);
     }
 
     private function sanitizeReturnUrl(?string $returnUrl): ?string
