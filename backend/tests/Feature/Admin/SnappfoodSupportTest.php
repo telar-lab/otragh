@@ -53,6 +53,58 @@ class SnappfoodSupportTest extends ApiTestCase
         ]);
     }
 
+    public function test_customer_source_defaults_to_direct_and_rejects_null_or_unknown_values(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $created = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Default Source',
+            'phone' => '09121230002',
+        ]);
+        $created->assertCreated()
+            ->assertJsonPath('data.customer_source', 'direct');
+
+        $customerId = (int) $created->json('data.id');
+        $version = (int) $created->json('data.version');
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Null Source',
+            'phone' => '09121230003',
+            'customer_source' => null,
+        ])->assertUnprocessable()->assertJsonValidationErrors('customer_source');
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Invalid Source',
+            'phone' => '09121230004',
+            'customer_source' => 'unknown',
+        ])->assertUnprocessable()->assertJsonValidationErrors('customer_source');
+
+        $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
+            'version' => $version,
+            'customer_source' => null,
+        ])->assertUnprocessable()->assertJsonValidationErrors('customer_source');
+
+        $this->assertDatabaseHas('customers', [
+            'id' => $customerId,
+            'customer_source' => 'direct',
+        ]);
+    }
+
+    public function test_customer_source_is_not_exposed_by_customer_profile_or_order_apis(): void
+    {
+        $customer = Customer::factory()->claimed()->create([
+            'customer_source' => 'snappfood',
+            'notes' => 'internal note',
+        ]);
+
+        $this->actingAs(User::query()->findOrFail($customer->user_id))
+            ->getJson('/api/v1/customer/profile')
+            ->assertOk()
+            ->assertJsonMissingPath('data.customer_source')
+            ->assertJsonMissingPath('data.notes');
+    }
+
     public function test_admin_can_create_a_snappfood_card_to_card_order(): void
     {
         $admin = User::factory()->admin()->create();
