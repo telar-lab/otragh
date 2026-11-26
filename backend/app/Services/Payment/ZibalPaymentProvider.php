@@ -4,7 +4,6 @@ namespace App\Services\Payment;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
 
 /**
  * Zibal (gateway.zibal.ir) v1 REST adapter.
@@ -73,7 +72,7 @@ final class ZibalPaymentProvider implements PaymentProvider
         $trackId = $this->intValue($data['trackId'] ?? null);
 
         if ($result !== 100 || $trackId === null) {
-            throw new RuntimeException('Zibal payment request failed with result '.($result ?? 0).'.');
+            throw new PaymentProviderException('Zibal payment request returned an inconclusive result code '.($result ?? 0).'.');
         }
 
         return [
@@ -280,17 +279,17 @@ final class ZibalPaymentProvider implements PaymentProvider
     private function post(string $url, array $payload): array
     {
         if (trim($this->merchantId) === '') {
-            throw new RuntimeException('Zibal merchant id is not configured.');
+            throw new PaymentProviderException('Zibal merchant id is not configured.');
         }
 
         try {
             $response = Http::acceptJson()->asJson()->timeout(20)->post($url, $payload);
         } catch (ConnectionException $e) {
-            throw new RuntimeException('Zibal request failed to connect.', previous: $e);
+            throw new PaymentProviderException('Zibal request failed to connect.', previous: $e);
         }
 
         if (! $response->successful()) {
-            throw new RuntimeException('Zibal request failed with HTTP '.$response->status().'.');
+            throw new PaymentProviderException('Zibal request failed with HTTP '.$response->status().'.');
         }
 
         $data = $response->json();
