@@ -150,9 +150,9 @@ class EnvironmentValidatorTest extends TestCase
             'DB_HOST' => '127.0.0.1',
             'DB_DATABASE' => 'otragh_staging',
             'DB_USERNAME' => 'otragh',
-            'OTRAGH_DB_PREFLIGHT_APPROVED' => 'true',
+            'OTRAGH_DB_PREFLIGHT_APPROVED' => 'false',
             'OTRAGH_DB_PREFLIGHT_RELEASE_SHA' => str_repeat('a', 40),
-            'OTRAGH_DB_PREFLIGHT_Q1' => 'verified',
+            'OTRAGH_DB_PREFLIGHT_Q1' => '',
             'OTRAGH_DB_PREFLIGHT_Q2' => '1',
             'OTRAGH_DB_PREFLIGHT_Q3' => 'verified',
             'OTRAGH_DB_PREFLIGHT_Q4' => 'verified',
@@ -160,7 +160,9 @@ class EnvironmentValidatorTest extends TestCase
             'OTRAGH_DB_PREFLIGHT_Q6' => 'verified',
         ]), true, str_repeat('b', 40));
 
+        $this->assertContains('OTRAGH_DB_PREFLIGHT_APPROVED must be true for this release.', $result['errors']);
         $this->assertContains('OTRAGH_DB_PREFLIGHT_RELEASE_SHA must match the release being deployed.', $result['errors']);
+        $this->assertContains('OTRAGH_DB_PREFLIGHT_Q1 is required before migrations.', $result['errors']);
         $this->assertContains('OTRAGH_DB_PREFLIGHT_Q2 must be exactly 0 before migrations.', $result['errors']);
     }
 
