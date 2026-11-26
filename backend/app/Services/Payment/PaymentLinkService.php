@@ -174,6 +174,7 @@ final class PaymentLinkService
         $link = $this->findByToken($token);
         $order = $link->order()->with(['items.options', 'payments.attempts'])->firstOrFail();
         $this->synchronizeLinkState($link, $order);
+        $link->refresh();
 
         $latestPayment = $link->payments()->with('attempts')->latest('id')->first();
 
@@ -218,6 +219,8 @@ final class PaymentLinkService
         $link = $this->findByToken($token);
         $order = $link->order()->with('customer')->firstOrFail();
         $this->synchronizeLinkState($link, $order);
+        $link->refresh();
+        $order->refresh();
 
         if ($link->status !== 'active') {
             throw new HttpException(409, 'این لینک پرداخت فعال نیست.');
