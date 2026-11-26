@@ -36,7 +36,7 @@ jobs:
         run: |
           composer validate --strict
           composer audit --locked
-          composer show symfony/http-kernel symfony/mailer symfony/routing
+          composer show symfony/http-kernel && composer show symfony/mailer && composer show symfony/routing
 
       - name: Upload Composer-generated lock file
         uses: actions/upload-artifact@v4
