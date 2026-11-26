@@ -5,7 +5,7 @@ Phase 1 uses a lock-protected direct deployment path that does **not** depend on
 ## Flow
 
 1. Pull requests run `.github/workflows/backend-quality.yml` (frontend lint/build + backend Pint, PHPStan, env validation, migration fresh/rollback, Composer audit, PHPUnit).
-2. Push to `main` runs `.github/workflows/backend-cpanel.yml`.
+2. Push to `develop` runs `.github/workflows/backend-cpanel.yml`; the workflow publishes only to `deploy/staging` and builds with the Staging payment-link, online-payment and card-to-card UI flags enabled.
 3. GitHub Actions installs Composer/npm dependencies, runs the same backend quality script, builds the React bundle, packages `vendor/` + Laravel app + compiled SPA, and fast-forwards `deploy/staging`. The deploy branch must contain top-level `vendor/` (Composer is never run on cPanel). Source branch `main` intentionally omits `backend/vendor/`.
 4. A cPanel Cron job runs every minute, pulls `deploy/staging` with fast-forward-only Git behavior, and invokes `ops/cpanel/deploy-backend.sh` when HEAD changes.
 5. The deploy script materializes an immutable release, links shared `.env`/`storage`, runs `php artisan otragh:validate-environment --deploy`, then `migrate --force`, warms caches, publishes `public/`, and checks `/up`.
@@ -188,7 +188,7 @@ Successful deploys prune older copies under `RELEASES_PATH`, keeping the newest 
 
 ## Production (`otragh3.ir`)
 
-`main` publishes **`deploy/staging` only**. Production moves only when someone runs **Promote staging release to production** (`.github/workflows/promote-production.yml`) with the full 40-character commit that is already on `deploy/staging`. That push is fast-forward only. It does not rebuild the app and it does not deploy from `main`.
+`develop` publishes **`deploy/staging` only**. Production moves only when someone runs **Promote staging release to production** (`.github/workflows/promote-production.yml`) with the full 40-character commit that is already on `deploy/staging`. That push is fast-forward only. It does not rebuild the app and it does not deploy from `main`.
 
 The value to promote is the **packaged** `deploy/staging` commit (the one cPanel checks out), not the `source_commit` inside `release-manifest.json`. Read it with:
 
