@@ -316,6 +316,54 @@ class CardToCardPaymentTest extends ApiTestCase
         ]);
     }
 
+    public function test_zibal_success_after_order_amount_change_is_review_required_not_paid(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $linkId = (int) DB::table('payment_links')->where('order_id', $order->id)->value('id');
+
+        $payment = Payment::query()->create([
+            'order_id' => $order->id,
+            'payment_link_id' => $linkId,
+            'active_order_id' => $order->id,
+            'customer_id' => $order->customer_id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Redirected,
+            'amount' => 25000,
+            'currency' => 'IRT',
+            'authority' => '12345678997',
+            'request_state' => 'ready',
+            'request_completed_at' => now('UTC')->subMinute(),
+            'redirect_url' => 'https://gateway.zibal.ir/start/12345678997',
+            'version' => 1,
+        ]);
+        $order->forceFill(['total_amount' => 30000])->save();
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('verifyPayment')->once()->andReturn([
+            'ok' => true,
+            'already_verified' => false,
+            'ref_id' => 'ZIBAL-REF-AMOUNT',
+            'card_pan' => '****1234',
+            'code' => 100,
+            'state' => 'paid',
+            'status' => 1,
+            'amount' => 250000,
+            'expected_amount' => 250000,
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678997&success=1')->assertRedirect();
+
+        $this->assertNotNull($payment->fresh()->review_required_at);
+        $this->assertSame(PaymentStatus::Redirected, $payment->fresh()->status);
+        $this->assertSame(PaymentStatus::Pending, $order->fresh()->effectivePaymentStatus());
+        $this->assertDatabaseHas('payment_callback_events', [
+            'track_id' => '12345678997',
+            'status' => 'review_required',
+        ]);
+    }
+
     public function test_rejection_does_not_create_a_payment_or_settle_the_order(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
