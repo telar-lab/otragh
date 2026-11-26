@@ -18,7 +18,7 @@ final class EnvironmentValidator
                 $errors[] = 'Deployment release SHA must be a full 40-character Git commit.';
             }
 
-            if (! $this->bool($env, 'OTRAGH_DB_PREFLIGHT_APPROVED')) {
+            if (! $this->bool($env, 'OTRAGH_DB_PREFLIGHT_APPROVED', false)) {
                 $errors[] = 'OTRAGH_DB_PREFLIGHT_APPROVED must be true for this release.';
             }
 
