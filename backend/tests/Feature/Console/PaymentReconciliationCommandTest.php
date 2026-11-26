@@ -50,6 +50,20 @@ class PaymentReconciliationCommandTest extends ApiTestCase
         $this->assertCount(0, $paymentEvents);
     }
 
+    public function test_enabled_reconciliation_schedule_uses_fifteen_minute_cadence_and_bounded_overlap_lock(): void
+    {
+        config(['otragh.payment.reconciliation.enabled' => true]);
+        require base_path('routes/console.php');
+
+        $event = collect(app(Schedule::class)->events())
+            ->first(static fn ($event): bool => str_contains($event->getSummaryForDisplay(), ReconcilePendingPaymentsJob::class));
+
+        $this->assertNotNull($event);
+        $this->assertSame('*/15 * * * *', $event->expression);
+        $this->assertTrue($event->withoutOverlapping);
+        $this->assertSame(30, $event->expiresAt);
+    }
+
     public function test_command_defaults_to_dry_run_without_mutating_payments_or_calling_provider(): void
     {
         [$payment] = $this->createEligiblePayment('12345678991');
