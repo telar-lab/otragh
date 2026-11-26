@@ -145,6 +145,59 @@ class PaymentCallbackInboxTest extends ApiTestCase
             ->count());
     }
 
+
+    public function test_transient_verify_failure_keeps_callback_retryable_for_a_later_successful_verify(): void
+    {
+        [$payment] = $this->createRedirectedPayment('12345678904');
+        $provider = Mockery::mock(PaymentProvider::class);
+        $attempt = 0;
+        $provider->shouldReceive('verifyPayment')->twice()->andReturnUsing(function (string $authority, int $amount) use (&$attempt): array {
+            $this->assertSame('12345678904', $authority);
+            $this->assertSame(0, DB::transactionLevel());
+            if ($attempt++ === 0) {
+                throw new \\RuntimeException('temporary provider timeout');
+            }
+
+            return [
+                'ok' => true,
+                'already_verified' => false,
+                'ref_id' => 'RETRY-REF-1',
+                'card_pan' => null,
+                'code' => 100,
+                'state' => 'paid',
+                'status' => 1,
+                'amount' => $amount * 10,
+                'expected_amount' => $amount * 10,
+            ];
+        });
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $url = '/api/v1/payments/zibal/callback?trackId=12345678904&success=1';
+        $this->get($url)->assertRedirect();
+        $this->assertSame(PaymentStatus::Redirected, $payment->fresh()->status);
+        $this->assertDatabaseHas('payment_callback_events', [
+            'track_id' => '12345678904',
+            'status' => 'pending',
+            'attempts' => 1,
+        ]);
+
+        $this->get($url)->assertRedirect();
+        $this->assertSame(PaymentStatus::Paid, $payment->fresh()->status);
+        $this->assertDatabaseHas('payment_callback_events', [
+            'track_id' => '12345678904',
+            'status' => 'processed',
+            'attempts' => 2,
+        ]);
+    }
+
+    public function test_invalid_zibal_track_ids_are_rejected_without_persisting_callback_events(): void
+    {
+        $this->get('/api/v1/payments/zibal/callback?trackId=not-a-numeric-track-id')
+            ->assertRedirect();
+
+        $this->assertSame(0, DB::table('payment_callback_events')->count());
+    }
+
     public function test_callback_verification_is_not_performed_inside_a_database_transaction(): void
     {
         [$payment] = $this->createRedirectedPayment('12345678903');
