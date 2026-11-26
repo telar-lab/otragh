@@ -5,6 +5,8 @@ namespace Tests\Feature\Payments;
 use App\Models\Customer;
 use App\Models\IdempotencyKey;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Enums\PaymentStatus;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Payment\PaymentProvider;
@@ -120,34 +122,113 @@ class PaymentLinkTest extends ApiTestCase
 
     public function test_public_payment_start_binds_the_payment_to_the_link_and_uses_server_order_amount(): void
     {
-        config(['otragh.payment.driver' => 'fake']);
+        config(['otragh.payment.driver' => 'zibal']);
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
         $token = 'PayLinkStartToken1234567';
         $this->createActiveLink($order, $token, $admin);
 
+        $linkId = (int) DB::table('payment_links')->where('token_hash', hash('sha256', $token))->value('id');
+        $baselineTransactionLevel = DB::transactionLevel();
         $provider = Mockery::mock(PaymentProvider::class);
-        $provider->shouldReceive('requestPayment')->once()->withArgs(function ($amountTomans, $orderId, $description, $callbackUrl, $mobile) use ($order) {
-            return $amountTomans === $order->total_amount
-                && $orderId === $order->order_number
-                && $mobile !== '';
-        })->andReturn([
-            'authority' => 'LINK-TRACK-1',
-            'redirect_url' => 'https://gateway.test/pay/LINK-TRACK-1',
-            'expires_at' => now('UTC')->addMinutes(30),
-        ]);
+        $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function ($amountTomans, $orderId, $description, $callbackUrl, $mobile) use ($order, $linkId): array {
+            $this->assertSame($order->total_amount, $amountTomans);
+            $this->assertSame($order->order_number, $orderId);
+            $this->assertNotSame('', $mobile);
+            parse_str((string) parse_url($callbackUrl, PHP_URL_QUERY), $query);
+            $this->assertSame((string) $linkId, $query['paymentLinkId'] ?? null);
+            $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', (string) ($query['paymentLinkSignature'] ?? ''));
+
+            $callbackPath = (string) parse_url($callbackUrl, PHP_URL_PATH);
+            $this->get($callbackPath.'?'.http_build_query([
+                ...$query,
+                'trackId' => '12345678905',
+                'success' => '1',
+                'status' => '2',
+            ]))->assertRedirect();
+
+            return [
+                'authority' => '12345678905',
+                'redirect_url' => 'https://gateway.zibal.ir/start/12345678905',
+                'expires_at' => now('UTC')->addMinutes(30),
+            ];
+        });
+        $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount) use ($baselineTransactionLevel): array {
+            $this->assertSame('12345678905', $authority);
+            $this->assertSame($baselineTransactionLevel, DB::transactionLevel());
+
+            return [
+                'ok' => true,
+                'already_verified' => false,
+                'ref_id' => 'LINK-REF-1',
+                'card_pan' => '6037****1234',
+                'code' => 100,
+                'state' => 'paid',
+                'status' => 1,
+                'amount' => $amount * 10,
+                'expected_amount' => $amount * 10,
+            ];
+        });
         $this->app->instance(PaymentProvider::class, $provider);
 
         $this->postJson('/api/v1/payment-links/'.$token.'/payments', [
             'return_url' => 'https://attacker.example/steal',
-        ])->assertCreated()
-            ->assertJsonPath('data.next_action.redirect_url', 'https://gateway.test/pay/LINK-TRACK-1');
+        ])->assertSuccessful()
+            ->assertJsonPath('data.next_action.redirect_url', 'https://dev.otragh3.ir/pay/'.$token.'?trackId=12345678905&payment=paid&order_id='.$order->id);
 
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->id,
-            'payment_link_id' => DB::table('payment_links')->where('token_hash', hash('sha256', $token))->value('id'),
+            'payment_link_id' => $linkId,
             'amount' => $order->total_amount,
-            'authority' => 'LINK-TRACK-1',
+            'authority' => '12345678905',
+            'status' => PaymentStatus::Paid->value,
+            'return_url' => 'https://dev.otragh3.ir/pay/'.$token,
+        ]);
+        $this->assertDatabaseHas('payment_links', [
+            'id' => $linkId,
+            'status' => 'paid',
+            'active_order_id' => null,
+        ]);
+        $this->assertDatabaseHas('payment_callback_events', [
+            'track_id' => '12345678905',
+            'payment_link_id' => $linkId,
+            'status' => 'processed',
+        ]);
+    }
+
+
+    public function test_new_payment_link_cannot_replace_a_link_while_an_online_payment_is_active(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $this->createActiveLink($order, 'PayLinkStartToken1234567', $admin);
+        $linkId = (int) DB::table('payment_links')->where('order_id', $order->id)->value('id');
+
+        Payment::query()->create([
+            'order_id' => $order->id,
+            'payment_link_id' => $linkId,
+            'active_order_id' => $order->id,
+            'customer_id' => $order->customer_id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Redirected,
+            'amount' => $order->total_amount,
+            'currency' => 'IRT',
+            'authority' => '12345678906',
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/payment-links", [
+            'expires_in_hours' => 24,
+        ])->assertUnprocessable();
+
+        $this->assertSame(1, DB::table('payment_links')->where('order_id', $order->id)->count());
+        $this->assertDatabaseHas('payment_links', [
+            'id' => $linkId,
+            'status' => 'active',
+            'active_order_id' => $order->id,
         ]);
     }
 
@@ -187,6 +268,7 @@ class PaymentLinkTest extends ApiTestCase
         // The table/model are intentionally part of the implementation under test.
         DB::table('payment_links')->insert([
             'order_id' => $order->id,
+            'active_order_id' => $order->id,
             'created_by_user_id' => $createdBy?->id,
             'token_encrypted' => $createdBy !== null ? Crypt::encryptString($token) : null,
             'token_hash' => hash('sha256', $token),
