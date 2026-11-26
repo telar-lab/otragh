@@ -1516,10 +1516,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [historySearchQuery, setHistorySearchQuery] = useState('');
   const [historyOrdersPage, setHistoryOrdersPage] = useState(1);
 
-  // Check if server or loaded orders provide any invoice SMS fields
-  const hasInvoiceSmsData = useMemo(() => {
-    return orders.length > 0 && orders.some(o => o.invoiceSmsStatus !== undefined && o.invoiceSmsStatus !== null);
-  }, [orders]);
+  // The admin API returns invoice SMS state (nullable for orders never attempted).
+  // Enable the filter whenever connected order data is available, including when
+  // no invoice SMS has ever been sent in this store.
+  const hasInvoiceSmsData = isApiConnected && orders.length > 0;
 
   // Computed filtered history orders
   const filteredHistoryOrders = useMemo(() => {
@@ -1589,8 +1589,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         if (historyInvoiceSmsFilter === 'sent') {
           if (order.invoiceSmsStatus !== 'sent') return false;
         } else if (historyInvoiceSmsFilter === 'unsent') {
-          // فاکتوری که فیلد پیامک ندارد هرگز «ارسال نشده» حساب نشود
-          if (!order.invoiceSmsStatus) return false;
+          // Null/failed means no successful send has ever been recorded.
           if (order.invoiceSmsStatus === 'sent') return false;
         }
       }
