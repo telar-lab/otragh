@@ -71,6 +71,40 @@ class PaymentLinkSmsTest extends ApiTestCase
         ]);
     }
 
+    public function test_payment_link_sms_uses_exact_configured_placeholder_names_and_respects_provider_value_limit(): void
+    {
+        config([
+            'services.smsir.payment_link_parameters' => [
+                'name' => 'NAME',
+                'order_number' => 'OTP',
+                'amount' => 'AMOUNT',
+                'domain' => 'HOST',
+                'link' => 'URL',
+            ],
+        ]);
+
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $order->customer->forceFill(['name' => str_repeat('م', 30)])->save();
+        $created = app(PaymentLinkService::class)->create($order, $admin, 24);
+        $link = $created['link'];
+        $token = $created['token'];
+
+        $provider = Mockery::mock(SmsProvider::class);
+        $provider->shouldReceive('sendVerify')->once()->withArgs(function ($phone, $templateId, $parameters) use ($token): bool {
+            $values = collect($parameters)->pluck('value', 'name')->all();
+
+            return array_keys($values) === ['NAME', 'OTP', 'AMOUNT', 'HOST', 'URL']
+                && ($values['URL'] ?? null) === $token
+                && collect($values)->every(static fn (string $value): bool => mb_strlen($value, 'UTF-8') <= 25);
+        })->andReturn(['provider_message_id' => 'payment-link-sms-custom', 'cost' => 1.0]);
+        $this->app->instance(SmsProvider::class, $provider);
+
+        $result = app(PaymentLinkSmsService::class)->send($link, $admin);
+
+        $this->assertSame('sent', $result['sms_status']);
+    }
+
     public function test_payment_link_sms_requires_a_dedicated_template_without_consuming_the_send_quota(): void
     {
         config(['services.smsir.payment_link_template_id' => null]);
