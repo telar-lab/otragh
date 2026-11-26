@@ -21,6 +21,7 @@ use Tests\ApiTestCase;
 
 class PaymentFlowTest extends ApiTestCase
 {
+    private int $concurrentPaymentOrderId;
     protected function setUp(): void
     {
         parent::setUp();
@@ -148,6 +149,42 @@ class PaymentFlowTest extends ApiTestCase
         );
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
         $this->assertDatabaseCount('payment_attempts', 1);
+    }
+
+    public function test_concurrent_payment_start_does_not_send_a_second_provider_request_while_the_first_is_in_flight(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
+            $second = $this->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => (string) Str::uuid(),
+            ])->postJson('/api/v1/orders/'.$this->concurrentPaymentOrderId.'/payments', []);
+
+            $second->assertStatus(409)
+                ->assertJsonPath('code', 'PAYMENT_IN_PROGRESS');
+
+            return [
+                'authority' => '12345678912',
+                'redirect_url' => 'https://gateway.zibal.ir/start/12345678912',
+                'expires_at' => now('UTC')->addMinutes(30),
+            ];
+        });
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->concurrentPaymentOrderId = $order->id;
+        $this->actingAs($user);
+        $first = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders/'.$order->id.'/payments', []);
+
+        $first->assertCreated()
+            ->assertJsonPath('data.payment.status', 'redirected');
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertSame(1, DB::table('payment_attempts')->where('payment_id', Payment::query()->where('order_id', $order->id)->value('id'))->count());
     }
 
     public function test_unknown_provider_request_keeps_the_payment_active_and_blocks_a_second_attempt(): void
