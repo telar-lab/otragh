@@ -90,12 +90,18 @@ class PaymentFlowTest extends ApiTestCase
         $user = User::query()->findOrFail($customer->user_id);
         $order = $this->createOnlineOrder($customer);
 
+        $requestCount = 0;
         $provider = \Mockery::mock(PaymentProvider::class);
-        $provider->shouldReceive('requestPayment')->once()->andReturn([
-            'authority' => 'D1-TRACK-100',
-            'redirect_url' => 'https://gateway.zibal.ir/start/D1-TRACK-100',
-            'expires_at' => now('UTC')->addMinutes(30),
-        ]);
+        $provider->shouldReceive('requestPayment')->andReturnUsing(function (...$arguments) use (&$requestCount): array {
+            $requestCount++;
+            $authority = 'D1-TRACK-'.$requestCount;
+
+            return [
+                'authority' => $authority,
+                'redirect_url' => 'https://gateway.zibal.ir/start/'.$authority,
+                'expires_at' => now('UTC')->addMinutes(30),
+            ];
+        });
         $this->app->instance(PaymentProvider::class, $provider);
 
         $this->actingAs($user);
@@ -111,6 +117,8 @@ class PaymentFlowTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson($url, []);
+        $this->assertSame(1, $requestCount, 'An active payment must be reused without another provider request.');
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
         $second->assertOk();
 
         $this->assertSame($first->json('data.payment.id'), $second->json('data.payment.id'));
