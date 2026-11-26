@@ -3,13 +3,13 @@
 namespace App\Services\Payment;
 
 use App\Enums\PaymentAttemptType;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\CardToCardSubmission;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Models\User;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentCallbackEvent;
 use App\Models\PaymentLink;
@@ -639,7 +639,9 @@ final class PaymentService
                 return ['payment' => $locked, 'outcome' => 'failed'];
             }
 
-            $this->markPaid($locked, $verification);
+            if (! $this->markPaid($locked, $verification)) {
+                return ['payment' => $locked, 'outcome' => 'review_required'];
+            }
 
             return ['payment' => $locked, 'outcome' => 'paid'];
         });
@@ -999,10 +1001,62 @@ final class PaymentService
     /**
      * @param  array{ref_id: ?string, card_pan: ?string}  $result
      */
-    private function markPaid(Payment $payment, array $result): void
+    private function markPaid(Payment $payment, array $result): bool
     {
         if ($payment->review_required_at !== null) {
-            return;
+            return false;
+        }
+
+        // Serialize final settlement against order edits, card-to-card submissions and
+        // manual approvals. Provider verification has already completed outside this TX.
+        $order = Order::query()->whereKey($payment->order_id)->lockForUpdate()->first();
+        if ($order === null) {
+            $this->markReviewRequired($payment, 'order_missing_at_settlement');
+
+            return false;
+        }
+
+        if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+            $this->markReviewRequired($payment, 'order_cancelled_before_settlement');
+
+            return false;
+        }
+
+        if ((int) $order->total_amount !== (int) $payment->amount) {
+            $this->markReviewRequired($payment, 'order_amount_changed_before_settlement');
+
+            return false;
+        }
+
+        if ($order->payments()->where('status', PaymentStatus::Paid)->exists()) {
+            $this->markReviewRequired($payment, 'another_payment_already_settled_order');
+
+            return false;
+        }
+
+        if (CardToCardSubmission::query()
+            ->where('order_id', $order->id)
+            ->where('status', 'pending_review')
+            ->exists()) {
+            $this->markReviewRequired($payment, 'zibal_success_while_card_to_card_review_pending');
+
+            return false;
+        }
+
+        $link = null;
+        if ($payment->payment_link_id !== null) {
+            $link = PaymentLink::query()->whereKey($payment->payment_link_id)->lockForUpdate()->first();
+            if (
+                $link === null
+                || $link->status !== 'active'
+                || $link->expires_at->isPast()
+                || (int) $link->invoice_amount_snapshot !== (int) $order->total_amount
+                || (int) $link->payable_amount !== (int) $order->total_amount
+            ) {
+                $this->markReviewRequired($payment, 'payment_link_invalid_before_settlement');
+
+                return false;
+            }
         }
 
         $payment->forceFill([
@@ -1016,11 +1070,11 @@ final class PaymentService
         $payment->bumpVersion();
         $payment->save();
 
-        if ($payment->payment_link_id !== null) {
-            PaymentLink::query()
-                ->whereKey($payment->payment_link_id)
-                ->where('status', 'active')
-                ->update(['status' => 'paid', 'active_order_id' => null, 'updated_at' => Carbon::now('UTC')]);
+        if ($link !== null) {
+            $link->forceFill([
+                'status' => 'paid',
+                'active_order_id' => null,
+            ])->save();
         }
 
         $this->auditLogger->record(
@@ -1029,6 +1083,8 @@ final class PaymentService
             resourceId: (string) $payment->id,
             after: ['order_id' => $payment->order_id, 'ref_id' => $result['ref_id']],
         );
+
+        return true;
     }
 
     private function markFailed(Payment $payment): void
