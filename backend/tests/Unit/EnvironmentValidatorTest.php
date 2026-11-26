@@ -85,7 +85,7 @@ class EnvironmentValidatorTest extends TestCase
             'OTRAGH_SMS_DRIVER' => 'smsir',
             'SMSIR_API_KEY' => 'key',
             'SMSIR_OTP_TEMPLATE_ID' => '1',
-            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '548987',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => 'test-template-id',
             'SMSIR_PAYMENT_LINK_NAME_PARAM' => 'SAME',
             'SMSIR_PAYMENT_LINK_ORDER_PARAM' => 'SAME',
             'SMSIR_PAYMENT_LINK_AMOUNT_PARAM' => 'AMOUNT',
