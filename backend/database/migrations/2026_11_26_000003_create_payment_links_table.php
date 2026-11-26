@@ -36,17 +36,29 @@ return new class extends Migration
                 ->constrained('payment_links')->nullOnDelete();
         });
 
-        Schema::table('sms_messages', function (Blueprint $table): void {
-            $table->foreignId('payment_link_id')->nullable()->after('order_id')
-                ->constrained('payment_links')->nullOnDelete();
+        Schema::create('payment_link_sms_messages', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('payment_link_id')->constrained('payment_links')->cascadeOnDelete();
+            $table->foreignId('order_id')->constrained('orders')->restrictOnDelete();
+            $table->foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete();
+            $table->string('normalized_phone', 20);
+            $table->string('body', 500)->nullable();
+            $table->string('status', 16)->default('pending');
+            $table->string('provider_message_id', 64)->nullable();
+            $table->decimal('cost', 10, 2)->nullable();
+            $table->string('failure_reason', 500)->nullable();
+            $table->timestamp('sent_at')->nullable();
+            $table->timestamps();
+
+            $table->index(['payment_link_id', 'status']);
+            $table->index(['order_id', 'created_at']);
+            $table->index('provider_message_id');
         });
     }
 
     public function down(): void
     {
-        Schema::table('sms_messages', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('payment_link_id');
-        });
+        Schema::dropIfExists('payment_link_sms_messages');
 
         Schema::table('payments', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('payment_link_id');
