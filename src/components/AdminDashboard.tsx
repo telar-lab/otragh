@@ -1586,11 +1586,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       // 3.6. Invoice SMS Filter (only active when server/orders provide SMS status data)
       if (hasInvoiceSmsData && historyInvoiceSmsFilter !== 'all') {
+        const successfulInvoiceSmsCount = Number(order.invoiceSmsCount ?? 0);
         if (historyInvoiceSmsFilter === 'sent') {
-          if (order.invoiceSmsStatus !== 'sent') return false;
+          if (successfulInvoiceSmsCount <= 0) return false;
         } else if (historyInvoiceSmsFilter === 'unsent') {
-          // Null/failed means no successful send has ever been recorded.
-          if (order.invoiceSmsStatus === 'sent') return false;
+          // A failed latest attempt can follow an earlier successful send.
+          if (successfulInvoiceSmsCount > 0) return false;
         }
       }
 
