@@ -4,6 +4,7 @@ namespace Tests\Feature\Console;
 
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
+use App\Models\PaymentCallbackEvent;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\SalesChannel;
@@ -50,6 +51,67 @@ class PaymentReconciliationCommandTest extends ApiTestCase
             ->assertFailed();
     }
 
+    public function test_unknown_review_command_dry_run_does_not_change_payment_or_orphaned_event(): void
+    {
+        $payment = $this->createUnknownPaymentWithoutAuthority();
+        $event = PaymentCallbackEvent::query()->create([
+            'provider' => 'zibal',
+            'track_id' => 'ORPHAN-TRACK-0001',
+            'payload_hash' => hash('sha256', 'orphan-event'),
+            'payload' => ['success' => 1],
+            'status' => 'pending',
+            'attempts' => 0,
+            'received_at' => now('UTC'),
+        ]);
+
+        $this->artisan('payments:review-unknown', ['--orphaned-callbacks' => true])
+            ->expectsOutputToContain('DRY RUN')
+            ->assertSuccessful();
+
+        $this->assertNull($payment->fresh()->review_required_at);
+        $this->assertSame('unknown', $payment->fresh()->request_state);
+        $this->assertSame('pending', $event->fresh()->status);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'payment.unknown_review.command_executed']);
+    }
+
+    public function test_confirmed_unknown_review_command_marks_payment_and_orphaned_event_with_audit(): void
+    {
+        $payment = $this->createUnknownPaymentWithoutAuthority();
+        $event = PaymentCallbackEvent::query()->create([
+            'provider' => 'zibal',
+            'track_id' => 'ORPHAN-TRACK-0002',
+            'payload_hash' => hash('sha256', 'orphan-event-confirmed'),
+            'payload' => ['success' => 1],
+            'status' => 'pending',
+            'attempts' => 0,
+            'received_at' => now('UTC'),
+        ]);
+        $admin = User::factory()->admin()->create();
+
+        $this->artisan('payments:review-unknown', [
+            '--payment-id' => $payment->id,
+            '--orphaned-callbacks' => true,
+            '--confirm' => true,
+            '--reason' => 'Provider result remained unknown after the request timeout.',
+            '--actor-id' => $admin->id,
+        ])->assertSuccessful();
+
+        $this->assertNotNull($payment->fresh()->review_required_at);
+        $this->assertSame('review_required', $payment->fresh()->request_state);
+        $this->assertSame(PaymentStatus::Pending, $payment->fresh()->status);
+        $this->assertSame('review_required', $event->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $admin->id,
+            'action' => 'payment.unknown_review.command_executed',
+            'resource_type' => 'payment_unknown_review',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $admin->id,
+            'action' => 'payment.callback_event.orphaned_manual_review',
+            'resource_type' => 'payment_callback_event',
+        ]);
+    }
+
     public function test_confirmed_command_reconciles_and_writes_an_audit_record(): void
     {
         [$payment] = $this->createEligiblePayment('12345678992');
@@ -74,6 +136,20 @@ class PaymentReconciliationCommandTest extends ApiTestCase
             'resource_type' => 'payment_reconciliation',
         ]);
         Http::assertSentCount(1);
+    }
+
+    private function createUnknownPaymentWithoutAuthority(): Payment
+    {
+        [$payment] = $this->createEligiblePayment('12345678993');
+
+        $payment->forceFill([
+            'authority' => null,
+            'request_state' => 'unknown',
+            'status' => PaymentStatus::Pending,
+            'active_order_id' => $payment->order_id,
+        ])->save();
+
+        return $payment;
     }
 
     /**
