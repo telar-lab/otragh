@@ -302,8 +302,6 @@ declare(strict_types=1);
 require '$release_public_index';
 EOF
 
-printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
-
 [[ -d "$APP_ROOT/current" && -f "$APP_ROOT/current/artisan" ]] || fail "APP_ROOT/current does not point at a materialized release"
 wrapper_id="$(wrapper_release_id "$PUBLIC_PATH/index.php" "$releases_root")"
 if [[ -n "$wrapper_id" && ! -f "$releases_root/$wrapper_id/public/index.php" ]]; then
@@ -315,6 +313,7 @@ if [[ -n "$health_url" ]]; then
   curl -fsS "$health_url/up" >/dev/null || fail "Health check failed for $health_url/up"
 fi
 
+printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
 prune_backend_releases "$release_id"
 
 log "Backend deployment complete: $release_id"
