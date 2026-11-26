@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
+use App\Services\Payment\PaymentProvider;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -262,6 +263,55 @@ class CardToCardPaymentTest extends ApiTestCase
             'order_id' => $order->id,
             'status' => 'paid',
             'active_order_id' => null,
+        ]);
+    }
+
+    public function test_late_verified_zibal_payment_is_held_for_review_while_card_to_card_submission_is_pending(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $this->submitCardToCard();
+        $linkId = (int) DB::table('payment_links')->where('order_id', $order->id)->value('id');
+
+        $payment = Payment::query()->create([
+            'order_id' => $order->id,
+            'payment_link_id' => $linkId,
+            'active_order_id' => $order->id,
+            'customer_id' => $order->customer_id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Redirected,
+            'amount' => 25000,
+            'currency' => 'IRT',
+            'authority' => '12345678995',
+            'request_state' => 'ready',
+            'request_completed_at' => now('UTC')->subMinute(),
+            'redirect_url' => 'https://gateway.zibal.ir/start/12345678995',
+            'version' => 1,
+        ]);
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('verifyPayment')->once()->andReturn([
+            'ok' => true,
+            'already_verified' => false,
+            'ref_id' => 'ZIBAL-REF-1',
+            'card_pan' => '****1234',
+            'code' => 100,
+            'state' => 'paid',
+            'status' => 1,
+            'amount' => 250000,
+            'expected_amount' => 250000,
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678995&success=1')->assertRedirect();
+
+        $this->assertNotNull($payment->fresh()->review_required_at);
+        $this->assertSame(PaymentStatus::Redirected, $payment->fresh()->status);
+        $this->assertSame('review_required', $payment->fresh()->request_state);
+        $this->assertSame(PaymentStatus::Pending, $order->fresh()->effectivePaymentStatus());
+        $this->assertDatabaseHas('payment_callback_events', [
+            'track_id' => '12345678995',
+            'status' => 'review_required',
         ]);
     }
 
