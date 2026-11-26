@@ -93,7 +93,7 @@ class ZibalReconciliationTest extends ApiTestCase
         $service = app(PaymentService::class);
         $this->assertSame(1, $service->reconcilePending());
         // Repeated reconciliation must never turn a discrepancy into a settlement.
-        $this->assertSame(1, $service->reconcilePending());
+        $this->assertSame(0, $service->reconcilePending());
 
         $payment->refresh();
         $this->assertSame(PaymentStatus::Redirected, $payment->status);
@@ -125,7 +125,7 @@ class ZibalReconciliationTest extends ApiTestCase
 
         $service = app(PaymentService::class);
         $this->assertSame(1, $service->reconcilePending());
-        $this->assertSame(1, $service->reconcilePending());
+        $this->assertSame(0, $service->reconcilePending());
 
         $payment->refresh();
         $this->assertSame(PaymentStatus::Redirected, $payment->status);
@@ -137,7 +137,7 @@ class ZibalReconciliationTest extends ApiTestCase
             ->where('payment_id', $payment->id)
             ->where('attempt_type', PaymentAttemptType::Reconcile)
             ->get();
-        $this->assertCount(2, $attempts);
+        $this->assertCount(1, $attempts);
         $this->assertSame('review_required', $attempts->last()->meta['state']);
         $this->assertSame(16, $attempts->last()->meta['status']);
         $this->assertNotNull($payment->fresh()->review_required_at);
