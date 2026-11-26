@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $order_id
+ * @property int|null $payment_link_id
  * @property int|null $active_order_id
  * @property int $customer_id
  * @property string $provider
@@ -36,6 +37,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Order|null $order
+ * @property-read PaymentLink|null $paymentLink
  * @property-read Customer|null $customer
  * @property-read Collection<int, PaymentAttempt> $attempts
  */
@@ -45,6 +47,7 @@ class Payment extends Model
 
     protected $fillable = [
         'order_id',
+        'payment_link_id',
         'active_order_id',
         'customer_id',
         'provider',
@@ -87,6 +90,12 @@ class Payment extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /** @return BelongsTo<PaymentLink, $this> */
+    public function paymentLink(): BelongsTo
+    {
+        return $this->belongsTo(PaymentLink::class);
     }
 
     /** @return BelongsTo<Customer, $this> */
