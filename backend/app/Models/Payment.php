@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $request_completed_at
  * @property Carbon|null $recheck_claimed_at
  * @property Carbon|null $last_rechecked_at
+ * @property Carbon|null $review_required_at
  * @property Carbon|null $paid_at
  * @property Carbon|null $failed_at
  * @property Carbon|null $expires_at
@@ -64,6 +65,7 @@ class Payment extends Model
         'request_completed_at',
         'recheck_claimed_at',
         'last_rechecked_at',
+        'review_required_at',
         'paid_at',
         'failed_at',
         'expires_at',
@@ -82,6 +84,7 @@ class Payment extends Model
             'request_completed_at' => 'datetime',
             'recheck_claimed_at' => 'datetime',
             'last_rechecked_at' => 'datetime',
+            'review_required_at' => 'datetime',
             'version' => 'integer',
         ];
     }
