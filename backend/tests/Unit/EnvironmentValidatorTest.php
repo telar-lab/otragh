@@ -195,6 +195,33 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
+    public function test_release_scoped_preflight_does_not_require_undefined_q1_to_q6_values(): void
+    {
+        $releaseSha = str_repeat('d', 40);
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'DB_CONNECTION' => 'mysql',
+            'DB_HOST' => '127.0.0.1',
+            'DB_DATABASE' => 'otragh_staging',
+            'DB_USERNAME' => 'otragh',
+            'OTRAGH_DB_PREFLIGHT_APPROVED' => 'true',
+            'OTRAGH_DB_PREFLIGHT_RELEASE_SHA' => $releaseSha,
+            'OTRAGH_DB_PREFLIGHT_Q1' => '',
+            'OTRAGH_DB_PREFLIGHT_Q2' => '',
+            'OTRAGH_DB_PREFLIGHT_Q3' => '',
+            'OTRAGH_DB_PREFLIGHT_Q4' => '',
+            'OTRAGH_DB_PREFLIGHT_Q5' => '',
+            'OTRAGH_DB_PREFLIGHT_Q6' => '',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true, expectedReleaseSha: $releaseSha);
+
+        $this->assertSame([], $result['errors']);
+    }
+
     public function test_official_production_host_rejects_staging_services(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
