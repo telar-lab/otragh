@@ -45,10 +45,18 @@ done
 echo "OpenAPI contract path markers passed"
 
 workflow="$project_root/.github/workflows/backend-cpanel.yml"
-grep -Fq '      - develop' "$workflow" || {
-  echo "Backend staging release must be triggered from develop, not main." >&2
+grep -Fq '  workflow_dispatch:' "$workflow" || {
+  echo "Backend staging release must be manually dispatched." >&2
   exit 1
 }
+grep -Fq "if: github.ref == 'refs/heads/develop'" "$workflow" || {
+  echo "Backend staging release must only run from develop." >&2
+  exit 1
+}
+if grep -Fq '  push:' "$workflow"; then
+  echo "Backend staging release must not auto-deploy partial develop merges." >&2
+  exit 1
+fi
 grep -Fq 'DEPLOY_BRANCH: deploy/staging' "$workflow" || {
   echo "Backend release workflow must publish only to deploy/staging." >&2
   exit 1
