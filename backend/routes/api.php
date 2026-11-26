@@ -38,7 +38,6 @@ use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Payments\CardToCardPaymentController;
 use App\Http\Controllers\Api\V1\Payments\PaymentLinkController;
 use App\Http\Controllers\Api\V1\Payments\PaymentWebhookController;
-use App\Http\Controllers\Api\V1\Payments\ZarinpalCallbackController;
 use App\Http\Controllers\Api\V1\Payments\ZibalCallbackController;
 use App\Http\Controllers\Api\V1\SmsIrWebhookController;
 use App\Http\Controllers\Api\V1\StorefrontController;
