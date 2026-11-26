@@ -175,6 +175,9 @@ class EnvironmentValidatorTest extends TestCase
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
             'APP_ENV' => 'staging',
             'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
             'DB_CONNECTION' => 'mysql',
             'DB_HOST' => '127.0.0.1',
             'DB_DATABASE' => 'otragh_staging',
