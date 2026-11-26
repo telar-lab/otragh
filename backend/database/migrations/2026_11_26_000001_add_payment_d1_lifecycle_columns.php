@@ -4,7 +4,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 
 return new class extends Migration
 {
@@ -18,7 +17,7 @@ return new class extends Migration
             ->exists();
 
         if ($duplicateActiveOrders) {
-            throw new RuntimeException(
+            throw new \\RuntimeException(
                 'D1 migration blocked: Q2 must be zero; multiple active payments exist for at least one order.'
             );
         }
