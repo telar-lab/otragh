@@ -208,15 +208,17 @@ class Order extends Model
      */
     public function isInvoiceEditable(): bool
     {
-        if (in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+        if (
+            in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+            || $this->effectivePaymentStatus() === PaymentStatus::Paid
+        ) {
             return false;
         }
 
-        if (in_array($this->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
-            return true;
-        }
-
-        return $this->status === OrderStatus::Completed
-            && $this->effectivePaymentStatus() !== PaymentStatus::Paid;
+        return in_array($this->status, [
+            OrderStatus::Pending,
+            OrderStatus::Confirmed,
+            OrderStatus::Completed,
+        ], true);
     }
 }
