@@ -195,7 +195,7 @@ class Order extends Model
         }
 
         $latest = $payments->sortByDesc('id')->first();
-        if ($latest === null) {
+        if ($latest === null || $latest->review_required_at !== null || $latest->request_state === 'review_required') {
             return PaymentStatus::Pending;
         }
 
