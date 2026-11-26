@@ -36,11 +36,9 @@ return new class extends Migration
                 }
             });
 
-        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
-            Schema::table('sms_messages', function (Blueprint $table): void {
-                $table->dropForeign(['order_id']);
-            });
-        }
+        Schema::table('sms_messages', function (Blueprint $table): void {
+            $table->dropForeign(['order_id']);
+        });
 
         Schema::table('sms_messages', function (Blueprint $table): void {
             $table->index('order_id');
@@ -84,11 +82,9 @@ return new class extends Migration
             $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
         });
 
-        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
-            Schema::table('sms_messages', function (Blueprint $table): void {
-                $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
-            });
-        }
+        Schema::table('sms_messages', function (Blueprint $table): void {
+            $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
+        });
 
         Schema::table('orders', function (Blueprint $table): void {
             $table->dropColumn([
