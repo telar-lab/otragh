@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\IdempotencyKey;
@@ -118,6 +119,31 @@ class PaymentLinkTest extends ApiTestCase
             'token_hash' => hash('sha256', $secondToken),
             'status' => 'active',
             'active_order_id' => $order->id,
+        ]);
+    }
+
+    public function test_changing_invoice_payment_method_cancels_its_active_payment_link(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $token = 'PaymentMethodChangeToken12';
+        $this->createActiveLink($order, $token, $admin);
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->patchJson('/api/v1/admin/orders/'.$order->id, [
+                'version' => $order->version,
+                'reason' => 'تغییر روش تسویه فاکتور',
+                'payment_method' => PaymentMethod::Cash->value,
+            ])->assertOk();
+
+        $this->getJson('/api/v1/payment-links/'.$token)
+            ->assertOk()
+            ->assertJsonPath('data.link_status', 'cancelled');
+
+        $this->assertDatabaseHas('payment_links', [
+            'token_hash' => hash('sha256', $token),
+            'status' => 'cancelled',
+            'active_order_id' => null,
         ]);
     }
 
