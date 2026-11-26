@@ -8,7 +8,7 @@ on:
       - '.github/workflows/_temp-composer-security-refresh.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   refresh-lock:
@@ -36,12 +36,18 @@ jobs:
         run: |
           composer validate --strict
           composer audit --locked
-          composer show symfony/http-kernel && composer show symfony/mailer && composer show symfony/routing
+          composer show symfony/http-kernel
+          composer show symfony/mailer
+          composer show symfony/routing
 
-      - name: Upload Composer-generated lock file
-        uses: actions/upload-artifact@v4
-        with:
-          name: composer-security-lock-refresh
-          path: backend/composer.lock
-          if-no-files-found: error
-          retention-days: 3
+      - name: Commit Composer-generated lock file to the PR branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/composer.lock
+          if git diff --cached --quiet; then
+            echo "Composer lock is already current; no commit required."
+            exit 0
+          fi
+          git commit -m "fix(security): update Symfony packages to patched releases"
+          git push origin HEAD:fix/issue-37-zibal-review-followup
