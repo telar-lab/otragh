@@ -21,7 +21,6 @@ use Tests\ApiTestCase;
 
 class PaymentFlowTest extends ApiTestCase
 {
-    private int $concurrentPaymentOrderId;
     protected function setUp(): void
     {
         parent::setUp();
@@ -157,11 +156,11 @@ class PaymentFlowTest extends ApiTestCase
         $user = User::query()->findOrFail($customer->user_id);
         $order = $this->createOnlineOrder($customer);
         $provider = Mockery::mock(PaymentProvider::class);
-        $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
+        $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function () use ($order): array {
             $second = $this->withHeaders([
                 ...$this->sessionHeaders(),
                 'Idempotency-Key' => (string) Str::uuid(),
-            ])->postJson('/api/v1/orders/'.$this->concurrentPaymentOrderId.'/payments', []);
+            ])->postJson('/api/v1/orders/'.$order->id.'/payments', []);
 
             $second->assertStatus(409)
                 ->assertJsonPath('code', 'PAYMENT_IN_PROGRESS');
@@ -174,7 +173,6 @@ class PaymentFlowTest extends ApiTestCase
         });
         $this->app->instance(PaymentProvider::class, $provider);
 
-        $this->concurrentPaymentOrderId = $order->id;
         $this->actingAs($user);
         $first = $this->withHeaders([
             ...$this->sessionHeaders(),
