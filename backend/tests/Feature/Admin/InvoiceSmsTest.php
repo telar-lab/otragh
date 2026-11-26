@@ -253,10 +253,12 @@ class InvoiceSmsTest extends ApiTestCase
         $provider = new class implements SmsProvider
         {
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
             public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
             {
                 throw new RuntimeException('Simulated provider rejection.');
             }
+
             public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
             {
                 throw new RuntimeException('Invoice SMS must use Verify.');
@@ -296,10 +298,12 @@ class InvoiceSmsTest extends ApiTestCase
         $provider = new class implements SmsProvider
         {
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
             public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
             {
                 throw new RuntimeException('Simulated provider rejection.');
             }
+
             public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
             {
                 throw new RuntimeException('Invoice SMS must use Verify.');
