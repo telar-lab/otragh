@@ -44,6 +44,31 @@ done
 
 echo "OpenAPI contract path markers passed"
 
+deploy_script="$project_root/ops/cpanel/deploy-backend.sh"
+poll_script="$project_root/ops/cpanel/poll-and-deploy-backend.sh"
+preflight_line="$(grep -nF 'artisan otragh:validate-environment --deploy --release-sha="$release_id"' "$deploy_script" | cut -d: -f1)"
+migration_line="$(grep -nF 'artisan migrate --force' "$deploy_script" | cut -d: -f1)"
+switch_line="$(grep -nF 'ln -sfn "$release_dir" "$APP_ROOT/current"' "$deploy_script" | cut -d: -f1)"
+publish_line="$(grep -nF 'sync_public_assets "$release_dir/public" "$PUBLIC_PATH"' "$deploy_script" | cut -d: -f1)"
+
+if [[ -z "$preflight_line" || -z "$migration_line" || -z "$switch_line" || -z "$publish_line" ]] \
+  || (( preflight_line >= migration_line || migration_line >= switch_line || switch_line >= publish_line )); then
+  echo "Backend deploy must validate release preflight before migrations and publish code only afterward." >&2
+  exit 1
+fi
+
+grep -Fq 'not marked deployed; retrying after preflight or deployment recovery' "$poll_script" || {
+  echo "Backend poller must retry a release after preflight/deploy failure." >&2
+  exit 1
+}
+
+grep -Fq 'application code was rolled back' "$deploy_script" || {
+  echo "Backend deploy must roll application code back when the post-deploy health check fails." >&2
+  exit 1
+}
+
+echo "Backend deploy safety ordering passed"
+
 (
   cd "$backend_dir"
 
