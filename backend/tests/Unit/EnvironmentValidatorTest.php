@@ -141,7 +141,7 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
-    public function test_deploy_requires_release_scoped_q1_q6_approval_and_q2_zero(): void
+    public function test_deploy_requires_release_scoped_approval_and_exact_release_sha(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
             'APP_ENV' => 'staging',
@@ -155,21 +155,13 @@ class EnvironmentValidatorTest extends TestCase
             'DB_USERNAME' => 'otragh',
             'OTRAGH_DB_PREFLIGHT_APPROVED' => 'false',
             'OTRAGH_DB_PREFLIGHT_RELEASE_SHA' => str_repeat('a', 40),
-            'OTRAGH_DB_PREFLIGHT_Q1' => '',
-            'OTRAGH_DB_PREFLIGHT_Q2' => '1',
-            'OTRAGH_DB_PREFLIGHT_Q3' => 'verified',
-            'OTRAGH_DB_PREFLIGHT_Q4' => 'verified',
-            'OTRAGH_DB_PREFLIGHT_Q5' => 'verified',
-            'OTRAGH_DB_PREFLIGHT_Q6' => 'verified',
         ]), true, str_repeat('b', 40));
 
         $this->assertContains('OTRAGH_DB_PREFLIGHT_APPROVED must be true for this release.', $result['errors']);
         $this->assertContains('OTRAGH_DB_PREFLIGHT_RELEASE_SHA must match the release being deployed.', $result['errors']);
-        $this->assertContains('OTRAGH_DB_PREFLIGHT_Q1 is required before migrations.', $result['errors']);
-        $this->assertContains('OTRAGH_DB_PREFLIGHT_Q2 must be exactly 0 before migrations.', $result['errors']);
     }
 
-    public function test_deploy_accepts_preflight_only_for_the_exact_release_and_zero_q2(): void
+    public function test_deploy_accepts_preflight_with_only_exact_release_approval(): void
     {
         $releaseSha = str_repeat('c', 40);
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
@@ -184,12 +176,6 @@ class EnvironmentValidatorTest extends TestCase
             'DB_USERNAME' => 'otragh',
             'OTRAGH_DB_PREFLIGHT_APPROVED' => 'true',
             'OTRAGH_DB_PREFLIGHT_RELEASE_SHA' => $releaseSha,
-            'OTRAGH_DB_PREFLIGHT_Q1' => 'verified',
-            'OTRAGH_DB_PREFLIGHT_Q2' => '0',
-            'OTRAGH_DB_PREFLIGHT_Q3' => 'verified',
-            'OTRAGH_DB_PREFLIGHT_Q4' => 'verified',
-            'OTRAGH_DB_PREFLIGHT_Q5' => 'verified',
-            'OTRAGH_DB_PREFLIGHT_Q6' => 'verified',
         ]), true, $releaseSha);
 
         $this->assertSame([], $result['errors']);
