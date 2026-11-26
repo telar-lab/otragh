@@ -1315,8 +1315,6 @@ paths:
   /admin/orders/{order}/card-to-card-submissions:
     get:
       summary: List card-to-card submissions for an order
-      security:
-        - sanctumCookie: []
       parameters:
         - in: path
           name: order
