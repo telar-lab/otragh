@@ -1311,20 +1311,6 @@ paths:
           description: Invalid receipt or transfer reference
         '429':
           description: Rate limited
-  /admin/orders/{order}/card-to-card-submissions:
-    get:
-      summary: List card-to-card submissions for an order
-      parameters:
-        - in: path
-          name: order
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Submissions with private receipt URLs available only to authorized admins
-        '403':
-          description: Not authorized to manage this order
   /admin/card-to-card-submissions/{submission}/review:
     post:
       summary: Approve or reject a card-to-card submission
