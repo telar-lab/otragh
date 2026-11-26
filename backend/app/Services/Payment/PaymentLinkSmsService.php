@@ -4,7 +4,7 @@ namespace App\Services\Payment;
 
 use App\Enums\SmsMessageStatus;
 use App\Models\PaymentLink;
-use App\Models\SmsMessage;
+use App\Models\PaymentLinkSmsMessage;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Sms\SmsProvider;
