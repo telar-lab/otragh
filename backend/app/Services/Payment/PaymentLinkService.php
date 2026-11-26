@@ -291,6 +291,8 @@ final class PaymentLinkService
                 ])->save();
             }
 
+            $this->cancelPendingCardToCardSubmissions($locked, $reason ?: 'payment_link_disabled');
+
             $this->auditLogger->record(
                 action: 'payment_link.disabled',
                 resourceType: 'payment_link',
@@ -360,6 +362,32 @@ final class PaymentLinkService
 
         if ($nextStatus !== null) {
             $link->forceFill(['status' => $nextStatus, 'active_order_id' => null])->save();
+            $this->cancelPendingCardToCardSubmissions($link, 'payment_link_'.$nextStatus);
+        }
+    }
+
+    private function cancelPendingCardToCardSubmissions(PaymentLink $link, string $reason): void
+    {
+        $submissions = CardToCardSubmission::query()
+            ->where('active_payment_link_id', $link->id)
+            ->where('status', 'pending_review')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($submissions as $submission) {
+            $submission->forceFill([
+                'status' => 'cancelled',
+                'active_payment_link_id' => null,
+                'review_reason' => $reason,
+                'reviewed_at' => Carbon::now('UTC'),
+            ])->save();
+
+            $this->auditLogger->record(
+                action: 'card_to_card.cancelled',
+                resourceType: 'card_to_card_submission',
+                resourceId: (string) $submission->id,
+                after: ['status' => 'cancelled', 'reason' => $reason],
+            );
         }
     }
 
