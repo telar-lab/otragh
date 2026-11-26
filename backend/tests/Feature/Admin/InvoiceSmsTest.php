@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\PaymentMethod;
 use App\Enums\SmsMessageStatus;
 use App\Models\Customer;
 use App\Models\DailyInventory;
@@ -128,6 +129,24 @@ class InvoiceSmsTest extends ApiTestCase
         $retry->assertOk()->assertJsonPath('data.status', 'sent');
         $this->assertSame(1, SmsMessage::query()->where('order_id', $orderId)->count());
         $this->assertSame(2, $provider->calls);
+    }
+
+    public function test_invoice_sms_body_does_not_include_internal_customer_or_snappfood_classification(): void
+    {
+        [$admin, $orderId] = $this->createPosOrder('09121110026', 'مرغ تست', 50000);
+        $order = Order::query()->findOrFail($orderId);
+        $order->forceFill(['is_snappfood' => true, 'payment_method' => PaymentMethod::CardToCard])->save();
+        $order->customer->forceFill(['customer_source' => 'snappfood'])->save();
+
+        $this->actingAs($admin)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")->assertOk();
+
+        $body = (string) SmsMessage::query()->where('order_id', $orderId)->latest('id')->value('body');
+        $this->assertStringNotContainsString('snappfood', $body);
+        $this->assertStringNotContainsString('customer_source', $body);
+        $this->assertStringNotContainsString('is_snappfood', $body);
     }
 
     public function test_invoice_sms_requires_smsir_invoice_template_id(): void
