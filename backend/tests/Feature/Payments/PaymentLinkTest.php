@@ -232,6 +232,23 @@ class PaymentLinkTest extends ApiTestCase
         ]);
     }
 
+    public function test_admin_payment_link_list_returns_the_synchronized_expired_status(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $token = 'ExpiredAdminLinkToken12345';
+        $this->createActiveLink($order, $token, $admin);
+
+        DB::table('payment_links')
+            ->where('token_hash', hash('sha256', $token))
+            ->update(['expires_at' => now('UTC')->subMinute()]);
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$order->id}/payment-links")
+            ->assertOk()
+            ->assertJsonPath('data.links.0.status', 'expired');
+    }
+
     public function test_public_payment_link_rejects_unknown_tokens_without_leaking_order_existence(): void
     {
         $this->getJson('/api/v1/payment-links/UnknownPaymentLinkToken123')
