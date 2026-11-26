@@ -102,7 +102,7 @@ final class PaymentLinkService
         $order->loadMissing(['payments.attempts']);
         $links = PaymentLink::query()
             ->where('order_id', $order->id)
-            ->with(['payments.attempts'])
+            ->with(['order', 'payments.attempts'])
             ->latest('id')
             ->get();
 
@@ -178,6 +178,71 @@ final class PaymentLinkService
             'expires_at' => $link->expires_at->toIso8601String(),
             'created_at' => $link->created_at?->toIso8601String(),
             'latest_payment' => $latestPayment === null ? null : $this->publicPaymentPayload($latestPayment),
+        ];
+    }
+
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function startPayment(string $token, ?string $returnUrl, PaymentService $payments): array
+    {
+        $link = $this->findByToken($token);
+        $order = $link->order()->with('customer')->firstOrFail();
+        $this->synchronizeLinkState($link, $order);
+
+        if ($link->status !== 'active') {
+            throw new \Symfony\Component\HttpKernel\Exception\HttpException(409, 'این لینک پرداخت فعال نیست.');
+        }
+
+        if ((int) $order->total_amount !== (int) $link->invoice_amount_snapshot
+            || (int) $link->payable_amount !== (int) $order->total_amount) {
+            throw new \Symfony\Component\HttpKernel\Exception\HttpException(409, 'مبلغ فاکتور تغییر کرده است؛ لینک جدید دریافت کنید.');
+        }
+
+        $customer = $order->customer;
+        if (! $customer instanceof Customer) {
+            throw new \Symfony\Component\HttpKernel\Exception\HttpException(409, 'اطلاعات مشتری برای پرداخت کامل نیست.');
+        }
+
+        $actor = $link->createdBy;
+        if (! $actor instanceof User) {
+            throw new \Symfony\Component\HttpKernel\Exception\HttpException(409, 'مالک ایجادکننده لینک در دسترس نیست؛ لینک جدید بسازید.');
+        }
+
+        $safeReturnUrl = rtrim((string) config('app.url'), '/').'/pay/'.$token;
+
+        return $payments->startPayment(
+            $order,
+            $customer,
+            $actor,
+            $safeReturnUrl,
+            $link->id,
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function publicStatus(string $token, ?string $trackId = null): array
+    {
+        $view = $this->publicView($token);
+        $latest = $view['latest_payment'];
+
+        if ($trackId !== null && ($latest === null || ! hash_equals((string) ($latest['track_id'] ?? ''), $trackId))) {
+            throw new NotFoundHttpException();
+        }
+
+        return [
+            'link_status' => $view['link_status'],
+            'payment_status' => $view['payment_status'],
+            'amount_changed' => $view['amount_changed'],
+            'order_status' => $view['order_status'],
+            'payable_amount' => $view['payable_amount'],
+            'paid_amount' => $view['paid_amount'],
+            'total_amount' => $view['total_amount'],
+            'expires_at' => $view['expires_at'],
+            'latest_payment' => $latest,
         ];
     }
 
