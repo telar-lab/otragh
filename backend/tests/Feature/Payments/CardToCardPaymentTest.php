@@ -158,6 +158,33 @@ class CardToCardPaymentTest extends ApiTestCase
         $this->assertSame(1, DB::table('card_to_card_submissions')->where('payment_link_id', DB::table('payment_links')->where('order_id', $order->id)->value('id'))->count());
     }
 
+    public function test_non_admin_customer_cannot_read_receipts_or_review_card_to_card_submissions(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $submissionId = $this->submitCardToCard();
+        $receiptUrl = '/api/v1/admin/card-to-card-submissions/'.$submissionId.'/receipt';
+
+        $otherCustomer = Customer::factory()->claimed()->create();
+        $otherUser = User::query()->findOrFail($otherCustomer->user_id);
+
+        $this->actingAs($otherUser)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders/'.$order->id.'/payment-links')
+            ->assertForbidden();
+
+        $this->actingAs($otherUser)->withHeaders($this->sessionHeaders())
+            ->get($receiptUrl)
+            ->assertForbidden();
+
+        $this->actingAs($otherUser)->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/card-to-card-submissions/'.$submissionId.'/review', [
+                'decision' => 'approve',
+                'reason' => 'This user must not be allowed to approve.',
+            ])->assertForbidden();
+
+        $this->getJson('/api/v1/payment-links/not-a-valid-token')->assertNotFound();
+    }
+
     public function test_only_admin_approval_creates_a_manual_card_to_card_payment_and_marks_the_order_paid(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
