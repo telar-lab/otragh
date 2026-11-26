@@ -64,6 +64,25 @@ class EnvironmentValidatorTest extends TestCase
         );
     }
 
+    public function test_smsir_payment_link_placeholder_names_must_be_unique_and_valid(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_SMS_DRIVER' => 'smsir',
+            'SMSIR_API_KEY' => 'key',
+            'SMSIR_OTP_TEMPLATE_ID' => '1',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '548987',
+            'SMSIR_PAYMENT_LINK_NAME_PARAM' => 'SAME',
+            'SMSIR_PAYMENT_LINK_ORDER_PARAM' => 'SAME',
+            'SMSIR_PAYMENT_LINK_AMOUNT_PARAM' => 'AMOUNT',
+            'SMSIR_PAYMENT_LINK_DOMAIN_PARAM' => 'DOMAIN',
+            'SMSIR_PAYMENT_LINK_TOKEN_PARAM' => 'LINK',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('SMS.ir payment-link template parameter names must be unique.', $result['errors']);
+    }
+
     public function test_telegram_gateway_enabled_requires_token(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
