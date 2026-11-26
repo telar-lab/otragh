@@ -683,13 +683,13 @@ paths:
   /admin/customers:
     get:
       summary: List admin customers
-      description: Admin-only customer data. Customer notes are limited to 500 characters. Internal customer_source classification is not part of customer-facing APIs.
+      description: Admin-only customer data. Customer notes are limited to 500 characters. customer_source is non-null, defaults to direct, and is never part of customer-facing APIs.
       responses:
         '200':
           description: Paginated customers
     post:
       summary: Create unclaimed customer
-      description: Customer notes accept at most 500 characters; customer_source is an admin-only internal classification.
+      description: Customer notes accept at most 500 characters; customer_source is an admin-only non-null classification (direct by default; snappfood when explicitly selected).
       responses:
         '201':
           description: Created customer
