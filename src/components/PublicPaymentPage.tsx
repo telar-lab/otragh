@@ -23,6 +23,7 @@ import {
   fetchPublicPaymentLinkStatus,
   resolvePublicPaymentUiState,
   startPublicPaymentLinkPayment,
+  submitPublicCardToCardPayment,
   type PublicPaymentLinkView,
 } from '../api/payments';
 import { ApiError } from '../api/client';
@@ -53,6 +54,11 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
   const [startingPayment, setStartingPayment] = useState<boolean>(false);
   const [checkingStatus, setCheckingStatus] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'zibal' | 'card_to_card'>('zibal');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [transferReference, setTransferReference] = useState('');
+  const [submittingCardToCard, setSubmittingCardToCard] = useState(false);
+  const [cardToCardNotice, setCardToCardNotice] = useState<string | null>(null);
 
   const loadLink = useCallback(async () => {
     if (!PAYMENT_LINKS_ENABLED) {
@@ -160,11 +166,37 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
     }
   };
 
+  const handleSubmitCardToCard = async () => {
+    if (!view?.card_to_card.available || !receiptFile || transferReference.trim().length < 6 || submittingCardToCard) {
+      return;
+    }
+
+    setSubmittingCardToCard(true);
+    setActionError(null);
+    setCardToCardNotice(null);
+    try {
+      await submitPublicCardToCardPayment(token, {
+        receipt: receiptFile,
+        transfer_reference: transferReference.trim(),
+      });
+      setCardToCardNotice('درخواست کارت‌به‌کارت ثبت شد و تا بررسی اپراتور تسویه‌شده محسوب نمی‌شود.');
+      setReceiptFile(null);
+      setTransferReference('');
+      setSelectedPaymentMethod('zibal');
+      await loadLink();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'ثبت درخواست کارت‌به‌کارت ناموفق بود.');
+    } finally {
+      setSubmittingCardToCard(false);
+    }
+  };
+
   const uiState = resolvePublicPaymentUiState(view);
   const canPayNow =
     view !== null &&
     (uiState === 'valid' || uiState === 'failed' || uiState === 'gateway_cancelled') &&
-    view.payable_amount > 0;
+    view.payable_amount > 0 &&
+    view.card_to_card.submission_status !== 'pending_review';
 
   if (!PAYMENT_LINKS_ENABLED) {
     return (
@@ -442,6 +474,102 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
                 </div>
               </div>
 
+              {view.card_to_card.submission_status === 'pending_review' && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-amber-900 font-black text-sm">
+                    <Clock className="w-5 h-5 text-amber-600" />
+                    <span>درخواست کارت‌به‌کارت در انتظار بررسی اپراتور است</span>
+                  </div>
+                  <p className="text-xs text-amber-800 leading-relaxed">
+                    تا زمان بررسی و تأیید رسید توسط فروشگاه، این فاکتور پرداخت‌شده محسوب نمی‌شود و امکان شروع پرداخت آنلاین نیز موقتاً بسته است.
+                  </p>
+                </div>
+              )}
+
+              {view.card_to_card.submission_status === 'rejected' && (
+                <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-xs text-rose-800 font-bold">
+                  درخواست کارت‌به‌کارت قبلی تأیید نشده است. برای بررسی علت با فروشگاه تماس بگیرید یا از روش پرداخت آنلاین استفاده کنید.
+                </div>
+              )}
+
+              {view.card_to_card.available && canPayNow && (
+                <section className="border border-slate-200 rounded-2xl p-4 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900">انتخاب روش پرداخت</h3>
+                    <p className="text-[11px] text-slate-500 mt-1">می‌توانید از درگاه زیبال یا کارت‌به‌کارت استفاده کنید.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPaymentMethod('zibal')}
+                      className={`rounded-xl border px-3 py-3 text-xs font-black transition-colors ${selectedPaymentMethod === 'zibal' ? 'border-brand-primary bg-brand-primary/5 text-brand-primary' : 'border-slate-200 bg-white text-slate-600'}`}
+                    >
+                      <CreditCard className="w-4 h-4 mx-auto mb-1" />
+                      پرداخت آنلاین زیبال
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPaymentMethod('card_to_card')}
+                      className={`rounded-xl border px-3 py-3 text-xs font-black transition-colors ${selectedPaymentMethod === 'card_to_card' ? 'border-brand-primary bg-brand-primary/5 text-brand-primary' : 'border-slate-200 bg-white text-slate-600'}`}
+                    >
+                      <Phone className="w-4 h-4 mx-auto mb-1" />
+                      کارت‌به‌کارت
+                    </button>
+                  </div>
+
+                  {selectedPaymentMethod === 'card_to_card' && (
+                    <div className="space-y-4">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+                        <p className="font-black text-slate-800">اطلاعات حساب مقصد</p>
+                        <div className="flex justify-between gap-3"><span className="text-slate-500">بانک</span><strong>{view.card_to_card.bank_name}</strong></div>
+                        <div className="flex justify-between gap-3"><span className="text-slate-500">به نام</span><strong>{view.card_to_card.account_name}</strong></div>
+                        <div className="flex justify-between gap-3"><span className="text-slate-500">شماره کارت</span><strong dir="ltr" className="font-mono">{view.card_to_card.card_number}</strong></div>
+                        <div className="flex justify-between gap-3"><span className="text-slate-500">شماره شبا</span><strong dir="ltr" className="font-mono break-all">{view.card_to_card.iban}</strong></div>
+                        <p className="text-[11px] text-amber-800 border-t border-slate-200 pt-2">
+                          مبلغ دقیق فاکتور را واریز کنید و رسید را بارگذاری کنید. پرداخت فقط پس از بررسی و تأیید اپراتور نهایی می‌شود.
+                        </p>
+                      </div>
+                      <label className="block space-y-1.5">
+                        <span className="text-xs font-bold text-slate-700">شماره پیگیری / شناسه واریز</span>
+                        <input
+                          value={transferReference}
+                          onChange={(event) => setTransferReference(event.target.value)}
+                          maxLength={64}
+                          minLength={6}
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-mono"
+                          placeholder="حداقل ۶ کاراکتر"
+                          dir="ltr"
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
+                        <span className="text-xs font-bold text-slate-700">تصویر رسید واریز (حداکثر ۵ مگابایت)</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(event) => setReceiptFile(event.target.files?.[0] ?? null)}
+                          className="block w-full text-xs text-slate-600 file:ml-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-bold"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={submittingCardToCard || !receiptFile || transferReference.trim().length < 6}
+                        onClick={() => void handleSubmitCardToCard()}
+                        className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-black inline-flex items-center justify-center gap-2"
+                      >
+                        {submittingCardToCard ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                        ثبت رسید برای بررسی اپراتور
+                      </button>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {cardToCardNotice && (
+                <div role="status" className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-xs font-bold">
+                  {cardToCardNotice}
+                </div>
+              )}
+
               {actionError && (
                 <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl px-4 py-3">
                   {actionError}
@@ -449,7 +577,7 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
               )}
 
               {/* Payment CTA Button */}
-              {canPayNow && (
+              {canPayNow && selectedPaymentMethod === 'zibal' && (
                 <button
                   type="button"
                   disabled={startingPayment}
@@ -478,7 +606,7 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
               <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>اتصال امن از طریق درگاه پرداخت شاپرکی زیبال</span>
+                  <span>پرداخت آنلاین زیبال با تأیید نهایی سمت سرور</span>
                 </div>
                 {(view.business_phone || settings.phone) && (
                   <a
