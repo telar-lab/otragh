@@ -23,12 +23,43 @@ final class ZibalCallbackController extends Controller
             return redirect()->to(rtrim((string) config('app.url'), '/').'/orders?payment=invalid');
         }
 
-        $result = $payments->handleZibalCallback($trackId);
+        $rawLinkId = $request->query('paymentLinkId');
+        $paymentLinkId = is_string($rawLinkId) && ctype_digit($rawLinkId) ? (int) $rawLinkId : null;
+        $metadata = [
+            'success' => $this->safeQueryValue($request, 'success'),
+            'status' => $this->safeQueryValue($request, 'status'),
+            'orderId' => $this->safeQueryValue($request, 'orderId'),
+        ];
+
+        $result = $payments->handleZibalCallback(
+            $trackId,
+            $metadata,
+            $paymentLinkId,
+            $this->safeQueryValue($request, 'paymentLinkSignature'),
+        );
 
         if ($result['payment'] === null) {
-            return redirect()->to(rtrim((string) config('app.url'), '/').'/orders?payment=not_found');
+            if ($result['payment_link_id'] !== null) {
+                $linkRedirect = $payments->pendingLinkCallbackRedirectUrl($result['payment_link_id'], $trackId);
+                if ($linkRedirect !== null) {
+                    return redirect()->to($linkRedirect);
+                }
+            }
+
+            return redirect()->to(rtrim((string) config('app.url'), '/').'/orders?payment=pending');
         }
 
         return redirect()->to($payments->resultRedirectUrl($result['payment'], $result['outcome']));
+    }
+
+    private function safeQueryValue(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        if (! is_string($value) || strlen($value) > 64) {
+            return null;
+        }
+
+        return $value;
     }
 }
