@@ -97,6 +97,25 @@ class CardToCardPaymentTest extends ApiTestCase
             ->assertHeader('Cache-Control', 'private, no-store, max-age=0');
     }
 
+    public function test_disabling_a_payment_link_cancels_pending_card_to_card_review(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $submissionId = $this->submitCardToCard();
+        $linkId = (int) DB::table('payment_links')->where('order_id', $order->id)->value('id');
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/payment-links/'.$linkId.'/disable', [
+                'reason' => 'فاکتور توسط اپراتور غیرفعال شد.',
+            ])->assertOk();
+
+        $this->assertDatabaseHas('card_to_card_submissions', [
+            'id' => $submissionId,
+            'status' => 'cancelled',
+            'active_payment_link_id' => null,
+        ]);
+    }
+
     public function test_expired_invoice_closes_the_card_to_card_submission_path(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
