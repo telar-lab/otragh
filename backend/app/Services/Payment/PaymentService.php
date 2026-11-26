@@ -564,9 +564,11 @@ final class PaymentService
         });
     }
 
-    public function reconcilePending(int $olderThanMinutes = 15): int
+    public function reconcilePending(int $olderThanMinutes = self::ACTIVE_PAYMENT_FRESHNESS_MINUTES): int
     {
         $threshold = Carbon::now('UTC')->subMinutes($olderThanMinutes);
+        $freshnessThreshold = Carbon::now('UTC')->subMinutes(self::ACTIVE_PAYMENT_FRESHNESS_MINUTES);
+        $claimThreshold = Carbon::now('UTC')->subSeconds(120);
         $count = 0;
 
         Payment::query()
@@ -574,14 +576,244 @@ final class PaymentService
             ->whereNotNull('authority')
             ->whereNull('review_required_at')
             ->where('created_at', '<=', $threshold)
+            ->where(function ($query) use ($freshnessThreshold): void {
+                $query->whereNull('last_rechecked_at')
+                    ->orWhere('last_rechecked_at', '<=', $freshnessThreshold);
+            })
+            ->where(function ($query) use ($claimThreshold): void {
+                $query->whereNull('recheck_claimed_at')
+                    ->orWhere('recheck_claimed_at', '<=', $claimThreshold);
+            })
+            ->orderBy('id')
             ->chunkById(50, function ($payments) use (&$count): void {
                 foreach ($payments as $payment) {
-                    $this->reconcileOne($payment);
-                    $count++;
+                    if ($this->reconcileOne($payment)) {
+                        $count++;
+                    }
                 }
             });
 
         return $count;
+    }
+
+    private function reconcileOne(Payment $payment): bool
+    {
+        $claimed = DB::transaction(function () use ($payment): bool {
+            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
+
+            if (
+                $locked === null
+                || ! in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                || $locked->review_required_at !== null
+                || $locked->authority === null
+            ) {
+                return false;
+            }
+
+            $now = Carbon::now('UTC');
+            $freshnessThreshold = $now->copy()->subMinutes(self::ACTIVE_PAYMENT_FRESHNESS_MINUTES);
+            $claimThreshold = $now->copy()->subSeconds(120);
+
+            if (
+                ($locked->last_rechecked_at !== null && $locked->last_rechecked_at->greaterThan($freshnessThreshold))
+                || ($locked->recheck_claimed_at !== null && $locked->recheck_claimed_at->greaterThan($claimThreshold))
+            ) {
+                return false;
+            }
+
+            $locked->forceFill(['recheck_claimed_at' => $now])->save();
+
+            return true;
+        });
+
+        if (! $claimed) {
+            return false;
+        }
+
+        try {
+            $candidate = Payment::query()->whereKey($payment->id)->first();
+
+            if (
+                $candidate === null
+                || ! in_array($candidate->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                || $candidate->review_required_at !== null
+                || $candidate->authority === null
+            ) {
+                return true;
+            }
+
+            $attemptCount = PaymentAttempt::query()
+                ->where('payment_id', $candidate->id)
+                ->whereIn('attempt_type', [PaymentAttemptType::Reconcile, PaymentAttemptType::Verify])
+                ->count();
+
+            if ($attemptCount >= 8) {
+                DB::transaction(function () use ($candidate): void {
+                    $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
+
+                    if (
+                        $locked !== null
+                        && $locked->review_required_at === null
+                        && in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                    ) {
+                        $this->markReviewRequired($locked);
+                    }
+                });
+
+                Log::warning('Payment reconciliation reached its automatic attempt limit; manual review is required.', [
+                    'payment_id' => $candidate->id,
+                    'attempts' => $attemptCount,
+                ]);
+
+                return true;
+            }
+
+            try {
+                // Provider network calls must never run while a database transaction is open.
+                $inquiry = $this->provider->inquiryPayment((string) $candidate->authority);
+            } catch (Throwable $e) {
+                DB::transaction(function () use ($candidate, $e): void {
+                    $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
+
+                    if ($locked !== null && $locked->review_required_at === null
+                        && in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+                        $this->recordFailedAttempt($locked, PaymentAttemptType::Reconcile, $e->getMessage());
+                    }
+                });
+                Log::warning('Payment inquiry failed; payment left pending.', ['payment_id' => $candidate->id]);
+
+                return true;
+            }
+
+            $shouldVerify = ! $inquiry['supported'];
+
+            if ($inquiry['supported']) {
+                $shouldVerify = DB::transaction(function () use ($candidate, $inquiry): bool {
+                    $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
+
+                    if (
+                        $locked === null
+                        || $locked->review_required_at !== null
+                        || ! in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                    ) {
+                        return false;
+                    }
+
+                    PaymentAttempt::query()->create([
+                        'payment_id' => $locked->id,
+                        'attempt_type' => PaymentAttemptType::Reconcile,
+                        'provider_status_code' => $inquiry['code'],
+                        'success' => $inquiry['ok'],
+                        'meta' => [
+                            'supported' => $inquiry['supported'],
+                            'state' => $inquiry['state'],
+                            'status' => $inquiry['status'],
+                            'amount' => $inquiry['amount'],
+                        ],
+                        'created_at' => Carbon::now('UTC'),
+                    ]);
+
+                    if ($inquiry['state'] === 'review_required') {
+                        $this->markReviewRequired($locked);
+
+                        return false;
+                    }
+
+                    if ($inquiry['state'] === 'failed') {
+                        $this->markFailed($locked);
+
+                        return false;
+                    }
+
+                    if ($inquiry['state'] === 'pending') {
+                        if ($locked->expires_at !== null && $locked->expires_at->isPast()) {
+                            $locked->forceFill([
+                                'status' => PaymentStatus::Expired,
+                                'active_order_id' => null,
+                                'request_state' => 'terminal',
+                            ]);
+                            $locked->bumpVersion();
+                            $locked->save();
+                        }
+
+                        return false;
+                    }
+
+                    // Unknown or unsupported states remain pending. Only a provider-confirmed
+                    // paid/verify_required state proceeds to server-side verification.
+                    return in_array($inquiry['state'], ['paid', 'verify_required'], true);
+                });
+            }
+
+            if (! $shouldVerify) {
+                return true;
+            }
+
+            try {
+                // verifyWithProvider performs HTTP outside the settlement transaction.
+                $result = $this->verifyWithProvider($candidate);
+            } catch (Throwable $e) {
+                DB::transaction(function () use ($candidate, $e): void {
+                    $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
+
+                    if ($locked !== null && $locked->review_required_at === null
+                        && in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+                        $this->recordFailedAttempt($locked, PaymentAttemptType::Verify, $e->getMessage());
+                    }
+                });
+                Log::warning('Payment reconcile verify failed; payment left pending.', ['payment_id' => $candidate->id]);
+
+                return true;
+            }
+
+            DB::transaction(function () use ($candidate, $result): void {
+                $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
+
+                if (
+                    $locked === null
+                    || $locked->review_required_at !== null
+                    || ! in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                ) {
+                    return;
+                }
+
+                if ($result['state'] === 'review_required') {
+                    $this->markReviewRequired($locked);
+
+                    return;
+                }
+
+                if ($result['state'] === 'unknown') {
+                    return;
+                }
+
+                if ($result['ok']) {
+                    $this->markPaid($locked, $result);
+
+                    return;
+                }
+
+                // Only a documented definitive decline may fail a payment.
+                if ($result['state'] === 'unpaid') {
+                    $this->markFailed($locked);
+                }
+            });
+
+            return true;
+        } finally {
+            DB::transaction(function () use ($payment): void {
+                $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
+
+                if ($locked === null) {
+                    return;
+                }
+
+                $locked->forceFill([
+                    'last_rechecked_at' => Carbon::now('UTC'),
+                    'recheck_claimed_at' => null,
+                ])->save();
+            });
+        }
     }
 
     public function resultRedirectUrl(Payment $payment, string $outcome): string
