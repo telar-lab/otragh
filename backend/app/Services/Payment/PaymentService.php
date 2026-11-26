@@ -594,39 +594,72 @@ final class PaymentService
 
     private function reconcileOne(Payment $payment): void
     {
-        DB::transaction(function () use ($payment): void {
-            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
-            if ($locked === null || ! in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
-                return;
-            }
+        $candidate = Payment::query()->whereKey($payment->id)->first();
 
-            try {
-                $inquiry = $this->provider->inquiryPayment((string) $locked->authority);
-            } catch (Throwable) {
-                Log::warning('Payment inquiry failed; payment left pending.', ['payment_id' => $locked->id]);
+        if (
+            $candidate === null
+            || ! in_array($candidate->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+            || $candidate->review_required_at !== null
+            || $candidate->authority === null
+        ) {
+            return;
+        }
 
-                return;
-            }
+        try {
+            // Provider network calls must never run while a database transaction is open.
+            $inquiry = $this->provider->inquiryPayment((string) $candidate->authority);
+        } catch (Throwable $e) {
+            DB::transaction(function () use ($candidate, $e): void {
+                $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
 
-            PaymentAttempt::query()->create([
-                'payment_id' => $locked->id,
-                'attempt_type' => PaymentAttemptType::Reconcile,
-                'provider_status_code' => $inquiry['code'],
-                'success' => $inquiry['ok'],
-                'meta' => [
-                    'supported' => $inquiry['supported'],
-                    'state' => $inquiry['state'],
-                    'status' => $inquiry['status'],
-                    'amount' => $inquiry['amount'],
-                ],
-                'created_at' => Carbon::now('UTC'),
-            ]);
+                if ($locked !== null && $locked->review_required_at === null
+                    && in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+                    $this->recordFailedAttempt($locked, PaymentAttemptType::Reconcile, $e->getMessage());
+                }
+            });
+            Log::warning('Payment inquiry failed; payment left pending.', ['payment_id' => $candidate->id]);
 
-            if ($inquiry['supported']) {
+            return;
+        }
+
+        $shouldVerify = ! $inquiry['supported'];
+
+        if ($inquiry['supported']) {
+            $shouldVerify = DB::transaction(function () use ($candidate, $inquiry): bool {
+                $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
+
+                if (
+                    $locked === null
+                    || $locked->review_required_at !== null
+                    || ! in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                ) {
+                    return false;
+                }
+
+                PaymentAttempt::query()->create([
+                    'payment_id' => $locked->id,
+                    'attempt_type' => PaymentAttemptType::Reconcile,
+                    'provider_status_code' => $inquiry['code'],
+                    'success' => $inquiry['ok'],
+                    'meta' => [
+                        'supported' => $inquiry['supported'],
+                        'state' => $inquiry['state'],
+                        'status' => $inquiry['status'],
+                        'amount' => $inquiry['amount'],
+                    ],
+                    'created_at' => Carbon::now('UTC'),
+                ]);
+
+                if ($inquiry['state'] === 'review_required') {
+                    $this->markReviewRequired($locked);
+
+                    return false;
+                }
+
                 if ($inquiry['state'] === 'failed') {
                     $this->markFailed($locked);
 
-                    return;
+                    return false;
                 }
 
                 if ($inquiry['state'] === 'pending') {
@@ -640,21 +673,54 @@ final class PaymentService
                         $locked->save();
                     }
 
-                    return;
+                    return false;
                 }
 
-                // Only paid and verify_required move on to verify. Inquiry by itself,
-                // including Zibal status 1, never settles a payment.
-                if (! in_array($inquiry['state'], ['paid', 'verify_required'], true)) {
-                    return;
+                // Unknown or unsupported states remain pending. Only a provider-confirmed
+                // paid/verify_required state proceeds to server-side verification.
+                return in_array($inquiry['state'], ['paid', 'verify_required'], true);
+            });
+        }
+
+        if (! $shouldVerify) {
+            return;
+        }
+
+        try {
+            // verifyWithProvider performs HTTP outside the settlement transaction.
+            $result = $this->verifyWithProvider($candidate);
+        } catch (Throwable $e) {
+            DB::transaction(function () use ($candidate, $e): void {
+                $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
+
+                if ($locked !== null && $locked->review_required_at === null
+                    && in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+                    $this->recordFailedAttempt($locked, PaymentAttemptType::Verify, $e->getMessage());
                 }
+            });
+            Log::warning('Payment reconcile verify failed; payment left pending.', ['payment_id' => $candidate->id]);
+
+            return;
+        }
+
+        DB::transaction(function () use ($candidate, $result): void {
+            $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
+
+            if (
+                $locked === null
+                || $locked->review_required_at !== null
+                || ! in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+            ) {
+                return;
             }
 
-            try {
-                $result = $this->verifyWithProvider($locked);
-            } catch (Throwable) {
-                Log::warning('Payment reconcile verify failed; payment left pending.', ['payment_id' => $locked->id]);
+            if ($result['state'] === 'review_required') {
+                $this->markReviewRequired($locked);
 
+                return;
+            }
+
+            if ($result['state'] === 'unknown') {
                 return;
             }
 
@@ -664,12 +730,32 @@ final class PaymentService
                 return;
             }
 
-            // Only a documented decline fails the payment; unknown and review_required
-            // stay open for the next reconciliation.
+            // Only a documented definitive decline may fail a payment.
             if ($result['state'] === 'unpaid') {
                 $this->markFailed($locked);
             }
         });
+    }
+
+    private function markReviewRequired(Payment $payment): void
+    {
+        if ($payment->review_required_at !== null) {
+            return;
+        }
+
+        $payment->forceFill([
+            'review_required_at' => Carbon::now('UTC'),
+            'request_state' => 'review_required',
+        ]);
+        $payment->bumpVersion();
+        $payment->save();
+
+        $this->auditLogger->record(
+            action: 'payment.review_required',
+            resourceType: 'payment',
+            resourceId: (string) $payment->id,
+            after: ['order_id' => $payment->order_id, 'reason' => 'provider_reconciliation'],
+        );
     }
 
     /**
