@@ -58,7 +58,7 @@ class CardToCardPaymentTest extends ApiTestCase
         $this->getJson('/api/v1/payment-links/'.self::TOKEN.'/status')
             ->assertOk()
             ->assertJsonMissingPath('data.card_to_card')
-            ->assertJsonMissing(str_repeat('6', 16));
+            ->assertDontSee(str_repeat('6', 16));
     }
 
     public function test_customer_submission_stays_pending_review_and_does_not_create_an_online_payment(): void
