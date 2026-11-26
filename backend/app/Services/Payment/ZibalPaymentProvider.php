@@ -72,7 +72,7 @@ final class ZibalPaymentProvider implements PaymentProvider
         $trackId = $this->intValue($data['trackId'] ?? null);
 
         if ($result !== 100 || $trackId === null) {
-            throw new PaymentProviderException('Zibal payment request returned an inconclusive result code '.($result ?? 0).'.');
+            throw new PaymentProviderException('Zibal payment request failed with result '.($result ?? 0).'.');
         }
 
         return [
