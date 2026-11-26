@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\SalesChannel;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -98,6 +99,14 @@ class MySqlPaymentReservationConcurrencyTest extends TestCase
                 PaymentStatus::Pending,
                 PaymentStatus::Redirected,
             ])->count());
+            $this->assertSame(
+                1,
+                DB::table('payment_attempts')
+                    ->where('payment_id', $results[0]['payment_id'])
+                    ->where('attempt_type', 'request')
+                    ->count(),
+                'Only the process that created the reservation may contact the payment provider.',
+            );
         } finally {
             foreach ($processes as $process) {
                 if ($process->isRunning()) {
