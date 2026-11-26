@@ -40,6 +40,7 @@ return [
         'template_id' => env('SMSIR_OTP_TEMPLATE_ID'),
         'otp_param_name' => env('SMSIR_OTP_PARAM_NAME', 'CODE'),
         'invoice_template_id' => env('SMSIR_INVOICE_TEMPLATE_ID', '617617'),
+        'payment_link_template_id' => env('SMSIR_PAYMENT_LINK_TEMPLATE_ID'),
         'line_number' => env('SMSIR_LINE_NUMBER'),
         'webhook_secret' => env('SMSIR_WEBHOOK_SECRET'),
     ],
