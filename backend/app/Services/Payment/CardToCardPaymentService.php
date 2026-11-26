@@ -44,7 +44,7 @@ final class CardToCardPaymentService
             ->where('status', 'pending_review')
             ->exists();
         $hasActiveZibalPayment = Payment::query()
-            ->where('payment_link_id', $link->id)
+            ->where('order_id', $order->id)
             ->where('provider', 'zibal')
             ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Redirected])
             ->exists();
@@ -116,7 +116,7 @@ final class CardToCardPaymentService
                 }
 
                 $activeZibalPayment = Payment::query()
-                    ->where('payment_link_id', $lockedLink->id)
+                    ->where('order_id', $order->id)
                     ->where('provider', 'zibal')
                     ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Redirected])
                     ->exists();
@@ -229,7 +229,7 @@ final class CardToCardPaymentService
                 }
 
                 $activeZibalPayment = Payment::query()
-                    ->where('payment_link_id', $link->id)
+                    ->where('order_id', $order->id)
                     ->where('provider', 'zibal')
                     ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Redirected])
                     ->exists();
