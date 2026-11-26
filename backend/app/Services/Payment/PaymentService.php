@@ -341,7 +341,7 @@ final class PaymentService
 
         $event = PaymentCallbackEvent::query()
             ->where('provider', 'zibal')
-            ->where('payload_hash', $payloadHash)
+            ->where('track_id', $trackId)
             ->firstOrFail();
 
         $result = $this->processCallbackEvent($event);
