@@ -13,6 +13,7 @@ use App\Models\User;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Console\Scheduling\Schedule;
 use Tests\ApiTestCase;
 
 class PaymentReconciliationCommandTest extends ApiTestCase
@@ -28,6 +29,15 @@ class PaymentReconciliationCommandTest extends ApiTestCase
             'services.zibal.merchant_id' => 'zibal',
             'app.url' => 'https://dev.otragh3.ir',
         ]);
+    }
+
+    public function test_payment_reconciliation_commands_are_not_scheduled_before_release_readiness(): void
+    {
+        $paymentEvents = collect(app(Schedule::class)->events())
+            ->filter(static fn ($event): bool => str_contains((string) $event->command, 'payments:reconcile-pending')
+                || str_contains((string) $event->command, 'payments:review-unknown'));
+
+        $this->assertCount(0, $paymentEvents);
     }
 
     public function test_command_defaults_to_dry_run_without_mutating_payments_or_calling_provider(): void
