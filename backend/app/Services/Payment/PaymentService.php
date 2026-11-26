@@ -299,7 +299,7 @@ final class PaymentService
      */
     public function handleZarinpalCallback(string $authority, string $status): array
     {
-        return $this->completeCallback($authority, $status !== 'OK', 'Provider returned non-OK status.', 'zarinpal');
+        return $this->completeCallback($authority, $status !== 'OK', 'Provider returned non-OK status.', $this->providerName());
     }
 
     /**
