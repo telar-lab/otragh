@@ -46,33 +46,32 @@ Workflow بک‌اند در `.github/workflows/backend-cpanel.yml` انتشار 
 
 پس از انتشار شاخه `deploy/staging`، poller سمت cPanel طبق اسکریپت `ops/cpanel/poll-and-deploy-backend.sh` هر دقیقه شاخه را fetch و fast-forward می‌کند و `deploy-backend.sh` را اجرا می‌کند.
 
-## 4. پیش‌بررسی دیتابیس (Q1–Q6) — هیچ مقداری را حدس نزنید
+## 4. پیش‌بررسی دیتابیس — گیت صریح و قابل اثبات
 
 فایل‌های مرجع:
 - `docs/deployment/CPANEL_BACKEND.md`
+- `docs/operations/OWNER_ACCESS_GUIDE_FA.md`
 - `backend/app/Console/Commands/ValidateEnvironment.php`
 - `backend/app/Support/EnvironmentValidator.php`
-- Migration: `backend/database/migrations/2026_11_26_000001_add_payment_d1_lifecycle_columns.php`
+- Migrationهای `2026_11_26_000001_add_payment_d1_lifecycle_columns.php` و `2026_11_26_000002_add_unique_active_order_id_to_payments.php`
 
-گیت انتشار قبل از اجرای Migration به موارد زیر نیاز دارد:
-
+گیت انتشار فقط به این دو مقدار وابسته است:
 - `OTRAGH_DB_PREFLIGHT_APPROVED=true`
 - `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=<exact 40-character deploy/staging HEAD SHA>`
-- `OTRAGH_DB_PREFLIGHT_Q1` تا `OTRAGH_DB_PREFLIGHT_Q6` همگی غیرخالی باشند.
-- `OTRAGH_DB_PREFLIGHT_Q2` باید دقیقاً رشته `0` باشد.
 
-**یافته مهم درباره Qها:**
-- مستند Deployment می‌گوید Q1 تا Q6 باید از «owner's preflight record» گرفته شوند.
-- در کد اعتبارسنجی، برای Q1 و Q3 تا Q6 فقط non-empty بودن enforce شده است؛ تعریف معنایی/مقدار مورد انتظارشان در فایل‌های بررسی‌شده Repository مشخص نشده است.
-- Q2 دقیقاً باید `0` باشد. Migration پرداخت نیز وجود چند پرداخت فعال برای یک سفارش را با پیام «Q2 must be zero» متوقف می‌کند. Migration همچنین حالت وجود هم‌زمان یک پرداخت Paid و یک پرداخت Active برای همان سفارش را جداگانه رد می‌کند.
-- بنابراین Agentها حق ندارند Q1 یا Q3–Q6 را با مقادیر ساختگی پر کنند یا Q2 را بدون بررسی دیتابیس صفر فرض کنند. باید preflight record اصلی/شواهد دیتابیس از منبع مجاز سرور به دست آید.
-- این مقادیر و خروجی‌های دارای اطلاعات دیتابیس نباید در GitHub، Notion عمومی، Issue یا چت ذخیره شوند. فقط نتیجه sanitized و تأییدشده ثبت شود.
+فیلدهای مبهم Q1 تا Q6 از قرارداد انتشار حذف شده‌اند؛ هیچ تعریف یا منبع معتبر برای Q1 و Q3–Q6 در Repository وجود نداشت. مقداردهی ساختگی یا اتکا به یک preflight record نامشخص، کنترل ایمنی قابل ممیزی محسوب نمی‌شد.
 
-گیت SHA به یک Release خاص متصل است. مقدار `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` باید با HEAD دقیق `deploy/staging` پس از انتشار همان Release برابر باشد. SHA را از روی `develop` حدس نزنید.
+**کنترل واقعی دیتابیس قبل از Migration:**
+- در phpMyAdmin روی دیتابیس Staging فقط دو Query خواندنی راهنمای مالک را اجرا کن: تعداد گروه سفارش‌هایی که بیش از یک Payment با وضعیت `pending/redirected` دارند، و تعداد سفارش‌هایی که هم Payment فعال و هم Payment با وضعیت `paid` دارند.
+- هر دو نتیجه باید صفر باشند. اگر هرکدام غیرصفر بود، Release متوقف است؛ هیچ رکوردی را دستی حذف یا ویرایش نکن.
+- همین دو شرط در Migration پرداخت نیز دوباره قبل از تغییر Schema بررسی می‌شوند؛ در صورت نقض، Migration متوقف می‌شود. Migration دوم نیز یکتایی `active_order_id` را پیش از ساخت Unique Index کنترل می‌کند.
+- خروجی SQL شامل شناسه‌ها/PII را در چت، Issue یا Notion قرار نده؛ فقط نتیجه sanitized «هر دو صفر» و زمان بررسی را ثبت کن.
 
-اگر preflight رد شود، اسکریپت قبل از Migration و قبل از انتشار کد/asset جدید متوقف می‌شود. چون poller هر دقیقه retry می‌کند، ممکن است خطای preflight در لاگ‌ها تکرار شود تا تنظیم درست شود؛ این retry به معنی deploy موفق نیست.
+گیت SHA به یک Release خاص متصل است. مقدار `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` باید با HEAD دقیق `deploy/staging` بعد از بسته‌بندی همان Release برابر باشد. SHA را از روی `develop` حدس نزن.
 
-**محدودیت دسترسی:** GitHub/Notion connector به فایل private `.env` هاست یا دیتابیس Staging دسترسی ندارد. هیچ مقدار server-side از این نشست خوانده یا تغییر داده نشده است. Root `AGENTS.md` نیز تغییر مستقیم Agent روی سرور، دیتابیس یا `.env` را ممنوع می‌کند.
+اگر Preflight رد شود، اسکریپت قبل از Migration و انتشار کد/asset متوقف می‌شود. چون poller هر دقیقه retry می‌کند، ممکن است خطا در لاگ تکرار شود؛ تکرار به معنی deploy موفق نیست.
+
+**محدودیت دسترسی:** Agent به فایل private `.env` هاست یا دیتابیس Staging دسترسی ندارد. مالک باید دو Query را از phpMyAdmin اجرا و پس از تأیید نتایج، فقط همان دو مقدار بالا را برای SHA دقیق Release در فایل خصوصی Staging ثبت کند. هیچ Secret یا خروجی خام دیتابیس در چت درخواست نمی‌شود.
 
 ## 5. تنظیمات پرداخت و پیامک Staging
 
