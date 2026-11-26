@@ -198,3 +198,15 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - Frontend repository/poller: not present in owner-provided cPanel inventory; no confirmed separate publisher.
 - Database preflight Q1–Q6: unresolved; Q2 requires database-backed zero result.
 - Production: untouched; no promotion is authorized.
+
+
+## 9. زمان‌بندی Reconciliation — غیرفعال تا تأیید Release Readiness
+
+- Job خودکار `ReconcilePendingPaymentsJob` فقط وقتی وارد Scheduler می‌شود که مقدار خصوصی `OTRAGH_PAYMENT_RECONCILIATION_ENABLED=true` باشد.
+- مقدار پیش‌فرض در config برابر `false` است؛ بنابراین صرف deploy کد، Scheduler را فعال نمی‌کند.
+- در صورت فعال‌سازی کنترل‌شده، cadence ثابت **هر ۱۵ دقیقه** است و `withoutOverlapping` از اجرای هم‌پوشان جلوگیری می‌کند.
+- PaymentService فقط پرداخت‌های Pending/Redirected دارای authority و فاقد `review_required_at` را بررسی می‌کند؛ تازگی بررسی ۳۰ دقیقه و claim lease برابر ۱۲۰ ثانیه است.
+- سقف تلاش خودکار reconciliation برابر ۸ attempt است؛ پس از رسیدن به سقف، Payment به مسیر manual review می‌رود. callback retry نیز backoff افزایشی با سقف ۳۰ دقیقه و حداکثر ۸ تلاش دارد.
+- `payments:reconcile-pending` همچنان ابزار دستی و Auditدار است؛ scheduler از Job استفاده می‌کند و Command دستی را با `--confirm` اجرا نمی‌کند.
+- این PR فقط قابلیت gated را اضافه می‌کند. فعال‌سازی در فایل خصوصی `.env`، تغییر Cron یا اجرای Job روی Staging/Production در این مرحله انجام نشده است.
+- فعال‌سازی Staging فقط پس از Q1–Q6 معتبر، deploy دقیق SHA، Preflight موفق و QC اولیه مجاز است. Production نیازمند QC PASS و تأیید جداگانه مالک است.
