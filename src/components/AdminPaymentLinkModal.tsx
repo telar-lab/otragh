@@ -325,6 +325,7 @@ export const AdminPaymentLinkModal: React.FC<AdminPaymentLinkModalProps> = ({
 
           <AdminCardToCardReviewPanel
             submissions={data?.card_to_card_submissions ?? []}
+            displayUnit={displayUnit}
             onRefresh={loadLinks}
             onNotify={onNotify}
           />
