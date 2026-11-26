@@ -46,26 +46,18 @@ DB_USERNAME=ybvjnaiu_otragh_stg
 DB_PASSWORD=<from Database Wizard; never commit>
 ```
 
-## Relationship to `deploy/frontend`
+## Current Staging publisher topology (owner-confirmed 2026-11-26)
 
-Staging currently serves the SPA from `deploy/frontend` into `/home/ybvjnaiu/dev.otragh3.ir`. Phase 1 backend also publishes the compiled SPA into Laravel `public/` and deploys that same document root from `deploy/staging`.
+The owner inspected cPanel Git Version Control and confirmed exactly two repositories:
 
-These two pipelines **must not both write** `dev.otragh3.ir` at the same time. After backend cutover:
+- `otragh-backend`, checked out to `deploy/staging`.
+- `otragh-production`, checked out to `deploy/production`.
 
-- Keep the existing HTTPS GitHub credentials (fine-grained token helper already working for `deploy/frontend`).
-- Keep the frontend Git clone if you want, but **disable** its Cron / UAPI deploy for this document root.
-- Add a **second** Git Version Control clone checked out to `deploy/staging` (reuse HTTPS auth; no new SSH key).
-- Backend Cron becomes the only publisher of `dev.otragh3.ir` (UI + `/api/v1` same origin).
+The owner-provided Cron inventory contains the Staging backend poll/deploy, scheduler and queue jobs, plus the corresponding Production jobs. It does not contain a separate frontend poll/deploy Cron, and the cPanel Git Version Control list contains no frontend repository. Therefore the observed Staging publisher is the backend release pipeline, which packages and publishes the compiled SPA together with Laravel. Do not assume that the sample `frontend-deploy.env.example` is active configuration.
 
-GitHub may still update `deploy/frontend` on `main` pushes; that is harmless while its cPanel Cron is off.
+The example `deploy/frontend` pipeline and the old frontend deployment notes below are historical/reference material only. Do not create another frontend clone, enable a frontend Cron, or run the frontend publisher against the shared Staging document root unless a separately reviewed architecture change and explicit owner approval authorize it.
 
-**GitHub auth note (staging):** only the HTTPS fine-grained token fallback is working on this host. Use:
-
-```text
-https://github.com/telar-lab/otragh.git
-```
-
-Do not rely on SSH deploy-key cloning for new repositories on this account.
+**Owner access constraint:** this cPanel account has no usable Terminal/SSH. Never ask the owner to run shell commands. All owner-operated actions must use File Manager, Git Version Control, Cron Jobs, phpMyAdmin for read-only SQL checks, and GitHub Actions UI. Server scripts run through configured Cron/workflows only. See [OWNER_ACCESS_GUIDE_FA.md](../operations/OWNER_ACCESS_GUIDE_FA.md) and root `AGENTS.md`.
 
 ## One-time cPanel setup
 
