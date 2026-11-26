@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\SmsMessageStatus;
+use App\Jobs\SendInvoiceSmsJob;
 use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
@@ -13,6 +14,7 @@ use App\Services\Sms\InvoiceSmsService;
 use App\Services\Sms\SmsProvider;
 use App\Support\BusinessDate;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\ApiTestCase;
@@ -326,6 +328,51 @@ class InvoiceSmsTest extends ApiTestCase
             ->assertJsonPath('data.invoice_sms_status', 'failed')
             ->assertJsonPath('data.invoice_sms_count', 0)
             ->assertJsonPath('data.invoice_sms_sent_at', null);
+    }
+
+    public function test_concurrent_invoice_sms_job_cannot_call_provider_when_attempt_lock_is_held(): void
+    {
+        [, $orderId] = $this->createPosOrder('09121110026', 'مرغ تست قفل', 50000);
+        $order = Order::query()->with('customer')->findOrFail($orderId);
+        $sms = SmsMessage::query()->create([
+            'sms_campaign_id' => null,
+            'customer_id' => $order->customer_id,
+            'order_id' => $orderId,
+            'normalized_phone' => $order->customer->normalized_phone,
+            'body' => 'mock invoice message',
+            'status' => SmsMessageStatus::Pending,
+        ]);
+
+        $provider = new class implements SmsProvider
+        {
+            public int $verifyCalls = 0;
+
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                $this->verifyCalls++;
+
+                return ['provider_message_id' => 'mock-1', 'cost' => 0];
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Invoice SMS must use Verify.');
+            }
+        };
+
+        $lock = Cache::lock('invoice-sms-send:'.$sms->id, 120);
+        $this->assertTrue($lock->get());
+
+        try {
+            (new SendInvoiceSmsJob($sms->id))->handle($provider, app(InvoiceSmsService::class));
+
+            $this->assertSame(0, $provider->verifyCalls);
+            $this->assertSame(SmsMessageStatus::Pending, $sms->fresh()->status);
+        } finally {
+            $lock->release();
+        }
     }
 
     public function test_failed_resend_keeps_prior_success_count_and_remains_in_sent_filter(): void
