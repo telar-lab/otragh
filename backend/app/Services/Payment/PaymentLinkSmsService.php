@@ -83,8 +83,7 @@ final class PaymentLinkSmsService
             (string) config('app.url'),
         );
 
-        $message = SmsMessage::query()->create([
-            'sms_campaign_id' => null,
+        $message = PaymentLinkSmsMessage::query()->create([
             'customer_id' => $customer->id,
             'order_id' => $order->id,
             'payment_link_id' => $locked->id,
