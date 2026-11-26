@@ -248,3 +248,10 @@ Use a previous release id under `$HOME/otragh-releases/production` with the prod
 OTRAGH_BACKEND_CONFIG=$HOME/.config/otragh/production-deploy.env /bin/bash $HOME/repositories/otragh-production/ops/cpanel/deploy-backend.sh <40-character-release-id>
 ```
 
+
+
+## Owner-confirmed cPanel access limitation (2026-11-26)
+
+The hosting account has no usable cPanel Terminal/SSH. Do not ask the owner to run shell commands or provide CLI output. All owner-operated tasks must use cPanel's graphical interfaces: File Manager, Git Version Control, Cron Jobs, phpMyAdmin (read-only SQL checks only), and GitHub Actions UI. Deployment shell scripts are invoked only by the preconfigured Cron/deployment mechanism; do not ask the owner to run them manually. Private env files are edited through File Manager and secrets must never be pasted into chat or committed.
+
+Owner-confirmed cPanel Git Version Control inventory contains exactly two repositories: `otragh-backend` checked out to `deploy/staging`, and `otragh-production` checked out to `deploy/production`. The supplied Cron inventory contains Staging backend poll/deploy, scheduler and queue jobs and corresponding Production jobs; no separate frontend poll/deploy Cron or third repository was listed. The backend release is the single observed Staging publisher. Any uncertainty about unlisted manual/UAPI hooks must be treated as unverified, not assumed active.
