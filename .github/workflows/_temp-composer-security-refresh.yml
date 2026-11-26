@@ -1,0 +1,47 @@
+name: Temporary Composer Security Refresh
+
+on:
+  push:
+    branches:
+      - fix/issue-37-zibal-review-followup
+    paths:
+      - '.github/workflows/_temp-composer-security-refresh.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  refresh-lock:
+    name: Refresh vulnerable Symfony lock entries
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out PR #48 branch
+        uses: actions/checkout@v4
+
+      - name: Set up PHP and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, bcmath, intl, gd, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Update affected Symfony packages with dependencies
+        working-directory: backend
+        run: composer update symfony/http-kernel symfony/mailer symfony/routing --with-all-dependencies --no-interaction --prefer-dist --no-progress
+
+      - name: Validate and audit the generated lock file
+        working-directory: backend
+        run: |
+          composer validate --strict
+          composer audit --locked
+          composer show symfony/http-kernel symfony/mailer symfony/routing
+
+      - name: Upload Composer-generated lock file
+        uses: actions/upload-artifact@v4
+        with:
+          name: composer-security-lock-refresh
+          path: backend/composer.lock
+          if-no-files-found: error
+          retention-days: 3
