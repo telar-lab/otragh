@@ -273,6 +273,7 @@ release_public_index="$release_dir/public/index.php"
 log "Validating environment and release-scoped database preflight"
 (
   cd "$release_dir"
+  "$PHP_BIN" artisan config:clear
   "$PHP_BIN" artisan otragh:validate-environment --deploy --release-sha="$release_id"
 ) || fail "Environment validation or database preflight failed"
 
