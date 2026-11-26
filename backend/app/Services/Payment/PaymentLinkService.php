@@ -7,6 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\CardToCardSubmission;
 use App\Models\Payment;
 use App\Models\PaymentLink;
 use App\Models\User;
@@ -220,6 +221,10 @@ final class PaymentLinkService
 
         if ($link->status !== 'active') {
             throw new HttpException(409, 'این لینک پرداخت فعال نیست.');
+        }
+
+        if (CardToCardSubmission::query()->where('active_payment_link_id', $link->id)->where('status', 'pending_review')->exists()) {
+            throw new HttpException(409, 'درخواست کارت‌به‌کارت شما در انتظار بررسی اپراتور است؛ پرداخت آنلاین تا تعیین تکلیف آن غیرفعال است.');
         }
 
         if ((int) $order->total_amount !== (int) $link->invoice_amount_snapshot
