@@ -76,8 +76,12 @@ return new class extends Migration
         }
 
         Schema::table('sms_messages', function (Blueprint $table): void {
+            // The foreign key currently uses the non-unique order_id index.
+            // Remove it before replacing that index with the original unique key.
+            $table->dropForeign(['order_id']);
             $table->dropIndex('sms_messages_order_id_index');
             $table->unique('order_id');
+            $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
         });
 
         if (Schema::getConnection()->getDriverName() !== 'sqlite') {
