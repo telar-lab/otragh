@@ -23,6 +23,12 @@ use Tests\ApiTestCase;
 
 class PaymentCallbackInboxTest extends ApiTestCase
 {
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
