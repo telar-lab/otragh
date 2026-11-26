@@ -50,6 +50,11 @@ final class EnvironmentValidator
                 }
             }
 
+            $paymentLinkTemplateId = $this->string($env, 'SMSIR_PAYMENT_LINK_TEMPLATE_ID');
+            if ($paymentLinkTemplateId !== '' && (! ctype_digit($paymentLinkTemplateId) || (int) $paymentLinkTemplateId < 1)) {
+                $errors[] = 'SMSIR_PAYMENT_LINK_TEMPLATE_ID must be a positive integer.';
+            }
+
             $parameterDefaults = [
                 'SMSIR_PAYMENT_LINK_NAME_PARAM' => 'NAME',
                 'SMSIR_PAYMENT_LINK_ORDER_PARAM' => 'CODE',
