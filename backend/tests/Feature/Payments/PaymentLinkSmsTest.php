@@ -14,6 +14,7 @@ use App\Services\Sms\SmsProvider;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Mockery;
 use Tests\ApiTestCase;
 
@@ -105,7 +106,7 @@ class PaymentLinkSmsTest extends ApiTestCase
         RateLimiter::clear('payment-link-resend:'.$link->id);
         $service->send($link, $admin, true);
 
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
         $service->send($link, $admin, true);
     }
 

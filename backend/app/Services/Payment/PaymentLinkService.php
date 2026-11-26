@@ -14,13 +14,13 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
-use Throwable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 final class PaymentLinkService
 {
@@ -420,7 +420,6 @@ final class PaymentLinkService
     {
         return $payments->sortByDesc('id')->map(fn (Payment $payment): array => $this->attemptPayload($payment))->values()->all();
     }
-
 
     /**
      * @return array<string, mixed>
