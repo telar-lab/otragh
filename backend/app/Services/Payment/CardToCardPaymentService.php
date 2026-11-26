@@ -50,6 +50,7 @@ final class CardToCardPaymentService
         $hasPaidPayment = $order->payments()->where('status', PaymentStatus::Paid)->exists();
 
         $available = $details !== null
+            && $order->payment_method === PaymentMethod::Online
             && $link->status === 'active'
             && ! $link->expires_at->isPast()
             && (int) $order->total_amount === (int) $link->invoice_amount_snapshot
@@ -329,7 +330,8 @@ final class CardToCardPaymentService
     private function assertLinkAcceptsCardToCard(PaymentLink $link, Order $order): void
     {
         if (
-            $link->status !== 'active'
+            $order->payment_method !== PaymentMethod::Online
+            || $link->status !== 'active'
             || $link->expires_at->isPast()
             || (int) $order->total_amount !== (int) $link->invoice_amount_snapshot
             || (int) $link->payable_amount !== (int) $order->total_amount
