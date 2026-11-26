@@ -3,10 +3,11 @@ import { Check, ExternalLink, Loader2, X } from 'lucide-react';
 import { reviewAdminCardToCardSubmission, type CardToCardSubmissionRecord } from '../api/payments';
 import { ApiError } from '../api/client';
 import { formatPersianOrderDateTime } from '../utils';
-import { formatMoney } from '../utils/currency';
+import { formatMoney, type MoneyUnit } from '../utils/currency';
 
 interface AdminCardToCardReviewPanelProps {
   submissions: CardToCardSubmissionRecord[];
+  displayUnit: MoneyUnit;
   onRefresh: () => Promise<void>;
   onNotify?: (message: string, type: 'success' | 'error') => void;
 }
@@ -21,6 +22,7 @@ const statusLabel: Record<CardToCardSubmissionRecord['status'], string> = {
 
 export const AdminCardToCardReviewPanel: React.FC<AdminCardToCardReviewPanelProps> = ({
   submissions,
+  displayUnit,
   onRefresh,
   onNotify,
 }) => {
@@ -59,7 +61,7 @@ export const AdminCardToCardReviewPanel: React.FC<AdminCardToCardReviewPanelProp
         <article key={submission.id} className="border border-slate-200 rounded-xl p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1">
-              <p className="text-xs font-black text-slate-900">{formatMoney(submission.amount)} تومان</p>
+              <p className="text-xs font-black text-slate-900">{formatMoney(submission.amount, displayUnit)}</p>
               <p className="text-[10px] text-slate-500">
                 شناسه واریز: <span dir="ltr" className="font-mono">{submission.transfer_reference}</span>
               </p>
