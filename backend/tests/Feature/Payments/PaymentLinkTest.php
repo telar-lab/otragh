@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\SalesChannel;
 use App\Models\User;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
 
@@ -97,7 +98,7 @@ class PaymentLinkTest extends ApiTestCase
     private function createActiveLink(Order $order, string $token): void
     {
         // The table/model are intentionally part of the implementation under test.
-        \Illuminate\Support\Facades\DB::table('payment_links')->insert([
+        DB::table('payment_links')->insert([
             'order_id' => $order->id,
             'token_hash' => hash('sha256', $token),
             'status' => 'active',
