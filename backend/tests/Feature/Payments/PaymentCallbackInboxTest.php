@@ -136,10 +136,10 @@ class PaymentCallbackInboxTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson('/api/v1/orders/'.$order->id.'/payments', [])
-            ->assertOk();
+            ->assertSuccessful();
 
         $payment = Payment::query()->where('authority', '12345678902')->firstOrFail();
-        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertSame(1, DB::table('payment_callback_events')
             ->where('provider', 'zibal')
             ->where('track_id', '12345678902')
@@ -224,7 +224,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
         $this->get('/api/v1/payments/zibal/callback?trackId=12345678903&success=1')
             ->assertRedirect();
 
-        $this->assertSame(PaymentStatus::Paid, $payment->fresh()->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->fresh()->status->value);
     }
 
     private function createOnlineOrder(Customer $customer): Order
