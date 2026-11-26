@@ -312,6 +312,10 @@ final class PaymentService
         ?int $paymentLinkId = null,
         ?string $paymentLinkSignature = null,
     ): array {
+        if ($trackId === '' || strlen($trackId) > 64 || ! ctype_digit($trackId)) {
+            throw new HttpException(404, 'Invalid Zibal track ID.');
+        }
+
         $verifiedLinkId = $this->verifiedPaymentLinkId($paymentLinkId, $paymentLinkSignature);
         $payload = [
             'trackId' => $trackId,
