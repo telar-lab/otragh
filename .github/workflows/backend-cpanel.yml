@@ -1,19 +1,6 @@
 name: Backend CI and cPanel release
 
 on:
-  push:
-    branches:
-      - develop
-    paths:
-      - 'backend/**'
-      - 'docs/backend/**'
-      - 'ops/**'
-      - '.github/workflows/backend-cpanel.yml'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'src/**'
-      - 'public/**'
-      - 'vite.config.ts'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +15,7 @@ env:
 
 jobs:
   build-and-publish:
+    if: github.ref == 'refs/heads/develop'
     name: Build and publish staging deploy branch
     runs-on: ubuntu-latest
     timeout-minutes: 20
