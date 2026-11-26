@@ -70,7 +70,7 @@ export interface CardToCardSubmissionRecord {
   id: number;
   order_id: number;
   payment_link_id: number;
-  status: 'pending_review' | 'approved' | 'rejected' | 'review_required';
+  status: 'pending_review' | 'approved' | 'rejected' | 'review_required' | 'cancelled';
   amount: number;
   currency: 'IRT';
   transfer_reference: string;
