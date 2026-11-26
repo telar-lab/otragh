@@ -212,7 +212,7 @@ Production must not reuse the staging database, app root, document root, storage
 
 `deploy-backend.sh` refuses a production config whose `PUBLIC_PATH` contains `dev.otragh3.ir`, whose `APP_ROOT` is `$HOME/otragh-app`, or whose `RELEASES_PATH` is the staging release directory.
 
-On `APP_URL=https://otragh3.ir`, `php artisan otragh:validate-environment --deploy` requires `APP_ENV=production`, `OTRAGH_SMS_DRIVER=smsir`, invoice template id, `OTRAGH_PAYMENT_DRIVER=zibal` and `ZIBAL_CALLBACK_URL` on `otragh3.ir`, and a database name that does not contain `staging`. `OTRAGH_DEBUG_TOKEN` and the OTP ops mirror must be unset. Do not commit that `.env`.
+On `APP_URL=https://otragh3.ir`, `php artisan otragh:validate-environment --deploy` requires `APP_ENV=production`, `OTRAGH_SMS_DRIVER=smsir`, invoice and payment-link template IDs, `OTRAGH_PAYMENT_DRIVER=zibal` and `ZIBAL_CALLBACK_URL` on `otragh3.ir`, and a database name that does not contain `staging`. `OTRAGH_DEBUG_TOKEN` and the OTP ops mirror must be unset. Do not commit that `.env`.
 
 ### One-time cPanel setup
 
