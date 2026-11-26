@@ -130,6 +130,36 @@ class PaymentFlowTest extends ApiTestCase
         $this->assertDatabaseCount('payment_attempts', 1);
     }
 
+    public function test_unknown_provider_request_keeps_the_payment_active_and_blocks_a_second_attempt(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+
+        $provider = \\Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andThrow(new \\RuntimeException('connection timed out'));
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->actingAs($user);
+        $url = '/api/v1/orders/'.$order->id.'/payments';
+
+        $first = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $first->assertCreated();
+
+        $second = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $second->assertStatus(409)->assertJsonPath('code', 'PAYMENT_IN_PROGRESS');
+
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        $this->assertSame(PaymentStatus::Pending, $payment->status);
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+    }
+
     private function createOnlineOrder(Customer $customer): Order
     {
         $channelId = SalesChannel::query()->where('code', 'storefront')->value('id');
