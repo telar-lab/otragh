@@ -198,3 +198,16 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - Frontend repository/poller: not present in owner-provided cPanel inventory; no confirmed separate publisher.
 - Database preflight Q1–Q6: unresolved; Q2 requires database-backed zero result.
 - Production: untouched; no promotion is authorized.
+
+## Reconciliation scheduler
+
+The scheduler is registered every five minutes with a ten-minute overlap lock. It is **disabled by default** through the private environment flag:
+
+`OTRAGH_PAYMENT_RECONCILIATION_ENABLED=false`
+
+After the matching code release is deployed and Staging payment QC is approved, the owner may set this flag to `true` in the private Staging `.env` using cPanel File Manager. Do not enable it on Production. The EnvironmentValidator rejects `true` on the official Production host until a separate approved release changes that guard.
+
+The existing Staging scheduler Cron invokes Laravel's scheduler every minute; the existing queue-worker Cron processes the dispatched job. The job only considers Zibal payments older than 30 minutes, with a valid authority and no manual-review flag, and respects its 30-minute recheck window and 120-second claim lock. Provider-inconclusive/unknown states remain pending/manual review; after the configured automatic attempt limit the payment is marked for manual review, never silently settled or deleted.
+
+This background job is distinct from the manual `payments:reconcile-pending --confirm` command. The manual command remains dry-run unless explicitly confirmed with an audit reason and admin actor ID.
+
