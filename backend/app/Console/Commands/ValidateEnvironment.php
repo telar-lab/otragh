@@ -36,6 +36,7 @@ final class ValidateEnvironment extends Command
             'SMSIR_API_KEY' => config('services.smsir.api_key'),
             'SMSIR_OTP_TEMPLATE_ID' => config('services.smsir.template_id'),
             'SMSIR_INVOICE_TEMPLATE_ID' => config('services.smsir.invoice_template_id'),
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => config('services.smsir.payment_link_template_id'),
             'SMSIR_LINE_NUMBER' => config('services.smsir.line_number'),
             'OTRAGH_PAYMENT_DRIVER' => config('otragh.payment.driver'),
             'OTRAGH_CARD_TO_CARD_ENABLED' => config('services.card_to_card.enabled') ? 'true' : 'false',
