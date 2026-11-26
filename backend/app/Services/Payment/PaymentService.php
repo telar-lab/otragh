@@ -90,6 +90,7 @@ final class PaymentService
                     return [
                         'payment' => $activePayment,
                         'reused' => $this->canReuseActivePayment($activePayment, $lockedOrder),
+                        'created' => false,
                     ];
                 }
 
@@ -111,6 +112,7 @@ final class PaymentService
                 return [
                     'payment' => $payment,
                     'reused' => false,
+                    'created' => true,
                 ];
             });
         } catch (QueryException $e) {
@@ -142,7 +144,10 @@ final class PaymentService
             ];
         }
 
-        if ($reservation['payment']->request_state !== 'requesting') {
+        // Only the process that inserted the reservation may call the provider.
+        // A concurrent request can observe "requesting" while that HTTP call is in flight;
+        // it must return 409 rather than create a second provider session for the same Payment.
+        if (! $reservation['created'] || $reservation['payment']->request_state !== 'requesting') {
             return $this->activePaymentResponse($payment, $order);
         }
 
