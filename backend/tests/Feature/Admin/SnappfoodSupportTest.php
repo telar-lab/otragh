@@ -183,6 +183,13 @@ class SnappfoodSupportTest extends ApiTestCase
         $order = Order::query()->findOrFail($response->json('data.order.id'));
         $this->assertSame(PaymentMethod::CardToCard, $order->payment_method);
         $this->assertTrue($order->is_snappfood);
+
+        $today = now('Asia/Tehran')->toDateString();
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/reports/sales?from={$today}&to={$today}&payment_method=card_to_card")
+            ->assertOk()
+            ->assertJsonPath('data.totals.orders_count', 1)
+            ->assertJsonPath('data.totals.total_amount', 120000);
     }
 
     public function test_snappfood_and_card_to_card_must_agree_on_create(): void
