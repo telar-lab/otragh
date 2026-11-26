@@ -188,6 +188,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
             'attempts' => 1,
         ]);
 
+        $this->travel(61)->seconds();
         $this->get($url)->assertRedirect();
         $this->assertDatabaseHas('payment_callback_events', ['track_id' => '12345678904', 'status' => 'processed', 'attempts' => 2]);
         $this->assertSame(PaymentStatus::Paid->value, $payment->fresh()->status->value);
