@@ -57,6 +57,18 @@ final class PaymentLinkSmsService
             $order = Order::query()->whereKey($link->order_id)->lockForUpdate()->firstOrFail();
             $current = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->firstOrFail();
 
+            if (
+                $order->payment_method !== PaymentMethod::Online
+                || in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+                || (int) $order->total_amount !== (int) $current->invoice_amount_snapshot
+                || (int) $current->payable_amount !== (int) $order->total_amount
+                || $order->payments()->where('status', PaymentStatus::Paid)->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'payment_link' => ['وضعیت یا مبلغ فاکتور تغییر کرده است؛ امکان ارسال پیامک این لینک وجود ندارد.'],
+                ]);
+            }
+
             if ($current->status !== 'active' || $current->expires_at->isPast()) {
                 throw ValidationException::withMessages([
                     'payment_link' => ['این لینک پرداخت فعال نیست یا منقضی شده است.'],
