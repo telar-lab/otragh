@@ -1,0 +1,45 @@
+name: Temporary D1 Pint Formatter
+
+on:
+  push:
+    branches:
+      - feat/d1-payment-core
+    paths:
+      - '.github/workflows/_temp-pint-d1.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, bcmath, intl, gd, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Apply repository Pint rules to D1 migrations
+        working-directory: backend
+        run: vendor/bin/pint database/migrations/2026_11_26_000001_add_payment_d1_lifecycle_columns.php database/migrations/2026_11_26_000002_add_unique_active_order_id_to_payments.php
+
+      - name: Commit formatting-only changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/database/migrations/2026_11_26_000001_add_payment_d1_lifecycle_columns.php backend/database/migrations/2026_11_26_000002_add_unique_active_order_id_to_payments.php
+          if git diff --cached --quiet; then
+            echo "No Pint changes required."
+            exit 0
+          fi
+          git commit -m "style(payments): apply Pint formatting to D1 migrations"
+          git push origin HEAD:feat/d1-payment-core
