@@ -137,6 +137,20 @@ final class PaymentLinkService
         ];
     }
 
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function createdLinkPayload(PaymentLink $link, string $token): array
+    {
+        $link->loadMissing(['order', 'payments.attempts']);
+
+        return [
+            ...$this->adminLinkPayload($link),
+            'url' => rtrim((string) config('app.url'), '/').'/pay/'.$token,
+        ];
+    }
+
     /**
      * @return array<string, mixed>
      */
