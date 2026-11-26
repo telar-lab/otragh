@@ -202,6 +202,23 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertContains('ZIBAL_CALLBACK_URL is required.', $result['errors']);
     }
 
+    public function test_enabled_card_to_card_requires_complete_valid_bank_details(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_PAYMENT_DRIVER' => 'fake',
+            'OTRAGH_CARD_TO_CARD_ENABLED' => 'true',
+            'OTRAGH_CARD_TO_CARD_BANK_NAME' => 'Test Bank',
+            'OTRAGH_CARD_TO_CARD_ACCOUNT_NAME' => 'Test Store',
+            'OTRAGH_CARD_TO_CARD_CARD_NUMBER' => '1234',
+            'OTRAGH_CARD_TO_CARD_IBAN' => 'IR123',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('OTRAGH_CARD_TO_CARD_CARD_NUMBER must contain exactly 16 digits.', $result['errors']);
+        $this->assertContains('OTRAGH_CARD_TO_CARD_IBAN must use the IR + 24 digits format.', $result['errors']);
+    }
+
     public function test_zarinpal_driver_is_rejected_as_unsupported(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
