@@ -22,17 +22,18 @@ return new class extends Migration
         DB::table('sms_messages')
             ->whereNotNull('order_id')
             ->orderBy('id')
-            ->get(['order_id', 'status', 'sent_at'])
-            ->each(function (object $message): void {
-                $successful = in_array($message->status, ['sent', 'delivered'], true);
+            ->chunkById(500, function ($messages): void {
+                foreach ($messages as $message) {
+                    $successful = in_array($message->status, ['sent', 'delivered'], true);
 
-                DB::table('orders')
-                    ->where('id', $message->order_id)
-                    ->update([
-                        'invoice_sms_status' => $successful ? 'sent' : ($message->status === 'failed' ? 'failed' : null),
-                        'invoice_sms_sent_at' => $successful ? $message->sent_at : null,
-                        'invoice_sms_count' => $successful ? 1 : 0,
-                    ]);
+                    DB::table('orders')
+                        ->where('id', $message->order_id)
+                        ->update([
+                            'invoice_sms_status' => $successful ? 'sent' : ($message->status === 'failed' ? 'failed' : null),
+                            'invoice_sms_sent_at' => $successful ? $message->sent_at : null,
+                            'invoice_sms_count' => $successful ? 1 : 0,
+                        ]);
+                }
             });
 
         Schema::table('sms_messages', function (Blueprint $table): void {
