@@ -1,0 +1,259 @@
+<?php
+
+namespace Tests\Feature\Payments;
+
+use App\Enums\PaymentStatus;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\SalesChannel;
+use App\Models\User;
+use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\ApiTestCase;
+
+class CardToCardPaymentTest extends ApiTestCase
+{
+    private const TOKEN = 'CardToCardPublicToken123';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(SalesChannelSeeder::class);
+        config([
+            'app.url' => 'https://dev.otragh3.ir',
+            'services.card_to_card.enabled' => true,
+            'services.card_to_card.bank_name' => 'بانک آزمایشی',
+            'services.card_to_card.account_name' => 'فروشگاه اتراق',
+            'services.card_to_card.card_number' => '6037990000000000',
+            'services.card_to_card.iban' => 'IR000000000000000000000000',
+            'otragh.payment.driver' => 'zibal',
+        ]);
+        Storage::fake('local');
+    }
+
+    public function test_public_link_exposes_configured_bank_details_without_exposing_private_fields(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.card_to_card.available', true)
+            ->assertJsonPath('data.card_to_card.bank_name', 'بانک آزمایشی')
+            ->assertJsonPath('data.card_to_card.account_name', 'فروشگاه اتراق')
+            ->assertJsonPath('data.card_to_card.card_number', '6037990000000000')
+            ->assertJsonMissingPath('data.card_to_card.receipt_path')
+            ->assertJsonMissingPath('data.customer_phone');
+    }
+
+    public function test_customer_submission_stays_pending_review_and_does_not_create_an_online_payment(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+
+        $response = $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
+                'receipt' => UploadedFile::fake()->image('receipt.jpg'),
+                'transfer_reference' => 'TX-12345678',
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.submission.status', 'pending_review');
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertDatabaseHas('card_to_card_submissions', [
+            'order_id' => $order->id,
+            'status' => 'pending_review',
+            'transfer_reference' => 'TX-12345678',
+            'active_payment_link_id' => DB::table('payment_links')->where('order_id', $order->id)->value('id'),
+        ]);
+        $this->assertSame('pending', $order->fresh()->effectivePaymentStatus()->value);
+        $this->assertSame(1, Storage::disk('local')->allFiles('card-to-card-receipts') |> count(...));
+    }
+
+    public function test_same_idempotency_key_reuses_the_original_submission(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $key = (string) Str::uuid();
+
+        $first = $this->withHeaders(['Idempotency-Key' => $key])->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
+            'receipt' => UploadedFile::fake()->image('receipt-a.jpg'),
+            'transfer_reference' => 'TX-12345679',
+        ])->assertCreated();
+
+        $second = $this->withHeaders(['Idempotency-Key' => $key])->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
+            'receipt' => UploadedFile::fake()->image('receipt-b.jpg'),
+            'transfer_reference' => 'TX-12345679',
+        ])->assertCreated();
+
+        $this->assertSame($first->json('data.submission.id'), $second->json('data.submission.id'));
+        $this->assertSame(1, DB::table('card_to_card_submissions')->where('payment_link_id', DB::table('payment_links')->where('order_id', $order->id)->value('id'))->count());
+    }
+
+    public function test_only_admin_approval_creates_a_manual_card_to_card_payment_and_marks_the_order_paid(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $submission = $this->submitCardToCard();
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/card-to-card-submissions/'.$submission->id.'/review', [
+                'decision' => 'approve',
+                'reason' => 'رسید و واریز با حساب بانکی تطبیق داده شد.',
+            ])->assertOk()
+            ->assertJsonPath('data.submission.status', 'approved');
+
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'provider' => 'card_to_card',
+            'status' => PaymentStatus::Paid->value,
+            'authority' => null,
+            'ref_id' => 'TX-12345678',
+        ]);
+        $this->assertSame(PaymentStatus::Paid, $order->fresh()->effectivePaymentStatus());
+        $this->assertSame('card_to_card', $order->fresh()->payment_method->value);
+        $this->assertDatabaseHas('payment_links', [
+            'order_id' => $order->id,
+            'status' => 'paid',
+            'active_order_id' => null,
+        ]);
+    }
+
+    public function test_rejection_does_not_create_a_payment_or_settle_the_order(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $submission = $this->submitCardToCard();
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/card-to-card-submissions/'.$submission->id.'/review', [
+                'decision' => 'reject',
+                'reason' => 'رسید با مبلغ فاکتور تطبیق ندارد.',
+            ])->assertOk()
+            ->assertJsonPath('data.submission.status', 'rejected');
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertSame(PaymentStatus::Pending, $order->fresh()->effectivePaymentStatus());
+        $this->assertDatabaseHas('card_to_card_submissions', [
+            'id' => $submission->id,
+            'status' => 'rejected',
+            'active_payment_link_id' => null,
+        ]);
+    }
+
+    public function test_pending_card_to_card_review_blocks_zibal_start_and_active_zibal_blocks_card_to_card_submission(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $this->submitCardToCard();
+
+        $this->postJson('/api/v1/payment-links/'.self::TOKEN.'/payments', [])
+            ->assertStatus(409);
+
+        $secondOrder = $this->createUnpaidOrder();
+        $secondToken = 'CardToCardSecondToken123';
+        $this->createActiveLink($secondOrder, $admin, $secondToken);
+        Payment::query()->create([
+            'order_id' => $secondOrder->id,
+            'payment_link_id' => DB::table('payment_links')->where('order_id', $secondOrder->id)->value('id'),
+            'active_order_id' => $secondOrder->id,
+            'customer_id' => $secondOrder->customer_id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Redirected,
+            'amount' => $secondOrder->total_amount,
+            'currency' => 'IRT',
+            'authority' => '12345678999',
+            'version' => 1,
+        ]);
+
+        $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->post('/api/v1/payment-links/'.$secondToken.'/card-to-card', [
+                'receipt' => UploadedFile::fake()->image('receipt.jpg'),
+                'transfer_reference' => 'TX-12345680',
+            ])->assertStatus(409);
+
+        $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $secondOrder->id)->count());
+    }
+
+    public function test_incomplete_bank_configuration_disables_card_to_card_without_leaking_partial_details(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        config(['services.card_to_card.card_number' => '']);
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.card_to_card.available', false)
+            ->assertJsonMissingPath('data.card_to_card.card_number');
+    }
+
+    private function submitCardToCard(): object
+    {
+        $response = $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
+                'receipt' => UploadedFile::fake()->image('receipt.jpg'),
+                'transfer_reference' => 'TX-12345678',
+            ])->assertCreated();
+
+        return (object) ['id' => $response->json('data.submission.id')];
+    }
+
+    /**
+     * @return array{0: Order, 1: User}
+     */
+    private function createOrderAndAdmin(): array
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+
+        return [$order, $admin];
+    }
+
+    private function createUnpaidOrder(): Order
+    {
+        $customer = Customer::factory()->create();
+        $channelId = SalesChannel::query()->where('code', 'storefront')->value('id');
+
+        return Order::query()->create([
+            'order_number' => 'T-C2C-'.$customer->id,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channelId,
+            'status' => 'pending',
+            'order_type' => 'immediate',
+            'payment_method' => 'online',
+            'subtotal' => 25000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 25000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'card-to-card-test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+    }
+
+    private function createActiveLink(Order $order, User $admin, string $token = self::TOKEN): void
+    {
+        DB::table('payment_links')->insert([
+            'order_id' => $order->id,
+            'active_order_id' => $order->id,
+            'created_by_user_id' => $admin->id,
+            'token_encrypted' => encrypt($token),
+            'token_hash' => hash('sha256', $token),
+            'status' => 'active',
+            'payable_amount' => $order->total_amount,
+            'invoice_amount_snapshot' => $order->total_amount,
+            'currency' => 'IRT',
+            'expires_at' => now('UTC')->addDay(),
+            'created_at' => now('UTC'),
+            'updated_at' => now('UTC'),
+        ]);
+    }
+}
