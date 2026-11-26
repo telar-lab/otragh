@@ -14,7 +14,9 @@ use App\Services\Payment\PaymentService;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Tests\ApiTestCase;
 
 class ZibalReconciliationTest extends ApiTestCase
@@ -286,13 +288,13 @@ class ZibalReconciliationTest extends ApiTestCase
     public function test_reconciliation_provider_http_runs_outside_its_own_database_transaction(): void
     {
         [$payment] = $this->createPayment('T-RECON-TX-1', 25000);
-        $baselineTransactionLevel = \\Illuminate\\Support\\Facades\\DB::transactionLevel();
+        $baselineTransactionLevel = DB::transactionLevel();
 
         Http::fake([
             'gateway.zibal.ir/v1/inquiry' => function () use ($baselineTransactionLevel) {
                 $this->assertSame(
                     $baselineTransactionLevel,
-                    \\Illuminate\\Support\\Facades\\DB::transactionLevel(),
+                    DB::transactionLevel(),
                     'Provider HTTP must not run while reconciliation holds a database transaction.',
                 );
 
@@ -310,7 +312,7 @@ class ZibalReconciliationTest extends ApiTestCase
         [$payment] = $this->createPayment('T-RECON-REVIEW-1', 25000);
 
         $this->assertTrue(
-            \\Illuminate\\Support\\Facades\\Schema::hasColumn('payments', 'review_required_at'),
+            Schema::hasColumn('payments', 'review_required_at'),
             'Payments must persist the canonical review_required timestamp.',
         );
     }
