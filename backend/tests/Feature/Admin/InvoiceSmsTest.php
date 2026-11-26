@@ -328,6 +328,63 @@ class InvoiceSmsTest extends ApiTestCase
             ->assertJsonPath('data.invoice_sms_sent_at', null);
     }
 
+    public function test_failed_resend_keeps_prior_success_count_and_remains_in_sent_filter(): void
+    {
+        [$admin, $orderId] = $this->createPosOrder('09121110025', 'مرغ ارسال مجدد', 50000);
+        $this->actingAs($admin);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")->assertOk();
+
+        $firstSuccessAt = SmsMessage::query()->where('order_id', $orderId)->firstOrFail()->sent_at;
+
+        $provider = new class implements SmsProvider
+        {
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                throw new RuntimeException('Simulated provider rejection on resend.');
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Invoice SMS must use Verify.');
+            }
+        };
+        $this->app->instance(SmsProvider::class, $provider);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'failed');
+
+        $this->assertSame(2, SmsMessage::query()->where('order_id', $orderId)->count());
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.invoice_sms_status', 'failed')
+            ->assertJsonPath('data.invoice_sms_count', 1)
+            ->assertJsonPath('data.invoice_sms_sent_at', fn ($value) => is_string($value) && $value !== '');
+
+        $this->assertNotNull($firstSuccessAt);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?invoice_sms=sent')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?invoice_sms=unsent')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+    }
+
     public function test_invoice_sms_sent_and_unsent_filters_preserve_filtered_pagination_total(): void
     {
         [$admin, $sentOrderId] = $this->createPosOrder('09121110022', 'مرغ ارسال‌شده', 50000);
