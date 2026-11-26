@@ -32,7 +32,7 @@ class ZibalCallbackTest extends ApiTestCase
 
     public function test_callback_settles_the_payment_only_after_a_matching_server_side_verify(): void
     {
-        [$payment] = $this->createPayment('T-ZIBAL-1', 25000);
+        [$payment] = $this->createPayment('12345678911', 25000);
 
         Http::fake([
             'gateway.zibal.ir/v1/verify' => Http::response([
@@ -44,18 +44,18 @@ class ZibalCallbackTest extends ApiTestCase
             ]),
         ]);
 
-        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-1&success=1&status=2')
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678911&success=1&status=2')
             ->assertRedirect();
 
         $payment->refresh();
-        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertSame('ZIBAL-REF-1', $payment->ref_id);
         $this->assertNotNull($payment->paid_at);
     }
 
     public function test_spoofed_success_with_a_mismatched_amount_does_not_settle(): void
     {
-        [$payment] = $this->createPayment('T-ZIBAL-2', 25000);
+        [$payment] = $this->createPayment('12345678912', 25000);
 
         Http::fake([
             'gateway.zibal.ir/v1/verify' => Http::response([
@@ -66,12 +66,12 @@ class ZibalCallbackTest extends ApiTestCase
             ]),
         ]);
 
-        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-2&success=1')
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678912&success=1')
             ->assertRedirect();
 
         $payment->refresh();
         // A spoofed amount is a financial discrepancy: never settled, never auto-failed.
-        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertSame(PaymentStatus::Redirected->value, $payment->status->value);
         $this->assertNull($payment->paid_at);
         $this->assertNull($payment->failed_at);
 
@@ -87,7 +87,7 @@ class ZibalCallbackTest extends ApiTestCase
 
     public function test_callback_with_a_refunded_verify_result_is_neither_settled_nor_failed(): void
     {
-        [$payment] = $this->createPayment('T-ZIBAL-REFUND', 25000);
+        [$payment] = $this->createPayment('12345678915', 25000);
 
         // Zibal documents verify result 202 as "not paid or failed" and points at the status
         // table, which includes the refund states. Status 15 means the money was returned.
@@ -100,7 +100,7 @@ class ZibalCallbackTest extends ApiTestCase
             ]),
         ]);
 
-        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-REFUND&success=0&status=15')
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678915&success=0&status=15')
             ->assertRedirect();
 
         $payment->refresh();
@@ -119,7 +119,7 @@ class ZibalCallbackTest extends ApiTestCase
 
     public function test_incomplete_verify_response_leaves_the_payment_reconcilable(): void
     {
-        [$payment] = $this->createPayment('T-ZIBAL-3', 25000);
+        [$payment] = $this->createPayment('12345678913', 25000);
 
         Http::fake([
             'gateway.zibal.ir/v1/verify' => Http::response([
@@ -128,7 +128,7 @@ class ZibalCallbackTest extends ApiTestCase
             ]),
         ]);
 
-        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-3&success=1')
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678913&success=1')
             ->assertRedirect();
 
         $payment->refresh();
@@ -139,7 +139,7 @@ class ZibalCallbackTest extends ApiTestCase
 
     public function test_fractional_verify_amount_does_not_settle_the_payment(): void
     {
-        [$payment] = $this->createPayment('T-ZIBAL-4', 25000);
+        [$payment] = $this->createPayment('12345678914', 25000);
 
         Http::fake([
             'gateway.zibal.ir/v1/verify' => Http::response([
@@ -150,7 +150,7 @@ class ZibalCallbackTest extends ApiTestCase
             ]),
         ]);
 
-        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-4&success=1')
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678914&success=1')
             ->assertRedirect();
 
         $payment->refresh();
@@ -160,13 +160,13 @@ class ZibalCallbackTest extends ApiTestCase
 
     public function test_provider_outage_leaves_the_payment_pending_instead_of_failed(): void
     {
-        [$payment] = $this->createPayment('T-ZIBAL-5', 25000);
+        [$payment] = $this->createPayment('12345678916', 25000);
 
         Http::fake([
             'gateway.zibal.ir/v1/verify' => Http::response(['result' => 100], 500),
         ]);
 
-        $this->get('/api/v1/payments/zibal/callback?trackId=T-ZIBAL-5&success=1')
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678916&success=1')
             ->assertRedirect();
 
         $payment->refresh();
