@@ -53,6 +53,30 @@ class ZibalCallbackTest extends ApiTestCase
         $this->assertNotNull($payment->paid_at);
     }
 
+    public function test_verified_callback_does_not_settle_after_invoice_payment_method_changes(): void
+    {
+        [$payment, $order] = $this->createPayment('12345678917', 25000);
+        $order->forceFill(['payment_method' => 'cash'])->save();
+
+        Http::fake([
+            'gateway.zibal.ir/v1/verify' => Http::response([
+                'result' => 100,
+                'amount' => 250000,
+                'status' => 1,
+                'refNumber' => 'ZIBAL-REF-METHOD-CHANGE',
+                'cardNumber' => '6037****9876',
+            ]),
+        ]);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678917&success=1&status=2')
+            ->assertRedirect();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Redirected, $payment->status);
+        $this->assertNull($payment->paid_at);
+        $this->assertNotNull($payment->review_required_at);
+    }
+
     public function test_spoofed_success_with_a_mismatched_amount_does_not_settle(): void
     {
         [$payment] = $this->createPayment('12345678912', 25000);
