@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\PaymentLink;
 use App\Models\User;
 use App\Services\Idempotency\IdempotencyService;
+use App\Services\Payment\CardToCardPaymentService;
 use App\Services\Payment\PaymentLinkService;
 use App\Services\Payment\PaymentLinkSmsService;
 use App\Services\Payment\PaymentService;
@@ -20,11 +21,16 @@ use Throwable;
 
 final class PaymentLinkController extends Controller
 {
-    public function index(Order $order, PaymentLinkService $links): JsonResponse
-    {
+    public function index(
+        Order $order,
+        PaymentLinkService $links,
+        CardToCardPaymentService $cardToCard,
+    ): JsonResponse {
         $this->authorize('manage', $order);
+        $data = $links->adminOrderLinks($order);
+        $data['card_to_card_submissions'] = $cardToCard->adminForOrder($order);
 
-        return ApiResponse::success($links->adminOrderLinks($order));
+        return ApiResponse::success($data);
     }
 
     public function store(
@@ -132,9 +138,14 @@ final class PaymentLinkController extends Controller
         );
     }
 
-    public function showPublic(string $token, PaymentLinkService $links): JsonResponse
-    {
-        $response = ApiResponse::success($links->publicView($token));
+    public function showPublic(
+        string $token,
+        PaymentLinkService $links,
+        CardToCardPaymentService $cardToCard,
+    ): JsonResponse {
+        $data = $links->publicView($token);
+        $data['card_to_card'] = $cardToCard->publicOptions($links->findByToken($token));
+        $response = ApiResponse::success($data);
         $response->headers->set('Cache-Control', 'no-store, private, max-age=0');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow, noarchive');
         $response->headers->set('Referrer-Policy', 'no-referrer');
