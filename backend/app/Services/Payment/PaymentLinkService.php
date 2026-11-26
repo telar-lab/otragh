@@ -14,6 +14,8 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
+use Throwable;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -388,7 +390,7 @@ final class PaymentLinkService
             'order_id' => $link->order_id,
             'order_number' => $link->order?->order_number,
             'token_preview' => substr($link->token_hash, 0, 8).'…',
-            'url' => null,
+            'url' => $this->adminUrl($link),
             'status' => $link->status,
             'payment_status' => $latest?->status->value ?? 'unpaid',
             'invoice_total' => (int) $link->invoice_amount_snapshot,
@@ -417,6 +419,32 @@ final class PaymentLinkService
     private function attemptPayloads($payments): array
     {
         return $payments->sortByDesc('id')->map(fn (Payment $payment): array => $this->attemptPayload($payment))->values()->all();
+    }
+
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function adminLink(PaymentLink $link): array
+    {
+        $link->loadMissing(['order', 'payments.attempts']);
+
+        return $this->adminLinkPayload($link);
+    }
+
+    private function adminUrl(PaymentLink $link): ?string
+    {
+        if ($link->token_encrypted === null) {
+            return null;
+        }
+
+        try {
+            $token = Crypt::decryptString($link->token_encrypted);
+
+            return rtrim((string) config('app.url'), '/').'/pay/'.$token;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
