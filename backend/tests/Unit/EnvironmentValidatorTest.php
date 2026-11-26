@@ -146,6 +146,9 @@ class EnvironmentValidatorTest extends TestCase
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
             'APP_ENV' => 'staging',
             'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
             'DB_CONNECTION' => 'mysql',
             'DB_HOST' => '127.0.0.1',
             'DB_DATABASE' => 'otragh_staging',
@@ -261,6 +264,7 @@ class EnvironmentValidatorTest extends TestCase
             'SMSIR_API_KEY' => 'key',
             'SMSIR_OTP_TEMPLATE_ID' => '1',
             'SMSIR_INVOICE_TEMPLATE_ID' => '2',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '548987',
             'OTRAGH_PAYMENT_DRIVER' => 'zibal',
             'ZIBAL_MERCHANT_ID' => 'merchant',
             'ZIBAL_CALLBACK_URL' => 'https://otragh3.ir/api/v1/payments/zibal/callback',
