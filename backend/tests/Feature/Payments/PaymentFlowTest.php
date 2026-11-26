@@ -136,8 +136,8 @@ class PaymentFlowTest extends ApiTestCase
         $user = User::query()->findOrFail($customer->user_id);
         $order = $this->createOnlineOrder($customer);
 
-        $provider = \\Mockery::mock(PaymentProvider::class);
-        $provider->shouldReceive('requestPayment')->once()->andThrow(new \\RuntimeException('connection timed out'));
+        $provider = \Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andThrow(new \RuntimeException('connection timed out'));
         $this->app->instance(PaymentProvider::class, $provider);
 
         $this->actingAs($user);
