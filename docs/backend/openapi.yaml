@@ -787,12 +787,6 @@ paths:
       responses:
         '302':
           description: Redirect to same-origin payment result page after server-side verify
-  /payments/zarinpal/callback:
-    get:
-      summary: Zarinpal browser return callback
-      responses:
-        '302':
-          description: Redirect to same-origin payment result page
   /admin/legal/documents:
     get:
       summary: List legal document versions
