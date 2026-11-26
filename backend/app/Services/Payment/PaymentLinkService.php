@@ -40,6 +40,18 @@ final class PaymentLinkService
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $this->assertOrderPayable($lockedOrder);
 
+            $activePayment = Payment::query()
+                ->where('active_order_id', $lockedOrder->id)
+                ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Redirected])
+                ->lockForUpdate()
+                ->first();
+
+            if ($activePayment !== null) {
+                throw ValidationException::withMessages([
+                    'order' => ['برای این فاکتور یک تلاش پرداخت فعال وجود دارد؛ تا تعیین تکلیف آن لینک جدید نسازید.'],
+                ]);
+            }
+
             $paid = Payment::query()
                 ->where('order_id', $lockedOrder->id)
                 ->where('status', PaymentStatus::Paid)
