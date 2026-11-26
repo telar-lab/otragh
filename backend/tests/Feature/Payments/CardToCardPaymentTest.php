@@ -99,10 +99,10 @@ class CardToCardPaymentTest extends ApiTestCase
     {
         [$order, $admin] = $this->createOrderAndAdmin();
         $this->createActiveLink($order, $admin);
-        $submission = $this->submitCardToCard();
+        $submissionId = $this->submitCardToCard();
 
         $this->actingAs($admin)->withHeaders($this->sessionHeaders())
-            ->postJson('/api/v1/admin/card-to-card-submissions/'.$submission->id.'/review', [
+            ->postJson('/api/v1/admin/card-to-card-submissions/'.$submissionId.'/review', [
                 'decision' => 'approve',
                 'reason' => 'رسید و واریز با حساب بانکی تطبیق داده شد.',
             ])->assertOk()
@@ -140,7 +140,7 @@ class CardToCardPaymentTest extends ApiTestCase
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
         $this->assertSame(PaymentStatus::Pending, $order->fresh()->effectivePaymentStatus());
         $this->assertDatabaseHas('card_to_card_submissions', [
-            'id' => $submission->id,
+            'id' => $submissionId,
             'status' => 'rejected',
             'active_payment_link_id' => null,
         ]);
@@ -192,7 +192,7 @@ class CardToCardPaymentTest extends ApiTestCase
             ->assertJsonMissingPath('data.card_to_card.card_number');
     }
 
-    private function submitCardToCard(): object
+    private function submitCardToCard(): int
     {
         $response = $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
             ->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
@@ -200,7 +200,7 @@ class CardToCardPaymentTest extends ApiTestCase
                 'transfer_reference' => 'TX-12345678',
             ])->assertCreated();
 
-        return (object) ['id' => $response->json('data.submission.id')];
+        return (int) $response->json('data.submission.id');
     }
 
     /**
