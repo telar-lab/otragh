@@ -195,8 +195,7 @@ final class EnvironmentValidator
             $errors[] = 'OTRAGH_PAYMENT_DRIVER must be zibal on https://otragh3.ir.';
         }
 
-        // The configured provider callback (and any other callback that is set) must stay
-        // on the production host; an off-host value would leak payment redirects.
+        // The Zibal callback must stay on the production host; an off-host value would leak payment redirects.
         foreach (['ZIBAL_CALLBACK_URL'] as $callbackKey) {
             if ($this->blank($env, $callbackKey)) {
                 continue;
