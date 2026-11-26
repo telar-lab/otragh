@@ -283,6 +283,38 @@ class ZibalReconciliationTest extends ApiTestCase
         $this->assertSame(PaymentStatus::Paid, $payment->status);
     }
 
+    public function test_reconciliation_provider_http_runs_outside_its_own_database_transaction(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-TX-1', 25000);
+        $baselineTransactionLevel = \\Illuminate\\Support\\Facades\\DB::transactionLevel();
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => function () use ($baselineTransactionLevel) {
+                $this->assertSame(
+                    $baselineTransactionLevel,
+                    \\Illuminate\\Support\\Facades\\DB::transactionLevel(),
+                    'Provider HTTP must not run while reconciliation holds a database transaction.',
+                );
+
+                return Http::response(['result' => 100, 'status' => 16, 'amount' => 250000]);
+            },
+        ]);
+
+        app(PaymentService::class)->reconcilePending();
+
+        $this->assertSame(PaymentStatus::Redirected, $payment->fresh()->status);
+    }
+
+    public function test_review_required_payment_has_a_persistent_canonical_marker(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-REVIEW-1', 25000);
+
+        $this->assertTrue(
+            \\Illuminate\\Support\\Facades\\Schema::hasColumn('payments', 'review_required_at'),
+            'Payments must persist the canonical review_required timestamp.',
+        );
+    }
+
     /**
      * @return array{0: Payment, 1: Order}
      */
