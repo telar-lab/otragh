@@ -24,9 +24,10 @@ class PaymentLinkTest extends ApiTestCase
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
 
+        $idempotencyKey = (string) Str::uuid();
         $response = $this->actingAs($admin)->withHeaders([
             ...$this->sessionHeaders(),
-            'Idempotency-Key' => (string) Str::uuid(),
+            'Idempotency-Key' => $idempotencyKey,
         ])->postJson("/api/v1/admin/orders/{$order->id}/payment-links", [
             'expires_in_hours' => 24,
             'send_sms' => false,
@@ -47,12 +48,26 @@ class PaymentLinkTest extends ApiTestCase
             'payable_amount' => $order->total_amount,
         ]);
         $this->assertDatabaseMissing('payment_links', ['token_hash' => $rawToken]);
+        $this->assertDatabaseMissing('payment_links', ['token_encrypted' => $rawToken]);
+        $idempotencyRecord = IdempotencyKey::query()->where('key', $idempotencyKey)->firstOrFail();
+        $this->assertStringNotContainsString($rawToken, json_encode($idempotencyRecord->response_body, JSON_THROW_ON_ERROR));
+
+        $replay = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => $idempotencyKey,
+        ])->postJson("/api/v1/admin/orders/{$order->id}/payment-links", [
+            'expires_in_hours' => 24,
+            'send_sms' => false,
+        ]);
+        $replay->assertCreated();
+        $this->assertSame($url, $replay->json('data.link.url'));
+        $this->assertSame(1, DB::table('payment_links')->where('order_id', $order->id)->count());
     }
 
     public function test_public_payment_link_view_does_not_expose_customer_pii_or_internal_notes(): void
     {
         $order = $this->createUnpaidOrder();
-        $token = 'PublicTokenForPaymentLink123456';
+        $token = 'PublicToken1234567890123';
         $this->createActiveLink($order, $token);
 
         $this->getJson('/api/v1/payment-links/'.$token)
@@ -62,6 +77,75 @@ class PaymentLinkTest extends ApiTestCase
             ->assertJsonMissingPath('data.customer_phone')
             ->assertJsonMissingPath('data.internal_notes')
             ->assertJsonMissingPath('data.token_hash');
+    }
+
+
+    public function test_creating_a_replacement_link_disables_the_previous_active_link(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+
+        $first = $this->actingAs($admin)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/payment-links", [
+            'expires_in_hours' => 24,
+        ])->assertCreated();
+
+        $firstToken = basename((string) $first->json('data.link.url'));
+
+        $second = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/payment-links", [
+            'expires_in_hours' => 48,
+        ])->assertCreated();
+
+        $secondToken = basename((string) $second->json('data.link.url'));
+        $this->assertNotSame($firstToken, $secondToken);
+        $this->assertDatabaseHas('payment_links', [
+            'token_hash' => hash('sha256', $firstToken),
+            'status' => 'disabled',
+            'active_order_id' => null,
+        ]);
+        $this->assertDatabaseHas('payment_links', [
+            'token_hash' => hash('sha256', $secondToken),
+            'status' => 'active',
+            'active_order_id' => $order->id,
+        ]);
+    }
+
+    public function test_public_payment_start_binds_the_payment_to_the_link_and_uses_server_order_amount(): void
+    {
+        config(['otragh.payment.driver' => 'fake']);
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $token = 'PaymentLinkStartToken123456';
+        $this->createActiveLink($order, $token);
+
+        $provider = \\Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->withArgs(function ($amountTomans, $orderId, $description, $callbackUrl, $mobile) use ($order) {
+            return $amountTomans === $order->total_amount
+                && $orderId === $order->order_number
+                && $mobile !== '';
+        })->andReturn([
+            'authority' => 'LINK-TRACK-1',
+            'redirect_url' => 'https://gateway.test/pay/LINK-TRACK-1',
+            'expires_at' => now('UTC')->addMinutes(30),
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->postJson('/api/v1/payment-links/'.$token.'/payments', [
+            'return_url' => 'https://attacker.example/steal',
+        ])->assertCreated()
+            ->assertJsonPath('data.next_action.redirect_url', 'https://gateway.test/pay/LINK-TRACK-1');
+
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'payment_link_id' => DB::table('payment_links')->where('token_hash', hash('sha256', $token))->value('id'),
+            'amount' => $order->total_amount,
+            'authority' => 'LINK-TRACK-1',
+        ]);
     }
 
     public function test_public_payment_link_rejects_unknown_tokens_without_leaking_order_existence(): void
