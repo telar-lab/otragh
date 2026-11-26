@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
@@ -189,6 +190,22 @@ class CardToCardPaymentTest extends ApiTestCase
             ])->assertStatus(409);
 
         $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $order->id)->count());
+    }
+
+    public function test_card_to_card_submission_is_rejected_when_invoice_is_no_longer_online_payable(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $order->forceFill(['payment_method' => PaymentMethod::Cash])->save();
+
+        $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
+                'receipt' => UploadedFile::fake()->image('receipt.jpg'),
+                'transfer_reference' => 'TX-12345680',
+            ])->assertStatus(409);
+
+        $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $order->id)->count());
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
     }
 
     public function test_same_idempotency_key_reuses_the_original_submission(): void
