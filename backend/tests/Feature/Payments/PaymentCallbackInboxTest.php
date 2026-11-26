@@ -198,6 +198,26 @@ class PaymentCallbackInboxTest extends ApiTestCase
         ]);
     }
 
+    public function test_transient_callback_failure_obeys_retry_backoff_before_another_provider_call(): void
+    {
+        [$payment] = $this->createRedirectedPayment('12345678906');
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('verifyPayment')->once()->andThrow(new RuntimeException('temporary provider timeout'));
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $url = '/api/v1/payments/zibal/callback?trackId=12345678906&success=1';
+        $this->get($url)->assertRedirect();
+        $this->get($url)->assertRedirect();
+
+        $this->assertDatabaseHas('payment_callback_events', [
+            'track_id' => '12345678906',
+            'status' => 'pending',
+            'attempts' => 1,
+        ]);
+        $this->assertSame(PaymentStatus::Redirected->value, $payment->fresh()->status->value);
+    }
+
     public function test_callback_metadata_variations_for_the_same_track_id_reuse_one_durable_event(): void
     {
         [$payment] = $this->createRedirectedPayment('12345678905');
