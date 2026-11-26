@@ -39,28 +39,24 @@
 
 اگر ویرایشگر cPanel خطا داد، فایل را از File Manager دانلود، به‌صورت محلی ویرایش و با همان نام و گزینه Overwrite بارگذاری کنید. مراقب باشید فایل به `.env.txt` تبدیل نشود.
 
-## ۴) Preflight دیتابیس پرداخت — فقط بررسی، نه تغییر
+## ۴) Preflight دیتابیس پرداخت — کنترل واقعی در Migration
 
-قبل از انتشار Migration پرداخت باید شواهد واقعی دیتابیس Staging بررسی شود. Migration دو وضعیت را رد می‌کند:
-- بیش از یک پرداخت فعال با وضعیت `pending` یا `redirected` برای یک سفارش؛
-- وجود هم‌زمان یک پرداخت `paid` و یک پرداخت فعال برای یک سفارش.
+در این مرحله فقط از phpMyAdmin و Queryهای خواندنی استفاده کنید. هیچ `UPDATE`، `DELETE` یا تغییر وضعیت پرداخت اجرا نکنید.
 
-این Queryها فقط از phpMyAdmin روی دیتابیس Staging و در تب SQL قابل اجرا هستند. ابتدا نام دیتابیس را در cPanel → **Manage My Databases** بررسی کنید. هرگز این Queryها را روی دیتابیس Production اجرا نکنید.
-
-**تعداد گروه‌های سفارش دارای بیش از یک پرداخت فعال:**
+**۱. تعداد سفارش‌هایی که بیش از یک پرداخت فعال دارند باید صفر باشد:**
 
 ```sql
 SELECT COUNT(*) AS duplicate_active_order_groups
 FROM (
-  SELECT order_id
-  FROM payments
-  WHERE status IN ('pending', 'redirected')
-  GROUP BY order_id
-  HAVING COUNT(*) > 1
+    SELECT order_id
+    FROM payments
+    WHERE status IN ('pending', 'redirected')
+    GROUP BY order_id
+    HAVING COUNT(*) > 1
 ) AS duplicates;
 ```
 
-**تعداد سفارش‌هایی که هم پرداخت Paid و هم پرداخت فعال دارند:**
+**۲. تعداد سفارش‌هایی که هم‌زمان یک پرداخت Paid و یک پرداخت Active دارند باید صفر باشد:**
 
 ```sql
 SELECT COUNT(DISTINCT active.order_id) AS paid_with_active_order_groups
@@ -70,9 +66,15 @@ WHERE active.status IN ('pending', 'redirected')
   AND paid.status = 'paid';
 ```
 
-این Queryها فقط بخشی از Preflight هستند و جایگزین رکورد اصلی Q1–Q6 نمی‌شوند. اگر نتیجه اول غیرصفر یا نتیجه دوم غیرصفر باشد، Migration متوقف می‌ماند و باید موردها با بررسی امن و مجوز مالک تعیین تکلیف شوند؛ هیچ رکوردی را دستی حذف یا تغییر ندهید.
+این دو شرط در Migrationهای D1 نیز مستقیماً روی دیتابیس مقصد دوباره بررسی می‌شوند. Migration بعدی هم یکتایی `active_order_id` را قبل از ایجاد Unique Index کنترل می‌کند. اگر هر Query عددی غیر از صفر برگرداند، انتشار را متوقف کنید و نتیجه را فقط به‌صورت تعداد/وضعیت sanitized گزارش دهید؛ هیچ رکوردی را دستی حذف یا اصلاح نکنید.
 
-در Repository تعریف معنایی Q1 و Q3 تا Q6 پیدا نشده است. مقادیر را حدس نزنید و مقدار ساختگی وارد نکنید. Q2 باید دقیقاً رشته `0` باشد و با بررسی دیتابیس پشتیبانی شود. تا وقتی رکورد معتبر Preflight و معنای سؤال‌ها مشخص نشده، انتشار Migration مجاز نیست.
+**Q1 تا Q6 حذف شده‌اند.** در کد، معنای Q1 و Q3 تا Q6 تعریف نشده بود و Q2 هم همان کنترل پرداخت‌های فعال را دوباره به شکل یک مقدار دستی مطالبه می‌کرد. از این پس هیچ مقدار ساختگی یا رشته تأییدی برای این کلیدها لازم نیست.
+
+گیت انتشار فقط به دو مقدار در فایل خصوصی Staging نیاز دارد:
+- `OTRAGH_DB_PREFLIGHT_APPROVED=true`
+- `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=<SHA دقیق ۴۰ کاراکتری deploy/staging>`
+
+این تأیید فقط برای همان SHA معتبر است. Migrationها مستقل از این تأیید، وضعیت واقعی دیتابیس را بررسی می‌کنند و در صورت تعارض متوقف می‌شوند.
 
 ## ۵) انتشار کنترل‌شده Staging
 
@@ -80,7 +82,7 @@ WHERE active.status IN ('pending', 'redirected')
 2. پیش از اجرای Workflow، برنامه زمان‌بندی poll/deploy Staging را بررسی کنید تا Release جدید قبل از ثبت Preflight به Migration نرسد. اگر لازم است Cron مربوط به poll/deploy موقتاً متوقف شود، فقط با دستورالعمل دقیق، ثبت وضعیت فعلی و برنامه روشن برای فعال‌سازی مجدد انجام شود؛ Scheduler و Queue را با آن اشتباه نگیرید.
 3. در GitHub → Actions، Workflow **Backend CI and cPanel release** را باز کنید، **Run workflow** را بزنید و حتماً Branch را روی `develop` قرار دهید.
 4. پس از موفقیت Workflow، SHA دقیق بسته‌بندی‌شده در `deploy/staging` را از GitHub بخوانید. SHA منبع `develop` جایگزین آن نیست.
-5. مقدارهای Preflight را فقط پس از تأیید واقعی و برای همان SHA در فایل خصوصی Staging تنظیم کنید. Q1 تا Q6 را از خودتان نسازید.
+5. فقط `OTRAGH_DB_PREFLIGHT_APPROVED=true` و SHA دقیق `deploy/staging` را پس از تأیید واقعی در فایل خصوصی Staging تنظیم کنید؛ Q1 تا Q6 دیگر وجود ندارند.
 6. poll/deploy Cron فقط پس از آماده بودن Preflight مجاز است. پس از deploy، از روی `release.json` و Health endpoint تأیید کنید که همان Release اجرا شده است.
 7. اگر Cron را موقتاً غیرفعال کردید، پس از تکمیل تنظیمات و کنترل دوباره حتماً آن را فعال کنید. هیچ‌گاه آن را رهاشده/خاموش باقی نگذارید.
 
