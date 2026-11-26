@@ -83,14 +83,5 @@ return [
         ))),
     ],
 
-    'zarinpal' => [
-        'merchant_id' => env('ZARINPAL_MERCHANT_ID'),
-        'sandbox' => filter_var(env('ZARINPAL_SANDBOX', true), FILTER_VALIDATE_BOOLEAN),
-        'callback_url' => env('ZARINPAL_CALLBACK_URL'),
-        'allowed_return_hosts' => array_values(array_filter(array_map(
-            'trim',
-            explode(',', (string) env('ZARINPAL_ALLOWED_RETURN_HOSTS', '')),
-        ))),
-    ],
 
 ];
