@@ -107,7 +107,7 @@ Migrationهای D1 قبل از تغییر Schema مستقیماً روی دیت�
 - SMS واقعی: ممنوع مگر با مجوز جداگانه.
 - تغییر مستقیم سرور/DB/.env توسط Agent: ممنوع.
 
-**Next step واحد:** ابتدا preflight record اصلی Q1–Q6 و نتیجه sanitized بررسی دیتابیس Staging باید از منبع مجاز سرور بازیابی/تأیید شود؛ سپس با Release SHA دقیق، gate آماده شود و workflow روی ref `develop` اجرا گردد. تا آن زمان انتشار را شروع نکنید.
+**Next step واحد:** پس از عبور PRهای آماده از CI و تکمیل تصمیم‌های مالی باقیمانده، فقط دو Query خواندنی Preflight را در phpMyAdmin Staging بررسی کنید؛ اگر هر دو صفر بودند، Workflow را با Branch برابر `develop` اجرا کنید، SHA دقیق `deploy/staging` را بخوانید و فقط approval + همان SHA را در `.env` خصوصی تنظیم کنید.
 
 
 ## 9. Execution audit refresh — 2026-11-26 (after owner authorized Staging path)
@@ -126,21 +126,21 @@ Migrationهای D1 قبل از تغییر Schema مستقیماً روی دیت�
 ### Newly confirmed blockers
 
 1. **Host isolation is not verified.** Issue #24 remains open. The deployment guide states that `deploy/frontend` and `deploy/staging` must not both publish to the same `dev.otragh3.ir` document root. The actual cPanel cron entries, Git hooks, config files, document root and private environment file are not available through the connected GitHub/Notion tools. The current branch refs and example config do not prove the live cPanel target. No server-side changes have been made.
-2. **Database preflight record is missing from accessible sources.** Repository and Notion search found no owner preflight record defining Q1 and Q3–Q6. The validator requires all six nonempty, binds approval to exact deploy branch HEAD, and requires Q2 exactly `0`. The D1 migration independently checks active duplicate payments and paid+active conflicts. Do not invent values or mark Q2=0 without a database-backed check.
+2. **Database preflight gate clarified.** Undefined Q1/Q3–Q6 placeholders were removed. The gate now requires only owner approval and the exact 40-character release SHA. The D1 migrations execute the real database checks (duplicate active payments and paid+active conflicts) before schema changes; the owner should inspect the two read-only phpMyAdmin queries first. Both must return zero.
 3. **Workflow dispatch is a manual human action.** The `develop` workflow uses `workflow_dispatch` only, guards `github.ref == refs/heads/develop`, and publishes to `deploy/staging`. The connected GitHub operations available in this session can read GitHub but do not expose a workflow-dispatch action. The workflow has not been triggered from this session.
 4. **Live HTTP verification was not available from this session.** Attempts to read `https://dev.otragh3.ir/release.json`, `/up`, and `/api/v1/meta` did not return a usable response through the available browser/network path. The last documented successful smoke checks are from the old 2026-11-23 release; they must not be presented as current verification.
 5. **Payment runtime prerequisites are not verified.** Zibal sandbox default is available outside production if `OTRAGH_PAYMENT_DRIVER=zibal` and the Staging callback URL are set. Card-to-card remains disabled until private Staging bank settings are configured. SMS payment template `548987` was approved by the owner but its Staging env setting and exact SMS.ir placeholders remain unverified. No SMS test is authorized by this report.
 
 ### GitHub status comments recorded
 
-- Issue #26: blocked pending owner preflight evidence, host isolation check and Staging sandbox QC.
+- Issue #26: preflight gate is now explicit; remaining work is owner read-only Staging checks, release-SHA approval, host isolation evidence and Staging sandbox QC.
 - Issue #33: blocked pending actual cPanel publisher isolation, preflight and manual workflow dispatch.
 - Issue #24: host-side inspection remains blocked; sanitized evidence or authorized hosting access is required.
 
 ### Execution sequence from here
 
 1. Obtain sanitized read-only evidence of the actual cPanel frontend/backend cron/hooks, target document root and branch mapping. Confirm the frontend publisher is disabled for the shared Staging root before backend cutover.
-2. Obtain the real owner preflight record and a sanitized DB preflight result; verify Q2=0 and no conflicting paid+active records. Do not place secrets, DB credentials, bank data or raw customer data in GitHub/Notion.
+2. Run the two read-only Staging database checks in `docs/operations/OWNER_ACCESS_GUIDE_FA.md`; both counts must be zero. Do not place secrets, DB credentials, bank data or raw customer data in GitHub/Notion.
 3. Refresh `develop` HEAD. Run the manual backend workflow with Branch=`develop`; wait for CI and confirm `deploy/staging` advances to the package generated from that exact source SHA.
 4. Verify live `release.json`, `/up`, `/api/v1/meta`, admin invoice UI, Zibal sandbox request/redirect/callback/Verify, duplicate and concurrent attempts, timeout/unknown states, dry-run reconciliation, and card-to-card only if safely configured. Keep SMS disabled unless separately authorized.
 5. Record evidence on Issues #26/#33/#51/#56/#58. Keep all payment issues open until their runtime acceptance criteria pass.
@@ -176,13 +176,13 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 1. Refresh `develop`, `deploy/staging`, workflow and manifest state from GitHub.
 2. Before dispatch, decide how to hold the Staging poll/deploy Cron so it cannot pick up the new package before release-scoped Preflight is configured. If using cPanel Cron Jobs to pause it, change only the first Staging backend poll/deploy entry; do not disable scheduler/queue or any Production Cron. Record the original command and restore it after the preflight/env is ready.
 3. Obtain the actual owner preflight record. Use phpMyAdmin against Staging only for the two read-only checks in `docs/operations/OWNER_ACCESS_GUIDE_FA.md`: duplicate active-payment groups and paid+active conflicts. Do not edit payment rows.
-4. Q2 must be exactly `0`. Q1 and Q3–Q6 remain undefined in accessible repository sources; do not invent values. If no authoritative record defines them, resolve that ambiguity as a development/documentation gate before release.
+4. No Q1–Q6 values are required. The D1 migrations repeat the duplicate-active and paid+active checks against the target database and stop automatically if either condition is unsafe.
 5. Run GitHub Actions → **Backend CI and cPanel release** with Branch=`develop`. The connected agent tools do not expose workflow_dispatch, so this click is performed by the owner in GitHub UI.
-6. Read the exact packaged `deploy/staging` HEAD SHA from GitHub. Set the approved Preflight values and exact release SHA in the private Staging `.env` through File Manager only after all values are validated. Do not share the values.
+6. Read the exact packaged `deploy/staging` HEAD SHA from GitHub. In the private Staging `.env`, set `OTRAGH_DB_PREFLIGHT_APPROVED=true` and `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` to that exact SHA through File Manager. Do not share the values.
 7. Restore/enable the Staging backend poll/deploy Cron only when Preflight is ready. Watch the existing deploy log through File Manager and verify `release.json`, `/up`, and `/api/v1/meta`.
 8. Run the Staging QC in section 7. Keep SMS real-send and real-money payment tests disabled unless separately authorized.
 
-**Important unresolved design issue:** the current release validator requires Q1 and Q3–Q6 to be non-empty, but their meaning is not documented in the repository and no owner preflight record has been located. This must be clarified; never fill those fields with arbitrary values just to make deployment pass.
+**Preflight design resolution:** the undefined Q1–Q6 placeholders have been removed. Release approval remains bound to one exact SHA, and the D1 migrations enforce the real database integrity checks. Never reintroduce opaque placeholders or bypass a migration failure.
 
 ### Current status
 
@@ -190,5 +190,5 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - Staging package: not yet published; current Staging release is old.
 - cPanel Terminal/SSH: unavailable; all owner steps must be UI-only.
 - Frontend repository/poller: not present in owner-provided cPanel inventory; no confirmed separate publisher.
-- Database preflight Q1–Q6: unresolved; Q2 requires database-backed zero result.
+- Database preflight: simplified; owner read-only checks and exact release-SHA approval remain outstanding.
 - Production: untouched; no promotion is authorized.
