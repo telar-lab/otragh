@@ -45,8 +45,6 @@ final class ValidateEnvironment extends Command
             'OTRAGH_CARD_TO_CARD_IBAN' => config('services.card_to_card.iban'),
             'ZIBAL_MERCHANT_ID' => config('services.zibal.merchant_id'),
             'ZIBAL_CALLBACK_URL' => config('services.zibal.callback_url'),
-            'ZARINPAL_MERCHANT_ID' => config('services.zarinpal.merchant_id'),
-            'ZARINPAL_CALLBACK_URL' => config('services.zarinpal.callback_url'),
             'OTRAGH_MONITORING_TOKEN' => config('otragh.monitoring.token'),
             'OTRAGH_MONITORING_ALLOWED_IPS' => implode(',', config('otragh.monitoring.allowed_ips', [])),
             'OTRAGH_ADMIN_PASSWORD' => config('otragh.admin.password'),
