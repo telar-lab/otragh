@@ -10,6 +10,8 @@ use App\Models\IdempotencyKey;
 use App\Services\Payment\PaymentProvider;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
+use Mockery;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
 
@@ -125,7 +127,7 @@ class PaymentLinkTest extends ApiTestCase
         $token = 'PayLinkStartToken1234567';
         $this->createActiveLink($order, $token, $admin);
 
-        $provider = \\Mockery::mock(PaymentProvider::class);
+        $provider = Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->withArgs(function ($amountTomans, $orderId, $description, $callbackUrl, $mobile) use ($order) {
             return $amountTomans === $order->total_amount
                 && $orderId === $order->order_number
@@ -187,7 +189,7 @@ class PaymentLinkTest extends ApiTestCase
         DB::table('payment_links')->insert([
             'order_id' => $order->id,
             'created_by_user_id' => $createdBy?->id,
-            'token_encrypted' => $createdBy !== null ? \\Illuminate\\Support\\Facades\\Crypt::encryptString($token) : null,
+            'token_encrypted' => $createdBy !== null ? Crypt::encryptString($token) : null,
             'token_hash' => hash('sha256', $token),
             'status' => 'active',
             'payable_amount' => $order->total_amount,
