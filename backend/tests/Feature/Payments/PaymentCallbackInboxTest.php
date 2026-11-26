@@ -6,15 +6,14 @@ use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Models\PaymentCallbackEvent;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
-use App\Models\User;
 use App\Services\Payment\PaymentCallbackService;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\ApiTestCase;
 
 class PaymentCallbackInboxTest extends ApiTestCase
