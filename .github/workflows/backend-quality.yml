@@ -85,6 +85,26 @@ jobs:
       - name: Build production frontend
         run: npm run build
 
+      - name: Temporary Pint formatting diagnostic
+        working-directory: backend
+        run: |
+          php vendor/bin/pint \
+            app/Console/Commands/ReviewUnknownPaymentsCommand.php \
+            app/Services/Payment/CardToCardPaymentService.php \
+            app/Services/Payment/PaymentLinkService.php \
+            app/Services/Payment/PaymentLinkSmsService.php \
+            app/Services/Payment/PaymentService.php \
+            config/services.php \
+            tests/Feature/Console/PaymentReconciliationCommandTest.php
+          git -C .. diff -- \
+            backend/app/Console/Commands/ReviewUnknownPaymentsCommand.php \
+            backend/app/Services/Payment/CardToCardPaymentService.php \
+            backend/app/Services/Payment/PaymentLinkService.php \
+            backend/app/Services/Payment/PaymentLinkSmsService.php \
+            backend/app/Services/Payment/PaymentService.php \
+            backend/config/services.php \
+            backend/tests/Feature/Console/PaymentReconciliationCommandTest.php
+
       - name: Run backend quality gates
         run: bash ops/ci/test-backend-quality.sh
 
