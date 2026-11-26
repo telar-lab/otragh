@@ -111,7 +111,7 @@ final class ReviewUnknownPaymentsCommand extends Command
 
         $markedEvents = 0;
         if ($this->option('orphaned-callbacks')) {
-            $markedEvents = DB::transaction(function () use ($reason, $actor): int {
+            $markedEvents = DB::transaction(function () use ($reason, $actor, $auditLogger): int {
                 $events = $this->orphanedCallbackEvents(lockForUpdate: true);
                 foreach ($events as $event) {
                     $beforeStatus = $event->status;
@@ -122,7 +122,7 @@ final class ReviewUnknownPaymentsCommand extends Command
                         'last_error' => 'Orphaned callback requires manual review.',
                     ])->save();
 
-                    $this->auditLogger->record(
+                    $auditLogger->record(
                         action: 'payment.callback_event.orphaned_manual_review',
                         resourceType: 'payment_callback_event',
                         resourceId: (string) $event->id,
