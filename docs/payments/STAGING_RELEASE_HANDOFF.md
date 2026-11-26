@@ -10,7 +10,7 @@
 
 - Repository: [telar-lab/otragh](https://github.com/telar-lab/otragh)
 - PR تجمیعی پرداخت: [PR #64](https://github.com/telar-lab/otragh/pull/64) — **Merged** به `develop` در 2026-11-26.
-- Commit فعلی `develop`: `2b96125e263c7afecf18331200bf3d73c093ff8f`.
+- Merge commit مربوط به ادغام قابلیت پرداخت PR #64 در `develop`: `2b96125e263c7afecf18331200bf3d73c093ff8f`. پس از آن commitهای مستندسازی برای ثبت همین handoff و اتصال آن به راهنمای Agentها روی `develop` اضافه شده‌اند؛ برای آخرین HEAD همیشه GitHub را تازه‌خوانی کنید.
 - PR head که CI روی آن اجرا شد: `088ba9824753c20b1ddffe5eb03cc821c817442a`.
 - CI run: [45876253668](https://github.com/telar-lab/otragh/actions/runs/45876253668) — موفق.
 - شواهد CI روی PR head: Backend 278 tests / 1445 assertions؛ MySQL 8.4 / InnoDB concurrency: 1 test / 9 assertions؛ frontend lint/type-check/unit/build، secret scan، Pint/PHPStan و migration fresh/rollback موفق.
