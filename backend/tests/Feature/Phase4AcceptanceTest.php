@@ -161,7 +161,7 @@ class Phase4AcceptanceTest extends ApiTestCase
             ->assertRedirect();
 
         $payment = Payment::query()->where('authority', $authority)->firstOrFail();
-        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
     }
 
     public function test_phase4_sms_campaign_dry_run(): void
