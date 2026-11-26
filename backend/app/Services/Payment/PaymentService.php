@@ -578,13 +578,8 @@ final class PaymentService
     }
 
     /**
-     * @return array{
-     *     payment: Payment,
-     *     next_action: array<string, mixed>,
-     *     response_status: int,
-     *     error_code: string,
-     *     error_message: string
-     * }
+     * @return array{payment: Payment, next_action: array{type: 'redirect', redirect_url: string, authority: string}, response_status: 200}
+     *     | array{payment: Payment, next_action: array{}, response_status: 409, error_code: string, error_message: string}
      */
     private function activePaymentResponse(Payment $payment, Order $order): array
     {
