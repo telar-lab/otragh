@@ -9,10 +9,12 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentAttempt;
+use App\Models\PaymentLink;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -379,7 +381,7 @@ final class PaymentService
             $link = $payment->paymentLink;
             if ($link !== null && $link->token_encrypted !== null) {
                 try {
-                    $token = \Illuminate\Support\Facades\Crypt::decryptString($link->token_encrypted);
+                    $token = Crypt::decryptString($link->token_encrypted);
                     $query = http_build_query([
                         'trackId' => $payment->authority,
                         'payment' => $outcome,
@@ -521,7 +523,7 @@ final class PaymentService
         $payment->save();
 
         if ($payment->payment_link_id !== null) {
-            \App\Models\PaymentLink::query()
+            PaymentLink::query()
                 ->whereKey($payment->payment_link_id)
                 ->where('status', 'active')
                 ->update(['status' => 'paid', 'active_order_id' => null, 'updated_at' => Carbon::now('UTC')]);

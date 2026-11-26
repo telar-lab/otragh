@@ -3,16 +3,16 @@
 namespace Tests\Feature\Payments;
 
 use App\Models\Customer;
+use App\Models\IdempotencyKey;
 use App\Models\Order;
 use App\Models\SalesChannel;
 use App\Models\User;
-use App\Models\IdempotencyKey;
 use App\Services\Payment\PaymentProvider;
 use Database\Seeders\SalesChannelSeeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Crypt;
-use Mockery;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\ApiTestCase;
 
 class PaymentLinkTest extends ApiTestCase
@@ -82,7 +82,6 @@ class PaymentLinkTest extends ApiTestCase
             ->assertJsonMissingPath('data.internal_notes')
             ->assertJsonMissingPath('data.token_hash');
     }
-
 
     public function test_creating_a_replacement_link_disables_the_previous_active_link(): void
     {

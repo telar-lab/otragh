@@ -48,7 +48,7 @@ final class PaymentLinkSmsService
             ]);
         }
 
-        $locked = DB::transaction(function () use ($link, $actor, $isResend): PaymentLink {
+        $locked = DB::transaction(function () use ($link, $isResend): PaymentLink {
             $current = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->firstOrFail();
             if ($current->status !== 'active' || $current->expires_at->isPast()) {
                 throw ValidationException::withMessages([

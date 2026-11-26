@@ -5,18 +5,19 @@ namespace App\Services\Payment;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentLink;
 use App\Models\User;
-use App\Models\Customer;
-use App\Services\Payment\PaymentService;
 use App\Services\Audit\AuditLogger;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class PaymentLinkService
@@ -138,7 +139,6 @@ final class PaymentLinkService
         ];
     }
 
-
     /**
      * @return array<string, mixed>
      */
@@ -196,7 +196,6 @@ final class PaymentLinkService
         ];
     }
 
-
     /**
      * @return array<string, mixed>
      */
@@ -207,22 +206,22 @@ final class PaymentLinkService
         $this->synchronizeLinkState($link, $order);
 
         if ($link->status !== 'active') {
-            throw new \Symfony\Component\HttpKernel\Exception\HttpException(409, 'این لینک پرداخت فعال نیست.');
+            throw new HttpException(409, 'این لینک پرداخت فعال نیست.');
         }
 
         if ((int) $order->total_amount !== (int) $link->invoice_amount_snapshot
             || (int) $link->payable_amount !== (int) $order->total_amount) {
-            throw new \Symfony\Component\HttpKernel\Exception\HttpException(409, 'مبلغ فاکتور تغییر کرده است؛ لینک جدید دریافت کنید.');
+            throw new HttpException(409, 'مبلغ فاکتور تغییر کرده است؛ لینک جدید دریافت کنید.');
         }
 
         $customer = $order->customer;
         if (! $customer instanceof Customer) {
-            throw new \Symfony\Component\HttpKernel\Exception\HttpException(409, 'اطلاعات مشتری برای پرداخت کامل نیست.');
+            throw new HttpException(409, 'اطلاعات مشتری برای پرداخت کامل نیست.');
         }
 
         $actor = $link->createdBy;
         if (! $actor instanceof User) {
-            throw new \Symfony\Component\HttpKernel\Exception\HttpException(409, 'مالک ایجادکننده لینک در دسترس نیست؛ لینک جدید بسازید.');
+            throw new HttpException(409, 'مالک ایجادکننده لینک در دسترس نیست؛ لینک جدید بسازید.');
         }
 
         $safeReturnUrl = rtrim((string) config('app.url'), '/').'/pay/'.$token;
@@ -245,7 +244,7 @@ final class PaymentLinkService
         $latest = $view['latest_payment'];
 
         if ($trackId !== null && ($latest === null || ! hash_equals((string) ($latest['track_id'] ?? ''), $trackId))) {
-            throw new NotFoundHttpException();
+            throw new NotFoundHttpException;
         }
 
         return [
@@ -289,7 +288,7 @@ final class PaymentLinkService
     public function findByToken(string $token): PaymentLink
     {
         if (! preg_match('/^[A-Za-z0-9]{24}$/', $token)) {
-            throw new NotFoundHttpException();
+            throw new NotFoundHttpException;
         }
 
         $link = PaymentLink::query()
@@ -297,7 +296,7 @@ final class PaymentLinkService
             ->first();
 
         if ($link === null) {
-            throw new NotFoundHttpException();
+            throw new NotFoundHttpException;
         }
 
         return $link;
@@ -412,7 +411,7 @@ final class PaymentLinkService
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Collection<int, Payment>  $payments
+     * @param  Collection<int, Payment>  $payments
      * @return list<array<string, mixed>>
      */
     private function attemptPayloads($payments): array
