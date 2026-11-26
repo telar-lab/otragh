@@ -328,6 +328,52 @@ class ZibalReconciliationTest extends ApiTestCase
         Http::assertNothingSent();
     }
 
+    public function test_reconciliation_records_a_30_minute_freshness_timestamp_and_does_not_repeat_early(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-FRESHNESS-1', 25000);
+        $payment->forceFill([
+            'created_at' => now('UTC')->subMinutes(31),
+            'request_completed_at' => now('UTC')->subMinutes(31),
+        ])->save();
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 21]),
+        ]);
+
+        $service = app(PaymentService::class);
+        $this->assertSame(1, $service->reconcilePending());
+        $this->assertNotNull($payment->fresh()->last_rechecked_at);
+        $this->assertNull($payment->fresh()->recheck_claimed_at);
+
+        $this->assertSame(0, $service->reconcilePending());
+        Http::assertSentCount(1);
+    }
+
+    public function test_reconciliation_respects_a_live_120_second_claim_and_recovers_an_expired_claim(): void
+    {
+        [$payment] = $this->createPayment('T-RECON-CLAIM-1', 25000);
+        $payment->forceFill([
+            'created_at' => now('UTC')->subMinutes(31),
+            'request_completed_at' => now('UTC')->subMinutes(31),
+            'last_rechecked_at' => now('UTC')->subMinutes(31),
+            'recheck_claimed_at' => now('UTC')->subSeconds(60),
+        ])->save();
+
+        Http::fake([
+            'gateway.zibal.ir/v1/inquiry' => Http::response(['result' => 100, 'status' => 21]),
+        ]);
+
+        $service = app(PaymentService::class);
+        $this->assertSame(0, $service->reconcilePending());
+        Http::assertNothingSent();
+
+        $payment->forceFill(['recheck_claimed_at' => now('UTC')->subSeconds(121)])->save();
+        $this->assertSame(1, $service->reconcilePending());
+        $this->assertNotNull($payment->fresh()->last_rechecked_at);
+        $this->assertNull($payment->fresh()->recheck_claimed_at);
+        Http::assertSentCount(1);
+    }
+
     /**
      * @return array{0: Payment, 1: Order}
      */
