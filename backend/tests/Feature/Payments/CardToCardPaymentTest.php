@@ -64,6 +64,11 @@ class CardToCardPaymentTest extends ApiTestCase
         $response->assertCreated()
             ->assertJsonPath('data.submission.status', 'pending_review');
 
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.card_to_card.available', false)
+            ->assertJsonPath('data.card_to_card.submission_status', 'pending_review');
+
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
         $this->assertDatabaseHas('card_to_card_submissions', [
             'order_id' => $order->id,
@@ -73,6 +78,45 @@ class CardToCardPaymentTest extends ApiTestCase
         ]);
         $this->assertSame('pending', $order->fresh()->effectivePaymentStatus()->value);
         $this->assertCount(1, Storage::disk('local')->allFiles('card-to-card-receipts'));
+    }
+
+    public function test_admin_can_list_submissions_and_stream_a_private_receipt(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        $this->submitCardToCard();
+
+        $response = $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders/'.$order->id.'/payment-links')
+            ->assertOk()
+            ->assertJsonPath('data.card_to_card_submissions.0.status', 'pending_review');
+
+        $receiptUrl = (string) $response->json('data.card_to_card_submissions.0.receipt_url');
+        $this->get($receiptUrl)
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function test_expired_invoice_closes_the_card_to_card_submission_path(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+        DB::table('payment_links')->where('order_id', $order->id)->update([
+            'expires_at' => now('UTC')->subMinute(),
+        ]);
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.link_status', 'expired')
+            ->assertJsonPath('data.card_to_card.available', false);
+
+        $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
+                'receipt' => UploadedFile::fake()->image('receipt.jpg'),
+                'transfer_reference' => 'TX-12345681',
+            ])->assertStatus(409);
+
+        $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $order->id)->count());
     }
 
     public function test_same_idempotency_key_reuses_the_original_submission(): void
