@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table): void {
@@ -42,6 +43,7 @@ return new class extends Migration
             $table->dropUnique('sms_messages_order_id_unique');
         });
     }
+
 
     public function down(): void
     {
