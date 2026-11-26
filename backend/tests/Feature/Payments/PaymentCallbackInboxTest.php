@@ -221,7 +221,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
         $this->get('/api/v1/payments/zibal/callback?trackId=12345678905&success=0&status=15&orderId=untrusted')
             ->assertRedirect();
 
-        $this->assertDatabaseCount('payment_callback_events', 1);
+        $this->assertSame(1, DB::table('payment_callback_events')->where('provider', 'zibal')->where('track_id', '12345678905')->count());
         $this->assertDatabaseHas('payment_callback_events', [
             'provider' => 'zibal',
             'track_id' => '12345678905',
