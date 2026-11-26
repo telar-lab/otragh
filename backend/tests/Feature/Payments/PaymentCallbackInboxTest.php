@@ -146,7 +146,6 @@ class PaymentCallbackInboxTest extends ApiTestCase
             ->count());
     }
 
-
     public function test_transient_verify_failure_keeps_callback_retryable_for_a_later_successful_verify(): void
     {
         [$payment] = $this->createRedirectedPayment('12345678904');
