@@ -363,7 +363,10 @@ final class PaymentLinkService
             }
 
             $nextStatus = null;
-            if (in_array($lockedOrder->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+            if (
+                in_array($lockedOrder->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+                || $lockedOrder->payment_method !== PaymentMethod::Online
+            ) {
                 $nextStatus = 'cancelled';
             } elseif ((int) $lockedOrder->total_amount !== (int) $lockedLink->invoice_amount_snapshot) {
                 $nextStatus = 'amount_changed';
