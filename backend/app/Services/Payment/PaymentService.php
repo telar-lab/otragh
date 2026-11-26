@@ -596,6 +596,8 @@ final class PaymentService
         }
 
         return DB::transaction(function () use ($payment, $verification): array {
+            // All settlement paths lock Order before Payment to match payment reservation.
+            $order = Order::query()->whereKey($payment->order_id)->lockForUpdate()->first();
             $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->review_required_at !== null) {
@@ -631,7 +633,7 @@ final class PaymentService
                 return ['payment' => $locked, 'outcome' => 'failed'];
             }
 
-            if (! $this->markPaid($locked, $verification)) {
+            if (! $this->markPaid($locked, $verification, $order)) {
                 return ['payment' => $locked, 'outcome' => 'review_required'];
             }
 
@@ -842,6 +844,8 @@ final class PaymentService
             }
 
             DB::transaction(function () use ($candidate, $result): void {
+                // Keep the same Order -> Payment lock order used by startPayment().
+                $order = Order::query()->whereKey($candidate->order_id)->lockForUpdate()->first();
                 $locked = Payment::query()->whereKey($candidate->id)->lockForUpdate()->first();
 
                 if (
@@ -863,7 +867,7 @@ final class PaymentService
                 }
 
                 if ($result['ok']) {
-                    $this->markPaid($locked, $result);
+                    $this->markPaid($locked, $result, $order);
 
                     return;
                 }
@@ -993,15 +997,14 @@ final class PaymentService
     /**
      * @param  array{ref_id: ?string, card_pan: ?string}  $result
      */
-    private function markPaid(Payment $payment, array $result): bool
+    private function markPaid(Payment $payment, array $result, ?Order $order): bool
     {
         if ($payment->review_required_at !== null) {
             return false;
         }
 
-        // Serialize final settlement against order edits, card-to-card submissions and
-        // manual approvals. Provider verification has already completed outside this TX.
-        $order = Order::query()->whereKey($payment->order_id)->lockForUpdate()->first();
+        // The caller already holds the Order lock, acquired before the Payment lock.
+        // Provider verification completed outside this transaction.
         if ($order === null) {
             $this->markReviewRequired($payment, 'order_missing_at_settlement');
 
