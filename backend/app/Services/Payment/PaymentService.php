@@ -501,7 +501,7 @@ final class PaymentService
 
             $locked->forceFill([
                 'status' => $reviewRequired ? 'review_required' : ($terminal ? 'processed' : 'pending'),
-                'processed_at' => $terminal ? $now : null,
+                'processed_at' => ($terminal && ! $reviewRequired) ? $now : null,
                 'processing_started_at' => null,
                 'retry_after_at' => ($terminal || $reviewRequired) ? null : $now->copy()->addMinutes($backoffMinutes),
                 'last_error' => ($terminal || $reviewRequired)
