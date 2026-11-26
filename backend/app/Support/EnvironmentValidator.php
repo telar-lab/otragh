@@ -8,10 +8,35 @@ final class EnvironmentValidator
      * @param  array<string, mixed>  $env
      * @return array{errors: list<string>, warnings: list<string>}
      */
-    public function validate(array $env, bool $deploy = false): array
+    public function validate(array $env, bool $deploy = false, ?string $expectedReleaseSha = null): array
     {
         $errors = [];
         $warnings = [];
+
+        if ($deploy && $expectedReleaseSha !== null) {
+            if (! preg_match('/^[a-f0-9]{40}$/', $expectedReleaseSha)) {
+                $errors[] = 'Deployment release SHA must be a full 40-character Git commit.';
+            }
+
+            if (! $this->bool($env, 'OTRAGH_DB_PREFLIGHT_APPROVED')) {
+                $errors[] = 'OTRAGH_DB_PREFLIGHT_APPROVED must be true for this release.';
+            }
+
+            $approvedSha = $this->string($env, 'OTRAGH_DB_PREFLIGHT_RELEASE_SHA');
+            if ($approvedSha === '' || ! hash_equals($expectedReleaseSha, $approvedSha)) {
+                $errors[] = 'OTRAGH_DB_PREFLIGHT_RELEASE_SHA must match the release being deployed.';
+            }
+
+            foreach (['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6'] as $question) {
+                if ($this->blank($env, 'OTRAGH_DB_PREFLIGHT_'.$question)) {
+                    $errors[] = "OTRAGH_DB_PREFLIGHT_{$question} is required before migrations.";
+                }
+            }
+
+            if ($this->string($env, 'OTRAGH_DB_PREFLIGHT_Q2') !== '0') {
+                $errors[] = 'OTRAGH_DB_PREFLIGHT_Q2 must be exactly 0 before migrations.';
+            }
+        }
 
         $appEnv = $this->string($env, 'APP_ENV', 'production');
         $strict = $deploy || in_array($appEnv, ['production', 'staging'], true);
