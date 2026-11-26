@@ -15,5 +15,5 @@ Schedule::command('otragh:prune-otp-challenges')->dailyAt('03:30');
 if (config('otragh.payment.reconciliation.enabled')) {
     Schedule::job(new ReconcilePendingPaymentsJob)
         ->everyFifteenMinutes()
-        ->withoutOverlapping();
+        ->withoutOverlapping(30);
 }
