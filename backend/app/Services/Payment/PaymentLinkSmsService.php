@@ -140,9 +140,6 @@ final class PaymentLinkSmsService
     }
 
     /**
-     * @return list<array{name: string, value: string}>
-     */
-    /**
      * @return array{name: string, order_number: string, amount: string, domain: string, link: string}
      */
     private function parameterNames(): array
