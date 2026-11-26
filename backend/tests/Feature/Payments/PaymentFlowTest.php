@@ -119,6 +119,7 @@ class PaymentFlowTest extends ApiTestCase
             $second->json('data.next_action.redirect_url'),
         );
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertDatabaseCount('payment_attempts', 1);
     }
 
     private function createOnlineOrder(Customer $customer): Order
