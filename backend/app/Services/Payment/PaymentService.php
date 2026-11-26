@@ -36,7 +36,7 @@ final class PaymentService
      *     error_message?: string
      * }
      */
-    public function startPayment(Order $order, Customer $customer, User $actor, ?string $returnUrl = null): array
+    public function startPayment(Order $order, Customer $customer, User $actor, ?string $returnUrl = null, ?int $paymentLinkId = null): array
     {
         if ($order->customer_id !== $customer->id) {
             throw new HttpException(403, 'Order does not belong to this customer.');
@@ -47,7 +47,7 @@ final class PaymentService
         }
 
         try {
-            $reservation = DB::transaction(function () use ($order, $customer, $returnUrl): array {
+            $reservation = DB::transaction(function () use ($order, $customer, $returnUrl, $paymentLinkId): array {
                 $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
                 if ($lockedOrder->customer_id !== $customer->id) {
@@ -71,6 +71,10 @@ final class PaymentService
                     ->first();
 
                 if ($activePayment !== null) {
+                    if ($paymentLinkId !== null && $activePayment->payment_link_id !== $paymentLinkId) {
+                        $activePayment->forceFill(['payment_link_id' => $paymentLinkId])->save();
+                    }
+
                     return [
                         'payment' => $activePayment,
                         'reused' => $this->canReuseActivePayment($activePayment, $lockedOrder),
@@ -79,6 +83,7 @@ final class PaymentService
 
                 $payment = Payment::query()->create([
                     'order_id' => $lockedOrder->id,
+                    'payment_link_id' => $paymentLinkId,
                     'active_order_id' => $lockedOrder->id,
                     'customer_id' => $customer->id,
                     'provider' => $this->providerName(),
@@ -370,6 +375,24 @@ final class PaymentService
 
     public function resultRedirectUrl(Payment $payment, string $outcome): string
     {
+        if ($payment->payment_link_id !== null) {
+            $link = $payment->paymentLink;
+            if ($link !== null && $link->token_encrypted !== null) {
+                try {
+                    $token = \\Illuminate\\Support\\Facades\\Crypt::decryptString($link->token_encrypted);
+                    $query = http_build_query([
+                        'trackId' => $payment->authority,
+                        'payment' => $outcome,
+                        'order_id' => $payment->order_id,
+                    ]);
+
+                    return rtrim((string) config('app.url'), '/').'/pay/'.$token.'?'.$query;
+                } catch (Throwable) {
+                    Log::warning('Payment link return token could not be decrypted.', ['payment_id' => $payment->id]);
+                }
+            }
+        }
+
         $base = $payment->return_url ?? $this->defaultReturnUrl($payment);
         $separator = str_contains($base, '?') ? '&' : '?';
 
@@ -496,6 +519,13 @@ final class PaymentService
         ]);
         $payment->bumpVersion();
         $payment->save();
+
+        if ($payment->payment_link_id !== null) {
+            \\App\\Models\\PaymentLink::query()
+                ->whereKey($payment->payment_link_id)
+                ->where('status', 'active')
+                ->update(['status' => 'paid', 'active_order_id' => null, 'updated_at' => Carbon::now('UTC')]);
+        }
 
         $this->auditLogger->record(
             action: 'payment.paid',
