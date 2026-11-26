@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Payment\PaymentService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class ReviewUnknownPaymentsCommand extends Command
@@ -162,7 +162,8 @@ final class ReviewUnknownPaymentsCommand extends Command
     /**
      * @return \Illuminate\Database\Eloquent\Collection<int, PaymentCallbackEvent>
      */
-    private function orphanedCallbackEvents(bool $lockForUpdate = false)
+    /** @return Collection<int, PaymentCallbackEvent> */
+    private function orphanedCallbackEvents(bool $lockForUpdate = false): Collection
     {
         $query = PaymentCallbackEvent::query()
             ->where('provider', 'zibal')
