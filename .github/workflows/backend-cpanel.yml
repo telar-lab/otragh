@@ -3,7 +3,7 @@ name: Backend CI and cPanel release
 on:
   push:
     branches:
-      - main
+      - develop
     paths:
       - 'backend/**'
       - 'docs/backend/**'
@@ -77,6 +77,8 @@ jobs:
       - name: Build production frontend
         env:
           VITE_SNAPFOOD_FIELDS: 'true'
+          VITE_PAYMENT_LINKS: 'true'
+          VITE_ONLINE_PAYMENT: 'true'
           VITE_CARD_TO_CARD: 'true'
         run: npm run build
 
