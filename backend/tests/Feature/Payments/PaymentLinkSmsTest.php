@@ -123,6 +123,28 @@ class PaymentLinkSmsTest extends ApiTestCase
         $this->assertSame(0, SmsMessage::query()->where('order_id', $order->id)->count());
     }
 
+    public function test_payment_link_sms_is_rejected_when_invoice_is_no_longer_online_payable(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $link = app(PaymentLinkService::class)->create($order, $admin, 24)['link'];
+        $order->forceFill(['payment_method' => 'cash'])->save();
+
+        $provider = Mockery::mock(SmsProvider::class);
+        $provider->shouldReceive('sendVerify')->never();
+        $this->app->instance(SmsProvider::class, $provider);
+
+        try {
+            app(PaymentLinkSmsService::class)->send($link, $admin);
+            $this->fail('A payment link SMS must not be sent for an invoice that is no longer online-payable.');
+        } catch (ValidationException) {
+            // Expected: the invoice changed after the payment link was created.
+        }
+
+        $this->assertDatabaseHas('payment_links', ['id' => $link->id, 'sms_count' => 0]);
+        $this->assertDatabaseMissing('payment_link_sms_messages', ['payment_link_id' => $link->id]);
+    }
+
     public function test_payment_link_sms_is_capped_at_three_attempts(): void
     {
         $admin = User::factory()->admin()->create();
