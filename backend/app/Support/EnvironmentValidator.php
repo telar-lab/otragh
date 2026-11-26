@@ -87,8 +87,8 @@ final class EnvironmentValidator
         }
 
         $paymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
-        if (! in_array($paymentDriver, ['fake', 'zibal', 'zarinpal'], true)) {
-            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake, zibal or zarinpal.';
+        if (! in_array($paymentDriver, ['fake', 'zibal'], true)) {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be fake or zibal.';
         }
         if ($paymentDriver === 'zibal') {
             foreach (['ZIBAL_MERCHANT_ID', 'ZIBAL_CALLBACK_URL'] as $key) {
@@ -97,14 +97,6 @@ final class EnvironmentValidator
                 }
             }
         }
-        if ($paymentDriver === 'zarinpal') {
-            foreach (['ZARINPAL_MERCHANT_ID', 'ZARINPAL_CALLBACK_URL'] as $key) {
-                if ($this->blank($env, $key)) {
-                    $errors[] = "{$key} is required.";
-                }
-            }
-        }
-
         if ($this->bool($env, 'OTRAGH_CARD_TO_CARD_ENABLED', false)) {
             foreach ([
                 'OTRAGH_CARD_TO_CARD_BANK_NAME',
@@ -199,13 +191,13 @@ final class EnvironmentValidator
         }
 
         $productionPaymentDriver = $this->string($env, 'OTRAGH_PAYMENT_DRIVER', 'fake');
-        if (! in_array($productionPaymentDriver, ['zibal', 'zarinpal'], true)) {
-            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be zibal or zarinpal on https://otragh3.ir.';
+        if ($productionPaymentDriver !== 'zibal') {
+            $errors[] = 'OTRAGH_PAYMENT_DRIVER must be zibal on https://otragh3.ir.';
         }
 
         // The configured provider callback (and any other callback that is set) must stay
         // on the production host; an off-host value would leak payment redirects.
-        foreach (['ZIBAL_CALLBACK_URL', 'ZARINPAL_CALLBACK_URL'] as $callbackKey) {
+        foreach (['ZIBAL_CALLBACK_URL'] as $callbackKey) {
             if ($this->blank($env, $callbackKey)) {
                 continue;
             }
