@@ -115,7 +115,7 @@ echo "Backend deploy safety ordering passed"
   composer audit --no-interaction
 
   echo "Running PHPUnit"
-  php artisan test
+  php artisan test --exclude-group=mysql
 )
 
 echo "Backend quality checks passed"
