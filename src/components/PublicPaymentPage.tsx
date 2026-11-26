@@ -313,7 +313,9 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
                     <span>این فاکتور با موفقیت پرداخت و تسویه شده است</span>
                   </div>
                   <p className="text-xs text-emerald-700 font-medium">
-                    تأیید نهایی پرداخت از سمت سرور و درگاه بانکی دریافت شد. نیازی به پرداخت مجدد نیست.
+                    {view.latest_payment?.gateway === 'card_to_card'
+                      ? 'رسید واریز کارت‌به‌کارت توسط اپراتور بررسی و تأیید شده است. نیازی به پرداخت مجدد نیست.'
+                      : 'تأیید نهایی پرداخت از سمت سرور و درگاه بانکی دریافت شد. نیازی به پرداخت مجدد نیست.'}
                   </p>
                   {view.latest_payment?.ref_number && (
                     <div className="text-xs font-mono font-bold text-emerald-900 bg-white/80 rounded-xl px-3 py-2 border border-emerald-200 inline-block">
