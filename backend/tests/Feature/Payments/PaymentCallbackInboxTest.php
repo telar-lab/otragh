@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Mockery;
+use RuntimeException;
 use Tests\ApiTestCase;
 
 class PaymentCallbackInboxTest extends ApiTestCase
@@ -155,7 +156,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
             $this->assertSame('12345678904', $authority);
             $this->assertSame(0, DB::transactionLevel());
             if ($attempt++ === 0) {
-                throw new \\RuntimeException('temporary provider timeout');
+                throw new RuntimeException('temporary provider timeout');
             }
 
             return [
