@@ -60,7 +60,7 @@ class PaymentLinkSmsTest extends ApiTestCase
         $response->assertOk()
             ->assertJsonPath('data.sms_status', 'sent');
 
-        $sms = SmsMessage::query()->where('payment_link_id', $link->id)->firstOrFail();
+        $sms = PaymentLinkSmsMessage::query()->where('payment_link_id', $link->id)->firstOrFail();
         $this->assertSame(SmsMessageStatus::Sent, $sms->status);
         $this->assertSame('payment-link-sms-1', $sms->provider_message_id);
         $this->assertStringNotContainsString($token, (string) $sms->body);
