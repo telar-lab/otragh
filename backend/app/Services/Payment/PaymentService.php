@@ -299,7 +299,7 @@ final class PaymentService
      */
     public function handleZarinpalCallback(string $authority, string $status): array
     {
-        return $this->completeCallback($authority, $status !== 'OK', 'Provider returned non-OK status.');
+        return $this->completeCallback($authority, $status !== 'OK', 'Provider returned non-OK status.', 'zarinpal');
     }
 
     /**
@@ -390,7 +390,9 @@ final class PaymentService
             (string) config('app.key'),
         );
 
-        return hash_equals($expected, $signature) ? $paymentLinkId : null;
+        return hash_equals($expected, $signature) && PaymentLink::query()->whereKey($paymentLinkId)->exists()
+            ? $paymentLinkId
+            : null;
     }
 
     /**
@@ -398,7 +400,7 @@ final class PaymentService
      */
     private function processCallbackEvent(PaymentCallbackEvent $event): array
     {
-        $payment = Payment::query()->where('authority', $event->track_id)->first();
+        $payment = Payment::query()->where('authority', $event->track_id)->where('provider', 'zibal')->first();
         if ($payment === null) {
             return ['payment' => null, 'outcome' => 'queued'];
         }
@@ -436,7 +438,7 @@ final class PaymentService
             ];
         }
 
-        $result = $this->completeCallback($event->track_id, false, 'Provider returned non-OK status.');
+        $result = $this->completeCallback($event->track_id, false, 'Provider returned non-OK status.', 'zibal');
         $terminal = in_array($result['outcome'], ['paid', 'failed', 'already_paid'], true)
             || ($result['payment'] !== null && ! in_array(
                 $result['payment']->status,
@@ -460,10 +462,10 @@ final class PaymentService
     /**
      * @return array{payment: ?Payment, outcome: string}
      */
-    private function completeCallback(string $authority, bool $providerFailed, string $failureMessage): array
+    private function completeCallback(string $authority, bool $providerFailed, string $failureMessage, string $provider): array
     {
         // Locate the payment without holding a lock while contacting the provider.
-        $payment = Payment::query()->where('authority', $authority)->first();
+        $payment = Payment::query()->where('authority', $authority)->where('provider', $provider)->first();
         if ($payment === null) {
             return ['payment' => null, 'outcome' => 'not_found'];
         }
