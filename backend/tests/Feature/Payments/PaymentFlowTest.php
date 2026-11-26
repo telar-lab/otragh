@@ -90,7 +90,7 @@ class PaymentFlowTest extends ApiTestCase
         $user = User::query()->findOrFail($customer->user_id);
         $order = $this->createOnlineOrder($customer);
 
-        $provider = \\Mockery::mock(PaymentProvider::class);
+        $provider = \Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->andReturn([
             'authority' => 'D1-TRACK-100',
             'redirect_url' => 'https://gateway.zibal.ir/start/D1-TRACK-100',
