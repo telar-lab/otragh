@@ -12,6 +12,7 @@ use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Support\BusinessDate;
+use App\Services\Payment\PaymentProvider;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Str;
@@ -81,6 +82,67 @@ class PaymentFlowTest extends ApiTestCase
         $payment->refresh();
         $this->assertSame(PaymentStatus::Paid, $payment->status);
         $this->assertNotNull($payment->ref_id);
+    }
+
+    public function test_repeated_payment_start_reuses_the_same_active_payment_instead_of_creating_a_duplicate(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+
+        $provider = \\Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturn([
+            'authority' => 'D1-TRACK-100',
+            'redirect_url' => 'https://gateway.zibal.ir/start/D1-TRACK-100',
+            'expires_at' => now('UTC')->addMinutes(30),
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->actingAs($user);
+        $url = '/api/v1/orders/'.$order->id.'/payments';
+
+        $first = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $first->assertCreated();
+
+        $second = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $second->assertOk();
+
+        $this->assertSame($first->json('data.payment.id'), $second->json('data.payment.id'));
+        $this->assertSame(
+            $first->json('data.next_action.redirect_url'),
+            $second->json('data.next_action.redirect_url'),
+        );
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+    }
+
+    private function createOnlineOrder(Customer $customer): Order
+    {
+        $channelId = SalesChannel::query()->where('code', 'storefront')->value('id');
+
+        return Order::query()->create([
+            'order_number' => 'T-D1-'.$customer->id,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channelId,
+            'status' => 'pending',
+            'order_type' => 'immediate',
+            'payment_method' => 'online',
+            'subtotal' => 25000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 25000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'd1-test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
     }
 
     public function test_customer_cannot_start_payment_on_another_customers_order(): void
