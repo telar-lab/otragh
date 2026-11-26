@@ -372,6 +372,36 @@ class CardToCardPaymentTest extends ApiTestCase
         $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $secondOrder->id)->count());
     }
 
+    public function test_paid_invoice_cannot_accept_a_new_card_to_card_submission(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $token = 'CardToCardThirdToken123';
+        $this->createActiveLink($order, $admin, $token);
+        $linkId = (int) DB::table('payment_links')->where('order_id', $order->id)->value('id');
+
+        Payment::query()->create([
+            'order_id' => $order->id,
+            'payment_link_id' => $linkId,
+            'customer_id' => $order->customer_id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 25000,
+            'currency' => 'IRT',
+            'authority' => '12345678996',
+            'ref_id' => 'ZIBAL-PAID-1',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->post('/api/v1/payment-links/'.$token.'/card-to-card', [
+                'receipt' => UploadedFile::fake()->image('receipt.jpg'),
+                'transfer_reference' => 'TX-12345682',
+            ])->assertStatus(409);
+
+        $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $order->id)->count());
+    }
+
     public function test_incomplete_bank_configuration_disables_card_to_card_without_leaking_partial_details(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
