@@ -547,8 +547,7 @@ final class PaymentService
             return false;
         }
 
-        $redirect = parse_url($payment->redirect_url);
-        if (! is_array($redirect) || ($redirect['scheme'] ?? null) !== 'https' || empty($redirect['host'])) {
+        if (! $this->isValidRedirectUrl((string) $payment->redirect_url)) {
             return false;
         }
 
@@ -567,8 +566,7 @@ final class PaymentService
             throw new PaymentProviderException('Payment provider returned an incomplete session response.');
         }
 
-        $redirect = parse_url($result['redirect_url']);
-        if (! is_array($redirect) || ($redirect['scheme'] ?? null) !== 'https' || empty($redirect['host'])) {
+        if (! $this->isValidRedirectUrl($result['redirect_url'])) {
             throw new PaymentProviderException('Payment provider returned an invalid redirect URL.');
         }
 
@@ -602,6 +600,18 @@ final class PaymentService
             'error_code' => 'PAYMENT_IN_PROGRESS',
             'error_message' => 'An active payment exists but its validity cannot be confirmed. Do not start another payment.',
         ];
+    }
+
+    private function isValidRedirectUrl(string $url): bool
+    {
+        $redirect = parse_url($url);
+        if (! is_array($redirect) || empty($redirect['host'])) {
+            return false;
+        }
+
+        $allowedSchemes = $this->providerName() === 'fake' ? ['http', 'https'] : ['https'];
+
+        return in_array($redirect['scheme'] ?? null, $allowedSchemes, true);
     }
 
     private function providerName(): string
