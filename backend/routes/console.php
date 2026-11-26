@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ReconcilePendingPaymentsJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -8,4 +9,11 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('otragh:prune-otp-challenges')->dailyAt('03:30');\n\n// Stays disabled unless explicitly enabled in the private environment config.\nif (config('otragh.payment.reconciliation.enabled')) {\n    Schedule::job(new ReconcilePendingPaymentsJob())\n        ->everyFifteenMinutes()\n        ->withoutOverlapping();\n}
+Schedule::command('otragh:prune-otp-challenges')->dailyAt('03:30');
+
+// Disabled by default. Enable only after release readiness and Staging approval.
+if (config('otragh.payment.reconciliation.enabled')) {
+    Schedule::job(new ReconcilePendingPaymentsJob())
+        ->everyFifteenMinutes()
+        ->withoutOverlapping();
+}
