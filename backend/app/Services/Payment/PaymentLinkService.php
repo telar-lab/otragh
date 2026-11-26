@@ -1,0 +1,386 @@
+<?php
+
+namespace App\Services\Payment;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentLink;
+use App\Models\PaymentAttempt;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+final class PaymentLinkService
+{
+    public function __construct(private readonly AuditLogger $auditLogger) {}
+
+    /**
+     * @return array{link: PaymentLink, token: string}
+     */
+    public function create(Order $order, User $actor, int $expiresInHours, ?string $note = null): array
+    {
+        if (! in_array($expiresInHours, [1, 6, 24, 48, 168], true)) {
+            throw ValidationException::withMessages([
+                'expires_in_hours' => ['مدت اعتبار لینک پرداخت معتبر نیست.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($order, $actor, $expiresInHours, $note): array {
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->assertOrderPayable($lockedOrder);
+
+            $paid = Payment::query()
+                ->where('order_id', $lockedOrder->id)
+                ->where('status', PaymentStatus::Paid)
+                ->exists();
+
+            if ($paid) {
+                throw ValidationException::withMessages([
+                    'order' => ['این فاکتور قبلاً پرداخت شده است.'],
+                ]);
+            }
+
+            $previous = PaymentLink::query()
+                ->where('active_order_id', $lockedOrder->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($previous !== null) {
+                $previous->forceFill([
+                    'status' => 'disabled',
+                    'active_order_id' => null,
+                    'disabled_at' => Carbon::now('UTC'),
+                    'disabled_reason' => 'Replaced by a newer payment link.',
+                ])->save();
+            }
+
+            $token = Str::random(24);
+            $link = PaymentLink::query()->create([
+                'order_id' => $lockedOrder->id,
+                'active_order_id' => $lockedOrder->id,
+                'token_hash' => hash('sha256', $token),
+                'token_encrypted' => Crypt::encryptString($token),
+                'status' => 'active',
+                'payable_amount' => (int) $lockedOrder->total_amount,
+                'invoice_amount_snapshot' => (int) $lockedOrder->total_amount,
+                'currency' => 'IRT',
+                'note' => $note,
+                'expires_at' => Carbon::now('UTC')->addHours($expiresInHours),
+                'created_by_user_id' => $actor->id,
+                'sms_count' => 0,
+            ]);
+
+            $this->auditLogger->record(
+                action: 'payment_link.created',
+                resourceType: 'payment_link',
+                resourceId: (string) $link->id,
+                after: [
+                    'order_id' => $lockedOrder->id,
+                    'payable_amount' => $link->payable_amount,
+                    'expires_at' => $link->expires_at->toIso8601String(),
+                ],
+                actor: $actor,
+            );
+
+            return ['link' => $link, 'token' => $token];
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function adminOrderLinks(Order $order): array
+    {
+        $order->loadMissing(['payments.attempts']);
+        $links = PaymentLink::query()
+            ->where('order_id', $order->id)
+            ->with(['payments.attempts'])
+            ->latest('id')
+            ->get();
+
+        foreach ($links as $link) {
+            $this->synchronizeLinkState($link, $order);
+        }
+
+        $paidAmount = (int) $order->payments
+            ->where('status', PaymentStatus::Paid)
+            ->sum('amount');
+        $remaining = max(0, (int) $order->total_amount - $paidAmount);
+        $paymentStatus = $this->paymentStatus($order);
+
+        $canCreate = $order->payment_method === PaymentMethod::Online
+            && ! in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+            && $remaining > 0
+            && $paymentStatus !== 'paid';
+
+        return [
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'order_status' => $order->status->value,
+            'payment_status' => $paymentStatus,
+            'invoice_total' => (int) $order->total_amount,
+            'paid_amount' => $paidAmount,
+            'remaining_amount' => $remaining,
+            'currency' => 'IRT',
+            'can_create_link' => $canCreate,
+            'cannot_create_reason' => $canCreate ? null : $this->cannotCreateReason($order, $remaining, $paymentStatus),
+            'links' => $links->map(fn (PaymentLink $link): array => $this->adminLinkPayload($link))->all(),
+            'attempts' => $this->attemptPayloads($order->payments),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function publicView(string $token): array
+    {
+        $link = $this->findByToken($token);
+        $order = $link->order()->with(['items.options', 'payments.attempts'])->firstOrFail();
+        $this->synchronizeLinkState($link, $order);
+
+        $latestPayment = $link->payments()->with('attempts')->latest('id')->first();
+
+        return [
+            'token_preview' => substr($link->token_hash, 0, 8).'…',
+            'business_name' => (string) config('app.name', 'Otragh'),
+            'business_phone' => null,
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'invoice_number' => $order->order_number,
+            'items' => $order->items->map(static fn ($item): array => [
+                'name' => $item->name,
+                'quantity' => (float) $item->quantity,
+                'unit' => $item->unit->value,
+                'unit_price' => (int) $item->unit_price,
+                'line_subtotal' => (int) $item->line_subtotal,
+            ])->values()->all(),
+            'subtotal' => (int) $order->subtotal,
+            'discount_amount' => (int) $order->discount_amount,
+            'tax_amount' => (int) $order->tax_amount,
+            'delivery_fee' => (int) $order->delivery_fee,
+            'total_amount' => (int) $order->total_amount,
+            'paid_amount' => $this->paidAmount($order),
+            'payable_amount' => (int) $link->payable_amount,
+            'currency' => 'IRT',
+            'order_status' => $order->status->value,
+            'link_status' => $link->status,
+            'payment_status' => $this->paymentStatus($order),
+            'amount_changed' => (int) $order->total_amount !== (int) $link->invoice_amount_snapshot,
+            'note' => $link->note,
+            'expires_at' => $link->expires_at->toIso8601String(),
+            'created_at' => $link->created_at?->toIso8601String(),
+            'latest_payment' => $latestPayment === null ? null : $this->publicPaymentPayload($latestPayment),
+        ];
+    }
+
+    public function disable(PaymentLink $link, User $actor, ?string $reason = null): PaymentLink
+    {
+        return DB::transaction(function () use ($link, $actor, $reason): PaymentLink {
+            $locked = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'active') {
+                $locked->forceFill([
+                    'status' => 'disabled',
+                    'active_order_id' => null,
+                    'disabled_at' => Carbon::now('UTC'),
+                    'disabled_reason' => $reason,
+                ])->save();
+            }
+
+            $this->auditLogger->record(
+                action: 'payment_link.disabled',
+                resourceType: 'payment_link',
+                resourceId: (string) $locked->id,
+                after: ['status' => $locked->status, 'reason' => $reason],
+                actor: $actor,
+            );
+
+            return $locked->refresh();
+        });
+    }
+
+    public function findByToken(string $token): PaymentLink
+    {
+        if (! preg_match('/^[A-Za-z0-9]{24}$/', $token)) {
+            throw new NotFoundHttpException();
+        }
+
+        $link = PaymentLink::query()
+            ->where('token_hash', hash('sha256', $token))
+            ->first();
+
+        if ($link === null) {
+            throw new NotFoundHttpException();
+        }
+
+        return $link;
+    }
+
+    private function assertOrderPayable(Order $order): void
+    {
+        if ($order->payment_method !== PaymentMethod::Online) {
+            throw ValidationException::withMessages([
+                'order' => ['لینک پرداخت آنلاین فقط برای فاکتورهای با روش پرداخت آنلاین قابل ایجاد است.'],
+            ]);
+        }
+
+        if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+            throw ValidationException::withMessages([
+                'order' => ['برای سفارش لغوشده یا باطل‌شده نمی‌توان لینک پرداخت ساخت.'],
+            ]);
+        }
+
+        if ((int) $order->total_amount <= 0) {
+            throw ValidationException::withMessages([
+                'order' => ['مبلغ فاکتور باید بیشتر از صفر باشد.'],
+            ]);
+        }
+    }
+
+    private function synchronizeLinkState(PaymentLink $link, Order $order): void
+    {
+        if ($link->status !== 'active') {
+            return;
+        }
+
+        $nextStatus = null;
+        if ($order->status === OrderStatus::Cancelled || $order->status === OrderStatus::Voided) {
+            $nextStatus = 'cancelled';
+        } elseif ((int) $order->total_amount !== (int) $link->invoice_amount_snapshot) {
+            $nextStatus = 'amount_changed';
+        } elseif ($link->expires_at->isPast()) {
+            $nextStatus = 'expired';
+        } elseif ($order->payments()->where('status', PaymentStatus::Paid)->exists()) {
+            $nextStatus = 'paid';
+        }
+
+        if ($nextStatus !== null) {
+            $link->forceFill(['status' => $nextStatus, 'active_order_id' => null])->save();
+        }
+    }
+
+    private function paidAmount(Order $order): int
+    {
+        return (int) $order->payments()->where('status', PaymentStatus::Paid)->sum('amount');
+    }
+
+    private function paymentStatus(Order $order): string
+    {
+        if ($order->payments()->where('status', PaymentStatus::Paid)->exists()) {
+            return 'paid';
+        }
+
+        $latest = $order->payments()->latest('id')->first();
+
+        return $latest?->status->value ?? 'unpaid';
+    }
+
+    private function cannotCreateReason(Order $order, int $remaining, string $paymentStatus): string
+    {
+        if ($paymentStatus === 'paid') {
+            return 'فاکتور پرداخت شده است.';
+        }
+        if ($remaining <= 0) {
+            return 'مانده قابل پرداخت وجود ندارد.';
+        }
+        if ($order->payment_method !== PaymentMethod::Online) {
+            return 'روش پرداخت سفارش آنلاین نیست.';
+        }
+
+        return 'وضعیت سفارش اجازه ایجاد لینک پرداخت را نمی‌دهد.';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function adminLinkPayload(PaymentLink $link): array
+    {
+        $latest = $link->payments->sortByDesc('id')->first();
+
+        return [
+            'id' => $link->id,
+            'order_id' => $link->order_id,
+            'order_number' => $link->order?->order_number,
+            'token_preview' => substr($link->token_hash, 0, 8).'…',
+            'url' => null,
+            'status' => $link->status,
+            'payment_status' => $latest?->status->value ?? 'unpaid',
+            'invoice_total' => (int) $link->invoice_amount_snapshot,
+            'paid_amount' => $latest?->status === PaymentStatus::Paid ? (int) $latest->amount : 0,
+            'payable_amount' => (int) $link->payable_amount,
+            'invoice_amount_snapshot' => (int) $link->invoice_amount_snapshot,
+            'currency' => $link->currency,
+            'note' => $link->note,
+            'expires_at' => $link->expires_at->toIso8601String(),
+            'created_at' => $link->created_at?->toIso8601String(),
+            'updated_at' => $link->updated_at?->toIso8601String(),
+            'disabled_at' => $link->disabled_at?->toIso8601String(),
+            'disabled_reason' => $link->disabled_reason,
+            'sms_sent_at' => $link->sms_sent_at?->toIso8601String(),
+            'sms_count' => (int) $link->sms_count,
+            'attempts_count' => $link->payments->count(),
+            'last_attempt' => $latest === null ? null : $this->attemptPayload($latest),
+            'attempts' => $link->payments->sortByDesc('id')->map(fn (Payment $payment): array => $this->attemptPayload($payment))->values()->all(),
+        ];
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Collection<int, Payment>  $payments
+     * @return list<array<string, mixed>>
+     */
+    private function attemptPayloads($payments): array
+    {
+        return $payments->sortByDesc('id')->map(fn (Payment $payment): array => $this->attemptPayload($payment))->values()->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function attemptPayload(Payment $payment): array
+    {
+        $attempt = $payment->attempts->sortByDesc('id')->first();
+
+        return [
+            'id' => $payment->id,
+            'payment_id' => $payment->id,
+            'order_id' => $payment->order_id,
+            'payment_link_id' => $payment->payment_link_id,
+            'gateway' => 'zibal',
+            'status' => $payment->status->value,
+            'amount' => (int) $payment->amount,
+            'currency' => $payment->currency,
+            'track_id' => $payment->authority,
+            'ref_number' => $payment->ref_id,
+            'card_number' => $payment->card_pan,
+            'gateway_status' => $attempt?->provider_status_code,
+            'result_code' => $attempt?->provider_status_code,
+            'message' => $attempt?->error_message,
+            'created_at' => $payment->created_at?->toIso8601String(),
+            'verified_at' => $payment->paid_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function publicPaymentPayload(Payment $payment): array
+    {
+        return [
+            'id' => $payment->id,
+            'status' => $payment->status->value,
+            'track_id' => $payment->authority,
+            'ref_number' => $payment->ref_id,
+            'card_number' => $payment->card_pan,
+            'message' => null,
+            'verified_at' => $payment->paid_at?->toIso8601String(),
+            'created_at' => $payment->created_at?->toIso8601String(),
+        ];
+    }
+}
