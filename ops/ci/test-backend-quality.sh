@@ -32,7 +32,6 @@ required_paths=(
   '/admin/retention-policy:'
   '/orders/{order}/payments:'
   '/payments/zibal/callback:'
-  '/payments/zarinpal/callback:'
   '/storefront:'
 )
 
