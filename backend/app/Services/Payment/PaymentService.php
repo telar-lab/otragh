@@ -474,6 +474,10 @@ final class PaymentService
             return ['payment' => null, 'outcome' => 'not_found'];
         }
 
+        if ($payment->review_required_at !== null) {
+            return ['payment' => $payment, 'outcome' => 'review_required'];
+        }
+
         if ($payment->status === PaymentStatus::Paid) {
             return ['payment' => $payment, 'outcome' => 'already_paid'];
         }
@@ -485,6 +489,9 @@ final class PaymentService
         if ($providerFailed) {
             return DB::transaction(function () use ($payment, $failureMessage): array {
                 $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+                if ($locked->review_required_at !== null) {
+                    return ['payment' => $locked, 'outcome' => 'review_required'];
+                }
                 if ($locked->status === PaymentStatus::Paid) {
                     return ['payment' => $locked, 'outcome' => 'already_paid'];
                 }
@@ -505,7 +512,8 @@ final class PaymentService
         } catch (Throwable $e) {
             DB::transaction(function () use ($payment, $e): void {
                 $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
-                if ($locked !== null && in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
+                if ($locked !== null && $locked->review_required_at === null
+                    && in_array($locked->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)) {
                     $this->recordFailedAttempt($locked, PaymentAttemptType::Verify, $e->getMessage());
                 }
             });
@@ -517,6 +525,9 @@ final class PaymentService
         return DB::transaction(function () use ($payment, $verification): array {
             $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
+            if ($locked->review_required_at !== null) {
+                return ['payment' => $locked, 'outcome' => 'review_required'];
+            }
             if ($locked->status === PaymentStatus::Paid) {
                 return ['payment' => $locked, 'outcome' => 'already_paid'];
             }
@@ -525,7 +536,13 @@ final class PaymentService
                 return ['payment' => $locked, 'outcome' => $locked->status->value];
             }
 
-            if (in_array($verification['state'], ['unknown', 'review_required'], true)) {
+            if ($verification['state'] === 'review_required') {
+                $this->markReviewRequired($locked);
+
+                return ['payment' => $locked, 'outcome' => 'review_required'];
+            }
+
+            if ($verification['state'] === 'unknown') {
                 Log::warning('Payment verify was inconclusive or needs review; payment left pending.', [
                     'payment_id' => $locked->id,
                     'provider_code' => $verification['code'],
@@ -555,6 +572,7 @@ final class PaymentService
         Payment::query()
             ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Redirected])
             ->whereNotNull('authority')
+            ->whereNull('review_required_at')
             ->where('created_at', '<=', $threshold)
             ->chunkById(50, function ($payments) use (&$count): void {
                 foreach ($payments as $payment) {
@@ -788,6 +806,10 @@ final class PaymentService
      */
     private function markPaid(Payment $payment, array $result): void
     {
+        if ($payment->review_required_at !== null) {
+            return;
+        }
+
         $payment->forceFill([
             'status' => PaymentStatus::Paid,
             'active_order_id' => null,
@@ -816,6 +838,10 @@ final class PaymentService
 
     private function markFailed(Payment $payment): void
     {
+        if ($payment->review_required_at !== null) {
+            return;
+        }
+
         $payment->forceFill([
             'status' => PaymentStatus::Failed,
             'active_order_id' => null,
