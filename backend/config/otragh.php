@@ -45,7 +45,6 @@ return [
         'driver' => env('OTRAGH_PAYMENT_DRIVER', 'fake'),
         'reconciliation' => [
             'enabled' => filter_var(env('OTRAGH_PAYMENT_RECONCILIATION_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
-            'schedule_minutes' => 15,
         ],
     ],
 
