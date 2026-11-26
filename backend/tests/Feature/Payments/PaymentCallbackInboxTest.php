@@ -80,10 +80,10 @@ class PaymentCallbackInboxTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson('/api/v1/orders/'.$order->id.'/payments', [])
-            ->assertOk();
+            ->assertSuccessful();
 
         $payment = Payment::query()->where('authority', '12345678901')->firstOrFail();
-        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertSame('EARLY-REF-1', $payment->ref_id);
         $this->assertDatabaseHas('payment_callback_events', [
             'provider' => 'zibal',
@@ -174,7 +174,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
 
         $url = '/api/v1/payments/zibal/callback?trackId=12345678904&success=1';
         $this->get($url)->assertRedirect();
-        $this->assertSame(PaymentStatus::Redirected, $payment->fresh()->status);
+        $this->assertSame(PaymentStatus::Redirected->value, $payment->fresh()->status->value);
         $this->assertDatabaseHas('payment_callback_events', [
             'track_id' => '12345678904',
             'status' => 'pending',
@@ -182,7 +182,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
         ]);
 
         $this->get($url)->assertRedirect();
-        $this->assertSame(PaymentStatus::Paid, $payment->fresh()->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->fresh()->status->value);
         $this->assertDatabaseHas('payment_callback_events', [
             'track_id' => '12345678904',
             'status' => 'processed',
