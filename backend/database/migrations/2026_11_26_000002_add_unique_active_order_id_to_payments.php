@@ -10,7 +10,7 @@ return new class extends Migration
     public function up(): void
     {
         if (! Schema::hasColumn('payments', 'active_order_id')) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'D1 unique index migration blocked: lifecycle columns must be installed first.'
             );
         }

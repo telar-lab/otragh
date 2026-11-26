@@ -17,7 +17,7 @@ return new class extends Migration
             ->exists();
 
         if ($duplicateActiveOrders) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'D1 migration blocked: Q2 must be zero; multiple active payments exist for at least one order.'
             );
         }
