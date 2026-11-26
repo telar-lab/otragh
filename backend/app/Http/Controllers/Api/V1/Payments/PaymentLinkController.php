@@ -98,7 +98,7 @@ final class PaymentLinkController extends Controller
         $validated = $request->validate(['reason' => ['sometimes', 'nullable', 'string', 'max:500']]);
         $link = $links->disable($paymentLink, $this->admin($request), $validated['reason'] ?? null);
 
-        return ApiResponse::success(['link' => $links->adminOrderLinks($link->order)['links'][0] ?? null]);
+        return ApiResponse::success(['link' => $links->adminLink($link)]);
     }
 
     public function resend(
