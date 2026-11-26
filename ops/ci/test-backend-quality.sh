@@ -46,13 +46,14 @@ echo "OpenAPI contract path markers passed"
 
 deploy_script="$project_root/ops/cpanel/deploy-backend.sh"
 poll_script="$project_root/ops/cpanel/poll-and-deploy-backend.sh"
+config_clear_line="$(grep -nF 'artisan config:clear' "$deploy_script" | cut -d: -f1)"
 preflight_line="$(grep -nF 'artisan otragh:validate-environment --deploy --release-sha="$release_id"' "$deploy_script" | cut -d: -f1)"
 migration_line="$(grep -nF 'artisan migrate --force' "$deploy_script" | cut -d: -f1)"
 switch_line="$(grep -nF 'ln -sfn "$release_dir" "$APP_ROOT/current"' "$deploy_script" | cut -d: -f1)"
 publish_line="$(grep -nF 'sync_public_assets "$release_dir/public" "$PUBLIC_PATH"' "$deploy_script" | cut -d: -f1)"
 
-if [[ -z "$preflight_line" || -z "$migration_line" || -z "$switch_line" || -z "$publish_line" ]] \
-  || (( preflight_line >= migration_line || migration_line >= switch_line || switch_line >= publish_line )); then
+if [[ -z "$config_clear_line" || -z "$preflight_line" || -z "$migration_line" || -z "$switch_line" || -z "$publish_line" ]] \
+  || (( config_clear_line >= preflight_line || preflight_line >= migration_line || migration_line >= switch_line || switch_line >= publish_line )); then
   echo "Backend deploy must validate release preflight before migrations and publish code only afterward." >&2
   exit 1
 fi
