@@ -98,8 +98,8 @@ final class PaymentLinkSmsService
                 $templateId,
                 [
                     ['name' => 'NAME', 'value' => $this->clip((string) ($customer->name ?: 'مشتری'))],
-                    ['name' => 'PRICE', 'value' => $this->clip((string) $order->order_number)],
-                    ['name' => 'CODE', 'value' => $this->clip(PersianDigits::tomanAmount((int) $locked->payable_amount))],
+                    ['name' => 'PRICE', 'value' => $this->clip(PersianDigits::tomanAmount((int) $locked->payable_amount))],
+                    ['name' => 'CODE', 'value' => $this->clip((string) $order->order_number)],
                     ['name' => 'LINK', 'value' => $token],
                     ['name' => 'DOMAIN', 'value' => $this->clip($domain)],
                 ],
