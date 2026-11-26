@@ -1,0 +1,221 @@
+<?php
+
+namespace Tests\Feature\Payments;
+
+use App\Enums\PaymentAttemptType;
+use App\Enums\PaymentStatus;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentAttempt;
+use App\Models\SalesChannel;
+use App\Models\StoreSetting;
+use App\Models\User;
+use App\Services\Payment\PaymentProvider;
+use Database\Seeders\LegalDocumentsSeeder;
+use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Mockery;
+use Tests\ApiTestCase;
+
+class PaymentCallbackInboxTest extends ApiTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
+        $this->seed(LegalDocumentsSeeder::class);
+        config([
+            'otragh.payment.driver' => 'zibal',
+            'services.zibal.merchant_id' => 'zibal',
+            'app.url' => 'https://dev.otragh3.ir',
+        ]);
+    }
+
+    public function test_early_callback_is_durably_queued_then_verified_after_payment_authority_is_committed(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
+            $this->get('/api/v1/payments/zibal/callback?trackId=EARLY-ZIBAL-1&success=1&status=2')
+                ->assertRedirect();
+            $this->assertDatabaseHas('payment_callback_events', [
+                'provider' => 'zibal',
+                'track_id' => 'EARLY-ZIBAL-1',
+                'status' => 'pending',
+            ]);
+
+            return [
+                'authority' => 'EARLY-ZIBAL-1',
+                'redirect_url' => 'https://gateway.zibal.ir/start/EARLY-ZIBAL-1',
+                'expires_at' => Carbon::now('UTC')->addMinutes(30),
+            ];
+        });
+        $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount): array {
+            $this->assertSame('EARLY-ZIBAL-1', $authority);
+            $this->assertSame(0, DB::transactionLevel(), 'Provider HTTP verification must run outside database transactions.');
+
+            return [
+                'ok' => true,
+                'already_verified' => false,
+                'ref_id' => 'EARLY-REF-1',
+                'card_pan' => '6037****1234',
+                'code' => 100,
+                'state' => 'paid',
+                'status' => 1,
+                'amount' => $amount * 10,
+                'expected_amount' => $amount * 10,
+            ];
+        });
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->actingAs($user)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders/'.$order->id.'/payments', [])
+            ->assertCreated();
+
+        $payment = Payment::query()->where('authority', 'EARLY-ZIBAL-1')->firstOrFail();
+        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame('EARLY-REF-1', $payment->ref_id);
+        $this->assertDatabaseHas('payment_callback_events', [
+            'provider' => 'zibal',
+            'track_id' => 'EARLY-ZIBAL-1',
+            'status' => 'processed',
+        ]);
+        $this->assertSame(1, PaymentAttempt::query()
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', PaymentAttemptType::Verify)
+            ->count());
+    }
+
+    public function test_duplicate_early_callbacks_are_deduplicated_without_losing_the_event(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
+            $url = '/api/v1/payments/zibal/callback?trackId=EARLY-ZIBAL-DUP&success=1&status=2';
+            $this->get($url)->assertRedirect();
+            $this->get($url)->assertRedirect();
+
+            $this->assertSame(1, DB::table('payment_callback_events')
+                ->where('provider', 'zibal')
+                ->where('track_id', 'EARLY-ZIBAL-DUP')
+                ->count());
+
+            return [
+                'authority' => 'EARLY-ZIBAL-DUP',
+                'redirect_url' => 'https://gateway.zibal.ir/start/EARLY-ZIBAL-DUP',
+                'expires_at' => Carbon::now('UTC')->addMinutes(30),
+            ];
+        });
+        $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(fn (string $authority, int $amount): array => [
+            'ok' => true,
+            'already_verified' => false,
+            'ref_id' => 'EARLY-REF-DUP',
+            'card_pan' => null,
+            'code' => 100,
+            'state' => 'paid',
+            'status' => 1,
+            'amount' => $amount * 10,
+            'expected_amount' => $amount * 10,
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->actingAs($user)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders/'.$order->id.'/payments', [])
+            ->assertCreated();
+
+        $payment = Payment::query()->where('authority', 'EARLY-ZIBAL-DUP')->firstOrFail();
+        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(1, DB::table('payment_callback_events')
+            ->where('provider', 'zibal')
+            ->where('track_id', 'EARLY-ZIBAL-DUP')
+            ->count());
+    }
+
+    public function test_callback_verification_is_not_performed_inside_a_database_transaction(): void
+    {
+        [$payment] = $this->createRedirectedPayment('ZIBAL-TX-OUTSIDE');
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount): array {
+            $this->assertSame('ZIBAL-TX-OUTSIDE', $authority);
+            $this->assertSame(0, DB::transactionLevel(), 'Provider HTTP verification must run outside database transactions.');
+
+            return [
+                'ok' => true,
+                'already_verified' => false,
+                'ref_id' => 'ZIBAL-TX-REF',
+                'card_pan' => null,
+                'code' => 100,
+                'state' => 'paid',
+                'status' => 1,
+                'amount' => $amount * 10,
+                'expected_amount' => $amount * 10,
+            ];
+        });
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=ZIBAL-TX-OUTSIDE&success=1')
+            ->assertRedirect();
+
+        $this->assertSame(PaymentStatus::Paid, $payment->fresh()->status);
+    }
+
+    private function createOnlineOrder(Customer $customer): Order
+    {
+        $channelId = SalesChannel::query()->where('code', 'storefront')->value('id');
+
+        return Order::query()->create([
+            'order_number' => 'T-CALLBACK-INBOX-'.$customer->id,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channelId,
+            'status' => 'pending',
+            'order_type' => 'immediate',
+            'payment_method' => 'online',
+            'subtotal' => 25000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 25000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'callback-inbox-test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+    }
+
+    /**
+     * @return array{0: Payment, 1: Order}
+     */
+    private function createRedirectedPayment(string $trackId): array
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $order = $this->createOnlineOrder($customer);
+        $payment = Payment::query()->create([
+            'order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Redirected,
+            'amount' => 25000,
+            'currency' => 'IRT',
+            'authority' => $trackId,
+            'version' => 1,
+        ]);
+
+        return [$payment, $order];
+    }
+}
