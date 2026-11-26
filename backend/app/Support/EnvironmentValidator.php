@@ -49,6 +49,25 @@ final class EnvironmentValidator
                     $errors[] = "{$key} is required.";
                 }
             }
+
+            $parameterDefaults = [
+                'SMSIR_PAYMENT_LINK_NAME_PARAM' => 'NAME',
+                'SMSIR_PAYMENT_LINK_ORDER_PARAM' => 'CODE',
+                'SMSIR_PAYMENT_LINK_AMOUNT_PARAM' => 'PRICE',
+                'SMSIR_PAYMENT_LINK_DOMAIN_PARAM' => 'DOMAIN',
+                'SMSIR_PAYMENT_LINK_TOKEN_PARAM' => 'LINK',
+            ];
+            $parameterNames = [];
+            foreach ($parameterDefaults as $key => $default) {
+                $name = $this->string($env, $key, $default);
+                if (! preg_match('/^[A-Za-z][A-Za-z0-9_]{0,31}$/', $name)) {
+                    $errors[] = "{$key} must be a valid SMS.ir template placeholder name.";
+                }
+                $parameterNames[] = strtolower($name);
+            }
+            if (count(array_unique($parameterNames)) !== count($parameterNames)) {
+                $errors[] = 'SMS.ir payment-link template parameter names must be unique.';
+            }
             if ($this->blank($env, 'SMSIR_INVOICE_TEMPLATE_ID')) {
                 $warnings[] = 'SMSIR_INVOICE_TEMPLATE_ID is required for invoice SMS (SMS.ir Verify). OTP uses SMSIR_OTP_TEMPLATE_ID.';
             }
