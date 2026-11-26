@@ -114,3 +114,43 @@ Workflow بک‌اند در `.github/workflows/backend-cpanel.yml` انتشار 
 - تغییر مستقیم سرور/DB/.env توسط Agent: ممنوع.
 
 **Next step واحد:** ابتدا preflight record اصلی Q1–Q6 و نتیجه sanitized بررسی دیتابیس Staging باید از منبع مجاز سرور بازیابی/تأیید شود؛ سپس با Release SHA دقیق، gate آماده شود و workflow روی ref `develop` اجرا گردد. تا آن زمان انتشار را شروع نکنید.
+
+
+## 9. Execution audit refresh — 2026-11-26 (after owner authorized Staging path)
+
+### Current branch and PR snapshot
+
+- `develop` was at `03ec3c8b29c9a48bf19b6c6ac5ebe40c15e5a58d` immediately before this audit refresh; this documentation update will create a newer HEAD. Always refresh branch refs before dispatching a release.
+- `deploy/staging`: `888e71cf0189b6a6fb0aa6d7159a288c26c2183e`.
+- `deploy/frontend`: `bf0df69ced065935a4b543178c9c3fbc9203d709`.
+- `deploy/production`: `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` — unchanged in this work.
+- Staging manifest on `deploy/staging` still reports `source_commit=310d7d9d2572044cfaf4e7c94f589b231003855a`, `build_run_id=45221997249`, built 2026-11-23. It does not contain PR #64 payment changes.
+- PR #64 is merged. Its CI evidence is on PR head `088ba9824753c20b1ddffe5eb03cc821c817442a`; no migration or live Staging test has been executed.
+- Open payment-stack PRs remain visible: #48, #52, #54, #57, #59, #60, #61, #62 and #63. PR #64 aggregates the payment code into `develop`; do not merge those old stacked/duplicate PRs independently. Reconcile/close them only after Staging verification and a final diff/ancestry check.
+- PR #32 (`develop` → `main`) remains open. It is the broad Develop-to-Main integration path and must not be merged before the payment Staging/Production sequence and a separate review of the whole Develop delta.
+
+### Newly confirmed blockers
+
+1. **Host isolation is not verified.** Issue #24 remains open. The deployment guide states that `deploy/frontend` and `deploy/staging` must not both publish to the same `dev.otragh3.ir` document root. The actual cPanel cron entries, Git hooks, config files, document root and private environment file are not available through the connected GitHub/Notion tools. The current branch refs and example config do not prove the live cPanel target. No server-side changes have been made.
+2. **Database preflight record is missing from accessible sources.** Repository and Notion search found no owner preflight record defining Q1 and Q3–Q6. The validator requires all six nonempty, binds approval to exact deploy branch HEAD, and requires Q2 exactly `0`. The D1 migration independently checks active duplicate payments and paid+active conflicts. Do not invent values or mark Q2=0 without a database-backed check.
+3. **Workflow dispatch is a manual human action.** The `develop` workflow uses `workflow_dispatch` only, guards `github.ref == refs/heads/develop`, and publishes to `deploy/staging`. The connected GitHub operations available in this session can read GitHub but do not expose a workflow-dispatch action. The workflow has not been triggered from this session.
+4. **Live HTTP verification was not available from this session.** Attempts to read `https://dev.otragh3.ir/release.json`, `/up`, and `/api/v1/meta` did not return a usable response through the available browser/network path. The last documented successful smoke checks are from the old 2026-11-23 release; they must not be presented as current verification.
+5. **Payment runtime prerequisites are not verified.** Zibal sandbox default is available outside production if `OTRAGH_PAYMENT_DRIVER=zibal` and the Staging callback URL are set. Card-to-card remains disabled until private Staging bank settings are configured. SMS payment template `548987` was approved by the owner but its Staging env setting and exact SMS.ir placeholders remain unverified. No SMS test is authorized by this report.
+
+### GitHub status comments recorded
+
+- Issue #26: blocked pending owner preflight evidence, host isolation check and Staging sandbox QC.
+- Issue #33: blocked pending actual cPanel publisher isolation, preflight and manual workflow dispatch.
+- Issue #24: host-side inspection remains blocked; sanitized evidence or authorized hosting access is required.
+
+### Execution sequence from here
+
+1. Obtain sanitized read-only evidence of the actual cPanel frontend/backend cron/hooks, target document root and branch mapping. Confirm the frontend publisher is disabled for the shared Staging root before backend cutover.
+2. Obtain the real owner preflight record and a sanitized DB preflight result; verify Q2=0 and no conflicting paid+active records. Do not place secrets, DB credentials, bank data or raw customer data in GitHub/Notion.
+3. Refresh `develop` HEAD. Run the manual backend workflow with Branch=`develop`; wait for CI and confirm `deploy/staging` advances to the package generated from that exact source SHA.
+4. Verify live `release.json`, `/up`, `/api/v1/meta`, admin invoice UI, Zibal sandbox request/redirect/callback/Verify, duplicate and concurrent attempts, timeout/unknown states, dry-run reconciliation, and card-to-card only if safely configured. Keep SMS disabled unless separately authorized.
+5. Record evidence on Issues #26/#33/#51/#56/#58. Keep all payment issues open until their runtime acceptance criteria pass.
+6. Only after complete Staging QC, prepare the exact packaged `deploy/staging` SHA for Production. Production promotion is a separate manual operation and still requires a fresh explicit owner approval at that point.
+7. After Production is confirmed healthy, review the full `develop` delta and PR #32, then integrate the remaining changes in small reviewed batches. Do not merge all of `develop` to `main` as an unreviewed bulk action.
+
+**Current state:** repository-side payment implementation and CI are complete; Staging release is blocked on external host/database evidence and manual workflow execution. Production remains untouched.
