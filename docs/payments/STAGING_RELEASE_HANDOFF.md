@@ -200,13 +200,15 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - Production: untouched; no promotion is authorized.
 
 
+
 ## 9. زمان‌بندی Reconciliation — غیرفعال تا تأیید Release Readiness
 
 - Job خودکار `ReconcilePendingPaymentsJob` فقط وقتی وارد Scheduler می‌شود که مقدار خصوصی `OTRAGH_PAYMENT_RECONCILIATION_ENABLED=true` باشد.
-- مقدار پیش‌فرض در config برابر `false` است؛ بنابراین صرف deploy کد، Scheduler را فعال نمی‌کند.
-- در صورت فعال‌سازی کنترل‌شده، cadence ثابت **هر ۱۵ دقیقه** است و `withoutOverlapping` از اجرای هم‌پوشان جلوگیری می‌کند.
-- PaymentService فقط پرداخت‌های Pending/Redirected دارای authority و فاقد `review_required_at` را بررسی می‌کند؛ تازگی بررسی ۳۰ دقیقه و claim lease برابر ۱۲۰ ثانیه است.
-- سقف تلاش خودکار reconciliation برابر ۸ attempt است؛ پس از رسیدن به سقف، Payment به مسیر manual review می‌رود. callback retry نیز backoff افزایشی با سقف ۳۰ دقیقه و حداکثر ۸ تلاش دارد.
-- `payments:reconcile-pending` همچنان ابزار دستی و Auditدار است؛ scheduler از Job استفاده می‌کند و Command دستی را با `--confirm` اجرا نمی‌کند.
-- این PR فقط قابلیت gated را اضافه می‌کند. فعال‌سازی در فایل خصوصی `.env`، تغییر Cron یا اجرای Job روی Staging/Production در این مرحله انجام نشده است.
-- فعال‌سازی Staging فقط پس از Q1–Q6 معتبر، deploy دقیق SHA، Preflight موفق و QC اولیه مجاز است. Production نیازمند QC PASS و تأیید جداگانه مالک است.
+- مقدار پیش‌فرض در config و `.env.example` برابر `false` است؛ صرف deploy کد، Scheduler را فعال نمی‌کند.
+- در صورت فعال‌سازی کنترل‌شده، cadence ثابت **هر ۱۵ دقیقه** است و `withoutOverlapping(30)` از اجرای هم‌پوشان جلوگیری می‌کند.
+- `EnvironmentValidator` فعال‌سازی را روی Host رسمی Production رد می‌کند؛ Staging فقط پس از Release دقیق، Preflight و QC اولیه می‌تواند با اقدام صریح مالک فعال شود.
+- PaymentService فقط پرداخت‌های Pending/Redirected دارای authority و فاقد `review_required_at` را بررسی می‌کند؛ freshness برابر ۳۰ دقیقه، claim lease برابر ۱۲۰ ثانیه، سقف تلاش خودکار ۸ و callback backoff با سقف ۳۰ دقیقه/۸ تلاش است.
+- پس از سقف تلاش خودکار، Payment به مسیر manual review می‌رود. وضعیت‌های unknown/review_required هرگز خودکار Paid یا Failed نمی‌شوند.
+- `payments:reconcile-pending` همچنان ابزار دستی و Auditدار است؛ Command دستی بدون `--confirm` dry-run می‌ماند.
+- این PR فقط قابلیت gated را اضافه می‌کند؛ هیچ فایل private `.env`، Cron یا محیط واقعی تغییر نکرده است.
+
