@@ -161,7 +161,7 @@ class ZibalReconciliationTest extends ApiTestCase
 
         $service = app(PaymentService::class);
         $this->assertSame(1, $service->reconcilePending());
-        $this->assertSame(1, $service->reconcilePending());
+        $this->assertSame(0, $service->reconcilePending());
 
         $payment->refresh();
         $this->assertSame(PaymentStatus::Redirected, $payment->status);
@@ -319,7 +319,13 @@ class ZibalReconciliationTest extends ApiTestCase
             'Payments must persist the canonical review_required timestamp.',
         );
 
-        $this->assertNull($payment->fresh()->review_required_at);
+        $payment->forceFill(['review_required_at' => now('UTC')]);
+        $payment->save();
+        Http::fake();
+
+        $this->assertSame(0, app(PaymentService::class)->reconcilePending());
+        $this->assertNotNull($payment->fresh()->review_required_at);
+        Http::assertNothingSent();
     }
 
     /**
