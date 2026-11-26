@@ -19,7 +19,7 @@ final class ZibalCallbackController extends Controller
     {
         $trackId = (string) $request->query('trackId', '');
 
-        if ($trackId === '') {
+        if ($trackId === '' || strlen($trackId) > 64 || ! ctype_digit($trackId)) {
             return redirect()->to(rtrim((string) config('app.url'), '/').'/orders?payment=invalid');
         }
 
