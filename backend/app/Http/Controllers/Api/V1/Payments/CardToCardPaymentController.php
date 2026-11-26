@@ -22,11 +22,11 @@ final class CardToCardPaymentController extends Controller
     ): JsonResponse {
         $validated = $request->validate([
             'receipt' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'transfer_reference' => ['required', 'string', 'min:6', 'max:64'],
+            'transfer_reference' => ['required', 'string', 'regex:/^[A-Za-z0-9._\\/-]{6,64}$/'],
         ]);
 
         $idempotencyKey = trim((string) $request->header('Idempotency-Key'));
-        if ($idempotencyKey === '' || strlen($idempotencyKey) > 128) {
+        if (! preg_match('/^[A-Za-z0-9._:-]{8,128}$/', $idempotencyKey)) {
             throw ValidationException::withMessages([
                 'Idempotency-Key' => ['A valid Idempotency-Key header is required.'],
             ]);
