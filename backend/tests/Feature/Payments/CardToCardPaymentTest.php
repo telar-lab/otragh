@@ -45,7 +45,7 @@ class CardToCardPaymentTest extends ApiTestCase
             ->assertJsonPath('data.card_to_card.available', true)
             ->assertJsonPath('data.card_to_card.bank_name', 'بانک آزمایشی')
             ->assertJsonPath('data.card_to_card.account_name', 'فروشگاه اتراق')
-            ->assertJsonPath('data.card_to_card.card_number', '6037990000000000')
+            ->assertJsonPath('data.card_to_card.card_number', str_repeat('6', 16))
             ->assertJsonMissingPath('data.card_to_card.receipt_path')
             ->assertJsonMissingPath('data.customer_phone');
     }
