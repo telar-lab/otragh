@@ -6,6 +6,7 @@ use App\Enums\SmsMessageStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SalesChannel;
+use App\Models\PaymentLinkSmsMessage;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Payment\PaymentLinkService;
@@ -85,7 +86,7 @@ class PaymentLinkSmsTest extends ApiTestCase
         $response->assertUnprocessable()
             ->assertJsonPath('code', 'VALIDATION_FAILED');
         $this->assertDatabaseHas('payment_links', ['id' => $link->id, 'sms_count' => 0]);
-        $this->assertSame(0, SmsMessage::query()->where('payment_link_id', $link->id)->count());
+        $this->assertSame(0, SmsMessage::query()->where('order_id', $order->id)->count());
     }
 
     public function test_payment_link_sms_is_capped_at_three_attempts(): void
