@@ -9,9 +9,11 @@ use App\Models\Payment;
 use App\Models\SalesChannel;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
+#[Group('mysql')]
 class MySqlPaymentReservationConcurrencyTest extends TestCase
 {
     use DatabaseMigrations;
