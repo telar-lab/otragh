@@ -63,17 +63,17 @@ before="$("$git_bin" -C "$repository_root" rev-parse HEAD)"
 "$git_bin" -C "$repository_root" merge --ff-only "origin/$DEPLOY_BRANCH"
 after="$("$git_bin" -C "$repository_root" rev-parse HEAD)"
 
-if [[ "$before" == "$after" ]]; then
-  log "No backend release changes detected"
-  run_prune
-  exit 0
-fi
-
 deployed_marker="${PUBLIC_PATH:-$HOME/dev.otragh3.ir}/.otragh-release"
 if [[ -f "$deployed_marker" ]] && [[ "$(tr -d '\r\n' < "$deployed_marker")" == "$after" ]]; then
   log "Release $after is already deployed"
   run_prune
   exit 0
+fi
+
+if [[ "$before" == "$after" ]]; then
+  log "Release $after is present but not marked deployed; retrying after preflight or deployment recovery"
+else
+  log "New backend release detected: $after"
 fi
 
 /bin/bash "$script_dir/deploy-backend.sh"
