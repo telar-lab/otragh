@@ -165,9 +165,19 @@ final class ReviewUnknownPaymentsCommand extends Command
     /** @return Collection<int, PaymentCallbackEvent> */
     private function orphanedCallbackEvents(bool $lockForUpdate = false): Collection
     {
+        $staleClaimThreshold = now('UTC')->subSeconds(120);
         $query = PaymentCallbackEvent::query()
             ->where('provider', 'zibal')
-            ->whereIn('status', ['pending', 'processing'])
+            ->where(function ($query) use ($staleClaimThreshold): void {
+                $query->where('status', 'pending')
+                    ->orWhere(function ($processing) use ($staleClaimThreshold): void {
+                        $processing->where('status', 'processing')
+                            ->where(function ($stale) use ($staleClaimThreshold): void {
+                                $stale->whereNull('processing_started_at')
+                                    ->orWhere('processing_started_at', '<=', $staleClaimThreshold);
+                            });
+                    });
+            })
             ->whereNotExists(function ($query): void {
                 $query->selectRaw('1')
                     ->from('payments')
