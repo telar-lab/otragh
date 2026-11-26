@@ -44,7 +44,7 @@ final class EnvironmentValidator
             $errors[] = 'OTRAGH_SMS_DRIVER must be fake or smsir.';
         }
         if ($smsDriver === 'smsir') {
-            foreach (['SMSIR_API_KEY', 'SMSIR_OTP_TEMPLATE_ID'] as $key) {
+            foreach (['SMSIR_API_KEY', 'SMSIR_OTP_TEMPLATE_ID', 'SMSIR_PAYMENT_LINK_TEMPLATE_ID'] as $key) {
                 if ($this->blank($env, $key)) {
                     $errors[] = "{$key} is required.";
                 }
