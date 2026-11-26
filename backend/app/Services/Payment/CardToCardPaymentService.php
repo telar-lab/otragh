@@ -98,6 +98,7 @@ final class CardToCardPaymentService
 
         try {
             $submission = DB::transaction(function () use ($link, $receiptPath, $transferReference, $idempotencyKey): CardToCardSubmission {
+                $order = Order::query()->whereKey($link->order_id)->lockForUpdate()->firstOrFail();
                 $lockedLink = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->firstOrFail();
                 $duplicate = CardToCardSubmission::query()
                     ->where('payment_link_id', $lockedLink->id)
@@ -108,7 +109,6 @@ final class CardToCardPaymentService
                     return $duplicate;
                 }
 
-                $order = Order::query()->whereKey($lockedLink->order_id)->lockForUpdate()->firstOrFail();
                 $this->assertLinkAcceptsCardToCard($lockedLink, $order);
 
                 $activeZibalPayment = Payment::query()
@@ -209,14 +209,13 @@ final class CardToCardPaymentService
         }
 
         return DB::transaction(function () use ($submission, $actor, $decision, $reason): CardToCardSubmission {
+            $order = Order::query()->whereKey($submission->order_id)->lockForUpdate()->firstOrFail();
+            $link = PaymentLink::query()->whereKey($submission->payment_link_id)->lockForUpdate()->firstOrFail();
             $locked = CardToCardSubmission::query()->whereKey($submission->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== 'pending_review') {
                 throw new HttpException(409, 'این درخواست قبلاً بررسی شده است.');
             }
-
-            $order = Order::query()->whereKey($locked->order_id)->lockForUpdate()->firstOrFail();
-            $link = PaymentLink::query()->whereKey($locked->payment_link_id)->lockForUpdate()->firstOrFail();
 
             if ($decision === 'approve') {
                 $this->assertLinkAcceptsCardToCard($link, $order);
