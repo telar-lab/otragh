@@ -474,7 +474,7 @@ final class PaymentLinkService
             'payment_id' => $payment->id,
             'order_id' => $payment->order_id,
             'payment_link_id' => $payment->payment_link_id,
-            'gateway' => 'zibal',
+            'gateway' => $payment->provider,
             'status' => $payment->status->value,
             'amount' => (int) $payment->amount,
             'currency' => $payment->currency,
@@ -496,6 +496,7 @@ final class PaymentLinkService
     {
         return [
             'id' => $payment->id,
+            'gateway' => $payment->provider,
             'status' => $payment->status->value,
             'track_id' => $payment->authority,
             'ref_number' => $payment->ref_id,
