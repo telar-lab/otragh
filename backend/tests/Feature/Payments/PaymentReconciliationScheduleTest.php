@@ -9,6 +9,8 @@ class PaymentReconciliationScheduleTest extends TestCase
 {
     public function test_reconciliation_is_scheduled_every_five_minutes_and_gated_by_environment_flag(): void
     {
+        require_once base_path('routes/console.php');
+
         $event = collect(Schedule::events())
             ->first(static fn ($event): bool => $event->description === 'otragh-payment-reconciliation');
 
