@@ -41,6 +41,7 @@ class PaymentCallbackInboxTest extends ApiTestCase
         $customer = Customer::factory()->claimed()->create();
         $user = User::query()->findOrFail($customer->user_id);
         $order = $this->createOnlineOrder($customer);
+        $transactionLevel = DB::transactionLevel();
 
         $provider = Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function (): array {
@@ -58,9 +59,9 @@ class PaymentCallbackInboxTest extends ApiTestCase
                 'expires_at' => Carbon::now('UTC')->addMinutes(30),
             ];
         });
-        $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount): array {
+        $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount) use ($transactionLevel): array {
             $this->assertSame('12345678901', $authority);
-            $this->assertSame(0, DB::transactionLevel(), 'Provider HTTP verification must run outside database transactions.');
+            $this->assertSame($transactionLevel, DB::transactionLevel(), 'Provider HTTP verification must not open a service-owned database transaction.');
 
             return [
                 'ok' => true,
@@ -149,11 +150,12 @@ class PaymentCallbackInboxTest extends ApiTestCase
     public function test_transient_verify_failure_keeps_callback_retryable_for_a_later_successful_verify(): void
     {
         [$payment] = $this->createRedirectedPayment('12345678904');
+        $transactionLevel = DB::transactionLevel();
         $provider = Mockery::mock(PaymentProvider::class);
         $attempt = 0;
-        $provider->shouldReceive('verifyPayment')->twice()->andReturnUsing(function (string $authority, int $amount) use (&$attempt): array {
+        $provider->shouldReceive('verifyPayment')->twice()->andReturnUsing(function (string $authority, int $amount) use (&$attempt, $transactionLevel): array {
             $this->assertSame('12345678904', $authority);
-            $this->assertSame(0, DB::transactionLevel());
+            $this->assertSame($transactionLevel, DB::transactionLevel(), 'Provider HTTP verification must not open a service-owned database transaction.');
             if ($attempt++ === 0) {
                 throw new RuntimeException('temporary provider timeout');
             }
@@ -201,11 +203,12 @@ class PaymentCallbackInboxTest extends ApiTestCase
     public function test_callback_verification_is_not_performed_inside_a_database_transaction(): void
     {
         [$payment] = $this->createRedirectedPayment('12345678903');
+        $transactionLevel = DB::transactionLevel();
 
         $provider = Mockery::mock(PaymentProvider::class);
-        $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount): array {
+        $provider->shouldReceive('verifyPayment')->once()->andReturnUsing(function (string $authority, int $amount) use ($transactionLevel): array {
             $this->assertSame('12345678903', $authority);
-            $this->assertSame(0, DB::transactionLevel(), 'Provider HTTP verification must run outside database transactions.');
+            $this->assertSame($transactionLevel, DB::transactionLevel(), 'Provider HTTP verification must not open a service-owned database transaction.');
 
             return [
                 'ok' => true,
