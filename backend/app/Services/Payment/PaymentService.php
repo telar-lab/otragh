@@ -144,10 +144,7 @@ final class PaymentService
             ];
         }
 
-        // Only the process that inserted the reservation may call the provider.
-        // A concurrent request can observe "requesting" while that HTTP call is in flight;
-        // it must return 409 rather than create a second provider session for the same Payment.
-        if (! $reservation['created'] || $reservation['payment']->request_state !== 'requesting') {
+        if ($reservation['payment']->request_state !== 'requesting') {
             return $this->activePaymentResponse($payment, $order);
         }
 
