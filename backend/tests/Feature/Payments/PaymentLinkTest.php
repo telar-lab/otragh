@@ -136,7 +136,9 @@ class PaymentLinkTest extends ApiTestCase
                 'payment_method' => PaymentMethod::Cash->value,
             ])->assertOk();
 
-        $this->getJson('/api/v1/payment-links/'.$token)->assertNotFound();
+        $this->getJson('/api/v1/payment-links/'.$token)
+            ->assertOk()
+            ->assertJsonPath('data.link_status', 'cancelled');
 
         $this->assertDatabaseHas('payment_links', [
             'token_hash' => hash('sha256', $token),
