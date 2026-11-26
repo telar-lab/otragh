@@ -20,6 +20,7 @@ use App\Support\Quantity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final class OrderController extends Controller
@@ -27,6 +28,7 @@ final class OrderController extends Controller
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Order::class);
+        $request->validate(['invoice_sms' => ['sometimes', 'string', Rule::in(['sent', 'unsent'])]]);
 
         $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
         $query = Order::query()->with(['customer', 'salesChannel', 'payments']);
@@ -66,6 +68,12 @@ final class OrderController extends Controller
             $query->whereHas('salesChannel', function ($channelQuery) use ($request): void {
                 $channelQuery->where('code', $request->query('sales_channel'));
             });
+        }
+
+        if ($request->query('invoice_sms') === 'sent') {
+            $query->where('invoice_sms_count', '>', 0);
+        } elseif ($request->query('invoice_sms') === 'unsent') {
+            $query->where('invoice_sms_count', 0);
         }
 
         if ($request->filled('customer_id')) {
@@ -219,8 +227,14 @@ final class OrderController extends Controller
             user: $request->user(),
             callback: function () use ($order, $invoiceSms): JsonResponse {
                 $message = $invoiceSms->queueForOrder($order);
+                $order->refresh();
 
-                return ApiResponse::success(SmsMessageResource::make($message)->resolve());
+                return ApiResponse::success([
+                    ...SmsMessageResource::make($message)->resolve(),
+                    'invoice_sms_status' => $order->invoice_sms_status,
+                    'invoice_sms_sent_at' => $order->invoice_sms_sent_at?->toIso8601String(),
+                    'invoice_sms_count' => (int) $order->invoice_sms_count,
+                ]);
             },
         );
     }
