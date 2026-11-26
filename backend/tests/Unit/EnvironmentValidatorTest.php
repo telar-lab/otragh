@@ -47,11 +47,13 @@ class EnvironmentValidatorTest extends TestCase
             'OTRAGH_SMS_DRIVER' => 'smsir',
             'SMSIR_API_KEY' => '',
             'SMSIR_OTP_TEMPLATE_ID' => '',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '',
             'OTRAGH_MONITORING_TOKEN' => 'token',
         ]));
 
         $this->assertContains('SMSIR_API_KEY is required.', $result['errors']);
         $this->assertContains('SMSIR_OTP_TEMPLATE_ID is required.', $result['errors']);
+        $this->assertContains('SMSIR_PAYMENT_LINK_TEMPLATE_ID is required.', $result['errors']);
         $this->assertContains(
             'SMSIR_INVOICE_TEMPLATE_ID is required for invoice SMS (SMS.ir Verify). OTP uses SMSIR_OTP_TEMPLATE_ID.',
             $result['warnings'],
@@ -150,6 +152,7 @@ class EnvironmentValidatorTest extends TestCase
             'SMSIR_API_KEY' => 'key',
             'SMSIR_OTP_TEMPLATE_ID' => '1',
             'SMSIR_INVOICE_TEMPLATE_ID' => '2',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '548987',
             'OTRAGH_PAYMENT_DRIVER' => 'zibal',
             'ZIBAL_MERCHANT_ID' => 'merchant',
             'ZIBAL_CALLBACK_URL' => 'https://otragh3.ir/api/v1/payments/zibal/callback',
