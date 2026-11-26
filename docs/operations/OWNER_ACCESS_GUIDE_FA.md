@@ -1,105 +1,112 @@
-# راهنمای گام‌به‌گام دسترسی مالک (بدون Terminal)
+# راهنمای عملیات مالک Otragh در cPanel — بدون Terminal/SSH
 
-این سند برای وقتی است که cPanel بخش **Terminal/SSH** ندارد. همهٔ کارها از رابط وب انجام می‌شود. هیچ رمز، کلید یا توکنی را در چت، GitHub یا این سند ننویسید.
+**محدودیت قطعی:** پنل cPanel هاست Otragh هیچ Terminal/SSH در اختیار مالک قرار نمی‌دهد. همهٔ مراحل این راهنما فقط با رابط گرافیکی انجام می‌شوند. هیچ دستیار یا توسعه‌دهنده‌ای نباید از مالک اجرای دستور shell یا SSH بخواهد.
 
-> قانون: تغییر مستقیم روی سرور ممنوع است، اما ویرایش فایل `.env` در `shared` توسط مالک لازم است، چون این فایل در مخزن نیست. بعد از هر ویرایش، یک استقرار مجدد (Redeploy) انجام می‌شود تا `config:cache` بازسازی شود.
+هیچ رمز، Token، کلید API، رمز دیتابیس، Merchant ID خصوصی یا اطلاعات بانکی را در چت، GitHub، Issue یا Notion ننویسید.
 
----
+## ۱) ابزارهای در دسترس و روش کار
 
-## ۱) ویرایش فایل محیطی staging با File Manager
+- **File Manager:** مشاهده/ویرایش فایل‌های مجاز، از جمله فایل محیطی خصوصی Staging.
+- **Git Version Control:** مشاهده مخزن‌ها، شاخه checkoutشده و وضعیت مخزن؛ از گزینه Deploy HEAD Commit به‌عنوان جایگزین اسکریپت deploy استفاده نکنید مگر مستندات همان Release صریحاً آن را تأیید کند.
+- **Cron Jobs:** مشاهده/مدیریت زمان‌بندی‌های از قبل پیکربندی‌شده. هیچ Cron موجود را بدون دستورالعمل مرحله‌ای و تأیید مالک تغییر ندهید.
+- **phpMyAdmin:** فقط بررسی دیتابیس و اجرای Queryهای read-only در مرحله Preflight؛ اجرای Migration یا تغییر مستقیم داده از این مسیر ممنوع است.
+- **GitHub Actions UI:** اجرای دستی Workflow انتشار Staging و مشاهده نتیجه آن.
+- **Error Logs / فایل‌های لاگ:** بررسی پیام‌های خطا از طریق رابط cPanel و Debug API مجاز Staging.
 
-1. وارد cPanel شوید (آدرس پنل و نام کاربری را از هاست آذر دارید).
-2. **File Manager** را باز کنید.
-3. در نوار ابزار **Settings** را بزنید و گزینهٔ **Show Hidden Files (dotfiles)** را تیک بزنید، سپس **Save**.
-4. به مسیر خانه بروید و این پوشه را باز کنید: `otragh-app` → `shared`.
-5. روی فایل `.env` راست‌کلیک → **Edit** (یا انتخاب و دکمهٔ Edit).
-6. فقط خطوط لازم را اضافه/اصلاح کنید (بخش‌های ۳ و ۴ و ۵ همین سند)، سپس **Save Changes**.
-7. به من پیام بدهید «`.env` را ذخیره کردم» تا استقرار staging را از GitHub Actions اجرا کنم (این کار `config:cache` را هم می‌سازد). بدون این استقرار، تغییرات `.env` دیده نمی‌شوند.
+اگر کاری با این ابزارها ممکن نیست، آن را صریحاً به‌عنوان محدودیت دسترسی گزارش کنید. Terminal را فرض نکنید.
 
-اگر ویرایشگر cPanel خطا داد، فایل را Download کنید، با Notepad/TextEdit ویرایش کنید و با **Upload → Overwrite** برگردانید. حتماً نام فایل `.env` بماند (پسوند `.txt` نگیرد).
+## ۲) تفکیک محیط‌ها — هرگز جابه‌جا نشوند
 
-> فایل production در مسیر `~/otragh-production-app/shared/.env` است و **تا تأیید نهایی شما دست نمی‌زنیم**.
+| مورد | Staging | Production |
+|---|---|---|
+| دامنه | `https://dev.otragh3.ir` | `https://otragh3.ir` |
+| مخزن cPanel | `otragh-backend` | `otragh-production` |
+| شاخه | `deploy/staging` | `deploy/production` |
+| ریشه برنامه | `~/otragh-app` | `~/otragh-production-app` |
+| مسیر Release | `~/otragh-releases/backend` | `~/otragh-releases/production` |
+| فایل env خصوصی | `~/otragh-app/shared/.env` | `~/otragh-production-app/shared/.env` |
 
----
+در فهرست Git Version Control مالک دقیقاً همین دو مخزن را تأیید کرده است؛ مخزن Frontend جداگانه‌ای در این پنل وجود ندارد. Cronهای Backend Staging، Scheduler و Queue از قبل پیکربندی شده‌اند. Cron مستقلی برای poll/deploy فرانت‌اند در فهرست ارائه‌شده وجود ندارد. این شواهد به معنی مجوز تغییر Production نیست.
 
-## ۲) گرفتن کلید و قالب‌های SMS.ir
+## ۳) مشاهده و ویرایش فایل env مخصوص Staging
 
-1. وارد `https://panel.sms.ir` شوید.
-2. **برنامه‌نویسان → لیست کلیدهای API** → «ایجاد کلید» → کلید را فقط در فایل `.env` بگذارید.
-3. **برنامه‌نویسان → لیست قالب‌ها** → شناسهٔ عددی قالب را بردارید:
-   - قالب OTP (فقط متغیر کد) → `SMSIR_OTP_TEMPLATE_ID`
-   - قالب فاکتور → `SMSIR_INVOICE_TEMPLATE_ID`
-4. متن قالب فاکتور باید دقیقاً شامل خط `https://#DOMAIN#/orders?invoice=#PRICE#` و پارامترهای `NAME,PRICE,CODE,TOKEN,DOMAIN` باشد. هر مقدار حداکثر ۲۵ کاراکتر است (خطای ۱۱۴ = طول مقدار، ۱۱۳ = قالب پیدا نشد، ۱۰/۱۱ = کلید نامعتبر/غیرفعال).
-5. شمارهٔ خط تبلیغاتی/انبوه (اگر دارید) → `SMSIR_LINE_NUMBER`.
+1. وارد cPanel شوید و **File Manager** را باز کنید.
+2. از **Settings** گزینه **Show Hidden Files (dotfiles)** را فعال کنید.
+3. مسیر `otragh-app/shared/.env` را باز کنید.
+4. فقط کلیدهای دقیقاً اعلام‌شده در تسک را تغییر دهید؛ فایل Production را باز یا ویرایش نکنید.
+5. پس از ذخیره، فقط اعلام کنید «تغییر Staging ذخیره شد». مقدار Secretها را ارسال نکنید.
+6. تغییرات env تا زمان اجرای deploy که config cache را بازسازی می‌کند ممکن است در Runtime دیده نشوند.
 
-در `.env` staging این چهار خط را پر کنید:
+اگر ویرایشگر cPanel خطا داد، فایل را از File Manager دانلود، به‌صورت محلی ویرایش و با همان نام و گزینه Overwrite بارگذاری کنید. مراقب باشید فایل به `.env.txt` تبدیل نشود.
 
-```dotenv
-OTRAGH_SMS_DRIVER=smsir
-SMSIR_API_KEY=...
-SMSIR_OTP_TEMPLATE_ID=...
-SMSIR_INVOICE_TEMPLATE_ID=...
-SMSIR_LINE_NUMBER=...   # فقط برای پیامک انبوه؛ برای فاکتور لازم نیست
+## ۴) Preflight دیتابیس پرداخت — فقط بررسی، نه تغییر
+
+قبل از انتشار Migration پرداخت باید شواهد واقعی دیتابیس Staging بررسی شود. Migration دو وضعیت را رد می‌کند:
+- بیش از یک پرداخت فعال با وضعیت `pending` یا `redirected` برای یک سفارش؛
+- وجود هم‌زمان یک پرداخت `paid` و یک پرداخت فعال برای یک سفارش.
+
+این Queryها فقط از phpMyAdmin روی دیتابیس Staging و در تب SQL قابل اجرا هستند. ابتدا نام دیتابیس را در cPanel → **Manage My Databases** بررسی کنید. هرگز این Queryها را روی دیتابیس Production اجرا نکنید.
+
+**تعداد گروه‌های سفارش دارای بیش از یک پرداخت فعال:**
+
+```sql
+SELECT COUNT(*) AS duplicate_active_order_groups
+FROM (
+  SELECT order_id
+  FROM payments
+  WHERE status IN ('pending', 'redirected')
+  GROUP BY order_id
+  HAVING COUNT(*) > 1
+) AS duplicates;
 ```
 
-اگر فقط می‌خواهید خطای پیامک فاکتور را ببینیم، فعلاً `OTRAGH_SMS_DRIVER=fake` را تغییر ندهید؛ ابتدا `OTRAGH_DEBUG_TOKEN` را اضافه کنید (بند ۴) تا علت دقیق از لاگ خوانده شود.
+**تعداد سفارش‌هایی که هم پرداخت Paid و هم پرداخت فعال دارند:**
 
----
-
-## ۳) فعال‌کردن درگاه زیبال روی staging
-
-1. وارد `https://panel.zibal.ir` شوید.
-2. **درگاه پرداخت** → کد مرچنت (Merchant ID) خود را کپی کنید.
-3. آدرس بازگشت (Callback) را این بگذارید: `https://dev.otragh3.ir/api/v1/payments/zibal/callback`
-4. در `.env` staging این خطوط را اضافه/اصلاح کنید:
-
-```dotenv
-OTRAGH_PAYMENT_DRIVER=zibal
-ZIBAL_MERCHANT_ID=...
-ZIBAL_CALLBACK_URL=https://dev.otragh3.ir/api/v1/payments/zibal/callback
-ZIBAL_ALLOWED_RETURN_HOSTS=dev.otragh3.ir
+```sql
+SELECT COUNT(DISTINCT active.order_id) AS paid_with_active_order_groups
+FROM payments AS active
+JOIN payments AS paid ON paid.order_id = active.order_id
+WHERE active.status IN ('pending', 'redirected')
+  AND paid.status = 'paid';
 ```
 
-نکته‌های مهم:
+این Queryها فقط بخشی از Preflight هستند و جایگزین رکورد اصلی Q1–Q6 نمی‌شوند. اگر نتیجه اول غیرصفر یا نتیجه دوم غیرصفر باشد، Migration متوقف می‌ماند و باید موردها با بررسی امن و مجوز مالک تعیین تکلیف شوند؛ هیچ رکوردی را دستی حذف یا تغییر ندهید.
 
-- **قبل از آماده‌شدن مرچنت واقعی** می‌توانید `ZIBAL_MERCHANT_ID=zibal` (مرچنت آزمایشی خود زیبال) بگذارید. در محیط غیر production، اگر این کلید خالی باشد هم به‌صورت خودکار `zibal` استفاده می‌شود.
-- مبلغ در بک‌اند تومان ذخیره می‌شود و فقط یک‌بار در آداپتور زیبال در ۱۰ ضرب می‌شود (ریال).
-- درگاه زیبال بدون تأیید پرداخت سروربه‌سرور تسویه نمی‌کند؛ `success=1` در URL ملاک نیست.
-- زرین‌پال حذف نشده و با `OTRAGH_PAYMENT_DRIVER=zarinpal` به‌عنوان مسیر بازگشت اضطراری کار می‌کند. **production فعلاً دست‌نخورده می‌ماند** تا تست staging تمام شود.
+در Repository تعریف معنایی Q1 و Q3 تا Q6 پیدا نشده است. مقادیر را حدس نزنید و مقدار ساختگی وارد نکنید. Q2 باید دقیقاً رشته `0` باشد و با بررسی دیتابیس پشتیبانی شود. تا وقتی رکورد معتبر Preflight و معنای سؤال‌ها مشخص نشده، انتشار Migration مجاز نیست.
 
----
+## ۵) انتشار کنترل‌شده Staging
 
-## ۴) توکن دیباگ staging (برای خطای «ثبت فاکتور» و پیامک)
+1. ابتدا SHA و وضعیت فعلی شاخه‌ها و Workflow را از GitHub تازه‌خوانی کنید.
+2. پیش از اجرای Workflow، برنامه زمان‌بندی poll/deploy Staging را بررسی کنید تا Release جدید قبل از ثبت Preflight به Migration نرسد. اگر لازم است Cron مربوط به poll/deploy موقتاً متوقف شود، فقط با دستورالعمل دقیق، ثبت وضعیت فعلی و برنامه روشن برای فعال‌سازی مجدد انجام شود؛ Scheduler و Queue را با آن اشتباه نگیرید.
+3. در GitHub → Actions، Workflow **Backend CI and cPanel release** را باز کنید، **Run workflow** را بزنید و حتماً Branch را روی `develop` قرار دهید.
+4. پس از موفقیت Workflow، SHA دقیق بسته‌بندی‌شده در `deploy/staging` را از GitHub بخوانید. SHA منبع `develop` جایگزین آن نیست.
+5. مقدارهای Preflight را فقط پس از تأیید واقعی و برای همان SHA در فایل خصوصی Staging تنظیم کنید. Q1 تا Q6 را از خودتان نسازید.
+6. poll/deploy Cron فقط پس از آماده بودن Preflight مجاز است. پس از deploy، از روی `release.json` و Health endpoint تأیید کنید که همان Release اجرا شده است.
+7. اگر Cron را موقتاً غیرفعال کردید، پس از تکمیل تنظیمات و کنترل دوباره حتماً آن را فعال کنید. هیچ‌گاه آن را رهاشده/خاموش باقی نگذارید.
 
-در `.env` استیجینگ فقط یک خط اضافه کنید (مقدارش را خودتان بسازید؛ مثلاً رشتهٔ تصادفی ۳۲ کاراکتری):
+این مراحل فعلاً فقط برای Staging هستند. هیچ Workflow یا تنظیم Production را اجرا یا تغییر ندهید.
 
-```dotenv
-OTRAGH_DEBUG_TOKEN=...
-```
+## ۶) تنظیمات پرداخت و محدودیت تست
 
-بعد به من بگویید تا با هدر `X-Debug-Token` این‌ها را بخوانم:
+- درگاه آنلاین این محدوده فقط **Zibal** است؛ Zarinpal جزو Scope فعلی نیست.
+- Callback استیجینگ: `https://dev.otragh3.ir/api/v1/payments/zibal/callback`.
+- در محیط غیر Production، Merchant آزمایشی Zibal می‌تواند `zibal` باشد؛ تنظیم واقعی Staging باید با Runtime و خروجی امن تأیید شود.
+- کارت‌به‌کارت به‌صورت پیش‌فرض خاموش است. فقط در صورت تنظیم امن اطلاعات حساب تجاری در env خصوصی Staging فعال شود؛ اطلاعات بانکی در چت/مخزن ثبت نشود.
+- رسید کارت‌به‌کارت فقط `pending_review` می‌سازد و پرداخت را تسویه نمی‌کند. فقط مدیر می‌تواند پس از بررسی آن را تأیید کند.
+- SMS لینک پرداخت فقط پس از کلیک صریح اپراتور ارسال می‌شود. ایجاد سفارش/فاکتور نباید SMS خودکار بفرستد.
+- SMS واقعی و پرداخت واقعی ممنوع‌اند مگر مالک جداگانه و صریحاً مجوز دهد. تست درگاه از Sandbox استفاده می‌کند.
+- Template ID پرداخت `548987` قبلاً توسط مالک تأیید شده؛ وجود آن در env استیجینگ و نام دقیق placeholderهای پنل SMS.ir هنوز باید بدون افشای Secret بررسی شود.
 
-- `GET https://dev.otragh3.ir/api/v1/_debug/logs?grep=Failed%20API`
-- `GET https://dev.otragh3.ir/api/v1/_debug/logs?grep=invoice`
-- `GET https://dev.otragh3.ir/api/v1/_debug/sms-config`
-- `GET https://dev.otragh3.ir/api/v1/_debug/sms-delivery`
+## ۷) روش بررسی لاگ و سلامت
 
-این مسیرها روی production همیشه ۴۰۴ هستند و توکن نباید در production تنظیم شود.
+- ابتدا صفحه `https://dev.otragh3.ir/up` و `https://dev.otragh3.ir/api/v1/meta` را بررسی کنید.
+- در صورت فعال بودن Debug API فقط روی Staging و با توکن محرمانه، از endpointهای مستندشده در `docs/deployment/CPANEL_BACKEND.md` استفاده کنید. مقدار توکن را در گزارش یا چت ننویسید.
+- اگر از طریق UI به لاگ موردنیاز دسترسی نیست، این را به‌عنوان محدودیت دسترسی گزارش کنید؛ اجرای shell را از مالک نخواهید.
 
----
+## ۸) موارد ممنوع
 
-## ۵) لینک پرداخت فاکتور
-
-لینک پرداخت (`/pay/:token` و دکمهٔ «ایجاد لینک پرداخت» در پنل ادمین) در فرانت‌اند آماده است اما **اندپوینت‌های بک‌اند آن هنوز وجود ندارد** (ساخت لینک، دریافت عمومی لینک، شروع پرداخت و وضعیت). بنابراین فلگ `VITE_PAYMENT_LINKS` عمداً خاموش است؛ روشن‌کردن آن فقط صفحهٔ «لینک در دسترس نیست» را نشان می‌دهد. برای فعال‌سازی، یک تسک جدا در بک‌اند لازم است؛ منتظر تأیید شما می‌مانیم.
-
----
-
-## ۶) چه چیزی از شما لازم است (چک‌لیست)
-
-- [ ] مسیر `.env` staging را باز کردید و می‌توانید ویرایش/ذخیره کنید.
-- [ ] `OTRAGH_DEBUG_TOKEN` روی staging تنظیم شد (فقط staging).
-- [ ] کلید API و شناسهٔ قالب‌های SMS.ir (OTP و فاکتور) در `.env` staging.
-- [ ] کد مرچنت زیبال و آدرس Callback در `.env` staging (یا تصمیم به استفاده از `zibal` آزمایشی).
-- [ ] بعد از هر تغییر، به من پیام بدهید تا Redeploy staging را اجرا کنم.
-
-از شما می‌خواهم مقدار هیچ‌کدام از این‌ها را در چت نفرستید؛ فقط بگویید «تنظیم شد» تا من وضعیت را از روی خروجی `release.json`، `/up`، `/api/v1/meta` و در صورت وجود توکن، از Debug API بررسی کنم.
+- هیچ تغییر، Migration، deploy یا ویرایش env روی Production بدون تأیید صریح و جداگانه مالک.
+- اجرای SQL تغییردهنده، Migration دستی، حذف رکورد پرداخت یا تغییر وضعیت پرداخت از phpMyAdmin.
+- ارسال SMS واقعی یا پرداخت واقعی بدون مجوز جداگانه.
+- قراردادن Secret، داده مشتری یا اطلاعات بانکی در چت، Issue، GitHub یا Notion.
+- درخواست Terminal/SSH یا دستور CLI از مالک.
