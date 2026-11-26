@@ -40,10 +40,19 @@ return new class extends Migration
             $table->dropForeign(['order_id']);
         });
 
-        Schema::table('sms_messages', function (Blueprint $table): void {
-            $table->index('order_id');
-            $table->dropUnique('sms_messages_order_id_unique');
-        });
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            Schema::table('sms_messages', function (Blueprint $table): void {
+                $table->dropForeign(['order_id']);
+                $table->dropUnique('sms_messages_order_id_unique');
+                $table->index('order_id');
+                $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
+            });
+        } else {
+            Schema::table('sms_messages', function (Blueprint $table): void {
+                $table->dropUnique('sms_messages_order_id_unique');
+                $table->index('order_id');
+            });
+        }
 
         if (Schema::getConnection()->getDriverName() !== 'sqlite') {
             Schema::table('sms_messages', function (Blueprint $table): void {
@@ -73,14 +82,21 @@ return new class extends Migration
             });
         }
 
-        Schema::table('sms_messages', function (Blueprint $table): void {
-            // The foreign key currently uses the non-unique order_id index.
-            // Remove it before replacing that index with the original unique key.
-            $table->dropForeign(['order_id']);
-            $table->dropIndex('sms_messages_order_id_index');
-            $table->unique('order_id');
-            $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
-        });
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            Schema::table('sms_messages', function (Blueprint $table): void {
+                // The foreign key currently uses the non-unique order_id index.
+                // Remove it before replacing that index with the original unique key.
+                $table->dropForeign(['order_id']);
+                $table->dropIndex('sms_messages_order_id_index');
+                $table->unique('order_id');
+                $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
+            });
+        } else {
+            Schema::table('sms_messages', function (Blueprint $table): void {
+                $table->dropIndex('sms_messages_order_id_index');
+                $table->unique('order_id');
+            });
+        }
 
         Schema::table('sms_messages', function (Blueprint $table): void {
             $table->foreign('order_id')->references('id')->on('orders')->nullOnDelete();
