@@ -358,6 +358,10 @@ final class PaymentService
             ->where('provider', 'zibal')
             ->where('track_id', $trackId)
             ->whereIn('status', ['pending', 'processing'])
+            ->where(function ($query): void {
+                $query->whereNull('retry_after_at')
+                    ->orWhere('retry_after_at', '<=', Carbon::now('UTC'));
+            })
             ->orderBy('id')
             ->get()
             ->each(fn (PaymentCallbackEvent $event) => $this->processCallbackEvent($event));
@@ -409,24 +413,57 @@ final class PaymentService
             return ['payment' => null, 'outcome' => 'queued'];
         }
 
-        $claimed = DB::transaction(function () use ($event): bool {
+        $claimed = DB::transaction(function () use ($event, $payment): bool {
             $locked = PaymentCallbackEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
-            if ($locked->status === 'processed') {
+            if (in_array($locked->status, ['processed', 'review_required'], true)) {
+                return false;
+            }
+
+            $now = Carbon::now('UTC');
+            if ($locked->retry_after_at !== null && $locked->retry_after_at->greaterThan($now)) {
                 return false;
             }
 
             if (
                 $locked->status === 'processing'
                 && $locked->processing_started_at !== null
-                && $locked->processing_started_at->greaterThan(Carbon::now('UTC')->subSeconds(120))
+                && $locked->processing_started_at->greaterThan($now->copy()->subSeconds(120))
             ) {
+                return false;
+            }
+
+            if ($locked->attempts >= 8) {
+                $locked->forceFill([
+                    'status' => 'review_required',
+                    'processing_started_at' => null,
+                    'retry_after_at' => null,
+                    'last_error' => 'Callback retry limit reached; manual review is required.',
+                ])->save();
+
+                $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
+                if (
+                    $lockedPayment !== null
+                    && $lockedPayment->review_required_at === null
+                    && in_array($lockedPayment->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                ) {
+                    $this->markReviewRequired($lockedPayment);
+                }
+
+                $this->auditLogger->record(
+                    action: 'payment.callback_event.review_required',
+                    resourceType: 'payment_callback_event',
+                    resourceId: (string) $locked->id,
+                    after: ['payment_id' => $payment->id, 'attempts' => $locked->attempts, 'reason' => 'retry_limit'],
+                );
+
                 return false;
             }
 
             $locked->forceFill([
                 'status' => 'processing',
-                'processing_started_at' => Carbon::now('UTC'),
+                'processing_started_at' => $now,
                 'attempts' => $locked->attempts + 1,
+                'retry_after_at' => null,
                 'last_error' => null,
             ])->save();
 
@@ -438,26 +475,61 @@ final class PaymentService
 
             return [
                 'payment' => $payment->fresh(),
-                'outcome' => $fresh?->status === 'processed' ? 'already_processed' : 'processing',
+                'outcome' => match ($fresh?->status) {
+                    'processed' => 'already_processed',
+                    'review_required' => 'review_required',
+                    default => 'processing',
+                },
             ];
         }
 
         $result = $this->completeCallback($event->track_id, false, 'Provider returned non-OK status.', 'zibal');
-        $terminal = in_array($result['outcome'], ['paid', 'failed', 'already_paid'], true)
+        $terminal = in_array($result['outcome'], ['paid', 'failed', 'already_paid', 'review_required'], true)
             || ($result['payment'] !== null && ! in_array(
                 $result['payment']->status,
                 [PaymentStatus::Pending, PaymentStatus::Redirected],
                 true,
             ));
 
-        DB::transaction(function () use ($event, $terminal): void {
+        DB::transaction(function () use ($event, $payment, $terminal, $result): void {
             $locked = PaymentCallbackEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
+            $attempts = (int) $locked->attempts;
+            $retryLimitReached = ! $terminal && $attempts >= 8;
+            $reviewRequired = $result['outcome'] === 'review_required' || $retryLimitReached;
+            $now = Carbon::now('UTC');
+            $backoffMinutes = min(30, 2 ** max(0, $attempts - 1));
+
             $locked->forceFill([
-                'status' => $terminal ? 'processed' : 'pending',
-                'processed_at' => $terminal ? Carbon::now('UTC') : null,
+                'status' => $reviewRequired ? 'review_required' : ($terminal ? 'processed' : 'pending'),
+                'processed_at' => $terminal ? $now : null,
                 'processing_started_at' => null,
-                'last_error' => $terminal ? null : 'Provider verification is inconclusive or temporarily unavailable.',
+                'retry_after_at' => ($terminal || $reviewRequired) ? null : $now->copy()->addMinutes($backoffMinutes),
+                'last_error' => ($terminal || $reviewRequired)
+                    ? ($reviewRequired ? 'Callback requires manual payment review.' : null)
+                    : 'Provider verification is inconclusive or temporarily unavailable.',
             ])->save();
+
+            if ($reviewRequired) {
+                $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
+                if (
+                    $lockedPayment !== null
+                    && $lockedPayment->review_required_at === null
+                    && in_array($lockedPayment->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                ) {
+                    $this->markReviewRequired($lockedPayment);
+                }
+
+                $this->auditLogger->record(
+                    action: 'payment.callback_event.review_required',
+                    resourceType: 'payment_callback_event',
+                    resourceId: (string) $locked->id,
+                    after: [
+                        'payment_id' => $payment->id,
+                        'attempts' => $attempts,
+                        'reason' => $result['outcome'] === 'review_required' ? 'payment_review_required' : 'retry_limit',
+                    ],
+                );
+            }
         });
 
         return $result;
