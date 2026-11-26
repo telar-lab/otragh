@@ -9,6 +9,7 @@ use App\Models\CardToCardSubmission;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\User;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentCallbackEvent;
 use App\Models\PaymentLink;
@@ -896,6 +897,32 @@ final class PaymentService
         }
     }
 
+    public function markPaymentForManualReview(int $paymentId, User $actor, string $reason): Payment
+    {
+        if (! $actor->isAdmin()) {
+            throw new HttpException(403, 'Only an admin can mark a payment for manual review.');
+        }
+
+        return DB::transaction(function () use ($paymentId, $actor, $reason): Payment {
+            $payment = Payment::query()->whereKey($paymentId)->lockForUpdate()->firstOrFail();
+
+            if ($payment->review_required_at !== null) {
+                return $payment;
+            }
+
+            if (
+                ! in_array($payment->status, [PaymentStatus::Pending, PaymentStatus::Redirected], true)
+                || ($payment->authority !== null && $payment->request_state !== 'unknown')
+            ) {
+                throw new HttpException(409, 'Only an unresolved unknown payment can be manually moved to review-required.');
+            }
+
+            $this->markReviewRequired($payment, 'manual_unknown_review: '.$reason, $actor);
+
+            return $payment->refresh();
+        });
+    }
+
     public function resultRedirectUrl(Payment $payment, string $outcome): string
     {
         if ($payment->payment_link_id !== null) {
@@ -922,7 +949,7 @@ final class PaymentService
         return $base.$separator.'payment='.$outcome.'&order_id='.$payment->order_id;
     }
 
-    private function markReviewRequired(Payment $payment): void
+    private function markReviewRequired(Payment $payment, string $reason = 'provider_reconciliation', ?User $actor = null): void
     {
         if ($payment->review_required_at !== null) {
             return;
@@ -939,7 +966,8 @@ final class PaymentService
             action: 'payment.review_required',
             resourceType: 'payment',
             resourceId: (string) $payment->id,
-            after: ['order_id' => $payment->order_id, 'reason' => 'provider_reconciliation'],
+            after: ['order_id' => $payment->order_id, 'reason' => $reason],
+            actor: $actor,
         );
     }
 
