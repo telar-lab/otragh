@@ -44,6 +44,27 @@ done
 
 echo "OpenAPI contract path markers passed"
 
+workflow="$project_root/.github/workflows/backend-cpanel.yml"
+grep -Fq '      - develop' "$workflow" || {
+  echo "Backend staging release must be triggered from develop, not main." >&2
+  exit 1
+}
+grep -Fq 'DEPLOY_BRANCH: deploy/staging' "$workflow" || {
+  echo "Backend release workflow must publish only to deploy/staging." >&2
+  exit 1
+}
+for flag in VITE_PAYMENT_LINKS VITE_ONLINE_PAYMENT VITE_CARD_TO_CARD; do
+  grep -Fq "$flag: 'true'" "$workflow" || {
+    echo "Staging build must enable $flag." >&2
+    exit 1
+  }
+done
+if grep -A3 -F 'branches:' "$workflow" | grep -Fq '      - main'; then
+  echo "Backend staging release must not publish from main." >&2
+  exit 1
+fi
+echo "Backend develop-to-staging trigger and payment feature flags passed"
+
 deploy_script="$project_root/ops/cpanel/deploy-backend.sh"
 poll_script="$project_root/ops/cpanel/poll-and-deploy-backend.sh"
 config_clear_line="$(grep -nF 'artisan config:clear' "$deploy_script" | cut -d: -f1)"
