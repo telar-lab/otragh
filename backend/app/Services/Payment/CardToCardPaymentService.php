@@ -111,6 +111,10 @@ final class CardToCardPaymentService
 
                 $this->assertLinkAcceptsCardToCard($lockedLink, $order);
 
+                if ($order->payments()->where('status', PaymentStatus::Paid)->exists()) {
+                    throw new HttpException(409, 'این فاکتور قبلاً تسویه شده است.');
+                }
+
                 $activeZibalPayment = Payment::query()
                     ->where('payment_link_id', $lockedLink->id)
                     ->where('provider', 'zibal')
