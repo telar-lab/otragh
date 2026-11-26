@@ -50,6 +50,17 @@ class CardToCardPaymentTest extends ApiTestCase
             ->assertJsonMissingPath('data.customer_phone');
     }
 
+    public function test_bank_details_are_not_returned_by_unrelated_payment_status_endpoint(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $this->createActiveLink($order, $admin);
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN.'/status')
+            ->assertOk()
+            ->assertJsonMissingPath('data.card_to_card')
+            ->assertJsonMissing(str_repeat('6', 16));
+    }
+
     public function test_customer_submission_stays_pending_review_and_does_not_create_an_online_payment(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
