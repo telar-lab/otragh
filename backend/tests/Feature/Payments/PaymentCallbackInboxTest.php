@@ -198,6 +198,42 @@ class PaymentCallbackInboxTest extends ApiTestCase
         ]);
     }
 
+    public function test_callback_metadata_variations_for_the_same_track_id_reuse_one_durable_event(): void
+    {
+        [$payment] = $this->createRedirectedPayment('12345678905');
+
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('verifyPayment')->once()->andReturn([
+            'ok' => true,
+            'already_verified' => false,
+            'ref_id' => 'CALLBACK-METADATA-DEDUP',
+            'card_pan' => null,
+            'code' => 100,
+            'state' => 'paid',
+            'status' => 1,
+            'amount' => 250000,
+            'expected_amount' => 250000,
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678905&success=1&status=2')
+            ->assertRedirect();
+        $this->get('/api/v1/payments/zibal/callback?trackId=12345678905&success=0&status=15&orderId=untrusted')
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('payment_callback_events', 1);
+        $this->assertDatabaseHas('payment_callback_events', [
+            'provider' => 'zibal',
+            'track_id' => '12345678905',
+            'status' => 'processed',
+        ]);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->fresh()->status->value);
+        $this->assertSame(1, PaymentAttempt::query()
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', PaymentAttemptType::Verify)
+            ->count());
+    }
+
     public function test_invalid_zibal_track_ids_are_rejected_without_persisting_callback_events(): void
     {
         $this->get('/api/v1/payments/zibal/callback?trackId=not-a-numeric-track-id')
