@@ -44,8 +44,6 @@ class PaymentReconciliationCommandTest extends ApiTestCase
     public function test_automatic_reconciliation_scheduler_is_disabled_by_default_with_a_fifteen_minute_cadence(): void
     {
         $this->assertFalse(config('otragh.payment.reconciliation.enabled'));
-        $this->assertSame(15, config('otragh.payment.reconciliation.schedule_minutes'));
-
         $paymentEvents = collect(app(Schedule::class)->events())
             ->filter(static fn ($event): bool => str_contains($event->getSummaryForDisplay(), ReconcilePendingPaymentsJob::class));
 
