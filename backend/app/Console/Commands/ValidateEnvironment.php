@@ -65,6 +65,7 @@ final class ValidateEnvironment extends Command
             'OTRAGH_ADMIN_PASSWORD' => config('otragh.admin.password'),
             'OTRAGH_DEBUG_TOKEN' => config('otragh.debug_api.token'),
             'OTRAGH_OTP_OPS_MIRROR_ENABLED' => config('otragh.otp.ops_mirror_enabled') ? 'true' : 'false',
+            'OTRAGH_PAYMENT_RECONCILIATION_ENABLED' => config('otragh.payment.reconciliation.enabled') ? 'true' : 'false',
         ];
 
         $result = $validator->validate($env, (bool) $this->option('deploy'), $this->option('release-sha') ?: null);
