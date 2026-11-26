@@ -375,7 +375,7 @@ class CardToCardPaymentTest extends ApiTestCase
     public function test_paid_invoice_cannot_accept_a_new_card_to_card_submission(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
-        $token = 'CardToCardThirdToken123';
+        $token = 'CardToCardThirdsToken123';
         $this->createActiveLink($order, $admin, $token);
         $linkId = (int) DB::table('payment_links')->where('order_id', $order->id)->value('id');
 
