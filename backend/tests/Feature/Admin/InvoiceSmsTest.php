@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\PaymentMethod;
 use App\Enums\SmsMessageStatus;
 use App\Models\Customer;
 use App\Models\DailyInventory;
