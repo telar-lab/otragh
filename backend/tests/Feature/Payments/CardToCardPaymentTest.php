@@ -467,6 +467,25 @@ class CardToCardPaymentTest extends ApiTestCase
         $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $order->id)->count());
     }
 
+    public function test_public_payment_link_does_not_expose_internal_customer_or_snappfood_classification(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $order->forceFill(['is_snappfood' => true])->save();
+        $order->customer->forceFill(['customer_source' => 'snappfood'])->save();
+        $this->createActiveLink($order, $admin);
+
+        $response = $this->getJson('/api/v1/payment-links/'.self::TOKEN)->assertOk();
+        $response->assertJsonMissingPath('data.is_snappfood')
+            ->assertJsonMissingPath('data.customer_source')
+            ->assertJsonMissingPath('data.order.is_snappfood')
+            ->assertJsonMissingPath('data.order.customer_source')
+            ->assertJsonMissingPath('data.customer.customer_source');
+
+        $payload = json_encode($response->json(), JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsString('customer_source', $payload);
+        $this->assertStringNotContainsString('is_snappfood', $payload);
+    }
+
     public function test_incomplete_bank_configuration_disables_card_to_card_without_leaking_partial_details(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
