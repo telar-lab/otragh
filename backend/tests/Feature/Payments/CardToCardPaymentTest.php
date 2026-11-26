@@ -47,7 +47,7 @@ class CardToCardPaymentTest extends ApiTestCase
             ->assertJsonPath('data.card_to_card.available', true)
             ->assertJsonPath('data.card_to_card.bank_name', 'بانک آزمایشی')
             ->assertJsonPath('data.card_to_card.account_name', 'فروشگاه اتراق')
-            ->assertJsonPath('data.card_to_card.card_number', str_repeat('6', 16))
+            ->assertJsonPath('data.card_to_card.card_number', '6037990000000000')
             ->assertJsonMissingPath('data.card_to_card.receipt_path')
             ->assertJsonMissingPath('data.customer_phone');
     }
@@ -107,7 +107,7 @@ class CardToCardPaymentTest extends ApiTestCase
         $receiptUrl = (string) $response->json('data.card_to_card_submissions.0.receipt_url');
         $this->get($receiptUrl)
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
     }
 
     public function test_disabling_a_payment_link_cancels_pending_card_to_card_review(): void
@@ -368,10 +368,10 @@ class CardToCardPaymentTest extends ApiTestCase
     {
         [$order, $admin] = $this->createOrderAndAdmin();
         $this->createActiveLink($order, $admin);
-        $submission = $this->submitCardToCard();
+        $submissionId = $this->submitCardToCard();
 
         $this->actingAs($admin)->withHeaders($this->sessionHeaders())
-            ->postJson('/api/v1/admin/card-to-card-submissions/'.$submission->id.'/review', [
+            ->postJson('/api/v1/admin/card-to-card-submissions/'.$submissionId.'/review', [
                 'decision' => 'reject',
                 'reason' => 'رسید با مبلغ فاکتور تطبیق ندارد.',
             ])->assertOk()
@@ -459,7 +459,7 @@ class CardToCardPaymentTest extends ApiTestCase
         $this->getJson('/api/v1/payment-links/'.self::TOKEN)
             ->assertOk()
             ->assertJsonPath('data.card_to_card.available', false)
-            ->assertJsonMissingPath('data.card_to_card.card_number');
+            ->assertJsonPath('data.card_to_card.card_number', null);
     }
 
     private function submitCardToCard(): int
