@@ -159,9 +159,6 @@ final class ReviewUnknownPaymentsCommand extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, PaymentCallbackEvent>
-     */
     /** @return Collection<int, PaymentCallbackEvent> */
     private function orphanedCallbackEvents(bool $lockForUpdate = false): Collection
     {
