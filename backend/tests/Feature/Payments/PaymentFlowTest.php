@@ -80,7 +80,7 @@ class PaymentFlowTest extends ApiTestCase
         $callback->assertRedirect();
 
         $payment->refresh();
-        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertNotNull($payment->ref_id);
     }
 
