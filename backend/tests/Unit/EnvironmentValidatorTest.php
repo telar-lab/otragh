@@ -64,6 +64,20 @@ class EnvironmentValidatorTest extends TestCase
         );
     }
 
+    public function test_smsir_payment_link_template_id_must_be_numeric(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'local',
+            'OTRAGH_SMS_DRIVER' => 'smsir',
+            'SMSIR_API_KEY' => 'key',
+            'SMSIR_OTP_TEMPLATE_ID' => '1',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => 'not-a-number',
+            'OTRAGH_MONITORING_TOKEN' => 'token',
+        ]));
+
+        $this->assertContains('SMSIR_PAYMENT_LINK_TEMPLATE_ID must be a positive integer.', $result['errors']);
+    }
+
     public function test_smsir_payment_link_placeholder_names_must_be_unique_and_valid(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
