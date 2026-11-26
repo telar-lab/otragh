@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\PaymentAttempt;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -19,13 +20,21 @@ use Throwable;
 
 final class PaymentService
 {
+    private const ACTIVE_PAYMENT_FRESHNESS_MINUTES = 30;
+
     public function __construct(
         private readonly PaymentProvider $provider,
         private readonly AuditLogger $auditLogger,
     ) {}
 
     /**
-     * @return array{payment: Payment, next_action: array<string, mixed>}
+     * @return array{
+     *     payment: Payment,
+     *     next_action: array<string, mixed>,
+     *     response_status: int,
+     *     error_code?: string,
+     *     error_message?: string
+     * }
      */
     public function startPayment(Order $order, Customer $customer, User $actor, ?string $returnUrl = null): array
     {
@@ -37,26 +46,92 @@ final class PaymentService
             throw new HttpException(422, 'Order is not configured for online payment.');
         }
 
-        if (Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Paid)->exists()) {
-            throw new HttpException(409, 'Order has already been paid.');
+        try {
+            $reservation = DB::transaction(function () use ($order, $customer, $returnUrl): array {
+                $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+                if ($lockedOrder->customer_id !== $customer->id) {
+                    throw new HttpException(403, 'Order does not belong to this customer.');
+                }
+
+                if ($lockedOrder->payment_method !== PaymentMethod::Online) {
+                    throw new HttpException(422, 'Order is not configured for online payment.');
+                }
+
+                if (Payment::query()
+                    ->where('order_id', $lockedOrder->id)
+                    ->where('status', PaymentStatus::Paid)
+                    ->exists()) {
+                    throw new HttpException(409, 'Order has already been paid.');
+                }
+
+                $activePayment = Payment::query()
+                    ->where('active_order_id', $lockedOrder->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($activePayment !== null) {
+                    return [
+                        'payment' => $activePayment,
+                        'reused' => $this->canReuseActivePayment($activePayment, $lockedOrder),
+                    ];
+                }
+
+                $payment = Payment::query()->create([
+                    'order_id' => $lockedOrder->id,
+                    'active_order_id' => $lockedOrder->id,
+                    'customer_id' => $customer->id,
+                    'provider' => $this->providerName(),
+                    'status' => PaymentStatus::Pending,
+                    'request_state' => 'requesting',
+                    'request_started_at' => Carbon::now('UTC'),
+                    'amount' => (int) $lockedOrder->total_amount,
+                    'currency' => 'IRT',
+                    'return_url' => $this->sanitizeReturnUrl($returnUrl),
+                    'version' => 1,
+                ]);
+
+                return [
+                    'payment' => $payment,
+                    'reused' => false,
+                ];
+            });
+        } catch (QueryException $e) {
+            // The unique active_order_id index is the final race guard if two requests
+            // reach the insert concurrently despite the Order row lock.
+            $activePayment = Payment::query()
+                ->where('active_order_id', $order->id)
+                ->first();
+
+            if ($activePayment === null) {
+                throw $e;
+            }
+
+            return $this->activePaymentResponse($activePayment, $order);
         }
 
-        $amount = (int) $order->total_amount;
+        /** @var Payment $payment */
+        $payment = $reservation['payment'];
 
-        $payment = Payment::query()->create([
-            'order_id' => $order->id,
-            'customer_id' => $customer->id,
-            'provider' => $this->providerName(),
-            'status' => PaymentStatus::Pending,
-            'amount' => $amount,
-            'currency' => 'IRT',
-            'return_url' => $this->sanitizeReturnUrl($returnUrl),
-            'version' => 1,
-        ]);
+        if ($reservation['reused']) {
+            return [
+                'payment' => $payment,
+                'next_action' => [
+                    'type' => 'redirect',
+                    'redirect_url' => (string) $payment->redirect_url,
+                    'authority' => (string) $payment->authority,
+                ],
+                'response_status' => 200,
+            ];
+        }
+
+        if ($reservation['payment']->request_state !== 'requesting') {
+            return $this->activePaymentResponse($payment, $order);
+        }
 
         try {
             $result = $this->provider->requestPayment(
-                amountTomans: $amount,
+                amountTomans: (int) $payment->amount,
                 // order_number is the stable, unique business identifier of the order; the
                 // gateway orderId must never be the human-readable description.
                 orderId: (string) $order->order_number,
@@ -65,67 +140,124 @@ final class PaymentService
                 mobile: $customer->normalized_phone,
             );
 
-            $payment->forceFill([
-                'authority' => $result['authority'],
-                'status' => PaymentStatus::Redirected,
-                'expires_at' => $result['expires_at'],
-            ]);
-            $payment->bumpVersion();
-            $payment->save();
-
-            PaymentAttempt::query()->create([
-                'payment_id' => $payment->id,
-                'attempt_type' => PaymentAttemptType::Request,
-                'provider_ref' => $result['authority'],
-                'success' => true,
-                'created_at' => Carbon::now('UTC'),
-            ]);
-
-            $this->auditLogger->record(
-                action: 'payment.requested',
-                resourceType: 'payment',
-                resourceId: (string) $payment->id,
-                after: ['order_id' => $order->id, 'authority' => $result['authority'], 'amount' => $amount],
-                actor: $actor,
-            );
-
-            return [
-                'payment' => $payment,
-                'next_action' => [
-                    'type' => 'redirect',
-                    'redirect_url' => $result['redirect_url'],
-                    'authority' => $result['authority'],
-                ],
-            ];
+            $this->assertValidProviderRequestResult($result);
         } catch (Throwable $e) {
-            $payment->forceFill([
-                'status' => PaymentStatus::Failed,
-                'failed_at' => Carbon::now('UTC'),
-            ]);
-            $payment->bumpVersion();
-            $payment->save();
+            $definitiveFailure = $e instanceof PaymentProviderException && $e->isDefinitiveFailure();
 
-            PaymentAttempt::query()->create([
-                'payment_id' => $payment->id,
-                'attempt_type' => PaymentAttemptType::Request,
-                'success' => false,
-                'error_message' => substr($e->getMessage(), 0, 500),
-                'created_at' => Carbon::now('UTC'),
-            ]);
+            $payment = DB::transaction(function () use ($payment, $e, $definitiveFailure): Payment {
+                $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
-            Log::warning('Payment provider request failed.', [
+                if ($lockedPayment->status === PaymentStatus::Paid) {
+                    return $lockedPayment;
+                }
+
+                $now = Carbon::now('UTC');
+                $fields = [
+                    'request_state' => $definitiveFailure ? 'terminal' : 'unknown',
+                    'request_completed_at' => $now,
+                ];
+
+                if ($definitiveFailure) {
+                    $fields += [
+                        'status' => PaymentStatus::Failed,
+                        'active_order_id' => null,
+                        'failed_at' => $now,
+                    ];
+                } else {
+                    // A timeout or inconclusive provider response may have created a session.
+                    // Keep the reservation active: a retry must not create another payment.
+                    $fields += [
+                        'status' => PaymentStatus::Pending,
+                        'failed_at' => null,
+                    ];
+                }
+
+                $lockedPayment->forceFill($fields);
+                $lockedPayment->bumpVersion();
+                $lockedPayment->save();
+
+                PaymentAttempt::query()->create([
+                    'payment_id' => $lockedPayment->id,
+                    'attempt_type' => PaymentAttemptType::Request,
+                    'success' => false,
+                    'error_message' => substr($e->getMessage(), 0, 500),
+                    'meta' => [
+                        'request_state' => $definitiveFailure ? 'terminal' : 'unknown',
+                        'exception' => class_basename($e),
+                    ],
+                    'created_at' => $now,
+                ]);
+
+                return $lockedPayment;
+            });
+
+            Log::warning('Payment provider request did not produce a reusable session.', [
                 'payment_id' => $payment->id,
                 'order_id' => $order->id,
+                'request_state' => $definitiveFailure ? 'terminal' : 'unknown',
             ]);
 
             return [
                 'payment' => $payment,
                 'next_action' => [
                     'type' => 'payment_required',
-                    'message' => 'Payment provider is temporarily unavailable. Please try again.',
+                    'message' => $definitiveFailure
+                        ? 'The payment provider rejected the request. Please contact support before retrying.'
+                        : 'The payment request outcome is unknown. Do not retry; the payment is held for reconciliation.',
                 ],
+                'response_status' => 201,
             ];
         }
+
+        // Provider HTTP has completed. Persist the result in a short TX2; never hold the
+        // Order/Payment reservation transaction open across the network request.
+        $payment = DB::transaction(function () use ($payment, $result, $order, $actor): Payment {
+            $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedPayment->status === PaymentStatus::Paid) {
+                return $lockedPayment;
+            }
+
+            $now = Carbon::now('UTC');
+            $lockedPayment->forceFill([
+                'authority' => $result['authority'],
+                'redirect_url' => $result['redirect_url'],
+                'status' => PaymentStatus::Redirected,
+                'request_state' => 'ready',
+                'request_completed_at' => $now,
+                'expires_at' => $result['expires_at'],
+            ]);
+            $lockedPayment->bumpVersion();
+            $lockedPayment->save();
+
+            PaymentAttempt::query()->create([
+                'payment_id' => $lockedPayment->id,
+                'attempt_type' => PaymentAttemptType::Request,
+                'provider_ref' => $result['authority'],
+                'success' => true,
+                'created_at' => $now,
+            ]);
+
+            $this->auditLogger->record(
+                action: 'payment.requested',
+                resourceType: 'payment',
+                resourceId: (string) $lockedPayment->id,
+                after: ['order_id' => $order->id, 'authority' => $result['authority'], 'amount' => $lockedPayment->amount],
+                actor: $actor,
+            );
+
+            return $lockedPayment;
+        });
+
+        return [
+            'payment' => $payment,
+            'next_action' => [
+                'type' => 'redirect',
+                'redirect_url' => $result['redirect_url'],
+                'authority' => $result['authority'],
+            ],
+            'response_status' => 201,
+        ];
     }
 
     public function getOwnedPayment(Payment $payment, Customer $customer): Payment
@@ -176,17 +308,8 @@ final class PaymentService
             }
 
             if ($providerFailed) {
-                $payment->forceFill(['status' => PaymentStatus::Failed, 'failed_at' => Carbon::now('UTC')]);
-                $payment->bumpVersion();
-                $payment->save();
-
-                PaymentAttempt::query()->create([
-                    'payment_id' => $payment->id,
-                    'attempt_type' => PaymentAttemptType::Verify,
-                    'success' => false,
-                    'error_message' => $failureMessage,
-                    'created_at' => Carbon::now('UTC'),
-                ]);
+                $this->recordFailedAttempt($payment, PaymentAttemptType::Verify, $failureMessage);
+                $this->markFailed($payment);
 
                 return ['payment' => $payment, 'outcome' => 'failed'];
             }
@@ -202,8 +325,7 @@ final class PaymentService
                 return ['payment' => $payment, 'outcome' => 'pending'];
             }
 
-            // `review_required` covers amount discrepancies and refund states: financial
-            // facts that neither settle nor fail a payment on their own.
+            // review_required will become a sticky marker in the dedicated D1-3 slice.
             if (in_array($result['state'], ['unknown', 'review_required'], true)) {
                 Log::warning('Payment verify was inconclusive or needs review; payment left pending.', [
                     'payment_id' => $payment->id,
@@ -293,7 +415,11 @@ final class PaymentService
 
                 if ($inquiry['state'] === 'pending') {
                     if ($locked->expires_at !== null && $locked->expires_at->isPast()) {
-                        $locked->forceFill(['status' => PaymentStatus::Expired]);
+                        $locked->forceFill([
+                            'status' => PaymentStatus::Expired,
+                            'active_order_id' => null,
+                            'request_state' => 'terminal',
+                        ]);
                         $locked->bumpVersion();
                         $locked->save();
                     }
@@ -301,7 +427,7 @@ final class PaymentService
                     return;
                 }
 
-                // Only `paid` and `verify_required` move on to verify. Inquiry by itself,
+                // Only paid and verify_required move on to verify. Inquiry by itself,
                 // including Zibal status 1, never settles a payment.
                 if (! in_array($inquiry['state'], ['paid', 'verify_required'], true)) {
                     return;
@@ -322,8 +448,8 @@ final class PaymentService
                 return;
             }
 
-            // Only a documented decline fails the payment; `unknown` and `review_required`
-            // (amount mismatch, refunds) stay open for the next reconciliation.
+            // Only a documented decline fails the payment; unknown and review_required
+            // stay open for the next reconciliation.
             if ($result['state'] === 'unpaid') {
                 $this->markFailed($locked);
             }
@@ -362,6 +488,8 @@ final class PaymentService
     {
         $payment->forceFill([
             'status' => PaymentStatus::Paid,
+            'active_order_id' => null,
+            'request_state' => 'terminal',
             'ref_id' => $result['ref_id'],
             'card_pan' => $result['card_pan'],
             'paid_at' => Carbon::now('UTC'),
@@ -381,6 +509,8 @@ final class PaymentService
     {
         $payment->forceFill([
             'status' => PaymentStatus::Failed,
+            'active_order_id' => null,
+            'request_state' => 'terminal',
             'failed_at' => Carbon::now('UTC'),
         ]);
         $payment->bumpVersion();
@@ -396,6 +526,87 @@ final class PaymentService
             'error_message' => substr($message, 0, 500),
             'created_at' => Carbon::now('UTC'),
         ]);
+    }
+
+    private function canReuseActivePayment(Payment $payment, Order $order): bool
+    {
+        if (
+            $payment->status !== PaymentStatus::Redirected
+            || $payment->request_state !== 'ready'
+            || $payment->provider !== $this->providerName()
+            || (int) $payment->amount !== (int) $order->total_amount
+            || $payment->authority === null
+            || trim($payment->authority) === ''
+            || $payment->redirect_url === null
+            || $payment->request_completed_at === null
+        ) {
+            return false;
+        }
+
+        if ($this->providerName() === 'zibal' && ! ctype_digit($payment->authority)) {
+            return false;
+        }
+
+        $redirect = parse_url($payment->redirect_url);
+        if (! is_array($redirect) || ($redirect['scheme'] ?? null) !== 'https' || empty($redirect['host'])) {
+            return false;
+        }
+
+        $freshAfter = Carbon::now('UTC')->subMinutes(self::ACTIVE_PAYMENT_FRESHNESS_MINUTES);
+
+        return $payment->request_completed_at->greaterThanOrEqualTo($freshAfter)
+            && ($payment->expires_at === null || $payment->expires_at->isFuture());
+    }
+
+    /**
+     * @param  array{authority: string, redirect_url: string, expires_at: ?Carbon}  $result
+     */
+    private function assertValidProviderRequestResult(array $result): void
+    {
+        if (trim($result['authority']) === '' || trim($result['redirect_url']) === '') {
+            throw new PaymentProviderException('Payment provider returned an incomplete session response.');
+        }
+
+        $redirect = parse_url($result['redirect_url']);
+        if (! is_array($redirect) || ($redirect['scheme'] ?? null) !== 'https' || empty($redirect['host'])) {
+            throw new PaymentProviderException('Payment provider returned an invalid redirect URL.');
+        }
+
+        if ($this->providerName() === 'zibal' && ! ctype_digit($result['authority'])) {
+            throw new PaymentProviderException('Zibal returned an invalid trackId.');
+        }
+    }
+
+    /**
+     * @return array{
+     *     payment: Payment,
+     *     next_action: array<string, mixed>,
+     *     response_status: int,
+     *     error_code: string,
+     *     error_message: string
+     * }
+     */
+    private function activePaymentResponse(Payment $payment, Order $order): array
+    {
+        if ($this->canReuseActivePayment($payment, $order)) {
+            return [
+                'payment' => $payment,
+                'next_action' => [
+                    'type' => 'redirect',
+                    'redirect_url' => (string) $payment->redirect_url,
+                    'authority' => (string) $payment->authority,
+                ],
+                'response_status' => 200,
+            ];
+        }
+
+        return [
+            'payment' => $payment,
+            'next_action' => [],
+            'response_status' => 409,
+            'error_code' => 'PAYMENT_IN_PROGRESS',
+            'error_message' => 'An active payment exists but its validity cannot be confirmed. Do not start another payment.',
+        ];
     }
 
     private function providerName(): string
