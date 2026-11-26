@@ -4,16 +4,16 @@ namespace Tests\Feature\Console;
 
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
-use App\Models\PaymentCallbackEvent;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentCallbackEvent;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use App\Models\User;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Http;
 use Tests\ApiTestCase;
 
 class PaymentReconciliationCommandTest extends ApiTestCase
