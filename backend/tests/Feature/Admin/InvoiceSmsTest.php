@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\PaymentMethod;
 use App\Enums\SmsMessageStatus;
+use App\Jobs\SendInvoiceSmsJob;
 use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
@@ -13,6 +15,7 @@ use App\Services\Sms\InvoiceSmsService;
 use App\Services\Sms\SmsProvider;
 use App\Support\BusinessDate;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\ApiTestCase;
@@ -61,8 +64,10 @@ class InvoiceSmsTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms");
-        $again->assertOk()->assertJsonPath('data.id', $sms->id);
-        $this->assertSame(1, SmsMessage::query()->where('order_id', $orderId)->count());
+        $again->assertOk()->assertJsonPath('data.status', 'sent');
+        $this->assertNotSame($sms->id, $again->json('data.id'));
+        $this->assertSame(2, SmsMessage::query()->where('order_id', $orderId)->count());
+        $this->assertSame(2, (int) Order::query()->findOrFail($orderId)->invoice_sms_count);
     }
 
     public function test_invoice_sms_is_allowed_for_card_to_card_snappfood_orders(): void
@@ -126,8 +131,69 @@ class InvoiceSmsTest extends ApiTestCase
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms");
         $retry->assertOk()->assertJsonPath('data.status', 'sent');
-        $this->assertSame(1, SmsMessage::query()->where('order_id', $orderId)->count());
+        $this->assertSame(2, SmsMessage::query()->where('order_id', $orderId)->count());
         $this->assertSame(2, $provider->calls);
+        $this->assertSame(1, (int) Order::query()->findOrFail($orderId)->invoice_sms_count);
+    }
+
+    public function test_failed_resend_preserves_last_success_timestamp_and_count(): void
+    {
+        $provider = new class implements SmsProvider
+        {
+            public int $calls = 0;
+
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                $this->calls++;
+                if ($this->calls === 2) {
+                    throw new RuntimeException('Simulated second-attempt rejection.');
+                }
+
+                return ['provider_message_id' => 'fake-first-success', 'cost' => 0.0];
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Invoice SMS must use Verify.');
+            }
+        };
+        $this->app->instance(SmsProvider::class, $provider);
+
+        [$admin, $orderId] = $this->createPosOrder('09121110025', 'مرغ تست', 50000);
+        $this->actingAs($admin);
+
+        foreach ([1, 2] as $attempt) {
+            $this->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => (string) Str::uuid(),
+            ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")->assertOk();
+        }
+
+        $order = Order::query()->findOrFail($orderId);
+        $this->assertSame('failed', $order->invoice_sms_status);
+        $this->assertSame(1, (int) $order->invoice_sms_count);
+        $this->assertNotNull($order->invoice_sms_sent_at);
+        $this->assertSame(2, SmsMessage::query()->where('order_id', $orderId)->count());
+    }
+
+    public function test_invoice_sms_body_does_not_include_internal_customer_or_snappfood_classification(): void
+    {
+        [$admin, $orderId] = $this->createPosOrder('09121110026', 'مرغ تست', 50000);
+        $order = Order::query()->findOrFail($orderId);
+        $order->forceFill(['is_snappfood' => true, 'payment_method' => PaymentMethod::CardToCard])->save();
+        $order->customer->forceFill(['customer_source' => 'snappfood'])->save();
+
+        $this->actingAs($admin)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")->assertOk();
+
+        $body = (string) SmsMessage::query()->where('order_id', $orderId)->latest('id')->value('body');
+        $this->assertStringNotContainsString('snappfood', $body);
+        $this->assertStringNotContainsString('customer_source', $body);
+        $this->assertStringNotContainsString('is_snappfood', $body);
     }
 
     public function test_invoice_sms_requires_smsir_invoice_template_id(): void
@@ -219,6 +285,216 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertSame('dev.otragh3.ir', $params['DOMAIN']);
         $this->assertLessThanOrEqual(25, mb_strlen($params['DOMAIN'], 'UTF-8'));
         $this->assertLessThanOrEqual(25, mb_strlen($params['PRICE'], 'UTF-8'));
+    }
+
+    public function test_successful_invoice_sms_is_persisted_on_admin_order_list_and_detail(): void
+    {
+        [$admin, $orderId] = $this->createPosOrder('09121110020', 'مرغ تست', 50000);
+
+        $this->actingAs($admin);
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")
+            ->assertOk()
+            ->assertJsonPath('data.invoice_sms_status', 'sent')
+            ->assertJsonPath('data.invoice_sms_count', 1);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.invoice_sms_status', 'sent')
+            ->assertJsonPath('data.0.invoice_sms_count', 1)
+            ->assertJsonPath('data.0.invoice_sms_sent_at', fn ($value) => is_string($value) && $value !== '');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.invoice_sms_status', 'sent')
+            ->assertJsonPath('data.invoice_sms_count', 1);
+    }
+
+    public function test_failed_invoice_sms_updates_latest_status_without_incrementing_success_count(): void
+    {
+        $provider = new class implements SmsProvider
+        {
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                throw new RuntimeException('Simulated provider rejection.');
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Invoice SMS must use Verify.');
+            }
+        };
+        $this->app->instance(SmsProvider::class, $provider);
+
+        [$admin, $orderId] = $this->createPosOrder('09121110021', 'مرغ تست', 50000);
+        $this->actingAs($admin);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")->assertOk()
+            ->assertJsonPath('data.status', 'failed');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.invoice_sms_status', 'failed')
+            ->assertJsonPath('data.invoice_sms_count', 0)
+            ->assertJsonPath('data.invoice_sms_sent_at', null);
+    }
+
+    public function test_concurrent_invoice_sms_job_cannot_call_provider_when_attempt_lock_is_held(): void
+    {
+        [, $orderId] = $this->createPosOrder('09121110026', 'مرغ تست قفل', 50000);
+        $order = Order::query()->with('customer')->findOrFail($orderId);
+        $sms = SmsMessage::query()->create([
+            'sms_campaign_id' => null,
+            'customer_id' => $order->customer_id,
+            'order_id' => $orderId,
+            'normalized_phone' => $order->customer->normalized_phone,
+            'body' => 'mock invoice message',
+            'status' => SmsMessageStatus::Pending,
+        ]);
+
+        $provider = new class implements SmsProvider
+        {
+            public int $verifyCalls = 0;
+
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                $this->verifyCalls++;
+
+                return ['provider_message_id' => 'mock-1', 'cost' => 0];
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Invoice SMS must use Verify.');
+            }
+        };
+
+        $lock = Cache::lock('invoice-sms-send:'.$sms->id, 120);
+        $this->assertTrue($lock->get());
+
+        try {
+            (new SendInvoiceSmsJob($sms->id))->handle($provider, app(InvoiceSmsService::class));
+
+            $this->assertSame(0, $provider->verifyCalls);
+            $this->assertSame(SmsMessageStatus::Pending, $sms->fresh()->status);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function test_failed_resend_keeps_prior_success_count_and_remains_in_sent_filter(): void
+    {
+        [$admin, $orderId] = $this->createPosOrder('09121110025', 'مرغ ارسال مجدد', 50000);
+        $this->actingAs($admin);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")->assertOk();
+
+        $firstSuccessAt = SmsMessage::query()->where('order_id', $orderId)->firstOrFail()->sent_at;
+
+        $provider = new class implements SmsProvider
+        {
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                throw new RuntimeException('Simulated provider rejection on resend.');
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Invoice SMS must use Verify.');
+            }
+        };
+        $this->app->instance(SmsProvider::class, $provider);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'failed');
+
+        $this->assertSame(2, SmsMessage::query()->where('order_id', $orderId)->count());
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.invoice_sms_status', 'failed')
+            ->assertJsonPath('data.invoice_sms_count', 1)
+            ->assertJsonPath('data.invoice_sms_sent_at', fn ($value) => is_string($value) && $value !== '');
+
+        $this->assertNotNull($firstSuccessAt);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?invoice_sms=sent')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?invoice_sms=unsent')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+    }
+
+    public function test_invoice_sms_sent_and_unsent_filters_preserve_filtered_pagination_total(): void
+    {
+        [$admin, $sentOrderId] = $this->createPosOrder('09121110022', 'مرغ ارسال‌شده', 50000);
+        [, $failedOrderId] = $this->createPosOrder('09121110023', 'مرغ ناموفق', 50000);
+        [, $unsentOrderId] = $this->createPosOrder('09121110024', 'مرغ ارسال‌نشده', 50000);
+
+        $this->actingAs($admin);
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$sentOrderId}/invoice-sms")->assertOk();
+
+        $provider = new class implements SmsProvider
+        {
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                throw new RuntimeException('Simulated provider rejection.');
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Invoice SMS must use Verify.');
+            }
+        };
+        $this->app->instance(SmsProvider::class, $provider);
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$failedOrderId}/invoice-sms")->assertOk();
+
+        $sent = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?invoice_sms=sent&per_page=1');
+        $sent->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.per_page', 1)
+            ->assertJsonPath('data.0.id', $sentOrderId);
+
+        $unsent = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?invoice_sms=unsent&per_page=1');
+        $unsent->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.per_page', 1);
     }
 
     /**
