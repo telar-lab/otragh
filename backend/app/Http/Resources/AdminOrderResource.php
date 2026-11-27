@@ -13,6 +13,9 @@ final class AdminOrderResource extends OrderResource
         return [
             ...parent::toArray($request),
             'is_snappfood' => (bool) $this->is_snappfood,
+            'invoice_sms_status' => $this->invoice_sms_status,
+            'invoice_sms_sent_at' => $this->invoice_sms_sent_at?->toIso8601String(),
+            'invoice_sms_count' => (int) $this->invoice_sms_count,
         ];
     }
 }

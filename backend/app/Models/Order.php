@@ -34,6 +34,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $delivery_date
  * @property string|null $delivery_slot_id
  * @property string|null $notes
+ * @property string|null $invoice_sms_status
+ * @property Carbon|null $invoice_sms_sent_at
+ * @property int $invoice_sms_count
  * @property int $accepted_terms_version
  * @property int|null $accepted_terms_document_id
  * @property string $accepted_terms_hash
@@ -128,6 +131,8 @@ class Order extends Model
             'cancelled_at' => 'datetime',
             'voided_at' => 'datetime',
             'estimated_ready_at' => 'datetime',
+            'invoice_sms_sent_at' => 'datetime',
+            'invoice_sms_count' => 'integer',
             'version' => 'integer',
         ];
     }
