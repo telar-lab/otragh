@@ -187,13 +187,23 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 7. Restore/enable the Staging backend poll/deploy Cron only when Preflight is ready. Watch the existing deploy log through File Manager and verify `release.json`, `/up`, and `/api/v1/meta`.
 8. Run the Staging QC in section 7. Keep SMS real-send and real-money payment tests disabled unless separately authorized.
 
-**Important unresolved design issue:** the current release validator requires Q1 and Q3–Q6 to be non-empty, but their meaning is not documented in the repository and no owner preflight record has been located. This must be clarified; never fill those fields with arbitrary values just to make deployment pass.
+**Preflight contract:** the undefined Q1–Q6 fields have been removed. The release requires owner approval bound to the exact packaged `deploy/staging` SHA, after both read-only database consistency queries return zero. The migrations independently enforce the same integrity checks.
 
 ### Current status
 
-- Payment implementation and PR #64 CI: complete.
+- Payment implementation PR #64 CI: complete. Issues #30, #31 and #51 are integrated in a review branch and await full CI.
 - Staging package: not yet published; current Staging release is old.
 - cPanel Terminal/SSH: unavailable; all owner steps must be UI-only.
 - Frontend repository/poller: not present in owner-provided cPanel inventory; no confirmed separate publisher.
-- Database preflight Q1–Q6: unresolved; Q2 requires database-backed zero result.
+- Database preflight: Q1–Q6 removed; two read-only DB consistency checks and exact-SHA owner approval are required.
 - Production: untouched; no promotion is authorized.
+
+## 9. زمان‌بندی Reconciliation — غیرفعال تا تأیید Release Readiness
+
+- Job خودکار `ReconcilePendingPaymentsJob` فقط وقتی وارد Scheduler می‌شود که مقدار خصوصی `OTRAGH_PAYMENT_RECONCILIATION_ENABLED=true` باشد.
+- مقدار پیش‌فرض در config و `.env.example` برابر `false` است؛ صرف deploy کد، Scheduler را فعال نمی‌کند.
+- در صورت فعال‌سازی کنترل‌شده، cadence ثابت **هر ۱۵ دقیقه** است و `withoutOverlapping(30)` از اجرای هم‌پوشان جلوگیری می‌کند.
+- `EnvironmentValidator` فعال‌سازی را روی Host رسمی Production رد می‌کند؛ Staging فقط پس از Release دقیق، Preflight و QC اولیه می‌تواند با اقدام صریح مالک فعال شود.
+- وضعیت‌های unknown/review_required هرگز خودکار Paid یا Failed نمی‌شوند؛ پس از سقف تلاش خودکار به manual review می‌روند.
+- Command دستی `payments:reconcile-pending` همچنان بدون `--confirm` در حالت dry-run است.
+- این قابلیت فقط در کد اضافه می‌شود؛ هیچ فایل private `.env`، Cron یا محیط واقعی تغییر نکرده است.

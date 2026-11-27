@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property int $total_orders
  * @property int $total_spent
  * @property string|null $notes
+ * @property string $customer_source
  * @property int $version
  * @property Carbon|null $archived_at
  * @property-read User|null $user

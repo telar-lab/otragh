@@ -53,6 +53,108 @@ class SnappfoodSupportTest extends ApiTestCase
         ]);
     }
 
+    public function test_customer_source_database_default_is_direct(): void
+    {
+        $customer = Customer::factory()->create();
+
+        $this->assertSame('direct', $customer->fresh()->customer_source);
+    }
+
+    public function test_customer_source_defaults_to_direct_and_rejects_null_or_unknown_values(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $created = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Default Source',
+            'phone' => '09121230002',
+        ]);
+        $created->assertCreated()
+            ->assertJsonPath('data.customer_source', 'direct');
+
+        $customerId = (int) $created->json('data.id');
+        $version = (int) $created->json('data.version');
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Null Source',
+            'phone' => '09121230003',
+            'customer_source' => null,
+        ])->assertUnprocessable()->assertJsonValidationErrors('customer_source');
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/admin/customers', [
+            'name' => 'Invalid Source',
+            'phone' => '09121230004',
+            'customer_source' => 'unknown',
+        ])->assertUnprocessable()->assertJsonValidationErrors('customer_source');
+
+        $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/customers/{$customerId}", [
+            'version' => $version,
+            'customer_source' => null,
+        ])->assertUnprocessable()->assertJsonValidationErrors('customer_source');
+
+        $this->assertDatabaseHas('customers', [
+            'id' => $customerId,
+            'customer_source' => 'direct',
+        ]);
+    }
+
+    public function test_customer_source_is_not_exposed_by_customer_profile_or_order_apis(): void
+    {
+        $customer = Customer::factory()->claimed()->create([
+            'customer_source' => 'snappfood',
+            'notes' => 'internal note',
+        ]);
+
+        $this->actingAs(User::query()->findOrFail($customer->user_id))
+            ->getJson('/api/v1/customer/profile')
+            ->assertOk()
+            ->assertJsonMissingPath('data.customer_source')
+            ->assertJsonMissingPath('data.notes');
+    }
+
+    public function test_internal_customer_and_snappfood_classification_do_not_leak_to_customer_profile_or_order_list(): void
+    {
+        $customer = Customer::factory()->claimed()->create(['customer_source' => 'snappfood']);
+        $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => 'confirmed',
+            'order_type' => 'immediate',
+            'payment_method' => 'online',
+            'is_snappfood' => true,
+            'subtotal' => 120000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 120000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $user = User::query()->findOrFail($customer->user_id);
+        $this->actingAs($user);
+
+        $this->getJson('/api/v1/customer/profile')
+            ->assertOk()
+            ->assertJsonMissingPath('data.customer_source');
+
+        $this->getJson('/api/v1/orders')
+            ->assertOk()
+            ->assertJsonMissingPath('data.0.is_snappfood')
+            ->assertJsonMissingPath('data.0.customer_source');
+
+        $this->getJson('/api/v1/orders/'.$order->id)
+            ->assertOk()
+            ->assertJsonMissingPath('data.is_snappfood')
+            ->assertJsonMissingPath('data.customer_source');
+    }
+
     public function test_admin_can_create_a_snappfood_card_to_card_order(): void
     {
         $admin = User::factory()->admin()->create();
@@ -87,6 +189,13 @@ class SnappfoodSupportTest extends ApiTestCase
         $order = Order::query()->findOrFail($response->json('data.order.id'));
         $this->assertSame(PaymentMethod::CardToCard, $order->payment_method);
         $this->assertTrue($order->is_snappfood);
+
+        $today = now('Asia/Tehran')->toDateString();
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/reports/sales?from={$today}&to={$today}&payment_method=card_to_card")
+            ->assertOk()
+            ->assertJsonPath('data.totals.orders_count', 1)
+            ->assertJsonPath('data.totals.total_amount', 120000);
     }
 
     public function test_snappfood_and_card_to_card_must_agree_on_create(): void
