@@ -213,6 +213,38 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertContains('SESSION_DOMAIN must not be the staging host on https://otragh3.ir.', $result['errors']);
     }
 
+    public function test_official_production_host_rejects_automatic_payment_reconciliation(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'production',
+            'APP_URL' => 'https://otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'otragh3.ir',
+            'DB_CONNECTION' => 'mysql',
+            'DB_HOST' => 'localhost',
+            'DB_DATABASE' => 'ybvjnaiu_otragh_prod',
+            'DB_USERNAME' => 'user',
+            'OTRAGH_SMS_DRIVER' => 'smsir',
+            'SMSIR_API_KEY' => 'key',
+            'SMSIR_OTP_TEMPLATE_ID' => '1',
+            'SMSIR_INVOICE_TEMPLATE_ID' => '2',
+            'SMSIR_PAYMENT_LINK_TEMPLATE_ID' => '3',
+            'OTRAGH_PAYMENT_DRIVER' => 'zibal',
+            'ZIBAL_MERCHANT_ID' => 'merchant',
+            'ZIBAL_CALLBACK_URL' => 'https://otragh3.ir/api/v1/payments/zibal/callback',
+            'OTRAGH_DEBUG_TOKEN' => '',
+            'OTRAGH_OTP_OPS_MIRROR_ENABLED' => 'false',
+            'OTRAGH_PAYMENT_RECONCILIATION_ENABLED' => 'true',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertContains(
+            'OTRAGH_PAYMENT_RECONCILIATION_ENABLED must be false on https://otragh3.ir.',
+            $result['errors'],
+        );
+    }
+
     public function test_official_production_host_accepts_live_config(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
