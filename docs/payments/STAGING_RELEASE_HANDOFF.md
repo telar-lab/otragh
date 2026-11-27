@@ -191,7 +191,7 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 
 ### Current status
 
-- Payment implementation PR #64 CI: complete. Issues #30, #31 and #51 are integrated in a review branch and await full CI.
+- Payment implementation PR #64 CI: complete. Issues #30, #31 (non-financial scope) and #51 were integrated by PR #78 and merged to `develop` at `8a7a936abe19f60a32303847d904a208fede5bf2`; combined CI run #45973024342 passed. These changes are not yet deployed to Staging.
 - Staging package: not yet published; current Staging release is old.
 - cPanel Terminal/SSH: unavailable; all owner steps must be UI-only.
 - Frontend repository/poller: not present in owner-provided cPanel inventory; no confirmed separate publisher.
@@ -207,3 +207,13 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - وضعیت‌های unknown/review_required هرگز خودکار Paid یا Failed نمی‌شوند؛ پس از سقف تلاش خودکار به manual review می‌روند.
 - Command دستی `payments:reconcile-pending` همچنان بدون `--confirm` در حالت dry-run است.
 - این قابلیت فقط در کد اضافه می‌شود؛ هیچ فایل private `.env`، Cron یا محیط واقعی تغییر نکرده است.
+
+## 10. Snapshot اجرایی — 2026-11-27
+
+- `develop`: `8a7a936abe19f60a32303847d904a208fede5bf2` — PR #78 merged; combined CI green.
+- `deploy/staging`: `888e71cf0189b6a6fb0aa6d7159a288c26c2183e` — هنوز Release جدید پرداخت و Issues #30/#31/#51 روی Staging منتشر نشده‌اند.
+- `deploy/production`: `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` — بدون تغییر.
+- PRهای منبع #66/#67/#69/#70/#73 به‌عنوان superseded بسته شدند؛ PR #78 مرجع ادغام است.
+- Issue #30، #31، #51 و #26 تا تکمیل Staging QC و تصمیم‌های باز مالی بسته نمی‌شوند.
+- POS `card_to_card` در داشبورد و گزارش فروش به‌صورت روش پرداخت مستقل aggregate می‌شود؛ سیاست Paid/Pending آن همچنان نیازمند تصمیم مالک است.
+- هیچ فایل private `.env`، Cron، DB، SMS واقعی، پرداخت واقعی یا Production تغییر نکرده است.
