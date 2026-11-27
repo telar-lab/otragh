@@ -213,7 +213,7 @@ final class AdminCustomerService
                 resourceType: 'customer',
                 resourceId: (string) $customer->id,
                 before: $before,
-                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'customer_code', 'customer_code_is_manual', 'version']),
+                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'customer_source', 'customer_code', 'customer_code_is_manual', 'version']),
                 actor: $actor,
             );
 
