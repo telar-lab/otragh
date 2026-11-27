@@ -3,6 +3,7 @@
 namespace Tests\Feature\Console;
 
 use App\Enums\PaymentStatus;
+use App\Jobs\ReconcilePendingPaymentsJob;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
@@ -38,6 +39,29 @@ class PaymentReconciliationCommandTest extends ApiTestCase
                 || str_contains((string) $event->command, 'payments:review-unknown'));
 
         $this->assertCount(0, $paymentEvents);
+    }
+
+    public function test_automatic_reconciliation_scheduler_is_disabled_by_default_with_a_fifteen_minute_cadence(): void
+    {
+        $this->assertFalse(config('otragh.payment.reconciliation.enabled'));
+        $paymentEvents = collect(app(Schedule::class)->events())
+            ->filter(static fn ($event): bool => str_contains($event->getSummaryForDisplay(), ReconcilePendingPaymentsJob::class));
+
+        $this->assertCount(0, $paymentEvents);
+    }
+
+    public function test_enabled_reconciliation_schedule_uses_fifteen_minute_cadence_and_bounded_overlap_lock(): void
+    {
+        config(['otragh.payment.reconciliation.enabled' => true]);
+        require base_path('routes/console.php');
+
+        $event = collect(app(Schedule::class)->events())
+            ->first(static fn ($event): bool => str_contains($event->getSummaryForDisplay(), ReconcilePendingPaymentsJob::class));
+
+        $this->assertNotNull($event);
+        $this->assertSame('*/15 * * * *', $event->expression);
+        $this->assertTrue($event->withoutOverlapping);
+        $this->assertSame(30, $event->expiresAt);
     }
 
     public function test_command_defaults_to_dry_run_without_mutating_payments_or_calling_provider(): void
