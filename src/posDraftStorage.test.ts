@@ -9,6 +9,21 @@ import {
   type PosDraftStorage,
 } from './utils/posDraftStorage';
 
+const validDraft = {
+  customerId: '',
+  items: [],
+  idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
+  paymentMethod: 'pos' as const,
+  isSnappfood: false,
+  discountMode: 'amount' as const,
+  discount: 0,
+  discountPercent: 0,
+  discountInput: '',
+  deliveryType: 'pickup' as const,
+  deliveryFee: 0,
+  packagingType: 'none' as const,
+};
+
 class MemoryStorage implements PosDraftStorage {
   private values = new Map<string, string>();
 
@@ -31,9 +46,18 @@ describe('admin POS draft session storage', () => {
     const now = 1_800_000_000_000;
 
     saveAdminPosDraft('admin-7', {
+      ...validDraft,
       customerId: 'customer-38',
       items: [{ menuItemId: '22', quantity: 2.5 }],
-      idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
+      paymentMethod: 'online',
+      isSnappfood: true,
+      discountMode: 'percent',
+      discount: 12500,
+      discountPercent: 5,
+      discountInput: '5',
+      deliveryType: 'delivery',
+      deliveryFee: 35000,
+      packagingType: 'simple',
     }, now, storage);
 
     const raw = storage.getItem(adminPosDraftStorageKey('admin-7'));
@@ -46,17 +70,22 @@ describe('admin POS draft session storage', () => {
       customerId: 'customer-38',
       items: [{ menuItemId: '22', quantity: 2.5 }],
       idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
+      paymentMethod: 'online',
+      isSnappfood: true,
+      discountMode: 'percent',
+      discount: 12500,
+      discountPercent: 5,
+      discountInput: '5',
+      deliveryType: 'delivery',
+      deliveryFee: 35000,
+      packagingType: 'simple',
     });
   });
 
   it('isolates drafts by authenticated admin ID', () => {
     const storage = new MemoryStorage();
 
-    saveAdminPosDraft('admin-a', {
-      customerId: 'customer-a',
-      items: [],
-      idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
-    }, 1000, storage);
+    saveAdminPosDraft('admin-a', { ...validDraft, customerId: 'customer-a' }, 1000, storage);
 
     assert.ok(readAdminPosDraft('admin-a', 1000, storage));
     assert.equal(readAdminPosDraft('admin-b', 1000, storage), null);
@@ -67,9 +96,8 @@ describe('admin POS draft session storage', () => {
     const now = 1_800_000_000_000;
 
     saveAdminPosDraft('admin-7', {
-      customerId: '',
+      ...validDraft,
       items: [{ menuItemId: '22', quantity: 1 }],
-      idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
     }, now, storage);
 
     assert.equal(readAdminPosDraft('admin-7', now + ADMIN_POS_DRAFT_TTL_MS + 1, storage), null);
@@ -113,14 +141,10 @@ describe('admin POS draft session storage', () => {
 
   it('clears only the requested admin draft', () => {
     const storage = new MemoryStorage();
-    const draft = {
-      customerId: 'customer-1',
-      items: [],
-      idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
-    };
+    const draft = { customerId: 'customer-1', items: [] };
 
-    saveAdminPosDraft('admin-a', draft, 1000, storage);
-    saveAdminPosDraft('admin-b', draft, 1000, storage);
+    saveAdminPosDraft('admin-a', { ...validDraft, ...draft }, 1000, storage);
+    saveAdminPosDraft('admin-b', { ...validDraft, ...draft }, 1000, storage);
     clearAdminPosDraft('admin-a', storage);
 
     assert.equal(readAdminPosDraft('admin-a', 1000, storage), null);
@@ -131,11 +155,7 @@ describe('admin POS draft session storage', () => {
     const storage = new MemoryStorage();
     const key = adminPosDraftStorageKey('admin-7');
 
-    saveAdminPosDraft('admin-7', {
-      customerId: '',
-      items: [],
-      idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
-    }, 1000, storage);
+    saveAdminPosDraft('admin-7', { ...validDraft, customerId: '', items: [] }, 1000, storage);
 
     assert.equal(storage.getItem(key), null);
   });
