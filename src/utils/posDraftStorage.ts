@@ -38,14 +38,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function sanitizeItems(value: unknown): PosDraftItem[] {
-  if (!Array.isArray(value) || value.length > MAX_DRAFT_ITEMS) return [];
+function sanitizeItems(value: unknown): PosDraftItem[] | null {
+  if (!Array.isArray(value) || value.length > MAX_DRAFT_ITEMS) return null;
 
   const items: PosDraftItem[] = [];
   const seen = new Set<string>();
 
   for (const candidate of value) {
-    if (!isRecord(candidate)) continue;
+    if (!isRecord(candidate)) return null;
     const menuItemId = candidate.menuItemId;
     const quantity = candidate.quantity;
 
@@ -59,7 +59,7 @@ function sanitizeItems(value: unknown): PosDraftItem[] {
       || quantity <= 0
       || quantity > 1000
     ) {
-      continue;
+      return null;
     }
 
     seen.add(menuItemId);
@@ -107,6 +107,7 @@ export function readAdminPosDraft(
     const customerId = parsed.customerId;
     const idempotencyKey = sanitizeIdempotencyKey(parsed.idempotencyKey);
     const items = sanitizeItems(parsed.items);
+    if (items === null) throw new Error('Invalid POS draft items');
 
     if (
       parsed.version !== 1
@@ -154,7 +155,7 @@ export function saveAdminPosDraft(
   const items = sanitizeItems(draft.items);
   const idempotencyKey = sanitizeIdempotencyKey(draft.idempotencyKey);
 
-  if ((!customerId && items.length === 0) || !idempotencyKey) {
+  if (items === null || (!customerId && items.length === 0) || !idempotencyKey) {
     try {
       storage.removeItem(key);
     } catch {
