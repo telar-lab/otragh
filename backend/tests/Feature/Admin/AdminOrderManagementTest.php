@@ -26,6 +26,51 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->seed(SalesChannelSeeder::class);
     }
 
+    public function test_pos_order_replays_prefixed_idempotency_key_without_duplicate_order(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->tracksStock()->create(['price' => 80000]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 10,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+
+        $this->actingAs($admin);
+        $key = 'pos-'.Str::uuid();
+        $headers = [
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => $key,
+        ];
+        $payload = [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
+            'discount' => 0,
+            'payment_method' => 'cash',
+        ];
+
+        $first = $this->withHeaders($headers)->postJson('/api/v1/admin/orders', $payload);
+        $first->assertCreated();
+
+        $replay = $this->withHeaders($headers)->postJson('/api/v1/admin/orders', $payload);
+        $replay->assertCreated();
+        $this->assertSame($first->json(), $replay->json());
+
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('idempotency_keys', 1);
+
+        $changedPayload = [...$payload, 'discount' => 1000];
+        $this->withHeaders($headers)
+            ->postJson('/api/v1/admin/orders', $changedPayload)
+            ->assertStatus(409);
+
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('idempotency_keys', 1);
+    }
+
     public function test_admin_can_list_and_show_orders(): void
     {
         $admin = User::factory()->admin()->create();
@@ -259,7 +304,7 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->actingAs($admin);
         $response = $this->withHeaders([
             ...$this->sessionHeaders(),
-            'Idempotency-Key' => (string) Str::uuid(),
+            'Idempotency-Key' => 'pos-'.Str::uuid(),
         ])->postJson('/api/v1/admin/orders', [
             'customer_id' => $customer->id,
             'items' => [['menu_item_id' => $item->id, 'quantity' => $quantity]],
