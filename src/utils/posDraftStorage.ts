@@ -9,6 +9,15 @@ export interface AdminPosDraft {
   customerId: string;
   items: PosDraftItem[];
   idempotencyKey: string;
+  paymentMethod: 'cash' | 'pos' | 'online' | 'card_to_card';
+  isSnappfood: boolean;
+  discountMode: 'amount' | 'percent';
+  discount: number;
+  discountPercent: number;
+  discountInput: string;
+  deliveryType: 'pickup' | 'delivery';
+  deliveryFee: number;
+  packagingType: 'none' | 'simple' | 'special';
 }
 
 export type PosDraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -118,6 +127,27 @@ export function readAdminPosDraft(
       || typeof customerId !== 'string'
       || customerId.length > MAX_ID_LENGTH
       || !idempotencyKey
+      || typeof paymentMethod !== 'string'
+      || !['cash', 'pos', 'online', 'card_to_card'].includes(paymentMethod)
+      || typeof isSnappfood !== 'boolean'
+      || typeof discountMode !== 'string'
+      || !['amount', 'percent'].includes(discountMode)
+      || typeof discount !== 'number'
+      || !Number.isFinite(discount)
+      || discount < 0
+      || typeof discountPercent !== 'number'
+      || !Number.isFinite(discountPercent)
+      || discountPercent < 0
+      || discountPercent > 100
+      || typeof discountInput !== 'string'
+      || discountInput.length > 64
+      || typeof deliveryType !== 'string'
+      || !['pickup', 'delivery'].includes(deliveryType)
+      || typeof deliveryFee !== 'number'
+      || !Number.isFinite(deliveryFee)
+      || deliveryFee < 0
+      || typeof packagingType !== 'string'
+      || !['none', 'simple', 'special'].includes(packagingType)
       || (!customerId && items.length === 0)
     ) {
       throw new Error('Expired or invalid POS draft');
@@ -129,6 +159,15 @@ export function readAdminPosDraft(
       customerId,
       items,
       idempotencyKey,
+      paymentMethod: paymentMethod as AdminPosDraft['paymentMethod'],
+      isSnappfood,
+      discountMode: discountMode as AdminPosDraft['discountMode'],
+      discount,
+      discountPercent,
+      discountInput,
+      deliveryType: deliveryType as AdminPosDraft['deliveryType'],
+      deliveryFee,
+      packagingType: packagingType as AdminPosDraft['packagingType'],
     };
   } catch {
     try {
@@ -142,7 +181,7 @@ export function readAdminPosDraft(
 
 export function saveAdminPosDraft(
   adminUserId: string,
-  draft: Pick<AdminPosDraft, 'customerId' | 'items' | 'idempotencyKey'>,
+  draft: Omit<AdminPosDraft, 'version' | 'updatedAt'>,
   now = Date.now(),
   storage: PosDraftStorage | null = getSessionStorage(),
 ): void {
@@ -155,7 +194,31 @@ export function saveAdminPosDraft(
   const items = sanitizeItems(draft.items);
   const idempotencyKey = sanitizeIdempotencyKey(draft.idempotencyKey);
 
-  if (items === null || (!customerId && items.length === 0) || !idempotencyKey) {
+  const validPaymentMethod = ['cash', 'pos', 'online', 'card_to_card'].includes(draft.paymentMethod);
+  const validDiscountMode = draft.discountMode === 'amount' || draft.discountMode === 'percent';
+  const validDeliveryType = draft.deliveryType === 'pickup' || draft.deliveryType === 'delivery';
+  const validPackagingType = ['none', 'simple', 'special'].includes(draft.packagingType);
+  const validNumbers = Number.isFinite(draft.discount)
+    && draft.discount >= 0
+    && Number.isFinite(draft.discountPercent)
+    && draft.discountPercent >= 0
+    && draft.discountPercent <= 100
+    && Number.isFinite(draft.deliveryFee)
+    && draft.deliveryFee >= 0;
+
+  if (
+    items === null
+    || (!customerId && items.length === 0)
+    || !idempotencyKey
+    || !validPaymentMethod
+    || typeof draft.isSnappfood !== 'boolean'
+    || !validDiscountMode
+    || !validDeliveryType
+    || !validPackagingType
+    || !validNumbers
+    || typeof draft.discountInput !== 'string'
+    || draft.discountInput.length > 64
+  ) {
     try {
       storage.removeItem(key);
     } catch {
@@ -170,6 +233,15 @@ export function saveAdminPosDraft(
     customerId,
     items,
     idempotencyKey,
+    paymentMethod: draft.paymentMethod,
+    isSnappfood: draft.isSnappfood,
+    discountMode: draft.discountMode,
+    discount: draft.discount,
+    discountPercent: draft.discountPercent,
+    discountInput: draft.discountInput,
+    deliveryType: draft.deliveryType,
+    deliveryFee: draft.deliveryFee,
+    packagingType: draft.packagingType,
   };
 
   try {
