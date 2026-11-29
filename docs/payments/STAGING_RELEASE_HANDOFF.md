@@ -281,3 +281,17 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - هیچ Cron یا private `.env` را تغییر ندهید؛
 - SMS واقعی، پرداخت واقعی یا عملیات مالی واقعی اجرا نکنید؛
 - هیچ Issue/PR/Branch را برای پاک‌سازی گروهی نبندید یا حذف نکنید.
+
+
+### 9.7 تکمیل زنجیره Payment Core — شواهد ادغام
+
+- PR #64 با Merge Commit `2b96125e263c7afecf18331200bf3d73c093ff8f` در `develop` ادغام شد و زنجیره Zibal، رزرو یکتای Payment، Payment Links، callback inbox، reconciliation، Commandهای دستی Auditدار و کارت‌به‌کارت عمومی را یکپارچه کرد.
+- CI روی head PR #64: [Run #45876253668](https://github.com/telar-lab/otragh/actions/runs/45876253668) موفق؛ Backend: 278 tests / 1445 assertions، MySQL 8.4/InnoDB concurrency: 1 test / 9 assertions، Frontend lint/unit/build، secret scan، Pint، PHPStan و migration fresh/rollback موفق.
+- PR #78 بعداً Issueهای #30/#31 (غیرمالی)/#51 scheduler را در `develop` ادغام کرد؛ CI ترکیبی #45973024342 با 293 تست Backend / 1549 Assertion موفق است.
+- PR #48، #52، #54، #57 و #63 اکنون PRهای باز/قدیمی‌اند، اما commitهای آن‌ها در تاریخچه `develop` وجود دارند؛ PR #64 مسیر ادغام اصلی بوده است. PRهای جایگزین #59–#62 نیز بدون بازبینی Diff و ancestry بسته نشوند. هیچ PR قدیمی را دوباره Merge نکنید.
+- Source Commit فعلی Staging manifest برابر `29e74cef3fafa7098c308b119e90d4ad46bf8213` است و دقیقاً ۶ Commit مستنداتی از `develop` فعلی عقب‌تر است؛ مقایسه Git تأیید کرد این ۶ Commit فقط شامل docs هستند و تغییر Application Code ندارند. بنابراین نیازی به Redeploy صرفاً برای رساندن docs به Staging نیست.
+- `deploy/staging` نسبت به `deploy/production` شش Commit جلوتر و صفر Commit عقب‌تر است؛ Promotion از نظر ancestry یک fast-forward است، اما هنوز به معنی آمادگی Production نیست.
+
+### 9.8 تصمیم سیاست کارت‌به‌کارت POS
+
+طبق ADR-019 مورخ 2026-11-29، سیاست B انتخاب شد: انتخاب `card_to_card` در POS به‌تنهایی Paid نمی‌کند؛ تأیید مستقل دریافت وجه توسط کاربر مجاز، با کنترل مبلغ و Audit، لازم است. Issue #31 باید با این سیاست و تست‌های متناظر تکمیل شود؛ هیچ settlement change در Production مجاز نیست.
