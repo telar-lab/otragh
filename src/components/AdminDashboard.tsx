@@ -82,6 +82,7 @@ import {
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { useAppRoute, navigate } from '../router';
 import { useAsyncAction, useRowAsyncAction, createIdempotencyKey } from './AsyncAction';
+import { clearAdminPosDraft, readAdminPosDraft, saveAdminPosDraft } from '../utils/posDraftStorage';
 import {
   SNAPFOOD_CUSTOMER_FIELDS_ENABLED,
   CARD_TO_CARD_ENABLED,
@@ -116,6 +117,7 @@ function smsDeliveryStatusFa(status: string): string {
 }
 
 interface AdminDashboardProps {
+  adminUserId: string;
   menuItems: MenuItem[];
   setMenuItems: React.Dispatch<React.SetStateAction<MenuItem[]>>;
   categories?: Category[];
@@ -250,6 +252,7 @@ const formatBirthDateDisplay = (birthDateStr?: string): string => {
 };
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  adminUserId,
   menuItems, setMenuItems,
   categories: categoriesProp, setCategories,
   customers, setCustomers,
@@ -263,6 +266,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   const [route] = useAppRoute();
   const isApiConnected = apiOnline || catalogFromApi;
+  const [initialPosDraft] = useState(() => readAdminPosDraft(adminUserId));
+  const [posDraftRestorePending, setPosDraftRestorePending] = useState(
+    () => Boolean(initialPosDraft?.items.length),
+  );
   const displayUnit = resolveDisplayMoneyUnit(settings);
   const [activeTab, setActiveTab] = useState<AdminTab>(route.adminTab || 'reports');
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
@@ -381,7 +388,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [smsCampaigns, setSmsCampaigns] = useState<SMSCampaign[]>([]);
 
   const rowAction = useRowAsyncAction();
-  const [posIdempotencyKey, setPosIdempotencyKey] = useState<string>(() => createIdempotencyKey('pos'));
+  const [posIdempotencyKey, setPosIdempotencyKey] = useState<string>(
+    () => initialPosDraft?.idempotencyKey ?? createIdempotencyKey('pos'),
+  );
   const [orderEditIdempotencyKey, setOrderEditIdempotencyKey] = useState<string>(() => createIdempotencyKey('edit-ord'));
 
   // Time reference for last local mutation to prevent race conditions with background polling
@@ -421,7 +430,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- SUBTAB & SELECTION STATES ---
   // POS (New Order) state - with isolated customer search & autocomplete
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>(
+    () => initialPosDraft?.customerId ?? '',
+  );
   const [selectedPosCustomer, setSelectedPosCustomer] = useState<Customer | null>(null);
   const [posCustomerSearch, setPosCustomerSearch] = useState<string>('');
   const [showPosCustomerDropdown, setShowPosCustomerDropdown] = useState<boolean>(false);
@@ -460,6 +471,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDeliveryFee, setPosDeliveryFee] = useState<number>(0);
   const [posDeliveryFeeInput, setPosDeliveryFeeInput] = useState<string>('0');
   const [posDeliveryFeeError, setPosDeliveryFeeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!posDraftRestorePending || !initialPosDraft) return;
+    // Wait for the server catalog before hydrating IDs into current product names/prices.
+    if (menuItems.length === 0 && isApiConnected) return;
+
+    const menuById = new Map(menuItems.map((item) => [item.id, item]));
+    const restoredItems: OrderItem[] = [];
+    const missingItems: string[] = [];
+
+    for (const draftItem of initialPosDraft.items) {
+      const menuItem = menuById.get(draftItem.menuItemId);
+      if (!menuItem) {
+        missingItems.push(draftItem.menuItemId);
+        continue;
+      }
+
+      restoredItems.push({
+        menuItemId: menuItem.id,
+        name: menuItem.name,
+        price: menuItem.price,
+        quantity: draftItem.quantity,
+        unit: menuItem.unit,
+      });
+    }
+
+    setPosCart(restoredItems);
+    if (missingItems.length > 0) {
+      setPosOrderError('برخی اقلام پیش‌نویس قبلی دیگر در منوی فعلی وجود ندارند؛ سبد را بررسی و اقلام حذف‌شده را دوباره انتخاب کنید.');
+    }
+    setPosDraftRestorePending(false);
+  }, [initialPosDraft, isApiConnected, menuItems, posDraftRestorePending]);
+
+  useEffect(() => {
+    if (posDraftRestorePending) return;
+
+    saveAdminPosDraft(adminUserId, {
+      customerId: selectedCustomerId,
+      items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+      idempotencyKey: posIdempotencyKey,
+    });
+  }, [adminUserId, posCart, posDraftRestorePending, posIdempotencyKey, selectedCustomerId]);
   const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('otragh_pos_delivery_fee');
@@ -532,6 +585,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       null
     );
   }, [customers, selectedCustomerId, selectedPosCustomer]);
+
+  const restoredCustomerLookupRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedCustomerId) {
+      restoredCustomerLookupRef.current = null;
+      return;
+    }
+    if (selectedPosCustomerResolved || !isApiConnected) return;
+    if (restoredCustomerLookupRef.current === selectedCustomerId) return;
+
+    const customerId = selectedCustomerId;
+    restoredCustomerLookupRef.current = customerId;
+    let active = true;
+
+    fetchAdminCustomer(customerId)
+      .then((customer) => {
+        if (!active) return;
+        setSelectedPosCustomer(customer);
+        setCustomers((previous) => (
+          previous.some((item) => item.id === customer.id)
+            ? previous.map((item) => (item.id === customer.id ? customer : item))
+            : [customer, ...previous]
+        ));
+      })
+      .catch(() => {
+        if (active) {
+          setPosOrderError('بازیابی اطلاعات مشتری پیش‌نویس ناموفق بود؛ مشتری را دوباره جست‌وجو و انتخاب کنید.');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isApiConnected, selectedCustomerId, selectedPosCustomerResolved, setCustomers]);
   const [loadingCustomerOrderIds, setLoadingCustomerOrderIds] = useState<Record<string, boolean>>({});
   const attemptedOrderFetchIds = useRef<Set<string>>(new Set());
   // In-memory cache for order items to prevent redundant network requests across refetches/dossier re-opens
@@ -673,6 +760,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setOrders([]);
       setSmsCampaigns([]);
       setPosCart([]);
+      setSelectedCustomerId('');
+      setSelectedPosCustomer(null);
+      setPosIdempotencyKey(createIdempotencyKey('pos'));
+      clearAdminPosDraft(adminUserId);
       setMenuItems([]);
       setCategories?.([]);
       await onCatalogRefresh?.();
@@ -5303,6 +5394,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => {
                           if (confirm('آیا از انصراف و خالی کردن سبد سفارش مطمئن هستید؟ (موجودی اقلام مجدداً آزاد خواهد شد)')) {
                             setPosCart([]);
+                            setPosIdempotencyKey(createIdempotencyKey('pos'));
                           }
                         }}
                         className="text-[10px] text-red-600 hover:text-red-700 font-bold bg-red-50 hover:bg-red-100 px-2 py-1 rounded-lg transition-all border-none cursor-pointer flex items-center gap-1"
