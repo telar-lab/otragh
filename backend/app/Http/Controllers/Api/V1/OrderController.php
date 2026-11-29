@@ -69,6 +69,9 @@ final class OrderController extends Controller
                     'payment' => $result['payment'],
                 ], status: 201);
             },
+            // Online checkout starts a remote gateway session; keep that callback
+            // outside the atomic DB-only mode. Non-online orders are DB-only.
+            atomic: $request->validated('payment_method') !== 'online',
         );
     }
 
