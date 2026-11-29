@@ -295,3 +295,14 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 ### 9.8 تصمیم سیاست کارت‌به‌کارت POS
 
 طبق ADR-019 مورخ 2026-11-29، سیاست B انتخاب شد: انتخاب `card_to_card` در POS به‌تنهایی Paid نمی‌کند؛ تأیید مستقل دریافت وجه توسط کاربر مجاز، با کنترل مبلغ و Audit، لازم است. Issue #31 باید با این سیاست و تست‌های متناظر تکمیل شود؛ هیچ settlement change در Production مجاز نیست.
+
+
+### 9.9 QC Runbook و شناسه دقیق Package — 2026-11-29
+
+- `deploy/staging` HEAD دقیق: `8f4ac50b2303349a40b05a49fd890275f9128406`.
+- `deploy/production` HEAD دقیق: `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`.
+- مقایسه Branchها: Staging شش Commit جلوتر و صفر Commit عقب‌تر؛ Promotion از نظر تاریخچه fast-forward است.
+- `develop` HEAD پس از مستندات این مرحله: `7ac88f9e7b579648c4458b596ad49c89cf8552b0`.
+- مقایسه Source Commit فعلی Staging (`29e74cef...`) با `develop` نشان داد دقیقاً شش Commit مستنداتی جلوتر هستیم؛ Application Code تغییر نکرده است. بنابراین تا زمان تغییر کد/ساخت Release جدید، اجرای مجدد Workflow فقط برای همگام‌کردن docs با Runtime لازم نیست.
+- Runbook جامع تست پذیرش: [STAGING_QC_RUNBOOK_FA.md](STAGING_QC_RUNBOOK_FA.md). این سند سناریوهای Health/Auth/Privacy/Storefront/POS/Orders/SMS/Zibal/Card-to-card/Reconciliation/Reports و گیت خروج از Staging را مشخص می‌کند.
+- Issue #33 باید باز بماند تا اجرای واقعی QC توسط مالک/تست‌کننده و ثبت PASS/FAIL برای سناریوهای لازم تکمیل شود.
