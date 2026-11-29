@@ -444,16 +444,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const posCustomerInputRef = useRef<HTMLInputElement>(null);
   const [posCart, setPosCart] = useState<OrderItem[]>([]);
   const [posDiscountMode, setPosDiscountMode] = useState<DiscountMode>('amount');
-  const [posDiscount, setPosDiscount] = useState<number>(0);
-  const [posDiscountInput, setPosDiscountInput] = useState<string>('');
+  const [posDiscount, setPosDiscount] = useState<number>(() => initialPosDraft?.discount ?? 0);
+  const [posDiscountInput, setPosDiscountInput] = useState<string>(() => initialPosDraft?.discountInput ?? '');
   const [posDiscountError, setPosDiscountError] = useState<string | null>(null);
-  const [posDiscountPercent, setPosDiscountPercent] = useState<number>(0);
-  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>('pos');
-  const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(false);
+  const [posDiscountPercent, setPosDiscountPercent] = useState<number>(() => initialPosDraft?.discountPercent ?? 0);
+  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>(() => initialPosDraft?.paymentMethod ?? 'pos');
+  const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(() => initialPosDraft?.isSnappfood ?? false);
   const [posDraftRestoreBlocked, setPosDraftRestoreBlocked] = useState(false);
   
   // POS Packaging and Delivery state
-  const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('none');
+  const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>(() => initialPosDraft?.packagingType ?? 'none');
   const [packagingPrices, setPackagingPrices] = useState<{ none: number; simple: number; special: number }>(() => {
     try {
       const saved = localStorage.getItem('otragh_packaging_prices');
@@ -467,9 +467,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     special: formatInputMoneyValue(150000, displayUnit),
   }));
   const [packagingPriceErrors, setPackagingPriceErrors] = useState<Partial<Record<'none' | 'simple' | 'special', string>>>({});
-  const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>('pickup');
-  const [posDeliveryFee, setPosDeliveryFee] = useState<number>(0);
-  const [posDeliveryFeeInput, setPosDeliveryFeeInput] = useState<string>('0');
+  const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>(() => initialPosDraft?.deliveryType ?? 'pickup');
+  const [posDeliveryFee, setPosDeliveryFee] = useState<number>(() => initialPosDraft?.deliveryFee ?? 0);
+  const [posDeliveryFeeInput, setPosDeliveryFeeInput] = useState<string>(() => initialPosDraft?.deliveryFee.toString() ?? '0');
   const [posDeliveryFeeError, setPosDeliveryFeeError] = useState<string | null>(null);
 
   const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(() => {
@@ -1543,8 +1543,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       customerId: selectedCustomerId,
       items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
       idempotencyKey: posIdempotencyKey,
+      paymentMethod: posPaymentMethod,
+      isSnappfood: posIsSnappfood,
+      discountMode: posDiscountMode,
+      discount: posDiscount,
+      discountPercent: posDiscountPercent,
+      discountInput: posDiscountInput,
+      deliveryType: posDeliveryType,
+      deliveryFee: posDeliveryFee,
+      packagingType: posPackagingType,
     });
-  }, [adminUserId, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, selectedCustomerId]);
+  }, [adminUserId, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
 
   const restoredCustomerLookupRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1989,8 +1998,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrder(null);
   });
 
-  // Auto-sync Snappfood checkbox on new POS order with selected customer profile
+  // Preserve the exact request flag for a restored draft so its idempotency
+  // payload remains stable. Re-derive it when the operator changes customers.
+  const restoredPosCustomerIdRef = useRef<string | null>(initialPosDraft?.customerId ?? null);
   useEffect(() => {
+    if (restoredPosCustomerIdRef.current && restoredPosCustomerIdRef.current === selectedCustomerId) {
+      return;
+    }
+    restoredPosCustomerIdRef.current = null;
+
     if (!CARD_TO_CARD_ENABLED) {
       setPosIsSnappfood(false);
       return;
@@ -2000,7 +2016,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     } else {
       setPosIsSnappfood(false);
     }
-  }, [selectedPosCustomerResolved]);
+  }, [selectedCustomerId, selectedPosCustomerResolved]);
 
   // Sync editingCustomer state only when the edit modal opens or editing customer ID changes
   const lastEditingCustomerIdRef = useRef<string | null>(null);
