@@ -102,3 +102,10 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 ## ۱۱) مرجع جاری پرداخت و انتشار Staging
 
 برای هر کار مرتبط با درگاه پرداخت، Payment Link، کارت‌به‌کارت، SMS لینک پرداخت یا انتشار بک‌اند، پیش از اقدام باید آخرین وضعیت و گام بعدی را از [`docs/payments/STAGING_RELEASE_HANDOFF.md`](docs/payments/STAGING_RELEASE_HANDOFF.md) بخوانید. این سند وضعیت PR #64، SHAهای فعلی، Workflow انتشار، گیت Preflight مبتنی بر تأیید مالک و SHA دقیق Release، کنترل‌های خواندنی DB و وضعیت واقعی Staging/QC را ثبت می‌کند. فیلدهای مبهم Q1–Q6 حذف شده‌اند؛ مقادیر سرور/DB/.env را حدس نزنید. این سند بر Snapshotهای قدیمی‌تر پرداخت در Notion یا گفتگوها تقدم دارد؛ وضعیت GitHub را پیش از اقدام Refresh کنید.
+
+
+## ۱۲) پروتکل اجباری مستندسازی و تحویل بین Agentها
+
+تمام Agentها و دستیارها موظف‌اند در ابتدای هر Prompt، سند [docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md](docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md) را مطالعه و در انتهای هر Prompt/مرحله چک‌لیست آن را اجرا کنند. این سند ترتیب مطالعه منابع، Test-first، ثبت شواهد، به‌روزرسانی docs، گزارش محدودیت‌ها، ثبت Notion و تولید Handoff/Prompt آماده برای دستیار بعدی را تعریف می‌کند.
+
+**پایان کار بدون Handoff کامل مجاز نیست:** مستندات مرتبط Repository، Issue/PR و کامنت انگلیسی، گزارش تاریخ‌دار در Notion و یک گام بعدی دقیق باید ثبت شوند؛ اگر دسترسی یا ابزار مانع شد، کار انجام‌نشده و دلیل آن صریحاً گزارش شود. Notion مرجع هماهنگی است و جایگزین GitHub یا docs نیست.
