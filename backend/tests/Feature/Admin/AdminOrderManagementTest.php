@@ -61,6 +61,13 @@ class AdminOrderManagementTest extends ApiTestCase
 
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('idempotency_keys', 1);
+        $this->assertSame(
+            2,
+            (int) DailyInventory::query()->where('menu_item_id', $item->id)
+                ->whereDate('business_date', BusinessDate::today())
+                ->value('sold_quantity'),
+            'Replaying a POS idempotency key must not consume inventory twice.',
+        );
 
         $changedPayload = [...$payload, 'discount' => 1000];
         $this->withHeaders($headers)
