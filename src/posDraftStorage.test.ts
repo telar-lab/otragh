@@ -92,6 +92,25 @@ describe('admin POS draft session storage', () => {
     assert.equal(storage.getItem(key), null);
   });
 
+  it('rejects a mixed draft rather than silently dropping an invalid cart item', () => {
+    const storage = new MemoryStorage();
+    const key = adminPosDraftStorageKey('admin-7');
+
+    storage.setItem(key, JSON.stringify({
+      version: 1,
+      updatedAt: 1000,
+      customerId: 'customer-7',
+      items: [
+        { menuItemId: '22', quantity: 1 },
+        { menuItemId: '23', quantity: -1 },
+      ],
+      idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
+    }));
+
+    assert.equal(readAdminPosDraft('admin-7', 1000, storage), null);
+    assert.equal(storage.getItem(key), null);
+  });
+
   it('clears only the requested admin draft', () => {
     const storage = new MemoryStorage();
     const draft = {
