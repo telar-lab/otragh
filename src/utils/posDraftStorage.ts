@@ -118,6 +118,16 @@ export function readAdminPosDraft(
     const items = sanitizeItems(parsed.items);
     if (items === null) throw new Error('Invalid POS draft items');
 
+    const paymentMethod = parsed.paymentMethod;
+    const isSnappfood = parsed.isSnappfood;
+    const discountMode = parsed.discountMode;
+    const discount = parsed.discount;
+    const discountPercent = parsed.discountPercent;
+    const discountInput = parsed.discountInput;
+    const deliveryType = parsed.deliveryType;
+    const deliveryFee = parsed.deliveryFee;
+    const packagingType = parsed.packagingType;
+
     if (
       parsed.version !== 1
       || typeof updatedAt !== 'number'
