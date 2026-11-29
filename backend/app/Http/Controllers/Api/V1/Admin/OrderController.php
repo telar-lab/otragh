@@ -140,6 +140,7 @@ final class OrderController extends Controller
                     'invoice' => $this->invoicePayload($order),
                 ], status: 201);
             },
+            atomic: true,
         );
     }
 

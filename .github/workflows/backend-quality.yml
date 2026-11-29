@@ -88,6 +88,21 @@ jobs:
       - name: Run backend quality gates
         run: bash ops/ci/test-backend-quality.sh
 
+      - name: Run MySQL/InnoDB idempotency key storage and replay gate
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Idempotency/MySqlIdempotencyKeyStorageTest.php
+
       - name: Run MySQL/InnoDB payment reservation concurrency gate
         working-directory: backend
         env:
