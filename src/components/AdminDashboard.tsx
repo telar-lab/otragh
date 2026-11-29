@@ -450,6 +450,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDiscountPercent, setPosDiscountPercent] = useState<number>(0);
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>('pos');
   const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(false);
+  const [posDraftRestoreBlocked, setPosDraftRestoreBlocked] = useState(false);
   
   // POS Packaging and Delivery state
   const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('none');
@@ -688,6 +689,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setSelectedCustomerId('');
       setSelectedPosCustomer(null);
       setPosIdempotencyKey(createIdempotencyKey('pos'));
+      setPosDraftRestoreBlocked(false);
       clearAdminPosDraft(adminUserId);
       setMenuItems([]);
       setCategories?.([]);
@@ -1523,23 +1525,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     setPosCart(restoredItems);
     if (missingItems.length > 0) {
+      setPosDraftRestoreBlocked(true);
       setAdminToast({
         message: 'برخی اقلام پیش‌نویس قبلی در منوی فعلی وجود ندارند؛ سبد را بررسی کنید.',
         type: 'error',
       });
+    } else {
+      setPosDraftRestoreBlocked(false);
     }
     setPosDraftRestorePending(false);
   }, [initialPosDraft, isApiConnected, menuItems, posDraftRestorePending]);
 
   useEffect(() => {
-    if (posDraftRestorePending) return;
+    if (posDraftRestorePending || posDraftRestoreBlocked) return;
 
     saveAdminPosDraft(adminUserId, {
       customerId: selectedCustomerId,
       items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
       idempotencyKey: posIdempotencyKey,
     });
-  }, [adminUserId, posCart, posDraftRestorePending, posIdempotencyKey, selectedCustomerId]);
+  }, [adminUserId, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, selectedCustomerId]);
 
   const restoredCustomerLookupRef = useRef<string | null>(null);
   useEffect(() => {
@@ -3075,6 +3080,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [posCart, effectivePosDiscount, settings.taxPercent, posDeliveryType, posDeliveryFee, posPackagingType, packagingPrices]);
 
   const { isLoading: isPlacingPosOrder, execute: handlePlaceOrder } = useAsyncAction(async () => {
+    if (posDraftRestoreBlocked) {
+      alert('پیش‌نویس شامل اقلامی است که دیگر در منو وجود ندارند. ابتدا سوابق فروش را بررسی و پیش‌نویس را پاک کنید.');
+      return;
+    }
     if (!selectedCustomerId) {
       alert('لطفاً ابتدا مشتری مورد نظر را انتخاب یا ثبت نمایید.');
       return;
@@ -5411,6 +5420,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           if (confirm('آیا از انصراف و خالی کردن سبد سفارش مطمئن هستید؟ (موجودی اقلام مجدداً آزاد خواهد شد)')) {
                             setPosCart([]);
                             setPosIdempotencyKey(createIdempotencyKey('pos'));
+                            setPosDraftRestoreBlocked(false);
                           }
                         }}
                         className="text-[10px] text-red-600 hover:text-red-700 font-bold bg-red-50 hover:bg-red-100 px-2 py-1 rounded-lg transition-all border-none cursor-pointer flex items-center gap-1"
@@ -5420,6 +5430,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     )}
                   </div>
+
+                  {posDraftRestoreBlocked && (
+                    <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                      <p className="font-bold">بخشی از اقلام پیش‌نویس در منوی فعلی پیدا نشد.</p>
+                      <p className="mt-1 leading-relaxed">برای جلوگیری از ثبت سفارش ناقص، ثبت سفارش تا بررسی سوابق فروش و پاک‌سازی پیش‌نویس متوقف شده است.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm('ابتدا سوابق فروش را بررسی کرده‌اید؟ با پاک‌سازی پیش‌نویس، برای سفارش بعدی کلید جدید ساخته می‌شود.')) {
+                            setPosCart([]);
+                            setPosIdempotencyKey(createIdempotencyKey('pos'));
+                            setPosDraftRestoreBlocked(false);
+                            clearAdminPosDraft(adminUserId);
+                          }
+                        }}
+                        className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold text-amber-900"
+                      >
+                        پاک‌سازی پیش‌نویس و شروع مجدد
+                      </button>
+                    </div>
+                  )}
 
                   {/* Cart items list */}
                   <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
