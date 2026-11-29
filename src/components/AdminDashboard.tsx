@@ -1501,7 +1501,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     // Wait for the server catalog before hydrating IDs into current product names/prices.
     if (menuItems.length === 0 && isApiConnected) return;
 
-    const menuById = new Map(menuItems.map((item) => [item.id, item]));
+    const menuById = new Map<string, MenuItem>(menuItems.map((item): [string, MenuItem] => [item.id, item]));
     const restoredItems: OrderItem[] = [];
     const missingItems: string[] = [];
 
