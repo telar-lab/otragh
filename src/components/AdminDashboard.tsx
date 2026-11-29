@@ -443,7 +443,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const posSearchRequestIdRef = useRef<number>(0);
   const posCustomerInputRef = useRef<HTMLInputElement>(null);
   const [posCart, setPosCart] = useState<OrderItem[]>([]);
-  const [posDiscountMode, setPosDiscountMode] = useState<DiscountMode>('amount');
+  const [posDiscountMode, setPosDiscountMode] = useState<DiscountMode>(() => initialPosDraft?.discountMode ?? 'amount');
   const [posDiscount, setPosDiscount] = useState<number>(() => initialPosDraft?.discount ?? 0);
   const [posDiscountInput, setPosDiscountInput] = useState<string>(() => initialPosDraft?.discountInput ?? '');
   const [posDiscountError, setPosDiscountError] = useState<string | null>(null);
