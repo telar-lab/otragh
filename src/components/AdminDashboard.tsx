@@ -3114,6 +3114,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
         const packagingFee = packagingPrices[posPackagingType] || 0;
         const currentIdemKey = posIdempotencyKey || createIdempotencyKey('pos');
+        // Persist synchronously before the request so a refresh during an uncertain
+        // network response retries with the same payload and idempotency key.
+        saveAdminPosDraft(adminUserId, {
+          customerId: selectedCustomerId,
+          items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+          idempotencyKey: currentIdemKey,
+        });
         const { order: newOrder } = await createAdminOrder({
           customer_id: customerIdNum,
           items: posCart.map((it) => ({
@@ -3126,6 +3133,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           delivery_fee: deliveryFeeAmount,
           idempotencyKey: currentIdemKey,
         });
+        // The server confirmed the order. The draft can now be safely discarded.
+        clearAdminPosDraft(adminUserId);
         if (CARD_TO_CARD_ENABLED) {
           newOrder.isSnappfood = posIsSnappfood;
         }
