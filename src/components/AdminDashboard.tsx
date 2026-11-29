@@ -3145,6 +3145,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           customerId: selectedCustomerId,
           items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
           idempotencyKey: currentIdemKey,
+          paymentMethod: posPaymentMethod,
+          isSnappfood: posIsSnappfood,
+          discountMode: posDiscountMode,
+          discount: posDiscount,
+          discountPercent: posDiscountPercent,
+          discountInput: posDiscountInput,
+          deliveryType: posDeliveryType,
+          deliveryFee: posDeliveryFee,
+          packagingType: posPackagingType,
         });
         const { order: newOrder } = await createAdminOrder({
           customer_id: customerIdNum,
