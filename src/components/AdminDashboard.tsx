@@ -82,6 +82,7 @@ import {
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { useAppRoute, navigate } from '../router';
 import { useAsyncAction, useRowAsyncAction, createIdempotencyKey } from './AsyncAction';
+import { clearAdminPosDraft, readAdminPosDraft, saveAdminPosDraft } from '../utils/posDraftStorage';
 import {
   SNAPFOOD_CUSTOMER_FIELDS_ENABLED,
   CARD_TO_CARD_ENABLED,
@@ -116,6 +117,7 @@ function smsDeliveryStatusFa(status: string): string {
 }
 
 interface AdminDashboardProps {
+  adminUserId: string;
   menuItems: MenuItem[];
   setMenuItems: React.Dispatch<React.SetStateAction<MenuItem[]>>;
   categories?: Category[];
@@ -250,6 +252,7 @@ const formatBirthDateDisplay = (birthDateStr?: string): string => {
 };
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  adminUserId,
   menuItems, setMenuItems,
   categories: categoriesProp, setCategories,
   customers, setCustomers,
@@ -263,6 +266,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   const [route] = useAppRoute();
   const isApiConnected = apiOnline || catalogFromApi;
+  const [initialPosDraft] = useState(() => readAdminPosDraft(adminUserId));
+  const [posDraftRestorePending, setPosDraftRestorePending] = useState(
+    () => Boolean(initialPosDraft?.items.length),
+  );
   const displayUnit = resolveDisplayMoneyUnit(settings);
   const [activeTab, setActiveTab] = useState<AdminTab>(route.adminTab || 'reports');
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
@@ -381,7 +388,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [smsCampaigns, setSmsCampaigns] = useState<SMSCampaign[]>([]);
 
   const rowAction = useRowAsyncAction();
-  const [posIdempotencyKey, setPosIdempotencyKey] = useState<string>(() => createIdempotencyKey('pos'));
+  const [posIdempotencyKey, setPosIdempotencyKey] = useState<string>(
+    () => initialPosDraft?.idempotencyKey ?? createIdempotencyKey('pos'),
+  );
   const [orderEditIdempotencyKey, setOrderEditIdempotencyKey] = useState<string>(() => createIdempotencyKey('edit-ord'));
 
   // Time reference for last local mutation to prevent race conditions with background polling
@@ -421,7 +430,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- SUBTAB & SELECTION STATES ---
   // POS (New Order) state - with isolated customer search & autocomplete
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>(
+    () => initialPosDraft?.customerId ?? '',
+  );
   const [selectedPosCustomer, setSelectedPosCustomer] = useState<Customer | null>(null);
   const [posCustomerSearch, setPosCustomerSearch] = useState<string>('');
   const [showPosCustomerDropdown, setShowPosCustomerDropdown] = useState<boolean>(false);
@@ -432,17 +443,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const posSearchRequestIdRef = useRef<number>(0);
   const posCustomerInputRef = useRef<HTMLInputElement>(null);
   const [posCart, setPosCart] = useState<OrderItem[]>([]);
-  const [posDiscountMode, setPosDiscountMode] = useState<DiscountMode>('amount');
-  const [posDiscount, setPosDiscount] = useState<number>(0);
-  const [posDiscountInput, setPosDiscountInput] = useState<string>('');
+  const [posDiscountMode, setPosDiscountMode] = useState<DiscountMode>(() => initialPosDraft?.discountMode ?? 'amount');
+  const [posDiscount, setPosDiscount] = useState<number>(() => initialPosDraft?.discount ?? 0);
+  const [posDiscountInput, setPosDiscountInput] = useState<string>(() => initialPosDraft?.discountInput ?? '');
   const [posDiscountError, setPosDiscountError] = useState<string | null>(null);
-  const [posDiscountPercent, setPosDiscountPercent] = useState<number>(0);
-  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>('pos');
-  const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(false);
-  const [posOrderError, setPosOrderError] = useState<string | null>(null);
+  const [posDiscountPercent, setPosDiscountPercent] = useState<number>(() => initialPosDraft?.discountPercent ?? 0);
+  const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>(() => initialPosDraft?.paymentMethod ?? 'pos');
+  const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(() => initialPosDraft?.isSnappfood ?? false);
+  const [posDraftRestoreBlocked, setPosDraftRestoreBlocked] = useState(false);
   
   // POS Packaging and Delivery state
-  const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('none');
+  const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>(() => initialPosDraft?.packagingType ?? 'none');
   const [packagingPrices, setPackagingPrices] = useState<{ none: number; simple: number; special: number }>(() => {
     try {
       const saved = localStorage.getItem('otragh_packaging_prices');
@@ -456,10 +467,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     special: formatInputMoneyValue(150000, displayUnit),
   }));
   const [packagingPriceErrors, setPackagingPriceErrors] = useState<Partial<Record<'none' | 'simple' | 'special', string>>>({});
-  const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>('pickup');
-  const [posDeliveryFee, setPosDeliveryFee] = useState<number>(0);
-  const [posDeliveryFeeInput, setPosDeliveryFeeInput] = useState<string>('0');
+  const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>(() => initialPosDraft?.deliveryType ?? 'pickup');
+  const [posDeliveryFee, setPosDeliveryFee] = useState<number>(() => initialPosDraft?.deliveryFee ?? 0);
+  const [posDeliveryFeeInput, setPosDeliveryFeeInput] = useState<string>(() => initialPosDraft?.deliveryFee.toString() ?? '0');
   const [posDeliveryFeeError, setPosDeliveryFeeError] = useState<string | null>(null);
+
   const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('otragh_pos_delivery_fee');
@@ -532,6 +544,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       null
     );
   }, [customers, selectedCustomerId, selectedPosCustomer]);
+
   const [loadingCustomerOrderIds, setLoadingCustomerOrderIds] = useState<Record<string, boolean>>({});
   const attemptedOrderFetchIds = useRef<Set<string>>(new Set());
   // In-memory cache for order items to prevent redundant network requests across refetches/dossier re-opens
@@ -673,6 +686,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setOrders([]);
       setSmsCampaigns([]);
       setPosCart([]);
+      setSelectedCustomerId('');
+      setSelectedPosCustomer(null);
+      setPosIdempotencyKey(createIdempotencyKey('pos'));
+      setPosDraftRestoreBlocked(false);
+      clearAdminPosDraft(adminUserId);
       setMenuItems([]);
       setCategories?.([]);
       await onCatalogRefresh?.();
@@ -1480,6 +1498,100 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   }, [adminToast]);
 
+  useEffect(() => {
+    if (!posDraftRestorePending || !initialPosDraft) return;
+    // Wait for the server catalog before hydrating IDs into current product names/prices.
+    if (menuItems.length === 0 && isApiConnected) return;
+
+    const menuById = new Map<string, MenuItem>(menuItems.map((item): [string, MenuItem] => [item.id, item]));
+    const restoredItems: OrderItem[] = [];
+    const missingItems: string[] = [];
+
+    for (const draftItem of initialPosDraft.items) {
+      const menuItem = menuById.get(draftItem.menuItemId);
+      if (!menuItem) {
+        missingItems.push(draftItem.menuItemId);
+        continue;
+      }
+
+      restoredItems.push({
+        menuItemId: menuItem.id,
+        name: menuItem.name,
+        price: menuItem.price,
+        quantity: draftItem.quantity,
+        unit: menuItem.unit,
+      });
+    }
+
+    setPosCart(restoredItems);
+    if (missingItems.length > 0) {
+      setPosDraftRestoreBlocked(true);
+      setAdminToast({
+        message: 'برخی اقلام پیش‌نویس قبلی در منوی فعلی وجود ندارند؛ سبد را بررسی کنید.',
+        type: 'error',
+      });
+    } else {
+      setPosDraftRestoreBlocked(false);
+    }
+    setPosDraftRestorePending(false);
+  }, [initialPosDraft, isApiConnected, menuItems, posDraftRestorePending]);
+
+  useEffect(() => {
+    if (posDraftRestorePending || posDraftRestoreBlocked) return;
+
+    saveAdminPosDraft(adminUserId, {
+      customerId: selectedCustomerId,
+      items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+      idempotencyKey: posIdempotencyKey,
+      paymentMethod: posPaymentMethod,
+      isSnappfood: posIsSnappfood,
+      discountMode: posDiscountMode,
+      discount: posDiscount,
+      discountPercent: posDiscountPercent,
+      discountInput: posDiscountInput,
+      deliveryType: posDeliveryType,
+      deliveryFee: posDeliveryFee,
+      packagingType: posPackagingType,
+    });
+  }, [adminUserId, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
+
+  const restoredCustomerLookupRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedCustomerId) {
+      restoredCustomerLookupRef.current = null;
+      return;
+    }
+    if (selectedPosCustomerResolved || !isApiConnected) return;
+    if (restoredCustomerLookupRef.current === selectedCustomerId) return;
+
+    const customerId = selectedCustomerId;
+    restoredCustomerLookupRef.current = customerId;
+    let active = true;
+
+    fetchAdminCustomer(customerId)
+      .then((customer) => {
+        if (!active) return;
+        setSelectedPosCustomer(customer);
+        setCustomers((previous) => (
+          previous.some((item) => item.id === customer.id)
+            ? previous.map((item) => (item.id === customer.id ? customer : item))
+            : [customer, ...previous]
+        ));
+      })
+      .catch(() => {
+        if (active) {
+          setAdminToast({
+            message: 'بازیابی اطلاعات مشتری پیش‌نویس ناموفق بود؛ مشتری را دوباره جست‌وجو و انتخاب کنید.',
+            type: 'error',
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isApiConnected, selectedCustomerId, selectedPosCustomerResolved, setCustomers]);
+
   // Helper function to recalculate statistics for all customers (demo / offline only)
   const handleRecalculateCustomerStats = (currentOrders: Order[], currentCustomers: Customer[]) => {
     if (isApiConnected) return Array.isArray(currentCustomers) ? currentCustomers : [];
@@ -1886,8 +1998,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrder(null);
   });
 
-  // Auto-sync Snappfood checkbox on new POS order with selected customer profile
+  // Preserve the exact request flag for a restored draft so its idempotency
+  // payload remains stable. Re-derive it when the operator changes customers.
+  const restoredPosCustomerIdRef = useRef<string | null>(initialPosDraft?.customerId ?? null);
   useEffect(() => {
+    if (restoredPosCustomerIdRef.current && restoredPosCustomerIdRef.current === selectedCustomerId) {
+      return;
+    }
+    restoredPosCustomerIdRef.current = null;
+
     if (!CARD_TO_CARD_ENABLED) {
       setPosIsSnappfood(false);
       return;
@@ -1897,7 +2016,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     } else {
       setPosIsSnappfood(false);
     }
-  }, [selectedPosCustomerResolved]);
+  }, [selectedCustomerId, selectedPosCustomerResolved]);
 
   // Sync editingCustomer state only when the edit modal opens or editing customer ID changes
   const lastEditingCustomerIdRef = useRef<string | null>(null);
@@ -2977,6 +3096,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [posCart, effectivePosDiscount, settings.taxPercent, posDeliveryType, posDeliveryFee, posPackagingType, packagingPrices]);
 
   const { isLoading: isPlacingPosOrder, execute: handlePlaceOrder } = useAsyncAction(async () => {
+    if (posDraftRestoreBlocked) {
+      alert('پیش‌نویس شامل اقلامی است که دیگر در منو وجود ندارند. ابتدا سوابق فروش را بررسی و پیش‌نویس را پاک کنید.');
+      return;
+    }
     if (!selectedCustomerId) {
       alert('لطفاً ابتدا مشتری مورد نظر را انتخاب یا ثبت نمایید.');
       return;
@@ -3016,6 +3139,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
         const packagingFee = packagingPrices[posPackagingType] || 0;
         const currentIdemKey = posIdempotencyKey || createIdempotencyKey('pos');
+        // Persist synchronously before the request so a refresh during an uncertain
+        // network response retries with the same payload and idempotency key.
+        saveAdminPosDraft(adminUserId, {
+          customerId: selectedCustomerId,
+          items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+          idempotencyKey: currentIdemKey,
+          paymentMethod: posPaymentMethod,
+          isSnappfood: posIsSnappfood,
+          discountMode: posDiscountMode,
+          discount: posDiscount,
+          discountPercent: posDiscountPercent,
+          discountInput: posDiscountInput,
+          deliveryType: posDeliveryType,
+          deliveryFee: posDeliveryFee,
+          packagingType: posPackagingType,
+        });
         const { order: newOrder } = await createAdminOrder({
           customer_id: customerIdNum,
           items: posCart.map((it) => ({
@@ -3028,6 +3167,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           delivery_fee: deliveryFeeAmount,
           idempotencyKey: currentIdemKey,
         });
+        // The server confirmed the order. The draft can now be safely discarded.
+        clearAdminPosDraft(adminUserId);
         if (CARD_TO_CARD_ENABLED) {
           newOrder.isSnappfood = posIsSnappfood;
         }
@@ -5303,6 +5444,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => {
                           if (confirm('آیا از انصراف و خالی کردن سبد سفارش مطمئن هستید؟ (موجودی اقلام مجدداً آزاد خواهد شد)')) {
                             setPosCart([]);
+                            setPosIdempotencyKey(createIdempotencyKey('pos'));
+                            setPosDraftRestoreBlocked(false);
                           }
                         }}
                         className="text-[10px] text-red-600 hover:text-red-700 font-bold bg-red-50 hover:bg-red-100 px-2 py-1 rounded-lg transition-all border-none cursor-pointer flex items-center gap-1"
@@ -5312,6 +5455,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     )}
                   </div>
+
+                  {posDraftRestoreBlocked && (
+                    <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                      <p className="font-bold">بخشی از اقلام پیش‌نویس در منوی فعلی پیدا نشد.</p>
+                      <p className="mt-1 leading-relaxed">برای جلوگیری از ثبت سفارش ناقص، ثبت سفارش تا بررسی سوابق فروش و پاک‌سازی پیش‌نویس متوقف شده است.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm('ابتدا سوابق فروش را بررسی کرده‌اید؟ با پاک‌سازی پیش‌نویس، برای سفارش بعدی کلید جدید ساخته می‌شود.')) {
+                            setPosCart([]);
+                            setPosIdempotencyKey(createIdempotencyKey('pos'));
+                            setPosDraftRestoreBlocked(false);
+                            clearAdminPosDraft(adminUserId);
+                          }
+                        }}
+                        className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold text-amber-900"
+                      >
+                        پاک‌سازی پیش‌نویس و شروع مجدد
+                      </button>
+                    </div>
+                  )}
 
                   {/* Cart items list */}
                   <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
