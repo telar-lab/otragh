@@ -147,6 +147,30 @@ class MySqlIdempotencyKeyStorageTest extends TestCase
         }
     }
 
+    public function test_default_callback_runs_outside_a_database_transaction(): void
+    {
+        $this->assertSame('mysql', config('database.default'));
+
+        $baseline = DB::transactionLevel();
+        $service = app(IdempotencyService::class);
+
+        $service->run(
+            key: 'sms-'.Str::uuid(),
+            route: 'POST /api/v1/admin/orders/1/invoice-sms',
+            requestPayload: ['order_id' => 1],
+            user: null,
+            callback: function () use ($baseline) {
+                $this->assertSame(
+                    $baseline,
+                    DB::transactionLevel(),
+                    'External-I/O callbacks must not run inside an IdempotencyService transaction.',
+                );
+
+                return response()->json(['data' => ['queued' => true]], 200);
+            },
+        );
+    }
+
     public function test_mysql_rejects_reuse_of_key_with_changed_payload(): void
     {
         $this->assertSame('mysql', config('database.default'));
