@@ -13,6 +13,7 @@ import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
 import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from './router';
 import { installFormErrorLogging } from './utils';
+import { clearAdminPosDraft } from './utils/posDraftStorage';
 
 const LazyPublicPaymentPage = PAYMENT_LINKS_ENABLED
   ? React.lazy(async () => {
@@ -215,6 +216,18 @@ export default function App() {
   const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
+  const previousAdminUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const nextAdminUserId = currentUser?.role === 'admin' ? currentUser.id : null;
+    const previousAdminUserId = previousAdminUserIdRef.current;
+
+    if (previousAdminUserId && previousAdminUserId !== nextAdminUserId) {
+      clearAdminPosDraft(previousAdminUserId);
+    }
+
+    previousAdminUserIdRef.current = nextAdminUserId;
+  }, [currentUser]);
 
   const [route] = useAppRoute();
   const [currentView, setCurrentView] = useState<'public' | 'admin' | 'pay'>(() =>
@@ -490,6 +503,8 @@ export default function App() {
             }
           >
             <AdminDashboard
+              key={currentUser?.id ?? 'anonymous'}
+              adminUserId={currentUser?.role === 'admin' ? currentUser.id : ''}
               menuItems={menuItems}
               setMenuItems={setMenuItems}
               categories={categories}
