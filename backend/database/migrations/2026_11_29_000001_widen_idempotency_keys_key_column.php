@@ -26,7 +26,7 @@ return new class extends Migration
         }
 
         Schema::table('idempotency_keys', function (Blueprint $table): void {
-            $table->string('key', 36)->change();
+            $table->uuid('key')->change();
         });
     }
 };
