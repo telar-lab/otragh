@@ -18,6 +18,17 @@ class MySqlIdempotencyKeyStorageTest extends TestCase
 {
     use DatabaseMigrations;
 
+    protected function tearDown(): void
+    {
+        // The migration intentionally refuses to shrink a column while prefixed keys
+        // exist. Remove this disposable test data before DatabaseMigrations rolls back.
+        if (Schema::hasTable('idempotency_keys')) {
+            DB::table('idempotency_keys')->whereRaw('LENGTH(`key`) > 36')->delete();
+        }
+
+        parent::tearDown();
+    }
+
     public function test_mysql_accepts_prefixed_pos_and_order_edit_keys_and_replays_responses(): void
     {
         $this->assertSame(
