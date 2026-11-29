@@ -450,7 +450,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDiscountPercent, setPosDiscountPercent] = useState<number>(0);
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>('pos');
   const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(false);
-  const [posOrderError, setPosOrderError] = useState<string | null>(null);
   
   // POS Packaging and Delivery state
   const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>('none');
@@ -472,47 +471,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDeliveryFeeInput, setPosDeliveryFeeInput] = useState<string>('0');
   const [posDeliveryFeeError, setPosDeliveryFeeError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!posDraftRestorePending || !initialPosDraft) return;
-    // Wait for the server catalog before hydrating IDs into current product names/prices.
-    if (menuItems.length === 0 && isApiConnected) return;
-
-    const menuById = new Map(menuItems.map((item) => [item.id, item]));
-    const restoredItems: OrderItem[] = [];
-    const missingItems: string[] = [];
-
-    for (const draftItem of initialPosDraft.items) {
-      const menuItem = menuById.get(draftItem.menuItemId);
-      if (!menuItem) {
-        missingItems.push(draftItem.menuItemId);
-        continue;
-      }
-
-      restoredItems.push({
-        menuItemId: menuItem.id,
-        name: menuItem.name,
-        price: menuItem.price,
-        quantity: draftItem.quantity,
-        unit: menuItem.unit,
-      });
-    }
-
-    setPosCart(restoredItems);
-    if (missingItems.length > 0) {
-      setPosOrderError('برخی اقلام پیش‌نویس قبلی دیگر در منوی فعلی وجود ندارند؛ سبد را بررسی و اقلام حذف‌شده را دوباره انتخاب کنید.');
-    }
-    setPosDraftRestorePending(false);
-  }, [initialPosDraft, isApiConnected, menuItems, posDraftRestorePending]);
-
-  useEffect(() => {
-    if (posDraftRestorePending) return;
-
-    saveAdminPosDraft(adminUserId, {
-      customerId: selectedCustomerId,
-      items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
-      idempotencyKey: posIdempotencyKey,
-    });
-  }, [adminUserId, posCart, posDraftRestorePending, posIdempotencyKey, selectedCustomerId]);
   const [posDeliveryFeeFixed, setPosDeliveryFeeFixed] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('otragh_pos_delivery_fee');
@@ -586,39 +544,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     );
   }, [customers, selectedCustomerId, selectedPosCustomer]);
 
-  const restoredCustomerLookupRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!selectedCustomerId) {
-      restoredCustomerLookupRef.current = null;
-      return;
-    }
-    if (selectedPosCustomerResolved || !isApiConnected) return;
-    if (restoredCustomerLookupRef.current === selectedCustomerId) return;
-
-    const customerId = selectedCustomerId;
-    restoredCustomerLookupRef.current = customerId;
-    let active = true;
-
-    fetchAdminCustomer(customerId)
-      .then((customer) => {
-        if (!active) return;
-        setSelectedPosCustomer(customer);
-        setCustomers((previous) => (
-          previous.some((item) => item.id === customer.id)
-            ? previous.map((item) => (item.id === customer.id ? customer : item))
-            : [customer, ...previous]
-        ));
-      })
-      .catch(() => {
-        if (active) {
-          setPosOrderError('بازیابی اطلاعات مشتری پیش‌نویس ناموفق بود؛ مشتری را دوباره جست‌وجو و انتخاب کنید.');
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [isApiConnected, selectedCustomerId, selectedPosCustomerResolved, setCustomers]);
   const [loadingCustomerOrderIds, setLoadingCustomerOrderIds] = useState<Record<string, boolean>>({});
   const attemptedOrderFetchIds = useRef<Set<string>>(new Set());
   // In-memory cache for order items to prevent redundant network requests across refetches/dossier re-opens
@@ -1570,6 +1495,88 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return () => clearTimeout(timer);
     }
   }, [adminToast]);
+
+  useEffect(() => {
+    if (!posDraftRestorePending || !initialPosDraft) return;
+    // Wait for the server catalog before hydrating IDs into current product names/prices.
+    if (menuItems.length === 0 && isApiConnected) return;
+
+    const menuById = new Map(menuItems.map((item) => [item.id, item]));
+    const restoredItems: OrderItem[] = [];
+    const missingItems: string[] = [];
+
+    for (const draftItem of initialPosDraft.items) {
+      const menuItem = menuById.get(draftItem.menuItemId);
+      if (!menuItem) {
+        missingItems.push(draftItem.menuItemId);
+        continue;
+      }
+
+      restoredItems.push({
+        menuItemId: menuItem.id,
+        name: menuItem.name,
+        price: menuItem.price,
+        quantity: draftItem.quantity,
+        unit: menuItem.unit,
+      });
+    }
+
+    setPosCart(restoredItems);
+    if (missingItems.length > 0) {
+      setAdminToast({
+        message: 'برخی اقلام پیش‌نویس قبلی در منوی فعلی وجود ندارند؛ سبد را بررسی کنید.',
+        type: 'error',
+      });
+    }
+    setPosDraftRestorePending(false);
+  }, [initialPosDraft, isApiConnected, menuItems, posDraftRestorePending]);
+
+  useEffect(() => {
+    if (posDraftRestorePending) return;
+
+    saveAdminPosDraft(adminUserId, {
+      customerId: selectedCustomerId,
+      items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+      idempotencyKey: posIdempotencyKey,
+    });
+  }, [adminUserId, posCart, posDraftRestorePending, posIdempotencyKey, selectedCustomerId]);
+
+  const restoredCustomerLookupRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedCustomerId) {
+      restoredCustomerLookupRef.current = null;
+      return;
+    }
+    if (selectedPosCustomerResolved || !isApiConnected) return;
+    if (restoredCustomerLookupRef.current === selectedCustomerId) return;
+
+    const customerId = selectedCustomerId;
+    restoredCustomerLookupRef.current = customerId;
+    let active = true;
+
+    fetchAdminCustomer(customerId)
+      .then((customer) => {
+        if (!active) return;
+        setSelectedPosCustomer(customer);
+        setCustomers((previous) => (
+          previous.some((item) => item.id === customer.id)
+            ? previous.map((item) => (item.id === customer.id ? customer : item))
+            : [customer, ...previous]
+        ));
+      })
+      .catch(() => {
+        if (active) {
+          setAdminToast({
+            message: 'بازیابی اطلاعات مشتری پیش‌نویس ناموفق بود؛ مشتری را دوباره جست‌وجو و انتخاب کنید.',
+            type: 'error',
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isApiConnected, selectedCustomerId, selectedPosCustomerResolved, setCustomers]);
 
   // Helper function to recalculate statistics for all customers (demo / offline only)
   const handleRecalculateCustomerStats = (currentOrders: Order[], currentCustomers: Customer[]) => {
