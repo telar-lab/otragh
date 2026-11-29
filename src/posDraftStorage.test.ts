@@ -41,7 +41,7 @@ class MemoryStorage implements PosDraftStorage {
 }
 
 describe('admin POS draft session storage', () => {
-  it('stores only customer ID, item IDs/quantities and the current idempotency key', () => {
+  it('stores exact retry fields without customer PII', () => {
     const storage = new MemoryStorage();
     const now = 1_800_000_000_000;
 
