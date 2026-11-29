@@ -1,7 +1,7 @@
 # Otragh — Payment Release & Staging Handoff
 
-**آخرین بازبینی:** 2026-11-26  
-**وضعیت:** کد در `develop` ادغام شده؛ انتشار و تست Runtime روی Staging هنوز انجام/تأیید نشده است.  
+**آخرین بازبینی:** 2026-11-29  
+**وضعیت جاری:** PR #78 و تغییرات پرداخت/پیامک/گزارش مرتبط در `develop` ادغام شده‌اند؛ Release manifest استیجینگ به Source Commit برابر `29e74cef3fafa7098c308b119e90d4ad46bf8213` اشاره می‌کند، اما QC رفتاری کامل Staging و تأیید مالک برای گیت Preflight هنوز باید جداگانه ثبت شوند.  
 **مخاطب:** تمام AI Agentها، توسعه‌دهندگان و مسئولان انتشار Otragh.
 
 > این سند مرجع وضعیت فعلی پرداخت و انتشار Staging است. هر Snapshot قدیمی‌تر درباره Payment Link، Zarinpal، PRهای قبلی، SHA شاخه‌ها یا وضعیت Deploy با این سند جایگزین می‌شود. قبل از هر اقدام، SHAها و Workflowها را دوباره از GitHub بخوانید.
@@ -217,3 +217,67 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - Issue #30، #31، #51 و #26 تا تکمیل Staging QC و تصمیم‌های باز مالی بسته نمی‌شوند.
 - POS `card_to_card` در داشبورد و گزارش فروش به‌صورت روش پرداخت مستقل aggregate می‌شود؛ سیاست Paid/Pending آن همچنان نیازمند تصمیم مالک است.
 - هیچ فایل private `.env`، Cron، DB، SMS واقعی، پرداخت واقعی یا Production تغییر نکرده است.
+
+
+---
+
+## 9. وضعیت جدید Release و Handoff — 2026-11-29 (این بخش بر Snapshotهای قبلی مقدم است)
+
+### 9.1 ادغام‌های بعد از Snapshot قبلی
+
+- PR #77 با Merge Commit `9e628c64a4dcbb07558b1a26120e3a60b1a69d74` در `develop` ادغام شد و قرارداد مبهم Q1–Q6 را با تأیید صریح مالک و SHA دقیق Release جایگزین کرد.
+- PR #78 با Merge Commit `8a7a936abe19f60a32303847d904a208fede5bf2` در `develop` ادغام شد و Scopeهای Issue #30، بخش غیرمالی Issue #31 و Scheduler مربوط به Issue #51 را یکپارچه کرد.
+- CI تجمیعی PR #78: [Run #45973024342](https://github.com/telar-lab/otragh/actions/runs/45973024342) موفق؛ Backend: 293 tests / 1549 assertions؛ Frontend type-check/unit/build، Pint، PHPStan، secret scan، SQLite migration fresh/rollback و MySQL 8.4/InnoDB concurrency (1 test / 9 assertions) موفق.
+- این شواهد CI هستند و جایگزین QC رفتاری روی Staging نیستند.
+
+### 9.2 وضعیت Release manifestها
+
+- آخرین Source Commit کد پیش از Commitهای مستنداتی این مرحله در `develop`: `29e74cef3fafa7098c308b119e90d4ad46bf8213`.
+- آخرین `deploy/staging/release-manifest.json` مشاهده‌شده:
+  - `source_commit`: `29e74cef3fafa7098c308b119e90d4ad46bf8213`
+  - `source_ref`: `develop`
+  - `build_run_id`: `46149577343`
+  - `built_at`: `2026-11-28T13:27:17Z`
+- کاربر پیش‌تر تأیید کرده بود که `https://dev.otragh3.ir/release.json` همین Source Commit را برمی‌گرداند. با این حال، سناریوهای رفتاری و مالی PR #78 هنوز QC PASS کامل ندارند.
+- آخرین `deploy/production/release-manifest.json` مشاهده‌شده:
+  - `source_commit`: `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`
+  - `source_ref`: `main`
+  - `build_run_id`: `44538795233`
+  - `built_at`: `2026-11-19T13:59:44Z`
+- Commitهای بعدی `develop` در این مرحله صرفاً مستنداتی‌اند؛ هیچ انتشار یا تغییری در Staging/Production انجام نشده است. پیش از هر Release، Branchها و Manifestها را دوباره Refresh کنید.
+
+### 9.3 وضعیت Issueهای ادغام‌شده و باقی‌مانده
+
+- **Issue #30 — Invoice SMS:** پیاده‌سازی در PR #78 ادغام شده است. وضعیت Issue باز می‌ماند تا رفتار persisted status، history، sent/unsent filter، pagination و operator-click-only SMS روی Staging تست و ثبت شود. معنای `sent` برابر پذیرش درخواست Verify توسط SMS.ir است، نه اثبات تحویل به گوشی.
+- **Issue #31 — Customer Source / Snappfood / Card-to-card:** بخش غیرمالی شامل default/backfill، audit snapshot، مرزهای privacy و گزارش POS در PR #78 ادغام شده است. هنوز تصمیم مالک درباره تسویه سفارش POS با `payment_method=card_to_card` لازم است:
+  - A: اپراتور POS با انتخاب این روش تأیید می‌کند وجه را دریافت و بررسی کرده؛ سفارش مانند Cash/POS بلافاصله Paid شود.
+  - B: اپراتور فقط روش مورد انتظار را ثبت می‌کند؛ سفارش Pending بماند تا تأیید جداگانه.
+  - این تصمیم با آپلود رسید کارت‌به‌کارت توسط مشتری در صفحه عمومی متفاوت است؛ آن مسیر همیشه `pending_review` است و نباید خودکار تسویه شود.
+- **Issue #51 — Reconciliation:** Scheduler opt-in هر ۱۵ دقیقه با overlap lock سی‌دقیقه‌ای، پیش‌فرض خاموش و Production guard در PR #78 ادغام شده است. فعال‌سازی روی Staging، اجرای Commandهای واقعی یا تغییر Cron/Environment تا تکمیل Preflight و QC مجاز نیست.
+- Issueهای #30، #31 و #51 تا ثبت QC و تصمیمات لازم باز بمانند.
+
+### 9.4 PRهای باز و پاک‌سازی
+
+- PR #32 هنوز Open است و `develop` را به `main` هدف می‌گیرد؛ این PR مسیر تأییدشده انتشار نیست و بدون بازبینی کامل Diff/ریسک‌ها Merge نشود.
+- PRهای قدیمی stacked پرداخت مانند #48، #52، #54، #57 و Draftهای #59–#63 هنوز در GitHub باز دیده می‌شوند، در حالی که کارکردهای اصلی آن‌ها در PR #64 و سپس #78 ادغام شده‌اند. هیچ‌کدام را گروهی Merge یا Close نکنید؛ هر PR باید جداگانه از نظر Diff منحصربه‌فرد، ancestry و احتمال حذف کار انجام‌نشده بررسی شود.
+- PR #73 وضعیت Closed / Not merged دارد؛ Scheduler آن در PR #78 ادغام شده است. آن را به‌عنوان PR فعال برای Merge تلقی نکنید.
+- پاک‌سازی Issue/PR/Branch مرحله‌ای جداگانه و پس از بررسی کامل است.
+
+### 9.5 گیت Preflight جاری
+
+- قرارداد جدید فقط شامل `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=<exact deploy/staging HEAD SHA>` است.
+- دو Query فقط‌خواندنی سازگاری پرداخت در `docs/operations/OWNER_ACCESS_GUIDE_FA.md` باید روی دیتابیس Staging اجرا شوند و هر دو نتیجه صفر بدهند.
+- SHA مورد تأیید باید دقیقاً SHA بسته‌بندی‌شده `deploy/staging` باشد؛ نه Source Commit داخل manifest و نه SHA شاخه `develop`.
+- هیچ مقدار Q1–Q6 را حدس نزنید یا دوباره وارد قرارداد نکنید.
+- قبل از Workflow/Deployment باید Poller/Cron طبق Runbook کنترل شود تا Migration قبل از ثبت Preflight اجرا نشود. مالک فقط از UIهای cPanel و GitHub Actions استفاده می‌کند؛ Terminal/SSH در دسترس نیست.
+
+### 9.6 گام بعدی و ممنوعیت‌ها
+
+گام بعدی: QC plan را بر اساس Issueهای #30، #31 و #51 و Release دقیق Staging آماده کنید؛ ابتدا وضعیت فعلی Workflow، Branch، Manifest، Cron و Preflight را فقط‌خواندنی Refresh کنید. تصمیم مالک برای POS card-to-card settlement را قبل از تست مالی/گزارش مربوطه دریافت کنید.
+
+تا تأیید صریح مالک:
+- Production را Deploy یا تغییر ندهید؛
+- هیچ Production migration یا DB mutation اجرا نکنید؛
+- هیچ Cron یا private `.env` را تغییر ندهید؛
+- SMS واقعی، پرداخت واقعی یا عملیات مالی واقعی اجرا نکنید؛
+- هیچ Issue/PR/Branch را برای پاک‌سازی گروهی نبندید یا حذف نکنید.
