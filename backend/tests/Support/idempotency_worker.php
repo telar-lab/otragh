@@ -42,6 +42,7 @@ $response = app(IdempotencyService::class)->run(
 
         return response()->json(['data' => ['created' => true]], 201);
     },
+    atomic: true,
 );
 
 echo json_encode([
