@@ -297,3 +297,15 @@ AI در مرحله اول **Decision Support** است، نه اختیار خود
 - Notion **Otragh — Execution Control & Continuity Log**: وضعیت اجرایی، تصمیمات مالک، بلاکر و Handoff.
 
 این سند سیاست سطح کسب‌وکار و محصول را تعیین می‌کند؛ جزئیات فنی هر Release باید در Runbook و ADR حوزه خودش ثبت شود.
+
+
+## 13. محدودیت Governance در GitHub خصوصی
+
+مخزن فعلی خصوصی است. در بررسی 2026-11-29، Branch `develop` با `protected=false` مشاهده شد؛ Issue #39 نیز نبود Protection را برای Branchهای عملیاتی ثبت کرده است. مستندات GitHub می‌گویند برخی قابلیت‌های Branch Protection/Required Review در مخازن خصوصی به پلن Pro/Team/Enterprise وابسته‌اند.
+
+سیاست اجرایی:
+- مخزن را صرفاً برای فعال‌کردن Protection عمومی نکنید.
+- ابتدا پلن و دسترسی واقعی حساب را بررسی کنید؛ اگر Protection برای مخزن خصوصی در دسترس است، Ruleهای متناسب با هر Branch را فعال و با API دوباره‌خوانی کنید.
+- اگر فعلاً در دسترس نیست، دسترسی Write را به حداقل افراد لازم محدود کنید، Merge/Deploy را فقط از PR/Workflow مستند انجام دهید، CI را در Workflow انتشار دوباره اجرا کنید و هر bypass را در Handoff ثبت کنید.
+- `deploy/production` فقط از Promotion Workflow و SHA دقیق `deploy/staging` به‌روزرسانی شود.
+- این کنترل جایگزین کامل Branch Protection نیست؛ Issue #39 تا اعمال و راستی‌آزمایی واقعی قواعد باز می‌ماند.
