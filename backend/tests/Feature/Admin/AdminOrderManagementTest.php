@@ -6,10 +6,12 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
 use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
@@ -260,6 +262,97 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->assertGreaterThanOrEqual(1, count($history->json('data')));
     }
 
+
+    public function test_admin_can_edit_invoice_with_english_and_mixed_reasons_and_persist_exact_audit_text(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$order, $item] = $this->createPosOrder($admin, status: 'confirmed', quantity: 2);
+        $this->actingAs($admin);
+
+        foreach ([
+            ['reason' => 'Corrected item quantity after customer confirmation', 'quantity' => 1],
+            ['reason' => 'اصلاح quantity after بررسی سفارش', 'quantity' => 2],
+        ] as $case) {
+            $current = $order->fresh();
+
+            $edit = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+                'version' => $current->version,
+                'reason' => $case['reason'],
+                'items' => [['menu_item_id' => $item->id, 'quantity' => $case['quantity']]],
+            ]);
+
+            $edit->assertOk();
+
+            $this->assertTrue(OrderStatusHistory::query()
+                ->where('order_id', $order->id)
+                ->where('reason', $case['reason'])
+                ->exists());
+
+            $audit = AuditLog::query()
+                ->where('action', 'order.admin_updated')
+                ->where('resource_id', (string) $order->id)
+                ->latest('id')
+                ->firstOrFail();
+
+            $this->assertSame($case['reason'], $audit->after['reason']);
+        }
+
+        $this->assertSame(2, $order->fresh()->items()->firstOrFail()->quantity);
+    }
+
+    public function test_admin_edit_reason_enforces_unicode_character_boundaries_and_rejects_whitespace(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$order, $item] = $this->createPosOrder($admin, status: 'confirmed', quantity: 2);
+        $this->actingAs($admin);
+
+        $short = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+            'version' => $order->fresh()->version,
+            'reason' => 'abc',
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        ]);
+        $short->assertOk();
+
+        $maximum = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+            'version' => $order->fresh()->version,
+            'reason' => str_repeat('x', 500),
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
+        ]);
+        $maximum->assertOk();
+
+        $tooLong = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+            'version' => $order->fresh()->version,
+            'reason' => str_repeat('x', 501),
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        ]);
+        $tooLong->assertUnprocessable()->assertJsonValidationErrors(['reason']);
+
+        $blank = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+            'version' => $order->fresh()->version,
+            'reason' => '   ',
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
+        ]);
+        $blank->assertUnprocessable()->assertJsonValidationErrors(['reason']);
+    }
+
+    public function test_admin_edit_returns_conflict_for_stale_invoice_version(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$order, $item] = $this->createPosOrder($admin, status: 'confirmed', quantity: 2);
+        $order->forceFill(['version' => $order->version + 1])->save();
+
+        $this->actingAs($admin);
+        $edit = $this->withHeaders($this->sessionHeaders())->patchJson("/api/v1/admin/orders/{$order->id}", [
+            'version' => 1,
+            'reason' => 'Correcting a stale invoice edit',
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        ]);
+
+        $edit->assertStatus(409);
+        $this->assertSame(2, $order->fresh()->version);
+        $this->assertSame(2, $order->fresh()->items()->firstOrFail()->quantity);
+    }
+
     public function test_admin_cannot_edit_pending_order_after_it_has_been_paid(): void
     {
         $admin = User::factory()->admin()->create();
@@ -332,7 +425,7 @@ class AdminOrderManagementTest extends ApiTestCase
             'reason' => 'تلاش برای ویرایش فاکتور پرداخت‌شده',
             'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
         ]);
-        $edit->assertStatus(422);
+        $edit->assertUnprocessable()->assertJsonValidationErrors(['order']);
     }
 
     /**
