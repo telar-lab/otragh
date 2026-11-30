@@ -378,6 +378,7 @@ export interface Order {
   paidAmount?: number;
   remainingAmount?: number;
   paymentReconciliationRequired?: boolean;
+  canRetryPayment?: boolean;
   paymentLinksCount?: number;
   invoiceEditable?: boolean;
   isSnappfood?: boolean; // Order-level snapshot of Snappfood status
