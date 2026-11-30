@@ -672,18 +672,30 @@ payments (N) <──── payment_attempts (N)
 5. فعال‌بودن HTTPS اجباری، Rate Limiting، Cron مغایرت‌گیری ۵ دقیقه‌ای و پشتیبان‌گیری دیتابیس پیش از سویچ `ZIBAL_MERCHANT_ID` واقعی.
 
 
+## Customer-facing invoice and account consistency — 2026-11-30
+
+The authoritative payment truth remains the verified Payment ledger and the existing PaymentService/provider boundary.
+
+- A gateway return/redirect/query parameter is not proof of settlement.
+- Only a successful server-side Verify for the exact expected amount may settle a payment.
+- Payment provider HTTP calls remain outside the outer database-only atomic transaction; database settlement and related ledger/order updates occur in short, locked transactions.
+- Customer invoice list/detail, payment-link status, customer payment history, account financial summary and admin reports must derive from consistent authoritative server data.
+- A paid invoice must not expose an actionable payment link or retry action. Retry is permitted only when backend state explicitly allows it.
+- Pending/unknown, failed, cancelled, expired, review_required and paid must remain distinct.
+- Customer order value, captured/settled amount, outstanding balance and refunds must not be conflated. Audit current Customer.total_orders / total_spent update timing before changing semantics.
+- Callback/reconciliation/retry paths must update customer aggregates and reports exactly once.
+- Customer sessions must use server-managed revocable cookies/sessions; do not persist auth secrets in browser Web Storage.
+
+Implementation tracking: Issue #83. See `docs/CUSTOMER_ACCOUNT_PAYMENT_LIFECYCLE.md` and the frontend/backend/QC companion documents. This specification is not evidence of implementation or Staging PASS.
+
+
 ## POS manual tender settlement — 2026-11-30
 
-Cash and physical POS card-reader are manual tender methods, not online gateway payments. For a POS order, the operator's successful submission is the attestation that cash was received or that the external terminal transaction was approved before selecting the method. The Backend creates one Payment ledger row inside the same POS database transaction:
-- provider = cash or pos;
-- status = paid;
-- amount = exact order total in IRT;
-- request_state = manual_settled;
-- paid_at = server timestamp.
+Cash and physical POS card-reader are manual tender methods, not online gateway payments. For a POS order, successful operator submission attests that cash was received or the external terminal transaction was approved before selecting the method. Backend creates one Payment ledger row inside the same POS database transaction: provider cash or pos; status paid; exact order total in IRT; request_state manual_settled; paid_at server timestamp.
 
-A payment.pos_tender_settled audit event records the acting admin and order/method/amount. The existing Idempotency-Key replay must return the original order response and must not create another Payment row.
+A payment.pos_tender_settled audit event records the acting admin and order/method/amount. Idempotency replay must not create another Payment row.
 
-Card-to-card is explicitly excluded: submission stays pending review and only a separate authorized approval creates the manual settlement. Online/Zibal is explicitly excluded: only exact-amount server-side Verify settles. Provider HTTP must remain outside outer database-only atomic transactions.
+Card-to-card is excluded: submission stays pending review and only separate authorized approval creates the manual settlement. Online/Zibal is excluded: only exact-amount server-side Verify settles. Provider HTTP stays outside outer database-only atomic transactions.
 
-For historical cash/POS orders that have no Payment ledger row, do not auto-backfill or mark paid based solely on method; reconcile historical data under a separately approved, auditable plan.
+Historical cash/POS orders without a Payment ledger row must not be auto-backfilled or marked paid based solely on method; reconcile historical data under a separately approved, auditable plan.
 
