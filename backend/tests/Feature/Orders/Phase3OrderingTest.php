@@ -141,6 +141,7 @@ class Phase3OrderingTest extends ApiTestCase
         $created = $this->createOrder($quote['quote_token'], $quote['accepted_terms_version'])
             ->json('data.order');
         $orderId = (int) $created['id'];
+        $expectedTotal = (int) $created['total_amount'];
 
         Order::query()->whereKey($orderId)->update(['payment_method' => 'online']);
 
@@ -150,7 +151,7 @@ class Phase3OrderingTest extends ApiTestCase
             ->assertJsonPath('data.payment_method', 'online')
             ->assertJsonPath('data.payment_status', 'pending')
             ->assertJsonPath('data.paid_amount', 0)
-            ->assertJsonPath('data.remaining_amount', 120000)
+            ->assertJsonPath('data.remaining_amount', $expectedTotal)
             ->assertJsonPath('data.can_retry_payment', true);
 
         $this->getJson("/api/v1/orders/{$orderId}")
