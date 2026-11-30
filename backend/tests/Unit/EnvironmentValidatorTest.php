@@ -141,7 +141,6 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
-
     public function test_deploy_requires_database_queue_and_cache_for_otp_safety(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
