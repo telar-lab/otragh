@@ -253,3 +253,15 @@ Production فقط وقتی قابل بررسی است که:
 
 No real payment or SMS. No direct database edits. CI and Staging QC are separate evidence; only owner-confirmed Staging results may be marked PASS.
 
+
+## 2026-11-30 — Latest Develop changes awaiting Staging
+
+PR #85 is merged into Develop at 1988b24070f6a11e9a8b2f6e92b318f18e6f217a. CI run #46386504900 passed all frontend/backend/MySQL gates.
+
+The following QC cases are NOT RUN on the new package yet:
+- QC-13 POS Cash/Card Reader manual tender ledger and reports.
+- QC-05 POS Draft full lifecycle (only refresh restoration previously owner-observed).
+- Customer invoice/account/session matrix CUST-PAY/CUST-INV/CUST-ACC/CUST-SES from docs/qc/CUSTOMER_ACCOUNT_PAYMENT_QC.md.
+
+Do not infer Staging PASS from CI. Deploy through the approved staging workflow only after the owner confirms the Staging backup/preflight and exact release SHA approval. No real payment/SMS. Production remains blocked.
+
