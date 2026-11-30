@@ -64,7 +64,6 @@ class CustomerAccountParityTest extends ApiTestCase
         $this->assertTrue($customer->user->isCustomer());
     }
 
-
     public function test_customer_session_switch_isolates_orders_and_payment_status_between_accounts(): void
     {
         $customerA = Customer::factory()->claimed()->create([
@@ -178,7 +177,6 @@ class CustomerAccountParityTest extends ApiTestCase
             'expected_order_id' => $order->id,
         ];
     }
-
 
     private function createOnlineOrder(Customer $customer): Order
     {
