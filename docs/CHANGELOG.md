@@ -1,3 +1,16 @@
+## [Unreleased] - Align CI with disabled Staging payment flags — 2026-11-30
+
+### Fixed
+- Updated the backend quality gate to assert that payment-link, online-payment and card-to-card UI flags remain disabled in the Staging backend release workflow.
+- Added a regression assertion that the standalone frontend release workflow also keeps card-to-card UI disabled.
+- The previous CI run failed because the old quality script still required `VITE_PAYMENT_LINKS=true`; this assertion contradicted the owner's release gate and has now been corrected.
+
+### Validation
+- Run #46488153317 failed at the backend quality gate after frontend checks/build passed; exact failure: `Staging build must enable VITE_PAYMENT_LINKS.`
+- Fresh CI is required on the updated PR head. No Staging/Production deployment or payment operation.
+
+---
+
 ## [Unreleased] - Keep Staging payment UI disabled until QC — 2026-11-30
 
 ### Changed
