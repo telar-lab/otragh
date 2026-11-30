@@ -1,19 +1,38 @@
 ## [Unreleased] - POS cash/card-reader tender settlement semantics - 2026-11-30
 
 ### Fixed
-- POS order creation now records a paid manual tender ledger row for Cash and POS card-reader only after successful order submission. The record uses the order amount in IRT, a manual-settlement request state and a paid timestamp; the write is inside the existing POS DB transaction and idempotent order replay cannot create a duplicate.
-- The POS payment badge now receives payment method context: card-to-card pending is labelled as awaiting card-to-card review, online pending as awaiting bank verification, and cash/POS pending as a manual tender confirmation state rather than a bank confirmation.
-- Card-to-card remains unpaid until the separate authorized review/approval workflow. Online/Zibal remains unpaid until exact-amount server-side Verify.
+- POS order creation records a paid manual tender ledger row for Cash and POS card-reader only after successful order submission. The record uses the exact order amount in IRT, manual_settled state and a paid timestamp; the write is inside the existing POS DB transaction and idempotent replay cannot create a duplicate.
+- POS payment badge receives payment method context: card-to-card pending is labelled awaiting card-to-card review, online pending awaiting bank verification, and cash/POS pending as a manual tender confirmation state rather than bank confirmation.
+- Card-to-card remains unpaid until separate authorized review/approval. Online/Zibal remains unpaid until exact-amount server-side Verify.
 
 ### Audit
-- A dedicated payment.pos_tender_settled audit event records order, method, amount and actor for manual Cash/POS tender.
+- payment.pos_tender_settled records order, method, amount and actor for manual Cash/POS tender.
 
 ### Tests
-- Backend regression coverage added for Cash and card-reader POS paid ledger records and idempotent replay.
-- Frontend unit coverage added for method-specific pending labels.
+- Backend regression coverage for Cash and card-reader POS paid ledger records and idempotent replay.
+- Frontend unit coverage for method-specific pending labels.
 
 ### Safety
-- No provider HTTP, real payment, real SMS, Staging, Production, migration, cPanel or Cron operation was performed.
+- No provider HTTP, real payment, real SMS, Staging, Production, migration, cPanel or Cron operation.
+
+---
+
+## [Unreleased] - Customer account, invoice and payment lifecycle specification - 2026-11-30
+
+### Added
+- ثبت محدوده تجربه مشتری برای چرخه کامل فاکتور و پرداخت: قبل از پرداخت، شروع/انتظار، بازگشت از درگاه، Verify قطعی، شکست/انصراف/انقضا و review_required.
+- الزام همگام‌سازی idempotent وضعیت سفارش، Payment Ledger، فاکتور، تاریخچه مشتری، خلاصه مالی و گزارش‌ها پس از تسویه قطعی.
+- الزام حذف اقدام پرداخت از فاکتور/لینک پرداخت پس از تسویه و تازه‌سازی اطلاعات حساب از API معتبر.
+- ثبت نیازمندی تداوم نشست امن مشتری با Cookie/Session سمت سرور، remember window تعریف‌شده، Logout و revocation؛ عدم ذخیره Token/OTP/Cookie در Web Storage.
+- Issue #83 برای پیگیری پیاده‌سازی Frontend/Backend و QC این محدوده ایجاد شد.
+
+### Documentation
+- مشخصات مرجع: `docs/CUSTOMER_ACCOUNT_PAYMENT_LIFECYCLE.md`
+- Wireframeهای متنی Frontend و قرارداد Backend و ماتریس QC به اسناد تخصصی اضافه می‌شوند.
+- این تغییر مستنداتی است؛ به کد اجرایی، دیتابیس، Cron، SMS، پرداخت یا محیط Staging/Production دست زده نشده است.
+
+### Release note
+- CI success با Staging runtime verification یکسان نیست. تمام رفتارهای جدید تا PASS مالک در Staging، NOT VERIFIED باقی می‌مانند.
 
 ---
 
