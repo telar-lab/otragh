@@ -1,3 +1,22 @@
+## [Unreleased] - OTP abuse protection and generic recovery responses — 2026-11-30
+
+### Security
+- Added configurable 24-hour OTP request limits (default 10 per normalized phone and 100 per IP) alongside the existing hourly caps (5 per phone, 20 per IP).
+- Serialized OTP issuance by hashed phone/IP lock keys, enforced the 60-second resend cooldown across OTP purposes, and returned `Retry-After` on rate-limit, cooldown and lock-contention responses.
+- Made unknown customer-login and ineligible/unknown admin-recovery requests return generic challenge responses without dispatching an OTP; admin recovery no longer returns a masked destination.
+- Made failed OTP attempt increments conditional/atomic and serialized challenge consumption to prevent concurrent verification/replay.
+- Hashed phone/IP values in rate-limit and lock cache keys.
+
+### Compatibility
+- Admin password recovery response retains `accepted`, `challenge_id`, `expires_at`, `resend_at`; `destination` is intentionally omitted.
+- Customer OTP challenge destination remains available for the customer-facing flow.
+
+### Safety / remaining verification
+- No real SMS was sent. Response status/body are generic for unknown/ineligible accounts, but real-provider response-time equivalence is not yet proven because delivery remains synchronous; Issue #23 stays open for timing and Staging verification.
+- Lock guarantees depend on a shared lock-capable cache store (database/Redis); confirm effective Staging cache configuration before QC.
+
+---
+
 ## [Unreleased] - Customer account state isolation on identity change — 2026-11-30
 
 ### Fixed
