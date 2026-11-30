@@ -303,7 +303,7 @@ final class AdminCustomerService
     public function ordersFor(Customer $customer, array $filters): LengthAwarePaginator
     {
         $perPage = min(max((int) ($filters['per_page'] ?? 25), 1), 100);
-        $query = Order::query()->where('customer_id', $customer->id)->with(['salesChannel']);
+        $query = Order::query()->where('customer_id', $customer->id)->with(['salesChannel', 'payments']);
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
