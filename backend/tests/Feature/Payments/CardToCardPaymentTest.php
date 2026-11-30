@@ -13,6 +13,7 @@ use App\Services\Customer\CustomerFinancialSummary;
 use App\Services\Payment\PaymentProvider;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -545,6 +546,35 @@ class CardToCardPaymentTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('data.card_to_card.available', false)
             ->assertJsonPath('data.card_to_card.card_number', null);
+    }
+
+    public function test_admin_customer_invoice_history_uses_one_payment_query_for_multiple_orders(): void
+    {
+        [$firstOrder, $admin] = $this->createOrderAndAdmin();
+
+        for ($index = 0; $index < 4; $index++) {
+            $order = $this->createUnpaidOrder();
+            $order->forceFill(['customer_id' => $firstOrder->customer_id])->save();
+        }
+
+        $paymentQueries = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$paymentQueries): void {
+            $sql = strtolower(ltrim($query->sql));
+            if (str_starts_with($sql, 'select') && str_contains($sql, 'payments')) {
+                $paymentQueries++;
+            }
+        });
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers/'.$firstOrder->customer_id.'/orders')
+            ->assertOk()
+            ->assertJsonCount(5, 'data');
+
+        $this->assertSame(
+            1,
+            $paymentQueries,
+            'Customer invoice history must eager-load payment rows once instead of querying per invoice.'
+        );
     }
 
     private function submitCardToCard(): int
