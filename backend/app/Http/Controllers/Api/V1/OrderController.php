@@ -83,6 +83,52 @@ final class OrderController extends Controller
         return ApiResponse::success(OrderResource::make($order)->resolve());
     }
 
+    public function paymentStatus(Request $request, Order $order): JsonResponse
+    {
+        $this->authorize('view', $order);
+        $order->load(['payments.attempts']);
+
+        $paidAmount = $order->paidAmount();
+        $legacyUnreconciled = $order->hasUnreconciledLegacyPosTender();
+        $remainingAmount = $legacyUnreconciled
+            ? null
+            : max(0, (int) $order->total_amount - $paidAmount);
+        $latest = $order->payments->sortByDesc('id')->first();
+        $latestAttempt = $latest?->attempts->sortByDesc('id')->first();
+
+        return ApiResponse::success([
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'order_status' => $order->status->value,
+            'payment_method' => $order->payment_method->value,
+            'payment_status' => $legacyUnreconciled ? 'unknown' : $order->effectivePaymentStatus()->value,
+            'total_amount' => (int) $order->total_amount,
+            'paid_amount' => $paidAmount,
+            'remaining_amount' => $remainingAmount,
+            'currency' => 'IRT',
+            'can_retry_payment' => $order->canRetryOnlinePayment(),
+            'latest_payment' => $latest === null ? null : [
+                'id' => $latest->id,
+                'order_id' => $latest->order_id,
+                'payment_link_id' => $latest->payment_link_id,
+                'amount' => (int) $latest->amount,
+                'paid_amount' => $latest->status->value === 'paid' ? (int) $latest->amount : 0,
+                'remaining_amount' => max(0, (int) $order->total_amount - $paidAmount),
+                'currency' => 'IRT',
+                'gateway' => 'zibal',
+                'status' => $latest->status->value,
+                'track_id' => null,
+                'ref_number' => $latest->ref_id,
+                'card_number' => $latest->card_pan,
+                'message' => $latestAttempt?->error_message,
+                'verified_at' => $latest->paid_at?->toIso8601String(),
+                'created_at' => $latest->created_at?->toIso8601String(),
+                'updated_at' => $latest->updated_at?->toIso8601String(),
+            ],
+            'attempts' => [],
+        ]);
+    }
+
     public function cancel(CancelOrderRequest $request, Order $order, OrderService $orders): JsonResponse
     {
         $order = $orders->cancel($order->load('items'), $request->validated('reason'), $this->authenticatedUser($request));
