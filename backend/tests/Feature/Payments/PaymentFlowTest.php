@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Services\Customer\CustomerFinancialSummary;
 use App\Services\Payment\PaymentProvider;
 use App\Support\BusinessDate;
 use Database\Seeders\LegalDocumentsSeeder;
@@ -90,6 +91,23 @@ class PaymentFlowTest extends ApiTestCase
         ]);
 
         $order->assertCreated();
+        $orderAmount = (int) Order::query()->where('customer_id', $customer->id)->value('total_amount');
+
+        // Customer financial figures must come from the payment ledger, not order creation.
+        $this->withHeaders($headers)->getJson('/api/v1/customer/profile')
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.order_count', 1)
+            ->assertJsonPath('data.financial_summary.order_value', $orderAmount)
+            ->assertJsonPath('data.financial_summary.paid_amount', 0)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', $orderAmount)
+            ->assertJsonPath('data.financial_summary.legacy_pos_unreconciled_amount', 0);
+
+        $this->withHeaders($headers)->getJson('/api/v1/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.payment_status', 'redirected')
+            ->assertJsonPath('data.0.paid_amount', 0)
+            ->assertJsonPath('data.0.remaining_amount', $orderAmount);
+
         $this->assertSame('redirect', $order->json('data.payment.next_action.type'));
         $authority = $order->json('data.payment.next_action.authority');
         $this->assertNotEmpty($authority);
@@ -103,6 +121,20 @@ class PaymentFlowTest extends ApiTestCase
         $payment->refresh();
         $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertNotNull($payment->ref_id);
+
+        $this->withHeaders($headers)->getJson('/api/v1/customer/profile')
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.order_count', 1)
+            ->assertJsonPath('data.financial_summary.order_value', $orderAmount)
+            ->assertJsonPath('data.financial_summary.paid_amount', $orderAmount)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 0)
+            ->assertJsonPath('data.financial_summary.legacy_pos_unreconciled_amount', 0);
+
+        $this->withHeaders($headers)->getJson('/api/v1/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.payment_status', 'paid')
+            ->assertJsonPath('data.0.paid_amount', $orderAmount)
+            ->assertJsonPath('data.0.remaining_amount', 0);
     }
 
     public function test_repeated_payment_start_reuses_the_same_active_payment_instead_of_creating_a_duplicate(): void
@@ -214,6 +246,51 @@ class PaymentFlowTest extends ApiTestCase
         $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
         $this->assertSame(PaymentStatus::Pending, $payment->status);
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+    }
+
+    public function test_legacy_pos_cash_orders_without_payment_rows_are_not_reported_as_customer_debt(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $channelId = SalesChannel::query()->where('code', 'pos')->value('id');
+
+        $order = Order::query()->create([
+            'order_number' => 'T-LEGACY-POS-'.$customer->id,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channelId,
+            'status' => 'completed',
+            'order_type' => 'immediate',
+            'payment_method' => 'cash',
+            'subtotal' => 12000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 12000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'legacy-pos'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $order->load(['payments', 'salesChannel']);
+        $this->assertSame(PaymentStatus::Pending, $order->effectivePaymentStatus());
+        $this->assertSame(0, $order->paidAmount());
+        $this->assertTrue($order->hasUnreconciledLegacyPosTender());
+
+        $summary = app(CustomerFinancialSummary::class)->calculate($customer);
+        $this->assertSame(12000, $summary['order_value']);
+        $this->assertSame(0, $summary['paid_amount']);
+        $this->assertSame(0, $summary['outstanding_amount']);
+        $this->assertSame(12000, $summary['legacy_pos_unreconciled_amount']);
+
+        $user = User::query()->findOrFail($customer->user_id);
+        $this->actingAs($user)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.payment_status', 'unknown')
+            ->assertJsonPath('data.0.payment_reconciliation_required', true)
+            ->assertJsonPath('data.0.paid_amount', 0)
+            ->assertJsonPath('data.0.remaining_amount', null);
     }
 
     private function createOnlineOrder(Customer $customer): Order

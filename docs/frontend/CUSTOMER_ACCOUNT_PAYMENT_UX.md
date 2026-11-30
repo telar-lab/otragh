@@ -1,9 +1,9 @@
 # Frontend — Customer Account, Invoice & Payment UX
 
-**Tracking:** #83 · **Status:** Specification; implementation pending.
+**Tracking:** #83 · **Status:** First account-summary UI/API slice implemented in the current Develop feature branch; Staging QC and session remember policy remain pending.
 
 ## Screens
-1. Customer account overview: order count, settled amount, outstanding balance and latest refresh time, each backed by API semantics.
+1. Customer account overview: total order count, active invoice value, ledger-confirmed paid amount and outstanding balance, plus a separate warning amount for historical POS tenders without ledger evidence. All figures come from `financial_summary`; never derive paid revenue from invoice totals.
 2. Invoice list: stable ordering, filters, invoice total, date, payment method, payment status and fulfillment status.
 3. Invoice detail: item/amount summary, payment attempts/history, provider reference when safe, allowed next action.
 4. Gateway return: processing/verification state followed by a fresh API read; never trust query parameters as settlement proof.
@@ -20,13 +20,15 @@
 Payment status and order fulfillment status must be separate badges/fields.
 
 ## Data freshness
-Fetch authoritative account/order/payment resources on account entry, invoice detail open, route focus where applicable, and after gateway return. Invalidate affected customer/order/payment caches after successful API mutations. Local cache may support loading UX but must not be used as financial truth.
+Fetch authoritative account/order/payment resources on account entry, invoice detail open, route focus where applicable, and after gateway return. The current slice refreshes the customer financial summary after server payment-status verification. Invalidate affected customer/order/payment caches after successful API mutations. Local cache may support loading UX but must not be used as financial truth.
 
 ## Accessibility and responsive layout
 RTL Persian, mobile-first invoice cards at narrow widths, desktop table at wider widths, clear loading/empty/error states, keyboard-accessible actions, no color-only status encoding.
 
 ## Session safety
 No bearer token, OTP, cookie or session secret in localStorage/sessionStorage. Frontend uses server-managed cookie session/CSRF. On logout clear customer-specific in-memory/cache state and call server logout. A user switch must never reveal the previous customer's account or invoice data.
+
+Legacy POS cash/card-reader invoices with no Payment ledger row show an unknown/reconciliation-required state, not Paid and not a customer debt balance.
 
 ## Frontend tests
 Cover lifecycle badge mapping, pay CTA visibility, status refresh after return, stale-cache invalidation, duplicate submit prevention, invoice sorting/filtering, customer switch/logout cleanup and responsive empty/loading/error states.

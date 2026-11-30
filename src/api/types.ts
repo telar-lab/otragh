@@ -30,6 +30,15 @@ export interface ApiCustomerAddress {
   created_at?: string;
 }
 
+export interface ApiCustomerFinancialSummary {
+  currency: string;
+  order_count: number;
+  order_value: number;
+  paid_amount: number;
+  outstanding_amount: number;
+  legacy_pos_unreconciled_amount?: number;
+}
+
 export interface ApiCustomer {
   id: number | string;
   user_id?: number | string | null;
@@ -42,6 +51,7 @@ export interface ApiCustomer {
   birth_date?: string | null;
   total_orders: number;
   total_spent: number;
+  financial_summary?: ApiCustomerFinancialSummary;
   created_at?: string;
   claimed_at?: string;
   version?: number;

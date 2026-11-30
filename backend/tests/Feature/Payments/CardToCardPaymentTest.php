@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
+use App\Services\Customer\CustomerFinancialSummary;
 use App\Services\Payment\PaymentProvider;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Http\UploadedFile;
@@ -276,6 +277,10 @@ class CardToCardPaymentTest extends ApiTestCase
             'ref_id' => 'TX-12345678',
         ]);
         $this->assertSame(PaymentStatus::Paid, $order->fresh()->effectivePaymentStatus());
+        $summary = app(CustomerFinancialSummary::class)->calculate($order->customer);
+        $this->assertSame(25000, $summary['paid_amount']);
+        $this->assertSame(0, $summary['outstanding_amount']);
+        $this->assertSame(0, $summary['legacy_pos_unreconciled_amount']);
         $this->assertSame('card_to_card', $order->fresh()->payment_method->value);
         $this->assertDatabaseHas('payment_links', [
             'order_id' => $order->id,

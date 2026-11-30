@@ -56,7 +56,7 @@ Base URL: `/api/v1`
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
-| `GET /customer/profile` | Customer auth | Customer profile and aggregates, including `created_at` so account join date matches admin CRM |
+| `GET /customer/profile` | Customer auth | Customer profile, legacy counters and `financial_summary` (`currency`, `order_count`, `order_value`, ledger-confirmed `paid_amount`, `outstanding_amount`, `legacy_pos_unreconciled_amount`). Legacy `total_spent` is not financial truth. `created_at` is included so account join date matches admin CRM |
 | `PATCH /customer/profile` | Optional `name`, `phone`, `birth_date` (`YYYY-MM-DD` Gregorian); phone change requires OTP | Updated customer; UI may render `birth_date` in the Persian calendar |
 | `GET /customer/addresses` | Pagination | Address collection |
 | `POST /customer/addresses` | `label`, `recipient_name`, `recipient_phone`, `address_line`, optional `postal_code`, `latitude`, `longitude`, `is_default` | Created address |
@@ -69,7 +69,7 @@ Base URL: `/api/v1`
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
 | `POST /orders` | `quote_token`, `address_id|delivery_address`, `payment_method=online|pos|cash`, `accepted_terms_version`, optional `notes`; quote already binds immediate/pre-order type and any delivery date/slot; `Idempotency-Key` | Created order with validated order type/delivery window; Zarinpal next action only for `online` |
-| `GET /orders` | Customer auth; `status`, `order_number` (exact invoice number), date range, pagination | Customer's paginated orders; `order_number` never returns another customer's invoice |
+| `GET /orders` | Customer auth; `status`, `order_number` (exact invoice number), date range, pagination | Customer's paginated invoices with `payment_status`, `paid_amount`, `remaining_amount` and `payment_reconciliation_required`; legacy POS cash/card-reader invoices with no Payment row are `unknown` with null remaining amount. `order_number` never returns another customer's invoice |
 | `GET /orders/{order}` | Owned order ID/number | Order, item snapshots, totals, status history, payment summary |
 | `POST /orders/{order}/cancel` | `reason`; only allowed states | Updated order and reversal summary |
 | `PUT /orders/{order}/feedback` | `rating` 1–5, optional `comment` max 2000 | Feedback record and order reference |

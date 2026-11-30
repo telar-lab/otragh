@@ -699,3 +699,13 @@ Card-to-card is excluded: submission stays pending review and only separate auth
 
 Historical cash/POS orders without a Payment ledger row must not be auto-backfilled or marked paid based solely on method; reconcile historical data under a separately approved, auditable plan.
 
+## Customer financial summary — ledger and legacy data rules (2026-11-30)
+
+The customer account financial summary is derived from invoice rows and the Payment ledger, not from the legacy `customers.total_spent` counter.
+
+- `order_value` sums non-cancelled/non-voided invoice totals.
+- `paid_amount` counts only Payment rows in `paid` state; online settlement remains exact-amount server-side Verify and card-to-card remains authorized admin approval.
+- `outstanding_amount` excludes historical POS cash/card-reader invoices that have no Payment ledger row. Those are reported separately as `legacy_pos_unreconciled_amount`; their tender method alone does not prove payment.
+- Customer invoice summaries expose `payment_status`, `paid_amount`, `remaining_amount` and `payment_reconciliation_required`. Legacy POS rows without ledger evidence use `unknown` and a null remaining amount.
+- No historical Payment rows are fabricated and no `total_spent` backfill is performed. A separate auditable reconciliation plan is required before changing legacy records.
+
