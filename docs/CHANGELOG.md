@@ -1,3 +1,15 @@
+## [Unreleased] - Keep Staging payment UI disabled until QC — 2026-11-30
+
+### Changed
+- Staging backend release packaging now builds with `VITE_PAYMENT_LINKS=false`, `VITE_ONLINE_PAYMENT=false` and `VITE_CARD_TO_CARD=false`.
+- Staging frontend release packaging now builds with `VITE_CARD_TO_CARD=false`.
+- These build-time flags remain disabled until the owner-approved Zibal Sandbox and payment lifecycle QC matrix is complete. Backend payment APIs remain in place; this change hides the gated frontend entry points only.
+
+### Safety
+- Workflow configuration only. No workflow dispatch, deployment, payment, SMS, database or Production operation.
+
+---
+
 ## [Unreleased] - Customer account state isolation on identity change — 2026-11-30
 
 ### Fixed
