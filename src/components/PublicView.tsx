@@ -104,6 +104,11 @@ function mapApiOrderSummary(o: ApiOrderSummary, currentUser?: User | null): Orde
     totalAmount: o.total_amount,
     paymentMethod: mapPaymentMethod(o.payment_method),
     paymentStatus: o.payment_status,
+    paidAmount: o.paid_amount ?? 0,
+    remainingAmount: o.remaining_amount === null || o.payment_reconciliation_required
+      ? undefined
+      : o.remaining_amount ?? Math.max(0, o.total_amount - (o.paid_amount ?? 0)),
+    paymentReconciliationRequired: Boolean(o.payment_reconciliation_required),
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     isPreOrder: o.order_type === 'preorder',
@@ -198,6 +203,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [orderDetailsError, setOrderDetailsError] = useState<Record<string, string>>({});
   const [invoiceLinkError, setInvoiceLinkError] = useState<string | null>(null);
   const [accountOrders, setAccountOrders] = useState<Order[]>([]);
+  const [accountFinancialSummary, setAccountFinancialSummary] = useState<Customer['financialSummary'] | null>(null);
   const [accountAddresses, setAccountAddresses] = useState<ApiCustomerAddress[]>([]);
   const [orderTerms, setOrderTerms] = useState<LegalDocument | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -210,6 +216,20 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [paymentRetryOrderId, setPaymentRetryOrderId] = useState<string | null>(null);
   const [activeGatewayReturnOrderId, setActiveGatewayReturnOrderId] = useState<string | null>(null);
   const [paymentActionError, setPaymentActionError] = useState<string | null>(null);
+  const previousAccountUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const nextAccountUserId = currentUser?.role === 'customer' ? currentUser.id : null;
+    if (previousAccountUserIdRef.current !== nextAccountUserId) {
+      setAccountFinancialSummary(null);
+      setAccountOrders([]);
+      setAccountAddresses([]);
+      setPaymentVerificationMap({});
+      setActiveGatewayReturnOrderId(null);
+      setPaymentActionError(null);
+    }
+    previousAccountUserIdRef.current = nextAccountUserId;
+  }, [currentUser?.id, currentUser?.role]);
 
   // Centralized Account Modal Close Handler
   const handleCloseAccountModal = useCallback(() => {
@@ -252,6 +272,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setAccountOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: res.payment_status, paidAmount: res.paid_amount, remainingAmount: res.remaining_amount } : o)),
       );
+      try {
+        const profile = await fetchCustomerProfile();
+        setAccountFinancialSummary(profile.financialSummary ?? null);
+      } catch {
+        // Payment status remains authoritative; account summary refresh can retry on next account entry.
+      }
       try {
         sessionStorage.removeItem('otragh_pending_payment');
       } catch {
@@ -516,6 +542,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setAccountAddresses([]);
       setAccountOrders([]);
       setProfileVersion(null);
+      setAccountFinancialSummary(null);
     }
   }, [currentUser]);
 
@@ -580,6 +607,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         ]);
         if (cancelled) return;
         setProfileVersion(profile.version ?? null);
+        setAccountFinancialSummary(profile.financialSummary ?? null);
         setProfileName(profile.name || currentUser.name || '');
         setProfilePhone(profile.phone || currentUser.phone || '');
         setProfileBirthDate(profile.birthDate || '');
@@ -3428,7 +3456,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
               <div className="p-5 overflow-y-auto flex-1 flex flex-col">
                 {myAccountActiveTab === 'orders' && (() => {
                   const userOrders = accountOrders;
-                  const totalSpent = userOrders.filter(isValidSale).reduce((sum, o) => sum + o.totalAmount, 0);
+                  const orderCount = accountFinancialSummary?.orderCount ?? userOrders.length;
+                  const orderValue = accountFinancialSummary?.orderValue
+                    ?? userOrders.filter(isValidSale).reduce((sum, o) => sum + o.totalAmount, 0);
+                  const paidAmount = accountFinancialSummary?.paidAmount
+                    ?? userOrders.reduce((sum, o) => sum + (o.paidAmount ?? (o.paymentStatus === 'paid' ? o.totalAmount : 0)), 0);
+                  const outstandingAmount = accountFinancialSummary?.outstandingAmount
+                    ?? userOrders.reduce((sum, o) => sum + (o.remainingAmount ?? 0), 0);
+                  const legacyPosUnreconciledAmount = accountFinancialSummary?.legacyPosUnreconciledAmount ?? 0;
 
                   return (
                     <div className="space-y-4 text-right flex flex-col flex-1">
@@ -3436,12 +3471,26 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       <div className="grid grid-cols-2 gap-3 mb-4 shrink-0">
                         <div className="bg-slate-50 border border-slate-150 p-3 rounded-2xl text-right">
                           <p className="text-[10px] text-slate-400 font-bold">تعداد کل سفارشات</p>
-                          <p className="text-sm font-black text-slate-800 mt-1">{userOrders.length.toLocaleString('fa-IR')} سفارش</p>
+                          <p className="text-sm font-black text-slate-800 mt-1">{orderCount.toLocaleString('fa-IR')} سفارش</p>
                         </div>
                         <div className="bg-slate-50 border border-slate-150 p-3 rounded-2xl text-right">
-                          <p className="text-[10px] text-slate-400 font-bold">مجموع خریدها</p>
-                          <p className="text-sm font-black text-brand-primary mt-1">{formatMoney(totalSpent, displayUnit)}</p>
+                          <p className="text-[10px] text-slate-400 font-bold">مجموع فاکتورها</p>
+                          <p className="text-sm font-black text-slate-800 mt-1">{formatMoney(orderValue, displayUnit)}</p>
                         </div>
+                        <div className="bg-slate-50 border border-slate-150 p-3 rounded-2xl text-right">
+                          <p className="text-[10px] text-slate-400 font-bold">مجموع پرداخت‌شده</p>
+                          <p className="text-sm font-black text-brand-primary mt-1">{formatMoney(paidAmount, displayUnit)}</p>
+                        </div>
+                        <div className="bg-slate-50 border border-slate-150 p-3 rounded-2xl text-right">
+                          <p className="text-[10px] text-slate-400 font-bold">مانده فاکتورهای باز</p>
+                          <p className="text-sm font-black text-amber-700 mt-1">{formatMoney(outstandingAmount, displayUnit)}</p>
+                        </div>
+                        {legacyPosUnreconciledAmount > 0 && (
+                          <div className="col-span-2 bg-amber-50 border border-amber-200 p-3 rounded-2xl text-right">
+                            <p className="text-[10px] text-amber-800 font-bold">سفارش‌های قدیمی صندوق بدون سند پرداخت</p>
+                            <p className="text-sm font-black text-amber-900 mt-1">{formatMoney(legacyPosUnreconciledAmount, displayUnit)}</p>
+                          </div>
+                        )}
                       </div>
 
                       {invoiceLinkError && (

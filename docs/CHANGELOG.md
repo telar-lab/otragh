@@ -1,3 +1,27 @@
+## [Unreleased] - Customer financial summary and invoice payment state — 2026-11-30
+
+### Added
+- Customer profile API now returns a ledger-derived financial summary: order count, active invoice value, paid amount, outstanding balance and a separately identified legacy POS reconciliation amount.
+- Customer invoice list returns payment status, paid/remaining amounts and an explicit reconciliation flag. Legacy POS cash/card-reader invoices without a Payment ledger row are marked unknown rather than incorrectly paid or counted as customer debt.
+- Customer account overview now renders server-backed invoice/paid/outstanding totals and refreshes the summary after server-side payment verification.
+
+### Fixed
+- Customer-facing «مجموع خریدها» no longer treats every valid order total as money already paid.
+- Historical `customers.total_spent` is preserved as a legacy field; no unsafe historical rewrite or automatic payment-ledger backfill is performed.
+
+### Tests
+- Added backend coverage for online invoice state before/after exact-amount Verify, customer summary refresh, and legacy POS reconciliation state.
+- Extended card-to-card approval coverage to assert ledger-derived customer financial totals.
+
+### Staging approval record
+- Owner confirmed that Staging backup/preflight and exact release-SHA approval were completed on 2026-11-29. This is not evidence that the latest Develop package was deployed or passed Staging QC; any later publish must compare the approved SHA with its source SHA.
+
+### Status and safety
+- Current work is on `feat/issue-83-customer-financial-summary`; CI/PR merge and Staging QC are still pending.
+- No Staging/Production deployment, live migration, real payment or real SMS operation.
+
+---
+
 ## [Unreleased] - POS tender implementation merged to Develop - 2026-11-30
 
 ### Delivery evidence

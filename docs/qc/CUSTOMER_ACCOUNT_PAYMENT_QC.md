@@ -1,6 +1,6 @@
 # Staging QC — Customer Invoice, Payment & Session
 
-**Tracking:** #83 · **Status:** Planned; no PASS implied.
+**Tracking:** #83 · **Status:** API/UI implementation in progress on Develop feature branch; CI and Staging QC pending; no PASS implied.
 
 | QC | Scenario | Expected |
 |---|---|---|
@@ -19,6 +19,10 @@
 | CUST-SES-01 | Navigate/reload | Session remains valid under policy |
 | CUST-SES-02 | Browser restart | Session persists only within approved remember window |
 | CUST-SES-03 | Logout/back/reload | Server session revoked; account data cleared |
+| CUST-ACC-02 | Online invoice before Verify | payment_status remains redirected/pending; paid_amount=0; outstanding equals invoice value |
+| CUST-ACC-03 | Exact-amount sandbox Verify | invoice list becomes paid; paid_amount updates once; remaining=0; account summary refreshes |
+| CUST-ACC-04 | Card-to-card pending then admin approval | pending review is not paid; authorized approval adds one paid ledger row and refreshes summary |
+| CUST-ACC-05 | Legacy POS cash/card-reader with no Payment row | status unknown; payment_reconciliation_required=true; no false paid amount or customer debt; amount shown separately for reconciliation |
 | CUST-SES-04 | Switch customer on shared device | No cross-customer state leakage |
 
 For each case record exact Staging source/package SHA, time/role, PASS/FAIL/BLOCKED/NOT RUN and sanitized evidence. Use Sandbox/mock only; no real payments or SMS. CI success does not equal live Staging PASS.

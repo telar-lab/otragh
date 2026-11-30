@@ -302,6 +302,14 @@ export interface Customer {
   joinDate: string;
   totalOrders: number;
   totalSpent: number;
+  financialSummary?: {
+    currency: string;
+    orderCount: number;
+    orderValue: number;
+    paidAmount: number;
+    outstandingAmount: number;
+    legacyPosUnreconciledAmount: number;
+  };
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)
   customerCodeIsManual?: boolean; // Whether the customer code was manually assigned by admin
@@ -369,6 +377,7 @@ export interface Order {
   paymentStatus?: PaymentStatus | string;
   paidAmount?: number;
   remainingAmount?: number;
+  paymentReconciliationRequired?: boolean;
   paymentLinksCount?: number;
   invoiceEditable?: boolean;
   isSnappfood?: boolean; // Order-level snapshot of Snappfood status

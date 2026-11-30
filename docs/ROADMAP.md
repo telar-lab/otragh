@@ -110,6 +110,14 @@
 هر تسک شامل کد، Regression tests، CI موفق، مستندات Frontend/Backend/API/DB/UX متناسب، Change Log، Wireframe/QC متناسب و ثبت SHA/PR/CI است. Staging PASS و Production approval دو گیت مستقل‌اند.
 
 
+## Issue #83 execution update — 2026-11-30
+
+- [x] Ledger-derived customer financial summary added to customer profile API: active invoice value, verified paid amount, outstanding balance and legacy POS reconciliation amount.
+- [x] Customer invoice list exposes payment status and paid/remaining amounts; customer account summary uses server values and refreshes after payment verification.
+- [x] Legacy POS cash/card-reader invoices without a Payment ledger row are flagged unknown and isolated from both verified paid totals and customer debt. No automatic backfill.
+- [ ] Backend/frontend CI, PR review/merge, invoice detail/CTA regressions, session continuity and Staging QC remain pending.
+- [ ] `customers.total_spent` remains legacy and unchanged pending a separately approved historical reconciliation plan.
+
 ## Execution update — 2026-11-30
 
 - [x] PR #84 customer invoice/payment/session documentation merged to develop (merge 7259ed373a11cbba1b8ac11b73562a2bae67b54f; CI #46385538341 SUCCESS).
@@ -119,5 +127,5 @@
 - [ ] #83 customer invoice/account/payment/session implementation.
 - [ ] #26/#37 Zibal Sandbox complete Request → Redirect → Callback → Verify matrix.
 - [ ] #30/#31/#39/#51 remaining acceptance and #33 release gates.
-- [ ] Rebuild and deploy latest Develop to Staging only after owner confirms staging backup/preflight and exact SHA release approval in the private Staging environment. No Production.
+- [x] Owner confirmed Staging backup/preflight and exact release-SHA approval were completed on 2026-11-29. Do not repeat this gate; before a future publish, compare the approved private SHA with the exact source SHA. If Develop has advanced, obtain approval for the new SHA. Staging deployment and QC are separate and still pending. No Production.
 

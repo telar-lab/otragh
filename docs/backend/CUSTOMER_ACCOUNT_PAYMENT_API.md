@@ -1,6 +1,6 @@
 # Backend — Customer Account, Payment & Session Invariants
 
-**Tracking:** #83 (related #26, #37, #43, #82) · **Status:** Specification; implementation pending.
+**Tracking:** #83 (related #26, #37, #43, #82) · **Status:** Implementation in progress; ledger-derived customer summary and invoice-list payment state are in the current Develop feature branch. Staging QC and session-policy work remain pending.
 
 ## Payment authority
 Payment ledger + PaymentService are authoritative. Only exact-amount server-side provider Verify can settle. Browser redirect/query parameters are never authoritative. Keep Request/Verify/Inquiry HTTP outside outer DB-only atomic transactions; use short locked transactions for persistence/settlement.
@@ -9,6 +9,20 @@ Payment ledger + PaymentService are authoritative. Only exact-amount server-side
 Customer authenticated endpoints must enforce order/payment ownership. Account and invoice resources should expose, as appropriate: order/invoice identifiers and dates; total amount and currency/unit convention; payment status separate from order fulfillment status; verified paid amount and remaining amount; payment method and safe transaction reference; whether payment/retry is currently allowed; safe history/status metadata without merchant secrets or internal notes.
 
 Use existing routes/contracts and avoid a parallel payment architecture. Update docs/backend/API_CONTRACT.md and docs/backend/openapi.yaml only when actual implementation changes the contract.
+
+## Implemented API slice — customer financial summary
+
+`GET /customer/profile` now includes `financial_summary`:
+- `currency`: `IRT`.
+- `order_count`: all customer orders, including cancelled/voided history.
+- `order_value`: invoice value for non-cancelled/non-voided orders.
+- `paid_amount`: amounts represented by `payments.status=paid` in the Payment ledger.
+- `outstanding_amount`: active invoice balance where payment evidence exists or the order is not a legacy POS tender awaiting reconciliation.
+- `legacy_pos_unreconciled_amount`: historical POS cash/card-reader invoice value with no Payment ledger row. This is neither counted as verified paid revenue nor exposed as customer debt until separately reconciled.
+
+`GET /orders` customer invoice summaries now include `payment_status`, `paid_amount`, `remaining_amount` and `payment_reconciliation_required`. For historical POS cash/card-reader orders with no Payment row, the status is `unknown`, remaining amount is null, and reconciliation is explicitly flagged. A payment method alone is never treated as proof of settlement.
+
+The legacy `customers.total_spent` field remains unchanged and is not the source of truth for this financial summary. No historical totals are rewritten or backfilled in this slice. Online paid state still requires exact-amount server-side Verify; card-to-card still requires authorized approval.
 
 ## Aggregate semantics
 Audit Customer.total_orders and Customer.total_spent. Define whether each is order count/value or captured money. Keep verified settled amount, outstanding balance and refund amount separate. Settlement callback and reconciliation must update aggregates exactly once under concurrency/replay. Do not mutate historical totals until all creation, edit, cancel, settlement and refund paths are traced and tested.

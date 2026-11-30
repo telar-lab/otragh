@@ -208,6 +208,52 @@ class Order extends Model
     }
 
     /**
+     * Sum only payments that have reached the authoritative paid ledger state.
+     */
+    public function paidAmount(): int
+    {
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->where('status', PaymentStatus::Paid)->get();
+
+        return (int) $payments->where('status', PaymentStatus::Paid)->sum('amount');
+    }
+
+    /**
+     * Legacy POS cash/card-reader invoices without a Payment row need reconciliation.
+     * Their tender method alone is not sufficient proof to mark them as paid.
+     */
+    public function hasUnreconciledLegacyPosTender(): bool
+    {
+        if (! in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
+            return false;
+        }
+
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        if ($payments->isNotEmpty()) {
+            return false;
+        }
+
+        $channel = $this->relationLoaded('salesChannel')
+            ? $this->salesChannel
+            : $this->salesChannel()->first();
+
+        return $channel?->code === 'pos';
+    }
+
+    public function remainingAmount(): ?int
+    {
+        if ($this->hasUnreconciledLegacyPosTender()) {
+            return null;
+        }
+
+        return max(0, $this->total_amount - $this->paidAmount());
+    }
+
+    /**
      * Invoice content may be edited for pending/confirmed, or completed-but-unpaid (B1).
      * Cancelled, voided, and completed+paid (C1) stay locked.
      */

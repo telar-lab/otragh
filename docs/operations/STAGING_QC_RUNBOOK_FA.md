@@ -265,3 +265,13 @@ The following QC cases are NOT RUN on the new package yet:
 
 Do not infer Staging PASS from CI. Deploy through the approved staging workflow only after the owner confirms the Staging backup/preflight and exact release SHA approval. No real payment/SMS. Production remains blocked.
 
+
+## ثبت تأیید مالک — 2026-11-29
+
+مالک پروژه تأیید کرده است که Backup دیتابیس Staging، Preflight و تأیید SHA دقیق انتشار در Environment خصوصی Staging انجام شده‌اند. این گیت را دوباره از مالک مطالبه نکنید.
+
+- مقدار خصوصی SHA از اتصال فعلی قابل خواندن نیست؛ مقدار آن را حدس نزنید یا در Issue/چت افشا نکنید.
+- این تأیید فقط مربوط به Preflight و Release-SHA gate است و به‌تنهایی اثبات نمی‌کند که آخرین HEAD شاخه Develop روی Staging منتشر شده یا QC آن PASS شده است.
+- پیش از هر انتشار بعدی، SHA تأییدشده را با SHA دقیق سورس انتشار مقایسه کنید؛ اگر Develop جلوتر رفته باشد، تأیید SHA جدید لازم است.
+- Production همچنان نیازمند مجوز جداگانه و صریح مالک است.
+

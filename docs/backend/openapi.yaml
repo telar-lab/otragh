@@ -376,7 +376,23 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Paginated orders owned by the authenticated customer
+          description: Paginated orders owned by the authenticated customer, including authoritative payment state and ledger amounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CustomerOrderSummary'
+                  meta:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      per_page: { type: integer }
+                      total: { type: integer }
+                      last_page: { type: integer }
     post:
       summary: Create order from quote
       parameters:
@@ -1394,7 +1410,7 @@ components:
           type: string
     Customer:
       type: object
-      required: [id, phone, membership_code, customer_code, total_orders, total_spent, version]
+      required: [id, phone, membership_code, customer_code, total_orders, total_spent, financial_summary, version]
       properties:
         id: { type: integer }
         name: { type: string, nullable: true }
@@ -1408,8 +1424,41 @@ components:
         claimed_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time, nullable: true }
         total_orders: { type: integer }
-        total_spent: { type: integer }
+        total_spent: { type: integer, description: Legacy counter; not authoritative paid revenue }
+        financial_summary:
+          $ref: '#/components/schemas/CustomerFinancialSummary'
         version: { type: integer }
+    CustomerFinancialSummary:
+      type: object
+      required: [currency, order_count, order_value, paid_amount, outstanding_amount, legacy_pos_unreconciled_amount]
+      properties:
+        currency: { type: string, enum: [IRT] }
+        order_count: { type: integer }
+        order_value: { type: integer, description: Active invoice value excluding cancelled and voided orders }
+        paid_amount: { type: integer, description: Payment ledger rows in paid state only }
+        outstanding_amount: { type: integer, description: Active invoice balance; excludes legacy POS invoices awaiting reconciliation }
+        legacy_pos_unreconciled_amount: { type: integer, description: Historical POS cash/card-reader invoice value without a Payment ledger row; not counted as paid or customer debt }
+    CustomerOrderSummary:
+      type: object
+      required: [id, order_number, status, order_type, payment_method, payment_status, payment_reconciliation_required, paid_amount, remaining_amount, subtotal, discount_amount, tax_amount, delivery_fee, total_amount, version]
+      properties:
+        id: { type: integer }
+        order_number: { type: string }
+        status: { type: string }
+        order_type: { type: string, enum: [immediate, preorder] }
+        payment_method: { type: string }
+        payment_status: { type: string, enum: [pending, redirected, paid, failed, cancelled, expired, unknown] }
+        payment_reconciliation_required: { type: boolean }
+        paid_amount: { type: integer }
+        remaining_amount: { type: integer, nullable: true }
+        subtotal: { type: integer }
+        discount_amount: { type: integer }
+        tax_amount: { type: integer }
+        delivery_fee: { type: integer }
+        total_amount: { type: integer }
+        coupon_code: { type: string, nullable: true }
+        version: { type: integer }
+        created_at: { type: string, format: date-time, nullable: true }
     CustomerAddress:
       type: object
       required: [id, customer_id, label, recipient_name, recipient_phone, address_line, is_default, version]

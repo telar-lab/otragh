@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Customer;
+use App\Services\Customer\CustomerFinancialSummary;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,6 +25,7 @@ class CustomerResource extends JsonResource
             'created_at' => $this->created_at?->toIso8601String(),
             'total_orders' => $this->total_orders,
             'total_spent' => $this->total_spent,
+            'financial_summary' => app(CustomerFinancialSummary::class)->calculate($this->resource),
             'version' => $this->version,
             'addresses' => $this->whenLoaded(
                 'addresses',
