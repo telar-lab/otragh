@@ -109,3 +109,15 @@
 ### تعریف Done
 هر تسک شامل کد، Regression tests، CI موفق، مستندات Frontend/Backend/API/DB/UX متناسب، Change Log، Wireframe/QC متناسب و ثبت SHA/PR/CI است. Staging PASS و Production approval دو گیت مستقل‌اند.
 
+
+## Execution update — 2026-11-30
+
+- [x] PR #84 customer invoice/payment/session documentation merged to develop (merge 7259ed373a11cbba1b8ac11b73562a2bae67b54f; CI #46385538341 SUCCESS).
+- [x] PR #85 Cash/Card Reader manual tender ledger and method-aware pending labels merged to develop (merge 1988b24070f6a11e9a8b2f6e92b318f18e6f217a; CI #46386504900 SUCCESS).
+- [ ] #79 POS draft lifecycle owner QC: successful clear, retry exact key/payload, reset, logout/admin isolation.
+- [ ] #82 POS tender Staging QC: Cash/Card Reader paid ledger, card-to-card pending review, Zibal/Snapp Pay verified status, reports and filters.
+- [ ] #83 customer invoice/account/payment/session implementation.
+- [ ] #26/#37 Zibal Sandbox complete Request → Redirect → Callback → Verify matrix.
+- [ ] #30/#31/#39/#51 remaining acceptance and #33 release gates.
+- [ ] Rebuild and deploy latest Develop to Staging only after owner confirms staging backup/preflight and exact SHA release approval in the private Staging environment. No Production.
+
