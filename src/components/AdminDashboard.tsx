@@ -1911,7 +1911,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         );
         return;
       }
-      if (contentChanged && !reasonValidation.ok) {
+      if (contentChanged && reasonValidation.ok === false) {
         setEditingOrderError(reasonValidation.message);
         return;
       }
