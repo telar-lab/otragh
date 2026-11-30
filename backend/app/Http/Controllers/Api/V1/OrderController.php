@@ -94,7 +94,6 @@ final class OrderController extends Controller
             ? null
             : max(0, (int) $order->total_amount - $paidAmount);
         $latest = $order->payments->sortByDesc('id')->first();
-        $latestAttempt = $latest?->attempts->sortByDesc('id')->first();
 
         return ApiResponse::success([
             'order_id' => $order->id,
