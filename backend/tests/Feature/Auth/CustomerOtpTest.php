@@ -255,6 +255,51 @@ class CustomerOtpTest extends ApiTestCase
         }
     }
 
+
+    public function test_otp_resend_cooldown_is_normalized_and_returns_retry_after(): void
+    {
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => '09120001234',
+            'purpose' => 'register',
+        ])->assertOk();
+
+        $blocked = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => '+989120001234',
+            'purpose' => 'register',
+        ]);
+
+        $blocked->assertStatus(429);
+        $this->assertGreaterThan(0, (int) $blocked->headers->get('Retry-After'));
+    }
+
+    public function test_otp_verify_attempt_limit_returns_429_with_retry_after(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $request = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $customer->normalized_phone,
+            'purpose' => 'login',
+        ])->assertOk();
+
+        $challengeId = (string) $request->json('data.challenge_id');
+        $validCode = $this->otpCodeFor($challengeId);
+        $invalidCode = $validCode === '000000' ? '000001' : '000000';
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/verify', [
+                'challenge_id' => $challengeId,
+                'code' => $invalidCode,
+            ])->assertStatus(422);
+        }
+
+        $blocked = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/verify', [
+            'challenge_id' => $challengeId,
+            'code' => $invalidCode,
+        ]);
+
+        $blocked->assertStatus(429);
+        $this->assertGreaterThan(0, (int) $blocked->headers->get('Retry-After'));
+    }
+
     public function test_failed_delivery_does_not_leave_cooldown_challenge(): void
     {
         $failing = new class implements OtpDeliveryChannel
