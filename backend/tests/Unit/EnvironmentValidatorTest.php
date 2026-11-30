@@ -150,8 +150,8 @@ class EnvironmentValidatorTest extends TestCase
             'APP_DEBUG' => 'false',
             'SESSION_SECURE_COOKIE' => 'true',
             'SESSION_DOMAIN' => 'dev.otragh3.ir',
-            'QUEUE_CONNECTION' => 'database',
-            'CACHE_STORE' => 'database',
+            'QUEUE_CONNECTION' => 'sync',
+            'CACHE_STORE' => 'array',
             'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
         ]), deploy: true);
 
@@ -395,8 +395,8 @@ class EnvironmentValidatorTest extends TestCase
             'SESSION_DRIVER' => 'array',
             'SESSION_SECURE_COOKIE' => 'false',
             'SESSION_DOMAIN' => null,
-            'QUEUE_CONNECTION' => 'sync',
-            'CACHE_STORE' => 'array',
+            'QUEUE_CONNECTION' => 'database',
+            'CACHE_STORE' => 'database',
             'SANCTUM_STATEFUL_DOMAINS' => 'localhost',
             'OTRAGH_SMS_DRIVER' => 'fake',
             'SMSIR_API_KEY' => '',
