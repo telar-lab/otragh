@@ -51,3 +51,12 @@ Use fake/sandbox provider fixtures only. No real payment or SMS operation.
 - [ ] Refresh the payment-history panel; verify the parent invoice payment badge and account summary update from the same server snapshot.
 - [ ] Confirm the retry and status-check payment actions disappear immediately without closing/reopening the invoice.
 - [ ] Confirm opening or refreshing history does not create a Payment, PaymentAttempt, payment link or SMS.
+
+
+## Customer session continuity — automated regression
+
+- [ ] OTP login returns a customer session.
+- [ ] A separate follow-up `GET /api/v1/me` authenticates the same customer through the first-party session.
+- [ ] `POST /api/v1/auth/logout` returns `logged_out=true`.
+- [ ] A subsequent `GET /api/v1/me` returns 401, proving server-side invalidation.
+- [ ] Do not change session lifetime, browser-close behavior, cookie scope or remember-window policy without explicit owner approval.
