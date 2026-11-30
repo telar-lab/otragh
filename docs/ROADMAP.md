@@ -115,7 +115,8 @@
 - [x] Ledger-derived customer financial summary added to customer profile API: active invoice value, verified paid amount, outstanding balance and legacy POS reconciliation amount.
 - [x] Customer invoice list exposes payment status and paid/remaining amounts; customer account summary uses server values and refreshes after payment verification.
 - [x] Legacy POS cash/card-reader invoices without a Payment ledger row are flagged unknown and isolated from both verified paid totals and customer debt. No automatic backfill.
-- [ ] Backend/frontend CI, PR review/merge, invoice detail/CTA regressions, session continuity and Staging QC remain pending.
+- [x] PR #87 reviewed and merged to develop as `0262497e96a0ffd0a18d3d4c1e3cd6f72bde24db`; full CI run #46413102186 passed frontend, backend and MySQL/InnoDB gates.
+- [ ] Invoice detail/CTA regressions, session continuity and Staging QC remain pending.
 - [ ] `customers.total_spent` remains legacy and unchanged pending a separately approved historical reconciliation plan.
 
 ## Execution update — 2026-11-30
@@ -124,7 +125,7 @@
 - [x] PR #85 Cash/Card Reader manual tender ledger and method-aware pending labels merged to develop (merge 1988b24070f6a11e9a8b2f6e92b318f18e6f217a; CI #46386504900 SUCCESS).
 - [ ] #79 POS draft lifecycle owner QC: successful clear, retry exact key/payload, reset, logout/admin isolation.
 - [ ] #82 POS tender Staging QC: Cash/Card Reader paid ledger, card-to-card pending review, Zibal/Snapp Pay verified status, reports and filters.
-- [ ] #83 customer invoice/account/payment/session implementation.
+- [x] #83 first customer financial summary and invoice-list payment-state slice merged via PR #87; remaining invoice detail/CTA lifecycle, session continuity and Staging QC stay open.
 - [ ] #26/#37 Zibal Sandbox complete Request → Redirect → Callback → Verify matrix.
 - [ ] #30/#31/#39/#51 remaining acceptance and #33 release gates.
 - [x] Owner confirmed Staging backup/preflight and exact release-SHA approval were completed on 2026-11-29. Do not repeat this gate; before a future publish, compare the approved private SHA with the exact source SHA. If Develop has advanced, obtain approval for the new SHA. Staging deployment and QC are separate and still pending. No Production.
