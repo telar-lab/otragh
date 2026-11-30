@@ -1,6 +1,8 @@
 import type { Order } from '../types';
 import { normalizePaymentStatus } from './paymentStatus';
 
+import type { OrderPaymentStatusResponse } from '../api/payments';
+
 export interface CustomerPaymentActions {
   canCheckStatus: boolean;
   canRetry: boolean;
@@ -30,5 +32,20 @@ export function getCustomerPaymentActions(
   return {
     canCheckStatus: !canRetry && ['pending', 'processing', 'unknown'].includes(status),
     canRetry,
+  };
+}
+
+
+/** Apply a fresh authoritative payment snapshot to the customer invoice view model. */
+export function applyOrderPaymentStatus<T extends Order>(
+  order: T,
+  status: Pick<OrderPaymentStatusResponse, 'payment_status' | 'paid_amount' | 'remaining_amount' | 'can_retry_payment'>,
+): T {
+  return {
+    ...order,
+    paymentStatus: status.payment_status,
+    paidAmount: status.paid_amount,
+    remainingAmount: status.remaining_amount ?? undefined,
+    canRetryPayment: status.can_retry_payment,
   };
 }
