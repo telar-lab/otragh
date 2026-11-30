@@ -82,4 +82,5 @@ Use fake/sandbox provider fixtures only. No real payment or SMS operation.
 - [ ] In the same browser session, login as Customer B with OTP.
 - [ ] Verify B's order list contains only B's orders and B can read B's payment-status endpoint.
 - [ ] Verify B receives 403 for A's order detail and payment-status endpoint.
+- [ ] Verify the previous customer's expanded invoice, profile/address fields, payment spinner/errors and checkout terms are cleared when the identity changes.
 - [ ] Do not change session lifetime or remember-window policy as part of this test.
