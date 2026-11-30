@@ -8172,7 +8172,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 border-t border-slate-200/60 pt-3.5 text-center">
                     <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
                       <span className="text-slate-400 text-[9px] font-bold block mb-1">فاکتورهای فعال</span>
-                      <span className="font-black text-slate-900 text-xs">{(selectedCustomerDetail.financialSummary?.orderCount ?? selectedCustomerDetail.totalOrders).toLocaleString('fa-IR')}</span>
+                      <span className="font-black text-slate-900 text-xs">{selectedCustomerDetail.financialSummary ? selectedCustomerDetail.financialSummary.orderCount.toLocaleString('fa-IR') : '—'}</span>
                     </div>
                     <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
                       <span className="text-slate-400 text-[9px] font-bold block mb-1">مجموع مبلغ فاکتورها</span>
