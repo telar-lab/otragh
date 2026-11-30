@@ -226,5 +226,4 @@ class CustomerOtpTest extends ApiTestCase
         // Logout must invalidate the server-side session, not only clear frontend state.
         $this->getJson('/api/v1/me')->assertUnauthorized();
     }
-
 }
