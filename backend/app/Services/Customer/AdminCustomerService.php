@@ -66,7 +66,7 @@ final class AdminCustomerService
         $query->orderBy($sort, $direction);
 
         $paginator = $query->with('addresses')->paginate($perPage);
-        $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->modelKeys());
+        $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->pluck('id')->all());
 
         foreach ($paginator->getCollection() as $customer) {
             $customer->setAttribute('financial_summary', $summaries[(int) $customer->id]);
