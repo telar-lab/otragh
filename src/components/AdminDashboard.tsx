@@ -8169,33 +8169,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-3 gap-2 sm:gap-3 border-t border-slate-200/60 pt-3.5 text-center">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 border-t border-slate-200/60 pt-3.5 text-center">
                     <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
-                      <span className="text-slate-400 text-[9px] font-bold block mb-1">تعداد کل خرید</span>
-                      <span className="font-black text-slate-900 text-xs">{selectedCustomerDetail.totalOrders.toLocaleString('fa-IR')} بار</span>
+                      <span className="text-slate-400 text-[9px] font-bold block mb-1">فاکتورهای فعال</span>
+                      <span className="font-black text-slate-900 text-xs">{(selectedCustomerDetail.financialSummary?.orderCount ?? selectedCustomerDetail.totalOrders).toLocaleString('fa-IR')}</span>
                     </div>
                     <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
-                      <span className="text-slate-400 text-[9px] font-bold block mb-1">مجموع خریدهای موفق</span>
-                      <span className="font-black text-emerald-600 text-xs">{formatMoney(selectedCustomerDetail.totalSpent, displayUnit)}</span>
+                      <span className="text-slate-400 text-[9px] font-bold block mb-1">مجموع مبلغ فاکتورها</span>
+                      <span className="font-black text-slate-900 text-xs">{formatMoney(selectedCustomerDetail.financialSummary?.orderValue ?? selectedCustomerDetail.totalSpent, displayUnit)}</span>
                     </div>
-                    <div className="bg-white px-1 py-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center min-w-0">
-                      <span className="text-slate-400 text-[9px] font-bold block mb-1 whitespace-nowrap">تاریخ پیوستن</span>
-                      {(() => {
-                        const parts = formatIranDateTimeParts(selectedCustomerDetail.joinDate);
-                        return (
-                          <div className="flex flex-col items-center justify-center leading-tight">
-                            <span className="font-bold text-slate-700 font-mono text-[10px] sm:text-xs tracking-tight whitespace-nowrap" dir="ltr">
-                              {parts.date}
-                            </span>
-                            {parts.time && (
-                              <span className="text-[9.5px] sm:text-[10px] text-slate-500 font-mono tracking-tight whitespace-nowrap mt-0.5" dir="ltr">
-                                {parts.time}
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })()}
+                    <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
+                      <span className="text-slate-400 text-[9px] font-bold block mb-1">پرداخت قطعی</span>
+                      <span className="font-black text-emerald-600 text-xs">{formatMoney(selectedCustomerDetail.financialSummary?.paidAmount ?? selectedCustomerDetail.totalSpent, displayUnit)}</span>
                     </div>
+                    <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
+                      <span className="text-slate-400 text-[9px] font-bold block mb-1">مانده بدهی</span>
+                      <span className="font-black text-rose-600 text-xs">{formatMoney(selectedCustomerDetail.financialSummary?.outstandingAmount ?? 0, displayUnit)}</span>
+                    </div>
+                  </div>
+                  {(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0) > 0 && (
+                    <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800">
+                      مبالغ قدیمی صندوق / کارت‌خوان که هنوز در دفتر پرداخت تطبیق داده نشده‌اند: {formatMoney(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0, displayUnit)}
+                    </div>
+                  )}
+                  <div className="pt-2 text-[10px] text-slate-400 text-center">
+                    تاریخ پیوستن: {formatIranDateTimeParts(selectedCustomerDetail.joinDate).date}
                   </div>
                 </div>
               </div>
