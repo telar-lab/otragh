@@ -332,6 +332,7 @@ export interface OrderItem {
 export type PaymentStatus =
   | 'unpaid'
   | 'pending'
+  | 'redirected'
   | 'processing'
   | 'paid'
   | 'failed'
