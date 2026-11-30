@@ -24,6 +24,13 @@ test('an active online payment exposes status check but not a second payment att
   );
 });
 
+test('a redirected online payment remains status-check-only', () => {
+  assert.deepEqual(
+    getCustomerPaymentActions({ ...baseOrder, paymentStatus: 'redirected', canRetryPayment: false }, true),
+    { canCheckStatus: true, canRetry: false },
+  );
+});
+
 test('a terminal online payment exposes retry only when the backend explicitly permits it', () => {
   assert.deepEqual(
     getCustomerPaymentActions({ ...baseOrder, paymentStatus: 'failed', canRetryPayment: true }, true),
