@@ -735,3 +735,15 @@ The operator workflow remains manual and unchanged: after an invoice is register
 - Changing an invoice to a payment method outside Online/Card-to-Card cancels an active payment link. Paid, expired, amount-changed, cancelled or voided invoices cannot be used to submit a new payment.
 
 No automatic SMS, automatic link creation, automatic Card-to-Card approval, historical ledger backfill, or Production operation is introduced by this change.
+
+## Customer payment-status endpoint and safe retry contract — 2026-11-30
+
+- `GET /api/v1/orders/{order}/payment-status` is an authenticated, ownership-scoped read of the order's Payment ledger. It does not trust callback query parameters and does not mark a payment as paid.
+- The response includes `payment_status`, `paid_amount`, `remaining_amount`, `latest_payment`, safe attempt history and `can_retry_payment`.
+- `can_retry_payment` is true only for an active Online invoice with no verified paid row, no active payment reservation, and no review-required/unknown payment state. Card-to-Card, cancelled and voided invoices are never eligible for the customer Zibal retry action.
+- Customer invoice list and detail resources expose the same server-calculated retry eligibility. A missing/false flag must not be interpreted as permission to retry.
+- An active or ambiguous provider reservation is status-check-only. Do not start a second payment; preserve the existing reservation/reconciliation workflow.
+- This endpoint is a ledger snapshot only. Provider Inquiry/Verify remains within the existing PaymentService callback/reconciliation paths; do not treat a browser redirect or `trackId` as settlement proof.
+
+---
+
