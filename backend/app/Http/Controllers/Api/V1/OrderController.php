@@ -132,8 +132,8 @@ final class OrderController extends Controller
                 'updated_at' => $latest->updated_at?->toIso8601String(),
             ],
             'attempts' => $order->payments
-                ->flatMap(static function (Payment $payment) use ($order): array {
-                    return $payment->attempts->map(static function (PaymentAttempt $attempt) use ($payment, $order): array {
+                ->flatMap(function (Payment $payment) use ($order): array {
+                    return $payment->attempts->map(function (PaymentAttempt $attempt) use ($payment, $order): array {
                         return [
                             'id' => $attempt->id,
                             'payment_id' => $payment->id,
