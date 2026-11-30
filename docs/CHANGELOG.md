@@ -1,3 +1,20 @@
+## [Unreleased] - Current OTP queue validation and payment flag CI pass — 2026-11-30
+
+### OTP / Issue #23
+- PR #96 current head `75c36a5c...` implements encrypted asynchronous admin OTP delivery with identical queue-job path for known and unknown/ineligible requests; dummy challenges cannot deliver.
+- Deploy validation requires database queue/cache. Run #46490602761 on prior code head passed Pint/PHPStan and 315 Backend tests / 1,788 assertions plus both MySQL/InnoDB gates, but was cancelled at workflow end after subsequent commits.
+- Latest run #46490948382 on current head is in progress; only its completion can establish current CI status.
+
+### Staging payment UI flags / Issue #33
+- PR #99 current head `92ecf14b...` disables payment links, online payment and card-to-card UI flags in both Staging workflows and adds CI regression assertions.
+- Full CI run #46490301218 passed on current head across frontend, backend and MySQL/InnoDB gates. PR remains Draft; Staging workflow undispatched.
+
+### Safety
+- No merge, workflow dispatch, deployment, migration, SMS, payment or private environment mutation. Production Freeze remains active.
+- Live Staging queue/cache env, worker execution and served release SHA remain unverified.
+
+---
+
 ## [Unreleased] - Encrypted OTP queue implementation and payment flag CI pass — 2026-11-30
 
 ### OTP / Issue #23
