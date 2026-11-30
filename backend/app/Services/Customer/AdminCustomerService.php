@@ -24,6 +24,7 @@ final class AdminCustomerService
     public function __construct(
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
+        private readonly CustomerFinancialSummary $financialSummary,
     ) {}
 
     /**
@@ -64,7 +65,14 @@ final class AdminCustomerService
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sort, $direction);
 
-        return $query->with('addresses')->paginate($perPage);
+        $paginator = $query->with('addresses')->paginate($perPage);
+        $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->pluck('id')->all());
+
+        foreach ($paginator->getCollection() as $customer) {
+            $customer->setAttribute('financial_summary', $summaries[(int) $customer->id]);
+        }
+
+        return $paginator;
     }
 
     /**
@@ -303,7 +311,7 @@ final class AdminCustomerService
     public function ordersFor(Customer $customer, array $filters): LengthAwarePaginator
     {
         $perPage = min(max((int) ($filters['per_page'] ?? 25), 1), 100);
-        $query = Order::query()->where('customer_id', $customer->id)->with(['salesChannel']);
+        $query = Order::query()->where('customer_id', $customer->id)->with(['salesChannel', 'payments']);
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);

@@ -13,6 +13,7 @@ import { groupLogEvents, redactSensitivePaymentUrls } from './components/debugLo
 
 function buildBasePublicView(overrides?: Partial<PublicPaymentLinkView>): PublicPaymentLinkView {
   return {
+    payment_method: 'online',
     card_to_card: {
       available: false,
       bank_name: null,

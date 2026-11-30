@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Customer\CustomerFinancialSummary;
 use App\Services\Payment\PaymentProvider;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -193,6 +194,36 @@ class CardToCardPaymentTest extends ApiTestCase
         $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $order->id)->count());
     }
 
+    public function test_card_to_card_invoice_link_accepts_manual_receipt_but_never_starts_zibal(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $order->forceFill(['payment_method' => PaymentMethod::CardToCard])->save();
+        $this->createActiveLink($order, $admin);
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.payment_method', 'card_to_card')
+            ->assertJsonPath('data.link_status', 'active')
+            ->assertJsonPath('data.card_to_card.available', true);
+
+        $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
+                'receipt' => UploadedFile::fake()->image('receipt-card-to-card.jpg'),
+                'transfer_reference' => 'TX-22334455',
+            ])->assertCreated()
+            ->assertJsonPath('data.submission.status', 'pending_review');
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.link_status', 'active')
+            ->assertJsonPath('data.card_to_card.submission_status', 'pending_review');
+
+        $this->postJson('/api/v1/payment-links/'.self::TOKEN.'/payments', [])
+            ->assertStatus(409);
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+    }
+
     public function test_card_to_card_submission_is_rejected_when_invoice_is_no_longer_online_payable(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
@@ -287,6 +318,20 @@ class CardToCardPaymentTest extends ApiTestCase
             'status' => 'paid',
             'active_order_id' => null,
         ]);
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers/'.$order->customer_id)
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.paid_amount', 25000)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 0);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers/'.$order->customer_id.'/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.payment_status', 'paid')
+            ->assertJsonPath('data.0.payment_reconciliation_required', false)
+            ->assertJsonPath('data.0.paid_amount', 25000)
+            ->assertJsonPath('data.0.remaining_amount', 0);
     }
 
     public function test_late_verified_zibal_payment_is_held_for_review_while_card_to_card_submission_is_pending(): void
@@ -501,6 +546,64 @@ class CardToCardPaymentTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('data.card_to_card.available', false)
             ->assertJsonPath('data.card_to_card.card_number', null);
+    }
+
+    public function test_admin_customer_invoice_history_uses_one_payment_query_for_multiple_orders(): void
+    {
+        [$firstOrder, $admin] = $this->createOrderAndAdmin();
+
+        for ($index = 0; $index < 4; $index++) {
+            $order = $this->createUnpaidOrder();
+            $order->forceFill(['customer_id' => $firstOrder->customer_id])->save();
+        }
+
+        $paymentQueries = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$paymentQueries): void {
+            $sql = strtolower(ltrim($query->sql));
+            if (str_starts_with($sql, 'select') && str_contains($sql, 'payments')) {
+                $paymentQueries++;
+            }
+        });
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers/'.$firstOrder->customer_id.'/orders')
+            ->assertOk()
+            ->assertJsonCount(5, 'data');
+
+        $this->assertSame(
+            1,
+            $paymentQueries,
+            'Customer invoice history must eager-load payment rows once instead of querying per invoice.'
+        );
+    }
+
+    public function test_admin_customer_list_uses_one_grouped_financial_summary_query(): void
+    {
+        [, $admin] = $this->createOrderAndAdmin();
+
+        for ($index = 0; $index < 4; $index++) {
+            $this->createUnpaidOrder();
+        }
+
+        $paymentQueries = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$paymentQueries): void {
+            $sql = strtolower(ltrim($query->sql));
+            if (str_starts_with($sql, 'select') && str_contains($sql, 'payments')) {
+                $paymentQueries++;
+            }
+        });
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?per_page=10')
+            ->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('data.0.financial_summary.currency', 'IRT');
+
+        $this->assertSame(
+            1,
+            $paymentQueries,
+            'Paginated customer financial summaries must be calculated with one grouped payment query.'
+        );
     }
 
     private function submitCardToCard(): int

@@ -117,6 +117,7 @@ export interface PublicPaymentLinkItem {
 }
 
 export interface PublicPaymentLinkView {
+  payment_method: string;
   card_to_card: PublicCardToCardOptions;
   token_preview: string;
   business_name: string;

@@ -70,6 +70,7 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
     try {
       const data = await fetchPublicPaymentLink(token);
       setView(data);
+      setSelectedPaymentMethod(data.payment_method === 'card_to_card' ? 'card_to_card' : 'zibal');
       // If returning from gateway callback, always query authoritative backend status endpoint
       if (callbackParams?.trackId || callbackParams?.status || callbackParams?.success) {
         const statusRes = await fetchPublicPaymentLinkStatus(token, callbackParams.trackId);
@@ -490,7 +491,7 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
 
               {view.card_to_card.submission_status === 'rejected' && (
                 <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-xs text-rose-800 font-bold">
-                  درخواست کارت‌به‌کارت قبلی تأیید نشده است. برای بررسی علت با فروشگاه تماس بگیرید یا از روش پرداخت آنلاین استفاده کنید.
+                  درخواست کارت‌به‌کارت قبلی تأیید نشده است. برای بررسی علت با فروشگاه تماس بگیرید.
                 </div>
               )}
 
@@ -498,9 +499,10 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
                 <section className="border border-slate-200 rounded-2xl p-4 space-y-4">
                   <div>
                     <h3 className="text-sm font-black text-slate-900">انتخاب روش پرداخت</h3>
-                    <p className="text-[11px] text-slate-500 mt-1">می‌توانید از درگاه زیبال یا کارت‌به‌کارت استفاده کنید.</p>
+                    <p className="text-[11px] text-slate-500 mt-1">{view.payment_method === 'card_to_card' ? 'پرداخت این فاکتور از طریق کارت‌به‌کارت انجام می‌شود.' : 'می‌توانید از درگاه زیبال یا کارت‌به‌کارت استفاده کنید.'}</p>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className={`grid ${view.payment_method === 'online' ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                    {view.payment_method === 'online' && (
                     <button
                       type="button"
                       onClick={() => setSelectedPaymentMethod('zibal')}
@@ -509,6 +511,7 @@ export const PublicPaymentPage: React.FC<PublicPaymentPageProps> = ({
                       <CreditCard className="w-4 h-4 mx-auto mb-1" />
                       پرداخت آنلاین زیبال
                     </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSelectedPaymentMethod('card_to_card')}

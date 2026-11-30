@@ -6,6 +6,17 @@
 
 ---
 
+## Admin customer financial summary and invoice-history query contract
+- The admin customer detail UI must not substitute legacy `total_orders` for the ledger-derived active invoice count. If `financial_summary` is unavailable, show an unavailable state for the count as well as monetary metrics.
+
+
+- The admin customer-list batch must obtain page IDs from the paginator's base Support Collection using `pluck('id')->all()`; do not call Eloquent-only `modelKeys()` on that collection. PHPStan must pass before this optimization is accepted.
+
+- Admin customer financial cards must use the ledger-derived `financial_summary` only. Legacy `customers.total_spent` is not proof of collected funds and must never be displayed as paid revenue. If the summary is absent, show an unavailable state rather than a legacy amount or a fabricated zero.
+- Customer invoice-history serialization must eager-load the `payments` relation for the page. Resource/model accessors for effective status, legacy POS reconciliation, paid amount and remaining amount must not trigger per-order queries.
+- Paginated admin customer lists must calculate all page financial summaries with one grouped query. `CustomerResource` must reuse the precomputed `financial_summary` attribute rather than running one aggregate query per customer.
+- Regression coverage must include multiple invoices for one customer and assert a single batched payment query.
+
 ## ۱. معرفی و هدف سیستم پرداخت
 
 سیستم پرداخت آنلاین اتراق بر بستر درگاه شاپرکی **زیبال (Zibal)** شامل دو قابلیت اصلی است:
@@ -709,3 +720,18 @@ The customer account financial summary is derived from invoice rows and the Paym
 - Customer invoice summaries expose `payment_status`, `paid_amount`, `remaining_amount` and `payment_reconciliation_required`. Legacy POS rows without ledger evidence use `unknown` and a null remaining amount.
 - No historical Payment rows are fabricated and no `total_spent` backfill is performed. A separate auditable reconciliation plan is required before changing legacy records.
 
+
+
+## Card-to-Card invoices and manual payment-link dispatch — 2026-11-30
+
+The operator workflow remains manual and unchanged: after an invoice is registered, an operator may use the existing **Create payment link** action and optionally select **Send SMS**. Link creation and SMS dispatch are not automatic.
+
+- An unpaid invoice whose configured payment method is `online` or `card_to_card` may receive a payment link, provided the invoice is active, its amount is positive and unchanged, and no paid payment or active conflicting payment attempt exists.
+- For an `online` invoice, the public link retains the existing Zibal checkout and optional Card-to-Card submission paths.
+- For a `card_to_card` invoice, the public link exposes the Card-to-Card receipt-submission path only. It must not expose or start Zibal checkout.
+- A Card-to-Card receipt remains `pending_review` and does not settle the invoice until an authorized operator approves it. Approval creates the paid ledger row and closes the link.
+- Payment-link SMS remains operator-triggered, uses the configured SMS.ir Verify template, and retains expiry, amount snapshot, paid-state, idempotency, rate-limit and maximum-send protections.
+- Invoice-detail SMS is also operator-triggered and is informational; it may be sent for any active invoice regardless of payment method. Cancelled and voided invoices remain ineligible.
+- Changing an invoice to a payment method outside Online/Card-to-Card cancels an active payment link. Paid, expired, amount-changed, cancelled or voided invoices cannot be used to submit a new payment.
+
+No automatic SMS, automatic link creation, automatic Card-to-Card approval, historical ledger backfill, or Production operation is introduced by this change.

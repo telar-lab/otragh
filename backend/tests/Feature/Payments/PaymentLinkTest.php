@@ -11,11 +11,13 @@ use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Payment\PaymentProvider;
+use App\Services\Sms\SmsProvider;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Mockery;
+use RuntimeException;
 use Tests\ApiTestCase;
 
 class PaymentLinkTest extends ApiTestCase
@@ -281,7 +283,67 @@ class PaymentLinkTest extends ApiTestCase
             ->assertNotFound();
     }
 
-    private function createUnpaidOrder(): Order
+    public function test_admin_can_create_a_payment_link_for_a_card_to_card_invoice(): void
+    {
+        config([
+            'services.card_to_card.enabled' => true,
+            'services.card_to_card.bank_name' => 'بانک آزمایشی',
+            'services.card_to_card.account_name' => 'فروشگاه اتراق',
+            'services.card_to_card.card_number' => '6037990000000000',
+            'services.card_to_card.iban' => 'IR000000000000000000000000',
+        ]);
+        config(['services.smsir.payment_link_template_id' => 548987]);
+        $provider = new class implements SmsProvider
+        {
+            public int $calls = 0;
+
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                $this->calls++;
+
+                return ['provider_message_id' => 'fake-payment-link-sms', 'cost' => 0.0];
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new RuntimeException('Payment-link SMS must use Verify.');
+            }
+        };
+        $this->app->instance(SmsProvider::class, $provider);
+
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder(PaymentMethod::CardToCard);
+
+        $response = $this->actingAs($admin)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/payment-links", [
+            'expires_in_hours' => 24,
+            'send_sms' => true,
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.link.status', 'active')
+            ->assertJsonPath('data.sms_dispatched', true);
+        $this->assertSame(1, $provider->calls);
+
+        $token = basename((string) $response->json('data.link.url'));
+        $this->getJson('/api/v1/payment-links/'.$token)
+            ->assertOk()
+            ->assertJsonPath('data.payment_method', 'card_to_card')
+            ->assertJsonPath('data.link_status', 'active')
+            ->assertJsonPath('data.card_to_card.available', true);
+
+        $this->assertDatabaseHas('payment_links', [
+            'order_id' => $order->id,
+            'status' => 'active',
+            'active_order_id' => $order->id,
+        ]);
+    }
+
+    private function createUnpaidOrder(PaymentMethod $paymentMethod = PaymentMethod::Online): Order
     {
         $customer = Customer::factory()->create();
         $channelId = SalesChannel::query()->where('code', 'storefront')->value('id');
@@ -292,7 +354,7 @@ class PaymentLinkTest extends ApiTestCase
             'sales_channel_id' => $channelId,
             'status' => 'pending',
             'order_type' => 'immediate',
-            'payment_method' => 'online',
+            'payment_method' => $paymentMethod->value,
             'subtotal' => 25000,
             'discount_amount' => 0,
             'tax_amount' => 0,

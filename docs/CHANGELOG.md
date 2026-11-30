@@ -1,3 +1,53 @@
+## [Unreleased] - Admin customer summary unavailable-state consistency — 2026-11-30
+
+### Fixed
+- The customer detail UI no longer falls back to legacy `totalOrders` when rendering the active-invoice count. If the authoritative ledger-backed summary is missing, the count is shown as unavailable, matching the paid, outstanding and invoice-value metrics.
+
+---
+
+## [Unreleased] - Admin customer summary static-analysis correction — 2026-11-30
+
+### Fixed
+- Replaced the unsupported Eloquent `modelKeys()` call on the paginator's base Support Collection with `pluck('id')->all()` before grouped financial-summary calculation. This resolves the PHPStan failure found in CI run [46441057420](https://github.com/telar-lab/otragh/actions/runs/46441057420).
+- Validation is pending on the updated PR head; this correction is not yet considered CI-passed.
+
+---
+
+## [Unreleased] - Invoice SMS, card-to-card payment links and customer ledger alignment — 2026-11-30
+
+### Fixed
+- Manual invoice SMS can now be requested for active invoices regardless of payment method; cancelled and voided invoices remain blocked. No automatic SMS dispatch was introduced.
+- Payment links can now be created for unpaid Online and Card-to-Card invoices. Card-to-Card links remain active through public-link synchronization and support manual receipt submission and operator approval.
+- Card-to-Card invoice links expose only the configured Card-to-Card flow; they do not offer Zibal checkout. Online invoices retain the existing Zibal and optional Card-to-Card choices.
+- Payment-link SMS can be manually dispatched or resent for Card-to-Card invoices while retaining template, expiry, amount-snapshot, paid-state, idempotency and resend-limit guards.
+- Admin customer profile and invoice history now expose the same ledger-derived paid, outstanding and reconciliation information used by customer account summaries. Historical POS reconciliation remains explicit; no automatic payment backfill is performed.
+
+### Tests
+- Added coverage for manual invoice SMS on unpaid Online invoices.
+- Added coverage for creating and manually sending a Card-to-Card payment link, public Card-to-Card receipt submission, and rejection of Zibal start for Card-to-Card invoices.
+- Extended card-to-card approval coverage to verify admin customer financial summary and invoice history consistency.
+
+### Safety
+- Existing operator-driven workflow is preserved: no automatic invoice SMS, no automatic payment-link creation, and no automatic link SMS.
+- Develop branch only. No Staging/Production deployment, live migration, real SMS or real payment operation.
+
+---
+
+## [Unreleased] - PR #88 review corrections — 2026-11-30
+
+### Fixed
+- Admin customer financial cards no longer substitute legacy `total_spent` or a fabricated zero when the ledger-backed financial summary is unavailable; financial values remain explicitly unavailable until the authoritative summary is present.
+- Admin customer invoice history eager-loads payment rows once for the page, avoiding per-invoice payment queries while serializing payment status, paid amount and remaining amount.
+- Admin customer list financial summaries are calculated in one grouped query per page, avoiding per-customer payment aggregate queries.
+
+### Tests
+- Added a multi-invoice query-count regression test requiring one payment-row query for the customer invoice-history response.
+
+### Safety
+- Develop-only PR correction. No automatic invoice SMS, payment-link creation or link SMS; no Staging/Production deployment, live migration, real SMS or real payment.
+
+---
+
 ## [Unreleased] - Customer financial summary and invoice payment state — 2026-11-30
 
 ### Added
