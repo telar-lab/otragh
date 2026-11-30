@@ -57,6 +57,7 @@ import { currencyLabel, formatMoney, formatMoneyValue, resolveDisplayMoneyUnit }
 import { ThermalInvoice } from './ThermalInvoice';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { ONLINE_PAYMENT_ENABLED } from '../config/features';
+import { getCustomerPaymentActions } from '../utils/orderPaymentActions';
 import { useAsyncAction } from './AsyncAction';
 
 interface PublicViewProps {
@@ -3572,7 +3573,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? 'animate-spin' : ''}`} />
                                 <span>بررسی مجدد وضعیت پرداخت</span>
                               </button>
-                              {targetOrder && targetOrder.paymentMethod === 'online' && targetOrder.canRetryPayment && targetOrder.status !== 'cancelled' && targetOrder.status !== 'voided' && resolvedStatus !== 'paid' && (
+                              {targetOrder && getCustomerPaymentActions(targetOrder, ONLINE_PAYMENT_ENABLED).canRetry && resolvedStatus !== 'paid' && (
                                 <button
                                   type="button"
                                   disabled={paymentRetryOrderId === targetOrder.id}
@@ -3604,6 +3605,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             const isLoadingItems = Boolean(loadingOrderDetails[order.id]);
                             const loadError = orderDetailsError[order.id];
                             const hasItems = Array.isArray(order.items) && order.items.length > 0;
+                            const paymentActions = getCustomerPaymentActions(order, ONLINE_PAYMENT_ENABLED);
                             
                             // Status badge styling
                             let statusBadgeColor = 'bg-amber-50 text-amber-800 border-amber-200/80';
@@ -3981,13 +3983,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                           </button>
 
                                           <div className="flex items-center gap-2 flex-wrap">
-                                            {ONLINE_PAYMENT_ENABLED &&
-                                              order.paymentMethod === 'online' &&
-                                              order.status !== 'cancelled' &&
-                                              order.status !== 'voided' &&
-                                              normalizePaymentStatus(order.paymentStatus) !== 'paid' && (
+                                            {(paymentActions.canCheckStatus || paymentActions.canRetry) && (
                                               <>
-                                                {!order.canRetryPayment && ['pending', 'processing', 'unknown'].includes(normalizePaymentStatus(order.paymentStatus)) && (
+                                                {paymentActions.canCheckStatus && (
                                                   <button
                                                     type="button"
                                                     disabled={verifyingPaymentOrderId === order.id}
@@ -3998,7 +3996,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                                     <span>بررسی پرداخت</span>
                                                   </button>
                                                 )}
-                                                {order.canRetryPayment && (
+                                                {paymentActions.canRetry && (
                                                   <button
                                                     type="button"
                                                     disabled={paymentRetryOrderId === order.id}
@@ -4010,7 +4008,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                                   </button>
                                                 )}
                                               </>
-                                            )}
+                                            )}}
 
                                             {(order.status === 'cancelled' || order.status === 'voided') && (
                                               <button
