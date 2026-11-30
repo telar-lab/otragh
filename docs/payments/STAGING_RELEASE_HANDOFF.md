@@ -54,7 +54,7 @@ Workflow بک‌اند در `.github/workflows/backend-cpanel.yml` انتشار 
 - در نسخه فعلی `develop`، Trigger برابر `workflow_dispatch` است.
 - Job فقط وقتی اجرا می‌شود که ref انتخابی دقیقاً `develop` باشد.
 - خروجی به `deploy/staging` منتشر می‌شود.
-- نسخه workflow روی `develop` برای build این feature flagها را فعال می‌کند: `VITE_PAYMENT_LINKS=true`, `VITE_ONLINE_PAYMENT=true`, `VITE_CARD_TO_CARD=true` و `VITE_SNAPFOOD_FIELDS=true`.
+- در Snapshot فعلی `develop`، workflow هنوز `VITE_PAYMENT_LINKS=true`, `VITE_ONLINE_PAYMENT=true`, `VITE_CARD_TO_CARD=true` و `VITE_SNAPFOOD_FIELDS=true` را برای build تنظیم می‌کند. این با گیت مالک مغایر است. PR #99 پیشنهاد می‌کند سه Flag پرداخت خاموش شوند؛ تا زمان بررسی/ادغام آن و تأیید SHA دقیق، Workflow انتشار Staging را اجرا نکنید. `VITE_SNAPFOOD_FIELDS` قابلیت پرداخت نیست.
 - فایل workflow روی شاخه پیش‌فرض `main` نیز وجود دارد، اما محتوای آن با نسخه `develop` یکسان نیست و build آن flagهای پرداخت را فعال نمی‌کند. هنگام اجرای دستی، در Branch dropdown حتماً `develop` انتخاب شود؛ اجرای workflow روی `main` انتشار موردنظر این کار نیست.
 - لینک مستقیم: [Backend CI and cPanel release](https://github.com/telar-lab/otragh/actions/workflows/backend-cpanel.yml).
 
