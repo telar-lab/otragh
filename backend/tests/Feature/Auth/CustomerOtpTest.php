@@ -255,7 +255,6 @@ class CustomerOtpTest extends ApiTestCase
         }
     }
 
-
     public function test_otp_resend_cooldown_is_normalized_and_returns_retry_after(): void
     {
         $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
