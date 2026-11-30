@@ -1,3 +1,21 @@
+## [Unreleased] - Closed branch content mapping — 2026-11-30
+
+### Closed-unmerged branch review
+- Six branches have zero unique commits vs current Develop: PR #63, #62, #61, #59, #57, #54.
+- Reviewed the 18 closed-unmerged branches with unique commits:
+  - #76/#75/#74 old Q1–Q6 preflight superseded by PR #77.
+  - #73/#72/#71 reconciliation scheduler/guard superseded by PR #64; current console route matches.
+  - #70/#69/#68/#67 customer-source/Snappfood work superseded by PRs #78/#90; old tests allowing settled Snappfood order tender edits conflict with current protections.
+  - #66/#65 invoice SMS persistence superseded by PR #78; old unpaid-online rejection test conflicts with current manual-send policy; current tests add concurrency/privacy coverage.
+  - #60/#55/#52 older reconciliation/callback/D1 core superseded by PR #64; #55 tests superseded by current broader callback tests; #52 only has old composer.lock delta.
+  - #48/#45 old Zibal hardening superseded by PRs #46/#64; #47 is unrelated connector smoke-test material with an extra public image/index artifact.
+- All 24 closed-unmerged branches are retirement candidates, not merge candidates. No branch was deleted or force-updated.
+
+### Orphan branch
+- `review/zibal-core-f6d35e2` is 1 ahead / 439 behind Develop and contains older Zibal/Zarinpal logic. Its old classification fails to keep refund/reversal/configuration cases in review, unlike current Develop, and it includes Zarinpal fallback contrary to the owner's decision. No PR; do not merge or delete.
+
+---
+
 ## [Unreleased] - Repository branch and PR inventory — 2026-11-30
 
 ### Inventory
