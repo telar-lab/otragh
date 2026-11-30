@@ -17,7 +17,7 @@
 - Owner confirmed that Staging backup/preflight and exact release-SHA approval were completed on 2026-11-29. This is not evidence that the latest Develop package was deployed or passed Staging QC; any later publish must compare the approved SHA with its source SHA.
 
 ### Status and safety
-- Current work is on `feat/issue-83-customer-financial-summary`; CI/PR merge and Staging QC are still pending.
+- PR #87 merged to `develop` as squash commit `0262497e96a0ffd0a18d3d4c1e3cd6f72bde24db`; CI run [46413102186](https://github.com/telar-lab/otragh/actions/runs/46413102186) passed frontend type-check/unit/build, backend quality gates, secret scan and both MySQL/InnoDB concurrency gates. Staging QC and the remaining #83 scope are still pending.
 - No Staging/Production deployment, live migration, real payment or real SMS operation.
 
 ---
