@@ -3,10 +3,12 @@
 namespace App\Services\Report;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Jobs\ProcessReportExportJob;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\ReportExport;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -42,10 +44,34 @@ final class ReportService
             $query->where('status', $filters['status']);
         }
 
+        $paidByMethodQuery = Payment::query()
+            ->join('orders', 'orders.id', '=', 'payments.order_id')
+            ->where('payments.status', PaymentStatus::Paid->value)
+            ->whereBetween('payments.paid_at', [$from, $to])
+            ->whereBetween('orders.created_at', [$from, $to])
+            ->whereNotIn('orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]);
+
+        if (! empty($filters['payment_method'])) {
+            $paidByMethodQuery->where('orders.payment_method', $filters['payment_method']);
+        }
+
+        if (! empty($filters['status'])) {
+            $paidByMethodQuery->where('orders.status', $filters['status']);
+        }
+
+        $paidByMethod = $paidByMethodQuery
+            ->selectRaw('orders.payment_method as payment_method, SUM(payments.amount) as paid_amount')
+            ->groupBy('orders.payment_method')
+            ->pluck('paid_amount', 'payment_method')
+            ->map(static fn ($amount): int => (int) $amount)
+            ->all();
+
         $totals = [
             'orders_count' => (clone $query)->count(),
             'total_amount' => (int) (clone $query)->sum('total_amount'),
             'discount_amount' => (int) (clone $query)->sum('discount_amount'),
+            'paid_amount' => array_sum($paidByMethod),
+            'paid_by_method' => $paidByMethod,
         ];
 
         $driver = DB::connection()->getDriverName();
