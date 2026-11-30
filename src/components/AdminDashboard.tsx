@@ -8176,15 +8176,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                     <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
                       <span className="text-slate-400 text-[9px] font-bold block mb-1">مجموع مبلغ فاکتورها</span>
-                      <span className="font-black text-slate-900 text-xs">{formatMoney(selectedCustomerDetail.financialSummary?.orderValue ?? selectedCustomerDetail.totalSpent, displayUnit)}</span>
+                      <span className="font-black text-slate-900 text-xs">{selectedCustomerDetail.financialSummary ? formatMoney(selectedCustomerDetail.financialSummary.orderValue, displayUnit) : '—'}</span>
                     </div>
                     <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
                       <span className="text-slate-400 text-[9px] font-bold block mb-1">پرداخت قطعی</span>
-                      <span className="font-black text-emerald-600 text-xs">{formatMoney(selectedCustomerDetail.financialSummary?.paidAmount ?? selectedCustomerDetail.totalSpent, displayUnit)}</span>
+                      <span className="font-black text-emerald-600 text-xs">{selectedCustomerDetail.financialSummary ? formatMoney(selectedCustomerDetail.financialSummary.paidAmount, displayUnit) : '—'}</span>
                     </div>
                     <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-center items-center">
                       <span className="text-slate-400 text-[9px] font-bold block mb-1">مانده بدهی</span>
-                      <span className="font-black text-rose-600 text-xs">{formatMoney(selectedCustomerDetail.financialSummary?.outstandingAmount ?? 0, displayUnit)}</span>
+                      <span className="font-black text-rose-600 text-xs">{selectedCustomerDetail.financialSummary ? formatMoney(selectedCustomerDetail.financialSummary.outstandingAmount, displayUnit) : '—'}</span>
                     </div>
                   </div>
                   {(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0) > 0 && (
