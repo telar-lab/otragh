@@ -296,7 +296,7 @@ class AdminOrderManagementTest extends ApiTestCase
             $this->assertSame($case['reason'], $audit->after['reason']);
         }
 
-        $this->assertSame(2, $order->fresh()->items()->firstOrFail()->quantity);
+        $this->assertSame(2.0, (float) $order->fresh()->items()->firstOrFail()->quantity);
     }
 
     public function test_admin_edit_reason_enforces_unicode_character_boundaries_and_rejects_whitespace(): void
@@ -349,7 +349,7 @@ class AdminOrderManagementTest extends ApiTestCase
 
         $edit->assertStatus(409);
         $this->assertSame(2, $order->fresh()->version);
-        $this->assertSame(2, $order->fresh()->items()->firstOrFail()->quantity);
+        $this->assertSame(2.0, (float) $order->fresh()->items()->firstOrFail()->quantity);
     }
 
     public function test_admin_cannot_edit_pending_order_after_it_has_been_paid(): void
