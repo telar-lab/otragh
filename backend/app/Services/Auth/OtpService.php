@@ -191,8 +191,6 @@ final class OtpService
         });
     }
 
-
-
     private function dispatchOtpOrForgetChallenge(
         OtpChallenge $challenge,
         string $normalizedPhone,
