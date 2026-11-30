@@ -1,13 +1,19 @@
-## Critical exception — accidental main commit — 2026-11-30
+## Critical exception — accidental main commit and corrective PR — 2026-11-30
 
-- A GitHub `create_file` call for `src/utils/adminOrderEdit.ts` omitted the branch parameter and therefore committed the file directly to `main`.
-- Accidental commit: `e47592ee2c8079e9340aaa70aee4fb5f2611ca31`; current `main` head is that SHA. This violates the owner's Production Freeze / no-main-change instruction.
-- The resulting push triggered two Actions runs:
-  - Backend run [#46494390128](https://github.com/telar-lab/otragh/actions/runs/46494390128) failed in backend quality before release packaging; package/publish steps were skipped.
-  - Frontend run [#46494390002](https://github.com/telar-lab/otragh/actions/runs/46494390002) failed the high-severity dependency audit; package/publish steps were skipped.
-- Verified deploy refs remain unchanged after both runs: `deploy/staging=c2f9afcac46ff8c8e9194f7971ded76a73032b05`, `deploy/frontend=bf0df69ced065935a4b543178c9c3fbc9203d709`, `deploy/production=68ca2ec99a337a714b353e9ebd362bf2b5e5963c`. No Staging or Production release occurred.
-- No further `main` or deploy-branch mutation will be made. The single accidental file commit remains on `main`; **explicit owner approval is required before reverting it**. The intended helper file was separately created on the correct Issue #97 feature branch.
+- A GitHub `create_file` call for `src/utils/adminOrderEdit.ts` omitted the branch parameter and committed the file directly to `main`.
+- Accidental commit: `e47592ee2c8079e9340aaa70aee4fb5f2611ca31`; the file is 61 lines.
+- The owner has now explicitly authorized corrective development while reaffirming an absolute Production Freeze. A correction branch `revert/accidental-main-admin-order-edit-2026-11-30` was created from `main`, and the file was deleted on that branch only.
+- Draft corrective PR #101: https://github.com/telar-lab/otragh/pull/101
+  - Head commit: `f5b98cecc1497997cfb8fd727e1a95efc89378c0`
+  - Base `main` remains at `e47592ee2c8079e9340aaa70aee4fb5f2611ca31`.
+  - Scope: one file deletion (0 additions / 61 deletions).
+  - No merge was performed. No direct write to `main` occurred.
+  - No PR-triggered workflow runs were returned for this draft head at the time of this snapshot.
+- The original accidental push triggered backend run [#46494390128](https://github.com/telar-lab/otragh/actions/runs/46494390128), which failed at backend quality before package/publish, and frontend run [#46494390002](https://github.com/telar-lab/otragh/actions/runs/46494390002), which failed the high-severity dependency audit before package/publish.
+- Previously verified deploy refs remain unchanged: `deploy/staging=c2f9afcac46ff8c8e9194f7971ded76a73032b05`, `deploy/frontend=bf0df69ced065935a4b543178c9c3fbc9203d709`, `deploy/production=68ca2ec99a337a714b353e9ebd362bf2b5e5963c`. No Staging or Production release occurred.
+- The intended helper remains on the Issue #97 feature branch / PR #100. Do not remove it there.
 
+---
 ---
 
 # Otragh — Execution Status & Continuity Snapshot
@@ -21,8 +27,9 @@
 
 ## 1. Owner constraints — mandatory
 
-- **Production Freeze:** No change or promotion to Production until every in-scope Issue, PR, and branch has been reviewed, all approved changes are integrated and deployed to Staging, and the complete Staging QC has passed. A separate explicit owner approval is required before any Production action.
-- Do not merge PR #32, do not update `main`, and do not update `deploy/production`.
+- **Absolute Production Freeze:** No Production deployment, release, merge/promotion to a Production deployment ref, code/config/environment/secret/database/migration change, or other Production mutation is permitted until every in-scope Issue, PR, and branch has been audited and finalized; approved changes have been integrated into one coherent release, deployed to Staging, and all Staging integration/regression/security/payment/SMS/user-behavior QC has passed. Only after a final readiness report and a separate explicit owner approval may a Production release be planned.
+- Until then, do not touch `deploy/production`, do not dispatch any Production workflow, and do not make any direct Production change. No approval to develop or correct code implies Production release approval.
+- PR #32 (`develop` → `main`) remains blocked. `main` must not be changed directly; changes targeting it must go through reviewed PRs and must not trigger or authorize a Production deployment.
 - Staging is the only permitted environment for release validation: https://dev.otragh3.ir. Production: https://otragh3.ir is out of scope.
 - `OTRAGH_DEBUG_TOKEN` is already configured on Staging. Never ask the owner to recreate it or reveal it. Use only sanitized diagnostics.
 - Issue #6 is explicitly excluded from the current scope.
