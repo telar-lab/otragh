@@ -143,3 +143,14 @@ BLOCKED: ...
 Issues: #..., #...
 Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 ```
+
+
+## PAY-04 — Snappfood POS card-to-card manual tender
+
+| ID | تست | نتیجه مورد انتظار | محدودیت |
+|---|---|---|---|
+| PAY-04A | سفارش POS جدید با `card_to_card` و `is_snappfood=true` | دقیقاً یک Payment با وضعیت Paid، مبلغ دقیق، `manual_settled` و Audit اپراتور | داده تستی |
+| PAY-04B | Dashboard و Sales Report | مجموع Paid و تفکیک روش پرداخت با Ledger برابر باشد؛ فروش از مبلغ تسویه‌شده جدا بماند | داده تستی |
+| PAY-04C | سفارش تاریخی بدون Payment | وضعیت unknown و نیازمند تطبیق؛ بدون backfill خودکار | فقط fixture کنترل‌شده |
+| PAY-04D | تأیید مجدد صریح روش پرداخت توسط اپراتور | یک Payment و یک Audit؛ بدون رکورد تکراری | Staging با تأیید مالک |
+| PAY-04E | لینک عمومی Card-to-Card مشتری | رسید تا تأیید مجاز اپراتور pending_review بماند | Sandbox/fixture |
