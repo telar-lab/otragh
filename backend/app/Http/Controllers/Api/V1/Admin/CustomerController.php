@@ -8,7 +8,7 @@ use App\Http\Requests\Admin\MergeCustomerRequest;
 use App\Http\Requests\Admin\StoreCustomerRequest;
 use App\Http\Requests\Admin\UpdateCustomerRequest;
 use App\Http\Resources\Admin\CustomerResource;
-use App\Http\Resources\OrderResource;
+use App\Http\Resources\AdminOrderResource;
 use App\Models\Customer;
 use App\Services\Customer\AdminCustomerService;
 use App\Support\ApiResponse;
@@ -84,7 +84,7 @@ final class CustomerController extends Controller
         $paginator = $customers->ordersFor($customer, $request->query());
 
         return ApiResponse::success(
-            OrderResource::collection($paginator->items())->resolve(),
+            AdminOrderResource::collection($paginator->items())->resolve(),
             [
                 'page' => $paginator->currentPage(),
                 'per_page' => $paginator->perPage(),
