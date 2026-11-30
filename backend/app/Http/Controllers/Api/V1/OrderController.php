@@ -9,6 +9,8 @@ use App\Http\Requests\StoreOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\OrderSummaryResource;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Models\User;
 use App\Services\Idempotency\IdempotencyService;
 use App\Services\Order\OrderService;
@@ -129,8 +131,8 @@ final class OrderController extends Controller
                 'updated_at' => $latest->updated_at?->toIso8601String(),
             ],
             'attempts' => $order->payments
-                ->flatMap(static function (\App\Models\Payment $payment) use ($order): array {
-                    return $payment->attempts->map(static function (\App\Models\PaymentAttempt $attempt) use ($payment, $order): array {
+                ->flatMap(static function (Payment $payment) use ($order): array {
+                    return $payment->attempts->map(static function (PaymentAttempt $attempt) use ($payment, $order): array {
                         return [
                             'id' => $attempt->id,
                             'payment_id' => $payment->id,
