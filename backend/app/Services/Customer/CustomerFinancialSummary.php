@@ -46,6 +46,7 @@ final class CustomerFinancialSummary
         $paidAmount = 'COALESCE(payment_totals.paid_amount, 0)';
 
         $totals = (clone $activeOrders)->selectRaw(
+            'COUNT(*) as order_count, '.
             'COALESCE(SUM(customer_orders.total_amount), 0) as order_value, '.
             'COALESCE(SUM('.$paidAmount.'), 0) as paid_amount, '.
             'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN 0 '.
@@ -56,7 +57,7 @@ final class CustomerFinancialSummary
 
         return [
             'currency' => 'IRT',
-            'order_count' => $customer->orders()->count(),
+            'order_count' => (int) ($totals->order_count ?? 0),
             'order_value' => (int) ($totals->order_value ?? 0),
             'paid_amount' => (int) ($totals->paid_amount ?? 0),
             'outstanding_amount' => (int) ($totals->outstanding_amount ?? 0),
