@@ -133,7 +133,7 @@ final class PaymentLinkService
         $remaining = max(0, (int) $order->total_amount - $paidAmount);
         $paymentStatus = $this->paymentStatus($order);
 
-        $canCreate = $order->payment_method === PaymentMethod::Online
+        $canCreate = in_array($order->payment_method, [PaymentMethod::Online, PaymentMethod::CardToCard], true)
             && ! in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
             && $remaining > 0
             && $paymentStatus !== 'paid';
@@ -186,6 +186,7 @@ final class PaymentLinkService
             'order_id' => $order->id,
             'order_number' => $order->order_number,
             'invoice_number' => $order->order_number,
+            'payment_method' => $order->payment_method->value,
             'items' => $order->items->map(static fn ($item): array => [
                 'name' => $item->name,
                 'quantity' => (float) $item->quantity,
@@ -222,6 +223,10 @@ final class PaymentLinkService
         $this->synchronizeLinkState($link, $order);
         $link->refresh();
         $order->refresh();
+
+        if ($order->payment_method !== PaymentMethod::Online) {
+            throw new HttpException(409, 'این فاکتور برای پرداخت آنلاین زیبال تنظیم نشده است؛ از روش کارت‌به‌کارت استفاده کنید.');
+        }
 
         if ($link->status !== 'active') {
             throw new HttpException(409, 'این لینک پرداخت فعال نیست.');
@@ -329,9 +334,9 @@ final class PaymentLinkService
 
     private function assertOrderPayable(Order $order): void
     {
-        if ($order->payment_method !== PaymentMethod::Online) {
+        if (! in_array($order->payment_method, [PaymentMethod::Online, PaymentMethod::CardToCard], true)) {
             throw ValidationException::withMessages([
-                'order' => ['لینک پرداخت آنلاین فقط برای فاکتورهای با روش پرداخت آنلاین قابل ایجاد است.'],
+                'order' => ['لینک پرداخت فقط برای فاکتورهای آنلاین یا کارت‌به‌کارت قابل ایجاد است.'],
             ]);
         }
 
@@ -365,7 +370,7 @@ final class PaymentLinkService
             $nextStatus = null;
             if (
                 in_array($lockedOrder->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
-                || $lockedOrder->payment_method !== PaymentMethod::Online
+                || ! in_array($lockedOrder->payment_method, [PaymentMethod::Online, PaymentMethod::CardToCard], true)
             ) {
                 $nextStatus = 'cancelled';
             } elseif ((int) $lockedOrder->total_amount !== (int) $lockedLink->invoice_amount_snapshot) {
@@ -432,8 +437,8 @@ final class PaymentLinkService
         if ($remaining <= 0) {
             return 'مانده قابل پرداخت وجود ندارد.';
         }
-        if ($order->payment_method !== PaymentMethod::Online) {
-            return 'روش پرداخت سفارش آنلاین نیست.';
+        if (! in_array($order->payment_method, [PaymentMethod::Online, PaymentMethod::CardToCard], true)) {
+            return 'لینک پرداخت فقط برای فاکتورهای آنلاین یا کارت‌به‌کارت قابل ایجاد است.';
         }
 
         return 'وضعیت سفارش اجازه ایجاد لینک پرداخت را نمی‌دهد.';
