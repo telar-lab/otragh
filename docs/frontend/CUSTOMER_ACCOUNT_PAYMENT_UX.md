@@ -50,3 +50,11 @@ Cover lifecycle badge mapping, pay CTA visibility, status refresh after return, 
 - The history panel shows current payment state, invoice amount, verified paid amount, remaining amount, and chronological payment attempts, with retryable error/loading states.
 - Attempt labels distinguish provider request creation (`redirected`), final Verify (`verified`), Inquiry/Reconcile (`processing` when provider says paid but Verify is still required), and `unknown` / `review_required` states.
 - No payment action is initiated by opening the history panel. The component performs a read-only status request and provides a manual refresh control.
+
+
+## Payment history refresh and action synchronization — 2026-11-30
+
+- Opening or refreshing the Online invoice payment-history panel must update the parent invoice's payment status, paid amount, remaining amount and server-provided retry eligibility.
+- The account summary refreshes from the customer profile API after the authoritative payment snapshot is received.
+- If the server reports `paid`, the expanded invoice must immediately remove both retry and status-check payment actions without requiring the customer to close/reopen the invoice.
+- This remains read-only; opening history never starts a payment.
