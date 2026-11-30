@@ -1,3 +1,19 @@
+## [Unreleased] - Absolute Production Freeze reaffirmed; corrective PR #101 opened — 2026-11-30
+
+### Release governance
+- Owner reaffirmed that **no Production deployment or mutation of any kind** is allowed until every in-scope Issue, PR, and miscellaneous branch is audited and finalized, all approved changes are integrated, the complete release is deployed and fully tested on Staging, and a final readiness report is reviewed.
+- Any Production action requires a separate explicit owner approval after the Staging gates pass. Development authorization is not Production authorization.
+- PR #32 remains blocked. No Production workflow dispatch, deployment, merge/promotion, environment/configuration/secret/database/migration change is permitted during the freeze.
+
+### Accidental main commit correction
+- Created branch `revert/accidental-main-admin-order-edit-2026-11-30` from current `main` and deleted only `src/utils/adminOrderEdit.ts` on that branch.
+- Opened Draft PR #101: https://github.com/telar-lab/otragh/pull/101
+- Head `f5b98cecc1497997cfb8fd727e1a95efc89378c0`; base `main` remains `e47592ee2c8079e9340aaa70aee4fb5f2611ca31`.
+- One file / 61 deletions. No merge or direct `main` mutation occurred. No PR workflow runs were returned for this draft at snapshot time.
+- The intended implementation remains on Issue #97 / PR #100 branch. No Staging or Production release occurred.
+
+---
+
 ## [Unreleased] - Issue #97 multilingual invoice reason QC passed — 2026-11-30
 
 ### Issue #97 / PR #100
