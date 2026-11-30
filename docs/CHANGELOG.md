@@ -1,3 +1,18 @@
+## [Unreleased] - Customer invoice status and safe retry eligibility — 2026-11-30
+
+### Added
+- Added the authenticated customer `GET /api/v1/orders/{order}/payment-status` endpoint. It returns the ledger-derived payment state, paid/remaining amounts, latest safe payment summary, and server-authorized `can_retry_payment` flag.
+- Customer invoice list and detail resources now expose `can_retry_payment`; detail also exposes the ledger-derived payment amounts and reconciliation state.
+
+### Fixed
+- Customer invoice detail refreshes payment state from the API instead of retaining stale cached amounts/status.
+- The customer account no longer offers a Zibal action for Card-to-Card invoices. A retry button is rendered only when the backend explicitly reports that a new online attempt is safe; an active/ambiguous reservation exposes status-check only.
+
+### Tests
+- Added backend ownership, Card-to-Card retry denial, online retry eligibility and frontend payment-action policy regression tests.
+
+---
+
 ## [Unreleased] - Admin customer summary unavailable-state consistency — 2026-11-30
 
 ### Fixed
