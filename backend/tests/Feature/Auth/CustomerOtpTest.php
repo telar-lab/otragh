@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\User;
 use App\Services\Auth\OtpChannelFanOut;
 use App\Services\Customer\AdminCustomerService;
+use Illuminate\Support\Facades\Auth;
 use Tests\ApiTestCase;
 
 class CustomerOtpTest extends ApiTestCase
@@ -195,5 +196,38 @@ class CustomerOtpTest extends ApiTestCase
             'normalized_phone' => '09125556666',
             'purpose' => 'register',
         ]);
+    }
+
+    public function test_customer_session_survives_follow_up_api_requests_and_logout_revokes_it(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+
+        $request = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $customer->normalized_phone,
+            'purpose' => 'login',
+        ]);
+        $request->assertOk();
+
+        $challengeId = (string) $request->json('data.challenge_id');
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/verify', [
+            'challenge_id' => $challengeId,
+            'code' => $this->otpCodeFor($challengeId),
+        ])->assertOk()->assertJsonPath('data.role', 'customer');
+
+        // A separate request must authenticate through the issued first-party session cookie.
+        $this->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.role', 'customer')
+            ->assertJsonPath('data.customer.id', $customer->id);
+
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/logout')
+            ->assertOk()
+            ->assertJsonPath('data.logged_out', true);
+
+        // A new HTTP request gets fresh guard instances; clear the test app's cached guards to model that boundary.
+        Auth::forgetGuards();
+
+        // Logout must invalidate the server-side session, not only clear frontend state.
+        $this->getJson('/api/v1/me')->assertUnauthorized();
     }
 }

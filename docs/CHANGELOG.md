@@ -1,3 +1,11 @@
+## [Unreleased] - Customer session continuity regression coverage — 2026-11-30
+
+### Tests
+- Added a feature test proving OTP login authenticates a subsequent API request through the first-party session and that server-side logout invalidates that session.
+- No session lifetime, browser-close behavior, cookie scope or remember-window policy was changed.
+
+---
+
 ## [Unreleased] - Customer invoice payment UI synchronization — 2026-11-30
 
 ### Fixed
