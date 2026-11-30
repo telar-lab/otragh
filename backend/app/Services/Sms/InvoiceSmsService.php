@@ -2,7 +2,7 @@
 
 namespace App\Services\Sms;
 
-use App\Enums\PaymentMethod;
+use App\Enums\OrderStatus;
 use App\Enums\SmsMessageStatus;
 use App\Jobs\SendInvoiceSmsJob;
 use App\Models\Order;
@@ -20,7 +20,7 @@ final class InvoiceSmsService
 
     public function queueForOrder(Order $order): SmsMessage
     {
-        $this->assertPaidInvoice($order);
+        $this->assertInvoiceCanBeSent($order);
         $this->assertVerifyTemplateConfigured();
 
         // Serialize operator clicks per order, but never hold this transaction
@@ -117,14 +117,14 @@ final class InvoiceSmsService
         ]);
     }
 
-    private function assertPaidInvoice(Order $order): void
+    private function assertInvoiceCanBeSent(Order $order): void
     {
-        if (in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos, PaymentMethod::CardToCard], true)) {
+        if (! in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
             return;
         }
 
         throw ValidationException::withMessages([
-            'sms' => ['این قالب پیامک فقط برای فاکتورهای پرداخت‌شده (نقد یا کارت‌خوان) است.'],
+            'sms' => ['برای فاکتور لغوشده یا باطل‌شده امکان ارسال پیامک وجود ندارد.'],
         ]);
     }
 
