@@ -12,6 +12,10 @@ final class AdminOrderResource extends OrderResource
     {
         return [
             ...parent::toArray($request),
+            'payment_status' => $this->hasUnreconciledLegacyPosTender() ? 'unknown' : $this->effectivePaymentStatus()->value,
+            'payment_reconciliation_required' => $this->hasUnreconciledLegacyPosTender(),
+            'paid_amount' => $this->paidAmount(),
+            'remaining_amount' => $this->remainingAmount(),
             'is_snappfood' => (bool) $this->is_snappfood,
             'invoice_sms_status' => $this->invoice_sms_status,
             'invoice_sms_sent_at' => $this->invoice_sms_sent_at?->toIso8601String(),
