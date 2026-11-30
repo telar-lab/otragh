@@ -275,3 +275,15 @@ Do not infer Staging PASS from CI. Deploy through the approved staging workflow 
 - پیش از هر انتشار بعدی، SHA تأییدشده را با SHA دقیق سورس انتشار مقایسه کنید؛ اگر Develop جلوتر رفته باشد، تأیید SHA جدید لازم است.
 - Production همچنان نیازمند مجوز جداگانه و صریح مالک است.
 
+
+## 2026-11-30 — Issue #31 Snappfood POS card-to-card ledger QC (Develop implementation)
+
+1. Create a new POS order with `payment_method=card_to_card` and `is_snappfood=true`; verify exactly one Paid Payment row for the exact order total, `request_state=manual_settled`, server `paid_at`, and operator audit.
+2. Verify order detail shows Paid, paid amount equals total and remaining amount is zero.
+3. Verify Dashboard paid total and card-to-card method bucket include the ledger amount exactly once.
+4. Verify Sales Report separates order `total_amount` from `paid_amount` and reports the paid amount under `paid_by_method.card_to_card`.
+5. Create/use a historical POS Snappfood card-to-card fixture without a Payment row; it must show unknown/reconciliation required and null remaining amount. Viewing or editing unrelated fields must not settle it.
+6. Explicitly re-select `card_to_card` with `is_snappfood=true` in the admin invoice edit flow; verify one ledger row and audit event are created. Replaying/repeating must not create another row.
+7. Verify public customer Card-to-Card receipt submission still remains pending review and only authorized approval creates the Paid row.
+
+Use test fixtures or staging-only controlled records. No real payment/SMS. Do not bulk backfill historical rows. Production remains blocked.

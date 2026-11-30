@@ -292,37 +292,9 @@ final class OrderService
                 'created_at' => now('UTC'),
             ]);
 
-            // Cash and card-reader are manually confirmed tenders at the POS:
-            // the operator selects the method only after receiving the funds.
-            // Card-to-card and online payments must follow their separate review/provider flows.
-            if (in_array($paymentMethod, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
-                $payment = Payment::query()->create([
-                    'order_id' => $order->id,
-                    'customer_id' => $customer->id,
-                    'provider' => $paymentMethod->value,
-                    'status' => PaymentStatus::Paid,
-                    'amount' => $order->total_amount,
-                    'currency' => 'IRT',
-                    'request_state' => 'manual_settled',
-                    'paid_at' => now('UTC'),
-                    'version' => 1,
-                ]);
-
-                $this->auditLogger->record(
-                    action: 'payment.pos_tender_settled',
-                    resourceType: 'payment',
-                    resourceId: (string) $payment->id,
-                    after: [
-                        'order_id' => $order->id,
-                        'order_number' => $order->order_number,
-                        'payment_method' => $paymentMethod->value,
-                        'amount' => $order->total_amount,
-                        'currency' => 'IRT',
-                        'request_state' => 'manual_settled',
-                    ],
-                    actor: $admin,
-                );
-            }
+            // The POS operator selects a manual tender only after funds are received.
+            // Snappfood card-to-card is a POS settlement, not the public invoice receipt-review flow.
+            $this->settlePosTender($order, $admin, allowSnappfoodCardToCard: (bool) $order->is_snappfood);
 
             $customer->forceFill([
                 'total_orders' => $customer->total_orders + 1,
@@ -581,6 +553,15 @@ final class OrderService
             $order->bumpVersion();
             $order->save();
 
+            // Re-selecting a manual tender is an explicit operator confirmation for legacy rows.
+            if (array_key_exists('payment_method', $input)) {
+                $this->settlePosTender(
+                    $order,
+                    $actor,
+                    allowSnappfoodCardToCard: (bool) $order->is_snappfood,
+                );
+            }
+
             $order->load(['items']);
             $afterItems = $order->items->map(static fn ($item): array => [
                 'menu_item_id' => $item->menu_item_id,
@@ -649,6 +630,62 @@ final class OrderService
 
             return $order->fresh(['items.options', 'statusHistory', 'customer', 'salesChannel', 'payments']);
         });
+    }
+
+    /**
+     * Record a manually confirmed POS tender exactly once.
+     * Card-to-card is accepted only for Snappfood POS orders.
+     */
+    private function settlePosTender(Order $order, User $actor, bool $allowSnappfoodCardToCard = false): void
+    {
+        if (SalesChannel::query()->whereKey($order->sales_channel_id)->value('code') !== 'pos') {
+            return;
+        }
+
+        $isCashOrCardReader = in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true);
+        $isSnappfoodCardToCard = $allowSnappfoodCardToCard
+            && $order->payment_method === PaymentMethod::CardToCard
+            && (bool) $order->is_snappfood;
+
+        $shouldSettle = $isCashOrCardReader || $isSnappfoodCardToCard;
+        if ($shouldSettle === false) {
+            return;
+        }
+
+        if (Payment::query()->where('order_id', $order->id)->exists()) {
+            return;
+        }
+
+        $payment = Payment::query()->create([
+            'order_id' => $order->id,
+            'customer_id' => $order->customer_id,
+            'provider' => $order->payment_method->value,
+            'status' => PaymentStatus::Paid,
+            'amount' => $order->total_amount,
+            'currency' => 'IRT',
+            'request_state' => 'manual_settled',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $order->unsetRelation('payments');
+        $order->load('payments');
+
+        $this->auditLogger->record(
+            action: 'payment.pos_tender_settled',
+            resourceType: 'payment',
+            resourceId: (string) $payment->id,
+            after: [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'payment_method' => $order->payment_method->value,
+                'amount' => $order->total_amount,
+                'currency' => 'IRT',
+                'request_state' => 'manual_settled',
+                'is_snappfood' => (bool) $order->is_snappfood,
+            ],
+            actor: $actor,
+        );
     }
 
     /**

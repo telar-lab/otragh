@@ -747,3 +747,13 @@ No automatic SMS, automatic link creation, automatic Card-to-Card approval, hist
 
 ---
 
+
+## Snappfood POS card-to-card settlement — Issue #31 — 2026-11-30
+
+- A newly created POS order with `payment_method=card_to_card` and the explicit order snapshot `is_snappfood=true` is a manually confirmed POS tender. It creates exactly one Paid Payment ledger row for the exact order total in IRT, with `request_state=manual_settled`, server `paid_at`, and an operator audit event.
+- The same settlement helper is idempotent and is used by POS creation and an explicit admin re-selection of a manual tender on an editable invoice. Merely editing notes/items or viewing a historical invoice does not settle it.
+- Historical POS Snappfood card-to-card invoices without a Payment row remain `unknown`, with reconciliation required and null remaining amount. No backfill is performed from the payment-method label. An operator must explicitly re-confirm the method through the audited invoice-edit path.
+- This exception is strictly scoped to POS orders whose `is_snappfood` snapshot is true. Public customer Card-to-Card invoice links remain pending review until authorized receipt approval; no automatic public receipt approval is introduced.
+- Dashboard and sales-report payment totals use Paid Payment ledger rows and expose paid amounts grouped by the order's payment method. Order sales totals remain distinct from actually paid ledger totals.
+
+No real payment, SMS, historical backfill, Staging deployment, or Production operation is part of this implementation.

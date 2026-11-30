@@ -220,12 +220,15 @@ class Order extends Model
     }
 
     /**
-     * Legacy POS cash/card-reader invoices without a Payment row need reconciliation.
+     * Legacy POS cash/card-reader invoices and Snappfood POS card-to-card invoices without a Payment row need reconciliation.
      * Their tender method alone is not sufficient proof to mark them as paid.
      */
     public function hasUnreconciledLegacyPosTender(): bool
     {
-        if (! in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
+        $isManualTender = in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)
+            || ($this->payment_method === PaymentMethod::CardToCard && (bool) $this->is_snappfood);
+
+        if (! $isManualTender) {
             return false;
         }
 

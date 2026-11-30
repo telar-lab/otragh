@@ -28,10 +28,16 @@ final class DashboardService
         $ordersCount = (clone $orders)->count();
         $avgTicket = $ordersCount > 0 ? (int) round($salesTotal / $ordersCount) : 0;
 
-        $paymentsPaid = (int) Payment::query()
-            ->where('status', PaymentStatus::Paid->value)
-            ->whereBetween('paid_at', [$start, $end])
-            ->sum('amount');
+        $paidByMethod = Payment::query()
+            ->join('orders', 'orders.id', '=', 'payments.order_id')
+            ->where('payments.status', PaymentStatus::Paid->value)
+            ->whereBetween('payments.paid_at', [$start, $end])
+            ->selectRaw('orders.payment_method as payment_method, SUM(payments.amount) as paid_amount')
+            ->groupBy('orders.payment_method')
+            ->pluck('paid_amount', 'payment_method')
+            ->map(static fn ($amount): int => (int) $amount)
+            ->all();
+        $paymentsPaid = array_sum($paidByMethod);
 
         $newCustomers = Customer::query()
             ->whereBetween('created_at', [$start, $end])
@@ -68,6 +74,7 @@ final class DashboardService
             ],
             'payments' => [
                 'paid_amount' => $paymentsPaid,
+                'by_method' => $paidByMethod,
             ],
             'customers' => [
                 'new_count' => $newCustomers,

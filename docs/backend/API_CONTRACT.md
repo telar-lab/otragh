@@ -210,7 +210,7 @@ These routes are not implemented, exposed, or required by version 1. Version 1 P
 
 On successful POST /api/v1/admin/orders, payment_method cash or pos creates a single manual Payment ledger entry inside the same database transaction as order creation. Payment is Paid for the exact order total in IRT, request_state manual_settled and paid_at set by the server. An audit event records the acting administrator. Idempotency replay must not duplicate the Payment row.
 
-payment_method card_to_card does not auto-settle; it remains pending review until authorized review approval. payment_method online remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from method selection.
+Public/customer Card-to-Card invoice links do not auto-settle; receipt submissions remain pending review until authorized review approval. Exception: a POS order with the explicit `is_snappfood=true` snapshot and `payment_method=card_to_card` is a manually confirmed POS tender and creates one Paid ledger row at order creation. An editable historical POS Snappfood card-to-card order without a ledger row remains unknown until an operator explicitly re-selects/confirms the method through the audited admin edit path. `payment_method=online` remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from a method label.
 
 
 
@@ -223,3 +223,10 @@ Customer order list and detail resources include `can_retry_payment`. It is true
 The UI must show retry only when `can_retry_payment` is explicitly true. Pending/processing/unknown active attempts are status-check-only. Cross-customer reads return 403.
 
 ---
+
+## Paid ledger aggregates and Snappfood POS tender (Issue #31)
+
+- `GET /admin/dashboard` exposes `payments.paid_amount` and `payments.by_method`, calculated only from Paid Payment rows grouped by the related order's `payment_method`.
+- `GET /admin/reports/sales` keeps `totals.total_amount` as sales/order value and separately exposes `totals.paid_amount` plus `totals.paid_by_method` from Paid ledger rows. The selected order date range and optional payment-method/status filters apply to this ledger aggregate.
+- POS cash/card-reader behavior remains manually settled as before. Snappfood POS card-to-card uses the same auditable manual settlement semantics. Public customer Card-to-Card receipt approval remains a separate flow.
+- Historical POS Snappfood card-to-card invoices with no Payment row remain unknown until explicit operator re-confirmation. No silent migration or backfill is allowed.
