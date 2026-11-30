@@ -8,6 +8,8 @@
 
 ## Admin customer financial summary and invoice-history query contract
 
+- The admin customer-list batch must obtain page IDs from the paginator's base Support Collection using `pluck('id')->all()`; do not call Eloquent-only `modelKeys()` on that collection. PHPStan must pass before this optimization is accepted.
+
 - Admin customer financial cards must use the ledger-derived `financial_summary` only. Legacy `customers.total_spent` is not proof of collected funds and must never be displayed as paid revenue. If the summary is absent, show an unavailable state rather than a legacy amount or a fabricated zero.
 - Customer invoice-history serialization must eager-load the `payments` relation for the page. Resource/model accessors for effective status, legacy POS reconciliation, paid amount and remaining amount must not trigger per-order queries.
 - Paginated admin customer lists must calculate all page financial summaries with one grouped query. `CustomerResource` must reuse the precomputed `financial_summary` attribute rather than running one aggregate query per customer.
