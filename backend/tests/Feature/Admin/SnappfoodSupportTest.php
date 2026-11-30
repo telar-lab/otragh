@@ -443,6 +443,4 @@ class SnappfoodSupportTest extends ApiTestCase
             'resource_type' => 'payment',
         ]);
     }
-
-
 }
