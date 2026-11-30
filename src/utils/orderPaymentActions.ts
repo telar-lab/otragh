@@ -1,7 +1,6 @@
+import type { OrderPaymentStatusResponse } from '../api/payments';
 import type { Order } from '../types';
 import { normalizePaymentStatus } from './paymentStatus';
-
-import type { OrderPaymentStatusResponse } from '../api/payments';
 
 export interface CustomerPaymentActions {
   canCheckStatus: boolean;
@@ -40,7 +39,7 @@ export function getCustomerPaymentActions(
 export function applyOrderPaymentStatus<T extends Pick<Order, 'paymentStatus' | 'paidAmount' | 'remainingAmount' | 'canRetryPayment'>>(
   order: T,
   status: Pick<OrderPaymentStatusResponse, 'payment_status' | 'paid_amount' | 'remaining_amount' | 'can_retry_payment'>,
-): T {
+): Omit<T, 'paymentStatus' | 'paidAmount' | 'remainingAmount' | 'canRetryPayment'> & Pick<Order, 'paymentStatus' | 'paidAmount' | 'remainingAmount' | 'canRetryPayment'> {
   return {
     ...order,
     paymentStatus: status.payment_status,
