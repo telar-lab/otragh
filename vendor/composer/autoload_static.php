@@ -810,6 +810,7 @@ class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
         'App\\Services\\Coupon\\CouponService' => __DIR__ . '/../..' . '/app/Services/Coupon/CouponService.php',
         'App\\Services\\Customer\\AdminCustomerService' => __DIR__ . '/../..' . '/app/Services/Customer/AdminCustomerService.php',
         'App\\Services\\Customer\\CustomerAddressService' => __DIR__ . '/../..' . '/app/Services/Customer/CustomerAddressService.php',
+        'App\\Services\\Customer\\CustomerFinancialSummary' => __DIR__ . '/../..' . '/app/Services/Customer/CustomerFinancialSummary.php',
         'App\\Services\\Customer\\CustomerProfileService' => __DIR__ . '/../..' . '/app/Services/Customer/CustomerProfileService.php',
         'App\\Services\\Dashboard\\DashboardService' => __DIR__ . '/../..' . '/app/Services/Dashboard/DashboardService.php',
         'App\\Services\\Idempotency\\IdempotencyService' => __DIR__ . '/../..' . '/app/Services/Idempotency/IdempotencyService.php',

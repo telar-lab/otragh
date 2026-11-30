@@ -220,6 +220,7 @@ return array(
     'App\\Services\\Coupon\\CouponService' => $baseDir . '/app/Services/Coupon/CouponService.php',
     'App\\Services\\Customer\\AdminCustomerService' => $baseDir . '/app/Services/Customer/AdminCustomerService.php',
     'App\\Services\\Customer\\CustomerAddressService' => $baseDir . '/app/Services/Customer/CustomerAddressService.php',
+    'App\\Services\\Customer\\CustomerFinancialSummary' => $baseDir . '/app/Services/Customer/CustomerFinancialSummary.php',
     'App\\Services\\Customer\\CustomerProfileService' => $baseDir . '/app/Services/Customer/CustomerProfileService.php',
     'App\\Services\\Dashboard\\DashboardService' => $baseDir . '/app/Services/Dashboard/DashboardService.php',
     'App\\Services\\Idempotency\\IdempotencyService' => $baseDir . '/app/Services/Idempotency/IdempotencyService.php',
