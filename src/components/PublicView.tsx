@@ -57,6 +57,7 @@ import { currencyLabel, formatMoney, formatMoneyValue, resolveDisplayMoneyUnit }
 import { ThermalInvoice } from './ThermalInvoice';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { ONLINE_PAYMENT_ENABLED } from '../config/features';
+import { getCustomerPaymentActions } from '../utils/orderPaymentActions';
 import { useAsyncAction } from './AsyncAction';
 
 interface PublicViewProps {
@@ -109,6 +110,7 @@ function mapApiOrderSummary(o: ApiOrderSummary, currentUser?: User | null): Orde
       ? undefined
       : o.remaining_amount ?? Math.max(0, o.total_amount - (o.paid_amount ?? 0)),
     paymentReconciliationRequired: Boolean(o.payment_reconciliation_required),
+    canRetryPayment: Boolean(o.can_retry_payment),
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     isPreOrder: o.order_type === 'preorder',
@@ -150,6 +152,7 @@ function mapCreatedOrder(
     totalAmount: o.total_amount,
     paymentMethod: mapPaymentMethod(o.payment_method),
     paymentStatus: o.payment_status,
+    canRetryPayment: Boolean(o.can_retry_payment),
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     notes: o.notes ?? fallback.notes,
@@ -270,7 +273,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       const res = await fetchOrderPaymentStatus(orderId, trackId);
       setPaymentVerificationMap((prev) => ({ ...prev, [orderId]: res }));
       setAccountOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: res.payment_status, paidAmount: res.paid_amount, remainingAmount: res.remaining_amount } : o)),
+        prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: res.payment_status, paidAmount: res.paid_amount, remainingAmount: res.remaining_amount ?? undefined, canRetryPayment: res.can_retry_payment } : o)),
       );
       try {
         const profile = await fetchCustomerProfile();
@@ -757,6 +760,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
               tax: detail.tax_amount ?? o.tax,
               deliveryFee: detail.delivery_fee ?? o.deliveryFee,
               totalAmount: detail.total_amount ?? o.totalAmount,
+              paymentStatus: detail.payment_status ?? o.paymentStatus,
+              paidAmount: detail.paid_amount ?? o.paidAmount,
+              remainingAmount: detail.remaining_amount === null ? undefined : detail.remaining_amount ?? o.remainingAmount,
+              paymentReconciliationRequired: Boolean(detail.payment_reconciliation_required ?? o.paymentReconciliationRequired),
+              canRetryPayment: Boolean(detail.can_retry_payment ?? o.canRetryPayment),
             };
           }
           return o;
@@ -3570,7 +3578,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? 'animate-spin' : ''}`} />
                                 <span>بررسی مجدد وضعیت پرداخت</span>
                               </button>
-                              {targetOrder && targetOrder.status !== 'cancelled' && targetOrder.status !== 'voided' && resolvedStatus !== 'paid' && (
+                              {targetOrder && getCustomerPaymentActions(targetOrder, ONLINE_PAYMENT_ENABLED).canRetry && resolvedStatus !== 'paid' && (
                                 <button
                                   type="button"
                                   disabled={paymentRetryOrderId === targetOrder.id}
@@ -3602,6 +3610,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             const isLoadingItems = Boolean(loadingOrderDetails[order.id]);
                             const loadError = orderDetailsError[order.id];
                             const hasItems = Array.isArray(order.items) && order.items.length > 0;
+                            const paymentActions = getCustomerPaymentActions(order, ONLINE_PAYMENT_ENABLED);
                             
                             // Status badge styling
                             let statusBadgeColor = 'bg-amber-50 text-amber-800 border-amber-200/80';
@@ -3979,33 +3988,30 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                           </button>
 
                                           <div className="flex items-center gap-2 flex-wrap">
-                                            {ONLINE_PAYMENT_ENABLED &&
-                                              order.status !== 'cancelled' &&
-                                              order.status !== 'voided' &&
-                                              normalizePaymentStatus(order.paymentStatus) !== 'paid' &&
-                                              (order.paymentMethod === 'online' ||
-                                                ['pending', 'processing', 'failed', 'cancelled', 'unknown'].includes(
-                                                  normalizePaymentStatus(order.paymentStatus),
-                                                )) && (
+                                            {(paymentActions.canCheckStatus || paymentActions.canRetry) && (
                                               <>
-                                                <button
-                                                  type="button"
-                                                  disabled={verifyingPaymentOrderId === order.id}
-                                                  onClick={() => void verifyOrderPaymentFromServer(order.id)}
-                                                  className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                                >
-                                                  <RefreshCw className={`w-3.5 h-3.5 ${verifyingPaymentOrderId === order.id ? 'animate-spin' : ''}`} />
-                                                  <span>بررسی پرداخت</span>
-                                                </button>
-                                                <button
-                                                  type="button"
-                                                  disabled={paymentRetryOrderId === order.id}
-                                                  onClick={() => void handleRetryOrderPayment(order)}
-                                                  className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs inline-flex items-center gap-1.5"
-                                                >
-                                                  <CreditCard className="w-3.5 h-3.5" />
-                                                  <span>{paymentRetryOrderId === order.id ? 'در حال انتقال...' : 'پرداخت آنلاین فاکتور'}</span>
-                                                </button>
+                                                {paymentActions.canCheckStatus && (
+                                                  <button
+                                                    type="button"
+                                                    disabled={verifyingPaymentOrderId === order.id}
+                                                    onClick={() => void verifyOrderPaymentFromServer(order.id)}
+                                                    className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                                  >
+                                                    <RefreshCw className={`w-3.5 h-3.5 ${verifyingPaymentOrderId === order.id ? 'animate-spin' : ''}`} />
+                                                    <span>بررسی پرداخت</span>
+                                                  </button>
+                                                )}
+                                                {paymentActions.canRetry && (
+                                                  <button
+                                                    type="button"
+                                                    disabled={paymentRetryOrderId === order.id}
+                                                    onClick={() => void handleRetryOrderPayment(order)}
+                                                    className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs inline-flex items-center gap-1.5"
+                                                  >
+                                                    <CreditCard className="w-3.5 h-3.5" />
+                                                    <span>{paymentRetryOrderId === order.id ? 'در حال انتقال...' : 'پرداخت آنلاین فاکتور'}</span>
+                                                  </button>
+                                                )}
                                               </>
                                             )}
 

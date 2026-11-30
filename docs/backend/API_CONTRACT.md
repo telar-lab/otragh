@@ -212,3 +212,14 @@ On successful POST /api/v1/admin/orders, payment_method cash or pos creates a si
 
 payment_method card_to_card does not auto-settle; it remains pending review until authorized review approval. payment_method online remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from method selection.
 
+
+
+## Customer payment status and retry eligibility (Issue #83)
+
+`GET /api/v1/orders/{order}/payment-status` is available only to an authenticated customer who owns the order. The endpoint returns the current Payment ledger snapshot and safe retry eligibility. A `trackId` query parameter is correlation data only; it never proves payment.
+
+Customer order list and detail resources include `can_retry_payment`. It is true only when the order is an active Online invoice, no payment is already paid, no active reservation exists, and the latest payment is not review-required/unknown. Card-to-Card orders never qualify for customer Zibal retry. `remaining_amount` is nullable for unreconciled legacy POS tender rows.
+
+The UI must show retry only when `can_retry_payment` is explicitly true. Pending/processing/unknown active attempts are status-check-only. Cross-customer reads return 403.
+
+---

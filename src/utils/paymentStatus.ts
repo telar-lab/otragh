@@ -33,6 +33,8 @@ export function normalizePaymentStatus(raw?: string | null): PaymentStatus {
     case 'refunded':
     case 'unknown':
       return val;
+    case 'redirected':
+      return 'processing';
     default:
       return 'unpaid';
   }

@@ -133,6 +133,66 @@ class Phase3OrderingTest extends ApiTestCase
         $this->getJson("/api/v1/orders/{$orderId}")->assertForbidden();
     }
 
+    public function test_customer_payment_status_endpoint_returns_ledger_state_and_safe_retry_flag(): void
+    {
+        [$owner, $item] = $this->customerWithStockedItem(opening: 2, price: 120000);
+        $this->actingAs($owner);
+        $quote = $this->quote($item->id, 1)->json('data');
+        $created = $this->createOrder($quote['quote_token'], $quote['accepted_terms_version'])
+            ->json('data.order');
+        $orderId = (int) $created['id'];
+        $expectedTotal = (int) $created['total_amount'];
+
+        Order::query()->whereKey($orderId)->update(['payment_method' => 'online']);
+
+        $this->getJson("/api/v1/orders/{$orderId}/payment-status")
+            ->assertOk()
+            ->assertJsonPath('data.order_id', $orderId)
+            ->assertJsonPath('data.payment_method', 'online')
+            ->assertJsonPath('data.payment_status', 'pending')
+            ->assertJsonPath('data.paid_amount', 0)
+            ->assertJsonPath('data.remaining_amount', $expectedTotal)
+            ->assertJsonPath('data.can_retry_payment', true);
+
+        $this->getJson("/api/v1/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'pending')
+            ->assertJsonPath('data.paid_amount', 0)
+            ->assertJsonPath('data.remaining_amount', $expectedTotal)
+            ->assertJsonPath('data.can_retry_payment', true);
+    }
+
+    public function test_customer_payment_status_endpoint_never_offers_online_retry_for_card_to_card_invoice(): void
+    {
+        [$owner, $item] = $this->customerWithStockedItem(opening: 2, price: 120000);
+        $this->actingAs($owner);
+        $quote = $this->quote($item->id, 1)->json('data');
+        $created = $this->createOrder($quote['quote_token'], $quote['accepted_terms_version'])
+            ->json('data.order');
+        $orderId = (int) $created['id'];
+
+        Order::query()->whereKey($orderId)->update(['payment_method' => 'card_to_card']);
+
+        $this->getJson("/api/v1/orders/{$orderId}/payment-status")
+            ->assertOk()
+            ->assertJsonPath('data.payment_method', 'card_to_card')
+            ->assertJsonPath('data.can_retry_payment', false);
+    }
+
+    public function test_customer_cannot_read_another_customers_payment_status(): void
+    {
+        [$owner, $item] = $this->customerWithStockedItem(opening: 2, price: 120000);
+        $this->actingAs($owner);
+        $quote = $this->quote($item->id, 1)->json('data');
+        $created = $this->createOrder($quote['quote_token'], $quote['accepted_terms_version'])
+            ->json('data.order');
+
+        $intruder = Customer::factory()->claimed()->create();
+        $this->actingAs(User::query()->findOrFail($intruder->user_id));
+
+        $this->getJson('/api/v1/orders/'.$created['id'].'/payment-status')->assertForbidden();
+    }
+
     public function test_customer_can_filter_own_orders_by_order_number(): void
     {
         [$owner, $item] = $this->customerWithStockedItem(opening: 2, price: 120000);

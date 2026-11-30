@@ -254,6 +254,37 @@ class Order extends Model
     }
 
     /**
+     * Whether the customer may safely start a new online payment attempt.
+     * Active/ambiguous reservations and review-required payments must never be retried from the UI.
+     */
+    public function canRetryOnlinePayment(): bool
+    {
+        if (
+            $this->payment_method !== PaymentMethod::Online
+            || in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+        ) {
+            return false;
+        }
+
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        if ($payments->contains(fn (Payment $payment): bool => $payment->status === PaymentStatus::Paid)) {
+            return false;
+        }
+
+        if ($payments->contains(fn (Payment $payment): bool => (int) $payment->active_order_id === (int) $this->id)) {
+            return false;
+        }
+
+        $latest = $payments->sortByDesc('id')->first();
+
+        return $latest === null
+            || ($latest->review_required_at === null && $latest->request_state !== 'unknown');
+    }
+
+    /**
      * Invoice content may be edited for pending/confirmed, or completed-but-unpaid (B1).
      * Cancelled, voided, and completed+paid (C1) stay locked.
      */

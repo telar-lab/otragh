@@ -26,3 +26,20 @@
 | CUST-SES-04 | Switch customer on shared device | No cross-customer state leakage |
 
 For each case record exact Staging source/package SHA, time/role, PASS/FAIL/BLOCKED/NOT RUN and sanitized evidence. Use Sandbox/mock only; no real payments or SMS. CI success does not equal live Staging PASS.
+
+## Customer payment status endpoint and retry safety — Develop QC
+
+- [ ] Authenticated customer can read own `/api/v1/orders/{id}/payment-status`.
+- [ ] A different customer receives 403 for another customer's payment-status endpoint.
+- [ ] Online invoice with no payment attempt returns ledger-derived pending/unpaid state and `can_retry_payment=true`.
+- [ ] Card-to-Card invoice returns `can_retry_payment=false`; customer UI does not show Zibal retry.
+- [ ] Paid invoice returns `can_retry_payment=false`, paid amount and zero remaining amount; no pay CTA is shown.
+- [ ] Active/ambiguous provider reservation returns `can_retry_payment=false`; status-check may be shown but retry is hidden.
+- [ ] Failed terminal Online attempt with no active reservation may return `can_retry_payment=true`.
+- [ ] Invoice detail refresh updates payment state and retry eligibility; stale cached CTA is removed.
+- [ ] Callback query parameters alone never change payment state.
+
+Use fake/sandbox provider fixtures only. No real payment or SMS operation.
+
+---
+

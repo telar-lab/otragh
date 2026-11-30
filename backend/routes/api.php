@@ -102,6 +102,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/orders', [OrderController::class, 'store']);
             Route::get('/orders', [OrderController::class, 'index']);
             Route::get('/orders/{order}', [OrderController::class, 'show']);
+            Route::get('/orders/{order}/payment-status', [OrderController::class, 'paymentStatus']);
             Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
             Route::put('/orders/{order}/feedback', [OrderController::class, 'feedback']);
             Route::get('/orders/{order}/status', [OrderController::class, 'status']);

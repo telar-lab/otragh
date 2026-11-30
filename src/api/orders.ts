@@ -56,6 +56,7 @@ export interface ApiOrderSummary {
   paid_amount?: number;
   remaining_amount?: number | null;
   payment_reconciliation_required?: boolean;
+  can_retry_payment?: boolean;
   subtotal: number;
   discount_amount: number;
   tax_amount: number;

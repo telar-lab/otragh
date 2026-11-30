@@ -71,3 +71,14 @@ Review OTP authentication, Sanctum/session issuance, CSRF, cookie flags, session
 
 ## Release evidence
 CI success is not Staging verification. Record exact source SHA, package SHA, workflow run, QC case, actor/time, PASS/FAIL/BLOCKED/NOT RUN and sanitized evidence. No real payment/SMS. Production is blocked until explicit owner approval.
+
+
+## Develop implementation update — customer payment-status and retry slice
+
+- Added authenticated `GET /api/v1/orders/{order}/payment-status`, scoped through the existing order ownership policy. It returns a ledger snapshot only; it does not trust callback query parameters or initiate provider requests.
+- Customer order list and detail now expose server-derived `can_retry_payment`; detail also returns paid amount, remaining amount and legacy POS reconciliation state.
+- Retry eligibility is false for Card-to-Card, paid/cancelled/voided orders, active/ambiguous reservations and review-required payment states. The UI offers status-check for unresolved online attempts and a retry action only when the server explicitly allows it.
+- Card-to-Card invoices do not show the customer Zibal action; their payment continues through the operator-created Card-to-Card payment link.
+- This is a Develop implementation slice, not full Issue #83 completion. Invoice detail history polish, session remember policy, full Staging owner QC and remaining acceptance checks are still open.
+
+---

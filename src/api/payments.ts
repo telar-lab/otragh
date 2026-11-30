@@ -174,7 +174,7 @@ export interface OrderPaymentStatusResponse {
   payment_status: PaymentStatus;
   total_amount: number;
   paid_amount: number;
-  remaining_amount: number;
+  remaining_amount: number | null;
   currency: 'IRT';
   can_retry_payment: boolean;
   latest_payment: PaymentSummaryRecord | null;
