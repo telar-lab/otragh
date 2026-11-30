@@ -577,6 +577,35 @@ class CardToCardPaymentTest extends ApiTestCase
         );
     }
 
+    public function test_admin_customer_list_uses_one_grouped_financial_summary_query(): void
+    {
+        [, $admin] = $this->createOrderAndAdmin();
+
+        for ($index = 0; $index < 4; $index++) {
+            $this->createUnpaidOrder();
+        }
+
+        $paymentQueries = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$paymentQueries): void {
+            $sql = strtolower(ltrim($query->sql));
+            if (str_starts_with($sql, 'select') && str_contains($sql, 'payments')) {
+                $paymentQueries++;
+            }
+        });
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?per_page=10')
+            ->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('data.0.financial_summary.currency', 'IRT');
+
+        $this->assertSame(
+            1,
+            $paymentQueries,
+            'Paginated customer financial summaries must be calculated with one grouped payment query.'
+        );
+    }
+
     private function submitCardToCard(): int
     {
         $response = $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
