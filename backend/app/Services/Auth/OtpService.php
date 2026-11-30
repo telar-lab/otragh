@@ -4,6 +4,7 @@ namespace App\Services\Auth;
 
 use App\Enums\OtpPurpose;
 use App\Enums\UserRole;
+use App\Jobs\SendAdminPasswordOtpJob;
 use App\Models\Customer;
 use App\Models\OtpChallenge;
 use App\Models\User;
