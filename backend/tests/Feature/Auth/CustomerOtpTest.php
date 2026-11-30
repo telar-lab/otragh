@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\User;
 use App\Services\Auth\OtpChannelFanOut;
 use App\Services\Customer\AdminCustomerService;
+use Illuminate\Support\Facades\Auth;
 use Tests\ApiTestCase;
 
 class CustomerOtpTest extends ApiTestCase
@@ -222,6 +223,9 @@ class CustomerOtpTest extends ApiTestCase
         $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/logout')
             ->assertOk()
             ->assertJsonPath('data.logged_out', true);
+
+        // A new HTTP request gets fresh guard instances; clear the test app's cached guards to model that boundary.
+        Auth::forgetGuards();
 
         // Logout must invalidate the server-side session, not only clear frontend state.
         $this->getJson('/api/v1/me')->assertUnauthorized();
