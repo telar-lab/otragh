@@ -158,7 +158,7 @@ class Phase3OrderingTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('data.payment_status', 'pending')
             ->assertJsonPath('data.paid_amount', 0)
-            ->assertJsonPath('data.remaining_amount', 120000)
+            ->assertJsonPath('data.remaining_amount', $expectedTotal)
             ->assertJsonPath('data.can_retry_payment', true);
     }
 
