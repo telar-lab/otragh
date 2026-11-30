@@ -90,6 +90,21 @@ class PaymentFlowTest extends ApiTestCase
         ]);
 
         $order->assertCreated();
+
+        // Customer financial figures must come from the payment ledger, not order creation.
+        $this->withHeaders($headers)->getJson('/api/v1/customer/profile')
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.order_count', 1)
+            ->assertJsonPath('data.financial_summary.order_value', 50000)
+            ->assertJsonPath('data.financial_summary.paid_amount', 0)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 50000);
+
+        $this->withHeaders($headers)->getJson('/api/v1/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.payment_status', 'redirected')
+            ->assertJsonPath('data.0.paid_amount', 0)
+            ->assertJsonPath('data.0.remaining_amount', 50000);
+
         $this->assertSame('redirect', $order->json('data.payment.next_action.type'));
         $authority = $order->json('data.payment.next_action.authority');
         $this->assertNotEmpty($authority);
@@ -103,6 +118,19 @@ class PaymentFlowTest extends ApiTestCase
         $payment->refresh();
         $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertNotNull($payment->ref_id);
+
+        $this->withHeaders($headers)->getJson('/api/v1/customer/profile')
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.order_count', 1)
+            ->assertJsonPath('data.financial_summary.order_value', 50000)
+            ->assertJsonPath('data.financial_summary.paid_amount', 50000)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 0);
+
+        $this->withHeaders($headers)->getJson('/api/v1/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.payment_status', 'paid')
+            ->assertJsonPath('data.0.paid_amount', 50000)
+            ->assertJsonPath('data.0.remaining_amount', 0);
     }
 
     public function test_repeated_payment_start_reuses_the_same_active_payment_instead_of_creating_a_duplicate(): void
