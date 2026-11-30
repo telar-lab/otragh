@@ -158,7 +158,7 @@ Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 
 ## امنیت OTP و محدودیت درخواست‌ها — Issue #23
 
-- [ ] مقدار مؤثر `CACHE_STORE` در Staging را بدون افشای secrets بررسی کن؛ باید shared و lock-capable (database یا Redis) باشد.
+- [ ] مقدار مؤثر `CACHE_STORE` و `QUEUE_CONNECTION` در Staging را بدون افشای secrets بررسی کن؛ برای cPanel هر دو باید `database` باشند و جدول `cache_locks` و Cron worker فعال باشند.
 - [ ] سقف‌های پیش‌فرض را با تنظیمات مؤثر تطبیق بده: ۵ درخواست در ساعت و ۱۰ درخواست در بازه ۲۴ساعته برای هر شماره نرمال‌شده؛ ۲۰ درخواست در ساعت و ۱۰۰ درخواست در بازه ۲۴ساعته برای هر IP.
 - [ ] فاصله ۶۰ ثانیه‌ای درخواست مجدد را برای قالب‌های معادل شماره (0912، 912، +98912 و 0098912) بررسی کن.
 - [ ] پاسخ 429 در محدودیت ساعتی/روزانه، cooldown، قفل هم‌زمان و اتمام تلاش‌های OTP باید `Retry-After` معتبر داشته باشد.
@@ -166,5 +166,6 @@ Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 - [ ] بازیابی رمز مدیر با username/phone معتبر و ناشناخته باید status و کلیدهای JSON یکسان داشته باشد و شماره مقصد را در پاسخ افشا نکند.
 - [ ] تلاش ناموفق OTP تا سقف ۵ بار ثبت شود؛ تلاش بعدی 429 شود و challenge مصرف‌شده/منقضی قابل استفاده مجدد نباشد.
 - [ ] درخواست‌های هم‌زمان برای یک شماره/IP نباید cooldown یا سقف‌ها را دور بزنند؛ فقط با تست کنترل‌شده و بدون ارسال SMS واقعی.
-- [ ] در این مرحله هیچ OTP واقعی ارسال نکن؛ برای بررسی delivery فقط fake/dry-run یا mock استفاده کن.
-- [ ] زمان پاسخ recovery برای حساب موجود/ناموجود هنوز نیازمند بررسی جداگانه است؛ چون delivery فعلاً synchronous است، این مورد را PASS فرض نکن.
+- [ ] در این مرحله هیچ OTP واقعی ارسال نکن؛ ابتدا fake/dry-run یا mock. تست SMS واقعی فقط با شماره تحت کنترل مالک و تأیید صریح همان ارسال.
+- [ ] درخواست recovery برای حساب موجود و ناموجود باید همان encrypted queue job را enqueue کند؛ job برای challenge ساختگی (`user_id=null`) نباید هیچ channel/provider را صدا بزند.
+- [ ] پس از تأیید queue/cache/worker، چند نمونه زمان پاسخ recovery حساب موجود/ناموجود را روی Staging مقایسه کن؛ همسان بودن مسیر enqueue به‌تنهایی اثبات timing equivalence نیست. تا ثبت شواهد، این مورد NOT TESTED/BLOCKED بماند.
