@@ -1,3 +1,19 @@
+## [Unreleased] - POS tender implementation merged to Develop - 2026-11-30
+
+### Delivery evidence
+- PR #85 merged: https://github.com/telar-lab/otragh/pull/85
+- Merge commit: 1988b24070f6a11e9a8b2f6e92b318f18f6e217a
+- Source branch head tested: 07e916829a65b2829d343c8c73b7af75d5744a3f
+- CI: https://github.com/telar-lab/otragh/actions/runs/46386504900 — SUCCESS.
+- Frontend type-check, unit tests/build, backend quality gates, MySQL idempotency and payment reservation concurrency all passed.
+
+### Release status
+- Develop only. Staging package has not been rebuilt or deployed for this merge.
+- Issue #82 remains open pending Staging owner QC of Cash, Card Reader, Card-to-card, Snapp Pay, ledger, sales history, dashboard and reports.
+- No real payments/SMS, live migrations or Production changes.
+
+---
+
 ## [Unreleased] - POS cash/card-reader tender settlement semantics - 2026-11-30
 
 ### Fixed
