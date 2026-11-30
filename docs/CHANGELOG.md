@@ -1,3 +1,20 @@
+## [Unreleased] - Encrypted asynchronous admin OTP recovery — 2026-11-30
+
+### Changed
+- Admin password-recovery requests now enqueue the same encrypted `SendAdminPasswordOtpJob` for known and unknown/ineligible accounts, removing synchronous provider latency from the HTTP response path.
+- The job only delivers for an active admin recovery challenge linked to an admin with a verified phone matching the normalized challenge destination. Dummy challenges (`user_id=null`) never dispatch.
+- Queue job payload is encrypted via Laravel `ShouldBeEncrypted`; the job uses one attempt to avoid duplicate SMS after ambiguous provider timeouts. Failed delivery removes the unconsumed challenge and logs sanitized metadata.
+- Deploy validation requires the cPanel-supported database queue and database cache store, guaranteeing the configured worker path and shared OTP locks.
+
+### Tests
+- Added coverage for equal queue-job enqueue count across known/unknown recovery, encrypted job marker, dummy challenge non-delivery, verified-admin delivery, and deployment queue/cache requirements.
+- Latest CI is running on the current PR head; no pass claim until completion.
+
+### Safety
+- OTP limits, cooldown, expiry, attempt ceilings, generic response contract and password-reset authorization remain enforced. No SMS, deployment, migration or Production action performed.
+
+---
+
 ## [Unreleased] - Preserve OTP Retry-After headers — 2026-11-30
 
 ### Fixed
