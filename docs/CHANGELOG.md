@@ -1,3 +1,22 @@
+## [Unreleased] - Repository branch and PR inventory — 2026-11-30
+
+### Inventory
+- GitHub REST returned 53 branches and 48 PRs.
+- Four PRs open (#32, #96, #98, #99); 44 closed (20 merged, 24 closed unmerged).
+- Branch mapping: 5 long-lived refs, 47 PR-head refs (including #32's develop head), and one orphan branch `review/zibal-core-f6d35e2`.
+- Of 24 closed-unmerged PR branches, six have zero unique commits against current Develop (#63, #62, #61, #59, #57, #54); 18 contain unique commits and need content mapping before any retirement decision.
+- Orphan Zibal review branch is 1 ahead / 439 behind Develop and touches Zibal/Zarinpal provider/reconciliation files. No merge/delete action; compare against merged PR #64 and the Zarinpal unsupported decision first.
+
+### Current work
+- PR #96 full CI passed (#46490948382); Staging queue/cache/worker runtime and owner-controlled OTP QC remain.
+- PR #99 full CI passed (#46490301218); payment UI flags disabled in Staging workflows; no dispatch.
+- PR #98 continuity snapshot updated; all PRs remain Draft except blocked PR #32 remains open.
+
+### Safety
+- No branch deletion, force update, merge, workflow dispatch, deployment, SMS, payment, migration or Production action.
+
+---
+
 ## [Unreleased] - Full CI passed for encrypted OTP queue and payment flags — 2026-11-30
 
 ### OTP / Issue #23
