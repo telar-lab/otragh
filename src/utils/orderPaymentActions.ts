@@ -37,7 +37,7 @@ export function getCustomerPaymentActions(
 
 
 /** Apply a fresh authoritative payment snapshot to the customer invoice view model. */
-export function applyOrderPaymentStatus<T extends Order>(
+export function applyOrderPaymentStatus<T extends Pick<Order, 'paymentStatus' | 'paidAmount' | 'remainingAmount' | 'canRetryPayment'>>(
   order: T,
   status: Pick<OrderPaymentStatusResponse, 'payment_status' | 'paid_amount' | 'remaining_amount' | 'can_retry_payment'>,
 ): T {
