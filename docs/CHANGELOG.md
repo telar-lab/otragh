@@ -1,3 +1,18 @@
+## [Unreleased] - Issue #97 test-first implementation and main incident record — 2026-11-30
+
+### Issue #97 / PR #100
+- QC Bug Report classified and investigated. Static code shows no Persian-only backend rule; UI wording was misleading and error mapping collapsed reason vs order eligibility errors.
+- Test-first PR #100 added backend tests for English/mixed reason persistence, 3/500 boundaries, whitespace, non-editable state and stale version 409; frontend tests cover Unicode codepoint validation and distinct error mapping.
+- Test-only CI #46494047008 failed at TypeScript because the planned helper was absent (expected red state). Implementation is on branch `fix/issue-97-invoice-edit-reason-2026-11-30`; current CI #46494988032 in progress.
+
+### Critical main branch incident
+- Accidental file commit `e47592ee2c8079e9340aaa70aee4fb5f2611ca31` landed on `main` after a create-file call omitted the branch parameter.
+- Backend run #46494390128 failed backend quality before packaging; frontend run #46494390002 failed high-severity dependency audit before packaging.
+- Verified `deploy/staging`, `deploy/frontend`, and `deploy/production` refs did not move. No Staging/Production release occurred.
+- No further main/deploy mutation. Revert requires explicit owner approval.
+
+---
+
 ## [Unreleased] - Closed branch content mapping — 2026-11-30
 
 ### Closed-unmerged branch review
