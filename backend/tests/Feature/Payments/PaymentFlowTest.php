@@ -91,7 +91,7 @@ class PaymentFlowTest extends ApiTestCase
         ]);
 
         $order->assertCreated();
-        $orderAmount = (int) $order->json('data.total_amount');
+        $orderAmount = (int) Order::query()->where('customer_id', $customer->id)->value('total_amount');
 
         // Customer financial figures must come from the payment ledger, not order creation.
         $this->withHeaders($headers)->getJson('/api/v1/customer/profile')
