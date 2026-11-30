@@ -22,6 +22,14 @@ export interface ApiAdminCustomer {
   claimed_at: string | null;
   total_orders: number;
   total_spent: number;
+  financial_summary?: {
+    currency: string;
+    order_count: number;
+    order_value: number;
+    paid_amount: number;
+    outstanding_amount: number;
+    legacy_pos_unreconciled_amount: number;
+  };
   archived_at?: string | null;
   version: number;
   created_at?: string | null;
@@ -61,6 +69,14 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
     joinDate: formatOrderDateTime(c.created_at ?? c.claimed_at) || c.created_at || c.claimed_at || '',
     totalOrders: c.total_orders,
     totalSpent: c.total_spent,
+    financialSummary: c.financial_summary ? {
+      currency: c.financial_summary.currency,
+      orderCount: c.financial_summary.order_count,
+      orderValue: c.financial_summary.order_value,
+      paidAmount: c.financial_summary.paid_amount,
+      outstandingAmount: c.financial_summary.outstanding_amount,
+      legacyPosUnreconciledAmount: c.financial_summary.legacy_pos_unreconciled_amount,
+    } : undefined,
     membershipCode: formatNumericIdentifier(c.membership_code),
     customerCode: formatNumericIdentifier(c.customer_code),
     customerCodeIsManual: Boolean(c.customer_code_is_manual),
