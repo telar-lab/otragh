@@ -99,7 +99,7 @@ Scheduler:
 flock -n /home/CPANEL_USER/tmp/otragh-backend-scheduler.lock /bin/bash /home/CPANEL_USER/repositories/otragh-backend/ops/cpanel/run-scheduler.sh >> /home/CPANEL_USER/logs/otragh-backend-scheduler.log 2>&1
 ```
 
-Database queue worker (required for asynchronous admin OTP delivery):
+Database queue worker:
 
 ```text
 flock -n /home/CPANEL_USER/tmp/otragh-backend-queue.lock /bin/bash /home/CPANEL_USER/repositories/otragh-backend/ops/cpanel/run-queue-worker.sh >> /home/CPANEL_USER/logs/otragh-backend-queue.log 2>&1
@@ -108,9 +108,6 @@ flock -n /home/CPANEL_USER/tmp/otragh-backend-queue.lock /bin/bash /home/CPANEL_
 ## Required environment values
 
 Set in `$HOME/otragh-app/shared/.env`:
-
-- `QUEUE_CONNECTION=database` — required; the cPanel Cron worker runs the database queue.
-- `CACHE_STORE=database` — required for shared OTP request locks (`cache_locks`). Deployment validation rejects other values.
 
 - `APP_KEY` (from `php artisan key:generate --show`)
 - `APP_ENV`, `APP_DEBUG=false`, `APP_URL`
