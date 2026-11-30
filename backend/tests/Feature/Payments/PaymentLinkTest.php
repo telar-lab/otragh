@@ -347,7 +347,7 @@ class PaymentLinkTest extends ApiTestCase
     {
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
-        $token = 'ExternallyPaidLinkToken12345';
+        $token = 'ExtPaidLinkToken12345678';
         $this->createActiveLink($order, $token, $admin);
         $linkId = (int) DB::table('payment_links')
             ->where('token_hash', hash('sha256', $token))
