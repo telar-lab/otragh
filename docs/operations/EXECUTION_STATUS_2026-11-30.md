@@ -93,10 +93,11 @@
 - Category: **QC Bug Report**.
 - Issue: https://github.com/telar-lab/otragh/issues/97
 - Draft PR: https://github.com/telar-lab/otragh/pull/100
-- Branch: `fix/issue-97-invoice-edit-reason-2026-11-30`; current head `d8f9dbbe6699a6d46de53ea0f95519bc62386914`.
+- Branch: `fix/issue-97-invoice-edit-reason-2026-11-30`; current head `ea09dffe26f079c89e501a6581748fcba27777bd`.
 - Static trace of current Develop and Staging package source `5c75e019...` found no language-specific backend rule: frontend checks only trim/length (but misleadingly says Persian), backend requires string min 3 / max 500, and service stores the reason in history/audit.
 - Non-editable order/payment state is a 422 `errors.order`; invalid reason is 422 `errors.reason`; stale optimistic version is HTTP 409. Existing frontend mapping did not distinguish these validation keys.
-- Test-first red phase confirmed: initial test-only CI [#46494047008](https://github.com/telar-lab/otragh/actions/runs/46494047008) failed TypeScript exactly because the planned helper was absent. Helper and UI/backend corrections are now committed; current CI [#46494988032](https://github.com/telar-lab/otragh/actions/runs/46494988032) is in progress. No pass claim.
+- Test-first red phase confirmed: initial test-only CI [#46494047008](https://github.com/telar-lab/otragh/actions/runs/46494047008) failed TypeScript because the planned helper was absent. Final implementation CI [#46495739371](https://github.com/telar-lab/otragh/actions/runs/46495739371) passed: frontend checks/build, Pint/PHPStan, 310 Backend tests / 1,769 assertions, and both MySQL/InnoDB gates.
+- Backend tests confirm Persian, English and mixed reasons are accepted; audit/history preserves the exact trimmed text. Frontend now uses Unicode code-point length and distinct error messages for reason validation, non-editable status/payment, and 409 stale version. The exact intermittent Staging rejection remains unreproduced; no root cause claimed.
 - No Staging/Production invoice was modified. Do not weaken paid/cancelled/voided restrictions or optimistic locking. Exact runtime rejection remains unreproduced without a failing request/response.
 
 ## 4. Open Issues — live search snapshot
