@@ -220,7 +220,7 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertSame(0, SmsMessage::query()->where('order_id', $orderId)->count());
     }
 
-    public function test_invoice_sms_rejects_unpaid_online_orders(): void
+    public function test_invoice_sms_is_allowed_for_unpaid_online_orders_when_manually_requested(): void
     {
         [$admin, $orderId] = $this->createPosOrder('09121110013', 'فیله سوخاری', 10000, paymentMethod: 'online');
 
@@ -230,10 +230,10 @@ class InvoiceSmsTest extends ApiTestCase
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms");
 
-        $response->assertUnprocessable()
-            ->assertJsonPath('code', 'VALIDATION_FAILED')
-            ->assertJsonPath('errors.sms.0', 'این قالب پیامک فقط برای فاکتورهای پرداخت‌شده (نقد یا کارت‌خوان) است.');
-        $this->assertSame(0, SmsMessage::query()->where('order_id', $orderId)->count());
+        $response->assertOk()
+            ->assertJsonPath('data.order_id', $orderId)
+            ->assertJsonPath('data.status', 'sent');
+        $this->assertSame(1, SmsMessage::query()->where('order_id', $orderId)->count());
     }
 
     public function test_invoice_sms_token_is_customer_code_not_item_summary(): void
