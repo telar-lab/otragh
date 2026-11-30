@@ -1,3 +1,19 @@
+## [Unreleased] - OTP retry-after header and validation fixture correction — 2026-11-30
+
+### Fixed
+- Forward original HTTP exception headers through the standardized API error response so OTP 429 responses retain `Retry-After`.
+- Updated two failed-API logging test fixtures to submit a genuinely invalid phone value; valid unknown customer login requests continue to receive generic accepted responses.
+- Documented `Retry-After` on customer OTP request/verify and admin password-recovery OTP request/reset in OpenAPI.
+
+### Validation
+- Run #46484383643 passed Pint but failed 7 backend tests (306 passed): five missing Retry-After headers and two stale 422 validation fixtures.
+- Latest head `262741d8b2c02a6c09f26661477c5a35ed637d03`; CI run #46485154085 is queued. No green result claimed.
+
+### Safety
+- OTP limits, assertions, account-enumeration protections and security guards remain intact. No real SMS/payment or Staging/Production operation.
+
+---
+
 ## [Unreleased] - Staging package provenance audit — 2026-11-30
 
 ### Documentation
