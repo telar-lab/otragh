@@ -760,6 +760,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
               tax: detail.tax_amount ?? o.tax,
               deliveryFee: detail.delivery_fee ?? o.deliveryFee,
               totalAmount: detail.total_amount ?? o.totalAmount,
+              paymentStatus: detail.payment_status ?? o.paymentStatus,
+              paidAmount: detail.paid_amount ?? o.paidAmount,
+              remainingAmount: detail.remaining_amount === null ? undefined : detail.remaining_amount ?? o.remainingAmount,
+              paymentReconciliationRequired: Boolean(detail.payment_reconciliation_required ?? o.paymentReconciliationRequired),
+              canRetryPayment: Boolean(detail.can_retry_payment ?? o.canRetryPayment),
             };
           }
           return o;
