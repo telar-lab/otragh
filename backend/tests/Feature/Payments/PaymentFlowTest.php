@@ -115,12 +115,27 @@ class PaymentFlowTest extends ApiTestCase
         $payment = Payment::query()->where('authority', $authority)->firstOrFail();
         $this->assertSame(PaymentStatus::Redirected, $payment->status);
 
+        $initialHistory = $this->withHeaders($headers)->getJson('/api/v1/orders/'.$payment->order_id.'/payment-status');
+        $initialHistory->assertOk()
+            ->assertJsonPath('data.attempts.0.attempt_type', 'request')
+            ->assertJsonPath('data.attempts.0.status', 'redirected')
+            ->assertJsonPath('data.attempts.0.ref_number', null)
+            ->assertJsonPath('data.attempts.0.verified_at', null);
+
         $callback = $this->get('/api/v1/payments/zibal/callback?trackId='.$authority.'&success=1');
         $callback->assertRedirect();
 
         $payment->refresh();
         $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
         $this->assertNotNull($payment->ref_id);
+
+        $verifiedHistory = $this->withHeaders($headers)->getJson('/api/v1/orders/'.$payment->order_id.'/payment-status');
+        $verifiedHistory->assertOk()
+            ->assertJsonPath('data.attempts.0.attempt_type', 'request')
+            ->assertJsonPath('data.attempts.0.status', 'redirected')
+            ->assertJsonPath('data.attempts.1.attempt_type', 'verify')
+            ->assertJsonPath('data.attempts.1.status', 'verified')
+            ->assertJsonPath('data.attempts.1.verified_at', fn ($value) => is_string($value) && $value !== '');
 
         $this->withHeaders($headers)->getJson('/api/v1/customer/profile')
             ->assertOk()
