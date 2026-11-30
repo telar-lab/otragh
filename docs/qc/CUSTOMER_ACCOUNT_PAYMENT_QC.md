@@ -1,0 +1,24 @@
+# Staging QC — Customer Invoice, Payment & Session
+
+**Tracking:** #83 · **Status:** Planned; no PASS implied.
+
+| QC | Scenario | Expected |
+|---|---|---|
+| CUST-PAY-01 | Open unpaid invoice | Correct amount/status; pay only if API permits |
+| CUST-PAY-02 | Start online payment | Processing state; no duplicate start |
+| CUST-PAY-03 | Return from gateway before Verify | Still pending/unknown; URL parameters ignored |
+| CUST-PAY-04 | Sandbox Verify exact amount | Invoice/order/account/history updated once |
+| CUST-PAY-05 | Open paid invoice/link | No active payment/retry action |
+| CUST-PAY-06 | Failed/cancelled/expired | Correct state; retry only if allowed |
+| CUST-PAY-07 | Timeout/unknown | No false success; safe status refresh |
+| CUST-PAY-08 | Duplicate/late callback | No double settlement or aggregate update |
+| CUST-PAY-09 | Amount mismatch | Review required; not Paid |
+| CUST-INV-01 | Invoice list/detail/filter | Consistent status, amount and ordering |
+| CUST-ACC-01 | Account summary/history/reports | Reconciles to authoritative ledger |
+| CUST-SEC-01 | Customer A attempts Customer B resource | Denied/not found; no data leak |
+| CUST-SES-01 | Navigate/reload | Session remains valid under policy |
+| CUST-SES-02 | Browser restart | Session persists only within approved remember window |
+| CUST-SES-03 | Logout/back/reload | Server session revoked; account data cleared |
+| CUST-SES-04 | Switch customer on shared device | No cross-customer state leakage |
+
+For each case record exact Staging source/package SHA, time/role, PASS/FAIL/BLOCKED/NOT RUN and sanitized evidence. Use Sandbox/mock only; no real payments or SMS. CI success does not equal live Staging PASS.

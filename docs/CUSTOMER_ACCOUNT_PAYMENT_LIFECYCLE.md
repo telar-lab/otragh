@@ -1,0 +1,73 @@
+# Customer Account, Invoice & Payment Lifecycle
+
+**Status:** Approved product scope / implementation pending  
+**Tracking:** GitHub Issue #83  
+**Date:** 2026-11-30  
+**Release path:** develop → deploy/staging → owner QC → explicit owner approval → production
+
+## Purpose
+Ensure a verified payment is reflected consistently across invoice, order, customer account, payment history, payment link and financial reports. A customer must never be prompted to pay an already-settled invoice.
+
+## Source of truth
+The server-side Payment ledger and PaymentService settlement result are authoritative. Browser redirects, callback query parameters and cached frontend state are not proof of payment. Paid requires successful server-side provider verification for the exact expected amount.
+
+Provider HTTP requests (Request, Verify, Inquiry) must remain outside an outer database-only atomic transaction. Use short database transactions with row locks for reservation, settlement and aggregate updates.
+
+## Lifecycle
+| State | Meaning | Customer UX |
+|---|---|---|
+| unpaid | No verified settlement | Show amount and pay action only if backend says payable |
+| initiating | Payment start request in progress | Disable duplicate start; show progress |
+| redirected/pending | Provider session started, result not final | Explain awaiting confirmation |
+| unknown | Timeout/inconclusive response | No false success; safe status refresh/reconciliation |
+| paid | Server-side Verify succeeded for exact amount | Receipt/reference; remove pay action |
+| failed | Definitive failure | Explain failure; retry only if backend permits |
+| cancelled/expired | Attempt/order no longer payable | Explain state; no stale action |
+| review_required | Amount/status/collision requires human review | Do not settle or invite another payment automatically |
+| refunded | Approved refund recorded | Show refund ledger only after refund policy/capability approval |
+
+## Customer account consistency
+Keep separate concepts: order count and order value; verified captured/settled amount; outstanding amount; refunded amount; payment-attempt totals. Audit current semantics and update paths for Customer.total_orders and Customer.total_spent before changing them. Do not count an unpaid online order as cash received. All aggregate changes must be idempotent and consistent with callback/reconciliation replay.
+
+## Invoice list and detail
+Show order number, date, summary/items, total amount, payment method, order fulfillment status and payment status separately. List/detail/filter must agree with the ledger. Refresh from API on account entry, invoice navigation and gateway return. A Paid invoice must have no active payment link or retry CTA.
+
+## Payment link lifecycle
+Public link status is server-derived. Paid, expired, disabled or otherwise non-payable invoices must not present an actionable pay control. Public endpoints must not expose customer PII or internal notes.
+
+## Session continuity
+Review OTP authentication, Sanctum/session issuance, CSRF, cookie flags, session lifetime, frontend bootstrap and logout. Keep a customer signed in across normal navigation and reloads. Browser-restart persistence may be enabled only through a defined remember policy and safe server-managed revocable cookie/session. Enforce idle and absolute expiry, explicit logout/revocation, shared-device isolation and customer ownership. Never persist bearer tokens, OTPs, cookies or auth secrets in localStorage/sessionStorage.
+
+## Frontend responsibilities
+- Display lifecycle states distinctly and accessibly in Persian RTL.
+- Treat API state as authoritative; re-fetch after gateway return and when opening account/invoice pages.
+- Avoid stale optimistic Paid state.
+- Hide payment/retry action when API says invoice is settled or not payable.
+- Show a non-misleading processing/unknown state during asynchronous verification.
+- Keep order fulfillment status separate from payment status.
+
+## Backend responsibilities
+- Preserve existing PaymentProvider/PaymentService architecture.
+- Enforce customer ownership on every order/payment endpoint.
+- Return authoritative payment status, paid amount, remaining amount and allowed actions.
+- Make callback, Verify and reconciliation settlement idempotent.
+- Update customer aggregates and reports once only.
+- Ensure public payment links cannot be used to view private account data.
+- Keep provider HTTP outside the outer database-only transaction.
+
+## Required regression scenarios
+1. Unpaid invoice is payable and amount is correct.
+2. Start payment disables duplicate starts and returns a safe redirect.
+3. Browser return never marks Paid by URL parameter.
+4. Verified exact-amount success updates all views once.
+5. Paid invoice has no active payment link/action.
+6. Failure, cancellation, expiry, timeout, unknown and review_required are distinct.
+7. Duplicate/late callback and reconciliation do not double-settle or double-count.
+8. Customer A cannot access Customer B invoice/payment/account.
+9. Invoice list/detail, customer summary, history, dashboard and reports agree.
+10. Session persists across navigation/reload and approved remember window; logout/expiry/revocation work.
+11. Shared-device login switch never leaks previous customer's state.
+12. No auth secrets or unnecessary PII in Web Storage/logs.
+
+## Release evidence
+CI success is not Staging verification. Record exact source SHA, package SHA, workflow run, QC case, actor/time, PASS/FAIL/BLOCKED/NOT RUN and sanitized evidence. No real payment/SMS. Production is blocked until explicit owner approval.

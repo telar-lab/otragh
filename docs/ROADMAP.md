@@ -90,3 +90,22 @@
   - مدیریت چندین شعبه فیزیکی رستوران، تفکیک منو بر اساس موجودی هر شعبه و ارجاع خودکار سفارش مشتری به نزدیک‌ترین شعبه فعال.
 - **باشگاه مشتریان با کارت‌های فیزیکی NFC:**
   - یکپارچه‌سازی با کارت‌خوان‌های فیزیکی جهت ارتقای امتیاز خرید حضوری.
+
+## فاز جاری — Staging Release Readiness و Customer Account Integrity (2026-11-30)
+
+### ترتیب اجرایی
+1. [ ] تکمیل QC چرخه عمر POS Draft در #79: successful clear، retry با همان Idempotency-Key، explicit reset، logout و جداسازی نشست مدیر.
+2. [ ] اصلاح و Regression تست Issue #82: Cash و Card Reader به‌عنوان پرداخت دستی تأییدشده پس از ثبت موفق POS؛ Card-to-card فقط پس از تأیید مجاز؛ Snapp Pay فقط پس از Verify سمت سرور.
+3. [ ] پیاده‌سازی Issue #83: چرخه فاکتور و پرداخت مشتری، account summary، invoice list/detail، stale payment-link prevention و session continuity.
+4. [ ] تکمیل Zibal Sandbox Request → Redirect → Callback → server-side Verify و تست failure/timeout/duplicate/amount mismatch.
+5. [ ] تکمیل #30، #31، #39، #51 و باقی‌مانده Release Gate #33 بر اساس شواهد.
+6. [ ] اجرای Owner QC کامل روی Staging و فقط پس از PASS، بررسی جداگانه مجوز Production.
+
+### ممنوعیت‌های انتشار
+- عدم تغییر main، deploy/production، Production DB، cPanel، Cron، secrets و عدم اجرای migration/deployment روی محیط زنده.
+- عدم پرداخت واقعی و عدم ارسال SMS واقعی.
+- شاخه‌های اضافی فقط پس از بررسی PR، commitهای منحصربه‌فرد و وابستگی‌های release تعیین تکلیف می‌شوند؛ حذف دسته‌جمعی ممنوع است.
+
+### تعریف Done
+هر تسک شامل کد، Regression tests، CI موفق، مستندات Frontend/Backend/API/DB/UX متناسب، Change Log، Wireframe/QC متناسب و ثبت SHA/PR/CI است. Staging PASS و Production approval دو گیت مستقل‌اند.
+

@@ -649,5 +649,41 @@
       toggleClearAndSpinner(inputId, clearId, loadingId);
     }
   </script>
+ 
+  <!-- Customer account payment lifecycle wireframe specification (2026-11-30)
+       This is a design reference, not a claim that the UI is implemented. -->
+  <section id="customer-account-payment-lifecycle" class="max-w-6xl mx-auto p-6 space-y-6" dir="rtl">
+    <header class="space-y-2">
+      <h2 class="text-2xl font-bold">پنل مشتری — فاکتورها و وضعیت پرداخت</h2>
+      <p class="text-sm text-slate-500">Wireframe پیشنهادی؛ وضعیت قطعی فقط از API سرور دریافت می‌شود.</p>
+    </header>
+    <div class="grid gap-4 md:grid-cols-3">
+      <article class="rounded-xl border p-4"><h3 class="font-bold">خلاصه حساب</h3><p>مجموع سفارش‌ها</p><p>مبلغ پرداخت‌شده</p><p>مانده قابل پرداخت</p><p>آخرین به‌روزرسانی</p></article>
+      <article class="rounded-xl border p-4"><h3 class="font-bold">فاکتورهای پرداخت‌نشده</h3><p>شماره فاکتور · تاریخ · مبلغ</p><p>وضعیت: پرداخت‌نشده / در حال پرداخت</p><button disabled class="rounded bg-slate-200 px-3 py-2">پرداخت (فقط در صورت مجاز بودن از API)</button></article>
+      <article class="rounded-xl border p-4"><h3 class="font-bold">فاکتورهای پرداخت‌شده</h3><p>شماره فاکتور · تاریخ تسویه · مبلغ</p><p>شناسه پیگیری در صورت وجود</p><p>بدون لینک پرداخت فعال</p></article>
+    </div>
+    <section class="rounded-xl border p-4 space-y-3">
+      <h3 class="font-bold">جزئیات فاکتور</h3>
+      <p>وضعیت سفارش: مستقل از وضعیت پرداخت</p>
+      <p>وضعیت پرداخت: پرداخت‌نشده / در حال بررسی / پرداخت‌شده / ناموفق / نیازمند بررسی</p>
+      <p>روش پرداخت · مبلغ فاکتور · مبلغ تسویه‌شده · مانده</p>
+      <p>تاریخچه تلاش‌ها و نتیجه تأیید سمت سرور</p>
+      <p>اقدام پرداخت فقط وقتی API صراحتاً اجازه دهد.</p>
+    </section>
+    <section class="rounded-xl border p-4 space-y-2">
+      <h3 class="font-bold">حالت‌های تجربه کاربری</h3>
+      <p>قبل از پرداخت: نمایش مبلغ و CTA مجاز.</p>
+      <p>شروع پرداخت: حالت انتظار و جلوگیری از کلیک/درخواست تکراری.</p>
+      <p>بازگشت از درگاه: «در حال بررسی» تا دریافت وضعیت قطعی از API.</p>
+      <p>تسویه قطعی: نمایش موفقیت، رسید/شناسه پیگیری و حذف CTA پرداخت.</p>
+      <p>Timeout/Unknown: پیام عدم قطعیت و بررسی مجدد امن؛ هرگز نمایش موفقیت زودهنگام.</p>
+    </section>
+    <section class="rounded-xl border p-4 space-y-2">
+      <h3 class="font-bold">تداوم نشست</h3>
+      <p>ورود OTP · نشست امن سمت سرور · حفظ ورود در مسیرها و Refresh</p>
+      <p>خروج از حساب · انقضا · ابطال نشست · جداسازی حساب‌ها روی دستگاه مشترک</p>
+    </section>
+  </section>
+
 </body>
 </html>
