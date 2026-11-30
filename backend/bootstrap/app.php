@@ -85,6 +85,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 message: $exception->getMessage() !== '' ? $exception->getMessage() : 'Request failed.',
                 code: $code,
                 status: $status,
+                headers: $exception->getHeaders(),
             );
         });
     })->create();
