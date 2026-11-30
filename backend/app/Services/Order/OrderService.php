@@ -8,6 +8,7 @@ use App\Enums\InventoryMovementType;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Enums\SalesUnit;
 use App\Models\CouponRedemption;
 use App\Models\Customer;
@@ -19,6 +20,7 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
+use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -289,6 +291,38 @@ final class OrderService
                 'actor_user_id' => $admin->id,
                 'created_at' => now('UTC'),
             ]);
+
+            // Cash and card-reader are manually confirmed tenders at the POS:
+            // the operator selects the method only after receiving the funds.
+            // Card-to-card and online payments must follow their separate review/provider flows.
+            if (in_array($paymentMethod, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
+                $payment = Payment::query()->create([
+                    'order_id' => $order->id,
+                    'customer_id' => $customer->id,
+                    'provider' => $paymentMethod->value,
+                    'status' => PaymentStatus::Paid,
+                    'amount' => $order->total_amount,
+                    'currency' => 'IRT',
+                    'request_state' => 'manual_settled',
+                    'paid_at' => now('UTC'),
+                    'version' => 1,
+                ]);
+
+                $this->auditLogger->record(
+                    action: 'payment.pos_tender_settled',
+                    resourceType: 'payment',
+                    resourceId: (string) $payment->id,
+                    after: [
+                        'order_id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'payment_method' => $paymentMethod->value,
+                        'amount' => $order->total_amount,
+                        'currency' => 'IRT',
+                        'request_state' => 'manual_settled',
+                    ],
+                    actor: $admin,
+                );
+            }
 
             $customer->forceFill([
                 'total_orders' => $customer->total_orders + 1,

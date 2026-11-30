@@ -205,3 +205,10 @@ These routes are not implemented, exposed, or required by version 1. Version 1 P
 | `GET /admin/operations/backups` | Admin auth | Redacted recovery policy, latest database/media backup status, integrity result, off-host replication state and next scheduled run; never returns credentials or archive URLs |
 | `POST /admin/operations/prelaunch-reset` | Admin auth; `Idempotency-Key`; `confirmation=RESET` or `ریست`; `backup_acknowledged=true` | One-shot pre-launch wipe of customers/orders/menu/coupons/SMS/inventory plus counts of deleted vs retained rows; next invoice `101` and next customer code `1001`. Replay of the same key returns the original summary. Audit logs and admin users are kept. See `docs/backend/PRELAUNCH_DATA_RESET.md`. |
 | `GET /admin/operations/restore-drills` | Admin auth; pagination | Quarterly staging restore-drill history, achieved RPO/RTO, verification checks and audit references |
+
+## POS manual tender settlement semantics (Issue #82)
+
+On successful POST /api/v1/admin/orders, payment_method cash or pos creates a single manual Payment ledger entry inside the same database transaction as order creation. Payment is Paid for the exact order total in IRT, request_state manual_settled and paid_at set by the server. An audit event records the acting administrator. Idempotency replay must not duplicate the Payment row.
+
+payment_method card_to_card does not auto-settle; it remains pending review until authorized review approval. payment_method online remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from method selection.
+

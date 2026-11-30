@@ -685,5 +685,18 @@
     </section>
   </section>
 
+
+  <!-- POS tender status behavior specification (Issue #82, 2026-11-30) -->
+  <section id="pos-tender-status-spec" class="max-w-5xl mx-auto p-6 space-y-3" dir="rtl">
+    <h2 class="text-xl font-bold">وضعیت پرداخت صندوق</h2>
+    <div class="grid gap-3 md:grid-cols-4">
+      <article class="rounded-xl border p-3"><strong>نقدی</strong><p>پس از ثبت موفق سفارش: پرداخت‌شده</p></article>
+      <article class="rounded-xl border p-3"><strong>کارت‌خوان</strong><p>پس از تأیید اپراتور و ثبت موفق: پرداخت‌شده</p></article>
+      <article class="rounded-xl border p-3"><strong>کارت‌به‌کارت</strong><p>در انتظار بررسی؛ فقط پس از تأیید مجاز تسویه می‌شود</p></article>
+      <article class="rounded-xl border p-3"><strong>آنلاین</strong><p>در انتظار Verify سمت سرور؛ بازگشت از درگاه به‌تنهایی کافی نیست</p></article>
+    </div>
+    <p class="text-sm text-slate-500">وضعیت روش پرداخت از وضعیت انجام سفارش جدا است. این Wireframe رفتار هدف را نشان می‌دهد، نه تأیید Staging.</p>
+  </section>
+
 </body>
 </html>

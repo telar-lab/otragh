@@ -688,3 +688,14 @@ The authoritative payment truth remains the verified Payment ledger and the exis
 
 Implementation tracking: Issue #83. See `docs/CUSTOMER_ACCOUNT_PAYMENT_LIFECYCLE.md` and the frontend/backend/QC companion documents. This specification is not evidence of implementation or Staging PASS.
 
+
+## POS manual tender settlement — 2026-11-30
+
+Cash and physical POS card-reader are manual tender methods, not online gateway payments. For a POS order, successful operator submission attests that cash was received or the external terminal transaction was approved before selecting the method. Backend creates one Payment ledger row inside the same POS database transaction: provider cash or pos; status paid; exact order total in IRT; request_state manual_settled; paid_at server timestamp.
+
+A payment.pos_tender_settled audit event records the acting admin and order/method/amount. Idempotency replay must not create another Payment row.
+
+Card-to-card is excluded: submission stays pending review and only separate authorized approval creates the manual settlement. Online/Zibal is excluded: only exact-amount server-side Verify settles. Provider HTTP stays outside outer database-only atomic transactions.
+
+Historical cash/POS orders without a Payment ledger row must not be auto-backfilled or marked paid based solely on method; reconcile historical data under a separately approved, auditable plan.
+

@@ -61,6 +61,18 @@ class AdminOrderManagementTest extends ApiTestCase
 
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('idempotency_keys', 1);
+        $order = Order::query()->firstOrFail();
+        $this->assertSame(PaymentStatus::Paid, $order->effectivePaymentStatus());
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'provider' => 'cash',
+            'status' => PaymentStatus::Paid->value,
+            'amount' => $order->total_amount,
+            'currency' => 'IRT',
+            'request_state' => 'manual_settled',
+        ]);
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+
         $this->assertSame(
             2,
             (int) DailyInventory::query()->where('menu_item_id', $item->id)
@@ -76,6 +88,36 @@ class AdminOrderManagementTest extends ApiTestCase
 
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('idempotency_keys', 1);
+    }
+
+    public function test_pos_card_reader_order_creates_one_paid_manual_tender_record(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 42000]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-card-reader-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'pos',
+            ]);
+
+        $response->assertCreated();
+        $order = Order::query()->findOrFail($response->json('data.order.id'));
+
+        $this->assertSame(PaymentStatus::Paid, $order->effectivePaymentStatus());
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'provider' => 'pos',
+            'status' => PaymentStatus::Paid->value,
+            'amount' => $order->total_amount,
+            'currency' => 'IRT',
+            'request_state' => 'manual_settled',
+        ]);
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
     }
 
     public function test_admin_can_list_and_show_orders(): void
@@ -316,7 +358,7 @@ class AdminOrderManagementTest extends ApiTestCase
             'customer_id' => $customer->id,
             'items' => [['menu_item_id' => $item->id, 'quantity' => $quantity]],
             'discount' => 0,
-            'payment_method' => 'cash',
+            'payment_method' => 'online',
         ]);
         $response->assertCreated();
 
