@@ -157,6 +157,7 @@ final class OrderController extends Controller
                         ];
                     })->all();
                 })
+                ->sortBy('id')
                 ->values()
                 ->all(),
         ]);
