@@ -5,6 +5,7 @@ import {
   formatPaymentHistoryAmount,
   formatPaymentHistoryDate,
   paymentAttemptStatusLabel,
+  paymentStatusLabel,
 } from './utils/paymentHistory';
 
 test('payment attempt labels distinguish a gateway request from verified settlement', () => {
@@ -26,4 +27,10 @@ test('payment history date handles missing and invalid values safely', () => {
   assert.equal(formatPaymentHistoryDate(null), '—');
   assert.equal(formatPaymentHistoryDate('not-a-date'), '—');
   assert.notEqual(formatPaymentHistoryDate('2026-11-30T12:00:00Z'), '—');
+});
+
+test('invoice payment state labels distinguish paid, pending and operator review', () => {
+  assert.equal(paymentStatusLabel('paid'), 'پرداخت تأیید شده');
+  assert.equal(paymentStatusLabel('pending'), 'در انتظار نتیجه');
+  assert.equal(paymentStatusLabel('review_required'), 'نیازمند بررسی اپراتور');
 });
