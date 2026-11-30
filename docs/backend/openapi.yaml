@@ -76,6 +76,12 @@ paths:
           description: Validation or anti-enumeration response
         '429':
           description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds until another request is allowed
+              schema:
+                type: integer
+                minimum: 1
   /auth/customer/otp/verify:
     post:
       summary: Verify customer OTP
@@ -100,6 +106,14 @@ paths:
       responses:
         '200':
           description: Authenticated customer session established
+        '429':
+          description: Verification attempt limit reached
+          headers:
+            Retry-After:
+              description: Seconds until another verification attempt is allowed
+              schema:
+                type: integer
+                minimum: 1
   /auth/admin/password/otp/request:
     post:
       summary: Request admin password reset OTP
@@ -117,6 +131,14 @@ paths:
       responses:
         '200':
           description: Challenge accepted
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds until another recovery request is allowed
+              schema:
+                type: integer
+                minimum: 1
   /auth/admin/password/reset:
     post:
       summary: Reset admin password with OTP
@@ -140,6 +162,14 @@ paths:
       responses:
         '200':
           description: Password reset completed
+        '429':
+          description: Verification attempt limit reached
+          headers:
+            Retry-After:
+              description: Seconds until another reset attempt is allowed
+              schema:
+                type: integer
+                minimum: 1
   /me:
     get:
       summary: Current authenticated profile
