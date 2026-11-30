@@ -125,7 +125,7 @@ class PaymentFlowTest extends ApiTestCase
         $this->withHeaders($headers)->getJson('/api/v1/customer/profile')
             ->assertOk()
             ->assertJsonPath('data.financial_summary.order_count', 1)
-            ->assertJsonPath('data.financial_summary.order_value', 50000)
+            ->assertJsonPath('data.financial_summary.order_value', $orderAmount)
             ->assertJsonPath('data.financial_summary.paid_amount', $orderAmount)
             ->assertJsonPath('data.financial_summary.outstanding_amount', 0)
             ->assertJsonPath('data.financial_summary.legacy_pos_unreconciled_amount', 0);
