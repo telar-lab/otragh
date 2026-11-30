@@ -1,3 +1,22 @@
+## [Unreleased] - Customer invoice payment history accuracy — 2026-11-30
+
+### Added
+- Customer invoice detail now loads an authenticated payment-history panel from the authoritative payment-status endpoint, showing current ledger state, invoice/paid/remaining amounts and payment attempt chronology.
+- Payment attempt API records now include `attempt_type` (`request`, `verify`, `reconcile`) and stable chronological ordering.
+
+### Fixed
+- A successful gateway Request is labelled as `redirected`, not `verified`; only a successful Verify attempt is labelled as verified settlement.
+- A successful Inquiry/Reconcile response with provider state `paid` is labelled as `processing` until a separate Verify confirms the exact amount. Ambiguous and review-required states remain distinct.
+- Request authority values are not exposed as customer-facing reference numbers; verified reference values remain available when safe.
+
+### Tests
+- Added API regression assertions for Request → Reconcile → Verify lifecycle semantics and frontend tests for payment-history labels and formatting.
+
+### Safety
+- Customer ownership authorization and server-side ledger source of truth are unchanged. No session policy, payment initiation, real payment/SMS, Staging or Production behavior was changed.
+
+---
+
 ## [Unreleased] - Snappfood POS card-to-card ledger settlement — 2026-11-30
 
 ### Added
