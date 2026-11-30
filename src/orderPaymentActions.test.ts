@@ -60,7 +60,7 @@ test('paid, cancelled, voided and disabled states expose no payment actions', ()
 
 test('fresh payment history updates the invoice action snapshot immediately', () => {
   const refreshed = applyOrderPaymentStatus(
-    { ...baseOrder, canRetryPayment: true, items: [] },
+    { ...baseOrder, paidAmount: 0, remainingAmount: 25000, canRetryPayment: true },
     {
       payment_status: 'paid',
       paid_amount: 25000,
