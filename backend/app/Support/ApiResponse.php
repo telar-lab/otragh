@@ -14,7 +14,7 @@ final class ApiResponse
             $payload['meta'] = $meta;
         }
 
-        return response()->json($payload, $status);
+        return response()->json($payload, $status, $headers);
     }
 
     public static function error(
@@ -23,6 +23,7 @@ final class ApiResponse
         int $status,
         ?array $errors = null,
         ?string $requestId = null,
+        array $headers = [],
     ): JsonResponse {
         $payload = [
             'message' => $message,
