@@ -1,3 +1,12 @@
+## [Unreleased] - Staging candidate drift verified — 2026-12-01
+
+- Verified `deploy/staging` package manifest and `public/release.json`: source/release SHA `5c75e019fca8cd140b1c0fc1ef1cf520d700e78c`, build run #46421014372, built at `2026-11-30T12:42:13Z`.
+- Current Develop HEAD `05b367ca527d0f8198e0977f94a85f3192f06b9b` is 61 commits ahead and 0 behind the packaged source; comparison reports 49 changed files.
+- Issue #33 updated with this exact evidence. No Staging workflow dispatch occurred. Complete the release audit, integrate approved work, choose and review one exact candidate SHA, then obtain explicit owner approval before Staging deployment.
+- Production remains frozen.
+
+---
+
 ## [Unreleased] - Repository refresh and PR #101 CI diagnosis — 2026-12-01
 
 ### Live repository refresh
