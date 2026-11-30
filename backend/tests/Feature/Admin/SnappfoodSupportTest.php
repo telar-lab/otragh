@@ -171,9 +171,10 @@ class SnappfoodSupportTest extends ApiTestCase
 
         $this->actingAs($admin);
 
+        $idempotencyKey = (string) Str::uuid();
         $response = $this->withHeaders([
             ...$this->sessionHeaders(),
-            'Idempotency-Key' => (string) Str::uuid(),
+            'Idempotency-Key' => $idempotencyKey,
         ])->postJson('/api/v1/admin/orders', [
             'customer_id' => $customer->id,
             'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
@@ -199,6 +200,19 @@ class SnappfoodSupportTest extends ApiTestCase
             'currency' => 'IRT',
             'request_state' => 'manual_settled',
         ]);
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+
+        $replay = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => $idempotencyKey,
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'discount' => 0,
+            'payment_method' => 'card_to_card',
+            'is_snappfood' => true,
+        ]);
+        $replay->assertCreated()->assertJsonPath('data.order.id', $order->id);
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
 
         $today = now('Asia/Tehran')->toDateString();
@@ -394,6 +408,18 @@ class SnappfoodSupportTest extends ApiTestCase
         $this->withHeaders($this->sessionHeaders())
             ->patchJson("/api/v1/admin/orders/{$order->id}", [
                 'version' => 1,
+                'reason' => 'اصلاح توضیحات سفارش قدیمی',
+                'notes' => 'legacy order reviewed, settlement not yet confirmed',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.order.payment_status', 'unknown')
+            ->assertJsonPath('data.order.payment_reconciliation_required', true);
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson("/api/v1/admin/orders/{$order->id}", [
+                'version' => 2,
                 'reason' => 'تأیید مجدد تسویه کارت‌به‌کارت اسنپ‌فود',
                 'payment_method' => 'card_to_card',
                 'is_snappfood' => true,
