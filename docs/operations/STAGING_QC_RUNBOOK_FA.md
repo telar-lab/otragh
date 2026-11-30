@@ -245,7 +245,7 @@ Production فقط وقتی قابل بررسی است که:
 
 ### QC-13 — POS tender ledger and payment labels (Issue #82)
 1. Create a test POS Cash order and a separate test POS Card Reader order.
-2. Confirm each successful POS submission has exactly one paid Payment ledger row with exact order amount, IRT, manual_settled and paid_at.
+2. Confirm each successful submission has exactly one paid Payment ledger row with exact order amount, IRT, manual_settled and paid_at.
 3. Replay the same Idempotency-Key/payload and verify no duplicate order, inventory movement or payment ledger row.
 4. Submit a card-to-card test request and verify it remains pending_review with no Paid ledger row until authorized approval.
 5. Verify Sales History, payment filters, order detail, Dashboard and reports agree.
