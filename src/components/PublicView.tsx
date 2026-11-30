@@ -225,12 +225,35 @@ export const PublicView: React.FC<PublicViewProps> = ({
   useEffect(() => {
     const nextAccountUserId = currentUser?.role === 'customer' ? currentUser.id : null;
     if (previousAccountUserIdRef.current !== nextAccountUserId) {
+      // Clear all customer-scoped state before loading data for a different identity.
       setAccountFinancialSummary(null);
       setAccountOrders([]);
       setAccountAddresses([]);
       setPaymentVerificationMap({});
       setActiveGatewayReturnOrderId(null);
       setPaymentActionError(null);
+      setExpandedOrderId(null);
+      setLoadingOrderDetails({});
+      setOrderDetailsError({});
+      setInvoiceLinkError(null);
+      setVerifyingPaymentOrderId(null);
+      setPaymentRetryOrderId(null);
+      setReorderingOrderId(null);
+      setProfileVersion(null);
+      setIsSavingProfile(false);
+      setShowDeleteAccountConfirm(false);
+      setTermsAccepted(false);
+      setCheckoutIdempotencyKey(newIdempotencyKey());
+      setDeliveryAddress(currentUser?.address || '');
+      setProfileName(currentUser?.name || '');
+      setProfilePhone(currentUser?.phone || '');
+      setProfileAddress(currentUser?.address || '');
+      setProfileAddresses(currentUser?.addresses || []);
+      setProfileGender((currentUser?.gender as any) || 'male');
+      setProfileBirthDate(currentUser?.birthDate || '');
+      if (!nextAccountUserId) {
+        setShowMyAccountModal(false);
+      }
     }
     previousAccountUserIdRef.current = nextAccountUserId;
   }, [currentUser?.id, currentUser?.role]);
