@@ -162,12 +162,19 @@ final class OtpService
 
         $this->assertCodeMatches($challenge, $code);
 
-        $admin = User::query()->findOrFail($challenge->user_id);
+        DB::transaction(function () use ($password, $challenge): void {
+            $lockedChallenge = $this->lockActiveChallenge($challenge);
 
-        DB::transaction(function () use ($admin, $password, $challenge): void {
+            if ($lockedChallenge->purpose !== OtpPurpose::AdminPasswordReset || $lockedChallenge->user_id === null) {
+                throw ValidationException::withMessages([
+                    'challenge_id' => ['This verification challenge cannot be used here.'],
+                ]);
+            }
+
+            $admin = User::query()->findOrFail($lockedChallenge->user_id);
             $before = ['password_changed' => false];
             $admin->forceFill(['password' => $password])->save();
-            $challenge->forceFill(['consumed_at' => now('UTC')])->save();
+            $lockedChallenge->forceFill(['consumed_at' => now('UTC')])->save();
 
             DB::table('sessions')->where('user_id', $admin->id)->delete();
 
@@ -204,6 +211,7 @@ final class OtpService
     private function completeCustomerLogin(OtpChallenge $challenge): array
     {
         return DB::transaction(function () use ($challenge): array {
+            $challenge = $this->lockActiveChallenge($challenge);
             $customer = Customer::query()
                 ->where('normalized_phone', $challenge->normalized_phone)
                 ->lockForUpdate()
@@ -244,6 +252,7 @@ final class OtpService
         }
 
         $result = DB::transaction(function () use ($challenge, $name, $address): array {
+            $challenge = $this->lockActiveChallenge($challenge);
             $existing = Customer::query()
                 ->where('normalized_phone', $challenge->normalized_phone)
                 ->lockForUpdate()
@@ -344,33 +353,36 @@ final class OtpService
 
     private function completePhoneChange(OtpChallenge $challenge): array
     {
-        $user = User::query()->findOrFail($challenge->user_id);
-        $token = (string) Str::uuid();
+        return DB::transaction(function () use ($challenge): array {
+            $challenge = $this->lockActiveChallenge($challenge);
+            $user = User::query()->findOrFail($challenge->user_id);
+            $token = (string) Str::uuid();
 
-        $challenge->forceFill(['consumed_at' => now('UTC')])->save();
+            $challenge->forceFill(['consumed_at' => now('UTC')])->save();
 
-        cache()->put(
-            'otp:phone-change:'.$token,
-            [
-                'user_id' => $user->id,
-                'phone' => $challenge->normalized_phone,
-            ],
-            now('UTC')->addMinutes(10),
-        );
+            cache()->put(
+                'otp:phone-change:'.$token,
+                [
+                    'user_id' => $user->id,
+                    'phone' => $challenge->normalized_phone,
+                ],
+                now('UTC')->addMinutes(10),
+            );
 
-        $this->auditLogger->record(
-            action: 'customer.phone.change_verified',
-            resourceType: 'user',
-            resourceId: (string) $user->id,
-            after: ['phone' => $challenge->normalized_phone, 'pending' => true],
-            actor: $user,
-        );
+            $this->auditLogger->record(
+                action: 'customer.phone.change_verified',
+                resourceType: 'user',
+                resourceId: (string) $user->id,
+                after: ['phone' => $challenge->normalized_phone, 'pending' => true],
+                actor: $user,
+            );
 
-        return [
-            'user' => $user->fresh()->load('customer'),
-            'role' => $user->role->value,
-            'verification_token' => $token,
-        ];
+            return [
+                'user' => $user->fresh()->load('customer'),
+                'role' => $user->role->value,
+                'verification_token' => $token,
+            ];
+        });
     }
 
     private function resolveAdminForPasswordReset(?string $username, ?string $phone): ?User
@@ -439,6 +451,19 @@ final class OtpService
     private function generateCode(): string
     {
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
+    private function lockActiveChallenge(OtpChallenge $challenge): OtpChallenge
+    {
+        $locked = OtpChallenge::query()->lockForUpdate()->findOrFail($challenge->id);
+
+        if ($locked->isConsumed() || $locked->isExpired()) {
+            throw ValidationException::withMessages([
+                'challenge_id' => ['Verification challenge is invalid or expired.'],
+            ]);
+        }
+
+        return $locked;
     }
 
     private function createOtpChallenge(string $normalizedPhone, OtpPurpose $purpose, ?User $user, string $code): OtpChallenge
