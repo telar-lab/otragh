@@ -220,7 +220,7 @@ class Order extends Model
     }
 
     /**
-     * Legacy POS cash/card-reader invoices without a Payment row need reconciliation.
+     * Legacy POS cash/card-reader invoices and Snappfood POS card-to-card invoices without a Payment row need reconciliation.
      * Their tender method alone is not sufficient proof to mark them as paid.
      */
     public function hasUnreconciledLegacyPosTender(): bool
