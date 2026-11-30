@@ -290,6 +290,27 @@ class PaymentLinkTest extends ApiTestCase
             'services.card_to_card.card_number' => '6037990000000000',
             'services.card_to_card.iban' => 'IR000000000000000000000000',
         ]);
+        config(['services.smsir.payment_link_template_id' => 548987]);
+        $provider = new class implements \App\Services\Sms\SmsProvider
+        {
+            public int $calls = 0;
+
+            public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
+
+            public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
+            {
+                $this->calls++;
+
+                return ['provider_message_id' => 'fake-payment-link-sms', 'cost' => 0.0];
+            }
+
+            public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+            {
+                throw new \RuntimeException('Payment-link SMS must use Verify.');
+            }
+        };
+        $this->app->instance(\App\Services\Sms\SmsProvider::class, $provider);
+
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder(PaymentMethod::CardToCard);
 
@@ -298,11 +319,13 @@ class PaymentLinkTest extends ApiTestCase
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson("/api/v1/admin/orders/{$order->id}/payment-links", [
             'expires_in_hours' => 24,
-            'send_sms' => false,
+            'send_sms' => true,
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('data.link.status', 'active');
+            ->assertJsonPath('data.link.status', 'active')
+            ->assertJsonPath('data.sms_dispatched', true);
+        $this->assertSame(1, $provider->calls);
 
         $token = basename((string) $response->json('data.link.url'));
         $this->getJson('/api/v1/payment-links/'.$token)
