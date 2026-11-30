@@ -709,3 +709,18 @@ The customer account financial summary is derived from invoice rows and the Paym
 - Customer invoice summaries expose `payment_status`, `paid_amount`, `remaining_amount` and `payment_reconciliation_required`. Legacy POS rows without ledger evidence use `unknown` and a null remaining amount.
 - No historical Payment rows are fabricated and no `total_spent` backfill is performed. A separate auditable reconciliation plan is required before changing legacy records.
 
+
+
+## Card-to-Card invoices and manual payment-link dispatch — 2026-11-30
+
+The operator workflow remains manual and unchanged: after an invoice is registered, an operator may use the existing **Create payment link** action and optionally select **Send SMS**. Link creation and SMS dispatch are not automatic.
+
+- An unpaid invoice whose configured payment method is `online` or `card_to_card` may receive a payment link, provided the invoice is active, its amount is positive and unchanged, and no paid payment or active conflicting payment attempt exists.
+- For an `online` invoice, the public link retains the existing Zibal checkout and optional Card-to-Card submission paths.
+- For a `card_to_card` invoice, the public link exposes the Card-to-Card receipt-submission path only. It must not expose or start Zibal checkout.
+- A Card-to-Card receipt remains `pending_review` and does not settle the invoice until an authorized operator approves it. Approval creates the paid ledger row and closes the link.
+- Payment-link SMS remains operator-triggered, uses the configured SMS.ir Verify template, and retains expiry, amount snapshot, paid-state, idempotency, rate-limit and maximum-send protections.
+- Invoice-detail SMS is also operator-triggered and is informational; it may be sent for any active invoice regardless of payment method. Cancelled and voided invoices remain ineligible.
+- Changing an invoice to a payment method outside Online/Card-to-Card cancels an active payment link. Paid, expired, amount-changed, cancelled or voided invoices cannot be used to submit a new payment.
+
+No automatic SMS, automatic link creation, automatic Card-to-Card approval, historical ledger backfill, or Production operation is introduced by this change.
