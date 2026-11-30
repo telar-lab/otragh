@@ -282,11 +282,12 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 ### Generic account responses
 
 - Unknown customer login requests return the same accepted challenge response shape as eligible customer login, but no OTP is dispatched for an unknown phone.
-- Admin password recovery returns the same HTTP status and JSON key shape whether an eligible admin exists or not. `destination` is omitted from this response. Unknown/ineligible requests create a non-verifiable dummy challenge and do not dispatch an OTP.
+- Admin password recovery returns the same HTTP status and JSON key shape whether an eligible admin exists or not. `destination` is omitted from this response. Both known and unknown/ineligible requests enqueue the same encrypted `SendAdminPasswordOtpJob`; unknown/ineligible requests create a non-verifiable dummy challenge (`user_id=null`), and the job exits without invoking an OTP delivery channel.
 - Admin recovery still requires a valid delivered OTP challenge tied to an eligible admin user before password reset.
 
 ### Verification safety and remaining work
 
 - Invalid OTP attempts are incremented conditionally; challenge consumption is protected by a database row lock so concurrent valid verification requests cannot consume the same challenge twice.
-- The HTTP response shape/status is generic, but real-provider response-time equivalence is not yet proven while delivery is synchronous. Keep Issue #23 open until timing-safe delivery/verification and Staging evidence are complete.
+- Admin OTP provider delivery is no longer synchronous on the HTTP request path. Both known and unknown/ineligible requests enqueue the same Laravel `ShouldBeEncrypted` job; the job revalidates challenge state, admin role, verified phone and normalized destination before delivery. The job uses one attempt to avoid duplicate SMS after ambiguous provider timeouts; terminal failure removes the unconsumed challenge and logs sanitized metadata.
+- Deploy validation requires `QUEUE_CONNECTION=database` and `CACHE_STORE=database` for the cPanel database worker and shared OTP request locks (`cache_locks`). Actual Staging private env values, worker execution, and repeated response-time samples remain runtime acceptance gates. Keep Issue #23 open until those Staging checks pass.
 - No real SMS was sent as part of these changes.
