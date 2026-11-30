@@ -5,12 +5,14 @@
 import React from 'react';
 import type { PaymentLinkStatus, PaymentStatus } from '../types';
 import { normalizePaymentLinkStatus, normalizePaymentStatus } from '../api/payments';
+import { resolvePendingPaymentLabel } from '../utils/paymentStatus';
 
 interface PaymentStatusBadgeProps {
   status?: PaymentStatus | string | null;
+  paymentMethod?: string | null;
 }
 
-export const PaymentStatusBadge: React.FC<PaymentStatusBadgeProps> = ({ status }) => {
+export const PaymentStatusBadge: React.FC<PaymentStatusBadgeProps> = ({ status, paymentMethod }) => {
   const normalized = normalizePaymentStatus(status);
   switch (normalized) {
     case 'paid':
@@ -24,7 +26,7 @@ export const PaymentStatusBadge: React.FC<PaymentStatusBadgeProps> = ({ status }
       return (
         <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-amber-200 whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-          در انتظار تایید بانکی
+          {resolvePendingPaymentLabel(paymentMethod)}
         </span>
       );
     case 'processing':
