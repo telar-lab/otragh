@@ -1,3 +1,22 @@
+## [Unreleased] - Encrypted OTP queue implementation and payment flag CI pass — 2026-11-30
+
+### OTP / Issue #23
+- Added `SendAdminPasswordOtpJob` implementing Laravel `ShouldBeEncrypted`; known and unknown admin recovery requests enqueue the same job.
+- Dummy challenges have no linked user and cannot dispatch. Delivery requires an active admin recovery challenge and a currently verified matching admin phone.
+- Deploy validation now requires database queue and database cache for cPanel worker and shared OTP request locks.
+- Tests added for queue-path parity, encryption marker, dummy non-delivery, verified-admin delivery and deployment config guard.
+- Current PR #96 head `7639c281...`; CI #46489637824 is in progress. Earlier green run #46485517360 applies only to the pre-queue head.
+
+### Staging payment UI flags / Issue #33
+- PR #99 disables payment links, online payment and card-to-card UI flags in Staging build workflows and adds CI regression assertions.
+- Full CI passed on head `375c6653...` in run #46488560305, attempt 2. PR remains Draft; Staging workflow not dispatched.
+
+### Release safety
+- Production Freeze remains active. No merge, deploy, migration, SMS, payment or private environment mutation was performed.
+- Current branch inventory: 53. Live Staging runtime SHA, health, private queue/cache settings and worker execution remain unverified.
+
+---
+
 ## [Unreleased] - PR #96 CI pass and PR #99 payment flag guard — 2026-11-30
 
 ### OTP / Issue #23
