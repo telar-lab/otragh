@@ -34,6 +34,7 @@ import {
   type MoneyUnit,
 } from '../utils/currency';
 import { ApiError } from '../api/client';
+import { getInvoiceEditErrorMessage, validateInvoiceEditReason } from '../utils/adminOrderEdit';
 import {
   archiveCategory,
   archiveMenuItem,
@@ -1886,7 +1887,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ? 'card_to_card'
         : (editingOrderPaymentMethod === 'card_to_card' && !editingOrderIsSnappfood ? 'pos' : editingOrderPaymentMethod);
 
-    const reason = editingOrderReason.trim();
+    const reasonValidation = validateInvoiceEditReason(editingOrderReason);
+    const reason = reasonValidation.ok ? reasonValidation.value : '';
     const isSnappChanged = CARD_TO_CARD_ENABLED && editingOrderIsSnappfood !== Boolean(editingOrder.isSnappfood);
     const contentChanged =
       JSON.stringify(editingOrderItems.map((i) => ({ id: i.menuItemId, q: i.quantity, p: i.price })))
@@ -1909,8 +1911,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         );
         return;
       }
-      if (contentChanged && reason.length < 3) {
-        setEditingOrderError('برای ذخیره تغییرات مالی، دلیل ویرایش را به فارسی وارد کنید.');
+      if (contentChanged && !reasonValidation.ok) {
+        setEditingOrderError(reasonValidation.message);
         return;
       }
       if (editingOrderItems.length === 0 && contentChanged) {
@@ -1961,7 +1963,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setEditingOrder(null);
         setAdminToast({ message: 'تغییرات فاکتور روی سرور ذخیره شد.', type: 'success' });
       } catch (err) {
-        setEditingOrderError(catalogErrorMessage(err, 'ذخیره تغییرات سفارش ناموفق بود.'));
+        const invoiceEditError = getInvoiceEditErrorMessage(err);
+        setEditingOrderError(invoiceEditError ?? catalogErrorMessage(err, 'ذخیره تغییرات سفارش ناموفق بود.'));
       }
       return;
     }
