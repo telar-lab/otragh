@@ -193,6 +193,36 @@ class CardToCardPaymentTest extends ApiTestCase
         $this->assertSame(0, DB::table('card_to_card_submissions')->where('order_id', $order->id)->count());
     }
 
+    public function test_card_to_card_invoice_link_accepts_manual_receipt_but_never_starts_zibal(): void
+    {
+        [$order, $admin] = $this->createOrderAndAdmin();
+        $order->forceFill(['payment_method' => PaymentMethod::CardToCard])->save();
+        $this->createActiveLink($order, $admin);
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.payment_method', 'card_to_card')
+            ->assertJsonPath('data.link_status', 'active')
+            ->assertJsonPath('data.card_to_card.available', true);
+
+        $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->post('/api/v1/payment-links/'.self::TOKEN.'/card-to-card', [
+                'receipt' => UploadedFile::fake()->image('receipt-card-to-card.jpg'),
+                'transfer_reference' => 'TX-22334455',
+            ])->assertCreated()
+            ->assertJsonPath('data.submission.status', 'pending_review');
+
+        $this->getJson('/api/v1/payment-links/'.self::TOKEN)
+            ->assertOk()
+            ->assertJsonPath('data.link_status', 'active')
+            ->assertJsonPath('data.card_to_card.submission_status', 'pending_review');
+
+        $this->postJson('/api/v1/payment-links/'.self::TOKEN.'/payments', [])
+            ->assertStatus(409);
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+    }
+
     public function test_card_to_card_submission_is_rejected_when_invoice_is_no_longer_online_payable(): void
     {
         [$order, $admin] = $this->createOrderAndAdmin();
@@ -287,6 +317,20 @@ class CardToCardPaymentTest extends ApiTestCase
             'status' => 'paid',
             'active_order_id' => null,
         ]);
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers/'.$order->customer_id)
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.paid_amount', 25000)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 0);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers/'.$order->customer_id.'/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.payment_status', 'paid')
+            ->assertJsonPath('data.0.payment_reconciliation_required', false)
+            ->assertJsonPath('data.0.paid_amount', 25000)
+            ->assertJsonPath('data.0.remaining_amount', 0);
     }
 
     public function test_late_verified_zibal_payment_is_held_for_review_while_card_to_card_submission_is_pending(): void
