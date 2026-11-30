@@ -11,6 +11,7 @@ use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Customer\AdminCustomerService;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
 
@@ -61,6 +62,49 @@ class CustomerAccountParityTest extends ApiTestCase
         $this->assertSame(1, Order::query()->where('customer_id', $customer->id)->count());
         $this->assertNotNull($customer->user);
         $this->assertTrue($customer->user->isCustomer());
+    }
+
+    public function test_customer_session_switch_isolates_orders_and_payment_status_between_accounts(): void
+    {
+        $customerA = Customer::factory()->claimed()->create([
+            'normalized_phone' => '09121110010',
+        ]);
+        $customerB = Customer::factory()->claimed()->create([
+            'normalized_phone' => '09121110011',
+        ]);
+        $orderA = $this->createOnlineOrder($customerA);
+        $orderB = $this->createOnlineOrder($customerB);
+
+        $this->loginCustomerWithOtp($customerA->normalized_phone);
+
+        $this->getJson('/api/v1/orders')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $orderA->id);
+        $this->getJson("/api/v1/orders/{$orderA->id}/payment-status")
+            ->assertOk()
+            ->assertJsonPath('data.order_id', $orderA->id);
+        $this->getJson("/api/v1/orders/{$orderB->id}")->assertForbidden();
+        $this->getJson("/api/v1/orders/{$orderB->id}/payment-status")->assertForbidden();
+
+        $this->postJson('/api/v1/auth/logout')
+            ->assertOk()
+            ->assertJsonPath('data.logged_out', true);
+        Auth::forgetGuards();
+        $this->getJson('/api/v1/me')->assertUnauthorized();
+
+        // Re-authenticate in the same browser session as customer B.
+        $this->loginCustomerWithOtp($customerB->normalized_phone);
+
+        $this->getJson('/api/v1/orders')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $orderB->id);
+        $this->getJson("/api/v1/orders/{$orderB->id}/payment-status")
+            ->assertOk()
+            ->assertJsonPath('data.order_id', $orderB->id);
+        $this->getJson("/api/v1/orders/{$orderA->id}")->assertForbidden();
+        $this->getJson("/api/v1/orders/{$orderA->id}/payment-status")->assertForbidden();
     }
 
     /**
@@ -132,6 +176,59 @@ class CustomerAccountParityTest extends ApiTestCase
             'name' => $name,
             'expected_order_id' => $order->id,
         ];
+    }
+
+    private function createOnlineOrder(Customer $customer): Order
+    {
+        $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+
+        return Order::query()->create([
+            'order_number' => 'T-ISO-'.$customer->id,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Pending,
+            'order_type' => OrderType::Immediate,
+            'payment_method' => PaymentMethod::Online,
+            'subtotal' => 25000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 25000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'customer-isolation-test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+    }
+
+    private function loginCustomerWithOtp(string $phone): void
+    {
+        Auth::shouldUse('web');
+        $headers = $this->freshSessionHeaders();
+        $request = $this->withHeaders($headers)->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $phone,
+            'purpose' => 'login',
+        ]);
+        $request->assertOk();
+
+        $challengeId = (string) $request->json('data.challenge_id');
+        $this->withHeaders($headers)->postJson('/api/v1/auth/customer/otp/verify', [
+            'challenge_id' => $challengeId,
+            'code' => $this->otpCodeFor($challengeId),
+        ])->assertOk()->assertJsonPath('data.role', 'customer');
+    }
+
+    /** @return array<string, string> */
+    private function freshSessionHeaders(): array
+    {
+        $response = $this->get('/sanctum/csrf-cookie');
+        $cookie = collect($response->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === 'XSRF-TOKEN');
+
+        return $cookie === null
+            ? []
+            : ['X-XSRF-TOKEN' => urldecode($cookie->getValue())];
     }
 
     private function createPosOrder(Customer $customer): Order

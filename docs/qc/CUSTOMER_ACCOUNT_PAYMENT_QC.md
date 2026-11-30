@@ -71,3 +71,16 @@ Use fake/sandbox provider fixtures only. No real payment or SMS operation.
 - [ ] Confirm the link's `active_order_id` is cleared.
 - [ ] Confirm the admin link endpoint reports the invoice as paid, remaining amount zero and `can_create_link=false`.
 - [ ] No second link is created; no real provider call or SMS is performed.
+
+
+## Customer A → logout → Customer B shared-device isolation — Develop regression
+
+- [ ] Login as Customer A with OTP; verify only A's orders are listed.
+- [ ] A can read A's invoice/payment-status endpoint.
+- [ ] A receives 403 when requesting B's order detail or payment-status endpoint.
+- [ ] Logout; verify `/api/v1/me` returns 401.
+- [ ] In the same browser session, login as Customer B with OTP.
+- [ ] Verify B's order list contains only B's orders and B can read B's payment-status endpoint.
+- [ ] Verify B receives 403 for A's order detail and payment-status endpoint.
+- [ ] Verify the previous customer's expanded invoice, profile/address fields, payment spinner/errors and checkout terms are cleared when the identity changes.
+- [ ] Do not change session lifetime or remember-window policy as part of this test.
