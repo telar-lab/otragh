@@ -257,3 +257,11 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - Public payment-link view/status reads reconcile link availability against the order's authoritative Payment ledger.
 - An invoice paid through a different checkout path must cause an active public link to become non-payable (`link_status=paid`), return the ledger-derived payment status/paid amount, and clear the link's active-order reservation.
 - Admin link listing must reflect the invoice-level paid amount and block creating a second link when the order is settled.
+
+
+## Customer order/payment ownership and session switching — 2026-11-30
+
+- Authenticated customer order list, order detail and `GET /api/v1/orders/{order}/payment-status` are scoped to the current customer. Cross-customer reads must be denied (403).
+- Logout must revoke the current server-side session. If the same browser subsequently authenticates as another customer, order lists and payment status must resolve only for the new authenticated customer.
+- The frontend clears account-scoped order, address, financial-summary and payment-verification state when the customer identity changes.
+- No bearer tokens, OTP values or authentication secrets are persisted in Web Storage; no session remember-window policy is introduced by this regression.
