@@ -1,6 +1,6 @@
 # Staging QC — Customer Invoice, Payment & Session
 
-**Tracking:** #83 · **Status:** API/UI implementation in progress on Develop feature branch; CI and Staging QC pending; no PASS implied.
+**Tracking:** #83 · **Status:** First API/UI slice merged to Develop via PR #87; full CI passed; Staging QC and remaining invoice/session lifecycle work pending; no Staging PASS implied.
 
 | QC | Scenario | Expected |
 |---|---|---|
