@@ -30,8 +30,7 @@ final class SendAdminPasswordOtpJob implements ShouldBeEncrypted, ShouldQueue
     public function __construct(
         public readonly string $challengeId,
         public readonly string $code,
-    ) {
-    }
+    ) {}
 
     public function handle(OtpChannelFanOut $channels): void
     {
