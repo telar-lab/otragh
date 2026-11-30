@@ -119,8 +119,12 @@ final class OrderController extends Controller
                 'status' => $latest->status->value,
                 'track_id' => null,
                 'ref_number' => $latest->ref_id,
-                'card_number' => $latest->card_pan,
-                'message' => $latestAttempt?->error_message,
+                'card_number' => null,
+                'message' => $latest->status->value === 'failed'
+                    ? 'پرداخت آنلاین ناموفق بود. در صورت مجاز بودن، می‌توانید دوباره تلاش کنید.'
+                    : ($latest->review_required_at !== null
+                        ? 'وضعیت پرداخت نیازمند بررسی پشتیبانی است.'
+                        : null),
                 'verified_at' => $latest->paid_at?->toIso8601String(),
                 'created_at' => $latest->created_at?->toIso8601String(),
                 'updated_at' => $latest->updated_at?->toIso8601String(),
@@ -140,7 +144,7 @@ final class OrderController extends Controller
                     'card_number' => null,
                     'gateway_status' => $attempt->provider_status_code,
                     'result_code' => null,
-                    'message' => $attempt->error_message,
+                    'message' => null,
                     'created_at' => $attempt->created_at?->toIso8601String(),
                     'verified_at' => $attempt->success ? $attempt->created_at?->toIso8601String() : null,
                 ]))
