@@ -1,3 +1,13 @@
+## [Unreleased] - Customer account state isolation on identity change — 2026-11-30
+
+### Fixed
+- Customer-scoped UI state is cleared when the authenticated identity changes or logs out, including invoice expansion/details, loading/errors, payment verification/retry state, profile/address fields, checkout terms and idempotency key.
+
+### Tests
+- Added a shared-device feature test covering OTP login as Customer A, cross-customer order/payment denial, logout, and OTP login as Customer B in the same browser session.
+
+---
+
 ## [Unreleased] - Customer account isolation and session-switch regression — 2026-11-30
 
 ### Tests
