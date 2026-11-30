@@ -1,3 +1,17 @@
+## [Unreleased] - Issue #97 multilingual invoice reason QC passed — 2026-11-30
+
+### Issue #97 / PR #100
+- Test-first red phase confirmed by initial TypeScript failure before helper implementation.
+- Implemented Unicode code-point validation (3–500), neutral language copy, and distinct frontend mapping for 422 reason validation, 422 non-editable order/payment state, and 409 stale version.
+- Backend tests confirm Persian, English and mixed reasons are accepted and exact trimmed text persists in audit/history; blank/length boundaries, non-editable paid invoice and stale-version no-mutation covered.
+- Full CI run #46495739371 passed: frontend type-check/tests/build, Pint/PHPStan, 310 Backend tests / 1,769 assertions, MySQL idempotency 4 tests and payment concurrency 1 test.
+- Exact intermittent Staging rejection remains unreproduced; no root cause claimed. PR #100 remains Draft and Issue #97 open pending sanitized runtime evidence.
+
+### Main branch incident
+- Accidental file commit `e47592ee2c8079e9340aaa70aee4fb5f2611ca31` remains on main; both triggered workflows failed before packaging/publish. Deploy refs unchanged; no Staging/Production release. Revert requires explicit owner approval.
+
+---
+
 ## [Unreleased] - Issue #97 test-first implementation and main incident record — 2026-11-30
 
 ### Issue #97 / PR #100
