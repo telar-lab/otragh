@@ -256,7 +256,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       }
     }
     previousAccountUserIdRef.current = nextAccountUserId;
-  }, [currentUser?.id, currentUser?.role]);
+  }, [currentUser?.id, currentUser?.role, currentUser?.address, currentUser?.name, currentUser?.phone, currentUser?.addresses, currentUser?.gender, currentUser?.birthDate]);
 
   // Centralized Account Modal Close Handler
   const handleCloseAccountModal = useCallback(() => {
