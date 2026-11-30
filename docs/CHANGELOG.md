@@ -1,3 +1,22 @@
+## [Unreleased] - POS cash/card-reader tender settlement semantics - 2026-11-30
+
+### Fixed
+- POS order creation records a paid manual tender ledger row for Cash and POS card-reader only after successful order submission. The record uses the exact order amount in IRT, manual_settled state and a paid timestamp; the write is inside the existing POS DB transaction and idempotent replay cannot create a duplicate.
+- POS payment badge receives payment method context: card-to-card pending is labelled awaiting card-to-card review, online pending awaiting bank verification, and cash/POS pending as a manual tender confirmation state rather than bank confirmation.
+- Card-to-card remains unpaid until separate authorized review/approval. Online/Zibal remains unpaid until exact-amount server-side Verify.
+
+### Audit
+- payment.pos_tender_settled records order, method, amount and actor for manual Cash/POS tender.
+
+### Tests
+- Backend regression coverage for Cash and card-reader POS paid ledger records and idempotent replay.
+- Frontend unit coverage for method-specific pending labels.
+
+### Safety
+- No provider HTTP, real payment, real SMS, Staging, Production, migration, cPanel or Cron operation.
+
+---
+
 ## [Unreleased] - Customer account, invoice and payment lifecycle specification - 2026-11-30
 
 ### Added

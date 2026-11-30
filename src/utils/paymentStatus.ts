@@ -71,3 +71,18 @@ export function resolvePublicPaymentUiState(
   if (view.payment_status === 'cancelled') return 'gateway_cancelled';
   return 'valid';
 }
+
+export function resolvePendingPaymentLabel(paymentMethod?: string | null): string {
+  switch (String(paymentMethod ?? '').toLowerCase()) {
+    case 'cash':
+      return 'در انتظار ثبت دریافت نقدی';
+    case 'pos':
+      return 'در انتظار تأیید دریافت کارت‌خوان';
+    case 'card_to_card':
+      return 'در انتظار بررسی کارت‌به‌کارت';
+    case 'online':
+      return 'در انتظار تأیید بانکی';
+    default:
+      return 'در انتظار تأیید پرداخت';
+  }
+}

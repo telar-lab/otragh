@@ -242,3 +242,14 @@ Production فقط وقتی قابل بررسی است که:
 - مالک مجوز صریح همان Production Release را صادر کند.
 
 **هیچ‌یک از تست‌های این Runbook مجوز Production محسوب نمی‌شود.**
+
+### QC-13 — POS tender ledger and payment labels (Issue #82)
+1. Create a test POS Cash order and a separate test POS Card Reader order.
+2. Confirm each successful submission has exactly one paid Payment ledger row with exact order amount, IRT, manual_settled and paid_at.
+3. Replay the same Idempotency-Key/payload and verify no duplicate order, inventory movement or payment ledger row.
+4. Submit a card-to-card test request and verify it remains pending_review with no Paid ledger row until authorized approval.
+5. Verify Sales History, payment filters, order detail, Dashboard and reports agree.
+6. Verify pending labels differ by method: cash, card-reader, card-to-card review and online gateway.
+
+No real payment or SMS. No direct database edits. CI and Staging QC are separate evidence; only owner-confirmed Staging results may be marked PASS.
+

@@ -4,6 +4,7 @@ import {
   normalizePaymentLinkStatus,
   normalizePaymentStatus,
   resolvePublicPaymentUiState,
+  resolvePendingPaymentLabel,
 } from './utils/paymentStatus';
 import type { PublicPaymentLinkView } from './api/payments';
 import { parsePaymentCallbackParams, parseRoute, paymentLinkPath } from './router';
@@ -99,6 +100,14 @@ describe('Zibal Payment Links & Routing Unit Tests', () => {
     assert.equal(normalizePaymentStatus('something_weird'), 'unpaid');
     assert.equal(normalizePaymentLinkStatus('AMOUNT_CHANGED'), 'amount_changed');
     assert.equal(normalizePaymentLinkStatus('unknown_val'), 'active');
+  });
+
+  it('uses payment-method-specific pending labels for POS tenders and card-to-card review', () => {
+    assert.equal(resolvePendingPaymentLabel('cash'), 'در انتظار ثبت دریافت نقدی');
+    assert.equal(resolvePendingPaymentLabel('pos'), 'در انتظار تأیید دریافت کارت‌خوان');
+    assert.equal(resolvePendingPaymentLabel('card_to_card'), 'در انتظار بررسی کارت‌به‌کارت');
+    assert.equal(resolvePendingPaymentLabel('online'), 'در انتظار تأیید بانکی');
+    assert.equal(resolvePendingPaymentLabel(null), 'در انتظار تأیید پرداخت');
   });
 
   it('resolves all 11 PublicPaymentPage UI states with proper precedence', () => {

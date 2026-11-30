@@ -6605,7 +6605,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {order.paymentMethod === 'online' && <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md text-[10px] font-bold">🌐 آنلاین</span>}
                             {order.paymentMethod === 'card_to_card' && <span className="bg-purple-50 text-purple-700 px-2 py-0.5 rounded-md text-[10px] font-bold">💳 کارت به کارت</span>}
                             {order.isSnappfood && <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-md text-[9px] font-extrabold">🛵 اسنپ‌فود</span>}
-                            {PAYMENT_UI_ENABLED && order.paymentStatus && <PaymentStatusBadge status={order.paymentStatus} />}
+                            {PAYMENT_UI_ENABLED && order.paymentStatus && <PaymentStatusBadge status={order.paymentStatus} paymentMethod={order.paymentMethod} />}
                           </div>
                         </td>
                         <td className="p-4">
