@@ -634,8 +634,7 @@ final class OrderService
 
     /**
      * Record a manually confirmed POS tender exactly once.
-     *
-     * @param bool $allowSnappfoodCardToCard Card-to-card is accepted only for Snappfood POS orders.
+     * Card-to-card is accepted only for Snappfood POS orders.
      */
     private function settlePosTender(Order $order, User $actor, bool $allowSnappfoodCardToCard = false): void
     {
@@ -648,7 +647,8 @@ final class OrderService
             && $order->payment_method === PaymentMethod::CardToCard
             && (bool) $order->is_snappfood;
 
-        if (! $isCashOrCardReader && ! $isSnappfoodCardToCard) {
+        $shouldSettle = $isCashOrCardReader || $isSnappfoodCardToCard;
+        if ($shouldSettle === false) {
             return;
         }
 
