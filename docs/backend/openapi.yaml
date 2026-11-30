@@ -1484,7 +1484,7 @@ components:
         legacy_pos_unreconciled_amount: { type: integer, description: Historical POS cash/card-reader invoice value without a Payment ledger row; not counted as paid or customer debt }
     CustomerOrderSummary:
       type: object
-      required: [id, order_number, status, order_type, payment_method, payment_status, payment_reconciliation_required, paid_amount, remaining_amount, subtotal, discount_amount, tax_amount, delivery_fee, total_amount, version]
+      required: [id, order_number, status, order_type, payment_method, payment_status, payment_reconciliation_required, can_retry_payment, paid_amount, remaining_amount, subtotal, discount_amount, tax_amount, delivery_fee, total_amount, version]
       properties:
         id: { type: integer }
         order_number: { type: string }
