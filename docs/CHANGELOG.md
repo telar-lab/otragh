@@ -1,3 +1,11 @@
+## [Unreleased] - Admin customer summary static-analysis correction — 2026-11-30
+
+### Fixed
+- Replaced the unsupported Eloquent `modelKeys()` call on the paginator's base Support Collection with `pluck('id')->all()` before grouped financial-summary calculation. This resolves the PHPStan failure found in CI run [46441057420](https://github.com/telar-lab/otragh/actions/runs/46441057420).
+- Validation is pending on the updated PR head; this correction is not yet considered CI-passed.
+
+---
+
 ## [Unreleased] - Invoice SMS, card-to-card payment links and customer ledger alignment — 2026-11-30
 
 ### Fixed
