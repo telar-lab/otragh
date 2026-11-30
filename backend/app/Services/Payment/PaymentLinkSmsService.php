@@ -58,7 +58,7 @@ final class PaymentLinkSmsService
             $current = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->firstOrFail();
 
             if (
-                $order->payment_method !== PaymentMethod::Online
+                ! in_array($order->payment_method, [PaymentMethod::Online, PaymentMethod::CardToCard], true)
                 || in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
                 || (int) $order->total_amount !== (int) $current->invoice_amount_snapshot
                 || (int) $current->payable_amount !== (int) $order->total_amount
