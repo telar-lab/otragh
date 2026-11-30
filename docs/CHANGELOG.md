@@ -1,3 +1,12 @@
+## [Unreleased] - Full PR and branch inventory refreshed — 2026-12-01
+
+- GitHub returned 55 branches and 50 PRs: 6 open (#32, #96, #98, #99, #100, #101), 44 closed (20 merged, 24 closed unmerged).
+- Branch composition: 5 long-lived refs, 49 PR-specific branch heads (PR #32 uses `develop`), and one orphan `review/zibal-core-f6d35e2`.
+- Existing closed-unmerged branch audit remains valid: six zero-ahead retirement candidates and 18 unique-commit stale/superseded branches. No branch deletion, force update, or mass cleanup was performed.
+- All 55 branches currently report `protected=false`; Issue #39 remains blocked on GitHub ruleset/branch-protection read permissions and repository plan capability.
+
+---
+
 ## [Unreleased] - Staging candidate drift verified — 2026-12-01
 
 - Verified `deploy/staging` package manifest and `public/release.json`: source/release SHA `5c75e019fca8cd140b1c0fc1ef1cf520d700e78c`, build run #46421014372, built at `2026-11-30T12:42:13Z`.
