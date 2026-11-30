@@ -152,6 +152,13 @@ class Phase3OrderingTest extends ApiTestCase
             ->assertJsonPath('data.paid_amount', 0)
             ->assertJsonPath('data.remaining_amount', 120000)
             ->assertJsonPath('data.can_retry_payment', true);
+
+        $this->getJson("/api/v1/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'pending')
+            ->assertJsonPath('data.paid_amount', 0)
+            ->assertJsonPath('data.remaining_amount', 120000)
+            ->assertJsonPath('data.can_retry_payment', true);
     }
 
     public function test_customer_payment_status_endpoint_never_offers_online_retry_for_card_to_card_invoice(): void
