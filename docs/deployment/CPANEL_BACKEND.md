@@ -109,6 +109,9 @@ flock -n /home/CPANEL_USER/tmp/otragh-backend-queue.lock /bin/bash /home/CPANEL_
 
 Set in `$HOME/otragh-app/shared/.env`:
 
+- `QUEUE_CONNECTION=database` — required for the asynchronous admin OTP delivery job and the configured cPanel database worker.
+- `CACHE_STORE=database` — required for shared OTP request locks (`cache_locks`); deploy validation enforces both settings.
+
 - `APP_KEY` (from `php artisan key:generate --show`)
 - `APP_ENV`, `APP_DEBUG=false`, `APP_URL`
 - `DB_*` credentials
