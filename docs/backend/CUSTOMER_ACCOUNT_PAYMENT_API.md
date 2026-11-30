@@ -35,3 +35,16 @@ Inspect Sanctum guard, session driver, OTP login, session regeneration, CSRF, co
 
 ## Backend tests
 Ownership/IDOR, exact amount, duplicate callback, late callback, concurrent settlement, payment-link disabled after paid, aggregate idempotency, stale retry rejection, session regeneration/revocation, remember window expiry and customer isolation.
+
+## Customer payment-status and retry eligibility endpoint
+
+`GET /api/v1/orders/{order}/payment-status` requires an authenticated customer session and order ownership. It returns the latest ledger snapshot only; it does not trust callback query parameters or initiate provider requests.
+
+Response fields: `order_id`, `order_number`, `order_status`, `payment_method`, `payment_status`, `total_amount`, `paid_amount`, `remaining_amount` (nullable for unreconciled legacy POS tenders), `currency`, `can_retry_payment`, `latest_payment`, and sanitized `attempts`.
+
+`can_retry_payment` is server-authoritative. It is false for Card-to-Card, paid, cancelled, voided, active/ambiguous payment reservations and review-required payment states. The customer UI may show a new Online payment action only when this flag is explicitly true. When false and the payment is pending/processing/unknown, the UI may offer a status check but must not start another attempt.
+
+Customer invoice list and detail resources expose `can_retry_payment`; detail also returns paid/remaining amounts and reconciliation status. Cross-customer access returns 403.
+
+---
+
