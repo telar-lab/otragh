@@ -1,3 +1,16 @@
+## [Unreleased] - Snappfood POS card-to-card ledger settlement — 2026-11-30
+
+### Added
+- POS Snappfood card-to-card orders now create one Paid manual-tender Payment ledger row, with exact amount, server settlement timestamp and operator audit.
+- Dashboard and sales reports now expose paid ledger totals grouped by order payment method, distinct from sales/order value.
+- Historical Snappfood POS card-to-card invoices without ledger evidence remain unknown until explicit operator re-confirmation through an audited invoice edit.
+
+### Preserved
+- Public customer Card-to-Card invoice submissions remain pending review until authorized operator approval.
+- No automatic payment-link creation/SMS, historical ledger backfill, real payment operation or Production deployment.
+
+---
+
 ## [Unreleased] - Customer invoice status and safe retry eligibility — 2026-11-30
 
 ### Added
