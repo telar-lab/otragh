@@ -24,6 +24,7 @@ final class AdminCustomerService
     public function __construct(
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
+        private readonly CustomerFinancialSummary $financialSummary,
     ) {}
 
     /**
@@ -64,7 +65,14 @@ final class AdminCustomerService
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sort, $direction);
 
-        return $query->with('addresses')->paginate($perPage);
+        $paginator = $query->with('addresses')->paginate($perPage);
+        $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->modelKeys());
+
+        foreach ($paginator->getCollection() as $customer) {
+            $customer->setAttribute('financial_summary', $summaries[(int) $customer->id]);
+        }
+
+        return $paginator;
     }
 
     /**
