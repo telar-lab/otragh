@@ -4,6 +4,7 @@ import {
   formatPaymentHistoryAmount,
   formatPaymentHistoryDate,
   paymentAttemptStatusLabel,
+  paymentStatusLabel,
 } from '../utils/paymentHistory';
 
 interface CustomerPaymentHistoryProps {
@@ -72,6 +73,9 @@ export function CustomerPaymentHistory({ orderId }: CustomerPaymentHistoryProps)
           به‌روزرسانی
         </button>
       </div>
+      <p className="text-[11px] font-bold text-slate-700">
+        وضعیت فعلی: <span className="text-brand-primary">{paymentStatusLabel(history.payment_status)}</span>
+      </p>
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg bg-slate-50 p-2">
           <span className="block text-[9px] text-slate-500">مبلغ فاکتور</span>
