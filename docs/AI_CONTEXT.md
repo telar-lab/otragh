@@ -100,3 +100,14 @@
 سیاست تسویه کارت‌به‌کارت POS در [ADR-019](decisions/019-pos-card-to-card-settlement-policy.md) ثبت شده است: انتخاب روش به‌تنهایی Paid نمی‌کند و نیازمند تأیید مستقل و Audit است.
 
 PRD و ROADMAP قدیمی در بخش‌هایی Snapshot تاریخی‌اند؛ شرح آن‌ها را بدون تطبیق با کد، تست، OpenAPI و مستندات جاری، حقیقت قطعی فرض نکنید.
+
+
+---
+
+## ۹. وضعیت اجرایی زنده و نقطه ادامه — 2026-11-30
+
+مرجع Snapshot فعلی ممیزی مخزن، وضعیت Branch/PR/Issue، محدودیت‌های Release و گام بعدی در [docs/operations/EXECUTION_STATUS_2026-11-30.md](operations/EXECUTION_STATUS_2026-11-30.md) ثبت می‌شود. این سند جایگزین Refresh زنده GitHub نیست؛ SHAها و وضعیت‌ها باید پیش از هر اقدام دوباره بررسی شوند.
+
+در Snapshot فعلی، `develop` با SHA `05b367ca527d0f8198e0977f94a85f3192f06b9b` و `deploy/staging` با SHA `c2f9afcac46ff8c8e9194f7971ded76a73032b05` مشاهده شده‌اند. تاریخچه این دو شاخه Diverged است و نباید بدون ممیزی ancestry و مسیر انتشار یکپارچه یا منتشر شوند. PR #32 مسدود است؛ PR #96 Draft و CI آن در Run #46476930984 شکست خورده است. جزئیات کامل شواهد و گام بعدی در سند Snapshot آمده است.
+
+قانون مالک درباره Production Freeze لازم‌الاجراست: تا تکمیل ممیزی تمام Issueها/PRها/Branchها، یکپارچه‌سازی، انتشار و QC کامل Staging و تأیید صریح جداگانه مالک، هیچ تغییری در Production مجاز نیست.
