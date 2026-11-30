@@ -1,3 +1,13 @@
+## [Unreleased] - Customer account isolation and session-switch regression — 2026-11-30
+
+### Tests
+- Added a feature test proving customer A cannot read customer B's order or payment-status resource, and that logout followed by OTP login as customer B returns only B's orders and payment state.
+
+### Safety
+- Test-only authentication/session coverage; no remember-window, cookie lifetime, or production authentication policy change.
+
+---
+
 ## [Unreleased] - Payment link synchronization after external settlement — 2026-11-30
 
 ### Tests
