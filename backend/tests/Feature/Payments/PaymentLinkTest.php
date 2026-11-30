@@ -11,11 +11,13 @@ use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Payment\PaymentProvider;
+use App\Services\Sms\SmsProvider;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Mockery;
+use RuntimeException;
 use Tests\ApiTestCase;
 
 class PaymentLinkTest extends ApiTestCase
@@ -291,7 +293,7 @@ class PaymentLinkTest extends ApiTestCase
             'services.card_to_card.iban' => 'IR000000000000000000000000',
         ]);
         config(['services.smsir.payment_link_template_id' => 548987]);
-        $provider = new class implements \App\Services\Sms\SmsProvider
+        $provider = new class implements SmsProvider
         {
             public int $calls = 0;
 
@@ -306,10 +308,10 @@ class PaymentLinkTest extends ApiTestCase
 
             public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
             {
-                throw new \RuntimeException('Payment-link SMS must use Verify.');
+                throw new RuntimeException('Payment-link SMS must use Verify.');
             }
         };
-        $this->app->instance(\App\Services\Sms\SmsProvider::class, $provider);
+        $this->app->instance(SmsProvider::class, $provider);
 
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder(PaymentMethod::CardToCard);
