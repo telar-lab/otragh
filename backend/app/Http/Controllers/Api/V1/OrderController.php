@@ -151,7 +151,7 @@ final class OrderController extends Controller
                             'result_code' => null,
                             'message' => null,
                             'created_at' => $attempt->created_at?->toIso8601String(),
-                            'verified_at' => $attempt->attempt_type !== PaymentAttemptType::Request && $attempt->success
+                            'verified_at' => $attempt->attempt_type === PaymentAttemptType::Verify && $attempt->success
                                 ? $attempt->created_at?->toIso8601String()
                                 : null,
                         ];
@@ -210,6 +210,8 @@ final class OrderController extends Controller
 
     private function paymentAttemptStatus(PaymentAttempt $attempt): string
     {
+        $state = $attempt->meta['state'] ?? null;
+
         if ($attempt->attempt_type === PaymentAttemptType::Request) {
             if ($attempt->success) {
                 return 'redirected';
@@ -218,16 +220,28 @@ final class OrderController extends Controller
             return ($attempt->meta['request_state'] ?? null) === 'unknown' ? 'unknown' : 'failed';
         }
 
-        if ($attempt->success) {
-            return 'verified';
+        if ($attempt->attempt_type === PaymentAttemptType::Verify) {
+            if ($attempt->success) {
+                return 'verified';
+            }
+
+            return match ($state) {
+                'review_required' => 'review_required',
+                'unknown' => 'unknown',
+                'pending', 'processing' => $state,
+                default => 'failed',
+            };
         }
 
-        $state = $attempt->meta['state'] ?? null;
-        if (in_array($state, ['review_required', 'unknown', 'pending', 'processing'], true)) {
-            return $state;
-        }
-
-        return 'failed';
+        // A successful Inquiry/Reconcile call is not proof of settlement.
+        // Inquiry state "paid" still requires a separate server-side Verify.
+        return match ($state) {
+            'review_required' => 'review_required',
+            'paid' => 'processing',
+            'pending' => 'pending',
+            'failed', 'unpaid' => 'failed',
+            default => 'unknown',
+        };
     }
 
     private function customer(Request $request)
