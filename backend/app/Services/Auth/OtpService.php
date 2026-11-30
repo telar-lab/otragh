@@ -117,15 +117,10 @@ final class OtpService
 
             $this->hitOtpRequestLimits($identifier, $ip);
 
-            if ($deliver) {
-                $this->dispatchOtpOrForgetChallenge(
-                    $challenge,
-                    $identifier,
-                    $code,
-                    OtpPurpose::AdminPasswordReset->value,
-                );
-                $this->storeOtpCodeForTesting($challenge, $code);
-            }
+            // Queue the same encrypted job for known and unknown accounts. The job
+            // only delivers when the challenge is linked to a verified admin.
+            SendAdminPasswordOtpJob::dispatch($challenge->id, $code);
+            $this->storeOtpCodeForTesting($challenge, $code);
 
             return $challenge;
         });
