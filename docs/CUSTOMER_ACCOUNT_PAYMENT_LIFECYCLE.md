@@ -82,3 +82,12 @@ CI success is not Staging verification. Record exact source SHA, package SHA, wo
 - This is a Develop implementation slice, not full Issue #83 completion. Invoice detail history polish, session remember policy, full Staging owner QC and remaining acceptance checks are still open.
 
 ---
+
+
+## Develop implementation update — invoice payment history — 2026-11-30
+
+- Customer invoice detail now includes a payment-history panel that fetches the authenticated `/api/v1/orders/{order}/payment-status` snapshot when the invoice is expanded.
+- The panel displays server-derived current payment state, invoice total, verified paid amount, remaining amount (or an explicit reconciliation-required label), and payment attempts in reverse chronological order.
+- Payment attempt records include `attempt_type` (`request`, `verify`, `reconcile`) and a normalized status. A successful Request is only `redirected`; a successful Reconcile/Inquiry whose provider state is `paid` remains `processing`; only a successful Verify is `verified` and receives `verified_at`.
+- Request authority is not exposed as a customer-facing reference number. Provider errors, credentials, raw metadata and card data are not returned by this history representation.
+- Regression coverage now asserts Request → Reconcile → Verify semantics. Session remember-window policy remains unapproved and unchanged. This slice is pending CI and review; no Staging/Production or live payment/SMS activity occurred.

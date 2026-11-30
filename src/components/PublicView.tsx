@@ -56,6 +56,7 @@ import { displaySubscriptionCode, formatBirthDateInput, formatNumericIdentifier,
 import { currencyLabel, formatMoney, formatMoneyValue, resolveDisplayMoneyUnit } from '../utils/currency';
 import { ThermalInvoice } from './ThermalInvoice';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
+import { CustomerPaymentHistory } from './CustomerPaymentHistory';
 import { ONLINE_PAYMENT_ENABLED } from '../config/features';
 import { getCustomerPaymentActions } from '../utils/orderPaymentActions';
 import { useAsyncAction } from './AsyncAction';
@@ -3872,6 +3873,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                             </div>
                                           </div>
                                         </div>
+
+                                        {order.paymentMethod === 'online' && (
+                                          <CustomerPaymentHistory orderId={order.id} />
+                                        )}
 
                                         {/* Items Table - Matches Admin Thermal & POS Invoice format */}
                                         <div className="overflow-x-auto">

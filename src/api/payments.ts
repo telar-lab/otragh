@@ -4,6 +4,7 @@ import type { PaymentStartResult } from './legal';
 
 export interface PaymentAttemptRecord {
   id: number;
+  attempt_type?: 'request' | 'verify' | 'reconcile';
   payment_id: number;
   order_id: number;
   payment_link_id: number | null;

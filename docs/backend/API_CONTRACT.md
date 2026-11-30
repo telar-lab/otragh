@@ -230,3 +230,14 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - `GET /admin/reports/sales` keeps `totals.total_amount` as sales/order value and separately exposes `totals.paid_amount` plus `totals.paid_by_method` from Paid ledger rows. The selected order date range and optional payment-method/status filters apply to this ledger aggregate.
 - POS cash/card-reader behavior remains manually settled as before. Snappfood POS card-to-card uses the same auditable manual settlement semantics. Public customer Card-to-Card receipt approval remains a separate flow.
 - Historical POS Snappfood card-to-card invoices with no Payment row remain unknown until explicit operator re-confirmation. No silent migration or backfill is allowed.
+
+
+## Customer payment attempt history (Issue #83)
+
+`GET /api/v1/orders/{order}/payment-status` returns `attempts` ordered by ascending database ID for a stable event sequence. Each item includes `attempt_type` (`request`, `verify`, `reconcile`) and a normalized `status`.
+
+- A successful `request` attempt means the gateway session was created (`redirected`), not that funds were collected.
+- A successful `verify` attempt is the only attempt type exposed as `verified` and receives `verified_at`.
+- A successful `reconcile`/Inquiry call is not settlement proof. Provider state `paid` remains `processing` until server-side Verify succeeds.
+- Failed/ambiguous Verify and Reconcile results preserve `unknown`, `pending`, `processing`, or `review_required` where applicable; they are not promoted to Paid.
+- Request authority is not exposed as `ref_number`; no raw error text, provider secrets, card data or internal metadata is returned.

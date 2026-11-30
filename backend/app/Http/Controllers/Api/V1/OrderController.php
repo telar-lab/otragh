@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\PaymentAttemptType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelOrderRequest;
 use App\Http\Requests\StoreOrderFeedbackRequest;
@@ -131,28 +132,32 @@ final class OrderController extends Controller
                 'updated_at' => $latest->updated_at?->toIso8601String(),
             ],
             'attempts' => $order->payments
-                ->flatMap(static function (Payment $payment) use ($order): array {
-                    return $payment->attempts->map(static function (PaymentAttempt $attempt) use ($payment, $order): array {
+                ->flatMap(function (Payment $payment) use ($order): array {
+                    return $payment->attempts->map(function (PaymentAttempt $attempt) use ($payment, $order): array {
                         return [
                             'id' => $attempt->id,
                             'payment_id' => $payment->id,
                             'order_id' => $order->id,
                             'payment_link_id' => $payment->payment_link_id,
                             'gateway' => 'zibal',
-                            'status' => $attempt->success ? 'verified' : ($payment->status->value === 'failed' ? 'failed' : 'pending'),
+                            'attempt_type' => $attempt->attempt_type->value,
+                            'status' => $this->paymentAttemptStatus($attempt),
                             'amount' => (int) $payment->amount,
                             'currency' => 'IRT',
                             'track_id' => null,
-                            'ref_number' => $attempt->provider_ref,
+                            'ref_number' => $attempt->attempt_type === PaymentAttemptType::Request ? null : $attempt->provider_ref,
                             'card_number' => null,
                             'gateway_status' => $attempt->provider_status_code,
                             'result_code' => null,
                             'message' => null,
                             'created_at' => $attempt->created_at?->toIso8601String(),
-                            'verified_at' => $attempt->success ? $attempt->created_at?->toIso8601String() : null,
+                            'verified_at' => $attempt->attempt_type === PaymentAttemptType::Verify && $attempt->success
+                                ? $attempt->created_at?->toIso8601String()
+                                : null,
                         ];
                     })->all();
                 })
+                ->sortBy('id')
                 ->values()
                 ->all(),
         ]);
@@ -201,6 +206,42 @@ final class OrderController extends Controller
             'updated_at' => $order->updated_at?->toIso8601String(),
             'estimated_ready_at' => $order->estimated_ready_at?->toIso8601String(),
         ])->withHeaders(['ETag' => $etag]);
+    }
+
+    private function paymentAttemptStatus(PaymentAttempt $attempt): string
+    {
+        $state = $attempt->meta['state'] ?? null;
+
+        if ($attempt->attempt_type === PaymentAttemptType::Request) {
+            if ($attempt->success) {
+                return 'redirected';
+            }
+
+            return ($attempt->meta['request_state'] ?? null) === 'unknown' ? 'unknown' : 'failed';
+        }
+
+        if ($attempt->attempt_type === PaymentAttemptType::Verify) {
+            if ($attempt->success) {
+                return 'verified';
+            }
+
+            return match ($state) {
+                'review_required' => 'review_required',
+                'unknown' => 'unknown',
+                'pending', 'processing' => $state,
+                default => 'failed',
+            };
+        }
+
+        // A successful Inquiry/Reconcile call is not proof of settlement.
+        // Inquiry state "paid" still requires a separate server-side Verify.
+        return match ($state) {
+            'review_required' => 'review_required',
+            'paid' => 'processing',
+            'pending' => 'pending',
+            'failed', 'unpaid' => 'failed',
+            default => 'unknown',
+        };
     }
 
     private function customer(Request $request)
