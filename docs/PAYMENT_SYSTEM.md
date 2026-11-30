@@ -7,6 +7,8 @@
 ---
 
 ## Admin customer financial summary and invoice-history query contract
+- The admin customer detail UI must not substitute legacy `total_orders` for the ledger-derived active invoice count. If `financial_summary` is unavailable, show an unavailable state for the count as well as monetary metrics.
+
 
 - The admin customer-list batch must obtain page IDs from the paginator's base Support Collection using `pluck('id')->all()`; do not call Eloquent-only `modelKeys()` on that collection. PHPStan must pass before this optimization is accepted.
 
