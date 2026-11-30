@@ -1,3 +1,15 @@
+## [Unreleased] - PR #96 Pint formatting diagnosis — 2026-11-30
+
+### Fixed
+- Identified the exact failure in CI run #46476930984: Laravel Pint `class_attributes_separation` in `backend/tests/Feature/Auth/AdminPasswordResetTest.php`.
+- Applied a formatting-only correction on PR #96 head `15eada3a3b7ef417231da8be1f905e568dda5ac9`; no test assertions, OTP behavior or security controls changed.
+
+### Validation
+- The original run passed frontend type-check, all 78 frontend tests and the production frontend build; backend quality gates stopped at Pint and the MySQL/InnoDB gates were skipped.
+- Fresh CI run #46484383643 on the corrected head is in progress. No green result is claimed.
+
+---
+
 ## [Unreleased] - Repository execution continuity snapshot — 2026-11-30
 
 ### Documentation
