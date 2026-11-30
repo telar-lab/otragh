@@ -1,18 +1,3 @@
-## OTP admin-recovery timing and queue gate — 2026-11-30
-
-PR #96 / Issue #23 now proposes moving admin password-recovery OTP delivery out of the HTTP request path:
-
-- Both known and unknown/ineligible admin recovery requests enqueue the same `SendAdminPasswordOtpJob`.
-- The job implements Laravel `ShouldBeEncrypted`; the OTP code is not stored as plaintext in the database queue payload.
-- A challenge is deliverable only when it is still active, belongs to `AdminPasswordReset`, has a non-null admin user, and the admin still has a verified phone matching the challenge's normalized destination. Dummy challenges have `user_id=null` and the job exits without invoking a delivery channel.
-- The job uses one attempt to avoid duplicate SMS after an ambiguous provider timeout. If all customer-facing channels fail, the failed-job hook deletes the unconsumed challenge and logs only its challenge ID and exception class.
-- `EnvironmentValidator` now requires `QUEUE_CONNECTION=database` and `CACHE_STORE=database` for deploy, matching the documented cPanel database worker and shared cache locks. The database cache migration creates `cache_locks`.
-- The Staging cPanel Cron guide documents the database queue worker. This repository evidence does not prove the current private Staging env values or live worker execution; verify sanitized runtime evidence before accepting the feature.
-
-CI and Staging acceptance are separate. Keep PR #96 Draft and Issue #23 open until full CI passes, Staging queue/cache configuration and worker execution are verified, and the owner-controlled OTP QC confirms delivery without account-existence disclosure. No real SMS or deployment is part of CI.
-
----
-
 # Otragh — Payment Release & Staging Handoff
 
 **آخرین بازبینی:** 2026-11-29  
