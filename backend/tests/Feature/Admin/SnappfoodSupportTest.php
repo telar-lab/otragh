@@ -267,7 +267,7 @@ class SnappfoodSupportTest extends ApiTestCase
         ])->assertStatus(422)->assertJsonValidationErrors('payment_method');
     }
 
-    public function test_admin_can_edit_a_snappfood_order_back_to_cash(): void
+    public function test_admin_cannot_edit_newly_settled_snappfood_order_back_to_cash(): void
     {
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create();
@@ -295,17 +295,23 @@ class SnappfoodSupportTest extends ApiTestCase
 
         $orderId = (int) $created->json('data.order.id');
         $version = (int) $created->json('data.order.version');
+        $order = Order::query()->findOrFail($orderId);
+
+        $this->assertSame('paid', $order->effectivePaymentStatus()->value);
+        $this->assertSame(1, Payment::query()->where('order_id', $orderId)->count());
 
         $this->withHeaders($this->sessionHeaders())
             ->patchJson("/api/v1/admin/orders/{$orderId}", [
                 'version' => $version,
-                'reason' => 'اصلاح روش پرداخت',
+                'reason' => 'تلاش برای تغییر روش پرداخت فاکتور تسویه‌شده',
                 'payment_method' => 'cash',
                 'is_snappfood' => false,
             ])
-            ->assertOk()
-            ->assertJsonPath('data.order.payment_method', 'cash')
-            ->assertJsonPath('data.order.is_snappfood', false);
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('order');
+
+        $this->assertSame(PaymentMethod::CardToCard, $order->fresh()->payment_method);
+        $this->assertSame(1, Payment::query()->where('order_id', $orderId)->count());
     }
 
     public function test_customer_notes_are_limited_to_500_characters_on_create_and_update(): void
@@ -376,6 +382,7 @@ class SnappfoodSupportTest extends ApiTestCase
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create();
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $item = MenuItem::factory()->create(['price' => 50000]);
 
         $order = Order::query()->create([
             'order_number' => 'T-'.Str::upper(Str::random(8)),
@@ -395,6 +402,17 @@ class SnappfoodSupportTest extends ApiTestCase
             'accepted_terms_hash' => hash('sha256', 'pos'),
             'accepted_terms_at' => now('UTC'),
             'version' => 1,
+        ]);
+        $order->items()->create([
+            'menu_item_id' => $item->id,
+            'name' => $item->name,
+            'unit' => 'portion',
+            'unit_price' => 50000,
+            'quantity' => 1,
+            'line_subtotal' => 50000,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'sort_order' => 0,
         ]);
 
         $this->actingAs($admin)->withHeaders($this->sessionHeaders())
