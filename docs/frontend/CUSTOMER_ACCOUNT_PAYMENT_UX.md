@@ -32,3 +32,13 @@ Legacy POS cash/card-reader invoices with no Payment ledger row show an unknown/
 
 ## Frontend tests
 Cover lifecycle badge mapping, pay CTA visibility, status refresh after return, stale-cache invalidation, duplicate submit prevention, invoice sorting/filtering, customer switch/logout cleanup and responsive empty/loading/error states.
+
+## Customer payment actions — server-authorized retry
+
+- Card-to-Card invoices never show the customer Zibal pay/retry action; payment continues through the operator-created public Card-to-Card link.
+- The Online retry action is shown only when `can_retry_payment === true` in the latest customer order/status response.
+- For pending, processing or unknown Online payments where retry is not safe, show status-check only. Never expose a second start action while an active/ambiguous reservation exists.
+- Refresh payment status, paid/remaining amounts and retry eligibility when invoice detail opens and after gateway return. A missing retry flag is false.
+
+---
+
