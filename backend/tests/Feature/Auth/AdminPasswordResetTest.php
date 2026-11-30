@@ -7,7 +7,6 @@ use Tests\ApiTestCase;
 
 class AdminPasswordResetTest extends ApiTestCase
 {
-
     public function test_admin_password_otp_response_does_not_disclose_account_existence(): void
     {
         $this->seed(AdminUserSeeder::class);
