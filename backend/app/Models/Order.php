@@ -274,11 +274,14 @@ class Order extends Model
             return false;
         }
 
-        return ! $payments->contains(fn (Payment $payment): bool =>
-            $payment->active_order_id === $this->id
-            || $payment->review_required_at !== null
-            || $payment->request_state === 'unknown'
-        );
+        if ($payments->contains(fn (Payment $payment): bool => (int) $payment->active_order_id === (int) $this->id)) {
+            return false;
+        }
+
+        $latest = $payments->sortByDesc('id')->first();
+
+        return $latest === null
+            || ($latest->review_required_at === null && $latest->request_state !== 'unknown');
     }
 
     /**
