@@ -4013,7 +4013,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                                   </button>
                                                 )}
                                               </>
-                                            )}}
+                                            )}
 
                                             {(order.status === 'cancelled' || order.status === 'voided') && (
                                               <button
