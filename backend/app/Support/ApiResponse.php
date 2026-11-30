@@ -14,7 +14,7 @@ final class ApiResponse
             $payload['meta'] = $meta;
         }
 
-        return response()->json($payload, $status, $headers);
+        return response()->json($payload, $status);
     }
 
     public static function error(
@@ -35,6 +35,6 @@ final class ApiResponse
             $payload['errors'] = $errors;
         }
 
-        return response()->json($payload, $status);
+        return response()->json($payload, $status, $headers);
     }
 }
