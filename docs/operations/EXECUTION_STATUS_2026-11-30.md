@@ -60,7 +60,7 @@
 
 ### Branch comparison findings
 
-- GitHub REST `/branches?per_page=100` returned **55 branches**. The live open-PR listing returned **6 open PRs**: #32, #96, #98, #99, #100 and #101. PR #32 is non-Draft and remains blocked; the other five are Draft. The current branch list includes the Issue #97 feature branch and the corrective PR #101 branch. The full historical all-PR count and closed-branch retirement analysis have not yet been revalidated in this refresh; do not rely on the older 48-PR count without a fresh all-state query.
+- GitHub REST `/branches?per_page=100` returned **55 branches**; `/pulls?state=all&per_page=100` returned **50 PRs**: 6 open (#32, #96, #98, #99, #100, #101) and 44 closed (20 merged, 24 closed unmerged). Of the 55 branches, 5 are long-lived refs, 49 are PR-specific branch heads (PR #32 uses `develop`), and one orphan branch has no PR: `review/zibal-core-f6d35e2`. The 24 closed-unmerged branch audit remains as previously documented: six zero-ahead candidates and 18 stale/superseded unique-commit branches; none has been deleted.
 - The 24 closed-unmerged PR branches were compared against current `develop`: six have **0 unique commits** (PR #63, #62, #61, #59, #57, #54); the other 18 have unique commits. Content review shows these are stale/superseded rather than merge candidates:
   - PRs #76/#75/#74: old Q1–Q6/DB preflight implementation and tests; superseded by merged PR #77's exact release approval + SHA contract.
   - PRs #73/#72/#71: old reconciliation scheduler/guard; current `routes/console.php` is identical to the branch version and current Develop contains the later gated implementation via PR #64.
