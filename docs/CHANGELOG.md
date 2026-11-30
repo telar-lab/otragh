@@ -1,3 +1,13 @@
+## [Unreleased] - Payment link synchronization after external settlement — 2026-11-30
+
+### Tests
+- Added a regression proving that a public payment link is synchronized to Paid when its invoice is settled through the customer's normal checkout path, and that the admin API blocks creation of another link.
+
+### Safety
+- Test fixture only; no provider call, real payment/SMS, migration, Staging or Production operation.
+
+---
+
 ## [Unreleased] - Customer session continuity regression coverage — 2026-11-30
 
 ### Tests
