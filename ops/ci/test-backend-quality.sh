@@ -62,16 +62,21 @@ grep -Fq 'DEPLOY_BRANCH: deploy/staging' "$workflow" || {
   exit 1
 }
 for flag in VITE_PAYMENT_LINKS VITE_ONLINE_PAYMENT VITE_CARD_TO_CARD; do
-  grep -Fq "$flag: 'true'" "$workflow" || {
-    echo "Staging build must enable $flag." >&2
+  grep -Fq "$flag: 'false'" "$workflow" || {
+    echo "Staging build must keep $flag disabled until payment QC is approved." >&2
     exit 1
   }
 done
+frontend_workflow="$project_root/.github/workflows/frontend-cpanel.yml"
+grep -Fq "VITE_CARD_TO_CARD: 'false'" "$frontend_workflow" || {
+  echo "Standalone frontend build must keep VITE_CARD_TO_CARD disabled until payment QC is approved." >&2
+  exit 1
+}
 if grep -A3 -F 'branches:' "$workflow" | grep -Fq '      - main'; then
   echo "Backend staging release must not publish from main." >&2
   exit 1
 fi
-echo "Backend develop-to-staging trigger and payment feature flags passed"
+echo "Backend develop-to-staging trigger and disabled staging payment feature flags passed"
 
 deploy_script="$project_root/ops/cpanel/deploy-backend.sh"
 poll_script="$project_root/ops/cpanel/poll-and-deploy-backend.sh"
