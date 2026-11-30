@@ -225,7 +225,10 @@ class Order extends Model
      */
     public function hasUnreconciledLegacyPosTender(): bool
     {
-        if (! in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
+        $isManualTender = in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)
+            || ($this->payment_method === PaymentMethod::CardToCard && (bool) $this->is_snappfood);
+
+        if (! $isManualTender) {
             return false;
         }
 
