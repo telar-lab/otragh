@@ -1,3 +1,23 @@
+## [Unreleased] - Invoice SMS, card-to-card payment links and customer ledger alignment — 2026-11-30
+
+### Fixed
+- Manual invoice SMS can now be requested for active invoices regardless of payment method; cancelled and voided invoices remain blocked. No automatic SMS dispatch was introduced.
+- Payment links can now be created for unpaid Online and Card-to-Card invoices. Card-to-Card links remain active through public-link synchronization and support manual receipt submission and operator approval.
+- Card-to-Card invoice links expose only the configured Card-to-Card flow; they do not offer Zibal checkout. Online invoices retain the existing Zibal and optional Card-to-Card choices.
+- Payment-link SMS can be manually dispatched or resent for Card-to-Card invoices while retaining template, expiry, amount-snapshot, paid-state, idempotency and resend-limit guards.
+- Admin customer profile and invoice history now expose the same ledger-derived paid, outstanding and reconciliation information used by customer account summaries. Historical POS reconciliation remains explicit; no automatic payment backfill is performed.
+
+### Tests
+- Added coverage for manual invoice SMS on unpaid Online invoices.
+- Added coverage for creating and manually sending a Card-to-Card payment link, public Card-to-Card receipt submission, and rejection of Zibal start for Card-to-Card invoices.
+- Extended card-to-card approval coverage to verify admin customer financial summary and invoice history consistency.
+
+### Safety
+- Existing operator-driven workflow is preserved: no automatic invoice SMS, no automatic payment-link creation, and no automatic link SMS.
+- Develop branch only. No Staging/Production deployment, live migration, real SMS or real payment operation.
+
+---
+
 ## [Unreleased] - Customer financial summary and invoice payment state — 2026-11-30
 
 ### Added
