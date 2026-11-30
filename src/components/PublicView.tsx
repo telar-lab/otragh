@@ -272,7 +272,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       const res = await fetchOrderPaymentStatus(orderId, trackId);
       setPaymentVerificationMap((prev) => ({ ...prev, [orderId]: res }));
       setAccountOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: res.payment_status, paidAmount: res.paid_amount, remainingAmount: res.remaining_amount } : o)),
+        prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: res.payment_status, paidAmount: res.paid_amount, remainingAmount: res.remaining_amount ?? undefined, canRetryPayment: res.can_retry_payment } : o)),
       );
       try {
         const profile = await fetchCustomerProfile();
@@ -3572,7 +3572,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                 <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? 'animate-spin' : ''}`} />
                                 <span>بررسی مجدد وضعیت پرداخت</span>
                               </button>
-                              {targetOrder && targetOrder.status !== 'cancelled' && targetOrder.status !== 'voided' && resolvedStatus !== 'paid' && (
+                              {targetOrder && targetOrder.paymentMethod === 'online' && targetOrder.canRetryPayment && targetOrder.status !== 'cancelled' && targetOrder.status !== 'voided' && resolvedStatus !== 'paid' && (
                                 <button
                                   type="button"
                                   disabled={paymentRetryOrderId === targetOrder.id}
