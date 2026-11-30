@@ -112,5 +112,5 @@ CI success is not Staging verification. Record exact source SHA, package SHA, wo
 
 - Customer A may list and read only A's orders and payment-status snapshots. Attempts to read Customer B's order detail or payment-status endpoint must be denied.
 - After A logs out and the same browser authenticates as B, the orders list and payment-status resources must contain only B's data; A's resources remain denied.
-- Frontend account-scoped state (orders, addresses, financial summary and payment verification snapshots) is reset when the authenticated customer identity changes.
+- Frontend account-scoped state (orders, addresses, financial summary, expanded invoice/detail loading/errors, payment verification/retry state, profile/address fields, checkout terms and idempotency key) is reset when the authenticated customer identity changes or logs out.
 - This regression does not change session lifetime, browser-restart persistence, cookie flags or remember policy.
