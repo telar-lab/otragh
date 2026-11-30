@@ -1,3 +1,10 @@
+## [Unreleased] - Admin customer summary unavailable-state consistency — 2026-11-30
+
+### Fixed
+- The customer detail UI no longer falls back to legacy `totalOrders` when rendering the active-invoice count. If the authoritative ledger-backed summary is missing, the count is shown as unavailable, matching the paid, outstanding and invoice-value metrics.
+
+---
+
 ## [Unreleased] - Admin customer summary static-analysis correction — 2026-11-30
 
 ### Fixed
