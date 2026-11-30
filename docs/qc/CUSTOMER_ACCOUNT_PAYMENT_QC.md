@@ -60,3 +60,14 @@ Use fake/sandbox provider fixtures only. No real payment or SMS operation.
 - [ ] `POST /api/v1/auth/logout` returns `logged_out=true`.
 - [ ] A subsequent `GET /api/v1/me` returns 401, proving server-side invalidation.
 - [ ] Do not change session lifetime, browser-close behavior, cookie scope or remember-window policy without explicit owner approval.
+
+
+## Public payment-link synchronization after external settlement — Develop regression
+
+- [ ] Create an active public payment link for an unpaid Online invoice.
+- [ ] Settle the invoice through the normal customer checkout path (not through the public link) using a verified sandbox/fake Payment ledger row.
+- [ ] Open/refresh the old public link; it must report `link_status=paid`, `payment_status=paid` and the ledger-derived paid amount.
+- [ ] Confirm the public payment page does not offer a pay/retry action.
+- [ ] Confirm the link's `active_order_id` is cleared.
+- [ ] Confirm the admin link endpoint reports the invoice as paid, remaining amount zero and `can_create_link=false`.
+- [ ] No second link is created; no real provider call or SMS is performed.
