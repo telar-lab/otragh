@@ -1,9 +1,21 @@
+## Critical exception — accidental main commit — 2026-11-30
+
+- A GitHub `create_file` call for `src/utils/adminOrderEdit.ts` omitted the branch parameter and therefore committed the file directly to `main`.
+- Accidental commit: `e47592ee2c8079e9340aaa70aee4fb5f2611ca31`; current `main` head is that SHA. This violates the owner's Production Freeze / no-main-change instruction.
+- The resulting push triggered two Actions runs:
+  - Backend run [#46494390128](https://github.com/telar-lab/otragh/actions/runs/46494390128) failed in backend quality before release packaging; package/publish steps were skipped.
+  - Frontend run [#46494390002](https://github.com/telar-lab/otragh/actions/runs/46494390002) failed the high-severity dependency audit; package/publish steps were skipped.
+- Verified deploy refs remain unchanged after both runs: `deploy/staging=c2f9afcac46ff8c8e9194f7971ded76a73032b05`, `deploy/frontend=bf0df69ced065935a4b543178c9c3fbc9203d709`, `deploy/production=68ca2ec99a337a714b353e9ebd362bf2b5e5963c`. No Staging or Production release occurred.
+- No further `main` or deploy-branch mutation will be made. The single accidental file commit remains on `main`; **explicit owner approval is required before reverting it**. The intended helper file was separately created on the correct Issue #97 feature branch.
+
+---
+
 # Otragh — Execution Status & Continuity Snapshot
 
 **Snapshot date:** 2026-11-30  
 **Repository:** https://github.com/telar-lab/otragh  
 **Scope:** Repository/release audit, PR #96 OTP review, PR #99 Staging payment-flag correction, and cross-agent continuity.  
-**Status:** Changes are confined to Draft PR branches #96 and #99 plus the docs continuity branch. No merge, workflow dispatch, deployment, migration, private environment mutation, SMS send, payment operation, or Production change was performed.
+**Status:** Draft PR branches #96, #99, #100 and the docs continuity branch are active. One accidental file commit reached `main` (see critical exception above); its two CI workflows failed before package/publish and deploy refs remain unchanged. No Staging/Production release, SMS, payment, migration or private environment mutation occurred. Do not modify `main` further without owner approval.
 
 > This file is a dated evidence snapshot, not a substitute for refreshing GitHub, CI, or runtime state before the next action. GitHub branch/PR/Issue state is authoritative for repository facts; runtime claims require Staging evidence.
 
@@ -76,6 +88,17 @@
 - Full CI [#46490301218](https://github.com/telar-lab/otragh/actions/runs/46490301218) passed on latest head: frontend checks/build, backend quality, MySQL/InnoDB idempotency and payment reservation concurrency gates.
 - PR remains Draft pending review. Do not dispatch Staging until the fix is integrated and the exact resulting Develop SHA is separately approved.
 
+### Issue #97 / PR #100 — invoice edit reason reliability
+
+- Category: **QC Bug Report**.
+- Issue: https://github.com/telar-lab/otragh/issues/97
+- Draft PR: https://github.com/telar-lab/otragh/pull/100
+- Branch: `fix/issue-97-invoice-edit-reason-2026-11-30`; current head `d8f9dbbe6699a6d46de53ea0f95519bc62386914`.
+- Static trace of current Develop and Staging package source `5c75e019...` found no language-specific backend rule: frontend checks only trim/length (but misleadingly says Persian), backend requires string min 3 / max 500, and service stores the reason in history/audit.
+- Non-editable order/payment state is a 422 `errors.order`; invalid reason is 422 `errors.reason`; stale optimistic version is HTTP 409. Existing frontend mapping did not distinguish these validation keys.
+- Test-first red phase confirmed: initial test-only CI [#46494047008](https://github.com/telar-lab/otragh/actions/runs/46494047008) failed TypeScript exactly because the planned helper was absent. Helper and UI/backend corrections are now committed; current CI [#46494988032](https://github.com/telar-lab/otragh/actions/runs/46494988032) is in progress. No pass claim.
+- No Staging/Production invoice was modified. Do not weaken paid/cancelled/voided restrictions or optimistic locking. Exact runtime rejection remains unreproduced without a failing request/response.
+
 ## 4. Open Issues — live search snapshot
 
 GitHub search returned **26 open Issues total**, including excluded #6. Therefore **25 open Issues are in current scope**:
@@ -114,4 +137,4 @@ Priority evidence already visible in this audit:
 
 ### Next-agent prompt
 
-Continue Otragh from this snapshot. First refresh live GitHub state and read `AGENTS.md`, `docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md`, `docs/AI_CONTEXT.md`, this file, Issue #23 and PR #96. PR #96 head `75c36a5cc75502eb09493ede60dd91a1ce962ca1` passed full CI in run #46490948382: frontend checks/build, Pint/PHPStan, 315 Backend tests / 1,788 assertions and both MySQL/InnoDB concurrency gates. It implements encrypted asynchronous admin OTP delivery with identical queue path for known and unknown accounts, dummy non-delivery, and deploy validation requiring database queue/cache. Continue with branch content mapping and sanitized Staging runtime verification. PR #99's payment flags correction passed full CI run #46490301218; both PRs remain Draft pending review. Do not dispatch Staging until the payment-flag fix is integrated and the exact source SHA is approved. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence. Do not dispatch Staging until the payment-flag fix is integrated and the exact source SHA is approved. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence. Do not dispatch Staging until the payment-flag fix is integrated and the exact source SHA is approved. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence.
+Continue Otragh from this snapshot. First refresh live GitHub state and read `AGENTS.md`, `docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md`, `docs/AI_CONTEXT.md`, this file, Issue #23 and PR #96. PR #96 head `75c36a5cc75502eb09493ede60dd91a1ce962ca1` passed full CI in run #46490948382: frontend checks/build, Pint/PHPStan, 315 Backend tests / 1,788 assertions and both MySQL/InnoDB concurrency gates. PR #99 payment flags correction passed full CI run #46490301218. PR #100 / Issue #97 is active with a confirmed test-first red run and current implementation CI pending. One accidental file commit is on main; no deploy refs changed, and owner approval is required before reverting it. Do not dispatch Staging until the payment-flag fix is integrated and the exact source SHA is approved. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence. Do not dispatch Staging until the payment-flag fix is integrated and the exact source SHA is approved. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence. Do not dispatch Staging until the payment-flag fix is integrated and the exact source SHA is approved. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence.
