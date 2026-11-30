@@ -1,5 +1,21 @@
 import type { PaymentAttemptRecord } from '../api/payments';
 
+export function paymentStatusLabel(status: string): string {
+  switch (status) {
+    case 'paid': return 'پرداخت تأیید شده';
+    case 'unpaid': return 'پرداخت‌نشده';
+    case 'redirected': return 'منتظر تکمیل پرداخت';
+    case 'pending': return 'در انتظار نتیجه';
+    case 'processing': return 'در حال بررسی';
+    case 'failed': return 'پرداخت ناموفق';
+    case 'cancelled': return 'لغو شده';
+    case 'expired': return 'منقضی شده';
+    case 'review_required': return 'نیازمند بررسی اپراتور';
+    case 'unknown': return 'وضعیت نامشخص';
+    default: return 'وضعیت ثبت نشده';
+  }
+}
+
 export function paymentAttemptStatusLabel(status: PaymentAttemptRecord['status']): string {
   switch (status) {
     case 'redirected': return 'درگاه پرداخت ایجاد شد';
