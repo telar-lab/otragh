@@ -49,11 +49,11 @@
 
 - URL: https://github.com/telar-lab/otragh/pull/96
 - Open Draft; 21 commits, 12 changed files; target `develop`.
-- Original failing head: `9e7650f5ba00f7acf88c483f5e8d5f480fa8adfe`; formatting-only correction: `15eada3a3b7ef417231da8be1f905e568dda5ac9`; current head after functional/header and test-fixture corrections: `262741d8b2c02a6c09f26661477c5a35ed637d03`; base SHA: `05b367ca527d0f8198e0977f94a85f3192f06b9b`.
+- Original failing head: `9e7650f5ba00f7acf88c483f5e8d5f480fa8adfe`; formatting-only correction: `15eada3a3b7ef417231da8be1f905e568dda5ac9`; intermediate head after header and test-fixture corrections: `262741d8b2c02a6c09f26661477c5a35ed637d03`; latest head after PHPStan correction: `94be924e25fa369348e82ac708d1a0f817c52ebe`; base SHA: `05b367ca527d0f8198e0977f94a85f3192f06b9b`.
 - Intended implementation includes configurable hourly/daily phone and IP limits, shared phone/IP locks, normalized-phone cooldown, Retry-After, atomic invalid-attempt counting, row-locked challenge consumption, and generic unknown-account responses.
 - CI run: https://github.com/telar-lab/otragh/actions/runs/46476930984 — **FAILED** on the backend quality-gates step. Frontend type-check, unit tests and production build passed; MySQL/InnoDB gates were skipped after the backend gate failed. Do not describe this PR as CI-passed or merge-ready.
 - PR description identifies unresolved requirements: response-time equivalence for admin recovery is not proven while SMS dispatch is synchronous; Staging lock enforcement requires a shared lock-capable cache configuration.
-- The first failure was a Pint formatting issue; the second run exposed missing Retry-After header propagation and two stale 422 test fixtures. Fixes are committed; current CI run #46485154085 must pass before any merge consideration.
+- Run #46485154085 exposed a PHPStan issue in the header-forwarding change after Pint and frontend gates passed; the scope error is fixed in commit `94be924e...`. Current CI run #46485517360 must pass before any merge consideration.
 
 ## 4. Open Issues — live search snapshot
 
@@ -89,8 +89,8 @@ Priority evidence already visible in this audit:
 
 ## 7. Single next step
 
-**Verify CI run #46485154085 on PR #96 head `262741d8b2c02a6c09f26661477c5a35ed637d03`.** If it fails, inspect the exact new failure and correct it without weakening gates. If it passes, review the still-open response-time-equivalence and Staging shared-cache-lock requirements before considering the PR ready for review.
+**Verify CI run #46485517360 on PR #96 head `94be924e25fa369348e82ac708d1a0f817c52ebe`.** If it fails, inspect the exact new failure and correct it without weakening gates. If it passes, review the still-open response-time-equivalence and Staging shared-cache-lock requirements before considering the PR ready for review.
 
 ### Next-agent prompt
 
-Continue Otragh from this snapshot. First refresh live GitHub state and read `AGENTS.md`, `docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md`, `docs/AI_CONTEXT.md`, this file, Issue #23 and PR #96. Verify GitHub Actions run #46485154085 on current PR #96 head `262741d8b2c02a6c09f26661477c5a35ed637d03`. Run #46476930984 failed at Pint; run #46484383643 then exposed five missing Retry-After headers and two stale validation-log test fixtures. Both causes are fixed without weakening assertions; OpenAPI now documents Retry-After. If the queued run fails, inspect exact logs and fix without weakening tests. Keep PR #96 Draft until full CI, timing/cache requirements and Staging evidence are satisfied. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence.
+Continue Otragh from this snapshot. First refresh live GitHub state and read `AGENTS.md`, `docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md`, `docs/AI_CONTEXT.md`, this file, Issue #23 and PR #96. Verify GitHub Actions run #46485517360 on current PR #96 head `94be924e25fa369348e82ac708d1a0f817c52ebe`. Earlier runs found a Pint style issue, missing Retry-After propagation, two stale validation fixtures, and then a PHPStan scope error in the first header-forwarding edit. The latest correction scopes headers only to error responses; success responses remain unchanged. If the queued run fails, inspect exact logs and fix without weakening tests. Keep PR #96 Draft until full CI, timing/cache requirements and Staging evidence are satisfied. Do not merge PR #32, change `main`, touch `deploy/production`, or deploy to Staging/Production. Production Freeze remains active. After the stage, update relevant docs, append a dated record to Notion page “Otragh — Execution Control & Continuity Log”, and return one next step with exact evidence.
