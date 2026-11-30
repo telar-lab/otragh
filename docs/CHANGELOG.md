@@ -1,3 +1,18 @@
+## [Unreleased] - Preserve OTP Retry-After headers — 2026-11-30
+
+### Fixed
+- API exception rendering now forwards the original HTTP exception headers into the standardized JSON response, preserving `Retry-After` on 429 responses.
+- Updated failed-API logging tests to use genuinely invalid phone input; valid unknown customer login requests retain the intended generic accepted response.
+
+### Tests
+- Existing OTP feature assertions cover `Retry-After` for daily phone/IP limits, lock contention, resend cooldown and verification-attempt exhaustion.
+- OpenAPI now documents the `Retry-After` response header for customer OTP request/verify and admin password-recovery OTP request/reset.
+
+### Safety
+- No OTP policy limits, validation guards, delivery behavior or assertions were weakened. No real SMS/payment, Staging or Production operation.
+
+---
+
 ## [Unreleased] - OTP abuse protection and generic recovery responses — 2026-11-30
 
 ### Security
