@@ -1,3 +1,15 @@
+## [Unreleased] - Staging package provenance audit — 2026-11-30
+
+### Documentation
+- Read `deploy/staging/release-manifest.json` and `public/release.json`: package source/release ID is `5c75e019fca8cd140b1c0fc1ef1cf520d700e78c`, build run #46421014372, built at 2026-11-30T12:42:13Z.
+- Confirmed the package workflow completed successfully and current `develop` is 61 commits ahead / 0 behind that source commit.
+- Clarified that raw Git comparison against `deploy/staging` is misleading because it is a packaged deployment-artifact branch; live host release.json/health/API metadata remain unverified.
+
+### Safety
+- Read-only GitHub inspection only. No workflow dispatch, deployment, database, environment, SMS or payment operation.
+
+---
+
 ## [Unreleased] - PR #96 Pint formatting diagnosis — 2026-11-30
 
 ### Fixed
