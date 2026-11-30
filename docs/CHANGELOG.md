@@ -1,3 +1,17 @@
+## [Unreleased] - ApiResponse header forwarding PHPStan correction — 2026-11-30
+
+### Fixed
+- Corrected the header-forwarding implementation so `ApiResponse::success()` remains unchanged and only `ApiResponse::error()` passes its optional headers to the JSON response.
+
+### Validation
+- Run #46485154085 passed Pint and frontend gates but PHPStan reported one undefined `$headers` variable in the success method.
+- Correction committed as `94be924e25fa369348e82ac708d1a0f817c52ebe`; new CI run #46485517360 is queued. No green result claimed.
+
+### Safety
+- Error header forwarding remains narrowly scoped; no success response behavior, OTP limits, tests or security controls were weakened.
+
+---
+
 ## [Unreleased] - OTP retry-after header and validation fixture correction — 2026-11-30
 
 ### Fixed
