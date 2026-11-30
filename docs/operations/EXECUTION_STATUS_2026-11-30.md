@@ -1,3 +1,15 @@
+## Staging release candidate drift — refreshed 2026-12-01
+
+- Current `develop` HEAD: `05b367ca527d0f8198e0977f94a85f3192f06b9b`.
+- Current `deploy/staging` HEAD: `c2f9afcac46ff8c8e9194f7971ded76a73032b05`.
+- Both `deploy/staging/release-manifest.json` and `deploy/staging/public/release.json` identify packaged source/release SHA `5c75e019fca8cd140b1c0fc1ef1cf520d700e78c`, build run #46421014372, built at `2026-11-30T12:42:13Z`.
+- GitHub compare confirms current Develop is **61 commits ahead, 0 behind**, with **49 changed files** relative to the packaged Staging source.
+- Staging is therefore not at current Develop. This is expected drift during development, not a deployment failure. No Staging workflow was dispatched.
+- Issue #33 received this exact preflight evidence. Before Staging dispatch: finish the PR/Issue/branch audit, integrate approved work, review one exact candidate SHA and all release gates, then obtain explicit owner approval for that exact Staging SHA.
+- Production remains absolutely frozen.
+
+---
+
 ## Critical exception — accidental main commit and corrective PR — refreshed 2026-12-01
 
 - A GitHub `create_file` call for `src/utils/adminOrderEdit.ts` omitted the branch parameter and committed the file directly to `main`.
