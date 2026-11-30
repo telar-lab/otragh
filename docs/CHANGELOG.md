@@ -1,3 +1,22 @@
+## [Unreleased] - Customer account, invoice and payment lifecycle specification - 2026-11-30
+
+### Added
+- ثبت محدوده تجربه مشتری برای چرخه کامل فاکتور و پرداخت: قبل از پرداخت، شروع/انتظار، بازگشت از درگاه، Verify قطعی، شکست/انصراف/انقضا و review_required.
+- الزام همگام‌سازی idempotent وضعیت سفارش، Payment Ledger، فاکتور، تاریخچه مشتری، خلاصه مالی و گزارش‌ها پس از تسویه قطعی.
+- الزام حذف اقدام پرداخت از فاکتور/لینک پرداخت پس از تسویه و تازه‌سازی اطلاعات حساب از API معتبر.
+- ثبت نیازمندی تداوم نشست امن مشتری با Cookie/Session سمت سرور، remember window تعریف‌شده، Logout و revocation؛ عدم ذخیره Token/OTP/Cookie در Web Storage.
+- Issue #83 برای پیگیری پیاده‌سازی Frontend/Backend و QC این محدوده ایجاد شد.
+
+### Documentation
+- مشخصات مرجع: `docs/CUSTOMER_ACCOUNT_PAYMENT_LIFECYCLE.md`
+- Wireframeهای متنی Frontend و قرارداد Backend و ماتریس QC به اسناد تخصصی اضافه می‌شوند.
+- این تغییر مستنداتی است؛ به کد اجرایی، دیتابیس، Cron، SMS، پرداخت یا محیط Staging/Production دست زده نشده است.
+
+### Release note
+- CI success با Staging runtime verification یکسان نیست. تمام رفتارهای جدید تا PASS مالک در Staging، NOT VERIFIED باقی می‌مانند.
+
+---
+
 ## [Unreleased] - مدل عملیاتی و سیاست‌های محصول - 2026-11-29
 
 ### Added
