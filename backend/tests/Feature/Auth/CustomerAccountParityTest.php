@@ -204,6 +204,7 @@ class CustomerAccountParityTest extends ApiTestCase
 
     private function loginCustomerWithOtp(string $phone): void
     {
+        Auth::shouldUse('web');
         $headers = $this->freshSessionHeaders();
         $request = $this->withHeaders($headers)->postJson('/api/v1/auth/customer/otp/request', [
             'phone' => $phone,
