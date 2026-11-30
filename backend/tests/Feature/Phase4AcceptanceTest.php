@@ -62,7 +62,7 @@ class Phase4AcceptanceTest extends ApiTestCase
             'customer_id' => $customer->id,
             'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
             'discount' => 0,
-            'payment_method' => 'cash',
+            'payment_method' => 'online',
         ]);
         $pos->assertCreated();
         $orderId = $pos->json('data.order.id');
