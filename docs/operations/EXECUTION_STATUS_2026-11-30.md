@@ -1,4 +1,4 @@
-## Critical exception — accidental main commit and corrective PR — 2026-11-30
+## Critical exception — accidental main commit and corrective PR — refreshed 2026-12-01
 
 - A GitHub `create_file` call for `src/utils/adminOrderEdit.ts` omitted the branch parameter and committed the file directly to `main`.
 - Accidental commit: `e47592ee2c8079e9340aaa70aee4fb5f2611ca31`; the file is 61 lines.
@@ -8,7 +8,7 @@
   - Base `main` remains at `e47592ee2c8079e9340aaa70aee4fb5f2611ca31`.
   - Scope: one file deletion (0 additions / 61 deletions).
   - No merge was performed. No direct write to `main` occurred.
-  - No PR-triggered workflow runs were returned for this draft head at the time of this snapshot.
+  - PR-triggered Backend quality run [#46502983543](https://github.com/telar-lab/otragh/actions/runs/46502983543) completed with failure: frontend type-check and production build passed, then backend quality stopped at the readiness-environment gate because `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` must be set for `/api/v1/health/ready`. This is a CI/environment gate, not evidence that the one-file deletion caused a regression. The PR remains Draft and unmerged.
 - The original accidental push triggered backend run [#46494390128](https://github.com/telar-lab/otragh/actions/runs/46494390128), which failed at backend quality before package/publish, and frontend run [#46494390002](https://github.com/telar-lab/otragh/actions/runs/46494390002), which failed the high-severity dependency audit before package/publish.
 - Previously verified deploy refs remain unchanged: `deploy/staging=c2f9afcac46ff8c8e9194f7971ded76a73032b05`, `deploy/frontend=bf0df69ced065935a4b543178c9c3fbc9203d709`, `deploy/production=68ca2ec99a337a714b353e9ebd362bf2b5e5963c`. No Staging or Production release occurred.
 - The intended helper remains on the Issue #97 feature branch / PR #100. Do not remove it there.
@@ -18,10 +18,10 @@
 
 # Otragh — Execution Status & Continuity Snapshot
 
-**Snapshot date:** 2026-11-30  
+**Snapshot date:** 2026-12-01  
 **Repository:** https://github.com/telar-lab/otragh  
 **Scope:** Repository/release audit, PR #96 OTP review, PR #99 Staging payment-flag correction, and cross-agent continuity.  
-**Status:** Draft PR branches #96, #99, #100 and the docs continuity branch are active. One accidental file commit reached `main` (see critical exception above); its two CI workflows failed before package/publish and deploy refs remain unchanged. No Staging/Production release, SMS, payment, migration or private environment mutation occurred. Do not modify `main` further without owner approval.
+**Status:** Open PRs are #32, #96, #98, #99, #100 and #101; all except #32 are Draft. The accidental one-file commit remains at the current `main` head pending corrective PR #101. PR #101 frontend type-check/build passed; backend quality failed at the monitoring readiness environment gate. No Staging/Production release, SMS, payment, migration or private environment mutation occurred.
 
 > This file is a dated evidence snapshot, not a substitute for refreshing GitHub, CI, or runtime state before the next action. GitHub branch/PR/Issue state is authoritative for repository facts; runtime claims require Staging evidence.
 
@@ -42,13 +42,13 @@
 |---|---|
 | `develop` | `05b367ca527d0f8198e0977f94a85f3192f06b9b` |
 | `deploy/staging` | `c2f9afcac46ff8c8e9194f7971ded76a73032b05` |
-| `main` | `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6` |
+| `main` | `e47592ee2c8079e9340aaa70aee4fb5f2611ca31` |
 | `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` |
 | `deploy/frontend` | `bf0df69ced065935a4b543178c9c3fbc9203d709` |
 
 ### Branch comparison findings
 
-- GitHub REST `/branches?per_page=100` returned **53 branches**; REST `/pulls?state=all&per_page=100` returned **48 PRs**. Four PRs are open (#32, #96, #98, #99); 44 are closed (20 merged, 24 closed unmerged). Of 53 branches: 5 are long-lived refs, 47 are associated with PR heads (including #32's `develop` head), and one orphan branch has no PR: `review/zibal-core-f6d35e2`.
+- GitHub REST `/branches?per_page=100` returned **55 branches**. The live open-PR listing returned **6 open PRs**: #32, #96, #98, #99, #100 and #101. PR #32 is non-Draft and remains blocked; the other five are Draft. The current branch list includes the Issue #97 feature branch and the corrective PR #101 branch. The full historical all-PR count and closed-branch retirement analysis have not yet been revalidated in this refresh; do not rely on the older 48-PR count without a fresh all-state query.
 - The 24 closed-unmerged PR branches were compared against current `develop`: six have **0 unique commits** (PR #63, #62, #61, #59, #57, #54); the other 18 have unique commits. Content review shows these are stale/superseded rather than merge candidates:
   - PRs #76/#75/#74: old Q1–Q6/DB preflight implementation and tests; superseded by merged PR #77's exact release approval + SHA contract.
   - PRs #73/#72/#71: old reconciliation scheduler/guard; current `routes/console.php` is identical to the branch version and current Develop contains the later gated implementation via PR #64.
