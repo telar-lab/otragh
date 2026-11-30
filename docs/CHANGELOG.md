@@ -1,3 +1,24 @@
+## [Unreleased] - Repository refresh and PR #101 CI diagnosis — 2026-12-01
+
+### Live repository refresh
+- Current refs: `develop=05b367ca527d0f8198e0977f94a85f3192f06b9b`, `main=e47592ee2c8079e9340aaa70aee4fb5f2611ca31`, `deploy/staging=c2f9afcac46ff8c8e9194f7971ded76a73032b05`, `deploy/frontend=bf0df69ced065935a4b543178c9c3fbc9203d709`, `deploy/production=68ca2ec99a337a714b353e9ebd362bf2b5e5963c`.
+- Branch inventory refreshed: 55 branches. Open PRs: #32, #96, #98, #99, #100 and #101. #32 remains blocked; the other five are Draft. No merge or deployment performed.
+- PR #96, #99 and #100 latest recorded full CI runs remain successful on their exact heads (#46490948382, #46490301218 and #46495739371 respectively). Runtime Staging acceptance remains outstanding.
+- PR #98 is docs-only; the latest continuity snapshot was refreshed on its branch.
+
+### PR #101 corrective CI evidence
+- PR [#101](https://github.com/telar-lab/otragh/pull/101) remains Draft and unmerged; head `f5b98cecc1497997cfb8fd727e1a95efc89378c0`.
+- Backend quality run [#46502983543](https://github.com/telar-lab/otragh/actions/runs/46502983543): frontend type-check and production frontend build passed; backend quality failed at the readiness-environment gate because `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` must be set for `/api/v1/health/ready`.
+- This failure is an environment/CI readiness configuration gate and is not evidence that the one-file deletion caused a code regression. No secrets were requested or exposed.
+- PR conversation was updated with the sanitized diagnosis. No merge, Staging deployment, Production action, or runtime mutation occurred.
+
+### Release governance blockers
+- Issue #33 remains the Staging release gate; its criteria require all relevant changes integrated, exact packaged Develop SHA matching `deploy/staging` and `/release.json`, health checks, and owner-led flow QC.
+- Issue #39 remains open. Branch listing currently reports all 55 branches as `protected=false`; ruleset read returns HTTP 403 (repository plan limitation), and branch-protection read returns HTTP 403 (integration permission limitation). No branch-protection settings were changed.
+- Absolute Production Freeze remains active. No workflow dispatch, deployment, merge, or branch deletion was performed.
+
+---
+
 ## [Unreleased] - Absolute Production Freeze reaffirmed; corrective PR #101 opened — 2026-11-30
 
 ### Release governance
