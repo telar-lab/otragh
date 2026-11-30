@@ -18,6 +18,20 @@
 
 ---
 
+## [Unreleased] - PR #88 review corrections — 2026-11-30
+
+### Fixed
+- Admin customer financial cards no longer substitute legacy `total_spent` or a fabricated zero when the ledger-backed financial summary is unavailable; financial values remain explicitly unavailable until the authoritative summary is present.
+- Admin customer invoice history eager-loads payment rows once for the page, avoiding per-invoice payment queries while serializing payment status, paid amount and remaining amount.
+
+### Tests
+- Added a multi-invoice query-count regression test requiring one payment-row query for the customer invoice-history response.
+
+### Safety
+- Develop-only PR correction. No automatic invoice SMS, payment-link creation or link SMS; no Staging/Production deployment, live migration, real SMS or real payment.
+
+---
+
 ## [Unreleased] - Customer financial summary and invoice payment state — 2026-11-30
 
 ### Added
