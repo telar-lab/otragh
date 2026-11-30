@@ -1,6 +1,6 @@
 # Customer Account, Invoice & Payment Lifecycle
 
-**Status:** Approved product scope / implementation pending  
+**Status:** Core implementation and regression slices merged to Develop; owner-led Staging QC pending  
 **Tracking:** GitHub Issue #83  
 **Date:** 2026-11-30  
 **Release path:** develop → deploy/staging → owner QC → explicit owner approval → production
@@ -98,3 +98,11 @@ CI success is not Staging verification. Record exact source SHA, package SHA, wo
 - When the expanded invoice payment-history panel loads or is manually refreshed, its authoritative payment snapshot is propagated to the parent customer account state.
 - The invoice's payment badge and retry/status actions now derive from the same fresh server response as the history panel. A newly paid invoice therefore immediately suppresses any stale retry action.
 - The customer financial summary is refreshed after the payment snapshot read. This is a read-only synchronization; it does not initiate a payment or change session behavior.
+
+
+## Payment-link synchronization after external settlement — Develop regression — 2026-11-30
+
+- Public-link reads must reconcile the link against the order's authoritative Payment ledger, even when the successful payment was initiated through the customer's normal checkout rather than through that link.
+- If the invoice is settled, the public response must report `link_status=paid`, `payment_status=paid` and the ledger-derived `paid_amount`; the link's active order reservation is cleared and the public payment page resolves to a non-payable Paid state.
+- The admin payment-link endpoint must report the settled invoice amount and must not allow a second link to be created.
+- This regression is covered with a local Payment ledger fixture; no real provider request is made.
