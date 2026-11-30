@@ -1,3 +1,17 @@
+## [Unreleased] - Customer invoice payment UI synchronization — 2026-11-30
+
+### Fixed
+- A fresh payment-history response is now propagated to the parent customer invoice state, including payment status, paid/remaining amounts and server-authorized retry eligibility.
+- The account-level financial summary is refreshed after payment-history reads, preventing a settled invoice from retaining a stale retry CTA in the expanded invoice view.
+
+### Tests
+- Added a regression test for applying a fresh paid ledger snapshot and immediately suppressing customer payment actions.
+
+### Safety
+- Read-only status refresh only; no payment initiation, session policy change, real payment/SMS, Staging or Production operation.
+
+---
+
 ## [Unreleased] - Customer invoice payment history accuracy — 2026-11-30
 
 ### Added
