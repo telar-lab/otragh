@@ -250,3 +250,10 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - Logout must invalidate the server-side session and regenerate the CSRF token; a subsequent `/api/v1/me` request must return 401.
 - Session lifetime remains environment-configured (current code default: 120 minutes) with `expire_on_close` default false. No remember-me duration or policy was changed by this work.
 - Browser authentication secrets remain cookie/session-managed; no bearer token or OTP is added to browser storage.
+
+
+## Public payment-link ledger synchronization — 2026-11-30
+
+- Public payment-link view/status reads reconcile link availability against the order's authoritative Payment ledger.
+- An invoice paid through a different checkout path must cause an active public link to become non-payable (`link_status=paid`), return the ledger-derived payment status/paid amount, and clear the link's active-order reservation.
+- Admin link listing must reflect the invoice-level paid amount and block creating a second link when the order is settled.

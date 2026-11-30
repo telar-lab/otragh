@@ -343,6 +343,56 @@ class PaymentLinkTest extends ApiTestCase
         ]);
     }
 
+    public function test_public_link_becomes_paid_and_non_payable_when_invoice_is_settled_elsewhere(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $token = 'ExtPaidLinkToken12345678';
+        $this->createActiveLink($order, $token, $admin);
+        $linkId = (int) DB::table('payment_links')
+            ->where('token_hash', hash('sha256', $token))
+            ->value('id');
+
+        // Simulate a verified payment made through the customer's normal checkout,
+        // not through this public payment link.
+        Payment::query()->create([
+            'order_id' => $order->id,
+            'payment_link_id' => null,
+            'active_order_id' => null,
+            'customer_id' => $order->customer_id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => $order->total_amount,
+            'currency' => 'IRT',
+            'authority' => '12345678907',
+            'ref_id' => 'DIRECT-CHECKOUT-PAID-1',
+            'request_state' => 'terminal',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->getJson('/api/v1/payment-links/'.$token)
+            ->assertOk()
+            ->assertJsonPath('data.link_status', 'paid')
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.paid_amount', $order->total_amount)
+            ->assertJsonPath('data.amount_changed', false);
+
+        $this->assertDatabaseHas('payment_links', [
+            'id' => $linkId,
+            'status' => 'paid',
+            'active_order_id' => null,
+        ]);
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$order->id}/payment-links")
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.paid_amount', $order->total_amount)
+            ->assertJsonPath('data.remaining_amount', 0)
+            ->assertJsonPath('data.can_create_link', false);
+    }
+
     private function createUnpaidOrder(PaymentMethod $paymentMethod = PaymentMethod::Online): Order
     {
         $customer = Customer::factory()->create();

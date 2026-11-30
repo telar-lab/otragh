@@ -119,6 +119,10 @@ describe('Zibal Payment Links & Routing Unit Tests', () => {
       'paid',
     );
     assert.equal(
+      resolvePublicPaymentUiState(buildBasePublicView({ payment_status: 'paid', link_status: 'active' })),
+      'paid',
+    );
+    assert.equal(
       resolvePublicPaymentUiState(buildBasePublicView({ order_status: 'cancelled', link_status: 'expired' })),
       'cancelled',
     );
