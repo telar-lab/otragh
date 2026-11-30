@@ -17,7 +17,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-final class SendAdminPasswordOtpJob implements ShouldQueue, ShouldBeEncrypted
+final class SendAdminPasswordOtpJob implements ShouldBeEncrypted, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -30,7 +30,8 @@ final class SendAdminPasswordOtpJob implements ShouldQueue, ShouldBeEncrypted
     public function __construct(
         public readonly string $challengeId,
         public readonly string $code,
-    ) {}
+    ) {
+    }
 
     public function handle(OtpChannelFanOut $channels): void
     {
