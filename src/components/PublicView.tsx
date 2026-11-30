@@ -109,6 +109,7 @@ function mapApiOrderSummary(o: ApiOrderSummary, currentUser?: User | null): Orde
       ? undefined
       : o.remaining_amount ?? Math.max(0, o.total_amount - (o.paid_amount ?? 0)),
     paymentReconciliationRequired: Boolean(o.payment_reconciliation_required),
+    canRetryPayment: Boolean(o.can_retry_payment),
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     isPreOrder: o.order_type === 'preorder',
@@ -150,6 +151,7 @@ function mapCreatedOrder(
     totalAmount: o.total_amount,
     paymentMethod: mapPaymentMethod(o.payment_method),
     paymentStatus: o.payment_status,
+    canRetryPayment: Boolean(o.can_retry_payment),
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     notes: o.notes ?? fallback.notes,
@@ -3980,32 +3982,33 @@ export const PublicView: React.FC<PublicViewProps> = ({
 
                                           <div className="flex items-center gap-2 flex-wrap">
                                             {ONLINE_PAYMENT_ENABLED &&
+                                              order.paymentMethod === 'online' &&
                                               order.status !== 'cancelled' &&
                                               order.status !== 'voided' &&
-                                              normalizePaymentStatus(order.paymentStatus) !== 'paid' &&
-                                              (order.paymentMethod === 'online' ||
-                                                ['pending', 'processing', 'failed', 'cancelled', 'unknown'].includes(
-                                                  normalizePaymentStatus(order.paymentStatus),
-                                                )) && (
+                                              normalizePaymentStatus(order.paymentStatus) !== 'paid' && (
                                               <>
-                                                <button
-                                                  type="button"
-                                                  disabled={verifyingPaymentOrderId === order.id}
-                                                  onClick={() => void verifyOrderPaymentFromServer(order.id)}
-                                                  className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                                >
-                                                  <RefreshCw className={`w-3.5 h-3.5 ${verifyingPaymentOrderId === order.id ? 'animate-spin' : ''}`} />
-                                                  <span>بررسی پرداخت</span>
-                                                </button>
-                                                <button
-                                                  type="button"
-                                                  disabled={paymentRetryOrderId === order.id}
-                                                  onClick={() => void handleRetryOrderPayment(order)}
-                                                  className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs inline-flex items-center gap-1.5"
-                                                >
-                                                  <CreditCard className="w-3.5 h-3.5" />
-                                                  <span>{paymentRetryOrderId === order.id ? 'در حال انتقال...' : 'پرداخت آنلاین فاکتور'}</span>
-                                                </button>
+                                                {!order.canRetryPayment && ['pending', 'processing', 'unknown'].includes(normalizePaymentStatus(order.paymentStatus)) && (
+                                                  <button
+                                                    type="button"
+                                                    disabled={verifyingPaymentOrderId === order.id}
+                                                    onClick={() => void verifyOrderPaymentFromServer(order.id)}
+                                                    className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                                  >
+                                                    <RefreshCw className={`w-3.5 h-3.5 ${verifyingPaymentOrderId === order.id ? 'animate-spin' : ''}`} />
+                                                    <span>بررسی پرداخت</span>
+                                                  </button>
+                                                )}
+                                                {order.canRetryPayment && (
+                                                  <button
+                                                    type="button"
+                                                    disabled={paymentRetryOrderId === order.id}
+                                                    onClick={() => void handleRetryOrderPayment(order)}
+                                                    className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs inline-flex items-center gap-1.5"
+                                                  >
+                                                    <CreditCard className="w-3.5 h-3.5" />
+                                                    <span>{paymentRetryOrderId === order.id ? 'در حال انتقال...' : 'پرداخت آنلاین فاکتور'}</span>
+                                                  </button>
+                                                )}
                                               </>
                                             )}
 
