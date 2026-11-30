@@ -23,6 +23,7 @@
 ### Fixed
 - Admin customer financial cards no longer substitute legacy `total_spent` or a fabricated zero when the ledger-backed financial summary is unavailable; financial values remain explicitly unavailable until the authoritative summary is present.
 - Admin customer invoice history eager-loads payment rows once for the page, avoiding per-invoice payment queries while serializing payment status, paid amount and remaining amount.
+- Admin customer list financial summaries are calculated in one grouped query per page, avoiding per-customer payment aggregate queries.
 
 ### Tests
 - Added a multi-invoice query-count regression test requiring one payment-row query for the customer invoice-history response.
