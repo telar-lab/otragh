@@ -208,7 +208,7 @@ These routes are not implemented, exposed, or required by version 1. Version 1 P
 
 ## POS manual tender settlement semantics (Issue #82)
 
-On successful POST /api/v1/admin/orders, payment_method cash or pos creates a single manual Payment ledger entry inside the same database transaction as order creation. The Payment is Paid for the exact order total in IRT, request_state manual_settled and paid_at set by the server. An audit event records the acting administrator. Idempotency replay must not duplicate the Payment row.
+On successful POST /api/v1/admin/orders, payment_method cash or pos creates a single manual Payment ledger entry inside the same database transaction as order creation. Payment is Paid for the exact order total in IRT, request_state manual_settled and paid_at set by the server. An audit event records the acting administrator. Idempotency replay must not duplicate the Payment row.
 
-payment_method card_to_card does not auto-settle; it remains pending review until authorized review approval. payment_method online remains pending/redirected until exact-amount server-side provider Verify. The API's payment_status is derived from the ledger and must not infer Paid merely from method selection.
+payment_method card_to_card does not auto-settle; it remains pending review until authorized review approval. payment_method online remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from method selection.
 
