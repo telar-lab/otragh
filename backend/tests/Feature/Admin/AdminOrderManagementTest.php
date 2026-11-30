@@ -262,7 +262,6 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->assertGreaterThanOrEqual(1, count($history->json('data')));
     }
 
-
     public function test_admin_can_edit_invoice_with_english_and_mixed_reasons_and_persist_exact_audit_text(): void
     {
         $admin = User::factory()->admin()->create();
