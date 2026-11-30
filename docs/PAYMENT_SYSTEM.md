@@ -671,3 +671,19 @@ payments (N) <──── payment_attempts (N)
 4. تایید کتبی تصمیم‌های محصولی بخش ۱۸.۵ (به‌ویژه سیاست استرداد و تداخل هم‌زمان) توسط مالک محصول.
 5. فعال‌بودن HTTPS اجباری، Rate Limiting، Cron مغایرت‌گیری ۵ دقیقه‌ای و پشتیبان‌گیری دیتابیس پیش از سویچ `ZIBAL_MERCHANT_ID` واقعی.
 
+
+## POS manual tender settlement — 2026-11-30
+
+Cash and physical POS card-reader are manual tender methods, not online gateway payments. For a POS order, the operator's successful submission is the attestation that cash was received or that the external terminal transaction was approved before selecting the method. The Backend creates one Payment ledger row inside the same POS database transaction:
+- provider = cash or pos;
+- status = paid;
+- amount = exact order total in IRT;
+- request_state = manual_settled;
+- paid_at = server timestamp.
+
+A payment.pos_tender_settled audit event records the acting admin and order/method/amount. The existing Idempotency-Key replay must return the original order response and must not create another Payment row.
+
+Card-to-card is explicitly excluded: submission stays pending review and only a separate authorized approval creates the manual settlement. Online/Zibal is explicitly excluded: only exact-amount server-side Verify settles. Provider HTTP must remain outside outer database-only atomic transactions.
+
+For historical cash/POS orders that have no Payment ledger row, do not auto-backfill or mark paid based solely on method; reconcile historical data under a separately approved, auditable plan.
+
