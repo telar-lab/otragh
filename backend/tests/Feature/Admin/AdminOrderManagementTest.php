@@ -358,7 +358,7 @@ class AdminOrderManagementTest extends ApiTestCase
             'customer_id' => $customer->id,
             'items' => [['menu_item_id' => $item->id, 'quantity' => $quantity]],
             'discount' => 0,
-            'payment_method' => 'cash',
+            'payment_method' => 'online',
         ]);
         $response->assertCreated();
 
