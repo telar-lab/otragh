@@ -671,3 +671,20 @@ payments (N) <──── payment_attempts (N)
 4. تایید کتبی تصمیم‌های محصولی بخش ۱۸.۵ (به‌ویژه سیاست استرداد و تداخل هم‌زمان) توسط مالک محصول.
 5. فعال‌بودن HTTPS اجباری، Rate Limiting، Cron مغایرت‌گیری ۵ دقیقه‌ای و پشتیبان‌گیری دیتابیس پیش از سویچ `ZIBAL_MERCHANT_ID` واقعی.
 
+
+## Customer-facing invoice and account consistency — 2026-11-30
+
+The authoritative payment truth remains the verified Payment ledger and the existing PaymentService/provider boundary.
+
+- A gateway return/redirect/query parameter is not proof of settlement.
+- Only a successful server-side Verify for the exact expected amount may settle a payment.
+- Payment provider HTTP calls remain outside the outer database-only atomic transaction; database settlement and related ledger/order updates occur in short, locked transactions.
+- Customer invoice list/detail, payment-link status, customer payment history, account financial summary and admin reports must derive from consistent authoritative server data.
+- A paid invoice must not expose an actionable payment link or retry action. Retry is permitted only when backend state explicitly allows it.
+- Pending/unknown, failed, cancelled, expired, review_required and paid must remain distinct.
+- Customer order value, captured/settled amount, outstanding balance and refunds must not be conflated. Audit current Customer.total_orders / total_spent update timing before changing semantics.
+- Callback/reconciliation/retry paths must update customer aggregates and reports exactly once.
+- Customer sessions must use server-managed revocable cookies/sessions; do not persist auth secrets in browser Web Storage.
+
+Implementation tracking: Issue #83. See `docs/CUSTOMER_ACCOUNT_PAYMENT_LIFECYCLE.md` and the frontend/backend/QC companion documents. This specification is not evidence of implementation or Staging PASS.
+
