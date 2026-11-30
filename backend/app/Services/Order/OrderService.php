@@ -481,7 +481,7 @@ final class OrderService
         $reason = isset($input['reason']) ? trim((string) $input['reason']) : '';
         if ($touchesMoney && $reason === '') {
             throw ValidationException::withMessages([
-                'reason' => ['A Persian edit reason is required for financial invoice changes.'],
+                'reason' => ['An edit reason is required for financial invoice changes.'],
             ]);
         }
 
