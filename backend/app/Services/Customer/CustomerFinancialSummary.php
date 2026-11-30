@@ -39,19 +39,19 @@ final class CustomerFinancialSummary
                 OrderStatus::Voided->value,
             ]);
 
-        $legacyPos = "COALESCE(payment_totals.payment_count, 0) = 0 ".
-            "AND customer_channels.code = 'pos' ".
-            "AND customer_orders.payment_method IN ('cash', 'pos')";
+        $legacyPos = 'COALESCE(payment_totals.payment_count, 0) = 0 '.
+            'AND customer_channels.code = \'pos\' '.
+            'AND customer_orders.payment_method IN (\'cash\', \'pos\')';
 
         $paidAmount = 'COALESCE(payment_totals.paid_amount, 0)';
 
         $totals = (clone $activeOrders)->selectRaw(
             'COALESCE(SUM(customer_orders.total_amount), 0) as order_value, '.
-            "COALESCE(SUM({$paidAmount}), 0) as paid_amount, ".
-            "COALESCE(SUM(CASE WHEN {$legacyPos} THEN 0 ".
-            "WHEN customer_orders.total_amount > ({$paidAmount}) ".
-            "THEN customer_orders.total_amount - ({$paidAmount}) ELSE 0 END), 0) as outstanding_amount, ".
-            "COALESCE(SUM(CASE WHEN {$legacyPos} THEN customer_orders.total_amount ELSE 0 END), 0) as legacy_pos_unreconciled_amount",
+            'COALESCE(SUM('.$paidAmount.'), 0) as paid_amount, '.
+            'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN 0 '.
+            'WHEN customer_orders.total_amount > ('.$paidAmount.') '.
+            'THEN customer_orders.total_amount - ('.$paidAmount.') ELSE 0 END), 0) as outstanding_amount, '.
+            'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN customer_orders.total_amount ELSE 0 END), 0) as legacy_pos_unreconciled_amount',
         )->first();
 
         return [
