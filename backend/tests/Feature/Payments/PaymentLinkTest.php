@@ -343,7 +343,6 @@ class PaymentLinkTest extends ApiTestCase
         ]);
     }
 
-
     public function test_public_link_becomes_paid_and_non_payable_when_invoice_is_settled_elsewhere(): void
     {
         $admin = User::factory()->admin()->create();
