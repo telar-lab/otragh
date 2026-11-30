@@ -29,7 +29,7 @@
 
 ### Branch comparison findings
 
-- Repository branch API returned **51 branches** in this snapshot.
+- Repository branch API returned **51 branches at audit start**. This audit then created the additional docs branch `docs/execution-continuity-2026-11-30`; expected current total is therefore **52 branches**. The full inventory still requires content/PR mapping.
 - `deploy/staging` is a packaged deployment-artifact branch, so a raw Git comparison of its tree/history with `develop` is not a valid source-release ancestry test. Its current branch HEAD is `c2f9afcac46ff8c8e9194f7971ded76a73032b05`; its committed `release-manifest.json` and `public/release.json` identify Source Commit `5c75e019fca8cd140b1c0fc1ef1cf520d700e78c`, Release ID `5c75e019fca8cd140b1c0fc1ef1cf520d700e78c`, build run `46421014372`, built at `2026-11-30T12:42:13Z`. That workflow run completed successfully. Comparing the manifest Source Commit `5c75e019...` with current `develop` shows Develop is **61 commits ahead and 0 behind**. Thus the checked-in Staging package is based on an ancestor of current Develop and is 61 commits behind current source. This is repository package evidence only; it does not prove what the live Staging host is currently serving. Do not merge or fast-forward the package branch as if it were the source branch.
 - `develop` vs `main`: **diverged**; Develop ahead by 453 commits and behind by 3 commits.
 - Existing docs branches `docs/staging-continuity-2026-11-30` and `docs/customer-payment-lifecycle-2026-11-30` are also diverged from current Develop and behind by 66 and 68 commits respectively. They are not safe merge candidates as-is. This snapshot is being committed on a fresh docs-only branch based on the observed Develop SHA.
