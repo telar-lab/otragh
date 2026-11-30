@@ -58,7 +58,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { CustomerPaymentHistory } from './CustomerPaymentHistory';
 import { ONLINE_PAYMENT_ENABLED } from '../config/features';
-import { getCustomerPaymentActions } from '../utils/orderPaymentActions';
+import { applyOrderPaymentStatus, getCustomerPaymentActions } from '../utils/orderPaymentActions';
 import { useAsyncAction } from './AsyncAction';
 
 interface PublicViewProps {
@@ -266,22 +266,26 @@ export const PublicView: React.FC<PublicViewProps> = ({
     document.getElementById(`account-order-${expandedOrderId}`)?.scrollIntoView({ block: 'nearest' });
   }, [route.invoiceNumber, expandedOrderId]);
 
+  const applyPaymentStatusToAccount = useCallback((orderId: string | number, status: OrderPaymentStatusResponse) => {
+    const key = String(orderId);
+    setPaymentVerificationMap((prev) => ({ ...prev, [key]: status }));
+    setAccountOrders((prev) =>
+      prev.map((order) => (order.id === key ? applyOrderPaymentStatus(order, status) : order)),
+    );
+    void fetchCustomerProfile()
+      .then((profile) => setAccountFinancialSummary(profile.financialSummary ?? null))
+      .catch(() => {
+        // The invoice snapshot remains authoritative; summary refresh can retry on next account entry.
+      });
+  }, []);
+
   const verifyOrderPaymentFromServer = useCallback(async (orderId: string, trackId?: string | null) => {
     if (!ONLINE_PAYMENT_ENABLED || !apiOnline) return;
     setVerifyingPaymentOrderId(orderId);
     setPaymentActionError(null);
     try {
       const res = await fetchOrderPaymentStatus(orderId, trackId);
-      setPaymentVerificationMap((prev) => ({ ...prev, [orderId]: res }));
-      setAccountOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: res.payment_status, paidAmount: res.paid_amount, remainingAmount: res.remaining_amount ?? undefined, canRetryPayment: res.can_retry_payment } : o)),
-      );
-      try {
-        const profile = await fetchCustomerProfile();
-        setAccountFinancialSummary(profile.financialSummary ?? null);
-      } catch {
-        // Payment status remains authoritative; account summary refresh can retry on next account entry.
-      }
+      applyPaymentStatusToAccount(orderId, res);
       try {
         sessionStorage.removeItem('otragh_pending_payment');
       } catch {
@@ -292,7 +296,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
     } finally {
       setVerifyingPaymentOrderId(null);
     }
-  }, [apiOnline]);
+  }, [apiOnline, applyPaymentStatusToAccount]);
 
   const handleRetryOrderPayment = async (order: Order) => {
     if (!ONLINE_PAYMENT_ENABLED || !apiOnline || paymentRetryOrderId) return;
@@ -3875,7 +3879,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                         </div>
 
                                         {order.paymentMethod === 'online' && (
-                                          <CustomerPaymentHistory orderId={order.id} />
+                                          <CustomerPaymentHistory orderId={order.id} onStatusChange={applyPaymentStatusToAccount} />
                                         )}
 
                                         {/* Items Table - Matches Admin Thermal & POS Invoice format */}
