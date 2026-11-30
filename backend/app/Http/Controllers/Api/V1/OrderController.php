@@ -139,17 +139,20 @@ final class OrderController extends Controller
                             'order_id' => $order->id,
                             'payment_link_id' => $payment->payment_link_id,
                             'gateway' => 'zibal',
-                            'status' => $attempt->success ? 'verified' : ($payment->status->value === 'failed' ? 'failed' : 'pending'),
+                            'attempt_type' => $attempt->attempt_type->value,
+                            'status' => $this->paymentAttemptStatus($attempt),
                             'amount' => (int) $payment->amount,
                             'currency' => 'IRT',
                             'track_id' => null,
-                            'ref_number' => $attempt->provider_ref,
+                            'ref_number' => $attempt->attempt_type === PaymentAttemptType::Request ? null : $attempt->provider_ref,
                             'card_number' => null,
                             'gateway_status' => $attempt->provider_status_code,
                             'result_code' => null,
                             'message' => null,
                             'created_at' => $attempt->created_at?->toIso8601String(),
-                            'verified_at' => $attempt->success ? $attempt->created_at?->toIso8601String() : null,
+                            'verified_at' => $attempt->attempt_type !== PaymentAttemptType::Request && $attempt->success
+                                ? $attempt->created_at?->toIso8601String()
+                                : null,
                         ];
                     })->all();
                 })
@@ -201,6 +204,28 @@ final class OrderController extends Controller
             'updated_at' => $order->updated_at?->toIso8601String(),
             'estimated_ready_at' => $order->estimated_ready_at?->toIso8601String(),
         ])->withHeaders(['ETag' => $etag]);
+    }
+
+    private function paymentAttemptStatus(PaymentAttempt $attempt): string
+    {
+        if ($attempt->attempt_type === PaymentAttemptType::Request) {
+            if ($attempt->success) {
+                return 'redirected';
+            }
+
+            return ($attempt->meta['request_state'] ?? null) === 'unknown' ? 'unknown' : 'failed';
+        }
+
+        if ($attempt->success) {
+            return 'verified';
+        }
+
+        $state = $attempt->meta['state'] ?? null;
+        if (in_array($state, ['review_required', 'unknown', 'pending', 'processing'], true)) {
+            return $state;
+        }
+
+        return 'failed';
     }
 
     private function customer(Request $request)
