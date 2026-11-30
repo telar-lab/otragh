@@ -339,6 +339,7 @@ export type PaymentStatus =
   | 'cancelled'
   | 'expired'
   | 'refunded'
+  | 'review_required'
   | 'unknown';
 
 export type PaymentLinkStatus =
@@ -359,6 +360,7 @@ export type PaymentAttemptStatus =
   | 'failed'
   | 'cancelled'
   | 'expired'
+  | 'review_required'
   | 'unknown';
 
 export interface Order {
