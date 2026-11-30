@@ -106,3 +106,11 @@ CI success is not Staging verification. Record exact source SHA, package SHA, wo
 - If the invoice is settled, the public response must report `link_status=paid`, `payment_status=paid` and the ledger-derived `paid_amount`; the link's active order reservation is cleared and the public payment page resolves to a non-payable Paid state.
 - The admin payment-link endpoint must report the settled invoice amount and must not allow a second link to be created.
 - This regression is covered with a local Payment ledger fixture; no real provider request is made.
+
+
+## Customer ownership and shared-device session switch — Develop regression — 2026-11-30
+
+- Customer A may list and read only A's orders and payment-status snapshots. Attempts to read Customer B's order detail or payment-status endpoint must be denied.
+- After A logs out and the same browser authenticates as B, the orders list and payment-status resources must contain only B's data; A's resources remain denied.
+- Frontend account-scoped state (orders, addresses, financial summary and payment verification snapshots) is reset when the authenticated customer identity changes.
+- This regression does not change session lifetime, browser-restart persistence, cookie flags or remember policy.
