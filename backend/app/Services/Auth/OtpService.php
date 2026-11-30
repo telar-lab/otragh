@@ -10,12 +10,16 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\PhoneNormalizer;
 use App\Support\SequentialIdentifiers;
+use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 final class OtpService
 {
@@ -27,87 +31,104 @@ final class OtpService
     public function requestCustomerOtp(string $phone, OtpPurpose $purpose, ?User $authenticatedUser = null): OtpChallenge
     {
         $normalizedPhone = PhoneNormalizer::normalize($phone);
-        $this->ensureNotRateLimited('otp-request:phone:'.$normalizedPhone, config('otragh.otp.request_limit_per_phone'));
-        $this->ensureNotRateLimited('otp-request:ip:'.request()->ip(), config('otragh.otp.request_limit_per_ip'));
 
-        if ($purpose === OtpPurpose::ChangePhone) {
-            if ($authenticatedUser === null || ! $authenticatedUser->isCustomer()) {
+        return $this->withOtpRequestLocks($normalizedPhone, function () use ($normalizedPhone, $purpose, $authenticatedUser): OtpChallenge {
+            $ip = (string) (request()->ip() ?? 'unknown');
+            $this->ensureOtpRequestLimits($normalizedPhone, $ip);
+
+            if ($purpose === OtpPurpose::ChangePhone && ($authenticatedUser === null || ! $authenticatedUser->isCustomer())) {
                 throw ValidationException::withMessages([
                     'phone' => ['Phone change requires an authenticated customer session.'],
                 ]);
             }
-        }
 
-        if ($purpose === OtpPurpose::Login) {
-            $customer = Customer::query()->where('normalized_phone', $normalizedPhone)->first();
-            if ($customer === null) {
-                throw ValidationException::withMessages([
-                    'phone' => ['If this phone number is eligible, a verification code will be sent shortly.'],
-                ]);
+            $shouldDispatch = true;
+
+            if ($purpose === OtpPurpose::Login) {
+                $customer = Customer::query()->where('normalized_phone', $normalizedPhone)->first();
+                // Keep login response shape/status generic for unknown phone numbers.
+                $shouldDispatch = $customer !== null;
             }
-        }
 
-        if ($purpose === OtpPurpose::Register) {
-            $existing = Customer::query()
-                ->where('normalized_phone', $normalizedPhone)
-                ->exists();
+            if ($purpose === OtpPurpose::Register) {
+                $existing = Customer::query()
+                    ->where('normalized_phone', $normalizedPhone)
+                    ->exists();
 
-            if ($existing) {
-                throw ValidationException::withMessages([
-                    'phone' => ['A customer with this phone number already exists. Please sign in to activate or access your account.'],
-                ])->status(409);
+                if ($existing) {
+                    $this->hitOtpRequestLimits($normalizedPhone, $ip);
+
+                    throw ValidationException::withMessages([
+                        'phone' => ['A customer with this phone number already exists. Please sign in to activate or access your account.'],
+                    ])->status(409);
+                }
             }
-        }
 
-        $latest = OtpChallenge::query()
-            ->where('normalized_phone', $normalizedPhone)
-            ->where('purpose', $purpose->value)
-            ->latest('created_at')
-            ->first();
+            $this->assertResendCooldown($normalizedPhone);
 
-        if ($latest !== null && $latest->resend_available_at->isFuture()) {
-            throw ValidationException::withMessages([
-                'phone' => ['Please wait before requesting another code.'],
-            ])->status(429);
-        }
+            $code = $this->generateCode();
+            $challenge = $this->createOtpChallenge(
+                normalizedPhone: $normalizedPhone,
+                purpose: $purpose,
+                user: $authenticatedUser,
+                code: $code,
+            );
 
-        $code = $this->generateCode();
-        $now = now('UTC');
+            // Count attempts before dispatch so provider failures cannot be used to bypass abuse limits.
+            $this->hitOtpRequestLimits($normalizedPhone, $ip);
 
-        $challenge = OtpChallenge::query()->create([
-            'normalized_phone' => $normalizedPhone,
-            'purpose' => $purpose,
-            'code_hash' => Hash::make($code),
-            'user_id' => $authenticatedUser?->id,
-            'attempts' => 0,
-            'expires_at' => $now->clone()->addSeconds(config('otragh.otp.ttl_seconds')),
-            'resend_available_at' => $now->clone()->addSeconds(config('otragh.otp.resend_cooldown_seconds')),
-            'ip_address' => request()->ip(),
-        ]);
+            if ($shouldDispatch) {
+                $this->dispatchOtpOrForgetChallenge($challenge, $normalizedPhone, $code, $purpose->value);
+                $this->storeOtpCodeForTesting($challenge, $code);
+            }
 
-        $this->dispatchOtpOrForgetChallenge($challenge, $normalizedPhone, $code, $purpose->value);
-
-        if (! app()->environment('production')) {
-            cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
-        }
-
-        RateLimiter::hit('otp-request:phone:'.$normalizedPhone, config('otragh.otp.request_decay_seconds'));
-        RateLimiter::hit('otp-request:ip:'.request()->ip(), config('otragh.otp.request_decay_seconds'));
-
-        return $challenge;
+            return $challenge;
+        });
     }
 
     public function requestAdminPasswordReset(?string $username, ?string $phone): OtpChallenge
     {
-        $admin = $this->resolveAdminForPasswordReset($username, $phone);
-
-        if ($admin->phone === null || $admin->phone_verified_at === null) {
+        if (($username === null || trim($username) === '') && ($phone === null || trim($phone) === '')) {
             throw ValidationException::withMessages([
-                'username' => ['If the account is eligible, a verification code will be sent shortly.'],
+                'username' => ['Username or phone is required.'],
             ]);
         }
 
-        return $this->requestAdminPasswordOtp($admin);
+        $admin = $this->resolveAdminForPasswordReset($username, $phone);
+        $identifier = $admin?->phone !== null
+            ? PhoneNormalizer::normalize($admin->phone)
+            : ($phone !== null && trim($phone) !== ''
+                ? PhoneNormalizer::normalize($phone)
+                : $this->syntheticOtpPhone((string) $username));
+
+        return $this->withOtpRequestLocks($identifier, function () use ($admin, $identifier): OtpChallenge {
+            $ip = (string) (request()->ip() ?? 'unknown');
+            $this->ensureOtpRequestLimits($identifier, $ip);
+            $this->assertResendCooldown($identifier);
+
+            $deliver = $admin !== null && $admin->phone !== null && $admin->phone_verified_at !== null;
+            $code = $this->generateCode();
+            $challenge = $this->createOtpChallenge(
+                normalizedPhone: $identifier,
+                purpose: OtpPurpose::AdminPasswordReset,
+                user: $deliver ? $admin : null,
+                code: $code,
+            );
+
+            $this->hitOtpRequestLimits($identifier, $ip);
+
+            if ($deliver) {
+                $this->dispatchOtpOrForgetChallenge(
+                    $challenge,
+                    $identifier,
+                    $code,
+                    OtpPurpose::AdminPasswordReset->value,
+                );
+                $this->storeOtpCodeForTesting($challenge, $code);
+            }
+
+            return $challenge;
+        });
     }
 
     public function verifyCustomerOtp(
@@ -163,42 +184,7 @@ final class OtpService
         });
     }
 
-    private function requestAdminPasswordOtp(User $admin): OtpChallenge
-    {
-        $normalizedPhone = PhoneNormalizer::normalize($admin->phone);
-        $this->ensureNotRateLimited('otp-request:phone:'.$normalizedPhone, config('otragh.otp.request_limit_per_phone'));
-        $this->ensureNotRateLimited('otp-request:ip:'.request()->ip(), config('otragh.otp.request_limit_per_ip'));
 
-        $code = $this->generateCode();
-        $now = now('UTC');
-
-        $challenge = OtpChallenge::query()->create([
-            'normalized_phone' => $normalizedPhone,
-            'purpose' => OtpPurpose::AdminPasswordReset,
-            'code_hash' => Hash::make($code),
-            'user_id' => $admin->id,
-            'attempts' => 0,
-            'expires_at' => $now->clone()->addSeconds(config('otragh.otp.ttl_seconds')),
-            'resend_available_at' => $now->clone()->addSeconds(config('otragh.otp.resend_cooldown_seconds')),
-            'ip_address' => request()->ip(),
-        ]);
-
-        $this->dispatchOtpOrForgetChallenge(
-            $challenge,
-            $normalizedPhone,
-            $code,
-            OtpPurpose::AdminPasswordReset->value,
-        );
-
-        if (! app()->environment('production')) {
-            cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
-        }
-
-        RateLimiter::hit('otp-request:phone:'.$normalizedPhone, config('otragh.otp.request_decay_seconds'));
-        RateLimiter::hit('otp-request:ip:'.request()->ip(), config('otragh.otp.request_decay_seconds'));
-
-        return $challenge;
-    }
 
     private function dispatchOtpOrForgetChallenge(
         OtpChallenge $challenge,
@@ -387,30 +373,21 @@ final class OtpService
         ];
     }
 
-    private function resolveAdminForPasswordReset(?string $username, ?string $phone): User
+    private function resolveAdminForPasswordReset(?string $username, ?string $phone): ?User
     {
-        if (($username === null || $username === '') && ($phone === null || $phone === '')) {
-            throw ValidationException::withMessages([
-                'username' => ['Username or phone is required.'],
-            ]);
-        }
-
         $query = User::query()->where('role', UserRole::Admin);
 
         if ($username !== null && $username !== '') {
-            $admin = (clone $query)->where('username', $username)->first();
-        } else {
+            return (clone $query)->where('username', $username)->first();
+        }
+
+        if ($phone !== null && $phone !== '') {
             $normalizedPhone = PhoneNormalizer::normalize($phone);
-            $admin = (clone $query)->where('phone', $normalizedPhone)->first();
+
+            return (clone $query)->where('phone', $normalizedPhone)->first();
         }
 
-        if ($admin === null) {
-            throw ValidationException::withMessages([
-                'username' => ['If the account is eligible, a verification code will be sent shortly.'],
-            ]);
-        }
-
-        return $admin;
+        return null;
     }
 
     private function resolveActiveChallenge(string $challengeId): OtpChallenge
@@ -434,14 +411,24 @@ final class OtpService
 
     private function assertCodeMatches(OtpChallenge $challenge, string $code): void
     {
-        if ($challenge->hasExceededAttempts((int) config('otragh.otp.max_attempts'))) {
-            throw ValidationException::withMessages([
-                'code' => ['Too many invalid attempts. Request a new code.'],
-            ])->status(429);
+        $maxAttempts = (int) config('otragh.otp.max_attempts');
+        $currentAttempts = (int) OtpChallenge::query()->whereKey($challenge->id)->value('attempts');
+
+        if ($currentAttempts >= $maxAttempts) {
+            $retryAfter = max(1, $challenge->resend_available_at->getTimestamp() - now('UTC')->getTimestamp());
+            throw new TooManyRequestsHttpException($retryAfter, 'Too many invalid attempts. Request a new code.');
         }
 
         if (! Hash::check($code, $challenge->code_hash)) {
-            $challenge->increment('attempts');
+            $updated = OtpChallenge::query()
+                ->whereKey($challenge->id)
+                ->where('attempts', '<', $maxAttempts)
+                ->increment('attempts');
+
+            if ($updated === 0) {
+                $retryAfter = max(1, $challenge->resend_available_at->getTimestamp() - now('UTC')->getTimestamp());
+                throw new TooManyRequestsHttpException($retryAfter, 'Too many invalid attempts. Request a new code.');
+            }
 
             throw ValidationException::withMessages([
                 'code' => ['The verification code is invalid.'],
@@ -454,12 +441,107 @@ final class OtpService
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     }
 
+    private function createOtpChallenge(string $normalizedPhone, OtpPurpose $purpose, ?User $user, string $code): OtpChallenge
+    {
+        $now = now('UTC');
+
+        return OtpChallenge::query()->create([
+            'normalized_phone' => $normalizedPhone,
+            'purpose' => $purpose,
+            'code_hash' => Hash::make($code),
+            'user_id' => $user?->id,
+            'attempts' => 0,
+            'expires_at' => $now->clone()->addSeconds(config('otragh.otp.ttl_seconds')),
+            'resend_available_at' => $now->clone()->addSeconds(config('otragh.otp.resend_cooldown_seconds')),
+            'ip_address' => request()->ip(),
+        ]);
+    }
+
+    private function storeOtpCodeForTesting(OtpChallenge $challenge, string $code): void
+    {
+        if (! app()->environment('production')) {
+            cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
+        }
+    }
+
+    private function withOtpRequestLocks(string $identifier, Closure $callback): mixed
+    {
+        $ip = (string) (request()->ip() ?? 'unknown');
+        $phoneLockKey = 'otragh:otp-request:phone:'.hash('sha256', $identifier);
+        $ipLockKey = 'otragh:otp-request:ip:'.hash('sha256', $ip);
+        $ttl = max(10, (int) config('otragh.otp.request_lock_ttl_seconds', 120));
+        $wait = max(0, (int) config('otragh.otp.request_lock_wait_seconds', 2));
+
+        try {
+            return Cache::lock($phoneLockKey, $ttl)->block($wait, function () use ($ipLockKey, $ttl, $wait, $callback): mixed {
+                return Cache::lock($ipLockKey, $ttl)->block($wait, $callback);
+            });
+        } catch (LockTimeoutException) {
+            throw new TooManyRequestsHttpException(max(1, $wait), 'Too many requests. Please try again later.');
+        }
+    }
+
+    private function ensureOtpRequestLimits(string $identifier, string $ip): void
+    {
+        $this->ensureNotRateLimited(
+            $this->otpRateLimitKey('phone-hour', $identifier),
+            (int) config('otragh.otp.request_limit_per_phone'),
+        );
+        $this->ensureNotRateLimited(
+            $this->otpRateLimitKey('ip-hour', $ip),
+            (int) config('otragh.otp.request_limit_per_ip'),
+        );
+        $this->ensureNotRateLimited(
+            $this->otpRateLimitKey('phone-day', $identifier),
+            (int) config('otragh.otp.request_limit_per_phone_per_day', 10),
+        );
+        $this->ensureNotRateLimited(
+            $this->otpRateLimitKey('ip-day', $ip),
+            (int) config('otragh.otp.request_limit_per_ip_per_day', 100),
+        );
+    }
+
+    private function hitOtpRequestLimits(string $identifier, string $ip): void
+    {
+        $hourlyDecay = (int) config('otragh.otp.request_decay_seconds');
+        $dailyDecay = (int) config('otragh.otp.request_daily_decay_seconds', 86400);
+
+        RateLimiter::hit($this->otpRateLimitKey('phone-hour', $identifier), $hourlyDecay);
+        RateLimiter::hit($this->otpRateLimitKey('ip-hour', $ip), $hourlyDecay);
+        RateLimiter::hit($this->otpRateLimitKey('phone-day', $identifier), $dailyDecay);
+        RateLimiter::hit($this->otpRateLimitKey('ip-day', $ip), $dailyDecay);
+    }
+
+    private function otpRateLimitKey(string $scope, string $value): string
+    {
+        return 'otp-request:'.$scope.':'.hash('sha256', $value);
+    }
+
     private function ensureNotRateLimited(string $key, int $maxAttempts): void
     {
         if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
-            throw ValidationException::withMessages([
-                'phone' => ['Too many requests. Please try again later.'],
-            ])->status(429);
+            throw new TooManyRequestsHttpException(
+                max(1, RateLimiter::availableIn($key)),
+                'Too many requests. Please try again later.',
+            );
         }
+    }
+
+    private function assertResendCooldown(string $normalizedPhone): void
+    {
+        $latest = OtpChallenge::query()
+            ->where('normalized_phone', $normalizedPhone)
+            ->latest('created_at')
+            ->first();
+
+        if ($latest !== null && $latest->resend_available_at->isFuture()) {
+            $retryAfter = max(1, $latest->resend_available_at->getTimestamp() - now('UTC')->getTimestamp());
+            throw new TooManyRequestsHttpException($retryAfter, 'Please wait before requesting another code.');
+        }
+    }
+
+    private function syntheticOtpPhone(string $identifier): string
+    {
+        return '0'.sprintf('%010u', crc32($identifier));
     }
 }
