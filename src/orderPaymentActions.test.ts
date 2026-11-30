@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getCustomerPaymentActions } from './utils/orderPaymentActions';
+import { applyOrderPaymentStatus, getCustomerPaymentActions } from './utils/orderPaymentActions';
 
 const baseOrder = {
   paymentMethod: 'online' as const,
@@ -55,4 +55,26 @@ test('paid, cancelled, voided and disabled states expose no payment actions', ()
     getCustomerPaymentActions(baseOrder, false),
     { canCheckStatus: false, canRetry: false },
   );
+});
+
+
+test('fresh payment history updates the invoice action snapshot immediately', () => {
+  const refreshed = applyOrderPaymentStatus(
+    { ...baseOrder, paidAmount: 0, remainingAmount: 25000, canRetryPayment: true },
+    {
+      payment_status: 'paid',
+      paid_amount: 25000,
+      remaining_amount: 0,
+      can_retry_payment: false,
+    },
+  );
+
+  assert.equal(refreshed.paymentStatus, 'paid');
+  assert.equal(refreshed.paidAmount, 25000);
+  assert.equal(refreshed.remainingAmount, 0);
+  assert.equal(refreshed.canRetryPayment, false);
+  assert.deepEqual(getCustomerPaymentActions(refreshed, true), {
+    canCheckStatus: false,
+    canRetry: false,
+  });
 });

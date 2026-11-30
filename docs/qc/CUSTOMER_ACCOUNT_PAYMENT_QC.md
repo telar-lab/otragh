@@ -43,3 +43,11 @@ Use fake/sandbox provider fixtures only. No real payment or SMS operation.
 
 ---
 
+
+
+## Payment history → invoice action synchronization — Develop regression
+
+- [ ] Open an Online invoice with a retry action, then have the server ledger transition it to Paid.
+- [ ] Refresh the payment-history panel; verify the parent invoice payment badge and account summary update from the same server snapshot.
+- [ ] Confirm the retry and status-check payment actions disappear immediately without closing/reopening the invoice.
+- [ ] Confirm opening or refreshing history does not create a Payment, PaymentAttempt, payment link or SMS.

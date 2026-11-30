@@ -9,9 +9,10 @@ import {
 
 interface CustomerPaymentHistoryProps {
   orderId: string | number;
+  onStatusChange: (orderId: string | number, status: OrderPaymentStatusResponse) => void;
 }
 
-export function CustomerPaymentHistory({ orderId }: CustomerPaymentHistoryProps) {
+export function CustomerPaymentHistory({ orderId, onStatusChange }: CustomerPaymentHistoryProps) {
   const [history, setHistory] = useState<OrderPaymentStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,12 +23,13 @@ export function CustomerPaymentHistory({ orderId }: CustomerPaymentHistoryProps)
     try {
       const result = await fetchOrderPaymentStatus(orderId);
       setHistory(result);
+      onStatusChange(orderId, result);
     } catch {
       setError('دریافت سوابق پرداخت ممکن نشد.');
     } finally {
       setLoading(false);
     }
-  }, [orderId]);
+  }, [orderId, onStatusChange]);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +37,10 @@ export function CustomerPaymentHistory({ orderId }: CustomerPaymentHistoryProps)
     setError(null);
     fetchOrderPaymentStatus(orderId)
       .then((result) => {
-        if (active) setHistory(result);
+        if (active) {
+          setHistory(result);
+          onStatusChange(orderId, result);
+        }
       })
       .catch(() => {
         if (active) setError('دریافت سوابق پرداخت ممکن نشد.');
@@ -46,7 +51,7 @@ export function CustomerPaymentHistory({ orderId }: CustomerPaymentHistoryProps)
     return () => {
       active = false;
     };
-  }, [orderId]);
+  }, [orderId, onStatusChange]);
 
   if (loading) {
     return <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-500">در حال دریافت سوابق پرداخت...</div>;

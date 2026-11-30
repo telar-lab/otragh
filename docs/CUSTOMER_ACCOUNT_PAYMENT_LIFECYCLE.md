@@ -90,4 +90,11 @@ CI success is not Staging verification. Record exact source SHA, package SHA, wo
 - The panel displays server-derived current payment state, invoice total, verified paid amount, remaining amount (or an explicit reconciliation-required label), and payment attempts in reverse chronological order.
 - Payment attempt records include `attempt_type` (`request`, `verify`, `reconcile`) and a normalized status. A successful Request is only `redirected`; a successful Reconcile/Inquiry whose provider state is `paid` remains `processing`; only a successful Verify is `verified` and receives `verified_at`.
 - Request authority is not exposed as a customer-facing reference number. Provider errors, credentials, raw metadata and card data are not returned by this history representation.
-- Regression coverage now asserts Request → Reconcile → Verify semantics. Session remember-window policy remains unapproved and unchanged. This slice is pending CI and review; no Staging/Production or live payment/SMS activity occurred.
+- Regression coverage asserts Request → Reconcile → Verify semantics. Session remember-window policy remains unapproved and unchanged. PR #91 is merged to Develop at `cad8eaeba2fa562ba2ba51b58f68baa50b7c4f96`; no Staging/Production or live payment/SMS activity occurred.
+
+
+## Develop implementation update — synchronize payment history with invoice actions — 2026-11-30
+
+- When the expanded invoice payment-history panel loads or is manually refreshed, its authoritative payment snapshot is propagated to the parent customer account state.
+- The invoice's payment badge and retry/status actions now derive from the same fresh server response as the history panel. A newly paid invoice therefore immediately suppresses any stale retry action.
+- The customer financial summary is refreshed after the payment snapshot read. This is a read-only synchronization; it does not initiate a payment or change session behavior.
