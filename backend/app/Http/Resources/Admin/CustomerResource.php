@@ -29,7 +29,7 @@ class CustomerResource extends JsonResource
             'claimed_at' => $this->claimed_at?->toIso8601String(),
             'total_orders' => $this->total_orders,
             'total_spent' => $this->total_spent,
-            'financial_summary' => app(CustomerFinancialSummary::class)->calculate($this->resource),
+            'financial_summary' => $this->financial_summary ?? app(CustomerFinancialSummary::class)->calculate($this->resource),
             'archived_at' => $this->archived_at?->toIso8601String(),
             'version' => $this->version,
             'created_at' => $this->created_at?->toIso8601String(),
