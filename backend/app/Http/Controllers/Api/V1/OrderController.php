@@ -78,7 +78,7 @@ final class OrderController extends Controller
     public function show(Request $request, Order $order): JsonResponse
     {
         $this->authorize('view', $order);
-        $order->load(['items.options', 'statusHistory', 'salesChannel']);
+        $order->load(['items.options', 'statusHistory', 'salesChannel', 'payments']);
 
         return ApiResponse::success(OrderResource::make($order)->resolve());
     }
