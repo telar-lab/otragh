@@ -1,3 +1,22 @@
+## [Unreleased] - PR #96 CI pass and PR #99 payment flag guard — 2026-11-30
+
+### OTP / Issue #23
+- PR #96 CI passed on `94be924e25fa369348e82ac708d1a0f817c52ebe` in run #46485517360, including backend quality and MySQL/InnoDB concurrency gates.
+- Review found the explicit timing-equivalence requirement is still not met: known admin recovery synchronously calls OTP provider fan-out; unknown/ineligible requests skip delivery. PR #96 and Issue #23 remain open/Draft.
+- Repository supports database queue/cache defaults and a cache_locks migration; live Staging env/worker state remains unverified.
+
+### Staging payment feature flags / Issue #33
+- Current Develop workflows enabled payment UI flags, conflicting with owner policy.
+- PR #99 proposes disabling payment links, online payment and card-to-card UI flags; its first CI run found an outdated quality-script assertion requiring payment links enabled.
+- The CI assertion was corrected to require the flags disabled and to guard the standalone frontend workflow. Fresh run #46488560305 is in progress on head `375c66533537b1fe4355ad2d023fe62f1adcf4bf`.
+- Staging release workflow remains undispatched; no Staging/Production deployment, SMS, payment or migration.
+
+### Continuity
+- Latest GitHub branch inventory: 53 branches. Full content/PR mapping is still incomplete.
+- PR #98 execution snapshot updated with the current CI/blocker/next-step evidence.
+
+---
+
 ## [Unreleased] - ApiResponse header forwarding PHPStan correction — 2026-11-30
 
 ### Fixed
