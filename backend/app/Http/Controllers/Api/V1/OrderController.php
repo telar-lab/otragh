@@ -129,24 +129,28 @@ final class OrderController extends Controller
                 'updated_at' => $latest->updated_at?->toIso8601String(),
             ],
             'attempts' => $order->payments
-                ->flatMap(fn ($payment) => $payment->attempts->map(fn ($attempt): array => [
-                    'id' => $attempt->id,
-                    'payment_id' => $payment->id,
-                    'order_id' => $order->id,
-                    'payment_link_id' => $payment->payment_link_id,
-                    'gateway' => 'zibal',
-                    'status' => $attempt->success ? 'verified' : ($payment->status->value === 'failed' ? 'failed' : 'pending'),
-                    'amount' => (int) $payment->amount,
-                    'currency' => 'IRT',
-                    'track_id' => null,
-                    'ref_number' => $attempt->provider_ref,
-                    'card_number' => null,
-                    'gateway_status' => $attempt->provider_status_code,
-                    'result_code' => null,
-                    'message' => null,
-                    'created_at' => $attempt->created_at?->toIso8601String(),
-                    'verified_at' => $attempt->success ? $attempt->created_at?->toIso8601String() : null,
-                ]))
+                ->flatMap(static function (\App\Models\Payment $payment) use ($order): array {
+                    return $payment->attempts->map(static function (\App\Models\PaymentAttempt $attempt) use ($payment, $order): array {
+                        return [
+                            'id' => $attempt->id,
+                            'payment_id' => $payment->id,
+                            'order_id' => $order->id,
+                            'payment_link_id' => $payment->payment_link_id,
+                            'gateway' => 'zibal',
+                            'status' => $attempt->success ? 'verified' : ($payment->status->value === 'failed' ? 'failed' : 'pending'),
+                            'amount' => (int) $payment->amount,
+                            'currency' => 'IRT',
+                            'track_id' => null,
+                            'ref_number' => $attempt->provider_ref,
+                            'card_number' => null,
+                            'gateway_status' => $attempt->provider_status_code,
+                            'result_code' => null,
+                            'message' => null,
+                            'created_at' => $attempt->created_at?->toIso8601String(),
+                            'verified_at' => $attempt->success ? $attempt->created_at?->toIso8601String() : null,
+                        ];
+                    })->all();
+                })
                 ->values()
                 ->all(),
         ]);
