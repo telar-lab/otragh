@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Support\BusinessDate;
@@ -189,13 +190,31 @@ class SnappfoodSupportTest extends ApiTestCase
         $order = Order::query()->findOrFail($response->json('data.order.id'));
         $this->assertSame(PaymentMethod::CardToCard, $order->payment_method);
         $this->assertTrue($order->is_snappfood);
+        $this->assertSame('paid', $order->effectivePaymentStatus()->value);
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'provider' => 'card_to_card',
+            'status' => 'paid',
+            'amount' => 120000,
+            'currency' => 'IRT',
+            'request_state' => 'manual_settled',
+        ]);
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
 
         $today = now('Asia/Tehran')->toDateString();
         $this->withHeaders($this->sessionHeaders())
             ->getJson("/api/v1/admin/reports/sales?from={$today}&to={$today}&payment_method=card_to_card")
             ->assertOk()
             ->assertJsonPath('data.totals.orders_count', 1)
-            ->assertJsonPath('data.totals.total_amount', 120000);
+            ->assertJsonPath('data.totals.total_amount', 120000)
+            ->assertJsonPath('data.totals.paid_amount', 120000)
+            ->assertJsonPath('data.totals.paid_by_method.card_to_card', 120000);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.payments.paid_amount', 120000)
+            ->assertJsonPath('data.payments.by_method.card_to_card', 120000);
     }
 
     public function test_snappfood_and_card_to_card_must_agree_on_create(): void
@@ -337,4 +356,67 @@ class SnappfoodSupportTest extends ApiTestCase
             ->assertOk()
             ->assertJsonMissingPath('data.is_snappfood');
     }
+
+    public function test_legacy_snappfood_card_to_card_order_stays_unknown_until_operator_reconfirms_tender(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => 'confirmed',
+            'order_type' => 'immediate',
+            'payment_method' => 'card_to_card',
+            'is_snappfood' => true,
+            'subtotal' => 50000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 50000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'pos'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$order->id}")
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'unknown')
+            ->assertJsonPath('data.payment_reconciliation_required', true)
+            ->assertJsonPath('data.paid_amount', 0)
+            ->assertJsonPath('data.remaining_amount', null);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson("/api/v1/admin/orders/{$order->id}", [
+                'version' => 1,
+                'reason' => 'تأیید مجدد تسویه کارت‌به‌کارت اسنپ‌فود',
+                'payment_method' => 'card_to_card',
+                'is_snappfood' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.order.payment_status', 'paid')
+            ->assertJsonPath('data.order.payment_reconciliation_required', false)
+            ->assertJsonPath('data.order.paid_amount', 50000)
+            ->assertJsonPath('data.order.remaining_amount', 0);
+
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'provider' => 'card_to_card',
+            'status' => 'paid',
+            'amount' => 50000,
+            'request_state' => 'manual_settled',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'payment.pos_tender_settled',
+            'resource_type' => 'payment',
+        ]);
+    }
+
+
 }
