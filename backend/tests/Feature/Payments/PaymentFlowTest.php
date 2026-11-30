@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Enums\PaymentAttemptType;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use App\Models\User;
@@ -115,12 +117,24 @@ class PaymentFlowTest extends ApiTestCase
         $payment = Payment::query()->where('authority', $authority)->firstOrFail();
         $this->assertSame(PaymentStatus::Redirected, $payment->status);
 
+        PaymentAttempt::query()->create([
+            'payment_id' => $payment->id,
+            'attempt_type' => PaymentAttemptType::Reconcile,
+            'provider_status_code' => 100,
+            'success' => true,
+            'meta' => ['state' => 'paid'],
+            'created_at' => now('UTC'),
+        ]);
+
         $initialHistory = $this->withHeaders($headers)->getJson('/api/v1/orders/'.$payment->order_id.'/payment-status');
         $initialHistory->assertOk()
             ->assertJsonPath('data.attempts.0.attempt_type', 'request')
             ->assertJsonPath('data.attempts.0.status', 'redirected')
             ->assertJsonPath('data.attempts.0.ref_number', null)
-            ->assertJsonPath('data.attempts.0.verified_at', null);
+            ->assertJsonPath('data.attempts.0.verified_at', null)
+            ->assertJsonPath('data.attempts.1.attempt_type', 'reconcile')
+            ->assertJsonPath('data.attempts.1.status', 'processing')
+            ->assertJsonPath('data.attempts.1.verified_at', null);
 
         $callback = $this->get('/api/v1/payments/zibal/callback?trackId='.$authority.'&success=1');
         $callback->assertRedirect();
@@ -133,9 +147,12 @@ class PaymentFlowTest extends ApiTestCase
         $verifiedHistory->assertOk()
             ->assertJsonPath('data.attempts.0.attempt_type', 'request')
             ->assertJsonPath('data.attempts.0.status', 'redirected')
-            ->assertJsonPath('data.attempts.1.attempt_type', 'verify')
-            ->assertJsonPath('data.attempts.1.status', 'verified')
-            ->assertJsonPath('data.attempts.1.verified_at', fn ($value) => is_string($value) && $value !== '');
+            ->assertJsonPath('data.attempts.1.attempt_type', 'reconcile')
+            ->assertJsonPath('data.attempts.1.status', 'processing')
+            ->assertJsonPath('data.attempts.1.verified_at', null)
+            ->assertJsonPath('data.attempts.2.attempt_type', 'verify')
+            ->assertJsonPath('data.attempts.2.status', 'verified')
+            ->assertJsonPath('data.attempts.2.verified_at', fn ($value) => is_string($value) && $value !== '');
 
         $this->withHeaders($headers)->getJson('/api/v1/customer/profile')
             ->assertOk()
