@@ -241,3 +241,12 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - A successful `reconcile`/Inquiry call is not settlement proof. Provider state `paid` remains `processing` until server-side Verify succeeds.
 - Failed/ambiguous Verify and Reconcile results preserve `unknown`, `pending`, `processing`, or `review_required` where applicable; they are not promoted to Paid.
 - Request authority is not exposed as `ref_number`; no raw error text, provider secrets, card data or internal metadata is returned.
+
+
+## Customer OTP session lifecycle — regression coverage — 2026-11-30
+
+- Successful customer OTP verification authenticates through Laravel's first-party web session, regenerates the session ID and persists the session before returning.
+- A follow-up authenticated API request must resolve the same customer via the session cookie.
+- Logout must invalidate the server-side session and regenerate the CSRF token; a subsequent `/api/v1/me` request must return 401.
+- Session lifetime remains environment-configured (current code default: 120 minutes) with `expire_on_close` default false. No remember-me duration or policy was changed by this work.
+- Browser authentication secrets remain cookie/session-managed; no bearer token or OTP is added to browser storage.
