@@ -105,3 +105,64 @@ HTTP request received. Response rendered in 146ms
 3. Branch و HEAD فعلی مخزن cPanel با نام `otragh-backend`، در صورت قابل مشاهده بودن.
 
 اگر لاگ شامل Secret یا داده خصوصی است، آن بخش را ارسال نکنید. هیچ تغییری در Cron، env، Git checkout، DB یا Production انجام ندهید. تا دریافت این شواهد، QC همچنان BLOCKED می‌ماند.
+
+
+## شواهد جدید مالک — Poller، Cron و cPanel Git Version Control
+
+مالک آخرین لاگ‌ها و اسکرین‌شات/متن وضعیت cPanel را در 2026-12-01 ارائه کرد:
+
+### Poller log
+
+بین ساعت‌های 08:41:06Z تا 08:57:03Z، Cron در هر دقیقه اجرا شده و این توالی را ثبت کرده است:
+
+- `git fetch origin deploy/staging` موفق و Branch به `FETCH_HEAD` دریافت شده است.
+- `git merge --ff-only origin/deploy/staging` نتیجه `Already up to date.` داده است.
+- Poller هر بار نوشته: `Release bd15bf2cc25448656458b057112fd8da852d8b36 is already deployed`.
+- سپس prune با `KEEP_RELEASES=3` با موفقیت تمام شده است.
+
+### Cron inventory
+
+Cron مربوط به Staging backend poll/deploy وجود دارد و فعال است. Scheduler و queue worker نیز در Cron list دیده می‌شوند. Cronهای Production نیز در همان فهرست وجود دارند؛ این گزارش هیچ تغییری در آن‌ها ایجاد نمی‌کند و هیچ اقدام Production مجاز نیست.
+
+### cPanel Git Version Control
+
+مخزن `/home/ybvjnaiu/repositories/otragh-backend`:
+- Branch: `deploy/staging`
+- HEAD: `bd15bf2cc25448656458b057112fd8da852d8b36`
+- Commit message: `Publish backend release 879680b7b3038b572d2ea131486b32ca5673ade6`
+- Remote: `https://github.com/telar-lab/otragh.git`
+
+cPanel Deploy interface پیام `The system cannot deploy` داده و می‌گوید `.cpanel.yml` معتبر لازم است. این مسیر برای معماری فعلی publisher استفاده نمی‌شود؛ Runbook می‌گوید Cron/Poller اسکریپت مستقیم را اجرا می‌کند و به cPanel Deploy HEAD وابسته نیست. بنابراین Deploy HEAD را اجرا یا برای رفع این پیام `.cpanel.yml` اضافه نکنید.
+
+### تحلیل دقیق منطق Marker
+
+کد `poll-and-deploy-backend.sh` فقط وقتی پیام `Release ... is already deployed` را چاپ می‌کند که فایل `$PUBLIC_PATH/.otragh-release` وجود داشته باشد و محتوایش دقیقاً با Git HEAD یعنی `bd15bf2...` برابر باشد. در این حالت اسکریپت بدون اجرای `deploy-backend.sh` خارج می‌شود.
+
+در مقابل، `deploy-backend.sh` فقط پس از materialize کردن release، اعتبارسنجی، migration، انتشار public assets، جایگزینی front controller و موفقیت Health Check این Marker را می‌نویسد. اما Poller هنگام skip، Marker را با محتوای واقعی `public/release.json` یا symlink مربوط به `APP_ROOT/current` تطبیق نمی‌دهد.
+
+بنابراین تناقض قطعی فعلی این است:
+- Marker می‌گوید HEAD بسته‌بندی‌شده `bd15bf2...` قبلاً deploy شده؛
+- HTTP `release.json` هنوز metadata بسته قدیمی `main` را نشان می‌دهد.
+
+هنوز مشخص نیست آیا فایل واقعی روی دیسک قدیمی است یا فقط پاسخ HTTP/cache قدیمی است. این تمایز باید پیش از تغییر کد روشن شود.
+
+### تنها بررسی بعدی — خواندن فایل‌ها در cPanel File Manager (فقط Staging)
+
+در File Manager، محتوای این دو فایل را فقط باز و بخوانید؛ هیچ فایلی را ویرایش، حذف یا جابه‌جا نکنید:
+
+1. فایل منتشرشده در Document Root:
+   `/home/ybvjnaiu/dev.otragh3.ir/release.json`
+2. فایل داخل Release فعال:
+   `/home/ybvjnaiu/otragh-app/current/public/release.json`
+
+اگر مسیر دوم به‌دلیل symlink در File Manager باز نمی‌شود، همان را گزارش کنید و مسیر را جایگزین/حدس نزنید. لطفاً JSON هر دو را ارسال کنید یا بگویید فایل پیدا نشد.
+
+- اگر هر دو فایل metadata مورد انتظار `develop / 879680b7... / 46598548275` را دارند، پاسخ HTTP قدیمی به احتمال زیاد از cache/proxy است؛ سپس با یک cache-busting read-only URL و بررسی response headers ادامه می‌دهیم.
+- اگر فایل فعال جدید است ولی Document Root قدیمی است، مسئله در انتشار static assets یا مسیر Document Root است.
+- اگر فایل فعال هم قدیمی است، Marker با Runtime واقعی ناسازگار است و باید منطق deploy/marker با یک تغییر کد محدود و کاملاً Staging-only اصلاح شود؛ قبل از آن هیچ اجرای دستی deploy انجام نشود.
+
+تا این بررسی انجام نشده:
+- Behavioral QC همچنان BLOCKED.
+- هیچ تغییری در Cron، env، Git checkout، DB، Release marker یا symlink انجام نشود.
+- از cPanel Deploy HEAD و افزودن `.cpanel.yml` به‌عنوان workaround استفاده نشود.
+- Production کاملاً FROZEN / NO TOUCH باقی بماند.
