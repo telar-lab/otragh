@@ -353,3 +353,38 @@ Snapshot قدیمی ابتدای Runbook (Source `29e74cef...`) تاریخی ا�
 - QC-03 — Access Control & Privacy: **NOT RUN** و همچنان مرحله بعدی است.
 - QC-04 تا QC-13: **NOT RUN** مگر پس از ثبت شواهد مستقل.
 
+
+
+## 2026-12-01 — Owner-reported customer order flow observations (follow-up)
+
+These are owner-reported Staging observations. They are recorded as partial/failed behavioral evidence, not as a full pass of the related QC scenarios.
+
+### Observed results
+
+- The owner created an order and generated its invoice.
+- The owner initiated sending the order invoice by SMS and sending the payment link by SMS; the payment gateway page opened. This records that the owner observed these actions working. It does not establish successful payment, provider delivery, or a verified payment callback.
+- In the Admin panel, the newly created order's items/details/reports were initially absent. After a manual page refresh, they appeared. Treat this as a confirmed UI/data-refresh defect for investigation; persistence appears to have succeeded, but the root cause is unknown.
+- The customer-facing main website/order flow did not behave correctly.
+- On attempting online payment, the application displayed: `The given data was invalid.`. No successful payment was reported.
+
+### QC status adjustment
+
+- QC-03 Access Control & Privacy: remains NOT RUN. The report does not establish unauthenticated Admin rejection or public-data privacy checks.
+- QC-04 Storefront & Cart: FAIL (owner-reported). Customer-facing storefront/order flow did not complete as expected. Exact failing request, page, and reproduction path still need to be isolated.
+- QC-06 Orders & Invoice: FAIL (owner-reported, partial). The new order's details were not visible in the Admin UI until manual refresh. After refresh, they appeared. Investigate client-side cache/state invalidation, list/detail refresh behavior, and API response timing before choosing a fix.
+- QC-08 Payment Link: PARTIAL evidence only. The link was sent and gateway page opened, but this alone does not prove payment-link correctness or successful payment.
+- QC-09 Zibal/online payment: FAIL (owner-reported validation response). The attempt returned `The given data was invalid.`; no successful payment/callback/verification is confirmed. Do not retry with real funds or change merchant settings during QC.
+
+### Follow-up TODOs (Staging only)
+
+1. Reproduce the customer-facing storefront and order journey from a clean browser session; record the exact page/step, sanitized request/response, and whether the issue occurs before order creation or at checkout.
+2. Trace the `The given data was invalid.` response to its originating validation layer and field errors (frontend payload, API FormRequest/validator, payment initiation contract, or gateway adapter). Record sanitized field names only; never log tokens, phone numbers, or customer data.
+3. Verify that the frontend checkout payload matches the backend's current request contract and that validation errors are mapped to useful customer-facing messages.
+4. Investigate why a newly created order's items/reports were absent until Admin page refresh; check query invalidation/refetch, optimistic state, route navigation state, and API cache behavior. Confirm whether the order list, detail, and reports share the same stale state.
+5. Re-run the affected flows after a fix using synthetic Staging data; verify first-load visibility without manual refresh, then verify refresh persistence.
+6. Verify payment initiation and callback/verification only with a confirmed sandbox merchant or mocks. Do not perform a real charge.
+7. Confirm SMS driver/mode and treat the owner-reported SMS sends as already performed; no additional real SMS tests without explicit separate authorization.
+
+### Safety and release gate
+
+No root cause or code fix is asserted by this report. Do not change Production, Staging environment variables, Cron, scheduler, database records, or merchant configuration as part of this follow-up. No real payment is authorized. Production remains FROZEN / NO TOUCH.
