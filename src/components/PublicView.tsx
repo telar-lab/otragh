@@ -719,7 +719,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             }
           }
           if (!match) {
-            setInvoiceLinkError((current) => current || 'این فاکتور در حساب شما یافت نشد.');
+            setInvoiceLinkError((currentError) => currentError || 'این فاکتور در حساب شما یافت نشد.');
           } else {
             setInvoiceLinkError(null);
             setExpandedOrderId(match.id);
@@ -742,6 +742,81 @@ export const PublicView: React.FC<PublicViewProps> = ({
       } catch (err) {
         if (!cancelled) {
           const msg = err instanceof ApiError ? err.message : 'بارگذاری سفارش‌های حساب ممکن نشد.';
+          console.warn(msg);
+          setAccountOrdersLoaded(true);
+          setAccountOrdersError('بارگذاری سفارش‌های شما ناموفق بود. لطفاً دوباره تلاش کنید.');
+        }
+      }
+        const prevMap = new Map<string, Order>(accountOrders.map((o) => [o.id, o]));
+        orders.forEach((o) => {
+          if (o.items && o.items.length > 0) prevMap.set(o.id, o);
+        });
+        let mapped = apiOrders.map((o) => {
+          const base = mapApiOrderSummary(o, currentUser);
+          const cached = prevMap.get(String(o.id));
+          if (cached && cached.items && cached.items.length > 0) {
+            return {
+              ...base,
+              items: cached.items,
+              customerAddress: cached.customerAddress || base.customerAddress,
+              notes: cached.notes || base.notes,
+              rating: cached.rating ?? base.rating,
+              feedback: cached.feedback ?? base.feedback,
+            };
+          }
+          return base;
+        });
+        const invoice = route.invoiceNumber;
+        if (invoice) {
+          setMyAccountActiveTab('orders');
+          let match = mapped.find((o) => formatNumericIdentifier(o.orderNumber) === formatNumericIdentifier(invoice));
+          if (!match) {
+            const extra = await fetchOrders({ order_number: invoice, per_page: 1 });
+            if (cancelled) return;
+            if (extra[0]) {
+              const extraMapped = mapApiOrderSummary(extra[0], currentUser);
+              const cached = prevMap.get(extraMapped.id);
+              const merged = cached && cached.items.length > 0
+                ? { ...extraMapped, items: cached.items, customerAddress: cached.customerAddress || extraMapped.customerAddress }
+                : extraMapped;
+              mapped = [merged, ...mapped.filter((o) => o.id !== merged.id)];
+              match = merged;
+            }
+          }
+          if (!match) {
+            setInvoiceLinkError('این فاکتور در حساب شما یافت نشد.');
+          } else {
+            setInvoiceLinkError(null);
+            setExpandedOrderId(match.id);
+            if (ONLINE_PAYMENT_ENABLED && (route.paymentCallback || match.paymentMethod === 'online')) {
+              setActiveGatewayReturnOrderId(match.id);
+              void verifyOrderPaymentFromServer(match.id, route.paymentCallback?.trackId);
+            }
+          }
+        } else {
+          setInvoiceLinkError(null);
+          if (ONLINE_PAYMENT_ENABLED && route.paymentCallback?.orderId) {
+            setActiveGatewayReturnOrderId(route.paymentCallback.orderId);
+            setExpandedOrderId(route.paymentCallback.orderId);
+            void verifyOrderPaymentFromServer(route.paymentCallback.orderId, route.paymentCallback.trackId);
+          }
+        }
+        setAccountOrders(mapped);
+        setAccountOrdersLoaded(true);
+        setAccountOrdersError(null);
+        setCurrentUser((prev) => prev ? {
+          ...prev,
+          name: profile.name || prev.name,
+          phone: profile.phone || prev.phone,
+          birthDate: profile.birthDate || prev.birthDate,
+          membershipCode: profile.membershipCode || prev.membershipCode,
+          customerCode: profile.customerCode || prev.customerCode,
+          address: defaultAddr?.address_line || prev.address,
+          addresses: addresses.length > 0 ? addresses.map((a) => a.address_line) : prev.addresses,
+        } : prev);
+      } catch (err) {
+        if (!cancelled) {
+          const msg = err instanceof ApiError ? err.message : 'بارگذاری اطلاعات حساب ممکن نشد.';
           console.warn(msg);
           setAccountOrdersLoaded(true);
           setAccountOrdersError('بارگذاری سفارش‌های شما ناموفق بود. لطفاً دوباره تلاش کنید.');
@@ -4770,3 +4845,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
           </div>
         )}
       </AnimatePresence>
+    </div>
+  );
+};
