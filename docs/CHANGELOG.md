@@ -1,3 +1,17 @@
+## [Unreleased] - به‌روزرسانی وضعیت اجرای Otragh و گیت انتشار Staging — 2026-12-01
+
+### Changed
+- همگام‌سازی مرجع جاری در AGENTS.md، docs/AI_CONTEXT.md و docs/payments/STAGING_RELEASE_HANDOFF.md با Branch/SHAهای زنده پس از PR #104 و وضعیت واقعی بستهٔ Staging.
+- ثبت سیاست مالک برای حفظ Flagهای پرداخت روی Staging جهت QC؛ PR #99 خاموش‌کنندهٔ Flagها نباید ادغام شود.
+- مستندسازی نتیجهٔ بازبینی read-only منطق Preflight: تأیید به SHA دقیق Release مقید است؛ Validation پیش از Migration اجرا می‌شود و انتشار کد/Asset پس از موفقیت Migration انجام می‌گیرد.
+
+### Verification
+- Read-only GitHub review of AGENTS.md, docs/AI_CONTEXT.md, docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md, docs/operations/OWNER_ACCESS_GUIDE_FA.md, docs/payments/STAGING_RELEASE_HANDOFF.md, EnvironmentValidator.php, ValidateEnvironment.php, deploy-backend.sh and poll-and-deploy-backend.sh.
+- No application code, database, private environment, Cron, workflow dispatch, Staging deployment, SMS, payment or Production resource was changed in this stage.
+- Runtime Staging remains unverified after the latest reported main-line deployment; the exact develop package is still awaiting owner-controlled Preflight.
+
+---
+
 ## [Unreleased] - ادغام اصلاحات باز، بستهٔ Staging از develop و اصلاح انتشار خودکار main — 2026-12-01
 
 ### Added
