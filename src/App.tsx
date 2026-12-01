@@ -241,8 +241,10 @@ export default function App() {
   const isDisabledPayRoute =
     !PAYMENT_LINKS_ENABLED && route.view === 'pay' && Boolean(route.paymentLinkToken);
   const isAccessDenied =
-    (route.view === 'admin' && currentUser?.role === 'customer') ||
-    (isCustomerProtectedRoute(route.path) && currentUser?.role === 'admin');
+    !route.notFound && (
+      (route.view === 'admin' && currentUser?.role === 'customer') ||
+      (isCustomerProtectedRoute(route.path) && currentUser?.role === 'admin')
+    );
 
   const mergeCategoryColors = useCallback((serverCats: Category[]) => {
     try {
@@ -299,6 +301,7 @@ export default function App() {
     } else {
       setCurrentView('public');
       const waitingOnCustomerLogin =
+        !route.notFound &&
         sessionReady &&
         !currentUser &&
         isCustomerProtectedRoute(route.path);
@@ -309,7 +312,7 @@ export default function App() {
         setShowAuthModal(true);
         return;
       }
-      if (sessionReady && isCustomerProtectedRoute(route.path) && currentUser?.role !== 'customer') {
+      if (!route.notFound && sessionReady && isCustomerProtectedRoute(route.path) && currentUser?.role !== 'customer') {
         setShowAuthModal(false);
         return;
       }
