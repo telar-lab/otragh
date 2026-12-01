@@ -11,7 +11,7 @@ import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
-import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from './router';
+import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, loginPathForInvoice, loginPathForDestination, resolvePostLoginDestination } from './router';
 import { installFormErrorLogging } from './utils';
 import { clearAdminPosDraft } from './utils/posDraftStorage';
 
@@ -283,19 +283,27 @@ export default function App() {
       if (currentUser?.role === 'admin') {
         setCurrentView('admin');
         setShowAuthModal(false);
-      } else if (sessionReady) {
+      } else if (sessionReady && currentUser?.role === 'customer') {
         setCurrentView('public');
+        setShowAuthModal(false);
+        navigate('/', { replace: true });
+      } else if (sessionReady) {
+        const requestedPath = getCurrentPath();
+        const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
+        setCurrentView('public');
+        navigate(loginPathForDestination(destination), { replace: true });
         setShowAuthModal(true);
       }
     } else {
       setCurrentView('public');
-      const waitingOnInvoiceLogin =
+      const waitingOnCustomerOrdersLogin =
         sessionReady &&
         !currentUser &&
-        Boolean(invoiceReturnPath(route.invoiceNumber)) &&
         (route.path === '/orders' || route.path === '/my-orders');
-      if (waitingOnInvoiceLogin) {
-        navigate(loginPathForInvoice(route.invoiceNumber), { replace: true });
+      if (waitingOnCustomerOrdersLogin) {
+        const requestedPath = getCurrentPath();
+        const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
+        navigate(loginPathForDestination(destination), { replace: true });
         setShowAuthModal(true);
         return;
       }
@@ -396,13 +404,16 @@ export default function App() {
   const handleAuthSuccess = (user: User) => {
     setCurrentUser(user);
     setShowAuthModal(false);
+    const roleSafeDestination = resolvePostLoginDestination(route.returnTo, user.role);
     const invoicePath = invoiceReturnPath(route.invoiceNumber);
-    if (user.role === 'admin') {
-      navigate('/admin');
+    if (roleSafeDestination) {
+      navigate(roleSafeDestination, { replace: true });
+    } else if (user.role === 'admin') {
+      navigate('/admin', { replace: true });
     } else if (invoicePath) {
-      navigate(invoicePath);
+      navigate(invoicePath, { replace: true });
     } else if (route.path === '/login' || route.path === '/auth') {
-      navigate('/');
+      navigate('/', { replace: true });
     }
   };
 
@@ -446,7 +457,18 @@ export default function App() {
         </div>
       )}
 
-      {currentView === 'pay' && route.paymentLinkToken ? (
+      {route.notFound ? (
+        <div className="min-h-[70vh] flex items-center justify-center p-6" style={{ direction: 'rtl' }}>
+          <div className="max-w-md w-full text-center space-y-4">
+            <p className="text-5xl font-black text-slate-300">404</p>
+            <h1 className="text-lg font-black text-slate-900">صفحه موردنظر پیدا نشد</h1>
+            <p className="text-sm text-slate-500">نشانی واردشده معتبر نیست یا این صفحه وجود ندارد.</p>
+            <button type="button" onClick={() => navigate('/')} className="px-5 py-3 rounded-xl bg-slate-900 text-white text-sm font-bold cursor-pointer">
+              بازگشت به صفحه اصلی
+            </button>
+          </div>
+        </div>
+      ) : currentView === 'pay' && route.paymentLinkToken ? (
         PAYMENT_LINKS_ENABLED && LazyPublicPaymentPage ? (
           <React.Suspense
             fallback={
