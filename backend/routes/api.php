@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Api\Debug\TempDebugController;
-use App\Http\Middleware\RefreshAdminRememberCookie;
 use App\Http\Controllers\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentController;
@@ -43,6 +42,7 @@ use App\Http\Controllers\Api\V1\Payments\ZibalCallbackController;
 use App\Http\Controllers\Api\V1\SmsIrWebhookController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\StoreStatusController;
+use App\Http\Middleware\RefreshAdminRememberCookie;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
