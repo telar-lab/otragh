@@ -1,3 +1,40 @@
+## Accidental `main` commit — expanded impact audit — 2026-12-01
+
+### Exact change and correction status
+- Commit `e47592ee2c8079e9340aaa70aee4fb5f2611ca31` is the current `main` HEAD. Its parent is `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`; GitHub reports exactly one added file: `src/utils/adminOrderEdit.ts`, 61 additions, 0 deletions.
+- The file remains present on `main`. Therefore the corrective action is **not complete**.
+- Draft PR [#101](https://github.com/telar-lab/otragh/pull/101) proposes only the deletion of that file (0 additions / 61 deletions), on branch `revert/accidental-main-admin-order-edit-2026-11-30`, head `f5b98cecc1497997cfb8fd727e1a95efc89378c0`. It is open, Draft, unmerged, and based on the accidental `main` head. The intended implementation remains in PR #100 and is not deleted there.
+
+### Push-triggered workflows — exact outcome
+- Backend release workflow run [#46494390128](https://github.com/telar-lab/otragh/actions/runs/46494390128), event `push`, branch `main`, SHA `e47592ee...`: **FAIL** at backend quality gates. Production Composer install, package cPanel release, and publish deploy branch steps were **SKIPPED**.
+- Frontend release workflow run [#46494390002](https://github.com/telar-lab/otragh/actions/runs/46494390002), event `push`, branch `main`, same SHA: **FAIL** at high-severity production dependency audit. Package cPanel release and publish deploy branch steps were **SKIPPED**.
+- The Production promotion workflow `.github/workflows/promote-production.yml` is configured for `workflow_dispatch` only and requires a full Staging release SHA. A push to `main` does not trigger this workflow.
+- PR #101 backend CI run [#46502983543](https://github.com/telar-lab/otragh/actions/runs/46502983543): frontend type-check and production frontend build **PASS**; backend quality gate **FAIL/BLOCKED** before tests due to missing CI readiness configuration for `/api/v1/health/ready` (`OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS`). Do not weaken the readiness check or expose/request secrets to bypass it.
+
+### Production artifact/ref evidence
+- Current refs observed: `deploy/staging=c2f9afcac46ff8c8e9194f7971ded76a73032b05`, `deploy/frontend=bf0df69ced065935a4b543178c9c3fbc9203d709`, `deploy/production=68ca2ec99a337a714b353e9ebd362bf2b5e5963c`.
+- The checked-in Production `release-manifest.json` identifies source/release SHA `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`, build run #44538795233, built at `2026-11-19T13:59:44Z). This is the parent of the accidental commit, not the accidental commit itself.
+- `src/utils/adminOrderEdit.ts` returns 404 on `deploy/production`; it is present on `main`.
+- These repository and CI facts show that the accidental commit was **not packaged into the currently checked-in Production release artifact** and did not move the Production deployment ref during the incident.
+- **Live Production runtime verification: NOT TESTED / BLOCKED.** The available web connection could not access `https://otragh3.ir/release.json`, `/up`, or `/api/v1/meta`. Do not claim a live-server SHA or runtime state from repository evidence alone.
+
+### Current incident disposition
+- Production release impact from this commit: **PASS — no GitHub Production promotion/deployment was triggered; Production deployment ref and checked-in artifact source remain on the pre-incident SHA.**
+- Live Production host state: **NOT TESTED / BLOCKED** by endpoint access.
+- Main correction: **FAIL / OPEN** — file still exists on `main`; PR #101 is Draft and unmerged.
+- PR #101 CI: **BLOCKED** by the backend readiness-environment gate; frontend type-check/build passed.
+- No merge, workflow dispatch, Staging/Production deployment, branch deletion, force update, SMS, payment, migration, or runtime mutation was performed during this audit.
+
+### Required next sequence
+1. Keep the absolute Production Freeze and PR #32 block in force.
+2. Diagnose the CI readiness gate on PR #101 without weakening production validation and without asking for or exposing secrets.
+3. Review the one-file deletion and rerun required CI; do not merge while the required gate is failing.
+4. Only after corrective PR checks/review are satisfactory, complete the correction through the reviewed PR path; verify the exact resulting `main` state and re-check that no release workflow published a new artifact.
+5. Continue the full Issue/PR/branch audit and Staging release-candidate process. No Staging dispatch without exact-SHA owner approval; no Production action without the later separate explicit approval.
+6. Obtain live Production release evidence through an authorized owner/cPanel view if an end-to-end runtime assertion is required; never infer it from the GitHub branch alone.
+
+---
+
 ## Staging release candidate drift — refreshed 2026-12-01
 
 - Current `develop` HEAD: `05b367ca527d0f8198e0977f94a85f3192f06b9b`.
