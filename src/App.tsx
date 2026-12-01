@@ -11,7 +11,7 @@ import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
-import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, loginPathForDestination, resolvePostLoginDestination } from './router';
+import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolvePostLoginDestination } from './router';
 import { installFormErrorLogging } from './utils';
 import { clearAdminPosDraft } from './utils/posDraftStorage';
 
@@ -240,6 +240,9 @@ export default function App() {
   const hasBootstrappedRef = useRef(false);
   const isDisabledPayRoute =
     !PAYMENT_LINKS_ENABLED && route.view === 'pay' && Boolean(route.paymentLinkToken);
+  const isAccessDenied =
+    (route.view === 'admin' && currentUser?.role === 'customer') ||
+    (isCustomerProtectedRoute(route.path) && currentUser?.role === 'admin');
 
   const mergeCategoryColors = useCallback((serverCats: Category[]) => {
     try {
@@ -286,7 +289,6 @@ export default function App() {
       } else if (sessionReady && currentUser?.role === 'customer') {
         setCurrentView('public');
         setShowAuthModal(false);
-        navigate('/', { replace: true });
       } else if (sessionReady) {
         const requestedPath = getCurrentPath();
         const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
@@ -296,15 +298,19 @@ export default function App() {
       }
     } else {
       setCurrentView('public');
-      const waitingOnCustomerOrdersLogin =
+      const waitingOnCustomerLogin =
         sessionReady &&
         !currentUser &&
-        (route.path === '/orders' || route.path === '/my-orders');
-      if (waitingOnCustomerOrdersLogin) {
+        isCustomerProtectedRoute(route.path);
+      if (waitingOnCustomerLogin) {
         const requestedPath = getCurrentPath();
         const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
         navigate(loginPathForDestination(destination), { replace: true });
         setShowAuthModal(true);
+        return;
+      }
+      if (sessionReady && isCustomerProtectedRoute(route.path) && currentUser?.role !== 'customer') {
+        setShowAuthModal(false);
         return;
       }
       setShowAuthModal(route.showAuthModal || Boolean(route.invoiceNumber && !currentUser));
@@ -457,7 +463,18 @@ export default function App() {
         </div>
       )}
 
-      {route.notFound ? (
+      {isAccessDenied ? (
+        <div className="min-h-[70vh] flex items-center justify-center p-6" style={{ direction: 'rtl' }}>
+          <div className="max-w-md w-full text-center space-y-4">
+            <p className="text-5xl font-black text-amber-300">403</p>
+            <h1 className="text-lg font-black text-slate-900">اجازه دسترسی به این صفحه را ندارید</h1>
+            <p className="text-sm text-slate-500">این بخش برای نقش کاربری دیگری در نظر گرفته شده است.</p>
+            <button type="button" onClick={() => navigate('/')} className="px-5 py-3 rounded-xl bg-slate-900 text-white text-sm font-bold cursor-pointer">
+              بازگشت به صفحه اصلی
+            </button>
+          </div>
+        </div>
+      ) : route.notFound ? (
         <div className="min-h-[70vh] flex items-center justify-center p-6" style={{ direction: 'rtl' }}>
           <div className="max-w-md w-full text-center space-y-4">
             <p className="text-5xl font-black text-slate-300">404</p>
