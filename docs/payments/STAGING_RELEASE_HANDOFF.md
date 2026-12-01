@@ -1,3 +1,23 @@
+# وضعیت جاری — 2026-12-01: Database Preflight PASS
+
+> این بخش بر Snapshotهای تاریخی پایین سند مقدم است. پیش از هر اقدام بعدی، SHA و Runtime را دوباره از منبع زنده بخوانید.
+
+- مالک گزارش کرد هر دو Query فقط‌خواندنی سازگاری پرداخت روی دیتابیس Staging نتیجه صفر داده‌اند:
+  - `duplicate_active_order_groups = 0` — PASS
+  - `paid_with_active_order_groups = 0` — PASS
+- هیچ رکوردی تغییر نکرده؛ هیچ Migration یا Deploy در این مرحله اجرا نشده است.
+- SHA شاخه `deploy/staging` در GitHub مجدداً خوانده شد و همچنان دقیقاً برابر است با `bd15bf2cc25448656458b057112fd8da852d8b36`. این SHA بسته‌بندی‌شده‌ای است که باید در Preflight approval ثبت شود؛ SHA منبع `develop` جایگزین آن نیست.
+- گام بعدی مالک از cPanel File Manager، فقط در فایل خصوصی `~/otragh-app/shared/.env`:
+  1. بررسی کند `QUEUE_CONNECTION=database` و `CACHE_STORE=database` باشند.
+  2. `OTRAGH_DB_PREFLIGHT_APPROVED=true` را ثبت کند.
+  3. `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=bd15bf2cc25448656458b057112fd8da852d8b36` را ثبت کند.
+- هیچ Secret یا مقدار دیگری از env نباید در چت/GitHub/Notion ارسال شود. فایل Production مطلقاً دست‌نخورده بماند.
+- پس از ذخیره موفق این مقادیر، Poller موجود Staging می‌تواند همین بسته را deploy کند. سپس `release.json`، `/up` و `/api/v1/meta` باید بررسی شوند. فقط در صورت تطبیق دقیق Release و سلامت endpointها، QC رفتاری شروع شود.
+- اگر Release/ref با بسته مورد انتظار مطابقت نداشت، متوقف شوید؛ هیچ تست رفتاری یا اقدام اصلاحی روی Production انجام ندهید.
+- Production همچنان در Absolute Freeze است. SMS واقعی و پرداخت واقعی مجاز نیستند.
+
+---
+
 # Otragh — Payment Release & Staging Handoff
 
 ## وضعیت زنده — ۲۰۲۶-۱۲-۰۱ (این بخش بر تمام بخش‌های پایین مقدم است؛ وضعیت‌ها پیش از اقدام دوباره Refresh شوند)
