@@ -34,3 +34,18 @@ test('does not misrepresent a failed orders request as an empty account', () => 
     'error',
   );
 });
+
+test('keeps previously loaded orders visible during a refresh or after a refresh failure', () => {
+  assert.equal(
+    resolveCustomerOrdersViewState({ loading: true, error: null, orderCount: 2 }),
+    'orders',
+  );
+  assert.equal(
+    resolveCustomerOrdersViewState({
+      loading: false,
+      error: 'دریافت سفارش‌ها ناموفق بود.',
+      orderCount: 2,
+    }),
+    'orders',
+  );
+});
