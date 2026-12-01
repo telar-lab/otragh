@@ -79,3 +79,47 @@
 پس از دریافت این دو پاسخ، اگر سالم باشند، Runtime gate را PASS نهایی می‌کنیم و QC رفتاری Staging را از اولین سناریوی کم‌ریسک طبق Runbook آغاز خواهیم کرد. هنوز هیچ SMS واقعی یا پرداخت واقعی مجاز نیست.
 
 هیچ اقدام دیگری روی deploy/marker/symlink/Cron/env/DB انجام نشود. Production همچنان FROZEN / NO TOUCH است.
+
+
+## Final Runtime gate confirmation — 2026-12-01
+
+The owner re-checked the remaining health endpoints in the browser after the cache-busting release identity check.
+
+### Evidence received
+
+1. `https://dev.otragh3.ir/up`
+   - Response: `Application up`
+   - Detail: `HTTP request received. Response rendered in 427ms`
+   - Result: **PASS**
+
+2. `https://dev.otragh3.ir/api/v1/meta`
+   - Response:
+     ```json
+     {
+       "data": {
+         "api_version": "1.0.0",
+         "minimum_frontend_version": "0.0.0",
+         "server_time": "2026-12-01T09:16:33+00:00",
+         "timezone": "Asia/Tehran",
+         "display_money_unit": "toman"
+       }
+     }
+     ```
+   - Result: **PASS** — valid API metadata response.
+
+### Runtime gate disposition
+
+The complete Staging Runtime Verification gate is now **PASS**:
+
+- Expected release identity via cache-busting HTTP request: PASS.
+- Document Root and active release `release.json` files on disk: PASS.
+- `/up`: PASS.
+- `/api/v1/meta`: PASS.
+
+The earlier plain `/release.json` response that showed the old `main` package remains an observed inconsistency. Cache is a plausible explanation, but it is not proven because response headers were not captured. The successful cache-busting response matches the expected Staging package.
+
+### Next phase: Staging behavioral QC
+
+Proceed to the low-risk, read-only / non-side-effect behavioral QC scenarios in the approved Staging runbook. Start with authentication/admin access and read-only page/API checks, then continue through the remaining feature scenarios in controlled order. Do not send real SMS, initiate real payments, create external financial side effects, or modify Production data. Use test records and safe test paths only where the runbook permits them. Record each scenario as PASS / FAIL / BLOCKED / NOT TESTED; create issues only for confirmed FAIL results and classify every issue before drafting it.
+
+No deployment configuration, poller, marker, symlink, environment, database, or Production resource was changed as part of this verification. Production remains **FROZEN / NO TOUCH**.
