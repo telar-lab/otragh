@@ -1,6 +1,8 @@
-## [Unreleased] - Customer account state isolation on identity change — 2026-11-30
+## [Unreleased] - POS idempotency atomicity, staging release 5c75e019 and customer account state isolation — 2026-11-30
 
 ### Fixed
+- **ثبت سفارش POS دیگر با کلید Idempotency پیشوند‌دار ۵۰۰ نمی‌دهد:** مسیر `atomic` در `IdempotencyService` کلید و پاسخ را داخل همان تراکنش کسب‌وکار ذخیره می‌کند؛ در صورت شکست ذخیرهٔ کلید، همهٔ نوشتن‌های کسب‌وکار rollback می‌شوند و رقابت کلید یکتا با replay برنده پاسخ داده می‌شود (کامیت `f0ca2c9d`).
+- **عرض ستون کلید Idempotency:** migration `2026_11_29_000001_widen_idempotency_keys_key_column.php` ستون `key` را به ۱۲۸ نویسه گسترش می‌دهد تا کلیدهای `pos-<uuid>` و `edit-ord-<uuid>` ذخیره شوند؛ `down()` در صورت وجود کلید بلندتر از ۳۶ نویسه به‌جای حذف داده خطا می‌دهد.
 - Customer-scoped UI state is cleared when the authenticated identity changes or logs out, including invoice expansion/details, loading/errors, payment verification/retry state, profile/address fields, checkout terms and idempotency key.
 
 ### Tests
