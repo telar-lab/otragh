@@ -29,7 +29,7 @@ const CHECKOUT_FIELD_LABELS: Record<string, string> = {
   'address_id': 'آدرس ذخیره‌شده',
   'coupon_code': 'کد تخفیف',
   'delivery_address': 'آدرس تحویل',
-  'delivery_address.address_line': 'نشانی تحویل',
+  'delivery_address.address_line': 'آدرس تحویل',
   'delivery_address.recipient_name': 'نام تحویل‌گیرنده',
   'delivery_address.recipient_phone': 'شماره تماس تحویل‌گیرنده',
   'delivery_date': 'تاریخ تحویل',
