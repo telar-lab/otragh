@@ -46,3 +46,36 @@
 - Behavioral QC همچنان **BLOCKED** است تا HTTP release identity با Package مورد انتظار منطبق و Health/API دوباره تأیید شوند.
 - هیچ SMS یا پرداخت واقعی اجرا نشود.
 - Production کاملاً **FROZEN / NO TOUCH** باقی بماند.
+
+
+## نتیجه بررسی HTTP با Cache-busting — 2026-12-01
+
+مالک پاسخ URL زیر را ارسال کرد:
+`https://dev.otragh3.ir/release.json?verify=20261201-1236`
+
+پاسخ:
+
+```json
+{
+  "source_commit": "879680b7b3038b572d2ea131486b32ca5673ade6",
+  "source_ref": "develop",
+  "build_run_id": "46598548275",
+  "built_at": "2026-12-01T07:29:40Z"
+}
+```
+
+این پاسخ با هر دو فایل روی دیسک و Package مورد انتظار Staging دقیقاً منطبق است. بنابراین:
+- On-disk Document Root release.json: PASS.
+- Active release current/public/release.json: PASS.
+- HTTP cache-busting release identity: PASS.
+- پاسخ قبلی بدون query که metadata قدیمی main را برمی‌گرداند، احتمالاً cache قدیمی بوده است؛ چون Response Headers ارائه نشده، Cache به‌عنوان علت قطعی اثبات نشده است.
+
+### بستن گیت هویت Release
+
+هویت Release از مسیر cache-busting اکنون PASS است. با این حال قبل از Behavioral QC، یک بار دیگر endpointهای زیر را از مرورگر بررسی کنید و خروجی کامل را ارسال کنید:
+1. `https://dev.otragh3.ir/up` — انتظار: پاسخ سالم `Application up`.
+2. `https://dev.otragh3.ir/api/v1/meta` — انتظار: JSON معتبر با API version و timezone.
+
+پس از دریافت این دو پاسخ، اگر سالم باشند، Runtime gate را PASS نهایی می‌کنیم و QC رفتاری Staging را از اولین سناریوی کم‌ریسک طبق Runbook آغاز خواهیم کرد. هنوز هیچ SMS واقعی یا پرداخت واقعی مجاز نیست.
+
+هیچ اقدام دیگری روی deploy/marker/symlink/Cron/env/DB انجام نشود. Production همچنان FROZEN / NO TOUCH است.
