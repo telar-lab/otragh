@@ -1,3 +1,15 @@
+## [Unreleased] - Accidental main commit impact audit — 2026-12-01
+
+- Confirmed commit `e47592ee2c8079e9340aaa70aee4fb5f2611ca31` changed exactly one file on `main`: `src/utils/adminOrderEdit.ts` (61 additions). The file is still present on `main`; correction is not complete.
+- Draft PR #101 proposes only deleting that file; remains open/unmerged. Its CI run #46502983543 passed frontend type-check/build but backend quality is blocked by the readiness-environment gate for `/api/v1/health/ready`.
+- The accidental push triggered backend run #46494390128 and frontend run #46494390002. Both failed before package/publish; all package and deploy-branch publish steps were skipped.
+- Production promotion workflow is manual-only (`workflow_dispatch`) and requires a full Staging SHA; the push to `main` did not trigger it.
+- Production deployment ref remains `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`; Production release manifest source remains parent SHA `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`, build run #44538795233 (2026-11-19). The accidental helper file is absent from `deploy/production`.
+- GitHub artifact/ref evidence: **PASS — accidental commit was not included in the currently checked-in Production artifact and did not move the Production ref.** Live Production host endpoints were inaccessible: runtime SHA remains **NOT TESTED / BLOCKED**.
+- No merge, deployment, workflow dispatch, environment mutation, SMS, payment, or database change was performed. Keep Production Freeze and PR #32 block active.
+
+---
+
 ## [Unreleased] - Full PR and branch inventory refreshed — 2026-12-01
 
 - GitHub returned 55 branches and 50 PRs: 6 open (#32, #96, #98, #99, #100, #101), 44 closed (20 merged, 24 closed unmerged).
