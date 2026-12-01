@@ -33,6 +33,9 @@ const CUSTOMER_DESTINATION = /^\/(account|profile|orders|my-orders|club|loyalty|
 const SENSITIVE_RETURN_PARAM = /(token|otp|password|secret|authorization|cookie|session|credential|verification|code)/i;
 
 export function getRequiredAuthRole(path: string): AuthRole | null {
+  if (!path || !path.startsWith('/') || path.startsWith('//') || path.includes('\\') || /[\\u0000-\\u001f\\u007f]/.test(path)) {
+    return null;
+  }
   let pathname: string;
   try {
     pathname = new URL(path, 'https://otragh.invalid').pathname;
@@ -80,7 +83,7 @@ export function loginPathForDestination(destination: string): string {
 export function resolvePostLoginDestination(destination: string | null | undefined, role: AuthRole): string | null {
   const safeDestination = normalizeReturnDestination(destination);
   if (!safeDestination) return null;
-  const pathname = safeDestination.split('?')[0];
+  const pathname = safeDestination.split('?')[0].toLowerCase();
   if (role === 'admin') return ADMIN_DESTINATION.test(pathname) ? safeDestination : null;
   return CUSTOMER_DESTINATION.test(pathname) ? safeDestination : null;
 }
