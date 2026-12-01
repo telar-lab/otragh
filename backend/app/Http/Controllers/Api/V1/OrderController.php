@@ -16,9 +16,11 @@ use App\Models\User;
 use App\Services\Idempotency\IdempotencyService;
 use App\Services\Order\OrderService;
 use App\Support\ApiResponse;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 
 final class OrderController extends Controller
 {
@@ -58,24 +60,48 @@ final class OrderController extends Controller
     ): JsonResponse {
         $user = $this->authenticatedUser($request);
         $customer = $this->customer($request);
+        $validated = $request->validated();
+        $quoteToken = (string) $validated['quote_token'];
+        $idempotencyKey = (string) $request->header('Idempotency-Key');
 
-        return $idempotency->run(
-            key: (string) $request->header('Idempotency-Key'),
-            route: 'POST /api/v1/orders',
-            requestPayload: $request->validated(),
-            user: $user,
-            callback: function () use ($request, $orders, $customer, $user): JsonResponse {
-                $result = $orders->createFromQuote($request->validated(), $customer, $user);
+        try {
+            /** @var JsonResponse $response */
+            $response = Cache::lock('otragh.checkout.quote.'.hash('sha256', $quoteToken), 60)
+                ->block(10, function () use ($validated, $quoteToken, $idempotencyKey, $user, $customer, $orders, $idempotency): JsonResponse {
+                    $response = $idempotency->run(
+                        key: $idempotencyKey,
+                        route: 'POST /api/v1/orders',
+                        requestPayload: $validated,
+                        user: $user,
+                        callback: function () use ($validated, $orders, $customer, $user): JsonResponse {
+                            $result = $orders->createFromQuote($validated, $customer, $user);
 
-                return ApiResponse::success([
-                    'order' => OrderResource::make($result['order'])->resolve(),
-                    'payment' => $result['payment'],
-                ], status: 201);
-            },
-            // Online checkout starts a remote gateway session; keep that callback
-            // outside the atomic DB-only mode. Non-online orders are DB-only.
-            atomic: $request->validated('payment_method') !== 'online',
-        );
+                            return ApiResponse::success([
+                                'order' => OrderResource::make($result['order'])->resolve(),
+                                'payment' => null,
+                            ], status: 201);
+                        },
+                        atomic: true,
+                    );
+
+                    // Quote consumption and cache invalidation happen only after the
+                    // order and its idempotency response have committed successfully.
+                    if ($response->getStatusCode() === 201) {
+                        $orders->consumeQuote($quoteToken);
+                    }
+
+                    return $response;
+                });
+
+            return $response;
+        } catch (LockTimeoutException) {
+            return ApiResponse::error(
+                'Checkout quote is currently being processed. Please retry shortly.',
+                'QUOTE_IN_PROGRESS',
+                409,
+                headers: ['Retry-After' => '2'],
+            );
+        }
     }
 
     public function show(Request $request, Order $order): JsonResponse

@@ -92,7 +92,17 @@ class PaymentFlowTest extends ApiTestCase
             ],
         ]);
 
-        $order->assertCreated();
+        $order->assertCreated()
+            ->assertJsonPath('data.payment', null);
+        $this->assertDatabaseCount('payments', 0);
+
+        $orderId = (int) $order->json('data.order.id');
+        $paymentStart = $this->withHeaders([
+            ...$headers,
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders/'.$orderId.'/payments', []);
+        $paymentStart->assertCreated();
+
         $orderAmount = (int) Order::query()->where('customer_id', $customer->id)->value('total_amount');
 
         // Customer financial figures must come from the payment ledger, not order creation.
@@ -110,8 +120,8 @@ class PaymentFlowTest extends ApiTestCase
             ->assertJsonPath('data.0.paid_amount', 0)
             ->assertJsonPath('data.0.remaining_amount', $orderAmount);
 
-        $this->assertSame('redirect', $order->json('data.payment.next_action.type'));
-        $authority = $order->json('data.payment.next_action.authority');
+        $this->assertSame('redirect', $paymentStart->json('data.next_action.type'));
+        $authority = $paymentStart->json('data.next_action.authority');
         $this->assertNotEmpty($authority);
 
         $payment = Payment::query()->where('authority', $authority)->firstOrFail();
@@ -167,6 +177,93 @@ class PaymentFlowTest extends ApiTestCase
             ->assertJsonPath('data.0.payment_status', 'paid')
             ->assertJsonPath('data.0.paid_amount', $orderAmount)
             ->assertJsonPath('data.0.remaining_amount', 0);
+    }
+
+    public function test_online_order_creation_replays_the_same_order_without_starting_payment(): void
+    {
+        config(['otragh.payment.driver' => 'zibal']);
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldNotReceive('requestPayment');
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $item = MenuItem::factory()->create(['price' => 42000]);
+
+        $this->actingAs($user);
+        $headers = $this->sessionHeaders();
+
+        $quote = $this->withHeaders($headers)->postJson('/api/v1/checkout/quote', [
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'order_type' => 'immediate',
+            'payment_method' => 'online',
+        ]);
+        $quote->assertOk();
+
+        $payload = [
+            'quote_token' => $quote->json('data.quote_token'),
+            'payment_method' => 'online',
+            'accepted_terms_version' => $quote->json('data.accepted_terms_version'),
+            'delivery_address' => [
+                'recipient_name' => 'Test',
+                'recipient_phone' => $customer->normalized_phone,
+                'address_line' => 'Street 2',
+            ],
+        ];
+        $idempotencyKey = (string) Str::uuid();
+        $requestHeaders = [...$headers, 'Idempotency-Key' => $idempotencyKey];
+
+        $first = $this->withHeaders($requestHeaders)->postJson('/api/v1/orders', $payload);
+        $second = $this->withHeaders($requestHeaders)->postJson('/api/v1/orders', $payload);
+
+        $first->assertCreated()->assertJsonPath('data.payment', null);
+        $second->assertCreated()->assertJsonPath('data.payment', null);
+        $this->assertSame($first->json('data.order.id'), $second->json('data.order.id'));
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('idempotency_keys', 1);
+    }
+
+    public function test_checkout_quote_cannot_create_orders_with_two_different_idempotency_keys(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $item = MenuItem::factory()->create(['price' => 42000]);
+
+        $this->actingAs($user);
+        $headers = $this->sessionHeaders();
+
+        $quote = $this->withHeaders($headers)->postJson('/api/v1/checkout/quote', [
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'order_type' => 'immediate',
+            'payment_method' => 'cash',
+        ]);
+        $quote->assertOk();
+
+        $payload = [
+            'quote_token' => $quote->json('data.quote_token'),
+            'payment_method' => 'cash',
+            'accepted_terms_version' => $quote->json('data.accepted_terms_version'),
+            'delivery_address' => [
+                'recipient_name' => 'Test',
+                'recipient_phone' => $customer->normalized_phone,
+                'address_line' => 'Street 3',
+            ],
+        ];
+
+        $first = $this->withHeaders([
+            ...$headers,
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders', $payload);
+        $first->assertCreated();
+
+        $second = $this->withHeaders([
+            ...$headers,
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders', $payload);
+        $second->assertUnprocessable();
+
+        $this->assertDatabaseCount('orders', 1);
     }
 
     public function test_repeated_payment_start_reuses_the_same_active_payment_instead_of_creating_a_duplicate(): void

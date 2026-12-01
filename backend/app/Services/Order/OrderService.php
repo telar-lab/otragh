@@ -26,7 +26,6 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CatalogCache;
 use App\Services\Checkout\CheckoutQuoteService;
-use App\Services\Payment\PaymentService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
 use App\Support\Quantity;
@@ -42,12 +41,11 @@ final class OrderService
         private readonly CheckoutQuoteService $quotes,
         private readonly AuditLogger $auditLogger,
         private readonly CatalogCache $catalogCache,
-        private readonly PaymentService $payments,
     ) {}
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{order: Order, payment: array<string, mixed>|null}
+     * @return array{order: Order, payment: null}
      */
     public function createFromQuote(array $input, Customer $customer, User $actor): array
     {
@@ -188,21 +186,13 @@ final class OrderService
             return $order->load(['items.options', 'statusHistory', 'redemption']);
         });
 
-        $this->quotes->consume((string) $input['quote_token']);
+        return ['order' => $order, 'payment' => null];
+    }
+
+    public function consumeQuote(string $quoteToken): void
+    {
+        $this->quotes->consume($quoteToken);
         $this->catalogCache->flush();
-
-        $payment = null;
-        if ($paymentMethod === PaymentMethod::Online) {
-            $result = $this->payments->startPayment($order, $customer, $actor);
-            $payment = [
-                'id' => $result['payment']->id,
-                'status' => $result['payment']->status->value,
-                'provider' => $result['payment']->provider,
-                'next_action' => $result['next_action'],
-            ];
-        }
-
-        return ['order' => $order, 'payment' => $payment];
     }
 
     /**

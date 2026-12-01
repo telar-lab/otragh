@@ -174,9 +174,19 @@ class Phase4AcceptanceTest extends ApiTestCase
                 'address_line' => 'Street 1',
             ],
         ]);
-        $order->assertCreated();
-        $this->assertSame('redirect', $order->json('data.payment.next_action.type'));
-        $authority = $order->json('data.payment.next_action.authority');
+        $order->assertCreated()
+            ->assertJsonPath('data.payment', null);
+        $this->assertDatabaseCount('payments', 0);
+
+        $orderId = (int) $order->json('data.order.id');
+        $paymentStart = $this->withHeaders([
+            ...$headers,
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders/'.$orderId.'/payments', []);
+        $paymentStart->assertCreated();
+
+        $this->assertSame('redirect', $paymentStart->json('data.next_action.type'));
+        $authority = $paymentStart->json('data.next_action.authority');
 
         $this->get('/api/v1/payments/zibal/callback?trackId='.$authority.'&success=1')
             ->assertRedirect();
