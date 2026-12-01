@@ -1,10 +1,25 @@
 # Otragh — Payment Release & Staging Handoff
 
-**آخرین بازبینی:** 2026-11-29  
+**آخرین بازبینی:** 2026-12-01  
 **وضعیت جاری:** PR #78 و تغییرات پرداخت/پیامک/گزارش مرتبط در `develop` ادغام شده‌اند؛ Release manifest استیجینگ به Source Commit برابر `29e74cef3fafa7098c308b119e90d4ad46bf8213` اشاره می‌کند، اما QC رفتاری کامل Staging و تأیید مالک برای گیت Preflight هنوز باید جداگانه ثبت شوند.  
 **مخاطب:** تمام AI Agentها، توسعه‌دهندگان و مسئولان انتشار Otragh.
 
 > این سند مرجع وضعیت فعلی پرداخت و انتشار Staging است. هر Snapshot قدیمی‌تر درباره Payment Link، Zarinpal، PRهای قبلی، SHA شاخه‌ها یا وضعیت Deploy با این سند جایگزین می‌شود. قبل از هر اقدام، SHAها و Workflowها را دوباره از GitHub بخوانید.
+
+## 0. وضعیت زنده — بازخوانی‌شده در 2026-12-01
+
+| مورد | مقدار | منبع |
+|---|---|---|
+| بستهٔ زندهٔ Staging (`release.json`) | `5c75e019fca8cd140b1c0fc1ef1cf520d700e78c` (`source_ref: develop`) | `https://dev.otragh3.ir/release.json` — HTTP 200 |
+| Build Run استیجینگ | `46421014372` — `success`، `built_at 2026-11-30T12:42:13Z` | GitHub Actions |
+| HEAD شاخهٔ `deploy/staging` | `c2f9afcac46ff8c8e9194f7971ded76a73032b05` | GitHub refs |
+| بستهٔ زندهٔ Production | `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`، `built_at 2026-11-19T13:59:44Z`، run `44538795233` | `https://otragh3.ir/release.json` |
+| HEAD شاخهٔ `develop` | `05b367ca527d0f8198e0977f94a85f3192f06b9b` | GitHub refs |
+| HEAD شاخهٔ `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | GitHub refs |
+
+- بستهٔ زندهٔ Staging شامل اصلاح idempotency سوئیچ POS است: کامیت `f0ca2c9d` («make POS idempotency atomic and prefix-safe») و migration `2026_11_29_000001_widen_idempotency_keys_key_column.php` (عرض ۱۲۸، rollback ایمن).
+- **QC رفتاری این اصلاح روی `dev.otragh3.ir` انجام نشده است (NOT TESTED)**: ثبت فاکتور جدید در پنل و بازگشت پرداخت باید توسط مالک کلیک شود. CI سبز و SHA بسته، جای تست Runtime را نمی‌گیرد.
+- کامیت مستقیم ناخواسته روی `main` (`e47592e`) به هیچ بستهٔ Staging/Production نرسیده است؛ جزئیات و شواهد در [`docs/operations/INCIDENT_2026-11-30_MAIN_DIRECT_COMMIT_FA.md`](../operations/INCIDENT_2026-11-30_MAIN_DIRECT_COMMIT_FA.md).
 
 ## 1. وضعیت قطعی GitHub
 
