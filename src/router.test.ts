@@ -135,6 +135,7 @@ describe('hierarchical route access policy', () => {
     assert.equal(getRequiredAuthRole('/admin'), 'admin');
     assert.equal(getRequiredAuthRole('/admin/new-module'), 'admin');
     assert.equal(getRequiredAuthRole('/admin/new-module/reports'), 'admin');
+    assert.equal(resolvePostLoginDestination('/admin/new-module', 'admin'), '/admin/new-module');
     assert.equal(getRequiredAuthRole('/administer'), null);
     assert.equal(getRequiredAuthRole('/admin-tools'), null);
   });
@@ -143,6 +144,8 @@ describe('hierarchical route access policy', () => {
     assert.equal(getRequiredAuthRole('/account'), 'customer');
     assert.equal(getRequiredAuthRole('/account/settings'), 'customer');
     assert.equal(getRequiredAuthRole('/account/security/sessions'), 'customer');
+    assert.equal(isCustomerProtectedRoute('/account/settings'), true);
+    assert.equal(loginPathForDestination('/account/settings'), '/login?returnTo=%2Faccount%2Fsettings');
     assert.equal(getRequiredAuthRole('/accounting'), null);
     assert.equal(getRequiredAuthRole('/accounts'), null);
   });
