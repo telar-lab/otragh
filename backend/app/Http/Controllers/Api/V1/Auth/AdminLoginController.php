@@ -8,8 +8,8 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\ApiResponse;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Auth\SessionGuard;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 
 final class AdminLoginController extends Controller
