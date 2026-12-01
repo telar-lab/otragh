@@ -1,19 +1,11 @@
 name: Backend CI and cPanel release
 
+# Staging is published only from `develop`, and only manually.
+# This workflow must never run on a push to `main`: on 2026-12-01 a main merge
+# triggered an automatic publish to `deploy/staging` and the cPanel poller then
+# replaced the Staging package with an older main-line build. Keep the trigger
+# dispatch-only and keep the develop ref guard.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'backend/**'
-      - 'docs/backend/**'
-      - 'ops/**'
-      - '.github/workflows/backend-cpanel.yml'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'src/**'
-      - 'public/**'
-      - 'vite.config.ts'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +20,7 @@ env:
 
 jobs:
   build-and-publish:
+    if: github.ref == 'refs/heads/develop'
     name: Build and publish staging deploy branch
     runs-on: ubuntu-latest
     timeout-minutes: 20
