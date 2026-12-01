@@ -1,3 +1,18 @@
+## [Unreleased] - اتمیک‌سازی سفارش آنلاین و جداسازی شروع پرداخت — 2026-12-01
+
+### Changed
+- ایجاد سفارش مشتری برای تمام روش‌های پرداخت از مسیر Idempotency اتمیک استفاده می‌کند؛ Order و پاسخ Idempotency در یک تراکنش Commit می‌شوند.
+- مصرف Quote و پاک‌سازی Catalog Cache به بعد از Commit منتقل شد؛ قفل توزیع‌شده مبتنی بر Hash توکن Quote از استفاده هم‌زمان/دوباره با کلید متفاوت جلوگیری می‌کند.
+- ایجاد سفارش دیگر Payment یا درخواست Provider نمی‌سازد. شروع پرداخت فقط از endpoint مستقل `POST /api/v1/orders/{orderId}/payments` انجام می‌شود؛ Frontend از قبل این endpoint را پس از ایجاد سفارش فراخوانی می‌کرد.
+- Idempotency شروع پرداخت مستقل از کلید سفارش است و PaymentService همچنان رزرو فعال Payment را برای جلوگیری از درخواست‌های Provider تکراری اعمال می‌کند.
+- مستند مرجع PAYMENT_SYSTEM.md مرز Order Creation و Payment Initiation را صریح می‌کند.
+
+### Tests / Verification
+- تست Feature: ایجاد سفارش آنلاین بدون Payment/Provider call، Replay همان سفارش با همان Idempotency-Key، شروع پرداخت جداگانه، و جلوگیری از استفاده مجدد Quote با کلید متفاوت.
+- تست‌های MySQL/InnoDB موجود برای رزرو اتمیک Idempotency و replay/concurrency همچنان بخشی از CI هستند.
+- هیچ migration، SMS واقعی، پرداخت واقعی یا انتشار Staging/Production در این تغییر انجام نشده است.
+
+---
 ## [Unreleased] - نشست پایدار و محدود به ۱۴ روز برای مدیریت — 2026-12-01
 
 ### Changed
