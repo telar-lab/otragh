@@ -17,6 +17,13 @@ class OrderSummaryResource extends JsonResource
             'status' => $this->status->value,
             'order_type' => $this->order_type->value,
             'payment_method' => $this->payment_method->value,
+            'payment_status' => $this->hasUnreconciledLegacyPosTender()
+                ? 'unknown'
+                : $this->effectivePaymentStatus()->value,
+            'payment_reconciliation_required' => $this->hasUnreconciledLegacyPosTender(),
+            'paid_amount' => $this->paidAmount(),
+            'remaining_amount' => $this->remainingAmount(),
+            'can_retry_payment' => $this->canRetryOnlinePayment(),
             'subtotal' => $this->subtotal,
             'discount_amount' => $this->discount_amount,
             'tax_amount' => $this->tax_amount,

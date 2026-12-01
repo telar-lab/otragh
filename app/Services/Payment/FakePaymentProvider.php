@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  */
 final class FakePaymentProvider implements PaymentProvider
 {
-    public function requestPayment(int $amountTomans, string $description, string $callbackUrl, ?string $mobile = null): array
+    public function requestPayment(int $amountTomans, string $orderId, string $description, string $callbackUrl, ?string $mobile = null): array
     {
         $authority = 'FAKE'.strtoupper(substr(md5(Str::uuid()->toString()), 0, 32));
         $separator = str_contains($callbackUrl, '?') ? '&' : '?';
@@ -31,6 +31,20 @@ final class FakePaymentProvider implements PaymentProvider
             'ref_id' => 'FAKE-'.strtoupper(substr(md5($authority), 0, 10)),
             'card_pan' => '000000******0000',
             'code' => 100,
+            'state' => 'paid',
+        ];
+    }
+
+    public function inquiryPayment(string $authority): array
+    {
+        return [
+            'supported' => false,
+            'ok' => false,
+            'state' => 'unknown',
+            'status' => null,
+            'amount' => null,
+            'ref_id' => null,
+            'code' => 0,
         ];
     }
 }

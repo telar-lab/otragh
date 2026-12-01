@@ -40,6 +40,14 @@ return [
         'template_id' => env('SMSIR_OTP_TEMPLATE_ID'),
         'otp_param_name' => env('SMSIR_OTP_PARAM_NAME', 'CODE'),
         'invoice_template_id' => env('SMSIR_INVOICE_TEMPLATE_ID', '617617'),
+        'payment_link_template_id' => env('SMSIR_PAYMENT_LINK_TEMPLATE_ID'),
+        'payment_link_parameters' => [
+            'name' => env('SMSIR_PAYMENT_LINK_NAME_PARAM', 'NAME'),
+            'order_number' => env('SMSIR_PAYMENT_LINK_ORDER_PARAM', 'CODE'),
+            'amount' => env('SMSIR_PAYMENT_LINK_AMOUNT_PARAM', 'PRICE'),
+            'domain' => env('SMSIR_PAYMENT_LINK_DOMAIN_PARAM', 'DOMAIN'),
+            'link' => env('SMSIR_PAYMENT_LINK_TOKEN_PARAM', 'LINK'),
+        ],
         'line_number' => env('SMSIR_LINE_NUMBER'),
         'webhook_secret' => env('SMSIR_WEBHOOK_SECRET'),
     ],
@@ -65,13 +73,20 @@ return [
         'bale_chat_id' => env('OTRAGH_OTP_OPS_BALE_CHAT_ID'),
     ],
 
-    'zarinpal' => [
-        'merchant_id' => env('ZARINPAL_MERCHANT_ID'),
-        'sandbox' => filter_var(env('ZARINPAL_SANDBOX', true), FILTER_VALIDATE_BOOLEAN),
-        'callback_url' => env('ZARINPAL_CALLBACK_URL'),
+    'card_to_card' => [
+        'enabled' => env('OTRAGH_CARD_TO_CARD_ENABLED', false),
+        'bank_name' => env('OTRAGH_CARD_TO_CARD_BANK_NAME'),
+        'account_name' => env('OTRAGH_CARD_TO_CARD_ACCOUNT_NAME'),
+        'card_number' => env('OTRAGH_CARD_TO_CARD_CARD_NUMBER'),
+        'iban' => env('OTRAGH_CARD_TO_CARD_IBAN'),
+    ],
+
+    'zibal' => [
+        'merchant_id' => env('ZIBAL_MERCHANT_ID', env('APP_ENV', 'production') === 'production' ? null : 'zibal'),
+        'callback_url' => env('ZIBAL_CALLBACK_URL'),
         'allowed_return_hosts' => array_values(array_filter(array_map(
             'trim',
-            explode(',', (string) env('ZARINPAL_ALLOWED_RETURN_HOSTS', '')),
+            explode(',', (string) env('ZIBAL_ALLOWED_RETURN_HOSTS', '')),
         ))),
     ],
 

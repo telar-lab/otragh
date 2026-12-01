@@ -34,6 +34,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $delivery_date
  * @property string|null $delivery_slot_id
  * @property string|null $notes
+ * @property string|null $invoice_sms_status
+ * @property Carbon|null $invoice_sms_sent_at
+ * @property int $invoice_sms_count
  * @property int $accepted_terms_version
  * @property int|null $accepted_terms_document_id
  * @property string $accepted_terms_hash
@@ -61,6 +64,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, OrderStatusHistory> $statusHistory
  * @property-read CouponRedemption|null $redemption
  * @property-read Collection<int, Payment> $payments
+ * @property-read Collection<int, PaymentLink> $paymentLinks
  */
 class Order extends Model
 {
@@ -73,6 +77,7 @@ class Order extends Model
         'status',
         'order_type',
         'payment_method',
+        'is_snappfood',
         'subtotal',
         'discount_amount',
         'tax_amount',
@@ -111,6 +116,7 @@ class Order extends Model
             'status' => OrderStatus::class,
             'order_type' => OrderType::class,
             'payment_method' => PaymentMethod::class,
+            'is_snappfood' => 'boolean',
             'subtotal' => 'integer',
             'discount_amount' => 'integer',
             'tax_amount' => 'integer',
@@ -125,6 +131,8 @@ class Order extends Model
             'cancelled_at' => 'datetime',
             'voided_at' => 'datetime',
             'estimated_ready_at' => 'datetime',
+            'invoice_sms_sent_at' => 'datetime',
+            'invoice_sms_count' => 'integer',
             'version' => 'integer',
         ];
     }
@@ -171,6 +179,12 @@ class Order extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /** @return HasMany<PaymentLink, $this> */
+    public function paymentLinks(): HasMany
+    {
+        return $this->hasMany(PaymentLink::class);
+    }
+
     /**
      * Effective gateway/ledger payment status for edit rules.
      * No payment rows means unpaid (pending), not paid.
@@ -186,11 +200,91 @@ class Order extends Model
         }
 
         $latest = $payments->sortByDesc('id')->first();
-        if ($latest === null) {
+        if ($latest === null || $latest->review_required_at !== null || $latest->request_state === 'review_required') {
             return PaymentStatus::Pending;
         }
 
         return $latest->status;
+    }
+
+    /**
+     * Sum only payments that have reached the authoritative paid ledger state.
+     */
+    public function paidAmount(): int
+    {
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->where('status', PaymentStatus::Paid)->get();
+
+        return (int) $payments->where('status', PaymentStatus::Paid)->sum('amount');
+    }
+
+    /**
+     * Legacy POS cash/card-reader invoices and Snappfood POS card-to-card invoices without a Payment row need reconciliation.
+     * Their tender method alone is not sufficient proof to mark them as paid.
+     */
+    public function hasUnreconciledLegacyPosTender(): bool
+    {
+        $isManualTender = in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)
+            || ($this->payment_method === PaymentMethod::CardToCard && (bool) $this->is_snappfood);
+
+        if (! $isManualTender) {
+            return false;
+        }
+
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        if ($payments->isNotEmpty()) {
+            return false;
+        }
+
+        $channel = $this->relationLoaded('salesChannel')
+            ? $this->salesChannel
+            : $this->salesChannel()->first();
+
+        return $channel?->code === 'pos';
+    }
+
+    public function remainingAmount(): ?int
+    {
+        if ($this->hasUnreconciledLegacyPosTender()) {
+            return null;
+        }
+
+        return max(0, $this->total_amount - $this->paidAmount());
+    }
+
+    /**
+     * Whether the customer may safely start a new online payment attempt.
+     * Active/ambiguous reservations and review-required payments must never be retried from the UI.
+     */
+    public function canRetryOnlinePayment(): bool
+    {
+        if (
+            $this->payment_method !== PaymentMethod::Online
+            || in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+        ) {
+            return false;
+        }
+
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        if ($payments->contains(fn (Payment $payment): bool => $payment->status === PaymentStatus::Paid)) {
+            return false;
+        }
+
+        if ($payments->contains(fn (Payment $payment): bool => (int) $payment->active_order_id === (int) $this->id)) {
+            return false;
+        }
+
+        $latest = $payments->sortByDesc('id')->first();
+
+        return $latest === null
+            || ($latest->review_required_at === null && $latest->request_state !== 'unknown');
     }
 
     /**
@@ -199,15 +293,17 @@ class Order extends Model
      */
     public function isInvoiceEditable(): bool
     {
-        if (in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+        if (
+            in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+            || $this->effectivePaymentStatus() === PaymentStatus::Paid
+        ) {
             return false;
         }
 
-        if (in_array($this->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
-            return true;
-        }
-
-        return $this->status === OrderStatus::Completed
-            && $this->effectivePaymentStatus() !== PaymentStatus::Paid;
+        return in_array($this->status, [
+            OrderStatus::Pending,
+            OrderStatus::Confirmed,
+            OrderStatus::Completed,
+        ], true);
     }
 }

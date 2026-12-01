@@ -20,11 +20,36 @@ class UpdateAdminOrderRequest extends FormRequest
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'manual_discount' => ['sometimes', 'integer', 'min:0'],
             'delivery_fee' => ['sometimes', 'integer', 'min:0'],
-            'payment_method' => ['sometimes', Rule::in(['online', 'pos', 'cash'])],
+            'payment_method' => ['sometimes', Rule::in(['online', 'pos', 'cash', 'card_to_card'])],
+            'is_snappfood' => ['sometimes', 'boolean'],
             'items' => ['sometimes', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required_with:items', 'integer', 'exists:menu_items,id'],
             'items.*.quantity' => ['required_with:items', 'numeric', 'gt:0', 'max:100'],
             'items.*.unit_price' => ['sometimes', 'integer', 'min:0'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            $order = $this->route('order');
+            $currentMethod = $order !== null && $order->payment_method !== null
+                ? $order->payment_method->value
+                : null;
+            $currentSnappfood = $order !== null && (bool) $order->is_snappfood;
+
+            $method = (string) ($this->input('payment_method') ?? $currentMethod);
+            $isSnappfood = $this->has('is_snappfood')
+                ? filter_var($this->input('is_snappfood'), FILTER_VALIDATE_BOOLEAN)
+                : $currentSnappfood;
+
+            if ($isSnappfood && $method !== 'card_to_card') {
+                $validator->errors()->add('payment_method', 'A Snappfood order must be settled with card_to_card.');
+            }
+
+            if (! $isSnappfood && $method === 'card_to_card') {
+                $validator->errors()->add('is_snappfood', 'card_to_card is only valid for Snappfood orders.');
+            }
+        });
     }
 }

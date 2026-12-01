@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\PaymentAttemptType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelOrderRequest;
 use App\Http\Requests\StoreOrderFeedbackRequest;
@@ -9,6 +10,8 @@ use App\Http\Requests\StoreOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\OrderSummaryResource;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Models\User;
 use App\Services\Idempotency\IdempotencyService;
 use App\Services\Order\OrderService;
@@ -25,7 +28,7 @@ final class OrderController extends Controller
         $customer = $this->customer($request);
 
         $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
-        $query = Order::query()->where('customer_id', $customer->id)->orderByDesc('id');
+        $query = Order::query()->with(['payments', 'salesChannel'])->where('customer_id', $customer->id)->orderByDesc('id');
 
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
@@ -69,15 +72,95 @@ final class OrderController extends Controller
                     'payment' => $result['payment'],
                 ], status: 201);
             },
+            // Online checkout starts a remote gateway session; keep that callback
+            // outside the atomic DB-only mode. Non-online orders are DB-only.
+            atomic: $request->validated('payment_method') !== 'online',
         );
     }
 
     public function show(Request $request, Order $order): JsonResponse
     {
         $this->authorize('view', $order);
-        $order->load(['items.options', 'statusHistory', 'salesChannel']);
+        $order->load(['items.options', 'statusHistory', 'salesChannel', 'payments']);
 
         return ApiResponse::success(OrderResource::make($order)->resolve());
+    }
+
+    public function paymentStatus(Request $request, Order $order): JsonResponse
+    {
+        $this->authorize('view', $order);
+        $order->load(['payments.attempts']);
+
+        $paidAmount = $order->paidAmount();
+        $legacyUnreconciled = $order->hasUnreconciledLegacyPosTender();
+        $remainingAmount = $legacyUnreconciled
+            ? null
+            : max(0, (int) $order->total_amount - $paidAmount);
+        $latest = $order->payments->sortByDesc('id')->first();
+
+        return ApiResponse::success([
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'order_status' => $order->status->value,
+            'payment_method' => $order->payment_method->value,
+            'payment_status' => $legacyUnreconciled ? 'unknown' : $order->effectivePaymentStatus()->value,
+            'total_amount' => (int) $order->total_amount,
+            'paid_amount' => $paidAmount,
+            'remaining_amount' => $remainingAmount,
+            'currency' => 'IRT',
+            'can_retry_payment' => $order->canRetryOnlinePayment(),
+            'latest_payment' => $latest === null ? null : [
+                'id' => $latest->id,
+                'order_id' => $latest->order_id,
+                'payment_link_id' => $latest->payment_link_id,
+                'amount' => (int) $latest->amount,
+                'paid_amount' => $latest->status->value === 'paid' ? (int) $latest->amount : 0,
+                'remaining_amount' => max(0, (int) $order->total_amount - $paidAmount),
+                'currency' => 'IRT',
+                'gateway' => 'zibal',
+                'status' => $latest->status->value,
+                'track_id' => null,
+                'ref_number' => $latest->ref_id,
+                'card_number' => null,
+                'message' => $latest->status->value === 'failed'
+                    ? 'پرداخت آنلاین ناموفق بود. در صورت مجاز بودن، می‌توانید دوباره تلاش کنید.'
+                    : ($latest->review_required_at !== null
+                        ? 'وضعیت پرداخت نیازمند بررسی پشتیبانی است.'
+                        : null),
+                'verified_at' => $latest->paid_at?->toIso8601String(),
+                'created_at' => $latest->created_at?->toIso8601String(),
+                'updated_at' => $latest->updated_at?->toIso8601String(),
+            ],
+            'attempts' => $order->payments
+                ->flatMap(function (Payment $payment) use ($order): array {
+                    return $payment->attempts->map(function (PaymentAttempt $attempt) use ($payment, $order): array {
+                        return [
+                            'id' => $attempt->id,
+                            'payment_id' => $payment->id,
+                            'order_id' => $order->id,
+                            'payment_link_id' => $payment->payment_link_id,
+                            'gateway' => 'zibal',
+                            'attempt_type' => $attempt->attempt_type->value,
+                            'status' => $this->paymentAttemptStatus($attempt),
+                            'amount' => (int) $payment->amount,
+                            'currency' => 'IRT',
+                            'track_id' => null,
+                            'ref_number' => $attempt->attempt_type === PaymentAttemptType::Request ? null : $attempt->provider_ref,
+                            'card_number' => null,
+                            'gateway_status' => $attempt->provider_status_code,
+                            'result_code' => null,
+                            'message' => null,
+                            'created_at' => $attempt->created_at?->toIso8601String(),
+                            'verified_at' => $attempt->attempt_type === PaymentAttemptType::Verify && $attempt->success
+                                ? $attempt->created_at?->toIso8601String()
+                                : null,
+                        ];
+                    })->all();
+                })
+                ->sortBy('id')
+                ->values()
+                ->all(),
+        ]);
     }
 
     public function cancel(CancelOrderRequest $request, Order $order, OrderService $orders): JsonResponse
@@ -123,6 +206,42 @@ final class OrderController extends Controller
             'updated_at' => $order->updated_at?->toIso8601String(),
             'estimated_ready_at' => $order->estimated_ready_at?->toIso8601String(),
         ])->withHeaders(['ETag' => $etag]);
+    }
+
+    private function paymentAttemptStatus(PaymentAttempt $attempt): string
+    {
+        $state = $attempt->meta['state'] ?? null;
+
+        if ($attempt->attempt_type === PaymentAttemptType::Request) {
+            if ($attempt->success) {
+                return 'redirected';
+            }
+
+            return ($attempt->meta['request_state'] ?? null) === 'unknown' ? 'unknown' : 'failed';
+        }
+
+        if ($attempt->attempt_type === PaymentAttemptType::Verify) {
+            if ($attempt->success) {
+                return 'verified';
+            }
+
+            return match ($state) {
+                'review_required' => 'review_required',
+                'unknown' => 'unknown',
+                'pending', 'processing' => $state,
+                default => 'failed',
+            };
+        }
+
+        // A successful Inquiry/Reconcile call is not proof of settlement.
+        // Inquiry state "paid" still requires a separate server-side Verify.
+        return match ($state) {
+            'review_required' => 'review_required',
+            'paid' => 'processing',
+            'pending' => 'pending',
+            'failed', 'unpaid' => 'failed',
+            default => 'unknown',
+        };
     }
 
     private function customer(Request $request)

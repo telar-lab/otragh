@@ -24,6 +24,11 @@ return [
         'request_limit_per_phone' => (int) env('OTRAGH_OTP_REQUEST_LIMIT_PHONE', 5),
         'request_limit_per_ip' => (int) env('OTRAGH_OTP_REQUEST_LIMIT_IP', 20),
         'request_decay_seconds' => (int) env('OTRAGH_OTP_REQUEST_DECAY_SECONDS', 3600),
+        'request_limit_per_phone_per_day' => (int) env('OTRAGH_OTP_REQUEST_LIMIT_PHONE_DAILY', 10),
+        'request_limit_per_ip_per_day' => (int) env('OTRAGH_OTP_REQUEST_LIMIT_IP_DAILY', 100),
+        'request_daily_decay_seconds' => (int) env('OTRAGH_OTP_REQUEST_DAILY_DECAY_SECONDS', 86400),
+        'request_lock_ttl_seconds' => (int) env('OTRAGH_OTP_REQUEST_LOCK_TTL_SECONDS', 120),
+        'request_lock_wait_seconds' => (int) env('OTRAGH_OTP_REQUEST_LOCK_WAIT_SECONDS', 2),
         'retention_days' => (int) env('OTRAGH_OTP_RETENTION_DAYS', 90),
         'webotp_origin' => env('OTRAGH_WEBOTP_ORIGIN'),
         'telegram_gateway_enabled' => filter_var(env('OTRAGH_OTP_TELEGRAM_GATEWAY_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
@@ -43,6 +48,14 @@ return [
 
     'payment' => [
         'driver' => env('OTRAGH_PAYMENT_DRIVER', 'fake'),
+        'reconciliation' => [
+            'enabled' => filter_var(env('OTRAGH_PAYMENT_RECONCILIATION_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        ],
+    ],
+
+    'db_preflight' => [
+        'approved' => filter_var(env('OTRAGH_DB_PREFLIGHT_APPROVED', false), FILTER_VALIDATE_BOOLEAN),
+        'release_sha' => env('OTRAGH_DB_PREFLIGHT_RELEASE_SHA'),
     ],
 
     'admin' => [

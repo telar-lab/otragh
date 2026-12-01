@@ -139,11 +139,9 @@ class IpUtils
                 return self::setCacheResult($cacheKey, false !== filter_var($address, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV4));
             }
 
-            if (!ctype_digit($netmask) || 32 < (int) $netmask) {
+            if ($netmask < 0 || $netmask > 32) {
                 return self::setCacheResult($cacheKey, false);
             }
-
-            $netmask = (int) $netmask;
         } else {
             $address = $ip;
             $netmask = 32;
@@ -192,14 +190,12 @@ class IpUtils
             }
 
             if ('0' === $netmask) {
-                return self::setCacheResult($cacheKey, (bool) unpack('n*', @inet_pton($address)));
+                return (bool) unpack('n*', @inet_pton($address));
             }
 
-            if (!ctype_digit($netmask) || 1 > (int) $netmask || 128 < (int) $netmask) {
+            if ($netmask < 1 || $netmask > 128) {
                 return self::setCacheResult($cacheKey, false);
             }
-
-            $netmask = (int) $netmask;
         } else {
             if (!filter_var($ip, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV6)) {
                 return self::setCacheResult($cacheKey, false);

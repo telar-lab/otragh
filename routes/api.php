@@ -35,8 +35,10 @@ use App\Http\Controllers\Api\V1\MenuCategoryController;
 use App\Http\Controllers\Api\V1\MenuItemController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\Payments\CardToCardPaymentController;
+use App\Http\Controllers\Api\V1\Payments\PaymentLinkController;
 use App\Http\Controllers\Api\V1\Payments\PaymentWebhookController;
-use App\Http\Controllers\Api\V1\Payments\ZarinpalCallbackController;
+use App\Http\Controllers\Api\V1\Payments\ZibalCallbackController;
 use App\Http\Controllers\Api\V1\SmsIrWebhookController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\StoreStatusController;
@@ -73,7 +75,11 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/legal/documents/{type}/current', [LegalDocumentController::class, 'current']);
     Route::post('/coupons/validate', [CouponController::class, 'validate']);
 
-    Route::get('/payments/zarinpal/callback', ZarinpalCallbackController::class);
+    Route::get('/payments/zibal/callback', ZibalCallbackController::class);
+    Route::get('/payment-links/{token}', [PaymentLinkController::class, 'showPublic'])->middleware('throttle:60,1');
+    Route::post('/payment-links/{token}/payments', [PaymentLinkController::class, 'startPublic'])->middleware('throttle:10,1');
+    Route::post('/payment-links/{token}/card-to-card', [CardToCardPaymentController::class, 'submitPublic'])->middleware('throttle:5,1');
+    Route::get('/payment-links/{token}/status', [PaymentLinkController::class, 'statusPublic'])->middleware('throttle:60,1');
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class);
     Route::post('/webhooks/sms/smsir', SmsIrWebhookController::class);
 
@@ -96,6 +102,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/orders', [OrderController::class, 'store']);
             Route::get('/orders', [OrderController::class, 'index']);
             Route::get('/orders/{order}', [OrderController::class, 'show']);
+            Route::get('/orders/{order}/payment-status', [OrderController::class, 'paymentStatus']);
             Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
             Route::put('/orders/{order}/feedback', [OrderController::class, 'feedback']);
             Route::get('/orders/{order}/status', [OrderController::class, 'status']);
@@ -179,6 +186,12 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/orders/{order}/void', [AdminOrderController::class, 'void']);
             Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice']);
             Route::post('/orders/{order}/invoice-sms', [AdminOrderController::class, 'sendInvoiceSms']);
+            Route::get('/orders/{order}/payment-links', [PaymentLinkController::class, 'index']);
+            Route::post('/card-to-card-submissions/{submission}/review', [CardToCardPaymentController::class, 'review']);
+            Route::get('/card-to-card-submissions/{submission}/receipt', [CardToCardPaymentController::class, 'receipt']);
+            Route::post('/orders/{order}/payment-links', [PaymentLinkController::class, 'store']);
+            Route::post('/payment-links/{paymentLink}/disable', [PaymentLinkController::class, 'disable']);
+            Route::post('/payment-links/{paymentLink}/resend', [PaymentLinkController::class, 'resend']);
         });
     });
 

@@ -19,11 +19,16 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('sms_messages', function (Blueprint $table) {
-            $table->dropUnique(['order_id']);
-            if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            // Keep FK removal in its own DDL statement: MySQL may use the
+            // unique order_id index to support this foreign key.
+            Schema::table('sms_messages', function (Blueprint $table): void {
                 $table->dropForeign(['order_id']);
-            }
+            });
+        }
+
+        Schema::table('sms_messages', function (Blueprint $table): void {
+            $table->dropUnique(['order_id']);
             $table->dropColumn('order_id');
         });
     }

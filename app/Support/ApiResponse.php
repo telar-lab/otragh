@@ -23,6 +23,7 @@ final class ApiResponse
         int $status,
         ?array $errors = null,
         ?string $requestId = null,
+        array $headers = [],
     ): JsonResponse {
         $payload = [
             'message' => $message,
@@ -34,6 +35,6 @@ final class ApiResponse
             $payload['errors'] = $errors;
         }
 
-        return response()->json($payload, $status);
+        return response()->json($payload, $status, $headers);
     }
 }

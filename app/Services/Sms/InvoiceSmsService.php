@@ -2,14 +2,14 @@
 
 namespace App\Services\Sms;
 
-use App\Enums\PaymentMethod;
+use App\Enums\OrderStatus;
 use App\Enums\SmsMessageStatus;
 use App\Jobs\SendInvoiceSmsJob;
 use App\Models\Order;
 use App\Models\SmsMessage;
 use App\Support\PersianDigits;
 use App\Support\WebOtpOrigin;
-use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -20,66 +20,45 @@ final class InvoiceSmsService
 
     public function queueForOrder(Order $order): SmsMessage
     {
-        $this->assertPaidInvoice($order);
+        $this->assertInvoiceCanBeSent($order);
         $this->assertVerifyTemplateConfigured();
 
-        $existing = SmsMessage::query()->where('order_id', $order->id)->first();
-        if ($existing !== null) {
-            if (in_array($existing->status, [SmsMessageStatus::Sent, SmsMessageStatus::Delivered], true)) {
-                return $existing;
+        // Serialize operator clicks per order, but never hold this transaction
+        // open while the SMS provider is called by the synchronous job.
+        $messageId = DB::transaction(function () use ($order): int {
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            $pending = SmsMessage::query()
+                ->where('order_id', $lockedOrder->id)
+                ->where('status', SmsMessageStatus::Pending->value)
+                ->orderByDesc('id')
+                ->first();
+
+            if ($pending !== null) {
+                return (int) $pending->id;
             }
 
-            if ($existing->status === SmsMessageStatus::Pending) {
-                SendInvoiceSmsJob::dispatchSync($existing->id);
-
-                return $existing->fresh() ?? $existing;
+            $lockedOrder->loadMissing(['items', 'customer']);
+            $customer = $lockedOrder->customer;
+            if ($customer === null || trim((string) $customer->normalized_phone) === '') {
+                throw new RuntimeException('Invoice SMS requires a customer phone number.');
             }
 
-            $order->loadMissing(['items', 'customer']);
-            $existing->forceFill([
-                'body' => $this->composeBody($order),
-                'status' => SmsMessageStatus::Pending,
-                'failure_reason' => null,
-                'provider_message_id' => null,
-                'sent_at' => null,
-            ])->save();
-            SendInvoiceSmsJob::dispatchSync($existing->id);
-
-            return $existing->fresh() ?? $existing;
-        }
-
-        $order->loadMissing(['items', 'customer']);
-        $customer = $order->customer;
-        if ($customer === null) {
-            throw new RuntimeException('Invoice SMS requires a customer phone number.');
-        }
-
-        $phone = $customer->normalized_phone;
-        if ($phone === '') {
-            throw new RuntimeException('Invoice SMS requires a customer phone number.');
-        }
-
-        try {
             $message = SmsMessage::query()->create([
                 'sms_campaign_id' => null,
                 'customer_id' => $customer->id,
-                'order_id' => $order->id,
-                'normalized_phone' => $phone,
-                'body' => $this->composeBody($order),
+                'order_id' => $lockedOrder->id,
+                'normalized_phone' => $customer->normalized_phone,
+                'body' => $this->composeBody($lockedOrder),
                 'status' => SmsMessageStatus::Pending,
             ]);
-        } catch (QueryException $e) {
-            $raced = SmsMessage::query()->where('order_id', $order->id)->first();
-            if ($raced !== null) {
-                return $raced;
-            }
 
-            throw $e;
-        }
+            return (int) $message->id;
+        });
 
-        SendInvoiceSmsJob::dispatchSync($message->id);
+        SendInvoiceSmsJob::dispatchSync($messageId);
 
-        return $message->fresh() ?? $message;
+        return SmsMessage::query()->findOrFail($messageId);
     }
 
     /**
@@ -138,14 +117,14 @@ final class InvoiceSmsService
         ]);
     }
 
-    private function assertPaidInvoice(Order $order): void
+    private function assertInvoiceCanBeSent(Order $order): void
     {
-        if (in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
+        if (! in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
             return;
         }
 
         throw ValidationException::withMessages([
-            'sms' => ['این قالب پیامک فقط برای فاکتورهای پرداخت‌شده (نقد یا کارت‌خوان) است.'],
+            'sms' => ['برای فاکتور لغوشده یا باطل‌شده امکان ارسال پیامک وجود ندارد.'],
         ]);
     }
 
