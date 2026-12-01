@@ -179,7 +179,6 @@ class PaymentFlowTest extends ApiTestCase
             ->assertJsonPath('data.0.remaining_amount', 0);
     }
 
-
     public function test_online_order_creation_replays_the_same_order_without_starting_payment(): void
     {
         config(['otragh.payment.driver' => 'zibal']);
