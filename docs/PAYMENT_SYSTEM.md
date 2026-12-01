@@ -141,8 +141,11 @@ payments (N) <──── payment_attempts (N)
 ## ۸. جریان کامل Online Checkout
 
 1. انتخاب محصول ← سبد خرید ← آدرس و نوع سفارش ← کوپن ← `POST /api/v1/checkout/quote` ← تایید قوانین ← `POST /api/v1/orders` (با `Idempotency-Key` یکتا).
-2. اگر روش پرداخت `online` باشد و `VITE_ONLINE_PAYMENT=true` فعال باشد، بلافاصله پس از ساخت سفارش در سرور، سبد خرید پاک و صرفاً شناسه سفارش (`{ orderId, orderNumber }` — **بدون توکن پرداخت یا `trackId`**) در `sessionStorage` ثبت می‌شود تا زدن دکمه Back یا رفرش صفحه باعث ساخت سفارش تکراری نشود. (در حالت پیش‌فرض `VITE_ONLINE_PAYMENT=false`، سبد خرید فقط هنگام هدایت `redirect` یا پاسخ `payment_required` پاک می‌شود و در خطای `startOrderPayment`، سفارش با همان سبد و پیام خطای قبلی متوقف می‌گردد.)
-3. `POST /api/v1/orders/{orderId}/payments` اجرا و کاربر به زیبال هدایت می‌شود. در صورت خطای شبکه پیش از انتقال، صفحه سفارش‌های مشتری (`/orders`) باز می‌شود تا کاربر بدون ساخت سفارش جدید، «پرداخت مجدد آنلاین» را بزند.
+   - این endpoint فقط سفارش را ایجاد می‌کند و پاسخ آن `data.payment=null` است؛ هیچ درخواست HTTP به درگاه و هیچ Payment جدیدی در این مرحله ساخته نمی‌شود.
+   - ایجاد سفارش و ذخیره پاسخ Idempotency در یک تراکنش دیتابیس اتمیک انجام می‌شوند. Quote فقط پس از Commit موفق مصرف و Cache کاتالوگ پاک‌سازی می‌شود. قفل توزیع‌شده بر مبنای Hash توکن Quote، استفاده هم‌زمان یا استفاده مجدد همان Quote با کلید متفاوت را سریالی می‌کند.
+   - تکرار همان درخواست با همان کلید، همان سفارش را Replay می‌کند. استفاده از Quote مصرف‌شده با کلید متفاوت، سفارش دوم ایجاد نمی‌کند.
+2. اگر روش پرداخت `online` باشد و `VITE_ONLINE_PAYMENT=true` فعال باشد، بلافاصله پس از دریافت سفارش، سبد خرید پاک و صرفاً شناسه سفارش (`{ orderId, orderNumber }` — **بدون توکن پرداخت یا `trackId`**) در `sessionStorage` ثبت می‌شود تا زدن دکمه Back یا رفرش صفحه باعث ساخت سفارش تکراری نشود. (در حالت پیش‌فرض `VITE_ONLINE_PAYMENT=false`، سبد خرید فقط هنگام هدایت `redirect` یا پاسخ `payment_required` پاک می‌شود و در خطای `startOrderPayment`، سفارش با همان سبد و پیام خطای قبلی متوقف می‌گردد.)
+3. Frontend سپس `POST /api/v1/orders/{orderId}/payments` را با **Idempotency-Key مستقل از کلید ایجاد سفارش** فراخوانی می‌کند و کاربر به زیبال هدایت می‌شود. این مرز مستقل است: Order Idempotency از Payment Idempotency جایگزین نمی‌شود؛ قفل رزرو Payment در `PaymentService` مانع ایجاد تلاش/نشست فعال تکراری می‌شود و درخواست HTTP به Provider خارج از تراکنش دیتابیس اجرا می‌شود. در صورت خطای شبکه پیش از انتقال، صفحه سفارش‌های مشتری (`/orders`) باز می‌شود تا کاربر بدون ساخت سفارش جدید، «پرداخت مجدد آنلاین» را بزند.
 4. در بازگشت از درگاه به `/orders?invoice=...&orderId=...&trackId=...`، کامپوننت `PublicView` صرفاً وضعیت تأییدشده را از `GET /api/v1/orders/{orderId}/payment-status` می‌گیرد و نمایش می‌دهد.
 
 ---
@@ -168,6 +171,7 @@ payments (N) <──── payment_attempts (N)
 | `/api/v1/coupons/validate` | `POST` | موجود | Customer | `X-XSRF-TOKEN` | تومان | خواندنی |
 | `/api/v1/checkout/quote` | `POST` | موجود | Customer | `X-XSRF-TOKEN` | تومان | تولید `quote_token` |
 | `/api/v1/orders` | `POST` | موجود | Customer | `X-XSRF-TOKEN`, `Idempotency-Key` | تومان | **بله (`Idempotency-Key`)** |
+| `/api/v1/orders/{orderId}/payments` | `POST` | موجود | Customer | `X-XSRF-TOKEN`, `Idempotency-Key` مستقل | تومان | **بله؛ مستقل از Order Idempotency و با رزرو فعال Payment** |
 | `/api/v1/orders/{id}` & `/status` | `GET` | موجود | Customer | Cookie Session | تومان | ذاتی (GET) |
 | `/api/v1/admin/orders/{id}/invoice-sms` | `POST` | موجود | Admin | `X-XSRF-TOKEN` | - | پیشنهاد `Idempotency-Key` |
 
