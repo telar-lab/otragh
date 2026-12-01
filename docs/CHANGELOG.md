@@ -1,3 +1,23 @@
+## [Unreleased] - ادغام اصلاحات باز، بستهٔ Staging از develop و اصلاح انتشار خودکار main — 2026-12-01
+
+### Added
+- `docs/operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md`: تایم‌لاین و شواهد حادثه‌ای که در آن push روی `main` یک بستهٔ خط main ساخت و روی `deploy/staging` منتشر کرد، به‌همراه ریشه، اصلاح و مراحل بازیابی.
+
+### Changed
+- PR #100 (Issue #97) ادغام شد: اعتبارسنجی دلیل ویرایش فاکتور با شمارش Unicode (۳ تا ۵۰۰) و پیام‌های متمایز برای دلیل نامعتبر، فاکتور غیرقابل‌ویرایش و تعارض نسخه (409). پیام فارسی‌فقط در بک‌اند و UI حذف شد.
+- PR #96 (Issue #23) ادغام شد: محدودیت نرخ OTP بر پایهٔ تلفن/IP (ساعتی و روزانه)، قفل درخواست، سقف تلاش، پاسخ یکسان برای حساب ناموجود، و انتقال تحویل OTP بازیابی ادمین به Job رمزنگاری‌شدهٔ صف دیتابیس.
+- PR #102 (docs) ادغام شد: ممیزی حادثهٔ `main`، وضعیت زندهٔ انتشار و توپولوژی پنج شاخه.
+- PR #103 روی `main` ادغام شد: به‌روزرسانی lockfile سیمفونی و رفع پنج Advisory؛ PR #101 فایل کامیت‌شدهٔ ناخواسته را از `main` حذف کرد.
+
+### Fixed
+- انتشار Staging دیگر از `main` انجام نمی‌شود: PR #104 تریگر `push` را از workflow نسخهٔ `main` حذف و Job را به `refs/heads/develop` محدود کرد. این نقص باعث شده بود ادغام‌های خط `main` بستهٔ قدیمی‌تر را روی `dev.otragh3.ir` سرو کند.
+
+### Release/Verification
+- بستهٔ `develop` روی `deploy/staging`: `bd15bf2cc25448656458b057112fd8da852d8b36` از source `879680b7b3038b572d2ea131486b32ca5673ade6` (run `46598548275`، success).
+- deploy این بسته روی Staging تا ثبت `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` دقیق در `shared/.env` **BLOCKED** است؛ `release.json` فعلی Staging روی بیلد `main` (`5a1b6cfa…`) است. Production بدون تغییر (`deploy/production` = `68ca2ec9…`).
+
+---
+
 ## [Unreleased] - POS idempotency atomicity, staging release 5c75e019 and customer account state isolation — 2026-11-30
 
 ### Fixed

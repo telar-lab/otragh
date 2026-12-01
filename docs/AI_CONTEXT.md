@@ -71,11 +71,12 @@
 
 - **آخرین تغییرات اعمال‌شده:** رفع برش خوردن و سه‌نقطه در تاریخ پیوستن مشتری روی نمایشگرهای موبایل، اصلاح نحوه نمایش و جهت تاریخ تولد مشتری با تبدیل به فرمت تقویمی نام ماه‌های فارسی، اصلاح بارگذاری اقلام در مودال ویرایش فاکتور، پیاده‌سازی فرمت زمان رسمی ایران و فارسی‌سازی گزارش انتهای روز صندوق‌دار. (تکمیل شده - نسخه ۳.۳.۱)
 - **وضعیت فعلی (بازخوانی 2026-12-01):**
-  - `develop` = `05b367ca…`؛ `main` = `e47592e…` (حاوی یک فایل کامیت‌شدهٔ ناخواسته، در انتظار PR #101)؛ `deploy/staging` = `c2f9afca…`؛ `deploy/production` = `68ca2ec9…`.
-  - بستهٔ زندهٔ Staging = `5c75e019…` (run `46421014372`، `built_at 2026-11-30T12:42:13Z`) و شامل اصلاح idempotency سوئیچ POS؛ بستهٔ زندهٔ Production = `e35f414e…` (`built_at 2026-11-19`) و از کامیت ناخواستهٔ `main` اثر نگرفته است.
+  - `develop` = `879680b7…` (پس از ادغام #96/#100/#102)؛ `main` = `78180ff7…` (پس از #103 و #101، بدون فایل ناخواسته)؛ `deploy/staging` = `bd15bf2c…`؛ `deploy/production` = `68ca2ec9…`.
+  - بستهٔ آمادهٔ Staging (روی `deploy/staging`) = `bd15bf2c…` از source `879680b7…` (run `46598548275`)؛ اما `release.json` زندهٔ `dev.otragh3.ir` فعلاً بیلد `main` (`5a1b6cfa…`، run `46598471714`) است، چون نصب بستهٔ `develop` تا ثبت SHA دقیق Preflight در `shared/.env` متوقف می‌شود. بستهٔ زندهٔ Production = `e35f414e…` بدون تغییر.
   - ممیزی کامل حادثهٔ `main` و شواهد بسته‌ها: [`docs/operations/INCIDENT_2026-11-30_MAIN_DIRECT_COMMIT_FA.md`](operations/INCIDENT_2026-11-30_MAIN_DIRECT_COMMIT_FA.md).
-  - PRهای باز و Draft: #32 (مسدود)، #96، #98 (docs)، #99، #100، #101 (اصلاح `main`)؛ ایجوی باز گیت انتشار: #33.
-  - **گام بعدی قطعی:** سبز کردن CI خط `main` با رفع امن وابستگی‌های Symfony (بدون تضعیف EnvironmentValidator)، سپس به‌روزرسانی و نهایی‌سازی PR #101؛ هیچ ادغام/انتشار بدون تأیید مالک.
+  - PRهای باز: #32 (مسدود)، #98 (docs superseded)، #99 (flagهای پرداخت Staging — نیازمند تصمیم مالک)، #104 (اصلاح تریگر انتشار `main`). Issue باز گیت انتشار: #33.
+  - **حادثهٔ ۲۰۲۶-۱۲-۰۱:** ادغام‌های `main` از طریق تریگر `push` همان شاخه، بستهٔ `main` را روی Staging منتشر کرد؛ جزئیات و مسیر بازیابی: [`docs/operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md`](operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md).
+  - **گام بعدی قطعی:** مالک دو مقدار Preflight را با SHA دقیق `bd15bf2c…` در `shared/.env` ثبت کند و `QUEUE_CONNECTION=database`/`CACHE_STORE=database` را تأیید کند؛ سپس QC رفتاری Staging و بستن Issueهای تأییدشده. هیچ انتشار Production بدون تأیید صریح مالک مجاز نیست.
   - Production Freeze فعال است؛ PR #32 ادغام نمی‌شود و هیچ تست پرداخت زنده یا SMS واقعی مجاز نیست.
 
 

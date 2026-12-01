@@ -1,8 +1,27 @@
 # Otragh — Payment Release & Staging Handoff
 
+## وضعیت زنده — ۲۰۲۶-۱۲-۰۱ (این بخش بر تمام بخش‌های پایین مقدم است)
+
+> **حادثهٔ انتشار خودکار `main` روی Staging:** ادغام PRهای خط `main` در 07:27Z باعث شد workflow نسخهٔ `main` (که تریگر `push` داشت) یک بستهٔ `main` بسازد و روی `deploy/staging` منتشر کند؛ Poller آن را deploy کرد. جزئیات، تایم‌لاین و مسیر بازیابی: [`INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md`](../operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md). ریشه با PR #104 اصلاح شد.
+
+| مورد | مقدار | منبع |
+|---|---|---|
+| بستهٔ درست `develop` روی `deploy/staging` | `bd15bf2cc25448656458b057112fd8da852d8b36` (source `879680b7b3038b572d2ea131486b32ca5673ade6`) | run `46598548275` — `success` |
+| بسته‌ای که هم‌اکنون `dev.otragh3.ir` سرو می‌کند | `5a1b6cfa…`، `source_ref: main`، run `46598471714` | `https://dev.otragh3.ir/release.json` (HTTP 200) |
+| `main` | `78180ff7…` (پس از #103 و #101) | GitHub refs |
+| `deploy/production` | `68ca2ec9…` — بدون تغییر | GitHub refs |
+
+- **بازگشت Staging به کد `develop` نیازمند یک اقدام مالک است:** ثبت `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=bd15bf2c…` در `shared/.env` از File Manager، پس از اجرای دو Query فقط‌خواندنی سازگاری پرداخت و تأیید `QUEUE_CONNECTION=database` / `CACHE_STORE=database`. مراحل دقیق در سند حادثه، بخش ۵.
+- تا آن زمان Staging روی بیلد `main` است؛ **QC رفتاری روی این نسخه معنا ندارد** و باید پس از بازگشت به `develop` انجام شود.
+- Production دست‌نخورده است؛ هیچ Promotion یا تغییری مجاز نیست.
+
+---
+
 **آخرین بازبینی:** 2026-12-01  
 **وضعیت جاری:** PR #78 و تغییرات پرداخت/پیامک/گزارش مرتبط در `develop` ادغام شده‌اند؛ Release manifest استیجینگ به Source Commit برابر `29e74cef3fafa7098c308b119e90d4ad46bf8213` اشاره می‌کند، اما QC رفتاری کامل Staging و تأیید مالک برای گیت Preflight هنوز باید جداگانه ثبت شوند.  
 **مخاطب:** تمام AI Agentها، توسعه‌دهندگان و مسئولان انتشار Otragh.
+
+> بخش «وضعیت زنده — ۲۰۲۶-۱۲-۰۱» بالاتر از این مقدمه است و بر کل سند تقدم دارد.
 
 > این سند مرجع وضعیت فعلی پرداخت و انتشار Staging است. هر Snapshot قدیمی‌تر درباره Payment Link، Zarinpal، PRهای قبلی، SHA شاخه‌ها یا وضعیت Deploy با این سند جایگزین می‌شود. قبل از هر اقدام، SHAها و Workflowها را دوباره از GitHub بخوانید.
 
