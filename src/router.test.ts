@@ -86,6 +86,15 @@ describe('complete customer protected-route coverage', () => {
     '/payment/callback',
   ];
 
+  it('resolves customer deep links to their intended account tab', () => {
+    assert.equal(parseRoute('/account').accountTab, 'profile');
+    assert.equal(parseRoute('/profile').accountTab, 'profile');
+    assert.equal(parseRoute('/club').accountTab, 'loyalty');
+    assert.equal(parseRoute('/loyalty').accountTab, 'loyalty');
+    assert.equal(parseRoute('/addresses').accountTab, 'addresses');
+    assert.equal(parseRoute('/orders').accountTab, 'orders');
+  });
+
   it('classifies every existing customer account route as protected', () => {
     for (const path of protectedCustomerRoutes) {
       assert.equal(isCustomerProtectedRoute(path), true, path);
