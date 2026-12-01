@@ -44,7 +44,13 @@ export function getRequiredAuthRole(path: string): AuthRole | null {
   }
   if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
   const normalizedPath = pathname.toLowerCase();
-  if (ADMIN_DESTINATION.test(normalizedPath)) return 'admin';
+
+  // Access policy is inherited by path segment, independently from route registration.
+  // The route parser still decides whether a concrete page exists (404 for unregistered paths).
+  if (normalizedPath === '/admin' || normalizedPath.startsWith('/admin/')) return 'admin';
+  if (normalizedPath === '/account' || normalizedPath.startsWith('/account/')) return 'customer';
+
+  // Legacy customer pages remain protected until they are migrated under /account.
   if (CUSTOMER_DESTINATION.test(normalizedPath)) return 'customer';
   return null;
 }
@@ -61,7 +67,7 @@ function normalizeReturnDestination(destination: string | null | undefined): str
   if (url.origin !== 'https://otragh.invalid' || url.username || url.password || url.hash) return null;
   let pathname = url.pathname;
   if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
-  if (!getRequiredAuthRole(pathname)) return null;
+  if (!getRequiredAuthRole(pathname) || parseRoute(pathname + '?').notFound) return null;
   const safeParams = new URLSearchParams();
   let count = 0;
   url.searchParams.forEach((value, key) => {
@@ -83,9 +89,8 @@ export function loginPathForDestination(destination: string): string {
 export function resolvePostLoginDestination(destination: string | null | undefined, role: AuthRole): string | null {
   const safeDestination = normalizeReturnDestination(destination);
   if (!safeDestination) return null;
-  const pathname = safeDestination.split('?')[0].toLowerCase();
-  if (role === 'admin') return ADMIN_DESTINATION.test(pathname) ? safeDestination : null;
-  return CUSTOMER_DESTINATION.test(pathname) ? safeDestination : null;
+  const pathname = safeDestination.split('?')[0];
+  return getRequiredAuthRole(pathname) === role ? safeDestination : null;
 }
 
 export function getCurrentPath(): string {
