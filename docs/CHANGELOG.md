@@ -1,3 +1,19 @@
+## [Unreleased] - Checkout quote-bound legal terms and field-level validation feedback — 2026-12-01
+
+### Fixed
+- Checkout order payload now uses the `accepted_terms_version` returned by the authoritative quote, avoiding a stale independently fetched legal-document version being submitted with that quote.
+- Checkout errors now surface structured server-side field validation details with Persian field labels instead of showing only the generic API message.
+
+### Tests / Verification
+- Added regression coverage for quote-bound terms-version submission and structured checkout validation feedback.
+- Full CI on branch head `cc18de206a11ad532ce05fdc52834e1fcc0b9219`: [run #46655715499](https://github.com/telar-lab/otragh/actions/runs/46655715499) — SUCCESS. Frontend type-check, unit tests, production build, backend quality gates, MySQL/InnoDB idempotency/replay and payment-reservation concurrency gates all passed.
+
+### Evidence limitation and safety
+- These are confirmed code-path defects/risk reductions; the exact cause of the owner-reported Staging 422 remains unproven without a sanitized live request/response.
+- Develop feature branch only. No Staging/Production deployment, DB/env/Cron changes, real SMS or payment operation.
+
+---
+
 ## [Unreleased] - ثبت ادغام PR #106 و تفکیک baseline کد از مستندات — 2026-12-01
 
 ### Changed
