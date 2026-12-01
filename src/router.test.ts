@@ -131,11 +131,12 @@ describe('complete customer protected-route coverage', () => {
 
 
 describe('hierarchical route access policy', () => {
-  it('inherits Admin access for registered or future nested paths on segment boundaries', () => {
+  it('inherits Admin access policy for nested paths on segment boundaries without registering unknown pages', () => {
     assert.equal(getRequiredAuthRole('/admin'), 'admin');
     assert.equal(getRequiredAuthRole('/admin/new-module'), 'admin');
     assert.equal(getRequiredAuthRole('/admin/new-module/reports'), 'admin');
-    assert.equal(resolvePostLoginDestination('/admin/new-module', 'admin'), '/admin/new-module');
+    assert.equal(parseRoute('/admin/new-module').notFound, true);
+    assert.equal(resolvePostLoginDestination('/admin/new-module', 'admin'), null);
     assert.equal(getRequiredAuthRole('/administer'), null);
     assert.equal(getRequiredAuthRole('/admin-tools'), null);
   });
@@ -145,7 +146,8 @@ describe('hierarchical route access policy', () => {
     assert.equal(getRequiredAuthRole('/account/settings'), 'customer');
     assert.equal(getRequiredAuthRole('/account/security/sessions'), 'customer');
     assert.equal(isCustomerProtectedRoute('/account/settings'), true);
-    assert.equal(loginPathForDestination('/account/settings'), '/login?returnTo=%2Faccount%2Fsettings');
+    assert.equal(parseRoute('/account/settings').notFound, true);
+    assert.equal(loginPathForDestination('/account/settings'), '/login');
     assert.equal(getRequiredAuthRole('/accounting'), null);
     assert.equal(getRequiredAuthRole('/accounts'), null);
   });
