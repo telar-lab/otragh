@@ -1,3 +1,16 @@
+## [Unreleased] - نشست پایدار و محدود به ۱۴ روز برای مدیریت — 2026-12-01
+
+### Changed
+- ورود ادمین با Remember فعال اکنون پنجرهٔ ۱۴روزه دارد و کوکی Remember در هر درخواست احرازشدهٔ ادمین به‌صورت لغزان تمدید می‌شود؛ نشست مشتری و سیاست Remember مشتری تغییر نمی‌کند.
+- اعتبارسنجی Staging/Production استفاده از Session Driver دیتابیس، تطابق دقیق SESSION_DOMAIN با میزبان APP_URL و حضور همان میزبان در SANCTUM_STATEFUL_DOMAINS را الزامی می‌کند.
+- مستندات cPanel و توضیحات env نمونه، جداسازی کوکی Staging و Production و پرچم‌های Secure / HttpOnly / SameSite را روشن می‌کنند.
+
+### Tests / Verification
+- تست‌های Feature برای عمر ۱۴روزهٔ کوکی، تمدید روی درخواست ادمین و عدم تمدید نشست مشتری اضافه شدند.
+- تست‌های EnvironmentValidator برای Session Driver دیتابیس، دامنهٔ دقیق کوکی و دامنهٔ Stateful مطابق APP_URL اضافه شدند.
+- این تغییر فقط کد و مستندات است؛ مقدار واقعی env در Staging/Production، رفتار مرورگر و ماندگاری پس از Restart/Deploy همچنان باید در QC مالک‌محور تأیید شود. هیچ انتشار یا تغییر Production انجام نشده است.
+
+---
 ## [Unreleased] - تفکیک خطای احراز هویت از عدم مجوز در پنل مدیریت — 2026-12-01
 
 ### Fixed

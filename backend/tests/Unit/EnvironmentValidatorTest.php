@@ -131,6 +131,7 @@ class EnvironmentValidatorTest extends TestCase
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
             'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
             'APP_DEBUG' => 'false',
             'SESSION_SECURE_COOKIE' => 'true',
             'SESSION_DOMAIN' => 'dev.otragh3.ir',
@@ -377,6 +378,50 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
+    public function test_deploy_requires_database_backed_sessions(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_DRIVER' => 'file',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertContains('SESSION_DRIVER must be database for deploy/staging/production.', $result['errors']);
+    }
+
+    public function test_deploy_requires_host_scoped_session_domain(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'otragh3.ir',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertContains('SESSION_DOMAIN must exactly match APP_URL host to isolate environment sessions.', $result['errors']);
+    }
+
+    public function test_deploy_requires_sanctum_stateful_domains_to_include_app_host(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'SANCTUM_STATEFUL_DOMAINS' => 'localhost,otragh3.ir',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertContains('SANCTUM_STATEFUL_DOMAINS must include the APP_URL host for first-party session authentication.', $result['errors']);
+    }
+
     /** @param array<string, mixed> $overrides
      * @return array<string, mixed>
      */
@@ -391,12 +436,12 @@ class EnvironmentValidatorTest extends TestCase
             'DB_HOST' => '',
             'DB_DATABASE' => ':memory:',
             'DB_USERNAME' => '',
-            'SESSION_DRIVER' => 'array',
+            'SESSION_DRIVER' => 'database',
             'SESSION_SECURE_COOKIE' => 'false',
             'SESSION_DOMAIN' => null,
             'QUEUE_CONNECTION' => 'database',
             'CACHE_STORE' => 'database',
-            'SANCTUM_STATEFUL_DOMAINS' => 'localhost',
+            'SANCTUM_STATEFUL_DOMAINS' => 'localhost,dev.otragh3.ir,otragh3.ir',
             'OTRAGH_SMS_DRIVER' => 'fake',
             'SMSIR_API_KEY' => '',
             'SMSIR_OTP_TEMPLATE_ID' => '',

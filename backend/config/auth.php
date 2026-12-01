@@ -112,6 +112,12 @@ return [
     |
     */
 
+    // Laravel's default remember window is 400 days; keep it explicit for non-Admin flows.
+    'remember_duration_minutes' => 576000,
+
+    // Admin remembered sessions use a shorter rolling 14-day window.
+    'admin_remember_duration_minutes' => 20160,
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];

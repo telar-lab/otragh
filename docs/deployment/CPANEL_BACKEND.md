@@ -112,7 +112,10 @@ Set in `$HOME/otragh-app/shared/.env`:
 - `APP_KEY` (from `php artisan key:generate --show`)
 - `APP_ENV`, `APP_DEBUG=false`, `APP_URL`
 - `DB_*` credentials
-- `SESSION_SECURE_COOKIE=true`, `SESSION_DOMAIN`, `SANCTUM_STATEFUL_DOMAINS`
+- `SESSION_DRIVER=database` (the `sessions` table must exist; do not use `file` or `array` on cPanel), `SESSION_LIFETIME=120`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax`, and `SESSION_HTTP_ONLY=true`.
+- `SESSION_DOMAIN` must exactly match the `APP_URL` host: `dev.otragh3.ir` on Staging and `otragh3.ir` on Production. Do not use `.otragh3.ir` or another shared parent-domain cookie scope; Staging and Production sessions must remain isolated.
+- `SANCTUM_STATEFUL_DOMAINS` must include the exact `APP_URL` host. Production must not include `localhost`, `127.0.0.1`, or the Staging host.
+- Admin persistent login uses a 14-day remember cookie renewed on authenticated Admin API activity; customer session lifetime and remember behavior are not extended by this policy.
 - `OTRAGH_ADMIN_PASSWORD` before first `db:seed`
 - `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` for `/api/v1/health/ready`
 - `OTRAGH_SMS_DRIVER=fake` until SMS.ir credentials are approved (`SMSIR_API_KEY`, `SMSIR_OTP_TEMPLATE_ID`)

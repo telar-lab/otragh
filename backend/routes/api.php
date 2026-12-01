@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\V1\Payments\ZibalCallbackController;
 use App\Http\Controllers\Api\V1\SmsIrWebhookController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\StoreStatusController;
+use App\Http\Middleware\RefreshAdminRememberCookie;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -83,7 +84,7 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class);
     Route::post('/webhooks/sms/smsir', SmsIrWebhookController::class);
 
-    Route::middleware(['auth:sanctum'])->group(function (): void {
+    Route::middleware(['auth:sanctum', RefreshAdminRememberCookie::class])->group(function (): void {
         Route::get('/me', [MeController::class, 'show']);
         Route::patch('/me', [MeController::class, 'update']);
 
