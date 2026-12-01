@@ -29,8 +29,26 @@ export interface AppRoute {
 
 type AuthRole = 'admin' | 'customer';
 const ADMIN_DESTINATION = /^\/admin(?:\/(reports|pos|customers|history|menu|sms|logs|settings))?$/;
-const CUSTOMER_DESTINATION = /^\/(orders|my-orders)$/;
+const CUSTOMER_DESTINATION = /^\/(account|profile|orders|my-orders|club|loyalty|addresses|payment\/result|payment\/callback)$/;
 const SENSITIVE_RETURN_PARAM = /(token|otp|password|secret|authorization|cookie|session|credential|verification|code)/i;
+
+export function getRequiredAuthRole(path: string): AuthRole | null {
+  let pathname: string;
+  try {
+    pathname = new URL(path, 'https://otragh.invalid').pathname;
+  } catch {
+    return null;
+  }
+  if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
+  const normalizedPath = pathname.toLowerCase();
+  if (ADMIN_DESTINATION.test(normalizedPath)) return 'admin';
+  if (CUSTOMER_DESTINATION.test(normalizedPath)) return 'customer';
+  return null;
+}
+
+export function isCustomerProtectedRoute(path: string): boolean {
+  return getRequiredAuthRole(path) === 'customer';
+}
 
 function normalizeReturnDestination(destination: string | null | undefined): string | null {
   if (!destination || destination.length > 2048 || !destination.startsWith('/') ||
@@ -40,7 +58,7 @@ function normalizeReturnDestination(destination: string | null | undefined): str
   if (url.origin !== 'https://otragh.invalid' || url.username || url.password || url.hash) return null;
   let pathname = url.pathname;
   if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
-  if (!ADMIN_DESTINATION.test(pathname) && !CUSTOMER_DESTINATION.test(pathname)) return null;
+  if (!getRequiredAuthRole(pathname)) return null;
   const safeParams = new URLSearchParams();
   let count = 0;
   url.searchParams.forEach((value, key) => {
