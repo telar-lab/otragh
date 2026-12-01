@@ -11,10 +11,17 @@ export interface AdminApiFailureClassification {
  * non-auth failures should use the caller's retry/degraded-mode policy.
  */
 export function classifyAdminApiFailure(status: number | null): AdminApiFailureClassification {
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     return {
       kind: 'unauthenticated',
       message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
+    };
+  }
+
+  if (status === 403) {
+    return {
+      kind: 'forbidden',
+      message: 'دسترسی به این بخش برای حساب مدیریت مجاز نیست.',
     };
   }
 
