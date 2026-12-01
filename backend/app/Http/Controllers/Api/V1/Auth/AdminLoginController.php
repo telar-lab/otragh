@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Support\Facades\Auth;
 
 final class AdminLoginController extends Controller
@@ -17,14 +18,33 @@ final class AdminLoginController extends Controller
     {
         $credentials = $request->validated();
 
-        if (! Auth::attempt([
-            'username' => $credentials['username'],
-            'password' => $credentials['password'],
-            'role' => 'admin',
-        ], $credentials['remember'] ?? false)) {
+        $remember = (bool) ($credentials['remember'] ?? false);
+
+        /** @var SessionGuard $guard */
+        $guard = Auth::guard('web');
+        $defaultRememberDuration = (int) config('auth.remember_duration_minutes', 576000);
+        $guard->setRememberDuration((int) config('auth.admin_remember_duration_minutes', 20160));
+
+        try {
+            $authenticated = $guard->attempt([
+                'username' => $credentials['username'],
+                'password' => $credentials['password'],
+                'role' => 'admin',
+            ], $remember);
+        } finally {
+            $guard->setRememberDuration($defaultRememberDuration);
+        }
+
+        if (! $authenticated) {
             return ApiResponse::error('Invalid credentials.', 'AUTH_FAILED', 422, [
                 'username' => ['These credentials do not match our records.'],
             ]);
+        }
+
+        if ($remember) {
+            $request->session()->put('admin_remembered', true);
+        } else {
+            $request->session()->forget('admin_remembered');
         }
 
         $request->session()->regenerate();
