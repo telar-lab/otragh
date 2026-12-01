@@ -1,3 +1,12 @@
+## [Unreleased] - Production dependency baseline gap verified — 2026-12-01
+
+- Checked-in Production artifact `deploy/production` source SHA `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6` (build run #44538795233, 2026-11-19) contains Symfony http-kernel v8.1.11, mailer v8.1.10, routing v8.1.11 in `vendor/composer/installed.json`; these match the five Composer advisories.
+- Checked-in Staging artifact contains v8.1.12 for all three packages. Issue #53 is correctly closed (Symfony remediation on Develop/Staging); Issue #34 is correctly closed (npm production audit high=0 critical=0 on Develop, threshold unchanged).
+- This is a pre-existing Production artifact security gap, not caused by the accidental one-file commit. Keep Production frozen; eventual release must include patched dependency state and pass full Staging gates plus separate owner approval.
+- Live Production runtime SHA remains NOT TESTED because the host endpoints are inaccessible from the available connection.
+
+---
+
 ## [Unreleased] - Corrected CI failure diagnosis — 2026-12-01
 
 - Full job logs show the monitoring configuration message was a warning, followed by `Environment validation passed`; it was not the failure cause.
