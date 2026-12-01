@@ -1,3 +1,13 @@
+## [Unreleased] - Corrected CI failure diagnosis — 2026-12-01
+
+- Full job logs show the monitoring configuration message was a warning, followed by `Environment validation passed`; it was not the failure cause.
+- Backend runs #46494390128 and #46502983543 failed at Composer audit on five Symfony advisories: http-kernel v8.1.11 (CVE-2026-133743), mailer v8.1.10 (CVE-2026-133751, CVE-2026-133755), routing v8.1.11 (CVE-2026-133746, CVE-2026-133754).
+- Frontend run #46494390002 passed type-check/build and local deployment simulation, then failed `npm audit --omit=dev --audit-level=high` with 3 high and 1 critical production advisories (5 total findings including 1 moderate).
+- The accidental commit changed only one source file and neither lockfile; the dependency findings are pre-existing blockers, not introduced by this commit.
+- Keep audit gates intact. Investigate transitive dependency paths and apply reviewed patched lockfile updates in dedicated development changes; do not blindly run `npm audit fix` or suppress audits.
+
+---
+
 ## [Unreleased] - Accidental main commit impact audit — 2026-12-01
 
 - Confirmed commit `e47592ee2c8079e9340aaa70aee4fb5f2611ca31` changed exactly one file on `main`: `src/utils/adminOrderEdit.ts` (61 additions). The file is still present on `main`; correction is not complete.
