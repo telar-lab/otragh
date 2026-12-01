@@ -1,3 +1,20 @@
+## Production dependency baseline vs Staging security fixes — 2026-12-01
+
+This is a **separate pre-existing release/security gap**, not an effect of the accidental `main` commit.
+
+- Current checked-in Production artifact `deploy/production` has release manifest source SHA `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`, build run #44538795233, built 2026-11-19.
+- Its actual packaged `vendor/composer/installed.json` contains:
+  - `symfony/http-kernel v8.1.11`
+  - `symfony/mailer v8.1.10`
+  - `symfony/routing v8.1.11`
+  These versions match the five advisories reported by Composer Audit (CVE-2026-133743, CVE-2026-133751, CVE-2026-133755, CVE-2026-133746, CVE-2026-133754).
+- Current checked-in Staging artifact `deploy/staging` contains `v8.1.12` for all three packages. Issue #53 is correctly closed: its security remediation is present in Develop/Staging. Issue #34 is correctly closed: its npm production audit gate was restored to `high=0 critical=0` on Develop without lowering the threshold.
+- Current Develop lockfile also resolves the three Symfony packages to `v8.1.12`. The current Production artifact has not yet received those fixes because Production remains frozen.
+- This is evidence about the checked-in release artifacts, not proof of the live Production host's active release; live endpoints remain inaccessible to the available connection.
+- Required disposition: keep the Production Freeze. The eventual approved release must include the already-patched Composer/npm dependency state and pass all current audits on the exact Staging candidate before any separate Production approval. Do not patch Production directly.
+
+---
+
 ## CI root-cause correction — 2026-12-01
 
 A full review of the failed GitHub Actions job logs corrected the preliminary diagnosis above: the monitoring configuration message is a **warning**, followed by `Environment validation passed`; it is not the failure cause.
