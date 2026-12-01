@@ -100,6 +100,7 @@
 ### ساختار پوشه‌بندی و کامپوننت‌های پروژه (Components Directory):
 - `/src/App.tsx`: کامپوننت ریشه، بارگذاری تنبل `AdminDashboard` (`React.lazy` و `AdminChunkErrorBoundary`)، پاکسازی کش غیر-دمو در بوت و مدیریت روتینگ و نشست.
 - `/src/router.ts`: روتر سبک کلاینت‌ساید و اعتبارسنجی لینک عمیق فاکتور (`parseInvoiceNumber`، `invoiceReturnPath`، `loginPathForInvoice`).
+- **بازگشت امن پس از ورود و Deep Link (Issue #111):** مسیرهای معتبر `/admin/*` و `/orders` و `/my-orders` پیش از ورود به‌صورت `returnTo` در URL ورود نگهداری می‌شوند؛ مقصد پس از احراز هویت با نقش واقعی (`admin` یا `customer`) دوباره اعتبارسنجی می‌شود. مقصد خارجی، protocol-relative، مسیر ناشناخته، حلقهٔ ورود و پارامترهای حساس احراز هویت از URL بازگشت پذیرفته/حفظ نمی‌شوند. مسیرهای ناشناخته و تب‌های نامعتبر Admin به 404 صریح می‌رسند. توابع اصلی: `loginPathForDestination` و `resolvePostLoginDestination`؛ تست‌ها در `src/router.test.ts`.
 - `/src/config/features.ts`: متغیرهای کنترل قابلیت (`Feature Flags`) و دسترسی پویای اعتبارنامه حالت دمو.
 - `/src/api/*`: لایه ارتباطی با REST API سرور شامل:
   - `client.ts`: کلاینت درخواست‌های HTTP با پشتیبانی از CSRF (`/sanctum/csrf-cookie` و تلاش مجدد در خطای 419) و خطاهای `ApiError`.
