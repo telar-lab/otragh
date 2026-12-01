@@ -69,23 +69,19 @@
 
 ## ۵. آخرین وضعیت وظیفه (Current Context / Active Task)
 
-- **آخرین تغییرات اعمال‌شده:** رفع برش خوردن و سه‌نقطه در تاریخ پیوستن مشتری روی نمایشگرهای موبایل، اصلاح نحوه نمایش و جهت تاریخ تولد مشتری با تبدیل به فرمت تقویمی نام ماه‌های فارسی، اصلاح بارگذاری اقلام در مودال ویرایش فاکتور، پیاده‌سازی فرمت زمان رسمی ایران و فارسی‌سازی گزارش انتهای روز صندوق‌دار. (تکمیل شده - نسخه ۳.۳.۱)
-- **وضعیت فعلی (بازخوانی 2026-12-01):**
-  - `develop` = `879680b7…` (پس از ادغام #96/#100/#102)؛ `main` = `78180ff7…` (پس از #103 و #101، بدون فایل ناخواسته)؛ `deploy/staging` = `bd15bf2c…`؛ `deploy/production` = `68ca2ec9…`.
-  - بستهٔ آمادهٔ Staging (روی `deploy/staging`) = `bd15bf2c…` از source `879680b7…` (run `46598548275`)؛ اما `release.json` زندهٔ `dev.otragh3.ir` فعلاً بیلد `main` (`5a1b6cfa…`، run `46598471714`) است، چون نصب بستهٔ `develop` تا ثبت SHA دقیق Preflight در `shared/.env` متوقف می‌شود. بستهٔ زندهٔ Production = `e35f414e…` بدون تغییر.
-  - ممیزی کامل حادثهٔ `main` و شواهد بسته‌ها: [`docs/operations/INCIDENT_2026-11-30_MAIN_DIRECT_COMMIT_FA.md`](operations/INCIDENT_2026-11-30_MAIN_DIRECT_COMMIT_FA.md).
-  - PRهای باز: #32 (مسدود)، #98 (docs superseded)، #99 (flagهای پرداخت Staging — نیازمند تصمیم مالک)، #104 (اصلاح تریگر انتشار `main`). Issue باز گیت انتشار: #33.
-  - **حادثهٔ ۲۰۲۶-۱۲-۰۱:** ادغام‌های `main` از طریق تریگر `push` همان شاخه، بستهٔ `main` را روی Staging منتشر کرد؛ جزئیات و مسیر بازیابی: [`docs/operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md`](operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md).
-  - **گام بعدی قطعی:** مالک دو مقدار Preflight را با SHA دقیق `bd15bf2c…` در `shared/.env` ثبت کند و `QUEUE_CONNECTION=database`/`CACHE_STORE=database` را تأیید کند؛ سپس QC رفتاری Staging و بستن Issueهای تأییدشده. هیچ انتشار Production بدون تأیید صریح مالک مجاز نیست.
-  - Production Freeze فعال است؛ PR #32 ادغام نمی‌شود و هیچ تست پرداخت زنده یا SMS واقعی مجاز نیست.
-
-
----
+- آخرین تغییرات کاربردی ادغام‌شده در develop: PR #96 / Issue #23 (محدودیت نرخ OTP و تحویل رمزنگاری‌شدهٔ OTP ادمین از صف دیتابیس؛ CI #46490948382 سبز)، PR #100 / Issue #97 (اعتبارسنجی دلیل ویرایش فاکتور فارسی/انگلیسی و نگاشت خطاهای متمایز؛ CI #46495739371 سبز). این شواهد CI هستند و جای QC رفتاری Staging را نمی‌گیرند.
+- وضعیت GitHub بازخوانی‌شده در 2026-12-01: develop = 483d2a5248e5c24de00f6d41e145433e781ed603؛ main = 35d9b0b19f2083ac5b1b1dbd19360c1db34c5001؛ deploy/staging = bd15bf2cc25448656458b057112fd8da852d8b36؛ deploy/production = 68ca2ec99a337a714b353e9ebd362bf2b5e5963c.
+- بستهٔ Staging آماده: HEAD بسته bd15bf2cc25448656458b057112fd8da852d8b36، ساخته‌شده از source 879680b7b3038b572d2ea131486b32ca5673ade6 در run 46598548275 (success). این source از HEAD فعلی develop قدیمی‌تر است؛ اختلاف باید پیش از بسته‌بندی جدید با مقایسه commitها روشن شود.
+- Runtime Staging طبق آخرین شاهد ثبت‌شده: release.json هنوز source 5a1b6cfa… / ref main / run 46598471714 را نشان می‌دهد. بستهٔ develop هنوز روی میزبان نصب نشده است؛ UI/QC روی نسخهٔ فعلی برای پذیرش تغییرات develop معتبر نیست.
+- Production: deploy/production روی 68ca2ec99a337a714b353e9ebd362bf2b5e5963c و release.json ثبت‌شده روی source e35f414e… است. Production Freeze مطلق برقرار است.
+- اصلاح حادثهٔ main: PR #103 و #101 ادغام شده‌اند؛ PR #104 نیز ادغام شده و Workflow نسخهٔ main دیگر push trigger ندارد و Job فقط روی refs/heads/develop مجاز است. حادثه و شواهد: docs/operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md.
+- PRهای باز: #32 (ادغام main مسدود و خارج از مسیر انتشار)، #98 (Snapshot مستنداتی superseded)، #99 (خاموش‌کردن Flagهای پرداخت در Staging؛ Draft و ناسازگار با سیاست QC فعلی). طبق دستور مالک، همه قابلیت‌های develop از جمله پرداخت باید روی Staging تست شوند؛ بنابراین Flagهای پرداخت در Staging باید فعال بمانند و PR #99 نباید ادغام شود.
+- Preflight: دو Query read-only راهنمای مالک باید روی دیتابیس Staging اجرا و هر دو count صفر شوند؛ سپس مالک تأیید OTRAGH_DB_PREFLIGHT_APPROVED=true را با SHA دقیق بسته bd15bf2c… در فایل خصوصی Staging ثبت کند. Validator مقدار تأیید را با SHA همان Release تطبیق می‌دهد؛ این مجوز برای SHA متفاوت معتبر نیست. QUEUE_CONNECTION=database و CACHE_STORE=database نیز الزام deploy هستند. Agent به .env و دیتابیس خصوصی دسترسی ندارد.
+- گام بعدی واحد: تکمیل Preflight مالک برای بستهٔ دقیق bd15bf2c… و سپس تأیید release.json/Health روی Staging؛ پس از نصب، QC رفتاری مرحله‌ای طبق Issueها و Runbook. هیچ Workflow/تغییر/Promotion روی Production مجاز نیست.
 
 ## ۶. مرجع جاری پرداخت و انتشار Staging
 
-تمام Agentها و توسعه‌دهندگان، پیش از هر تغییر یا اقدام در حوزه پرداخت/انتشار بک‌اند، باید [`docs/payments/STAGING_RELEASE_HANDOFF.md`](payments/STAGING_RELEASE_HANDOFF.md) را مطالعه کنند. این سند آخرین وضعیت تأییدشده PR #64، شاخه‌های `develop` و `deploy/staging`، CI، Workflow دستی انتشار، گیت دیتابیس Q1–Q6، تنظیمات پرداخت Staging، محدودیت‌های SMS/کارت‌به‌کارت و برنامه QC را نگه می‌دارد. Q1 و Q3–Q6 در Repository تعریف نشده‌اند و نباید حدس زده شوند. وضعیت Staging و Production را فقط با شواهد محیطی/Release manifest اعلام کنید؛ CI سبز به معنی Staging verified نیست.
-
+تمام Agentها و توسعه‌دهندگان، پیش از هر تغییر یا اقدام در حوزه پرداخت/انتشار بک‌اند، باید docs/payments/STAGING_RELEASE_HANDOFF.md و docs/operations/OWNER_ACCESS_GUIDE_FA.md را مطالعه کنند. PR #64 و Q1–Q6 صرفاً تاریخچه‌اند؛ گیت فعلی شامل دو Query فقط‌خواندنی سازگاری پرداخت و تأیید مالک مقید به SHA دقیق بستهٔ deploy/staging است. مقدارهای سرور، DB و .env را حدس نزنید. وضعیت Staging و Production را فقط با شواهد محیطی/Release manifest اعلام کنید؛ CI سبز به معنی Staging verified نیست.
 
 ---
 
