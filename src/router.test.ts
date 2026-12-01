@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { invoiceReturnPath, loginPathForInvoice, parseInvoiceNumber, parseRoute } from './router';
+import { invoiceReturnPath, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination } from './router';
 
 describe('invoice deep link', () => {
   it('accepts a numeric invoice id and rejects open-redirect shaped values', () => {
@@ -19,5 +19,52 @@ describe('invoice deep link', () => {
     assert.equal(route.showAuthModal, true);
     assert.equal(route.invoiceNumber, '110');
     assert.equal(route.showAccountModal, false);
+  });
+});
+
+
+describe('protected deep-link authentication return paths', () => {
+  it('sends an Admin deep link to login while preserving the requested tab and safe query', () => {
+    assert.equal(
+      loginPathForDestination('/admin/pos?filter=open'),
+      '/login?returnTo=%2Fadmin%2Fpos%3Ffilter%3Dopen',
+    );
+  });
+
+  it('sends the customer orders route to login even without an invoice query', () => {
+    assert.equal(loginPathForDestination('/orders'), '/login?returnTo=%2Forders');
+  });
+
+  it('restores a valid Admin destination only for an Admin identity', () => {
+    assert.equal(resolvePostLoginDestination('/admin/pos?filter=open', 'admin'), '/admin/pos?filter=open');
+    assert.equal(resolvePostLoginDestination('/admin/pos', 'customer'), null);
+  });
+
+  it('restores customer order history and preserves a validated invoice identifier', () => {
+    assert.equal(
+      resolvePostLoginDestination('/orders?invoice=INV-123', 'customer'),
+      '/orders?invoice=INV-123',
+    );
+    assert.equal(resolvePostLoginDestination('/orders', 'admin'), null);
+  });
+
+  it('rejects external, protocol-relative, login-loop, and unknown destinations', () => {
+    assert.equal(resolvePostLoginDestination('https://evil.example/phish', 'admin'), null);
+    assert.equal(resolvePostLoginDestination('//evil.example/phish', 'admin'), null);
+    assert.equal(resolvePostLoginDestination('/login?returnTo=%2Fadmin', 'admin'), null);
+    assert.equal(resolvePostLoginDestination('/not-a-real-route', 'customer'), null);
+  });
+
+  it('does not preserve sensitive authentication material in return URLs', () => {
+    assert.equal(
+      resolvePostLoginDestination('/orders?invoice=INV-123&access_token=secret&otp=123456', 'customer'),
+      '/orders?invoice=INV-123',
+    );
+  });
+
+  it('parses a validated return destination from the login route', () => {
+    const route = parseRoute('/login?returnTo=%2Fadmin%2Fpos');
+    assert.equal(route.showAuthModal, true);
+    assert.equal(route.returnTo, '/admin/pos');
   });
 });
