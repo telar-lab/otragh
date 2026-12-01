@@ -141,6 +141,23 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
+    public function test_deploy_requires_database_queue_and_cache_for_otp_safety(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'QUEUE_CONNECTION' => 'sync',
+            'CACHE_STORE' => 'array',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertContains('QUEUE_CONNECTION must be database for asynchronous OTP delivery on cPanel.', $result['errors']);
+        $this->assertContains('CACHE_STORE must be database for shared OTP request locks on cPanel.', $result['errors']);
+    }
+
     public function test_deploy_requires_release_scoped_approval_and_exact_sha(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
@@ -377,8 +394,8 @@ class EnvironmentValidatorTest extends TestCase
             'SESSION_DRIVER' => 'array',
             'SESSION_SECURE_COOKIE' => 'false',
             'SESSION_DOMAIN' => null,
-            'QUEUE_CONNECTION' => 'sync',
-            'CACHE_STORE' => 'array',
+            'QUEUE_CONNECTION' => 'database',
+            'CACHE_STORE' => 'database',
             'SANCTUM_STATEFUL_DOMAINS' => 'localhost',
             'OTRAGH_SMS_DRIVER' => 'fake',
             'SMSIR_API_KEY' => '',

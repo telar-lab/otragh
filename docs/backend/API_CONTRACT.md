@@ -265,3 +265,29 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - Logout must revoke the current server-side session. If the same browser subsequently authenticates as another customer, order lists and payment status must resolve only for the new authenticated customer.
 - The frontend clears account-scoped order, address, financial-summary and payment-verification state when the customer identity changes.
 - No bearer tokens, OTP values or authentication secrets are persisted in Web Storage; no session remember-window policy is introduced by this regression.
+
+
+## OTP request and verification protection — 2026-11-30
+
+### Request limits
+
+- Customer OTP request: `POST /api/v1/auth/customer/otp/request`.
+- Admin password recovery request: `POST /api/v1/auth/admin/password/otp/request`.
+- OTP verification/reset: `POST /api/v1/auth/customer/otp/verify` and `POST /api/v1/auth/admin/password/reset`.
+- Default request limits: 5 per normalized phone/hour, 20 per IP/hour, 10 per normalized phone/24-hour window and 100 per IP/24-hour window. All limits and lock durations are configurable under `otragh.otp` / `OTRAGH_OTP_*`.
+- A single 60-second resend cooldown applies across OTP purposes for the same normalized phone. Phone/IP request locks serialize concurrent issue attempts; cache keys contain SHA-256 hashes, not raw phone/IP values.
+- 429 responses for rate limit, resend cooldown, lock contention and exhausted verification attempts include `Retry-After`.
+- The default cache store is database. Staging must use a shared lock-capable store (database/Redis) for cross-worker enforcement; a per-process cache is insufficient for multi-node deployments.
+
+### Generic account responses
+
+- Unknown customer login requests return the same accepted challenge response shape as eligible customer login, but no OTP is dispatched for an unknown phone.
+- Admin password recovery returns the same HTTP status and JSON key shape whether an eligible admin exists or not. `destination` is omitted from this response. Both known and unknown/ineligible requests enqueue the same encrypted `SendAdminPasswordOtpJob`; unknown/ineligible requests create a non-verifiable dummy challenge (`user_id=null`), and the job exits without invoking an OTP delivery channel.
+- Admin recovery still requires a valid delivered OTP challenge tied to an eligible admin user before password reset.
+
+### Verification safety and remaining work
+
+- Invalid OTP attempts are incremented conditionally; challenge consumption is protected by a database row lock so concurrent valid verification requests cannot consume the same challenge twice.
+- Admin OTP provider delivery is no longer synchronous on the HTTP request path. Both known and unknown/ineligible requests enqueue the same Laravel `ShouldBeEncrypted` job; the job revalidates challenge state, admin role, verified phone and normalized destination before delivery. The job uses one attempt to avoid duplicate SMS after ambiguous provider timeouts; terminal failure removes the unconsumed challenge and logs sanitized metadata.
+- Deploy validation requires `QUEUE_CONNECTION=database` and `CACHE_STORE=database` for the cPanel database worker and shared OTP request locks (`cache_locks`). Actual Staging private env values, worker execution, and repeated response-time samples remain runtime acceptance gates. Keep Issue #23 open until those Staging checks pass.
+- No real SMS was sent as part of these changes.

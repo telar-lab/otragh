@@ -44,6 +44,14 @@ final class EnvironmentValidator
             }
         }
 
+        if ($deploy && $this->string($env, 'QUEUE_CONNECTION') !== 'database') {
+            $errors[] = 'QUEUE_CONNECTION must be database for asynchronous OTP delivery on cPanel.';
+        }
+
+        if ($deploy && $this->string($env, 'CACHE_STORE') !== 'database') {
+            $errors[] = 'CACHE_STORE must be database for shared OTP request locks on cPanel.';
+        }
+
         $dbConnection = $this->string($env, 'DB_CONNECTION');
         if ($dbConnection === '') {
             $errors[] = 'DB_CONNECTION is required.';

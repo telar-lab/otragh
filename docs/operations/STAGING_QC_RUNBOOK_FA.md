@@ -287,3 +287,13 @@ Do not infer Staging PASS from CI. Deploy through the approved staging workflow 
 7. Verify public customer Card-to-Card receipt submission still remains pending review and only authorized approval creates the Paid row.
 
 Use test fixtures or staging-only controlled records. No real payment/SMS. Do not bulk backfill historical rows. Production remains blocked.
+
+
+### OTP abuse-protection checks (Issue #23)
+
+- Verify the effective shared cache store and lock support without printing environment secrets.
+- Exercise normalized phone, hourly and 24-hour phone/IP caps, 60-second cooldown and `Retry-After` responses using mocks/dry-run only.
+- Compare admin recovery status and JSON shape for eligible and unknown identifiers; never display or log destination/account-existence data.
+- Admin recovery delivery is now queued through the encrypted `SendAdminPasswordOtpJob` for both known and unknown/ineligible accounts; the provider is no longer called inside the HTTP request. The job must recheck the active challenge, admin role, verified phone and normalized destination; dummy challenges (`user_id=null`) must never deliver.
+- Before PASS, verify sanitized Staging config (`QUEUE_CONNECTION=database`, `CACHE_STORE=database`), `cache_locks` migration/table, recent Cron worker execution and queue processing. Then compare repeated response-time samples for known/unknown requests on Staging; identical enqueue paths are necessary but not sufficient proof of runtime timing equivalence. Keep BLOCKED until evidence is recorded.
+- Do not send a real OTP/SMS without separate owner approval.
