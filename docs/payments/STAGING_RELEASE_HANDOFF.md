@@ -6,7 +6,7 @@
 
 | مورد | مقدار | منبع |
 |---|---|---|
-| develop HEAD | 483d2a5248e5c24de00f6d41e145433e781ed603 | GitHub commit |
+| develop application-code baseline | 483d2a5248e5c24de00f6d41e145433e781ed603 | آخرین baseline پیش از docs-only PR #106؛ PR #106 در 699d189c8e5f577324887f767606a5044c56730e ادغام شد و فقط docs را تغییر داد |
 | main HEAD | 35d9b0b19f2083ac5b1b1dbd19360c1db34c5001 | ادغام PR #104 |
 | بستهٔ deploy/staging | bd15bf2cc25448656458b057112fd8da852d8b36 (source 879680b7b3038b572d2ea131486b32ca5673ade6) | run 46598548275 — success |
 | Runtime فعلی dev.otragh3.ir طبق آخرین شاهد | 5a1b6cfa…، source_ref: main، run 46598471714 | release.json — HTTP 200 در 07:33Z؛ پس از آن Refresh نشده |
