@@ -198,7 +198,7 @@ class AdminLoginTest extends ApiTestCase
         $this->assertSame($knownBlocked->json('message'), $unknownBlocked->json('message'));
     }
 
-    private function postAdminLogin(string $username, string $password, string $ip)
+    private function postAdminLogin(string $username, string $password, string $ip): \Illuminate\Testing\TestResponse
     {
         return $this->withServerVariables(['REMOTE_ADDR' => $ip])
             ->withHeaders($this->sessionHeaders())
@@ -207,5 +207,4 @@ class AdminLoginTest extends ApiTestCase
                 'password' => $password,
             ]);
     }
-
 }
