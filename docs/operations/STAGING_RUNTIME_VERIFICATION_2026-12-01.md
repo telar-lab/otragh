@@ -76,3 +76,32 @@ HTTP request received. Response rendered in 146ms
 - `/api/v1/meta`: PASS.
 - Behavioral QC: **BLOCKED — منتظر Runtime release identity صحیح**.
 - Production: **FROZEN / NO TOUCH**.
+
+
+## بررسی فنی مسیر Poller — شواهد کد و درخواست بعدی از مالک
+
+بازبینی read-only کد فعلی نشان داد:
+
+- `.github/workflows/backend-cpanel.yml` روی `main` اکنون فقط `workflow_dispatch` دارد و Job فقط روی `refs/heads/develop` اجرا می‌شود؛ trigger خودکار Push به `main` حذف شده است.
+- `docs/deployment/CPANEL_BACKEND.md` مسیر مورد انتظار را مشخص می‌کند: Cron هر دقیقه `ops/cpanel/poll-and-deploy-backend.sh` را اجرا می‌کند؛ اسکریپت ابتدا `origin/deploy/staging` را fetch و fast-forward می‌کند، سپس در صورت نیاز `deploy-backend.sh` را اجرا می‌کند.
+- Poller در صورت خطا در pull، dirty working tree، lock یا deploy با exit غیرصفر متوقف می‌شود. اسکریپت Deploy نیز در صورت رد شدن EnvironmentValidator/Preflight یا شکست Migration/Health، انتشار را کامل نمی‌کند؛ در شکست Health ممکن است symlink برنامه را به Release قبلی برگرداند.
+- بنابراین از روی endpointها به‌تنهایی نمی‌توان بین «Cron اجرا نشده»، «fetch/merge شکست خورده»، «Preflight/validation رد شده»، «Migration شکست خورده» یا «Health rollback» تمایز گذاشت. هیچ‌کدام را بدون لاگ قطعی فرض نکنید.
+
+### اقدام تشخیصی امن بعدی — فقط Staging
+
+مالک لطفاً از cPanel → File Manager، فایل لاگ زیر را فقط باز و آخرین 40 تا 60 خط آن را مشاهده کند:
+
+```text
+/home/CPANEL_USER/logs/otragh-backend-deploy.log
+```
+
+`CPANEL_USER` همان نام واقعی حساب cPanel است؛ مسیر دقیق را با home directory موجود در File Manager تطبیق دهید. اگر فایل در این مسیر وجود ندارد، مسیر را حدس نزنید؛ فقط اعلام کنید فایل پیدا نشد.
+
+همچنین در cPanel → Cron Jobs، فقط وجود Cron مربوط به Staging backend poll/deploy و زمان آخرین اجرا را بررسی کنید. دستور Cron را اجرا یا ویرایش/حذف نکنید. اگر در Git Version Control صفحه مخزن `otragh-backend` قابل مشاهده است، فقط Branch انتخاب‌شده و آخرین Commit/HEAD را بخوانید؛ انتظار می‌رود Branch برابر `deploy/staging` و HEAD برابر SHA بسته‌بندی‌شده فعلی باشد. از دکمه Deploy HEAD استفاده نکنید.
+
+خروجی‌ای که برای تشخیص لازم است:
+1. آخرین 40–60 خط log مربوط به Poller/Deploy، با حذف هرگونه Secret، token، رمز، مقدار env یا داده مشتری.
+2. آیا Cron مربوط به Staging poll/deploy وجود دارد و فعال است؟ زمان آخرین اجرا چه بوده؟
+3. Branch و HEAD فعلی مخزن cPanel با نام `otragh-backend`، در صورت قابل مشاهده بودن.
+
+اگر لاگ شامل Secret یا داده خصوصی است، آن بخش را ارسال نکنید. هیچ تغییری در Cron، env، Git checkout، DB یا Production انجام ندهید. تا دریافت این شواهد، QC همچنان BLOCKED می‌ماند.
