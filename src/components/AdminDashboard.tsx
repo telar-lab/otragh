@@ -34,6 +34,7 @@ import {
   type MoneyUnit,
 } from '../utils/currency';
 import { ApiError } from '../api/client';
+import { classifyAdminApiFailure } from '../adminAuthErrors';
 import { getInvoiceEditErrorMessage, validateInvoiceEditReason } from '../utils/adminOrderEdit';
 import {
   archiveCategory,
@@ -640,7 +641,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const catalogErrorMessage = (err: unknown, fallback: string): string => {
     if (err instanceof ApiError) {
       if (err.status === 409) return 'این رکورد توسط کاربر دیگری تغییر کرده است. لطفاً صفحه را تازه کنید.';
-      if (err.status === 401 || err.status === 403) return 'نشست مدیریت معتبر نیست. دوباره وارد شوید.';
+      const authFailure = classifyAdminApiFailure(err.status);
+      if (authFailure.message) return authFailure.message;
       if (err.status === 422 && err.errors?.phone?.[0]) return 'این شماره همراه قبلاً در سیستم ثبت شده است.';
       if (err.status === 422 && err.errors?.customer_code?.[0]) return err.errors.customer_code[0];
       if (err.message && err.message !== 'Request failed.') return err.message;
@@ -968,17 +970,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
       } catch (err: any) {
         if (isCancelled) return;
-        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-          setAdminToast({
-            message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
-            type: 'error',
-          });
-          if (onLogout) {
-            onLogout();
+        if (err instanceof ApiError) {
+          const authFailure = classifyAdminApiFailure(err.status);
+          if (authFailure.kind === 'unauthenticated') {
+            setAdminToast({
+              message: authFailure.message ?? 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
+              type: 'error',
+            });
+            if (onLogout) {
+              onLogout();
+            }
+            return; // A confirmed 401 ends the authenticated polling session.
           }
-          return; // Stop polling on 401/403 without retry loop
+
+          if (authFailure.kind === 'forbidden') {
+            setAdminToast({
+              message: authFailure.message ?? 'دسترسی به این بخش مجاز نیست.',
+              type: 'error',
+            });
+            currentInterval = ORDERS_POLL_MAX_BACKOFF_MS;
+            return; // A 403 is an authorization failure, not proof of an expired session.
+          }
         }
-        // Exponential backoff for other errors, silent
+        // Exponential backoff for 419-after-refresh, 429, 5xx and network errors.
         currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
       } finally {
         isPollingInProgress = false;
