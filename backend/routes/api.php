@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Debug\TempDebugController;
+use App\Http\Middleware\RefreshAdminRememberCookie;
 use App\Http\Controllers\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentController;
@@ -83,7 +84,7 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class);
     Route::post('/webhooks/sms/smsir', SmsIrWebhookController::class);
 
-    Route::middleware(['auth:sanctum'])->group(function (): void {
+    Route::middleware(['auth:sanctum', RefreshAdminRememberCookie::class])->group(function (): void {
         Route::get('/me', [MeController::class, 'show']);
         Route::patch('/me', [MeController::class, 'update']);
 
