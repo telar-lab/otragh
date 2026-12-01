@@ -276,9 +276,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
   useEffect(() => {
     if (route.showAccountModal) {
       setShowMyAccountModal(true);
-      if (route.accountTab === 'loyalty') {
-        setMyAccountActiveTab('orders');
-      } else if (route.accountTab) {
+      if (route.accountTab) {
         setMyAccountActiveTab(route.accountTab);
       }
     } else {
