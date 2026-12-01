@@ -33,7 +33,7 @@ const CUSTOMER_DESTINATION = /^\/(account|profile|orders|my-orders|club|loyalty|
 const SENSITIVE_RETURN_PARAM = /(token|otp|password|secret|authorization|cookie|session|credential|verification|code)/i;
 
 export function getRequiredAuthRole(path: string): AuthRole | null {
-  if (!path || !path.startsWith('/') || path.startsWith('//') || path.includes('\\') || /[\\u0000-\\u001f\\u007f]/.test(path)) {
+  if (!path || !path.startsWith('/') || path.startsWith('//') || path.includes('\\') || /[\u0000-\u001f\u007f]/.test(path)) {
     return null;
   }
   let pathname: string;
