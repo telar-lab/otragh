@@ -60,6 +60,7 @@ import { CustomerPaymentHistory } from './CustomerPaymentHistory';
 import { ONLINE_PAYMENT_ENABLED } from '../config/features';
 import { applyOrderPaymentStatus, getCustomerPaymentActions } from '../utils/orderPaymentActions';
 import { useAsyncAction } from './AsyncAction';
+import { buildOrderPayloadFromQuote, formatCheckoutApiError } from '../utils/checkoutSubmission';
 import { resolveCustomerOrdersViewState } from '../customerOrdersViewState';
 
 interface PublicViewProps {
@@ -1339,8 +1340,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         payment_method: paymentMethod,
       });
 
-      const created = await createOrder({
-        quote_token: quote.quote_token,
+      const created = await createOrder(buildOrderPayloadFromQuote(quote, {
         ...(matchedAddress
           ? { address_id: matchedAddress.id }
           : {
@@ -1352,10 +1352,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
               },
             }),
         payment_method: paymentMethod,
-        accepted_terms_version: termsDoc.version,
         notes: orderNotes.trim() || undefined,
         idempotencyKey: idemKey,
-      });
+      }));
 
       const mappedOrder = mapCreatedOrder(created.order, {
         currentUser,
@@ -1474,10 +1473,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setIsCartOpen(false);
       setCheckoutIdempotencyKey(newIdempotencyKey());
     } catch (err) {
-      const msg = err instanceof ApiError
-        ? err.message
-        : 'ثبت سفارش ممکن نشد. لطفاً دوباره تلاش کنید.';
-      alert(msg);
+      alert(formatCheckoutApiError(err));
     }
   });
 
