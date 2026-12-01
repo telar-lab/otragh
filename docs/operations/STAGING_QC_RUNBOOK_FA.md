@@ -425,3 +425,20 @@ The exact intended behavior for `/orders` must be decided after auditing current
 - #111 — [Preserve intended protected destination after login](https://github.com/telar-lab/otragh/issues/111) — classified as **UI Feature / Change Request**. It includes route classification, safe return-path validation, role/ownership re-checks, and test-first acceptance criteria.
 
 No code, route configuration, authentication policy, backend, database, environment, Cron, deployment, SMS, or payment changes were made. Production remains FROZEN / NO TOUCH.
+
+
+### Code-level root-cause confirmation — exact Staging source SHA
+
+Read-only review was performed against the exact deployed source commit `879680b7b3038b572d2ea131486b32ca5673ade6` (package `bd15bf2cc25448656458b057112fd8da852d8b36`):
+
+- `src/router.ts` recognizes `/orders` as a customer account orders route.
+- `src/App.tsx` redirects a guest from `/orders` to login only when a valid `invoice` query parameter exists. Bare `/orders` stays in the public view.
+- `src/components/PublicView.tsx` renders the account modal only when both `showMyAccountModal` and `currentUser` are truthy. This explains why a guest at bare `/orders` sees the public homepage.
+- `src/App.tsx` unconditionally navigates to `/admin` after Admin login success, discarding the original requested Admin tab/path. This explains the `/admin/pos` → login → `/admin` behavior.
+- `backend/routes/api.php` groups customer order endpoints under `auth:sanctum` + `role:customer`, and Admin APIs under `auth:sanctum` + `role:admin`. This is source-level evidence only; live unauthenticated API response codes/data were not independently observed in this QC step.
+
+Issue #111 has been reclassified as **QC Bug Report** and updated with these exact code findings and regression-test acceptance criteria. No code change or test execution has occurred yet.
+
+### Revised next step
+
+Start Issue #111 on a short-lived branch from refreshed `develop`: write failing tests for Admin deep-link restoration, guest `/orders` customer-login flow, invalid return paths/open-redirect rejection, wrong-role access, and unknown routes. Only then implement. Keep QC-03 overall INCOMPLETE until live API authorization and public-data privacy checks are independently verified.
