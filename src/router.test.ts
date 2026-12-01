@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { invoiceReturnPath, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination } from './router';
+import { invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination } from './router';
 
 describe('invoice deep link', () => {
   it('accepts a numeric invoice id and rejects open-redirect shaped values', () => {
@@ -69,5 +69,43 @@ describe('protected deep-link authentication return paths', () => {
     const route = parseRoute('/login?returnTo=%2Fadmin%2Fpos');
     assert.equal(route.showAuthModal, true);
     assert.equal(route.returnTo, '/admin/pos');
+  });
+});
+
+
+describe('complete customer protected-route coverage', () => {
+  const protectedCustomerRoutes = [
+    '/account',
+    '/profile',
+    '/orders',
+    '/my-orders',
+    '/club',
+    '/loyalty',
+    '/addresses',
+    '/payment/result',
+    '/payment/callback',
+  ];
+
+  it('classifies every existing customer account route as protected', () => {
+    for (const path of protectedCustomerRoutes) {
+      assert.equal(isCustomerProtectedRoute(path), true, path);
+      assert.equal(loginPathForDestination(path), '/login?returnTo=' + encodeURIComponent(path), path);
+      assert.equal(resolvePostLoginDestination(path, 'customer'), path, path);
+      assert.equal(resolvePostLoginDestination(path, 'admin'), null, path);
+    }
+  });
+
+  it('preserves payment callback query data without preserving authentication secrets', () => {
+    assert.equal(
+      resolvePostLoginDestination('/payment/callback?trackId=TX-123&status=OK&access_token=secret&otp=123456', 'customer'),
+      '/payment/callback?trackId=TX-123&status=OK',
+    );
+  });
+
+  it('keeps public entry points outside the customer-authentication allowlist', () => {
+    for (const path of ['/', '/login', '/auth', '/signin', '/signup', '/pay/abcd1234']) {
+      assert.equal(isCustomerProtectedRoute(path), false, path);
+      assert.equal(loginPathForDestination(path), '/login', path);
+    }
   });
 });
