@@ -60,6 +60,7 @@ import { CustomerPaymentHistory } from './CustomerPaymentHistory';
 import { ONLINE_PAYMENT_ENABLED } from '../config/features';
 import { applyOrderPaymentStatus, getCustomerPaymentActions } from '../utils/orderPaymentActions';
 import { useAsyncAction } from './AsyncAction';
+import { resolveCustomerOrdersViewState } from '../customerOrdersViewState';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -207,6 +208,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [orderDetailsError, setOrderDetailsError] = useState<Record<string, string>>({});
   const [invoiceLinkError, setInvoiceLinkError] = useState<string | null>(null);
   const [accountOrders, setAccountOrders] = useState<Order[]>([]);
+  const [accountOrdersLoaded, setAccountOrdersLoaded] = useState(false);
+  const [accountOrdersError, setAccountOrdersError] = useState<string | null>(null);
+  const [accountOrdersReloadKey, setAccountOrdersReloadKey] = useState(0);
   const [accountFinancialSummary, setAccountFinancialSummary] = useState<Customer['financialSummary'] | null>(null);
   const [accountAddresses, setAccountAddresses] = useState<ApiCustomerAddress[]>([]);
   const [orderTerms, setOrderTerms] = useState<LegalDocument | null>(null);
@@ -228,6 +232,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
       // Clear all customer-scoped state before loading data for a different identity.
       setAccountFinancialSummary(null);
       setAccountOrders([]);
+      setAccountOrdersLoaded(false);
+      setAccountOrdersError(null);
       setAccountAddresses([]);
       setPaymentVerificationMap({});
       setActiveGatewayReturnOrderId(null);
@@ -590,6 +596,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
     setNewAddressInput('');
     setShowDeleteAccountConfirm(false);
 
+    if (!apiOnline || currentUser.role !== 'customer') {
+      setAccountOrdersLoaded(true);
+      setAccountOrdersError(null);
+    } else {
+      setAccountOrdersLoaded(false);
+      setAccountOrdersError(null);
+    }
+
     if (myAccountActiveTab === 'loyalty') {
       setMyAccountActiveTab('orders');
     }
@@ -603,6 +617,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       if (userLocalOrders.length > 0) {
         setAccountOrders(userLocalOrders);
       }
+      setAccountOrdersLoaded(true);
       return;
     }
 
@@ -698,6 +713,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
           }
         }
         setAccountOrders(mapped);
+        setAccountOrdersLoaded(true);
+        setAccountOrdersError(null);
         setCurrentUser((prev) => prev ? {
           ...prev,
           name: profile.name || prev.name,
@@ -712,6 +729,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
         if (!cancelled) {
           const msg = err instanceof ApiError ? err.message : 'بارگذاری اطلاعات حساب ممکن نشد.';
           console.warn(msg);
+          setAccountOrdersLoaded(true);
+          setAccountOrdersError('بارگذاری سفارش‌های شما ناموفق بود. لطفاً دوباره تلاش کنید.');
         }
       }
     })();
@@ -719,7 +738,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [currentUser?.id, showMyAccountModal, apiOnline, orders, route.invoiceNumber]);
+  }, [currentUser?.id, showMyAccountModal, apiOnline, orders, route.invoiceNumber, accountOrdersReloadKey]);
 
   // Load full order details (items, delivery address, notes, breakdown)
   const loadOrderDetails = useCallback(async (orderId: string, force = false) => {
@@ -3492,6 +3511,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
               <div className="p-5 overflow-y-auto flex-1 flex flex-col">
                 {myAccountActiveTab === 'orders' && (() => {
                   const userOrders = accountOrders;
+                  const ordersViewState = resolveCustomerOrdersViewState({
+                    loading: apiOnline && currentUser?.role === 'customer' && !accountOrdersLoaded && !accountOrdersError,
+                    error: accountOrdersError,
+                    orderCount: userOrders.length,
+                  });
                   const orderCount = accountFinancialSummary?.orderCount ?? userOrders.length;
                   const orderValue = accountFinancialSummary?.orderValue
                     ?? userOrders.filter(isValidSale).reduce((sum, o) => sum + o.totalAmount, 0);
@@ -3623,7 +3647,27 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       })()}
 
                       {/* Orders list */}
-                      {userOrders.length === 0 ? (
+                      {ordersViewState === 'loading' ? (
+                        <div role="status" className="text-center py-16 space-y-3 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+                          <Loader2 className="w-7 h-7 animate-spin text-brand-primary mx-auto" />
+                          <p className="text-slate-600 font-bold text-xs">در حال دریافت فهرست سفارش‌های شما...</p>
+                        </div>
+                      ) : ordersViewState === 'error' ? (
+                        <div role="alert" className="text-center py-10 px-4 space-y-3 bg-amber-50 rounded-2xl border border-amber-200">
+                          <p className="text-amber-900 font-bold text-xs">{accountOrdersError}</p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAccountOrdersError(null);
+                              setAccountOrdersLoaded(false);
+                              setAccountOrdersReloadKey((value) => value + 1);
+                            }}
+                            className="px-4 py-2 bg-brand-primary hover:bg-brand-primary/95 text-white rounded-xl text-xs font-bold border-none cursor-pointer"
+                          >
+                            تلاش مجدد برای دریافت سفارش‌ها
+                          </button>
+                        </div>
+                      ) : ordersViewState === 'empty' ? (
                         <div className="text-center py-16 space-y-3 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
                           <span className="text-4xl block">🧾</span>
                           <p className="text-slate-500 font-bold text-xs">تاکنون سفارشی از سمت شما ثبت نشده است.</p>
