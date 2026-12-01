@@ -1,3 +1,15 @@
+## [Unreleased] - ثبت ادغام PR #106 و تفکیک baseline کد از مستندات — 2026-12-01
+
+### Changed
+- PR #106 (مستندات تحویل Agentها و وضعیت Release) با squash commit `699d189c8e5f577324887f767606a5044c56730e` به develop ادغام شد.
+- اسناد اکنون SHA آخرین baseline کد کاربردی (`483d2a52...`) را از commitهای مستنداتی بعدی جدا می‌کنند؛ بسته Staging همچنان از نظر Application Code با این baseline یکسان است.
+
+### Verification
+- PR #106 merge confirmed; compare `699d189...` against `develop` returned identical.
+- No application code, database, private environment, workflow dispatch, Staging deployment, SMS, payment or Production resource changed.
+
+---
+
 ## [Unreleased] - به‌روزرسانی وضعیت اجرای Otragh و گیت انتشار Staging — 2026-12-01
 
 ### Changed
