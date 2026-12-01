@@ -17,7 +17,7 @@
 | آیا Release روی Production تغییر کرد؟ | **PASS (تغییر نکرد)** | `otragh3.ir/release.json` همچنان `e35f414e…` با `built_at 2026-11-19T13:59:44Z` و `build_run_id 44538795233` است؛ یعنی همان والد `e47592e`، نه خود کامیت اشتباه. |
 | آیا Workflowها منتشر کردند؟ | **PASS (منتشر نکردند)** | Backend run `46494390128` و Frontend run `46494390002` هر دو `failure` و پیش از مرحلهٔ بسته‌بندی/انتشار متوقف شدند. |
 | آیا SHA زندهٔ سرور Production تأیید شد؟ | **BLOCKED** | `release.json` نسخهٔ بستهٔ سرو‌شده را تأیید می‌کند، اما SHA کدِ در حال اجرا روی هاست بدون دسترسی به سرور قابل اثبات نیست. |
-| آیا اصلاح PR #101 می‌تواند CI سبز بگیرد؟ | **FAIL (فعلاً نه)** | CI روی `main` به‌دلیل `composer audit` (۵ هشدار در سه بستهٔ Symfony) شکست می‌خورد؛ PR #101 از همین پایه ساخته شده است. |
+| آیا اصلاح PR #101 می‌تواند CI سبز بگیرد؟ | **FAIL (فعلاً نه)** | `composer audit --locked` روی lockfile خط `main` با ۵ هشدار در سه بستهٔ Symfony شکست می‌خورد (بازتولید محلی، بخش ۸)؛ PR #101 از همین پایه ساخته شده است. |
 
 **نتیجهٔ صریح:** اصلاح `main` **نهایی نشده** است. حادثه به Staging/Production نرسیده، اما `main` همچنان حاوی فایل ناخواسته است و CI آن به‌دلیل آسیب‌پذیری وابستگی‌ها قرمز است.
 
@@ -87,7 +87,7 @@
 ## 6. اقدام‌های مجاز بعدی (به ترتیب)
 
 1. تأیید مالک برای ادغام PR #101 (فقط حذف فایل) پس از سبزشدن CI.
-2. رفع مانع امنیتی CI روی خط `main` با یک PR کوچک و مستقل (به‌روزرسانی هدفمند lockfile به نسخه‌های رفع‌شده) و سپس به‌روزرسانی PR #101 از `main` — بدون تضعیف گارد محیط.
+2. رفع مانع امنیتی CI روی خط `main`: PR #103 آماده و Draft است (فقط `composer.lock`)؛ پس از تأیید و ادغام، PR #101 باید از `main` تازه‌سازی شود — بدون تضعیف گارد محیط یا آستانهٔ audit.
 3. بررسی PRهای #96، #99، #100 و Issueهای باز مرتبط؛ هیچ ادغام خودکار.
 4. ساخت Release Candidate یکپارچه روی `develop` و گرفتن تأیید SHA دقیق برای Staging.
 5. اجرای QC کامل Staging (Zibal Sandbox، SMS کنترل‌شده، احراز هویت، فاکتور، حساب مشتری، امنیت، رگرسیون) و سپس گزارش آمادگی.
@@ -98,3 +98,36 @@
 - اصلاح `main`: revert کردن PR #101 یا revert دستی همان commit؛ بدون اثر روی بسته‌های منتشرشده.
 - Staging: استقرار مجدد بستهٔ قبلی از طریق `deploy-backend.sh <release-id>`؛ SHA بستهٔ جاری `c2f9afca…` و بستهٔ قبلی قابل بازیابی از تاریخچهٔ `deploy/staging` است.
 - Migration idempotency: `php artisan migrate:rollback --step=1`؛ در صورت وجود کلید بلندتر از ۳۶ کاراکتر، rollback عمداً متوقف می‌شود و حذف داده انجام نمی‌شود.
+
+## 8. بازتولید مستقل مانع امنیتی و اصلاح آماده (2026-12-01)
+
+روی همان پایهٔ `main` (بدون اعمال هیچ تغییری روی سرور یا Environment):
+
+```
+composer audit --locked --no-interaction   # روی lockfile فعلی main
+→ exit 1، پنج Advisory:
+   symfony/http-kernel v8.1.11 — CVE-2026-133743
+   symfony/mailer      v8.1.10 — CVE-2026-133751، CVE-2026-133755
+   symfony/routing     v8.1.11 — CVE-2026-133746، CVE-2026-133754
+```
+
+هر پنج مورد در `8.1.12` رفع شده‌اند. اصلاح آماده در **PR #103** (Draft، base=`main`، فقط `backend/composer.lock`، +۸۶/−۶۴):
+
+```
+symfony/routing           v8.1.11 → v8.1.12
+symfony/mailer            v8.1.10 → v8.1.12
+symfony/http-kernel       v8.1.11 → v8.1.13
+symfony/http-foundation   v8.1.11 → v8.1.13
+symfony/mime              v8.1.10 → v8.1.12
+symfony/var-dumper        v8.1.10 → v8.1.12
+symfony/error-handler     v8.1.10 (بدون تغییر)
+symfony/event-dispatcher  v8.1.5  (بدون تغییر)
+egulias/email-validator   4.0.4  → 4.0.5
+composer audit --locked   → «No security vulnerability advisories found» (exit 0)
+```
+
+- همهٔ بسته‌های Symfony روی `8.1.*` قفل شدند تا هیچ‌چیز به `8.2.x` رانش نکند؛ `composer.json`، workflow، `EnvironmentValidator` و آستانهٔ audit دست‌نخورده‌اند.
+- **NOT TESTED در این مرحله:** اجرای کامل PHPUnit/Pint/PHPStan روی همین branch؛ مرجع، CI خود PR #103 است.
+- **ادغام نشده و مجاز نیست بدون تأیید مالک.** تا زمان ادغام، PR #101 همچنان در `composer audit` قرمز خواهد بود.
+- مانع مستقل Frontend (۳ high و ۱ critical در `npm audit --omit=dev`) هنوز باز است و اصلاح آن نیازمند بررسی مسیرهای گذرا و به‌روزرسانی نسخه‌های پچ‌شده روی branch جداگانه است؛ `npm audit fix` کورکورانه مجاز نیست.
+- لایه‌هایی که در این ممیزی بررسی و برای خروجی معتبر کافی ارزیابی نشدند: PHPStan/Composer audit در یک worktree با vendor symlink (خطای autoload، نه نقص مخزن)، و SHA زندهٔ کد روی هاست Production.
