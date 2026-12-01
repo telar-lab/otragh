@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination } from './router';
+import { getRequiredAuthRole, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination } from './router';
 
 describe('invoice deep link', () => {
   it('accepts a numeric invoice id and rejects open-redirect shaped values', () => {
@@ -126,5 +126,47 @@ describe('complete customer protected-route coverage', () => {
       assert.equal(resolvePostLoginDestination(destination, 'admin'), destination);
       assert.equal(resolvePostLoginDestination(destination, 'customer'), null);
     }
+  });
+});
+
+
+describe('hierarchical route access policy', () => {
+  it('inherits Admin access for registered or future nested paths on segment boundaries', () => {
+    assert.equal(getRequiredAuthRole('/admin'), 'admin');
+    assert.equal(getRequiredAuthRole('/admin/new-module'), 'admin');
+    assert.equal(getRequiredAuthRole('/admin/new-module/reports'), 'admin');
+    assert.equal(getRequiredAuthRole('/administer'), null);
+    assert.equal(getRequiredAuthRole('/admin-tools'), null);
+  });
+
+  it('inherits customer access for nested account paths without capturing similarly named public paths', () => {
+    assert.equal(getRequiredAuthRole('/account'), 'customer');
+    assert.equal(getRequiredAuthRole('/account/settings'), 'customer');
+    assert.equal(getRequiredAuthRole('/account/security/sessions'), 'customer');
+    assert.equal(getRequiredAuthRole('/accounting'), null);
+    assert.equal(getRequiredAuthRole('/accounts'), null);
+  });
+
+  it('keeps legacy customer routes protected and leaves unknown paths as 404 until registered', () => {
+    for (const path of ['/profile', '/orders', '/my-orders', '/club', '/loyalty', '/addresses', '/payment/result', '/payment/callback']) {
+      assert.equal(getRequiredAuthRole(path), 'customer', path);
+    }
+    assert.equal(parseRoute('/account/new-unregistered-page').notFound, true);
+    assert.equal(parseRoute('/admin/new-unregistered-page').notFound, true);
+    assert.equal(parseRoute('/account').notFound, false);
+    assert.equal(parseRoute('/admin').notFound, false);
+  });
+
+  it('preserves role-safe return destinations for nested route paths', () => {
+    assert.equal(
+      resolvePostLoginDestination('/account/settings?tab=security', 'customer'),
+      '/account/settings?tab=security',
+    );
+    assert.equal(
+      resolvePostLoginDestination('/admin/new-module?view=summary', 'admin'),
+      '/admin/new-module?view=summary',
+    );
+    assert.equal(resolvePostLoginDestination('/account/settings', 'admin'), null);
+    assert.equal(resolvePostLoginDestination('/admin/new-module', 'customer'), null);
   });
 });
