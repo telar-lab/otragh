@@ -27,9 +27,11 @@ This establishes a frontend loading/error-state defect and a plausible explanati
 - Added an explicit customer-orders view-state resolver.
 - Keep the loading indicator visible until the initial account orders request succeeds or fails.
 - Render the empty state only after a successful response with zero orders.
-- Render a distinct failure message and retry action when account/profile loading fails.
+- Render a distinct failure message and retry action when the orders request fails.
+- Fetch addresses, profile, and orders concurrently so slow or failed address/profile requests cannot block a successful orders response.
+- Handle address/profile failures independently; a successful orders response remains displayable if either of those secondary requests fails.
 - Preserve already-loaded order rows during a background refresh.
-- Added focused tests for loading, successful empty, successful non-empty, and failure states.
+- Added focused tests for loading, successful empty, successful non-empty, failure, and preserving existing rows during refresh/failure.
 
 ## Verification
 
