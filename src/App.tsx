@@ -11,7 +11,7 @@ import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
-import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, loginPathForInvoice, loginPathForDestination, resolvePostLoginDestination } from './router';
+import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, loginPathForDestination, resolvePostLoginDestination } from './router';
 import { installFormErrorLogging } from './utils';
 import { clearAdminPosDraft } from './utils/posDraftStorage';
 
