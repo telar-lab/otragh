@@ -210,7 +210,7 @@ export function parseRoute(path: string): AppRoute {
       invoiceNumber: null,
       paymentLinkToken: null,
       paymentCallback: null,
-      returnTo,
+      returnTo: null,
       notFound: false,
     };
   }
@@ -227,6 +227,8 @@ export function parseRoute(path: string): AppRoute {
       invoiceNumber,
       paymentLinkToken: null,
       paymentCallback: null,
+      returnTo,
+      notFound: false,
     };
   }
 
