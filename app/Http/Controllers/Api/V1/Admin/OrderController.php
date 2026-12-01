@@ -8,7 +8,7 @@ use App\Http\Requests\Admin\StoreAdminOrderRequest;
 use App\Http\Requests\Admin\TransitionOrderRequest;
 use App\Http\Requests\Admin\UpdateAdminOrderRequest;
 use App\Http\Requests\Admin\VoidOrderRequest;
-use App\Http\Resources\AdminOrderResource;
+use App\Http\Resources\OrderResource;
 use App\Http\Resources\SmsMessageResource;
 use App\Models\Order;
 use App\Services\Idempotency\IdempotencyService;
@@ -20,7 +20,6 @@ use App\Support\Quantity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final class OrderController extends Controller
@@ -28,7 +27,6 @@ final class OrderController extends Controller
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Order::class);
-        $request->validate(['invoice_sms' => ['sometimes', 'string', Rule::in(['sent', 'unsent'])]]);
 
         $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
         $query = Order::query()->with(['customer', 'salesChannel', 'payments']);
@@ -70,12 +68,6 @@ final class OrderController extends Controller
             });
         }
 
-        if ($request->query('invoice_sms') === 'sent') {
-            $query->where('invoice_sms_count', '>', 0);
-        } elseif ($request->query('invoice_sms') === 'unsent') {
-            $query->where('invoice_sms_count', 0);
-        }
-
         if ($request->filled('customer_id')) {
             $query->where('customer_id', (int) $request->query('customer_id'));
         }
@@ -101,7 +93,7 @@ final class OrderController extends Controller
         )->first();
 
         return ApiResponse::success(
-            AdminOrderResource::collection($paginator->items())->resolve(),
+            OrderResource::collection($paginator->items())->resolve(),
             [
                 'page' => $paginator->currentPage(),
                 'per_page' => $paginator->perPage(),
@@ -119,7 +111,7 @@ final class OrderController extends Controller
 
         $order->load(['items.options', 'statusHistory', 'redemption', 'customer', 'salesChannel', 'payments']);
 
-        return ApiResponse::success(AdminOrderResource::make($order)->resolve());
+        return ApiResponse::success(OrderResource::make($order)->resolve());
     }
 
     public function store(
@@ -136,11 +128,10 @@ final class OrderController extends Controller
                 $order = $orders->createPosOrder($request->validated(), $request->user());
 
                 return ApiResponse::success([
-                    'order' => AdminOrderResource::make($order)->resolve(),
+                    'order' => OrderResource::make($order)->resolve(),
                     'invoice' => $this->invoicePayload($order),
                 ], status: 201);
             },
-            atomic: true,
         );
     }
 
@@ -148,7 +139,7 @@ final class OrderController extends Controller
     {
         $updated = $orders->adminUpdate($order, $request->validated(), $request->user());
 
-        return ApiResponse::success(['order' => AdminOrderResource::make($updated)->resolve()]);
+        return ApiResponse::success(['order' => OrderResource::make($updated)->resolve()]);
     }
 
     public function transitions(TransitionOrderRequest $request, Order $order, OrderService $orders): JsonResponse
@@ -161,7 +152,7 @@ final class OrderController extends Controller
             $request->user(),
         );
 
-        return ApiResponse::success(['order' => AdminOrderResource::make($updated)->resolve()]);
+        return ApiResponse::success(['order' => OrderResource::make($updated)->resolve()]);
     }
 
     public function void(VoidOrderRequest $request, Order $order, OrderService $orders): JsonResponse
@@ -174,7 +165,7 @@ final class OrderController extends Controller
         );
 
         return ApiResponse::success([
-            'order' => AdminOrderResource::make($updated)->resolve(),
+            'order' => OrderResource::make($updated)->resolve(),
             'reversal' => ['inventory' => true, 'refund_method' => $updated->refund_method],
         ]);
     }
@@ -228,14 +219,8 @@ final class OrderController extends Controller
             user: $request->user(),
             callback: function () use ($order, $invoiceSms): JsonResponse {
                 $message = $invoiceSms->queueForOrder($order);
-                $order->refresh();
 
-                return ApiResponse::success([
-                    ...SmsMessageResource::make($message)->resolve(),
-                    'invoice_sms_status' => $order->invoice_sms_status,
-                    'invoice_sms_sent_at' => $order->invoice_sms_sent_at?->toIso8601String(),
-                    'invoice_sms_count' => (int) $order->invoice_sms_count,
-                ]);
+                return ApiResponse::success(SmsMessageResource::make($message)->resolve());
             },
         );
     }

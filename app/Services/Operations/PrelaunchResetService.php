@@ -65,13 +65,6 @@ final class PrelaunchResetService
         ];
     }
 
-    public function assertEnabled(): void
-    {
-        if (app()->environment('production')) {
-            throw new HttpException(403, 'Pre-launch reset is disabled in production.');
-        }
-    }
-
     /**
      * @return array{
      *     deleted: array<string, int>,
@@ -82,8 +75,6 @@ final class PrelaunchResetService
      */
     public function run(?Authenticatable $actor = null): array
     {
-        $this->assertEnabled();
-
         $lock = Cache::lock('prelaunch-reset', 120);
         if (! $lock->get()) {
             throw new HttpException(409, 'A pre-launch reset is already running.');

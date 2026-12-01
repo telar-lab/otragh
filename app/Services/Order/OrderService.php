@@ -8,7 +8,6 @@ use App\Enums\InventoryMovementType;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
-use App\Enums\PaymentStatus;
 use App\Enums\SalesUnit;
 use App\Models\CouponRedemption;
 use App\Models\Customer;
@@ -20,7 +19,6 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
-use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -249,7 +247,6 @@ final class OrderService
                 'status' => OrderStatus::Confirmed,
                 'order_type' => OrderType::Immediate,
                 'payment_method' => $paymentMethod,
-                'is_snappfood' => (bool) ($input['is_snappfood'] ?? false),
                 'subtotal' => $subtotal,
                 'discount_amount' => $discount,
                 'tax_amount' => 0,
@@ -291,38 +288,6 @@ final class OrderService
                 'actor_user_id' => $admin->id,
                 'created_at' => now('UTC'),
             ]);
-
-            // Cash and card-reader are manually confirmed tenders at the POS:
-            // the operator selects the method only after receiving the funds.
-            // Card-to-card and online payments must follow their separate review/provider flows.
-            if (in_array($paymentMethod, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
-                $payment = Payment::query()->create([
-                    'order_id' => $order->id,
-                    'customer_id' => $customer->id,
-                    'provider' => $paymentMethod->value,
-                    'status' => PaymentStatus::Paid,
-                    'amount' => $order->total_amount,
-                    'currency' => 'IRT',
-                    'request_state' => 'manual_settled',
-                    'paid_at' => now('UTC'),
-                    'version' => 1,
-                ]);
-
-                $this->auditLogger->record(
-                    action: 'payment.pos_tender_settled',
-                    resourceType: 'payment',
-                    resourceId: (string) $payment->id,
-                    after: [
-                        'order_id' => $order->id,
-                        'order_number' => $order->order_number,
-                        'payment_method' => $paymentMethod->value,
-                        'amount' => $order->total_amount,
-                        'currency' => 'IRT',
-                        'request_state' => 'manual_settled',
-                    ],
-                    actor: $admin,
-                );
-            }
 
             $customer->forceFill([
                 'total_orders' => $customer->total_orders + 1,
@@ -502,7 +467,14 @@ final class OrderService
      */
     public function adminUpdate(Order $order, array $input, User $actor): Order
     {
-        $orderId = $order->id;
+        $order->loadMissing(['items', 'payments']);
+        $order->assertVersion($input['version'] ?? null);
+
+        if (! $order->isInvoiceEditable()) {
+            throw ValidationException::withMessages([
+                'order' => ['This invoice cannot be edited in its current status and payment state.'],
+            ]);
+        }
 
         $financialKeys = ['items', 'manual_discount', 'delivery_fee', 'payment_method'];
         $touchesMoney = collect($financialKeys)->contains(fn (string $key): bool => array_key_exists($key, $input));
@@ -513,18 +485,7 @@ final class OrderService
             ]);
         }
 
-        return DB::transaction(function () use ($orderId, $input, $actor, $touchesMoney, $reason): Order {
-            // Serialize invoice edits with payment reservation and final settlement.
-            $order = Order::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
-            $order->load(['items', 'payments']);
-            $order->assertVersion($input['version'] ?? null);
-
-            if (! $order->isInvoiceEditable()) {
-                throw ValidationException::withMessages([
-                    'order' => ['This invoice cannot be edited in its current status and payment state.'],
-                ]);
-            }
-
+        return DB::transaction(function () use ($order, $input, $actor, $touchesMoney, $reason): Order {
             $beforeItems = $order->items->map(static fn ($item): array => [
                 'menu_item_id' => $item->menu_item_id,
                 'name' => $item->name,
@@ -542,7 +503,6 @@ final class OrderService
                 'delivery_fee' => $order->delivery_fee,
                 'total_amount' => $order->total_amount,
                 'payment_method' => $order->payment_method->value,
-                'is_snappfood' => (bool) $order->is_snappfood,
                 'notes' => $order->notes,
                 'version' => $order->version,
                 'items' => $beforeItems,
@@ -556,10 +516,6 @@ final class OrderService
 
             if (array_key_exists('payment_method', $input)) {
                 $order->payment_method = PaymentMethod::from($input['payment_method']);
-            }
-
-            if (array_key_exists('is_snappfood', $input)) {
-                $order->is_snappfood = (bool) $input['is_snappfood'];
             }
 
             if (array_key_exists('delivery_fee', $input)) {
@@ -599,7 +555,6 @@ final class OrderService
                 'delivery_fee' => $order->delivery_fee,
                 'total_amount' => $order->total_amount,
                 'payment_method' => $order->payment_method->value,
-                'is_snappfood' => (bool) $order->is_snappfood,
                 'notes' => $order->notes,
                 'version' => $order->version,
                 'items' => $afterItems,

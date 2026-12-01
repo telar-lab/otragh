@@ -227,15 +227,13 @@ class RedirectMiddleware
             ));
         }
 
-        // A server must not be able to raise the psr7 host deprecation.
-        $scope = new Psr7\ErrorScope(\E_USER_DEPRECATED);
+        $uri = self::redirectUri($uriFactory, $request, $response, $protocols);
+        $idnOptions = Idn::normalizeConversionOption($options['idn_conversion'] ?? null);
+        if ($idnOptions !== null) {
+            $uri = Idn::convertUri($uri, $idnOptions);
+        }
 
-        $modify['uri'] = $scope->run(static function () use ($uriFactory, $request, $response, $protocols, $options): UriInterface {
-            $uri = self::redirectUri($uriFactory, $request, $response, $protocols);
-            $idnOptions = Idn::normalizeConversionOption($options['idn_conversion'] ?? null);
-
-            return $idnOptions === null ? $uri : Idn::convertUri($uri, $idnOptions);
-        });
+        $modify['uri'] = $uri;
 
         // The body only needs to be rewound when the next request reuses it.
         if (!isset($modify['body'])) {
@@ -274,13 +272,7 @@ class RedirectMiddleware
             $modify['remove_headers'][] = 'Cookie';
         }
 
-        try {
-            return $scope->run(static function () use ($request, $modify): RequestInterface {
-                return Psr7\Utils::modifyRequest($request, $modify);
-            });
-        } catch (\InvalidArgumentException $e) {
-            throw new BadResponseException(\sprintf('Redirect URI, %s, is invalid.', Psr7\UriRedactor::redactUriStringForMessage($response->getHeaderLine('Location'))), $request, $response, $e);
-        }
+        return Psr7\Utils::modifyRequest($request, $modify);
     }
 
     private static function isRedirectStatusCode(int $statusCode): bool

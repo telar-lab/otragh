@@ -86,18 +86,6 @@ final class UriParser
 
             $prefix .= $matches[4];
             $url = $suffix;
-        } else {
-            // A "+" in a scheme, unlike in a "host:port", must not be encoded.
-            $schemePrefix = preg_match('%\A[A-Za-z][A-Za-z0-9+.-]*+:(?![0-9]{1,5}(?:/|\z))%', $url, $matches);
-
-            if ($schemePrefix === false) {
-                return false;
-            }
-
-            if ($schemePrefix === 1) {
-                $prefix = $matches[0];
-                $url = substr($url, strlen($prefix));
-            }
         }
 
         /** @var string|null */
@@ -113,29 +101,13 @@ final class UriParser
             return false;
         }
 
-        $encodedUrl = $prefix.$encodedUrl;
-
-        // Without a scheme, parse_url() reads a port out of a path such as
-        // "/x:80", so references that start with a slash borrow a scheme.
-        $placeholder = str_starts_with($encodedUrl, '/') ? 'x:' : '';
-        $result = parse_url($placeholder.$encodedUrl);
+        $result = parse_url($prefix.$encodedUrl);
 
         if ($result === false) {
             return false;
         }
 
-        if ($placeholder !== '') {
-            unset($result['scheme']);
-        }
-
-        $parts = array_map('urldecode', $result);
-
-        // A scheme that was not encoded must not be decoded.
-        if (isset($result['scheme']) && str_starts_with($prefix, $result['scheme'].':')) {
-            $parts['scheme'] = $result['scheme'];
-        }
-
-        return $parts;
+        return array_map('urldecode', $result);
     }
 
     private static function isPathNoSchemeReference(string $url): bool

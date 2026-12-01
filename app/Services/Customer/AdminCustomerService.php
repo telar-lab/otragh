@@ -97,7 +97,6 @@ final class AdminCustomerService
                 'birth_date' => $input['birth_date'] ?? null,
                 'gender' => $input['gender'] ?? null,
                 'notes' => $input['notes'] ?? null,
-                'customer_source' => $input['customer_source'] ?? 'direct',
                 'created_by_admin' => true,
                 'claimed_at' => null,
                 'user_id' => null,
@@ -136,7 +135,7 @@ final class AdminCustomerService
         $customer->assertVersion($input['version'] ?? null);
 
         return DB::transaction(function () use ($customer, $input, $actor): Customer {
-            $before = $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'customer_source', 'customer_code', 'customer_code_is_manual', 'version']);
+            $before = $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'customer_code', 'customer_code_is_manual', 'version']);
 
             if (array_key_exists('name', $input)) {
                 $customer->name = $input['name'];
@@ -152,10 +151,6 @@ final class AdminCustomerService
 
             if (array_key_exists('notes', $input)) {
                 $customer->notes = $input['notes'];
-            }
-
-            if (array_key_exists('customer_source', $input)) {
-                $customer->customer_source = $input['customer_source'];
             }
 
             if (array_key_exists('customer_code', $input)) {
@@ -213,7 +208,7 @@ final class AdminCustomerService
                 resourceType: 'customer',
                 resourceId: (string) $customer->id,
                 before: $before,
-                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'customer_source', 'customer_code', 'customer_code_is_manual', 'version']),
+                after: $customer->only(['name', 'normalized_phone', 'birth_date', 'gender', 'notes', 'customer_code', 'customer_code_is_manual', 'version']),
                 actor: $actor,
             );
 

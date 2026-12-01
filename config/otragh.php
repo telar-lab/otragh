@@ -43,14 +43,6 @@ return [
 
     'payment' => [
         'driver' => env('OTRAGH_PAYMENT_DRIVER', 'fake'),
-        'reconciliation' => [
-            'enabled' => filter_var(env('OTRAGH_PAYMENT_RECONCILIATION_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
-        ],
-    ],
-
-    'db_preflight' => [
-        'approved' => filter_var(env('OTRAGH_DB_PREFLIGHT_APPROVED', false), FILTER_VALIDATE_BOOLEAN),
-        'release_sha' => env('OTRAGH_DB_PREFLIGHT_RELEASE_SHA'),
     ],
 
     'admin' => [

@@ -13,15 +13,12 @@ use Illuminate\Support\Str;
 final class PaymentWebhookController extends Controller
 {
     /**
-     * Stub receiver for future Zibal webhooks. The active Zibal flow currently
-     * uses the browser callback; this endpoint stores no unsupported providers.
+     * Stub receiver for future provider webhooks (Zarinpal today relies on the
+     * StartPay callback redirect rather than server-to-server webhooks). Stores
+     * the raw event for idempotent replay/audit before any processing is added.
      */
     public function __invoke(Request $request, string $provider): JsonResponse
     {
-        if ($provider !== 'zibal') {
-            return ApiResponse::error('Unsupported payment webhook provider.', 'UNSUPPORTED_PAYMENT_PROVIDER', 404);
-        }
-
         $payload = $request->all();
         $eventId = (string) ($request->header('X-Webhook-Event-Id') ?? $payload['id'] ?? Str::uuid());
 

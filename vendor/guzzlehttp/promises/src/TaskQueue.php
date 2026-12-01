@@ -20,13 +20,11 @@ class TaskQueue implements TaskQueueInterface
     use NonSerializableTrait;
 
     private bool $enableShutdown = true;
-    /** @var \SplQueue<callable(): void> */
-    private \SplQueue $queue;
+    /** @var list<callable(): void> */
+    private array $queue = [];
 
     public function __construct(bool $withShutdown = true)
     {
-        $this->queue = new \SplQueue();
-
         if ($withShutdown) {
             register_shutdown_function(function (): void {
                 if ($this->enableShutdown) {
@@ -40,14 +38,9 @@ class TaskQueue implements TaskQueueInterface
         }
     }
 
-    public function __clone()
-    {
-        $this->queue = clone $this->queue;
-    }
-
     public function isEmpty(): bool
     {
-        return $this->queue->isEmpty();
+        return !$this->queue;
     }
 
     /**
@@ -55,13 +48,13 @@ class TaskQueue implements TaskQueueInterface
      */
     public function add(callable $task): void
     {
-        $this->queue->enqueue($task);
+        $this->queue[] = $task;
     }
 
     public function run(): void
     {
-        while (!$this->queue->isEmpty()) {
-            $task = $this->queue->dequeue();
+        while ($task = array_shift($this->queue)) {
+            /** @var callable(): void $task */
             $task();
         }
     }

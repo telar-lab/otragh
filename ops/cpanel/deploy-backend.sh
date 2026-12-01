@@ -23,45 +23,6 @@ command_path() {
   command -v "$fallback" 2>/dev/null || return 1
 }
 
-# Publish new static assets without deleting files from previous releases.
-# Existing browser sessions can continue loading their old hashed asset URLs.
-sync_public_assets() {
-  local source_dir="$1"
-  local target_dir="$2"
-  local entry
-  local name
-
-  mkdir -p "$target_dir"
-
-  if [[ -n "$rsync_bin" ]]; then
-    "$rsync_bin" --archive \
-      --exclude='index.php' \
-      --exclude='.well-known/' \
-      --exclude='cgi-bin/' \
-      --exclude='.otragh-release' \
-      "$source_dir/" "$target_dir/"
-    return 0
-  fi
-
-  shopt -s dotglob nullglob
-  for entry in "$source_dir"/*; do
-    name="$(basename "$entry")"
-    case "$name" in
-      index.php|.well-known|cgi-bin|.otragh-release)
-        continue
-        ;;
-    esac
-
-    if [[ -d "$entry" ]]; then
-      mkdir -p "$target_dir/$name"
-      "$cp_bin" -a "$entry/." "$target_dir/$name/"
-    else
-      "$cp_bin" -a "$entry" "$target_dir/"
-    fi
-  done
-  shopt -u dotglob nullglob
-}
-
 # Sync source_dir/ into target_dir/. When preserve_host_dirs=1, keep
 # .well-known/ and cgi-bin/ in the target (document-root AutoSSL / host dirs).
 sync_tree() {
@@ -267,15 +228,30 @@ mkdir -p "$shared_storage/"{app/public,framework/{cache/data,sessions,views},log
 rm -rf "$release_dir/storage"
 ln -sfn "$shared_storage" "$release_dir/storage"
 
+mkdir -p "$PUBLIC_PATH"
+log "Publishing public/ to $PUBLIC_PATH"
+sync_tree "$release_dir/public" "$PUBLIC_PATH" 1
+
+# Document-root copies of public/index.php resolve ../vendor relative to
+# PUBLIC_PATH's parent (wrong on cPanel). Require the release front controller
+# so __DIR__ stays inside that release's public/ directory. Written immediately
+# after the public/ sync so a later validation/migration failure still leaves
+# the docroot serving the previous good release instead of a broken skeleton.
 release_public_index="$release_dir/public/index.php"
 [[ -f "$release_public_index" ]] || fail "Release front controller missing: $release_public_index"
+cat > "$PUBLIC_PATH/index.php" <<EOF
+<?php
 
-log "Validating environment and release-scoped database preflight"
+declare(strict_types=1);
+
+require '$release_public_index';
+EOF
+
+log "Validating environment (deploy rules)"
 (
   cd "$release_dir"
-  "$PHP_BIN" artisan config:clear
-  "$PHP_BIN" artisan otragh:validate-environment --deploy --release-sha="$release_id"
-) || fail "Environment validation or database preflight failed"
+  "$PHP_BIN" artisan otragh:validate-environment --deploy
+) || fail "Environment validation failed"
 
 log "Running database migrations"
 (
@@ -286,26 +262,8 @@ log "Running database migrations"
   "$PHP_BIN" artisan view:cache
 )
 
-# Do not expose the new application code or assets until validation and
-# migrations have succeeded. Keep previous hashed assets for open sessions.
-previous_current_target=""
-if [[ -L "$APP_ROOT/current" ]]; then
-  previous_current_target="$(readlink -f "$APP_ROOT/current")"
-fi
 ln -sfn "$release_dir" "$APP_ROOT/current"
-mkdir -p "$PUBLIC_PATH"
-log "Publishing public assets to $PUBLIC_PATH"
-sync_public_assets "$release_dir/public" "$PUBLIC_PATH"
-
-# Pin the document-root wrapper to the fully materialized release. This keeps
-# __DIR__ inside that release so Laravel resolves its own vendor/autoload.php.
-cat > "$PUBLIC_PATH/index.php" <<EOF
-<?php
-
-declare(strict_types=1);
-
-require '$release_public_index';
-EOF
+printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
 
 [[ -d "$APP_ROOT/current" && -f "$APP_ROOT/current/artisan" ]] || fail "APP_ROOT/current does not point at a materialized release"
 wrapper_id="$(wrapper_release_id "$PUBLIC_PATH/index.php" "$releases_root")"
@@ -314,23 +272,10 @@ if [[ -n "$wrapper_id" && ! -f "$releases_root/$wrapper_id/public/index.php" ]];
 fi
 
 health_url="${HEALTHCHECK_URL:-}"
-if [[ -n "$health_url" ]] && ! curl -fsS "$health_url/up" >/dev/null; then
-  if [[ -n "$previous_current_target" && -f "$previous_current_target/public/index.php" ]]; then
-    ln -sfn "$previous_current_target" "$APP_ROOT/current"
-    previous_public_index="$previous_current_target/public/index.php"
-    cat > "$PUBLIC_PATH/index.php" <<EOF
-<?php
-
-declare(strict_types=1);
-
-require '$previous_public_index';
-EOF
-    log "Health check failed; application code was rolled back to $(basename "$previous_current_target"). Database migrations remain additive and were not rolled back."
-  fi
-  fail "Health check failed for $health_url/up"
+if [[ -n "$health_url" ]]; then
+  curl -fsS "$health_url/up" >/dev/null || fail "Health check failed for $health_url/up"
 fi
 
-printf '%s\n' "$release_id" > "$PUBLIC_PATH/.otragh-release"
 prune_backend_releases "$release_id"
 
 log "Backend deployment complete: $release_id"

@@ -25,7 +25,7 @@ final class OrderController extends Controller
         $customer = $this->customer($request);
 
         $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
-        $query = Order::query()->with(['payments', 'salesChannel'])->where('customer_id', $customer->id)->orderByDesc('id');
+        $query = Order::query()->where('customer_id', $customer->id)->orderByDesc('id');
 
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
@@ -69,9 +69,6 @@ final class OrderController extends Controller
                     'payment' => $result['payment'],
                 ], status: 201);
             },
-            // Online checkout starts a remote gateway session; keep that callback
-            // outside the atomic DB-only mode. Non-online orders are DB-only.
-            atomic: $request->validated('payment_method') !== 'online',
         );
     }
 
