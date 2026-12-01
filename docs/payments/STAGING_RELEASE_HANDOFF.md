@@ -1,19 +1,23 @@
 # Otragh — Payment Release & Staging Handoff
 
-## وضعیت زنده — ۲۰۲۶-۱۲-۰۱ (این بخش بر تمام بخش‌های پایین مقدم است)
+## وضعیت زنده — ۲۰۲۶-۱۲-۰۱ (این بخش بر تمام بخش‌های پایین مقدم است؛ وضعیت‌ها پیش از اقدام دوباره Refresh شوند)
 
-> **حادثهٔ انتشار خودکار `main` روی Staging:** ادغام PRهای خط `main` در 07:27Z باعث شد workflow نسخهٔ `main` (که تریگر `push` داشت) یک بستهٔ `main` بسازد و روی `deploy/staging` منتشر کند؛ Poller آن را deploy کرد. جزئیات، تایم‌لاین و مسیر بازیابی: [`INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md`](../operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md). ریشه با PR #104 اصلاح شد.
+> **حادثهٔ انتشار خودکار main روی Staging:** ادغام PRهای خط main باعث شد workflow نسخهٔ main با تریگر push یک بستهٔ main را روی deploy/staging منتشر کند و Poller آن را deploy کند. ریشه با PR #104 اصلاح شد؛ Workflow نسخهٔ main اکنون فقط workflow_dispatch دارد و Job آن به refs/heads/develop محدود است. جزئیات: [INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md](../operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md).
 
 | مورد | مقدار | منبع |
 |---|---|---|
-| بستهٔ درست `develop` روی `deploy/staging` | `bd15bf2cc25448656458b057112fd8da852d8b36` (source `879680b7b3038b572d2ea131486b32ca5673ade6`) | run `46598548275` — `success` |
-| بسته‌ای که هم‌اکنون `dev.otragh3.ir` سرو می‌کند | `5a1b6cfa…`، `source_ref: main`، run `46598471714` | `https://dev.otragh3.ir/release.json` (HTTP 200) |
-| `main` | `78180ff7…` (پس از #103 و #101) | GitHub refs |
-| `deploy/production` | `68ca2ec9…` — بدون تغییر | GitHub refs |
+| develop HEAD | 483d2a5248e5c24de00f6d41e145433e781ed603 | GitHub commit |
+| main HEAD | 35d9b0b19f2083ac5b1b1dbd19360c1db34c5001 | ادغام PR #104 |
+| بستهٔ deploy/staging | bd15bf2cc25448656458b057112fd8da852d8b36 (source 879680b7b3038b572d2ea131486b32ca5673ade6) | run 46598548275 — success |
+| Runtime فعلی dev.otragh3.ir طبق آخرین شاهد | 5a1b6cfa…، source_ref: main، run 46598471714 | release.json — HTTP 200 در 07:33Z؛ پس از آن Refresh نشده |
+| deploy/production | 68ca2ec99a337a714b353e9ebd362bf2b5e5963c — بدون تغییر | GitHub refs |
+| Runtime Production طبق آخرین شاهد ثبت‌شده | source e35f414e… | release.json؛ پیش از ادعای زنده Refresh شود |
 
-- **بازگشت Staging به کد `develop` نیازمند یک اقدام مالک است:** ثبت `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=bd15bf2c…` در `shared/.env` از File Manager، پس از اجرای دو Query فقط‌خواندنی سازگاری پرداخت و تأیید `QUEUE_CONNECTION=database` / `CACHE_STORE=database`. مراحل دقیق در سند حادثه، بخش ۵.
-- تا آن زمان Staging روی بیلد `main` است؛ **QC رفتاری روی این نسخه معنا ندارد** و باید پس از بازگشت به `develop` انجام شود.
-- Production دست‌نخورده است؛ هیچ Promotion یا تغییری مجاز نیست.
+- بستهٔ Staging از HEAD فعلی develop قدیمی‌تر است؛ source بسته 879680b7… و HEAD فعلی 483d2a52… است. پیش از بسته‌بندی جدید، اختلاف commitها را مشخص کنید؛ اگر فقط docs تغییر کرده‌اند، صرفاً برای همگام‌سازی docs انتشار لازم نیست.
+- **سیاست Flagهای پرداخت:** دستور مالک این است که قابلیت‌های develop از جمله پرداخت روی Staging برای QC بررسی شوند؛ بنابراین VITE_PAYMENT_LINKS، VITE_ONLINE_PAYMENT و VITE_CARD_TO_CARD در Staging باید برای تست فعال بمانند. PR #99 که آن‌ها را خاموش می‌کند Draft و با این سیاست ناسازگار است؛ ادغام نشود.
+- **Preflight:** مالک باید دو Query فقط‌خواندنی سازگاری پرداخت را طبق [OWNER_ACCESS_GUIDE_FA.md](../operations/OWNER_ACCESS_GUIDE_FA.md) روی دیتابیس Staging اجرا کند؛ هر دو count باید صفر باشند. سپس در File Manager مقدارهای تأیید را فقط برای SHA دقیق deploy/staging ثبت و QUEUE_CONNECTION=database / CACHE_STORE=database را بررسی کند. SHA بستهٔ فعلی bd15bf2cc25448656458b057112fd8da852d8b36 است. هیچ مقدار .env یا خروجی خام DB در چت/GitHub/Notion ثبت نشود.
+- **منطق فنی گیت:** EnvironmentValidator مقدار تأیید را فقط وقتی می‌پذیرد که OTRAGH_DB_PREFLIGHT_RELEASE_SHA دقیقاً با SHA همان Release برابر باشد. تأیید برای SHA متفاوت معتبر نیست. Deploy ابتدا config را پاک‌سازی و validate می‌کند، سپس Migrationها را اجرا می‌کند و تنها پس از موفقیت Migration، کد و Assetها را publish می‌کند. Rollback سلامت HTTP، symlink کد را به Release قبلی برمی‌گرداند؛ Migrationهای additive را خودکار rollback نمی‌کند.
+- Production Freeze مطلق است؛ هیچ Merge/Deploy/Promotion/Workflow/DB/Env/فایل روی Production بدون مجوز صریح و موردی مالک مجاز نیست.
 
 ---
 
