@@ -297,3 +297,48 @@ Use test fixtures or staging-only controlled records. No real payment/SMS. Do no
 - Admin recovery delivery is now queued through the encrypted `SendAdminPasswordOtpJob` for both known and unknown/ineligible accounts; the provider is no longer called inside the HTTP request. The job must recheck the active challenge, admin role, verified phone and normalized destination; dummy challenges (`user_id=null`) must never deliver.
 - Before PASS, verify sanitized Staging config (`QUEUE_CONNECTION=database`, `CACHE_STORE=database`), `cache_locks` migration/table, recent Cron worker execution and queue processing. Then compare repeated response-time samples for known/unknown requests on Staging; identical enqueue paths are necessary but not sufficient proof of runtime timing equivalence. Keep BLOCKED until evidence is recorded.
 - Do not send a real OTP/SMS without separate owner approval.
+
+
+## الحاقیه وضعیت اجرای Staging — 2026-12-01 (مقدم بر Snapshotهای قدیمی)
+
+این الحاقیه برای QC فعلی بر Snapshotهای قدیمی‌تر همین Runbook اولویت دارد.
+
+### Release مبنای تأییدشده فعلی
+
+- دامنه: `https://dev.otragh3.ir`
+- Source commit: `879680b7b3038b572d2ea131486b32ca5673ade6`
+- Source ref: `develop`
+- Build run: `46598548275`
+- Package HEAD روی `deploy/staging`: `bd15bf2cc25448656458b057112fd8da852d8b36`
+- built_at: `2026-12-01T07:29:40Z`
+
+Snapshot قدیمی ابتدای Runbook (Source `29e74cef...`) تاریخی است و برای Release فعلی معیار مقایسه نیست. Release identity از پاسخ HTTP cache-busting و هر دو فایل release.json روی دیسک تأیید شده است.
+
+### نتیجه QC-01 — Release و سلامت
+
+- Release identity: **PASS**.
+- `/up`: **PASS** — `Application up`؛ پاسخ در 427ms.
+- `/api/v1/meta`: **PASS** — JSON معتبر؛ API `1.0.0`، timezone برابر `Asia/Tehran` و display money unit برابر `toman`.
+- نتیجه QC-01: **PASS**.
+
+پاسخ قبلی plain `/release.json` که Source قدیمی main را نشان می‌داد، همچنان یک ناسازگاری مشاهده‌شده است؛ Cache محتمل است اما بدون Response Headers اثبات نشده است.
+
+### وضعیت سناریوهای رفتاری
+
+- QC-02 — Admin Authentication: **NOT RUN**.
+- QC-03 — Access Control & Privacy: **NOT RUN**.
+- QC-04 تا QC-13: **NOT RUN** مگر جایی که بعداً شواهد مالک ثبت شود.
+- CI، Release identity و Health جایگزین Behavioral QC نیستند.
+
+### گام بعدی کنترل‌شده
+
+ابتدا QC-02 را با حساب تست مدیر مجاز روی Staging اجرا کنید:
+1. صفحه ورود مدیریت را باز کنید و با حساب تست وارد شوید.
+2. صفحه محافظت‌شده را Refresh کنید و ماندگاری Session را بررسی کنید.
+3. Logout کنید و مسیر محافظت‌شده را دوباره باز کنید؛ باید دسترسی رد شود.
+
+فقط نتیجه هر مرحله را گزارش کنید. Cookie، Token، رمز عبور، شماره تلفن یا داده مشتری را ارسال نکنید. اگر حساب تست مجاز در دسترس نیست، QC-02 را **BLOCKED** ثبت کنید و از حساب واقعی مشتری/کارمند بدون مجوز استفاده نکنید.
+
+پس از QC-02، QC-03 را با بررسی read-only صفحات عمومی و پاسخ endpointهای Admin بدون Session معتبر انجام دهید. هیچ داده‌ای را تغییر ندهید.
+
+ممنوعیت‌ها پابرجاست: هیچ SMS واقعی، پرداخت واقعی، عملیات مالی، SQL تغییردهنده، تغییر Cron/env/DB، Migration یا اقدام روی Production. Production همچنان **FROZEN / NO TOUCH** است.
