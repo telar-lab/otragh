@@ -7,6 +7,7 @@ use Database\Seeders\AdminUserSeeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\ApiTestCase;
 
 class AdminLoginTest extends ApiTestCase
@@ -198,7 +199,7 @@ class AdminLoginTest extends ApiTestCase
         $this->assertSame($knownBlocked->json('message'), $unknownBlocked->json('message'));
     }
 
-    private function postAdminLogin(string $username, string $password, string $ip): \Illuminate\Testing\TestResponse
+    private function postAdminLogin(string $username, string $password, string $ip): TestResponse
     {
         return $this->withServerVariables(['REMOTE_ADDR' => $ip])
             ->withHeaders($this->sessionHeaders())
