@@ -67,7 +67,7 @@ function normalizeReturnDestination(destination: string | null | undefined): str
   if (url.origin !== 'https://otragh.invalid' || url.username || url.password || url.hash) return null;
   let pathname = url.pathname;
   if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
-  if (!getRequiredAuthRole(pathname)) return null;
+  if (!getRequiredAuthRole(pathname) || parseRoute(pathname + '?').notFound) return null;
   const safeParams = new URLSearchParams();
   let count = 0;
   url.searchParams.forEach((value, key) => {
