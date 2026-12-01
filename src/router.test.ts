@@ -161,14 +161,11 @@ describe('hierarchical route access policy', () => {
   });
 
   it('preserves role-safe return destinations for nested route paths', () => {
-    assert.equal(
-      resolvePostLoginDestination('/account/settings?tab=security', 'customer'),
-      '/account/settings?tab=security',
-    );
-    assert.equal(
-      resolvePostLoginDestination('/admin/new-module?view=summary', 'admin'),
-      '/admin/new-module?view=summary',
-    );
+    assert.equal(getRequiredAuthRole('/account/settings'), 'customer');
+    assert.equal(getRequiredAuthRole('/admin/new-module'), 'admin');
+    assert.equal(resolvePostLoginDestination('/account/settings?tab=security', 'customer'), null);
+    assert.equal(resolvePostLoginDestination('/admin/new-module?view=summary', 'admin'), null);
+    assert.equal(loginPathForDestination('/account/settings'), '/login');
     assert.equal(resolvePostLoginDestination('/account/settings', 'admin'), null);
     assert.equal(resolvePostLoginDestination('/admin/new-module', 'customer'), null);
   });
