@@ -53,6 +53,9 @@ describe('protected deep-link authentication return paths', () => {
     assert.equal(resolvePostLoginDestination('//evil.example/phish', 'admin'), null);
     assert.equal(resolvePostLoginDestination('/login?returnTo=%2Fadmin', 'admin'), null);
     assert.equal(resolvePostLoginDestination('/not-a-real-route', 'customer'), null);
+    assert.equal(parseRoute('/not-a-real-route').notFound, true);
+    assert.equal(parseRoute('/admin/not-a-tab').notFound, true);
+    assert.equal(parseRoute('/orders').notFound, false);
   });
 
   it('does not preserve sensitive authentication material in return URLs', () => {
