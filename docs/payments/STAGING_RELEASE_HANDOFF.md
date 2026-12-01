@@ -1,3 +1,13 @@
+## Owner environment update — 2026-12-01
+
+- Owner confirmed the Staging `.env` already contained `QUEUE_CONNECTION=database` and `CACHE_STORE=database`; only the exact `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` value needed updating. Owner confirms the SHA and approval settings have now been saved.
+- GitHub `deploy/staging` still points to `bd15bf2cc25448656458b057112fd8da852d8b36`; its `release-manifest.json` identifies source `879680b7b3038b572d2ea131486b32ca5673ade6`, ref `develop`, build run `46598548275`, successful package built at `2026-12-01T07:29:40Z`.
+- **Runtime deployment is not yet verified.** Attempts to read `https://dev.otragh3.ir/release.json`, `/up`, and `/api/v1/meta` from the available inspection channel did not return usable HTTP evidence. Do not mark deployment or health checks PASS based only on the GitHub package manifest.
+- Next: re-check the live Staging endpoints through an accessible browser/owner UI. Expected `release.json` source commit is `879680b7b3038b572d2ea131486b32ca5673ade6` and source ref is `develop`. Only after exact match and healthy endpoints may behavioral QC begin.
+- No database rows, migrations, runtime, SMS, payment, or Production resources were changed by this documentation update. Production remains frozen.
+
+---
+
 # وضعیت جاری — 2026-12-01: Database Preflight PASS
 
 > این بخش بر Snapshotهای تاریخی پایین سند مقدم است. پیش از هر اقدام بعدی، SHA و Runtime را دوباره از منبع زنده بخوانید.
