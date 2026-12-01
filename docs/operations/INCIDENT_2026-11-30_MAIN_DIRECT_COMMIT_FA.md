@@ -131,3 +131,39 @@ composer audit --locked   → «No security vulnerability advisories found» (ex
 - **ادغام نشده و مجاز نیست بدون تأیید مالک.** تا زمان ادغام، PR #101 همچنان در `composer audit` قرمز خواهد بود.
 - مانع مستقل Frontend (۳ high و ۱ critical در `npm audit --omit=dev`) هنوز باز است و اصلاح آن نیازمند بررسی مسیرهای گذرا و به‌روزرسانی نسخه‌های پچ‌شده روی branch جداگانه است؛ `npm audit fix` کورکورانه مجاز نیست.
 - لایه‌هایی که در این ممیزی بررسی و برای خروجی معتبر کافی ارزیابی نشدند: PHPStan/Composer audit در یک worktree با vendor symlink (خطای autoload، نه نقص مخزن)، و SHA زندهٔ کد روی هاست Production.
+
+## 9. بازخوانی دوم وضعیت زنده — 2026-12-01
+
+هدف: اثبات اینکه اصلاح `main` تا این لحظه نهایی شده یا نه، و رفع تناقض میان یادداشت‌های قبلی (ادعای «readiness gate» به‌عنوان علت شکست PR #101).
+
+| مورد | نتیجه | شاهد |
+|---|---|---|
+| HEAD `main` | **FAIL** | همان `e47592ee2c8079e9340aaa70aee4fb5f2611ca31`؛ بدون کامیت جدید |
+| فایل ناخواسته روی `main` | **FAIL** | `src/utils/adminOrderEdit.ts` با blob `62441d60592a683d7b9bc679e7e2f69b86fd1d0b` هنوز در درخت `main` |
+| CI روی HEAD `main` | **FAIL** | check runهای run `46494390128` و `46494390002` هر دو `failure` |
+| محافظت شاخهٔ `main` | **FAIL** | `protected: false` (`branches/main`) |
+| PR #103 (اصلاح lock) | **PASS** | `mergeable: clean`، CI «Format, analyse, migrate, test» → `success` در run `46592698248`، head `1df4106cb97bee99eaf3800d89f12036e2b02a4b` |
+| PR #101 (حذف فایل) | **BLOCKED** | Draft، `mergeable_state: unstable`؛ CI آن run `46502983543` → `failure` |
+
+**اصلاح تشخیص قبلی:** علت شکست backend در PR #101 همان `composer audit` و پنج Advisory سیمفونی است؛ پیام مربوط به متغیرهای monitoring فقط هشدار بود و `Environment validation passed` ثبت شده بود. یادداشت‌های قدیمی‌تر که «readiness gate» را علت اصلی می‌دانستند دیگر معتبر نیستند و صرفاً تاریخچه‌اند.
+
+**وضعیت نهایی این مرحله:** هیچ ادغام، dispatch، انتشار، Migration یا تغییر سرور/دیتابیس انجام نشد. اصلاح `main` فقط پس از ادغام #103 و سپس #101 کامل می‌شود؛ هر دو نیازمند تأیید صریح مالک‌اند.
+
+## 10. توپولوژی شاخه‌ها و قفل Production
+
+پنج شاخهٔ بلندمدت که باید حفظ شوند (هیچ‌کدام حذف یا بازنویسی نمی‌شوند):
+
+| شاخه | نقش | SHA فعلی | وضعیت مجاز |
+|---|---|---|---|
+| `main` | خط اصلی/آزادسازی | `e47592ee…` | فقط اصلاح از مسیر PR تأییدشده؛ بدون push مستقیم |
+| `develop` | خط توسعه و RC | `05b367ca…` | توسعه عادی با PR |
+| `deploy/staging` | بستهٔ سرو‌شدهٔ استیجینگ | `c2f9afca…` | فقط با workflow منتشر و SHA تأییدشده |
+| `deploy/production` | بستهٔ Production | `68ca2eca…` | **قفل مطلق** — هیچ تغییر/انتشار تا اعلام صریح مالک |
+| `deploy/frontend` | بستهٔ فرانت استیجینگ | `bf0df69c…` | فقط با workflow منتشر |
+
+قواعد ثابت:
+
+- `otragh3.ir` محصول زندهٔ اصلی است؛ در طول این قفل هیچ deploy، promote، dispatch، Migration، تغییر Environment/Secret یا تغییر فایل روی `deploy/production` مجاز نیست.
+- ادغام `develop` به شاخه‌های deployment ممنوع است؛ فقط promotion دستی همان بستهٔ تأییدشده.
+- هیچ شاخه‌ای بدون مجوز صریح حذف نمی‌شود؛ فهرست بازنشستگی فقط پیشنهاد است.
+- هر پنج شاخه در حال حاضر `protected: false` هستند؛ فعال‌سازی Ruleset از API با HTTP 403 (محدودیت پلن/مجوز) ممکن نیست و نیازمند اقدام مالک در UI گیت‌هاب است.
