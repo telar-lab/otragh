@@ -388,3 +388,12 @@ These are owner-reported Staging observations. They are recorded as partial/fail
 ### Safety and release gate
 
 No root cause or code fix is asserted by this report. Do not change Production, Staging environment variables, Cron, scheduler, database records, or merchant configuration as part of this follow-up. No real payment is authorized. Production remains FROZEN / NO TOUCH.
+
+
+### GitHub follow-up issues created
+
+Both owner-reported failures were classified as **QC Bug Report** and entered for later reproduction/root-cause work:
+- #109 — [Customer storefront checkout returns validation error](https://github.com/telar-lab/otragh/issues/109)
+- #110 — [Newly created order details appear in Admin only after refresh](https://github.com/telar-lab/otragh/issues/110)
+
+These issues do not assert a root cause or authorize code/deployment changes. Reproduce on Staging with synthetic data before implementation.
