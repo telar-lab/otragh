@@ -397,3 +397,31 @@ Both owner-reported failures were classified as **QC Bug Report** and entered fo
 - #110 — [Newly created order details appear in Admin only after refresh](https://github.com/telar-lab/otragh/issues/110)
 
 These issues do not assert a root cause or authorize code/deployment changes. Reproduce on Staging with synthetic data before implementation.
+
+
+## 2026-12-01 — Owner-reported auth deep-link behavior
+
+### Observed Staging behavior
+
+- After logout, opening `/admin/pos` displayed the Admin login page. After successful login, the app navigated to the Admin home/dashboard rather than restoring `/admin/pos`.
+- After logout, opening `/orders` displayed the public homepage. The intended contract for this path has not yet been established from the route map; it may be a protected customer order-history route, public order-tracking route, or undefined route.
+- No unauthorized data exposure was reported. These observations do not establish an authorization bypass.
+
+### QC-03 status
+
+- Admin UI route guard: **PARTIAL PASS (owner-observed)** — a guest was redirected to Admin login when opening `/admin/pos`.
+- Intended destination restoration: **FAIL (owner-observed UX behavior)** — successful login did not return to `/admin/pos`.
+- Customer `/orders` route classification: **BLOCKED / NEEDS CODE AUDIT** — actual route intent and route definition have not yet been verified.
+- Backend/API access control and public-data privacy checks: **NOT RUN**. Therefore QC-03 overall is **INCOMPLETE**, not PASS.
+
+### Recommended UX contract
+
+For a valid protected deep link, redirect guests to the appropriate login page, preserve only a validated same-origin relative destination (including safe query parameters), then re-check role and resource ownership after login before returning to that destination. Invalid or unauthorized destinations must show a clear safe fallback. Unknown routes should render a real not-found state rather than silently showing the homepage. Never place tokens, OTPs, cookies, PII, or sensitive identifiers in a return URL. Client route guards are UX only; backend authorization remains mandatory.
+
+The exact intended behavior for `/orders` must be decided after auditing current route definitions and product intent. If it is customer order history, it should require customer authentication and return there after login; if public order tracking, it needs an explicitly safe public lookup contract.
+
+### Follow-up issue
+
+- #111 — [Preserve intended protected destination after login](https://github.com/telar-lab/otragh/issues/111) — classified as **UI Feature / Change Request**. It includes route classification, safe return-path validation, role/ownership re-checks, and test-first acceptance criteria.
+
+No code, route configuration, authentication policy, backend, database, environment, Cron, deployment, SMS, or payment changes were made. Production remains FROZEN / NO TOUCH.
