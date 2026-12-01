@@ -112,4 +112,100 @@ class AdminLoginTest extends ApiTestCase
 
         $this->assertNull($cookie, 'Customer sessions must not receive the Admin rolling remember cookie.');
     }
+
+    public function test_admin_login_rate_limits_five_failed_attempts_per_account_and_ip_for_fifteen_minutes(): void
+    {
+        $this->seed(AdminUserSeeder::class);
+        $ip = '198.51.100.20';
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postAdminLogin('admin', 'wrong-password', $ip)->assertStatus(422);
+        }
+
+        $blocked = $this->postAdminLogin('admin', 'wrong-password', $ip);
+
+        $blocked->assertStatus(429)
+            ->assertJsonPath('code', 'ADMIN_LOGIN_RATE_LIMITED');
+        $this->assertNotEmpty($blocked->headers->get('Retry-After'));
+    }
+
+    public function test_admin_login_account_limit_cannot_be_bypassed_by_rotating_ips(): void
+    {
+        $this->seed(AdminUserSeeder::class);
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $ip = '198.51.100.'.$attempt;
+            $this->postAdminLogin('admin', 'wrong-password', $ip)->assertStatus(422);
+        }
+
+        $blocked = $this->postAdminLogin('ADMIN', 'wrong-password', '203.0.113.200');
+
+        $blocked->assertStatus(429)
+            ->assertJsonPath('code', 'ADMIN_LOGIN_RATE_LIMITED');
+        $this->assertNotEmpty($blocked->headers->get('Retry-After'));
+    }
+
+    public function test_admin_login_ip_throttle_returns_a_distinct_rate_limit_response(): void
+    {
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $this->postAdminLogin('unknown-'.$attempt, 'wrong-password', '198.51.100.30')
+                ->assertStatus(422);
+        }
+
+        $blocked = $this->postAdminLogin('another-unknown', 'wrong-password', '198.51.100.30');
+
+        $blocked->assertStatus(429)
+            ->assertJsonPath('code', 'ADMIN_LOGIN_RATE_LIMITED');
+        $this->assertNotEmpty($blocked->headers->get('Retry-After'));
+    }
+
+    public function test_successful_admin_login_clears_account_and_account_ip_failure_counters(): void
+    {
+        $this->seed(AdminUserSeeder::class);
+        $ip = '198.51.100.40';
+
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $this->postAdminLogin('admin', 'wrong-password', $ip)->assertStatus(422);
+        }
+
+        $this->postAdminLogin('admin', 'change-me-now', $ip)->assertOk();
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postAdminLogin('admin', 'wrong-password', $ip)->assertStatus(422);
+        }
+
+        $blocked = $this->postAdminLogin('admin', 'wrong-password', $ip);
+        $blocked->assertStatus(429);
+    }
+
+    public function test_rate_limit_response_does_not_reveal_whether_admin_identifier_exists(): void
+    {
+        $this->seed(AdminUserSeeder::class);
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $this->postAdminLogin('admin', 'wrong-password', '198.51.100.'.$attempt)->assertStatus(422);
+        }
+        $knownBlocked = $this->postAdminLogin('admin', 'wrong-password', '203.0.113.10');
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $this->postAdminLogin('missing-admin', 'wrong-password', '203.0.113.'.(20 + $attempt))->assertStatus(422);
+        }
+        $unknownBlocked = $this->postAdminLogin('missing-admin', 'wrong-password', '203.0.113.50');
+
+        $knownBlocked->assertStatus(429);
+        $unknownBlocked->assertStatus(429);
+        $this->assertSame($knownBlocked->json('code'), $unknownBlocked->json('code'));
+        $this->assertSame($knownBlocked->json('message'), $unknownBlocked->json('message'));
+    }
+
+    private function postAdminLogin(string $username, string $password, string $ip)
+    {
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/auth/admin/login', [
+                'username' => $username,
+                'password' => $password,
+            ]);
+    }
+
 }
