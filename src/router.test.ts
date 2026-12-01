@@ -102,10 +102,20 @@ describe('complete customer protected-route coverage', () => {
     );
   });
 
-  it('keeps public entry points outside the customer-authentication allowlist', () => {
-    for (const path of ['/', '/login', '/auth', '/signin', '/signup', '/pay/abcd1234']) {
+  it('keeps public entry points and external destinations outside the customer-authentication allowlist', () => {
+    for (const path of ['/', '/login', '/auth', '/signin', '/signup', '/pay/abcd1234', '//evil.example/orders', 'https://evil.example/orders']) {
       assert.equal(isCustomerProtectedRoute(path), false, path);
       assert.equal(loginPathForDestination(path), '/login', path);
+    }
+    assert.equal(isCustomerProtectedRoute('/ORDERS/'), true);
+  });
+
+  it('preserves every recognized Admin tab and rejects customer role restoration', () => {
+    for (const tab of ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'logs', 'settings']) {
+      const destination = '/admin/' + tab;
+      assert.equal(loginPathForDestination(destination), '/login?returnTo=' + encodeURIComponent(destination));
+      assert.equal(resolvePostLoginDestination(destination, 'admin'), destination);
+      assert.equal(resolvePostLoginDestination(destination, 'customer'), null);
     }
   });
 });
