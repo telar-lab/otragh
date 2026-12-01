@@ -112,5 +112,4 @@ class AdminLoginTest extends ApiTestCase
 
         $this->assertNull($cookie, 'Customer sessions must not receive the Admin rolling remember cookie.');
     }
-
 }
