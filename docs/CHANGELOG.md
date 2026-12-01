@@ -6,8 +6,8 @@
 - هدایت مهمان از مسیر `/orders` و مسیرهای معتبر `/admin/*` به ورود همراه با حفظ مقصد؛ مسیرهای ناشناخته و تب‌های نامعتبر اکنون صفحهٔ 404 مشخص دارند.
 
 ### Verification
-- Test-first در PR #112 با خطای TypeScript ناشی از نبود helperها و فیلد `returnTo` تأیید شد؛ به‌دلیل توقف در Type-check، مرحلهٔ Unit Test در آن اجرا skipped شد.
-- پیاده‌سازی فعلی در PR #112 در حال توسعه است؛ نتیجهٔ نهایی lint، unit tests و build هنوز تأیید نشده است.
+- Test-first در PR #112 با خطای TypeScript ناشی از نبود helperها و فیلد `returnTo` تأیید شد؛ در آن اجرای قرمز، Unit Test به‌دلیل توقف در Type-check اجرا نشد. اجرای کامل بعدی همهٔ گیت‌ها را PASS کرد.
+- اجرای نهایی [CI #46651515198](https://github.com/telar-lab/otragh/actions/runs/46651515198): Type-check، Unit Tests، Production Build، Backend Quality Gates و هر دو MySQL/InnoDB Gate همگی PASS شدند.
 - Staging و Production در این مرحله تغییر نکرده‌اند؛ هیچ پیامک یا پرداخت واقعی اجرا نشده است.
 
 ---
