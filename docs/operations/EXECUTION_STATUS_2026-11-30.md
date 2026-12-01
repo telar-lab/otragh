@@ -1,3 +1,18 @@
+## CI root-cause correction — 2026-12-01
+
+A full review of the failed GitHub Actions job logs corrected the preliminary diagnosis above: the monitoring configuration message is a **warning**, followed by `Environment validation passed`; it is not the failure cause.
+
+- Backend runs #46494390128 and #46502983543 both reached `composer audit`, which failed on 5 Symfony security advisories across 3 packages:
+  - `symfony/http-kernel v8.1.11`: CVE-2026-133743.
+  - `symfony/mailer v8.1.10`: CVE-2026-133751 and CVE-2026-133755.
+  - `symfony/routing v8.1.11`: CVE-2026-133746 and CVE-2026-133754.
+- Frontend run #46494390002 completed type-check, production build and the local cPanel deployment simulation, then failed `npm audit --omit=dev --audit-level=high`: 3 high and 1 critical production advisories. The initial `npm ci` summary showed 5 total findings (1 moderate, 3 high, 1 critical).
+- The accidental commit changed exactly one source file and did not modify either lockfile; these dependency findings are not introduced by that one-file commit. They are pre-existing release/security blockers that must be investigated and fixed on the appropriate development branches without suppressing audit gates.
+- Do not change the monitoring validator, suppress Composer/npm audit, or run `npm audit fix` blindly. Identify affected transitive packages, select safe patched versions, update lockfiles in a dedicated reviewed change, and rerun full tests/audits.
+- Corrective PR #101 remains Draft/unmerged. Backend CI is **FAIL** due Composer security audit; frontend type-check/build are **PASS** on the PR head, but full frontend release workflow is **FAIL** due production npm audit findings.
+
+---
+
 ## Accidental `main` commit — expanded impact audit — 2026-12-01
 
 ### Exact change and correction status
