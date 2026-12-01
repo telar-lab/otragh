@@ -118,6 +118,14 @@ return [
     // Admin remembered sessions use a shorter rolling 14-day window.
     'admin_remember_duration_minutes' => 20160,
 
+    // Failed Admin login attempts: per identifier+IP and per identifier across IPs.
+    'admin_login_rate_limit' => [
+        'account_max_attempts' => (int) env('ADMIN_LOGIN_ACCOUNT_MAX_ATTEMPTS', 10),
+        'account_decay_seconds' => (int) env('ADMIN_LOGIN_ACCOUNT_DECAY_SECONDS', 3600),
+        'account_ip_max_attempts' => (int) env('ADMIN_LOGIN_ACCOUNT_IP_MAX_ATTEMPTS', 5),
+        'account_ip_decay_seconds' => (int) env('ADMIN_LOGIN_ACCOUNT_IP_DECAY_SECONDS', 900),
+    ],
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];

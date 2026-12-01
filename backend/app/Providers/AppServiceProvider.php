@@ -28,6 +28,7 @@ use App\Policies\PaymentPolicy;
 use App\Policies\SmsCampaignPolicy;
 use App\Policies\StoreSettingPolicy;
 use App\Policies\UserPolicy;
+use App\Support\ApiResponse;
 use App\Support\LocalViteSessions;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -65,7 +66,16 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(10)->by($request->ip());
+            return Limit::perMinute(10)
+                ->by('admin-login:ip:'.hash('sha256', (string) $request->ip()))
+                ->response(function (Request $request, array $headers) {
+                    return ApiResponse::error(
+                        'تعداد درخواست‌های ورود از این IP بیش از حد مجاز است. لطفاً بعداً دوباره تلاش کنید.',
+                        'ADMIN_LOGIN_RATE_LIMITED',
+                        429,
+                        headers: $headers,
+                    );
+                });
         });
 
         RateLimiter::for('otp', function (Request $request) {

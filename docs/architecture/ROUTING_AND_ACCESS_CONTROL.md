@@ -50,3 +50,18 @@ When adding a page:
 6. Keep public exceptions explicit and test them.
 
 Do not add a new per-page entry to an independent authentication allowlist.
+
+## Admin login rate limiting
+
+The backend enforces Admin login protection independently of the frontend:
+
+- Route-level IP throttle: at most 10 login requests per IP per minute (counts all requests).
+- Failed credentials: at most 5 failures for the same normalized identifier + IP in 15 minutes.
+- Failed credentials: at most 10 failures for the same normalized identifier across IP addresses in 60 minutes.
+- Identifier keys are normalized and SHA-256 hashed before storage; the limiter does not query whether an identifier belongs to an Admin before applying the limit.
+- Invalid credentials return 422 `AUTH_FAILED`. Temporary rate limits return 429 `ADMIN_LOGIN_RATE_LIMITED` with `Retry-After`. The backend does not emit 423 for this policy.
+- A successful Admin login clears the identifier and identifier+IP failure counters. The route-level IP request window remains in place.
+- Existing frontend behavior distinguishes 429/423 from invalid credentials and stops automatic retries after three failed responses; the backend counters persist across page reloads and IP changes.
+- All counters use the shared cache store. Staging/Production must use `CACHE_STORE=database` so limits are consistent across workers/instances.
+
+The optional public-bundle `ADMIN_TRIGGERS` review is a separate security follow-up and is not part of this rate-limit policy.
