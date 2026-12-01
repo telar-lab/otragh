@@ -113,6 +113,8 @@ Set in `$HOME/otragh-app/shared/.env`:
 - `APP_ENV`, `APP_DEBUG=false`, `APP_URL`
 - `DB_*` credentials
 - `SESSION_DRIVER=database` (the `sessions` table must exist; do not use `file` or `array` on cPanel), `SESSION_LIFETIME=120`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax`, and `SESSION_HTTP_ONLY=true`.
+- `CACHE_STORE=database` with the `cache` and `cache_locks` tables present. OTP locks, payment reservations, and Admin login failure counters must be shared across backend workers/instances; do not use `file` or `array` on cPanel.
+- Admin login protection defaults: 10 requests/minute per IP; 5 failed attempts per normalized identifier+IP per 15 minutes; 10 failed attempts per normalized identifier across IPs per 60 minutes. Temporary blocks return 429 `ADMIN_LOGIN_RATE_LIMITED` with `Retry-After`; invalid credentials remain 422. These limits can be adjusted with `ADMIN_LOGIN_ACCOUNT_MAX_ATTEMPTS`, `ADMIN_LOGIN_ACCOUNT_DECAY_SECONDS`, `ADMIN_LOGIN_ACCOUNT_IP_MAX_ATTEMPTS`, and `ADMIN_LOGIN_ACCOUNT_IP_DECAY_SECONDS`.
 - `SESSION_DOMAIN` must exactly match the `APP_URL` host: `dev.otragh3.ir` on Staging and `otragh3.ir` on Production. Do not use `.otragh3.ir` or another shared parent-domain cookie scope; Staging and Production sessions must remain isolated.
 - `SANCTUM_STATEFUL_DOMAINS` must include the exact `APP_URL` host. Production must not include `localhost`, `127.0.0.1`, or the Staging host.
 - Admin persistent login uses a 14-day remember cookie renewed on authenticated Admin API activity; customer session lifetime and remember behavior are not extended by this policy.
