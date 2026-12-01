@@ -55,6 +55,7 @@ class AdminLoginTest extends ApiTestCase
         $response->assertStatus(422);
         $this->assertGuest();
     }
+
     public function test_admin_remember_cookie_uses_a_fourteen_day_window(): void
     {
         $this->seed(AdminUserSeeder::class);
