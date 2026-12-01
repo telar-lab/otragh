@@ -6,7 +6,7 @@
 - تست‌های رگرسیون برای همه مسیرهای مشتری، حفظ مقصد و query امن callback پرداخت و جداسازی مسیرهای عمومی.
 
 ### Verification
-- در انتظار CI کامل روی PR #112 پس از این تکمیل دامنه.
+- CI کامل [Run #46689737100](https://github.com/telar-lab/otragh/actions/runs/46689737100) روی کد این تغییرات PASS شد: Type-check، Unit Tests، Production Build، Backend Quality Gates و هر دو آزمون MySQL/InnoDB همگی موفق بودند.
 - این تغییرات هنوز روی Staging یا Production منتشر نشده‌اند؛ هیچ پیامک یا پرداخت واقعی اجرا نشده است.
 
 ---
