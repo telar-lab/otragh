@@ -35,8 +35,10 @@ This establishes a frontend loading/error-state defect and a plausible explanati
 
 - Test-first red phase: workflow run `46658883147` failed at frontend Type-check because the new test imported the not-yet-implemented resolver. This was the expected red phase; later gates were skipped.
 - Implementation commit: `e932e4beac6e5dbcdcf9290a0072a4d5ef1839ac`.
-- Full CI for the implementation commit: workflow run `46659481513`; final result pending at the time this note was written.
-- Staging behavior remains unverified. After CI and independent review, verify first-open behavior on Staging using an authorized test account and synthetic data.
+- Latest documentation-inclusive PR head: `d9649a06d3e23fbff2c60d4bde1da34750ef8199`.
+- Full CI on that exact head: workflow run [`46659765735`](https://github.com/telar-lab/otragh/actions/runs/46659765735) — **SUCCESS**. Type-check, frontend unit tests, production build, backend quality gates, MySQL/InnoDB idempotency/replay, and payment reservation concurrency all passed.
+- PR #110 is Ready for Review, open, and not merged. Independent review is still required.
+- Staging behavior remains unverified. After independent review and any required approval, verify first-open behavior on Staging using an authorized test account and synthetic data.
 
 ## Safety and release boundaries
 
@@ -45,4 +47,4 @@ This establishes a frontend loading/error-state defect and a plausible explanati
 - No environment, Cron, or scheduler settings were changed.
 - No real SMS or payment action was performed.
 - Production remains **FROZEN / NO TOUCH**.
-- Do not merge or deploy this change until CI passes and independent review is complete.
+- Do not merge or deploy this change until independent review is complete and Staging QC is authorized.
