@@ -101,7 +101,7 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 
 ## ۱۱) مرجع جاری پرداخت و انتشار Staging
 
-برای هر کار مرتبط با درگاه پرداخت، Payment Link، کارت‌به‌کارت، SMS لینک پرداخت یا انتشار بک‌اند، پیش از اقدام باید آخرین وضعیت و گام بعدی را از [`docs/payments/STAGING_RELEASE_HANDOFF.md`](docs/payments/STAGING_RELEASE_HANDOFF.md) بخوانید. این سند وضعیت PR #64، SHAهای فعلی، Workflow انتشار، گیت Preflight مبتنی بر تأیید مالک و SHA دقیق Release، کنترل‌های خواندنی DB و وضعیت واقعی Staging/QC را ثبت می‌کند. فیلدهای مبهم Q1–Q6 حذف شده‌اند؛ مقادیر سرور/DB/.env را حدس نزنید. این سند بر Snapshotهای قدیمی‌تر پرداخت در Notion یا گفتگوها تقدم دارد؛ وضعیت GitHub را پیش از اقدام Refresh کنید.
+برای هر کار مرتبط با درگاه پرداخت، Payment Link، کارت‌به‌کارت، SMS لینک پرداخت یا انتشار بک‌اند، پیش از اقدام باید آخرین وضعیت و گام بعدی را از [`docs/payments/STAGING_RELEASE_HANDOFF.md`](docs/payments/STAGING_RELEASE_HANDOFF.md) و راهنمای عملیات مالک در [`docs/operations/OWNER_ACCESS_GUIDE_FA.md`](docs/operations/OWNER_ACCESS_GUIDE_FA.md) بخوانید. PR #64 و SHAهای قدیمی داخل بخش‌های پایین‌تر اسناد، تاریخچه‌اند و وضعیت جاری محسوب نمی‌شوند؛ بخش «وضعیت زنده» بالای سند تخصصی فقط پس از Refresh از GitHub معتبر است. گیت فعلی Preflight شامل دو Query فقط‌خواندنی سازگاری پرداخت و تأیید مالک مقید به SHA دقیق `deploy/staging` است؛ `QUEUE_CONNECTION=database` و `CACHE_STORE=database` نیز برای deploy لازم‌اند. مقادیر سرور/DB/.env را حدس نزنید و هیچ Secret یا خروجی خام دیتابیس را ثبت نکنید. پیش از هر اقدام، Branch/Workflow/Package و وضعیت Runtime را از منبع مربوطه Refresh کنید.
 
 
 ## ۱۲) پروتکل اجباری مستندسازی و تحویل بین Agentها
