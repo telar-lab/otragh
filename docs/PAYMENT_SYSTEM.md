@@ -22,7 +22,7 @@ A POS tender selection is not evidence that a bank transfer has arrived. Snappfo
 
 No schema migration or historical backfill is required for this first safe implementation. Release remains blocked until full CI, PR review/merge, exact-SHA package/preflight, and Staging behavioral QC are complete. Production remains FROZEN / NO TOUCH.
 
-See [ADR-019](decisions/019-pos-card-to-card-settlement-policy.md) and Issue #130.
+See [ADR-019](decisions/019-pos-card-to-card-settlement-policy.md), [Staging QC Runbook](payments/SNAPPFOOD_CARD_TO_CARD_QC.md), and Issues #130 / #132.
 
 ---
 
