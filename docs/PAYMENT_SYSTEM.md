@@ -763,4 +763,6 @@ This owner decision supersedes the historical Snappfood POS card-to-card settlem
 - Do not use the POS `card_to_card` manual-review flow, the separate Admin confirmation endpoint, or a Reconcile PaymentAttempt for Snappfood orders.
 - The public customer Card-to-Card invoice-link flow remains separate: customer receipt submission stays `pending_review` until an authorized operator approves it.
 
-The current Staging implementation is accepted by the owner for the immediate operational requirement. No code change, database migration, historical backfill, real payment, or Production operation is authorized by this documentation decision. Production remains FROZEN / NO TOUCH.
+Implementation status (2026-12-02): the owner subsequently requested that this contract be implemented before release. The focused correction is being developed on branch `fix/snappfood-online-provider-payment`; the current Develop/Staging package still contains the legacy POS `card_to_card` mapping until the change is merged and a new exact-SHA Staging package is approved. Do not report this contract as implemented on Staging or mark its QC PASS yet.
+
+No database migration, historical backfill, real payment, or Production operation is included. Historical rows are not rewritten. Production remains FROZEN / NO TOUCH.
