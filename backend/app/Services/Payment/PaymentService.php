@@ -87,9 +87,16 @@ final class PaymentService
                         $activePayment->forceFill(['payment_link_id' => $paymentLinkId])->save();
                     }
 
+                    $canReuse = $this->canReuseActivePayment($activePayment, $lockedOrder);
+                    $safeReturnUrl = $paymentLinkId === null ? $this->sanitizeReturnUrl($returnUrl) : null;
+
+                    if ($canReuse && $activePayment->return_url === null && $safeReturnUrl !== null) {
+                        $activePayment->forceFill(['return_url' => $safeReturnUrl])->save();
+                    }
+
                     return [
                         'payment' => $activePayment,
-                        'reused' => $this->canReuseActivePayment($activePayment, $lockedOrder),
+                        'reused' => $canReuse,
                         'created' => false,
                     ];
                 }
@@ -946,7 +953,7 @@ final class PaymentService
             }
         }
 
-        $base = $payment->return_url ?? $this->defaultReturnUrl($payment);
+        $base = $this->sanitizeReturnUrl($payment->return_url) ?? $this->defaultReturnUrl($payment);
         $separator = str_contains($base, '?') ? '&' : '?';
 
         return $base.$separator.'payment='.$outcome.'&order_id='.$payment->order_id;
@@ -1239,18 +1246,10 @@ final class PaymentService
 
     private function sanitizeReturnUrl(?string $returnUrl): ?string
     {
-        if ($returnUrl === null || $returnUrl === '') {
-            return null;
-        }
-
-        $host = parse_url($returnUrl, PHP_URL_HOST);
-        $allowed = (array) config('services.'.$this->providerName().'.allowed_return_hosts', []);
-
-        if ($host === null || ($allowed !== [] && ! in_array($host, $allowed, true))) {
-            return null;
-        }
-
-        return $returnUrl;
+        return PaymentReturnUrl::sanitize(
+            $returnUrl,
+            (array) config('services.'.$this->providerName().'.allowed_return_hosts', []),
+        );
     }
 
     private function defaultReturnUrl(Payment $payment): string
