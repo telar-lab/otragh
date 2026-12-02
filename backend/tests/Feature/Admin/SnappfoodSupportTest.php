@@ -550,6 +550,53 @@ class SnappfoodSupportTest extends ApiTestCase
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
     }
 
+    public function test_confirmation_rejects_blank_reason_and_payment_card_number_reference(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => 'confirmed',
+            'order_type' => 'immediate',
+            'payment_method' => 'card_to_card',
+            'is_snappfood' => true,
+            'subtotal' => 50000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 50000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'pos'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+            'amount' => 50000,
+            'reason' => '   ',
+        ])->assertUnprocessable()->assertJsonValidationErrors('reason');
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+            'amount' => 50000,
+            'reason' => 'واریز در حساب کسب‌وکار بررسی شد',
+            'reference' => '4111 1111 1111 1111',
+        ])->assertUnprocessable()->assertJsonValidationErrors('reference');
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+    }
+
     public function test_customer_notes_are_limited_to_500_characters_on_create_and_update(): void
     {
         $admin = User::factory()->admin()->create();
