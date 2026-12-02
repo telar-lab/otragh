@@ -19,9 +19,45 @@ class ConfirmSnappfoodCardToCardRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'integer', 'min:1'],
-            'reason' => ['required', 'string', 'min:3', 'max:500'],
-            'reference' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'reason' => ['required', 'string', 'min:3', 'max:500', 'regex:/\\S/u'],
+            'reference' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:64',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && $this->isLikelyPaymentCardNumber($value)) {
+                        $fail('Do not store a payment card number as a bank reference.');
+                    }
+                },
+            ],
         ];
+    }
+
+    private function isLikelyPaymentCardNumber(string $value): bool
+    {
+        $compact = preg_replace('/[\\s-]+/', '', trim($value));
+
+        if (! is_string($compact) || ! ctype_digit($compact) || strlen($compact) < 13 || strlen($compact) > 19) {
+            return false;
+        }
+
+        // Luhn check catches PAN-like values while allowing ordinary numeric bank trace IDs.
+        $sum = 0;
+        $double = false;
+        for ($index = strlen($compact) - 1; $index >= 0; $index--) {
+            $digit = (int) $compact[$index];
+            if ($double) {
+                $digit *= 2;
+                if ($digit > 9) {
+                    $digit -= 9;
+                }
+            }
+            $sum += $digit;
+            $double = ! $double;
+        }
+
+        return $sum % 10 === 0;
     }
 
     public function withValidator($validator): void
