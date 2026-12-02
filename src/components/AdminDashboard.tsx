@@ -2621,24 +2621,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const validSaleOrders = filteredOrders.filter(isValidSale);
 
-    const totalSales = validSaleOrders
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-    
+    // Financial collection totals come from the payment ledger, not the order total.
+    // Legacy/demo cash and card-reader orders without a ledger snapshot retain their
+    // synchronous POS assumption; online and Snappfood card-to-card never do.
+    const collectedAmount = (order: Order): number => {
+      if (typeof order.paidAmount === 'number') return Math.max(0, order.paidAmount);
+      if (order.paymentStatus) {
+        return normalizePaymentStatus(order.paymentStatus) === 'paid' ? Math.max(0, order.totalAmount || 0) : 0;
+      }
+      if (order.paymentMethod === 'online' || (order.paymentMethod === 'card_to_card' && order.isSnappfood)) {
+        return 0;
+      }
+      return Math.max(0, order.totalAmount || 0);
+    };
+
+    const totalSales = validSaleOrders.reduce((sum, order) => sum + collectedAmount(order), 0);
+
     const salesCash = validSaleOrders
       .filter(o => o.paymentMethod === 'cash')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      .reduce((sum, o) => sum + collectedAmount(o), 0);
 
     const salesPOS = validSaleOrders
       .filter(o => o.paymentMethod === 'pos')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      .reduce((sum, o) => sum + collectedAmount(o), 0);
 
     const salesOnline = validSaleOrders
       .filter(o => o.paymentMethod === 'online')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      .reduce((sum, o) => sum + collectedAmount(o), 0);
 
     const salesCardToCard = validSaleOrders
       .filter(o => o.paymentMethod === 'card_to_card')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      .reduce((sum, o) => sum + collectedAmount(o), 0);
 
     const totalOrdersCount = dashboardDateFilter === 'all' ? orders.length : filteredOrders.length;
     const completedOrdersCount = validSaleOrders.filter(o => o.status === 'completed').length;
