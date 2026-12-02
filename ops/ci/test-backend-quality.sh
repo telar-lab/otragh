@@ -68,8 +68,8 @@ for flag in VITE_PAYMENT_LINKS VITE_ONLINE_PAYMENT VITE_CARD_TO_CARD; do
   }
 done
 frontend_workflow="$project_root/.github/workflows/frontend-cpanel.yml"
-grep -Fq "VITE_CARD_TO_CARD: 'true'" "$frontend_workflow" || {
-  echo "Standalone frontend build must explicitly enable VITE_CARD_TO_CARD for owner-approved sandbox QC." >&2
+grep -Fq "VITE_CARD_TO_CARD: 'false'" "$frontend_workflow" || {
+  echo "Standalone frontend release pipeline must remain unchanged and keep card-to-card disabled; Staging uses the backend-bundled SPA." >&2
   exit 1
 }
 if grep -A3 -F 'branches:' "$workflow" | grep -Fq '      - main'; then
