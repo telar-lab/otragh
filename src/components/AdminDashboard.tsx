@@ -1821,7 +1821,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrderTax(order.tax || 0);
     const initialIsSnapp = Boolean(order.isSnappfood);
     setEditingOrderIsSnappfood(initialIsSnapp);
-    setEditingOrderPaymentMethod(CARD_TO_CARD_ENABLED && initialIsSnapp ? 'card_to_card' : order.paymentMethod);
+    setEditingOrderPaymentMethod(CARD_TO_CARD_ENABLED && initialIsSnapp && !order.paymentReconciliationRequired ? 'online' : order.paymentMethod);
     setEditingOrderStatus(order.status);
     setEditingOrderSearchItem('');
     setEditingOrderReason('');
@@ -1861,8 +1861,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           if (fullOrder.isSnappfood !== undefined) {
             const fullSnapp = Boolean(fullOrder.isSnappfood);
             setEditingOrderIsSnappfood(fullSnapp);
-            if (CARD_TO_CARD_ENABLED && fullSnapp) {
-              setEditingOrderPaymentMethod('card_to_card');
+            if (CARD_TO_CARD_ENABLED && fullSnapp && !fullOrder.paymentReconciliationRequired) {
+              setEditingOrderPaymentMethod('online');
             } else if (fullOrder.paymentMethod) {
               setEditingOrderPaymentMethod(fullOrder.paymentMethod);
             }
@@ -1903,9 +1903,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
     const resolvedDeliveryFee = deliveryCheck.apiAmount;
+    const isLegacySnappfoodPayment = Boolean(editingOrder.isSnappfood && editingOrder.paymentReconciliationRequired);
     const effectivePaymentMethod: Order['paymentMethod'] =
-      CARD_TO_CARD_ENABLED && editingOrderIsSnappfood
-        ? 'card_to_card'
+      CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && !isLegacySnappfoodPayment
+        ? 'online'
         : (editingOrderPaymentMethod === 'card_to_card' && !editingOrderIsSnappfood ? 'pos' : editingOrderPaymentMethod);
 
     const reasonValidation = validateInvoiceEditReason(editingOrderReason);
@@ -1950,8 +1951,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             reason,
             manual_discount: resolvedDiscount,
             delivery_fee: resolvedDeliveryFee,
-            payment_method: effectivePaymentMethod,
-            ...(CARD_TO_CARD_ENABLED ? { is_snappfood: editingOrderIsSnappfood } : {}),
+            ...(effectivePaymentMethod !== editingOrder.paymentMethod ? { payment_method: effectivePaymentMethod } : {}),
+            ...(CARD_TO_CARD_ENABLED && isSnappChanged ? { is_snappfood: editingOrderIsSnappfood } : {}),
             items: editingOrderItems.map((item) => ({
               menu_item_id: Number(item.menuItemId),
               quantity: item.quantity,
@@ -2063,31 +2064,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     lastEditingCustomerIdRef.current = currentId;
   }, [editingCustomer?.id]);
 
-  // Lock payment method to card_to_card when Snappfood is active in POS, and revert when unchecked
+  // Snappfood is paid by the platform at order time, so POS uses the Online classification.
   useEffect(() => {
     if (CARD_TO_CARD_ENABLED && posIsSnappfood) {
-      if (posPaymentMethod !== 'card_to_card') {
-        setPosPaymentMethod('card_to_card');
-      }
+      if (posPaymentMethod !== 'online') setPosPaymentMethod('online');
       return;
     }
-    if (!posIsSnappfood && posPaymentMethod === 'card_to_card') {
-      setPosPaymentMethod('pos');
-    }
+    if (!posIsSnappfood && posPaymentMethod === 'card_to_card') setPosPaymentMethod('pos');
   }, [posIsSnappfood, posPaymentMethod]);
 
-  // Lock payment method to card_to_card when Snappfood is active in Order Edit, and revert when unchecked
+  // Keep historical Snappfood Card-to-Card rows untouched; new/known Snappfood orders use Online.
   useEffect(() => {
-    if (CARD_TO_CARD_ENABLED && editingOrderIsSnappfood) {
-      if (editingOrderPaymentMethod !== 'card_to_card') {
-        setEditingOrderPaymentMethod('card_to_card');
-      }
+    const isLegacySnappfoodPayment = Boolean(editingOrder?.isSnappfood && editingOrder.paymentReconciliationRequired);
+    if (CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && !isLegacySnappfoodPayment) {
+      if (editingOrderPaymentMethod !== 'online') setEditingOrderPaymentMethod('online');
       return;
     }
-    if (!editingOrderIsSnappfood && editingOrderPaymentMethod === 'card_to_card') {
-      setEditingOrderPaymentMethod('pos');
-    }
-  }, [editingOrderIsSnappfood, editingOrderPaymentMethod]);
+    if (!editingOrderIsSnappfood && editingOrderPaymentMethod === 'card_to_card') setEditingOrderPaymentMethod('pos');
+  }, [editingOrder, editingOrderIsSnappfood, editingOrderPaymentMethod]);
 
   const fetchSingleOrderItemsWithCache = useCallback(async (orderId: string): Promise<OrderItem[] | null> => {
     if (!orderId || !isApiConnected) return null;
@@ -3161,7 +3155,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const paymentMethod: 'cash' | 'pos' | 'online' | 'card_to_card' =
       CARD_TO_CARD_ENABLED && posIsSnappfood
-        ? 'card_to_card'
+        ? 'online'
         : (posPaymentMethod === 'cash' || posPaymentMethod === 'online' ? posPaymentMethod : 'pos');
 
     if (isApiConnected) {
@@ -5699,7 +5693,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  {/* Snappfood toggle for invoice (Card to Card support) */}
+                  {/* Snappfood source classification; payment is recorded as Online / Snappfood. */}
                   {CARD_TO_CARD_ENABLED && (
                     <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
                       <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -5709,9 +5703,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           onChange={(e) => {
                             const next = e.target.checked;
                             setPosIsSnappfood(next);
-                            if (!next && posPaymentMethod === 'card_to_card') {
+                            if (!next && (posPaymentMethod === 'card_to_card' || posPaymentMethod === 'online')) {
                               setPosPaymentMethod('pos');
-                            }
                           }}
                           className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
                         />
@@ -5719,7 +5712,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </label>
                       {posIsSnappfood && (
                         <span className="text-[10px] text-orange-700 font-bold bg-orange-100/70 px-2 py-0.5 rounded-md">
-                          پرداخت قفل روی کارت به کارت
+                          پرداخت آنلاین ثبت‌شده در اسنپ‌فود
                         </span>
                       )}
                     </div>
@@ -5783,12 +5776,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div>
                       <span className="text-slate-600 block text-[11px] font-bold mb-1.5">روش پرداخت فاکتور:</span>
                       <select
-                        value={CARD_TO_CARD_ENABLED && posIsSnappfood ? 'card_to_card' : posPaymentMethod}
+                        value={CARD_TO_CARD_ENABLED && posIsSnappfood ? 'online' : posPaymentMethod}
                         onChange={(e) => setPosPaymentMethod(e.target.value as any)}
                         className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 text-xs font-bold outline-none cursor-pointer transition-all text-slate-800"
                       >
                         {CARD_TO_CARD_ENABLED && posIsSnappfood ? (
-                          <option value="card_to_card">کارت به کارت (از طریق اسنپ‌فود)</option>
+                          <option value="online">پرداخت آنلاین (از طریق اسنپ‌فود)</option>
                         ) : (
                           <>
                             <option value="pos">کارتخوان (POS)</option>
@@ -9094,19 +9087,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                     </div>
 
-                    {/* Snappfood toggle for Order Edit (Card to Card support) */}
+                    {/* Snappfood source classification; payment is Online / Snappfood. */}
                     {CARD_TO_CARD_ENABLED && (
                       <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
                         <label className="flex items-center gap-2 cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={editingOrderIsSnappfood}
+                            disabled={Boolean(editingOrder.paymentReconciliationRequired && editingOrderIsSnappfood)}
                             onChange={(e) => {
                               const next = e.target.checked;
                               setEditingOrderIsSnappfood(next);
-                              if (!next && editingOrderPaymentMethod === 'card_to_card') {
+                              if (!next && (editingOrderPaymentMethod === 'card_to_card' || editingOrderPaymentMethod === 'online')) {
                                 setEditingOrderPaymentMethod('pos');
-                              }
                             }}
                             className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
                           />
@@ -9124,12 +9117,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div>
                         <label className="block text-[10px] font-bold text-slate-500 mb-1">روش پرداخت:</label>
                         <select
-                          value={CARD_TO_CARD_ENABLED && editingOrderIsSnappfood ? 'card_to_card' : editingOrderPaymentMethod}
+                          value={CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && !editingOrder.paymentReconciliationRequired ? 'online' : editingOrderPaymentMethod}
                           onChange={(e) => setEditingOrderPaymentMethod(e.target.value as any)}
+                          disabled={Boolean(editingOrder.paymentReconciliationRequired && editingOrderIsSnappfood)}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
                         >
-                          {CARD_TO_CARD_ENABLED && editingOrderIsSnappfood ? (
-                            <option value="card_to_card">کارت به کارت (از طریق اسنپ‌فود)</option>
+                          {CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && !editingOrder.paymentReconciliationRequired ? (
+                            <option value="online">پرداخت آنلاین (اسنپ‌فود)</option>
                           ) : (
                             <>
                               <option value="pos">کارتخوان</option>
