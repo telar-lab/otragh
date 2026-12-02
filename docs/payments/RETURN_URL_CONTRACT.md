@@ -6,7 +6,7 @@ This contract applies to customer online order payment initiation:
 
 `POST /api/v1/orders/{order}/payments`
 
-Payment links use their own tokenized return route and do not accept this customer-order destination.
+Payment links use their own tokenized return route. Their `/pay/{token}` destination is generated server-side and allowed only in the payment-link flow; a customer-supplied `return_url` cannot target `/pay/{token}`.
 
 ## Accepted URL
 
