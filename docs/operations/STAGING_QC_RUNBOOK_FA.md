@@ -278,15 +278,16 @@ Do not infer Staging PASS from CI. Deploy through the approved staging workflow 
 - Production همچنان نیازمند مجوز جداگانه و صریح مالک است.
 
 
-## 2026-12-02 — Owner-accepted Snappfood payment lifecycle (Issue #31)
+## 2026-12-02 — Owner decision and Snappfood implementation correction (Issue #31 reopened)
 
 - Admin identifies the order source using the Snappfood checkbox/flag.
-- Payment method is `online`; provider is `Snappfood`.
-- The customer pays when placing the order through Snappfood, so the invoice is Paid at that point.
+- Target payment method is `online`; Payment provider is `Snappfood`.
+- The customer pays when placing the order through Snappfood, so the invoice must be Paid at order registration.
 - Snappfood's later periodic merchant payout is not a per-order payment confirmation or reconciliation task.
-- Do not run the former Snappfood POS card-to-card confirmation/reconciliation QC. That interpretation was superseded by the owner and Issue #31 was closed as accepted.
 - Public Card-to-Card invoice-link receipt review remains separate and still requires authorized approval.
-- The owner confirms the current Staging behavior is sufficient for the immediate operating need. This is not a Production deployment approval.
+- The owner explicitly requested implementation before release. The correction is in progress on `fix/snappfood-online-provider-payment`; Issue #31 is reopened.
+- The current Staging package still contains the legacy POS `card_to_card` mapping. Do not run or mark the new Snappfood QC PASS until a package containing the merged fix is deployed and its exact runtime source SHA is verified.
+- No historical ledger backfill, manual per-invoice reconciliation, real payment, or Production action is authorized.
 
 ### OTP abuse-protection checks (Issue #23)
 
@@ -452,5 +453,5 @@ Start Issue #111 on a short-lived branch from refreshed `develop`: write failing
 - PR #129 در Develop ادغام شده و پرچم‌های پرداخت فقط در Backend Staging build فعال‌اند؛ هیچ workflow dispatch یا انتشار جدیدی انجام نشده است.
 - پیش از QC رفتاری روی Release جدید، باید Package SHA دقیق، دو Query فقط‌خواندنی Preflight، تأیید مالک برای همان SHA، و سپس Runtime identity، `/up` و `/api/v1/meta` دوباره بررسی شوند.
 - Issue #109 پس از ادغام اصلاح checkout همچنان منتظر تأیید رفتاری روی Staging است؛ Issue #110 بسته شده؛ اصلاح مسیرهای عمیق از PR #112 و سیاست سلسله‌مراتبی از PR #118 در Develop ادغام شده‌اند، اما QC رفتاری Staging آن‌ها هنوز باید ثبت شود.
-- Snappfood طبق تصمیم مالک در 2026-12-02 با نشانگر منبع، روش `online` و Provider `Snappfood` ثبت می‌شود و هنگام پرداخت مشتری Paid است؛ واریز دوره‌ای پلتفرم، رویداد تسویه جداگانه برای هر فاکتور نیست. ADR-019 برای این دامنه superseded شده است.
+- قرارداد هدف Snappfood طبق تصمیم مالک در 2026-12-02 شامل نشانگر منبع، روش `online` و Provider `Snappfood` و وضعیت Paid در زمان ثبت سفارش است؛ اما Package فعلی Staging هنوز رفتار قدیمی `card_to_card` دارد. اصلاح کد در Branch `fix/snappfood-online-provider-payment` و Issue #31 باز است؛ QC این رفتار تا انتشار و تأیید SHA جدید **NOT RUN** می‌ماند. واریز دوره‌ای پلتفرم، رویداد تسویه جداگانه برای هر فاکتور نیست.
 - هیچ SMS واقعی یا پرداخت واقعی بدون مجوز جداگانه انجام نشود. Production همچنان FROZEN / NO TOUCH است.
