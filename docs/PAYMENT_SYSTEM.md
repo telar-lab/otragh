@@ -6,6 +6,26 @@
 
 ---
 
+## Snappfood POS card-to-card: manual reconciliation contract
+
+A POS tender selection is not evidence that a bank transfer has arrived. Snappfood POS card-to-card orders remain unreconciled and must not contribute to paid/collected totals until an authorized admin confirms the transfer independently in the business bank account.
+
+- Create order: no `payments` row is written for Snappfood POS card-to-card. Admin resource exposes `payment_status=unknown` and `payment_reconciliation_required=true`; the model's effective gateway status remains pending until a paid ledger row exists.
+- Invoice edits never settle card-to-card. Re-selecting the same tender or editing invoice details is not a confirmation action.
+- Explicit endpoint: `POST /api/v1/admin/orders/{order}/card-to-card/confirm`, with mandatory `Idempotency-Key`, exact positive `amount`, mandatory `reason`, and optional non-sensitive bank `reference`.
+- Server authorization: Admin-only through the existing Order `manage` policy. Customer accounts are denied.
+- Domain guard: POS channel + Snappfood flag + card-to-card method; cancelled/voided orders and orders with any prior Payment are rejected.
+- Financial guard: confirmed amount must equal the current invoice total exactly. Partial and excess transfers are not auto-allocated; route those cases to a separate manual reconciliation workflow.
+- Atomicity: lock the order row, then create one Paid Payment, one successful `PaymentAttemptType::Reconcile` record, and one AuditLog event in the same DB transaction. A second request with a new idempotency key cannot create a second Payment.
+- Audit: actor, UTC timestamp, reason, amount, order snapshot and reference-presence are recorded. Do not store card numbers, credentials, OTPs, or receipt images in logs.
+- Cash and card-reader POS remain synchronous tenders; this exception does not extend to asynchronous card-to-card transfers.
+
+No schema migration or historical backfill is required for this first safe implementation. Release remains blocked until full CI, PR review/merge, exact-SHA package/preflight, and Staging behavioral QC are complete. Production remains FROZEN / NO TOUCH.
+
+See [ADR-019](decisions/019-pos-card-to-card-settlement-policy.md) and Issue #130.
+
+---
+
 ## Admin customer financial summary and invoice-history query contract
 - The admin customer detail UI must not substitute legacy `total_orders` for the ledger-derived active invoice count. If `financial_summary` is unavailable, show an unavailable state for the count as well as monetary metrics.
 
