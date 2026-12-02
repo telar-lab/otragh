@@ -56,7 +56,7 @@ final class AdminCustomerService
                 }
 
                 if (strlen($searchPhone) > 0) {
-                    if ($searchText !== '') {
+                    if (strlen($searchText) > 0) {
                         $builder->orWhere('search_phone', 'like', $phonePattern);
                     } else {
                         $builder->where('search_phone', 'like', $phonePattern);
@@ -354,7 +354,7 @@ final class AdminCustomerService
         $perPage = min(max((int) ($filters['per_page'] ?? 25), 1), 100);
         $query = Order::query()->where('customer_id', $customer->id)->with(['salesChannel', 'payments']);
 
-        if (! empty($filters['status'])) {
+        if (empty($filters['status']) === false) {
             $query->where('status', $filters['status']);
         }
 
