@@ -275,6 +275,45 @@ class SnappfoodSupportTest extends ApiTestCase
         ])->assertStatus(422)->assertJsonValidationErrors('payment_method');
     }
 
+    public function test_admin_cannot_change_snappfood_source_after_order_creation(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $item = MenuItem::factory()->tracksStock()->create(['price' => 50000]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 10,
+            'reserved_quantity' => 0,
+            'sold_quantity' => 0,
+        ]);
+
+        $this->actingAs($admin);
+        $created = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'payment_method' => 'online',
+            'is_snappfood' => false,
+        ]);
+        $created->assertCreated();
+
+        $order = Order::query()->findOrFail($created->json('data.order.id'));
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson("/api/v1/admin/orders/{$order->id}", [
+                'version' => $order->version,
+                'reason' => 'تغییر منبع سفارش پس از ثبت',
+                'is_snappfood' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('is_snappfood');
+
+        $this->assertFalse($order->fresh()->is_snappfood);
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+    }
+
     public function test_admin_cannot_edit_newly_settled_snappfood_order_back_to_cash(): void
     {
         $admin = User::factory()->admin()->create();
@@ -313,10 +352,9 @@ class SnappfoodSupportTest extends ApiTestCase
                 'version' => $version,
                 'reason' => 'تلاش برای تغییر روش پرداخت فاکتور تسویه‌شده',
                 'payment_method' => 'cash',
-                'is_snappfood' => false,
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('order');
+            ->assertJsonValidationErrors('payment_method');
 
         $this->assertSame(PaymentMethod::Online, $order->fresh()->payment_method);
         $this->assertSame(1, Payment::query()->where('order_id', $orderId)->count());
