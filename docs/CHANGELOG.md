@@ -946,3 +946,12 @@
 - Active payment reservation reuse fills a missing return destination with the first accepted non-null URL and preserves it on subsequent retries.
 - Callback redirect re-validates persisted URLs and falls back to the application-generated order result URL for legacy/invalid values.
 - OpenAPI and `docs/payments/RETURN_URL_CONTRACT.md` document the policy; tests use mocked providers only.
+
+
+## Staging Payment and SMS QC Policy — Issue #128 (2026-12-02)
+
+- Owner decision: keep Staging payment entry points enabled for full owner-led QC; all three payment flags are explicitly true in the backend Staging build, which packages the SPA. The standalone historical `deploy/frontend` workflow remains unchanged and is not the confirmed Staging publisher.
+- Zibal payment testing is Sandbox/mock only; no real-money charge, capture, refund or settlement is authorized.
+- Preserve the existing working Staging SMS provider configuration; do not switch it to the fake driver or overwrite private credentials/templates.
+- Controlled SMS QC is operator-initiated and limited to owner-controlled test numbers for transactional flows. No unsolicited customer sends or bulk/campaign sends are included.
+- Production build, provider configuration, secrets and deployment remain separate and frozen.

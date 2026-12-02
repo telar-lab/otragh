@@ -65,9 +65,9 @@ jobs:
       - name: Build production frontend
         env:
           VITE_SNAPFOOD_FIELDS: 'true'
-          VITE_PAYMENT_LINKS: 'false'
-          VITE_ONLINE_PAYMENT: 'false'
-          VITE_CARD_TO_CARD: 'false'
+          VITE_PAYMENT_LINKS: 'true'
+          VITE_ONLINE_PAYMENT: 'true'
+          VITE_CARD_TO_CARD: 'true'
         run: npm run build
 
       - name: Run backend quality gates

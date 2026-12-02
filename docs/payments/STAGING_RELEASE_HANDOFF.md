@@ -1,15 +1,36 @@
-## وضعیت جاری Release و گیت UI پرداخت — 2026-12-02
+## وضعیت جاری Release و سیاست Payment/SMS QC — 2026-12-02
 
-این بخش بر تمام Snapshotهای تاریخی پایین سند مقدم است؛ پیش از هر اقدام Release دوباره از GitHub و Runtime Refresh شود.
+این بخش بر تمام Snapshotهای تاریخی پایین سند مقدم است. وضعیت Branch/Package/Runtime باید پیش از هر اقدام Release دوباره از GitHub و Runtime Refresh شود.
 
-- `develop`: `713545ed597be6c83337c0557203370d625449c7`.
-- `deploy/staging` package HEAD: `f5229d19c58882a444b51ea32b587bbda7f8af09`; manifest source commit: `39b326690feca1e9cc8b03f81d476cf6f2890d34`; source ref: `develop`; build run: `46676382191`; built_at: `2026-12-01T15:14:01Z`.
-- هویت Runtime فعلی پس از این Package از طریق `release.json` هنوز در این مرحله تأیید نشده است؛ SHA شاخه/Manifest به‌تنهایی Runtime را اثبات نمی‌کند.
-- Workflow فعلی `develop` در زمان ممیزی، سه Flag پرداخت را `true` می‌ساخت؛ این با سیاست امن QC مغایر است. Branch اصلاحی `fix/staging-payment-flags-off-2026-12-02` همان تغییر را به‌همراه تست CI برای Workflowهای Backend و Frontend آماده می‌کند. تا ادغام اصلاح و CI سبز، Workflow انتشار Staging اجرا نشود.
-- `VITE_SNAPFOOD_FIELDS` قابلیت پرداخت نیست و در این اصلاح خاموش نشده است.
-- پیش از Package جدید، گیت Preflight باید برای SHA دقیق Release جدید دوباره تأیید شود؛ دو Query پرداخت فقط‌خواندنی باید صفر باشند و مقدار تأیید خصوصی فقط روی Staging تنظیم شود.
-- `QUEUE_CONNECTION=database` و `CACHE_STORE=database` برای صف OTP و قفل‌های مشترک لازم‌اند؛ مقدار Runtime خصوصی باید از UI و بدون افشای Secret بررسی شود.
-- هیچ SMS واقعی یا پرداخت واقعی در این مرحله مجاز نیست؛ تست پرداخت فقط با Sandbox/Mock و پس از تأیید جداگانه انجام می‌شود. Production همچنان FROZEN / NO TOUCH است.
+### تصمیم قطعی مالک
+
+- رابط پرداخت در Staging باید فعال بماند تا تمام مسیرهای پرداخت در QC قابل بررسی باشند.
+- `VITE_PAYMENT_LINKS=true`، `VITE_ONLINE_PAYMENT=true` و `VITE_CARD_TO_CARD=true` فقط در build مربوط به Backend Staging فعال می‌شوند؛ همین build، SPA را نیز بسته‌بندی می‌کند. Workflow مستقل و تاریخی Frontend (`deploy/frontend`) خارج از مسیر تأییدشدهٔ Staging است و نباید تغییر کند یا اجرا شود.
+- Zibal فقط با Sandbox/Mock در QC آزمایش می‌شود. هیچ پرداخت واقعی، برداشت، Capture، Refund یا تسویه مالی مجاز نیست.
+- سرویس SMS فعلی Staging فعال و عملیاتی است و باید همان‌طور باقی بماند. هیچ Agent یا Release نباید Driver را به `fake` برگرداند، قابلیت SMS را خاموش کند یا مقادیر خصوصی SMS.ir را بازنویسی کند.
+- QC پیامک محدود به جریان‌های تراکنشی و operator-initiated مانند OTP، Invoice SMS و Payment-link SMS است و فقط به شماره‌های تست تحت کنترل مالک ارسال می‌شود. ارسال ناخواسته به مشتریان و کمپین/Bulk SMS جزو این بسته QC نیست؛ ارسال واقعی ممکن است هزینه Provider داشته باشد.
+- تنظیمات SMS و Secrets خصوصی Staging خارج از Git هستند؛ هیچ مقدار کلید، Token، Template ID خصوصی یا شماره مشتری در GitHub/Notion ثبت نشود.
+- Production همچنان FROZEN / NO TOUCH است. این تصمیم هیچ مجوزی برای تغییر Flag، Secret، DB، Cron، Release یا ارسال SMS در Production ایجاد نمی‌کند.
+
+### وضعیت Git و Release در شروع این مرحله
+
+- `develop` candidate: `4ce82cb6825e8297321845feefa30c47faa42b2e` (پایه PR #129؛ شامل ادغام PRهای #123 تا #127).
+- `deploy/staging` package HEAD ثبت‌شده در آخرین Refresh: `f5229d19c58882a444b51ea32b587bbda7f8af09`; manifest source: `39b326690feca1e9cc8b03f81d476cf6f2890d34`; build run `46676382191`.
+- طبق مقایسه ثبت‌شده در Issue #33، Develop در آن Refresh پنجاه‌وچهار Commit جلوتر از Source بسته بود؛ این Package نسخه فعلی candidate را شامل نمی‌شود.
+- هویت Runtime زنده پس از آن Package در این مرحله دوباره تأیید نشده است. پیش از QC یا انتشار، `release.json`، `/up` و `/api/v1/meta` باید روی Staging بررسی شوند.
+- PR #129 ابتدا فقط Assertionهای CI را تغییر داد و Red مورد انتظار در run #46911643447 ثبت شد. ادامه همین PR شامل فعال‌سازی محدود Flagهای Staging و اصلاح مستندات است؛ تا CI نهایی سبز، Merge یا Release انجام نمی‌شود.
+
+### گیت انتشار و محدودیت‌ها
+
+- PR #129 هیچ Workflow dispatch یا Deployment انجام نمی‌دهد.
+- Issue #33 همچنان مرجع Release است: CI کامل، Package SHA دقیق، دو Query فقط‌خواندنی Preflight با نتیجه صفر، تأیید مالک مقید به SHA دقیق `deploy/staging`، و سپس بررسی Runtime و QC واقعی لازم است.
+- برای هر Package جدید، تأیید Preflight قبلی خودکار معتبر نیست؛ SHA جدید باید جداگانه بررسی و تأیید شود.
+- هیچ Terminal/SSH از مالک درخواست نشود؛ اقدامات مالک فقط از UIهای cPanel و GitHub Actions انجام می‌شوند.
+- پس از QC، Issueهای مربوط فقط با شواهد واقعی Staging بسته می‌شوند. CI سبز به‌تنهایی Staging verified نیست.
+
+### Rollback
+
+در صورت بروز مشکل UI در Staging، Revert همین PR، بازگشت Flagهای build به وضعیت قبلی و انتشار فقط از مسیر مجاز Issue #33 انجام می‌شود. SMS driver/config فعلی Staging نباید به‌عنوان بخشی از Rollback پرداخت تغییر کند. Production بدون تغییر باقی می‌ماند.
 
 ---
 
