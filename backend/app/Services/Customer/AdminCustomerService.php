@@ -29,7 +29,8 @@ final class AdminCustomerService
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
         private readonly CustomerFinancialSummary $financialSummary,
-    ) {}
+    ) {
+    }
 
     /**
      * @param  array<string, mixed>  $filters
