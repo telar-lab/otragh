@@ -10,6 +10,7 @@ export interface ApiAdminOrder {
   order_type?: string;
   payment_method: string;
   payment_status?: string;
+  payment_reconciliation_required?: boolean;
   invoice_editable?: boolean;
   subtotal: number;
   discount_amount: number;
@@ -101,6 +102,7 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     status: mapStatus(o.status),
     paymentMethod: mapPaymentMethod(o.payment_method),
     paymentStatus: o.payment_status,
+    paymentReconciliationRequired: o.payment_reconciliation_required === true,
     paidAmount: o.paid_amount,
     remainingAmount: o.remaining_amount,
     paymentLinksCount: o.payment_links_count,
