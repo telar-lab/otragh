@@ -8,6 +8,7 @@ use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Support\BusinessDate;
@@ -346,6 +347,15 @@ class SnappfoodSupportTest extends ApiTestCase
         $confirm()->assertOk()
             ->assertJsonPath('data.order.payment_status', 'paid');
 
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => $key,
+        ])->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+            'amount' => 50000,
+            'reason' => 'payload متفاوت با همان کلید',
+            'reference' => 'TEST-REF-001',
+        ])->assertStatus(409);
+
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->id,
@@ -362,6 +372,9 @@ class SnappfoodSupportTest extends ApiTestCase
             'provider_ref' => 'TEST-REF-001',
             'success' => true,
         ]);
+        $attempt = PaymentAttempt::query()->where('payment_id', Payment::query()->where('order_id', $order->id)->value('id'))->firstOrFail();
+        $this->assertSame($admin->id, $attempt->meta['actor_user_id']);
+        $this->assertSame('تأیید مستقل دریافت وجه کارت‌به‌کارت', $attempt->meta['reason']);
         $this->assertDatabaseHas('audit_logs', [
             'action' => 'payment.pos_card_to_card_confirmed',
             'actor_user_id' => $admin->id,
