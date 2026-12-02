@@ -191,7 +191,9 @@ class SnappfoodSupportTest extends ApiTestCase
         $order = Order::query()->findOrFail($response->json('data.order.id'));
         $this->assertSame(PaymentMethod::CardToCard, $order->payment_method);
         $this->assertTrue($order->is_snappfood);
-        $this->assertSame('unknown', $order->effectivePaymentStatus()->value);
+        $this->assertSame('pending', $order->effectivePaymentStatus()->value);
+        $response->assertJsonPath('data.order.payment_status', 'unknown')
+            ->assertJsonPath('data.order.payment_reconciliation_required', true);
         $this->assertDatabaseMissing('payments', ['order_id' => $order->id]);
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
 
@@ -353,6 +355,65 @@ class SnappfoodSupportTest extends ApiTestCase
             'currency' => 'IRT',
             'request_state' => 'manual_settled',
         ]);
+
+        $this->assertDatabaseHas('payment_attempts', [
+            'payment_id' => Payment::query()->where('order_id', $order->id)->value('id'),
+            'attempt_type' => 'reconcile',
+            'provider_ref' => 'TEST-REF-001',
+            'success' => true,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'payment.pos_card_to_card_confirmed',
+            'actor_user_id' => $admin->id,
+            'resource_type' => 'payment',
+        ]);
+
+        // A fresh idempotency key is not a second confirmation: the locked order
+        // already has a paid ledger entry and must reject duplicate settlement.
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+            'amount' => 50000,
+            'reason' => 'تلاش تکراری با کلید جدید',
+        ])->assertUnprocessable();
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+    }
+
+    public function test_card_to_card_confirmation_is_forbidden_to_customer_accounts(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => 'confirmed',
+            'order_type' => 'immediate',
+            'payment_method' => 'card_to_card',
+            'is_snappfood' => true,
+            'subtotal' => 50000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 50000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'pos'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $user = User::query()->findOrFail($customer->user_id);
+        $this->actingAs($user)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+            'amount' => 50000,
+            'reason' => 'تلاش کاربر غیرمجاز',
+        ])->assertForbidden();
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
     }
 
     public function test_snappfood_pos_card_to_card_confirmation_rejects_amount_mismatch(): void
