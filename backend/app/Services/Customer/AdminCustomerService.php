@@ -50,12 +50,12 @@ final class AdminCustomerService
             $phonePattern = '%'.$searchPhone.'%';
 
             $query->where(function (Builder $builder) use ($searchText, $searchPhone, $textPattern, $phonePattern): void {
-                if ($searchText !== '') {
+                if (strlen($searchText) > 0) {
                     $builder->where('search_name', 'like', $textPattern)
                         ->orWhere('search_codes', 'like', $textPattern);
                 }
 
-                if ($searchPhone !== '') {
+                if (strlen($searchPhone) > 0) {
                     if ($searchText !== '') {
                         $builder->orWhere('search_phone', 'like', $phonePattern);
                     } else {
@@ -63,7 +63,7 @@ final class AdminCustomerService
                     }
                 }
 
-                if ($searchText === '' && $searchPhone === '') {
+                if (strlen($searchText) === 0 && strlen($searchPhone) === 0) {
                     $builder->whereRaw('1 = 0');
                 }
             });
