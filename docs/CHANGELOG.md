@@ -9,6 +9,8 @@
 
 ### Tests / Safety
 - تست‌های ساخت بدون Paid، ویرایش بدون تسویه، تأیید دقیق، مبلغ نامنطبق، مجوز، replay، جلوگیری از Payment تکراری و Audit اضافه شدند.
+- تست دو Worker مستقل MySQL/InnoDB برای جلوگیری از تأیید هم‌زمان و ساخت بیش از یک Payment اضافه شد.
+- Runbook اختصاصی QC کارت‌به‌کارت Staging در `docs/payments/SNAPPFOOD_CARD_TO_CARD_QC.md` اضافه شد؛ بررسی رکوردهای قدیمی فقط‌خواندنی و در Issue #132 دنبال می‌شود.
 - بدون Migration، backfill، تغییر سوابق مالی، پرداخت واقعی، پیامک یا عملیات Production.
 - این تغییر تا عبور CI کامل و QC کنترل‌شده روی Staging منتشرشده محسوب نمی‌شود؛ Production همچنان FROZEN / NO TOUCH.
 
