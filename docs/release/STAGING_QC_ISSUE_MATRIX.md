@@ -1,7 +1,7 @@
 # Staging Issue Acceptance Matrix
 
 **Snapshot:** 2026-12-02  
-**Develop baseline observed:** `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c`  
+**Develop baseline observed:** `026901f99ce97449ad0813452fdc0d04a5063f5f`  
 **Release authority:** [Issue #33](https://github.com/telar-lab/otragh/issues/33)
 
 This document separates code delivery from runtime acceptance. A merged PR and green CI do not prove that the same code is deployed or verified on Staging.
@@ -14,8 +14,10 @@ This document separates code delivery from runtime acceptance. A merged PR and g
 - #31 is owner-accepted and closed. The owner confirmed the actual Snappfood flow: order flag identifies the source, payment method is `online` with provider `Snappfood`, and the invoice is Paid when the customer pays at order time. Periodic Snappfood merchant payouts are not per-order reconciliation events.
 - #130 and #132 are closed as not planned because they were based on the superseded assumption that Snappfood customer payment had not yet been received.
 - PR #131 is closed without merge. Its explicit manual-confirmation endpoint, extra reconciliation workflow and related UI must not be merged or deployed.
-- PR #129 merged into `develop` as `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c` after full CI run #46921411021 passed. This only changes Staging build flags/docs; it does not dispatch a release or prove the new package is live.
-- No Staging package/deployment was performed by this documentation update. Production remains FROZEN / NO TOUCH.
+- PR #129 merged into `develop` as `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c` after full CI run #46921411021 passed. This enables payment UI flags in the backend Staging build only; it does not dispatch a release.
+- PR #134 (matrix refresh), #135 (Snappfood policy/ADR supersession), and #136 (historical runtime evidence and current handoff) are merged as documentation-only changes. Current Develop baseline is `026901f99ce97449ad0813452fdc0d04a5063f5f`.
+- Current `deploy/staging` package source remains `39b326690feca1e9cc8b03f81d476cf6f2890d34`, 58 commits behind Develop. The prior 2026-12-01 runtime PASS applies only to its earlier package and is not transferable.
+- No Staging package/deployment was performed by these documentation updates. Production remains FROZEN / NO TOUCH.
 
 ## Issue matrix
 
@@ -36,10 +38,37 @@ This document separates code delivery from runtime acceptance. A merged PR and g
 | [#132 Legacy ledger audit](https://github.com/telar-lab/otragh/issues/132) | Qolzam | Audit proposal depended on the superseded assumption that previous Snappfood Paid rows might be false settlements. | **Closed as not planned 2026-12-02.** | No historical Production query, export, correction or backfill is required. |
 | [#33 Staging release/QC](https://github.com/telar-lab/otragh/issues/33) | Release gate | Authoritative exact-SHA release sequence. PR #129 is merged into `develop`; owner accepted #31; #130/#132 are no longer blockers. | **Open — release and behavioral QC pending.** | Verify current source/package/runtime SHAs; perform exact-SHA read-only DB preflight; obtain owner approval bound to the exact `deploy/staging` SHA before any action that can publish to the Staging runtime; then run the remaining controlled QC. |
 
+## Additional open issue triage — 2026-12-02
+
+The following issues are implementation-integrated or operationally scoped; their remaining acceptance is primarily controlled Staging/runtime verification unless noted.
+
+| Issue | Current evidence / disposition | Remaining work |
+|---|---|---|
+| [#36 Invoice SMS failure](https://github.com/telar-lab/otragh/issues/36) | Staging SMS service is owner-confirmed active; PR #129 preserves its configuration. This does not prove the specific invoice-SMS template/provider path is healthy. | Controlled owner-approved invoice SMS test; sanitized provider result and persisted attempt. No secrets/full phone numbers; no bulk sends. |
+| [#37 Zibal provider](https://github.com/telar-lab/otragh/issues/37) | Zibal Request/Verify/Inquiry implementation integrated through PR #64 and follow-ups; the old Zarinpal mismatch premise is resolved. | Confirm Sandbox mode safely; full Payment Link and Online Checkout Request to redirect to callback to Verify matrix. |
+| [#39 Branch protection](https://github.com/telar-lab/otragh/issues/39) | Secret scan/self-test exists in CI. Branch protection/ruleset enforcement cannot be verified through current connector permissions (403). | Repository owner/admin must inspect Settings → Rules/Rulesets and configure/verify PR, required checks and force-push restrictions for long-lived branches. |
+| [#41–#43 Payment Links / Online Checkout](https://github.com/telar-lab/otragh/issues/41) | Backend persistence/admin lifecycle, public token access/Zibal verification and customer-owned online checkout are integrated through the payment-core PR chain. | Staging Sandbox: token privacy/expiry/disable, amount lock, ownership, Payment Link and Online Checkout round-trips, callback idempotency and invoice/account state. |
+| [#49–#51 D1 payment core](https://github.com/telar-lab/otragh/issues/49) | Atomic active-payment reservation, callback inbox/deduplication, sticky review-required handling, dry-run/manual reconciliation commands and opt-in scheduler are integrated. | Staging callback/concurrency/retry/reconciliation command QC. Scheduler remains disabled; no Cron/environment change without separate approval. |
+| [#56 Payment method choice](https://github.com/telar-lab/otragh/issues/56) | Zibal and public Card-to-Card invoice-link paths are integrated; public Card-to-Card receipt stays pending_review. | Staging verification of both choices, privacy, amount binding, approval/idempotency and Sandbox Zibal behavior. Snappfood is a separate online/Snappfood-provider flow. |
+| [#79 POS draft lifecycle](https://github.com/telar-lab/otragh/issues/79) | PR #81 merged; core refresh restoration was owner-observed on Staging. | Verify successful-submit clear, same-key retry after ambiguous failure, explicit reset, logout/admin isolation and route navigation. |
+| [#82 POS tender states](https://github.com/telar-lab/otragh/issues/82) | PR #85 merged; Cash/Card Reader ledger and method labels integrated. Owner clarified Snappfood is online/Snappfood and not card-to-card. | Staging QC across Cash, Card Reader, Snappfood, public Card-to-Card review, Zibal, reports and filters. |
+| [#83 Customer account/payment](https://github.com/telar-lab/otragh/issues/83) | PRs #94/#95 merged; public link settlement sync and customer session-switch isolation integrated. | Staging QC for invoice paid-state, non-payable settled links, account history, cross-customer isolation and session switching. |
+| [#97 Invoice edit reasons](https://github.com/telar-lab/otragh/issues/97) | PR #100 merged; Persian/English/mixed Unicode reasons and distinct validation/non-editable/409 errors covered by CI. | Staging invoice-edit walkthrough; exact original intermittent failure still not reproduced. |
+| [#109 Checkout validation](https://github.com/telar-lab/otragh/issues/109) | PR #117 merged with quote-bound terms version and structured validation errors. | Verify the original Staging checkout flow with Sandbox/mock and sanitized evidence; no real charge. |
+| [#111 Protected deep links](https://github.com/telar-lab/otragh/issues/111) | PR #112 merged; customer/Admin safe return destinations and role checks integrated. | Staging direct URL, refresh, login restoration, wrong-role and unknown-route QC. |
+| [#114 Hierarchical route policy](https://github.com/telar-lab/otragh/issues/114) | PR #118 merged; /admin/** and /account/** inherit policy while unregistered routes remain 404. | Staging route matrix verification. |
+| [#115 Payment return URL](https://github.com/telar-lab/otragh/issues/115) | PR #127 merged; approved invoice return destination is preserved through reservation reuse and both callback outcomes. | Staging Sandbox success/failure callback redirect QC. |
+
+## Repository integration and governance
+
+- PR #32 is the only remaining open PR. It targets main and is BLOCKED: current comparison reports develop 578 commits ahead and 11 behind main, with merge base fe48031cdb4fdd158759512e991655fcd14b2368. Main-only commits, including direct PaymentReturnUrl commit 694403f..., must be inventoried and deliberately reconciled before any main integration. Do not merge or force-update main.
+- PRs #98 and #108 were closed as stale/superseded; their relevant release/runtime evidence was preserved in PR #136.
+- #39 remains owner/admin-action blocked. Successful CI is not a substitute for enforced branch rules.
+
 ## Required release sequence
 
 1. Do not merge PR #131; it is closed without merge because its proposed Snappfood workflow is not part of the accepted product behavior.
-2. PR #129 is merged at `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c`; its CI passed on the exact PR head.
+2. PR #129 is merged at `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c`; its CI passed on the exact PR head. The current Develop head after documentation-only PRs #134/#135/#136 is `026901f99ce97449ad0813452fdc0d04a5063f5f`.
 3. Build the package using the approved backend Staging publisher only. The historical standalone frontend publisher is not the approved Staging publisher.
 4. Verify package source SHA, package SHA and manifest; perform exact-release read-only DB preflight.
 5. Obtain explicit owner approval bound to the exact 40-character `deploy/staging` SHA. Approval is not reusable for a different SHA.
