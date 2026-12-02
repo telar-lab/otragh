@@ -180,6 +180,7 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('/retention-policy', [AdminRetentionPolicyController::class, 'update']);
 
             Route::post('/orders', [AdminOrderController::class, 'store']);
+            Route::get('/orders/summary', [AdminOrderController::class, 'summary']);
             Route::get('/orders', [AdminOrderController::class, 'index']);
             Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
             Route::patch('/orders/{order}', [AdminOrderController::class, 'update']);
