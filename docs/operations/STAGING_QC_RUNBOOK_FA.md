@@ -296,3 +296,161 @@ Do not infer Staging PASS from CI. Deploy through the approved staging workflow 
 - Admin recovery delivery is now queued through the encrypted `SendAdminPasswordOtpJob` for both known and unknown/ineligible accounts; the provider is no longer called inside the HTTP request. The job must recheck the active challenge, admin role, verified phone and normalized destination; dummy challenges (`user_id=null`) must never deliver.
 - Before PASS, verify sanitized Staging config (`QUEUE_CONNECTION=database`, `CACHE_STORE=database`), `cache_locks` migration/table, recent Cron worker execution and queue processing. Then compare repeated response-time samples for known/unknown requests on Staging; identical enqueue paths are necessary but not sufficient proof of runtime timing equivalence. Keep BLOCKED until evidence is recorded.
 - Do not send a real OTP/SMS without separate owner approval.
+
+
+## الحاقیه وضعیت اجرای Staging — 2026-12-01 (مقدم بر Snapshotهای قدیمی)
+
+این الحاقیه برای QC فعلی بر Snapshotهای قدیمی‌تر همین Runbook اولویت دارد.
+
+### Release مبنای تأییدشده فعلی
+
+- دامنه: `https://dev.otragh3.ir`
+- Source commit: `879680b7b3038b572d2ea131486b32ca5673ade6`
+- Source ref: `develop`
+- Build run: `46598548275`
+- Package HEAD روی `deploy/staging`: `bd15bf2cc25448656458b057112fd8da852d8b36`
+- built_at: `2026-12-01T07:29:40Z`
+
+Snapshot قدیمی ابتدای Runbook (Source `29e74cef...`) تاریخی است و برای Release فعلی معیار مقایسه نیست. Release identity از پاسخ HTTP cache-busting و هر دو فایل release.json روی دیسک تأیید شده است.
+
+### نتیجه QC-01 — Release و سلامت
+
+- Release identity: **PASS**.
+- `/up`: **PASS** — `Application up`؛ پاسخ در 427ms.
+- `/api/v1/meta`: **PASS** — JSON معتبر؛ API `1.0.0`، timezone برابر `Asia/Tehran` و display money unit برابر `toman`.
+- نتیجه QC-01: **PASS**.
+
+پاسخ قبلی plain `/release.json` که Source قدیمی main را نشان می‌داد، همچنان یک ناسازگاری مشاهده‌شده است؛ Cache محتمل است اما بدون Response Headers اثبات نشده است.
+
+### وضعیت سناریوهای رفتاری
+
+- QC-02 — Admin Authentication: **NOT RUN**.
+- QC-03 — Access Control & Privacy: **NOT RUN**.
+- QC-04 تا QC-13: **NOT RUN** مگر جایی که بعداً شواهد مالک ثبت شود.
+- CI، Release identity و Health جایگزین Behavioral QC نیستند.
+
+### گام بعدی کنترل‌شده
+
+ابتدا QC-02 را با حساب تست مدیر مجاز روی Staging اجرا کنید:
+1. صفحه ورود مدیریت را باز کنید و با حساب تست وارد شوید.
+2. صفحه محافظت‌شده را Refresh کنید و ماندگاری Session را بررسی کنید.
+3. Logout کنید و مسیر محافظت‌شده را دوباره باز کنید؛ باید دسترسی رد شود.
+
+فقط نتیجه هر مرحله را گزارش کنید. Cookie، Token، رمز عبور، شماره تلفن یا داده مشتری را ارسال نکنید. اگر حساب تست مجاز در دسترس نیست، QC-02 را **BLOCKED** ثبت کنید و از حساب واقعی مشتری/کارمند بدون مجوز استفاده نکنید.
+
+پس از QC-02، QC-03 را با بررسی read-only صفحات عمومی و پاسخ endpointهای Admin بدون Session معتبر انجام دهید. هیچ داده‌ای را تغییر ندهید.
+
+ممنوعیت‌ها پابرجاست: هیچ SMS واقعی، پرداخت واقعی، عملیات مالی، SQL تغییردهنده، تغییر Cron/env/DB، Migration یا اقدام روی Production. Production همچنان **FROZEN / NO TOUCH** است.
+
+
+### نتیجه مالک — QC-02 Admin Authentication (2026-12-01)
+
+مالک پس از اجرای تست‌های ورود مدیر، Refresh صفحه محافظت‌شده، Logout و تلاش مجدد برای دسترسی به مسیر محافظت‌شده گزارش کرد: «همه چیز درست و عالی و رفتارها همونجوری که باید هست».
+
+- QC-02 — Admin Authentication & Session: **PASS (owner-confirmed)**.
+- جزئیات حساس ورود، حساب، Cookie و Token در گزارش ثبت نشده‌اند.
+- QC-03 — Access Control & Privacy: **NOT RUN** و همچنان مرحله بعدی است.
+- QC-04 تا QC-13: **NOT RUN** مگر پس از ثبت شواهد مستقل.
+
+
+
+## 2026-12-01 — Owner-reported customer order flow observations (follow-up)
+
+These are owner-reported Staging observations. They are recorded as partial/failed behavioral evidence, not as a full pass of the related QC scenarios.
+
+### Observed results
+
+- The owner created an order and generated its invoice.
+- The owner initiated sending the order invoice by SMS and sending the payment link by SMS; the payment gateway page opened. This records that the owner observed these actions working. It does not establish successful payment, provider delivery, or a verified payment callback.
+- In the Admin panel, the newly created order's items/details/reports were initially absent. After a manual page refresh, they appeared. Treat this as a confirmed UI/data-refresh defect for investigation; persistence appears to have succeeded, but the root cause is unknown.
+- The customer-facing main website/order flow did not behave correctly.
+- On attempting online payment, the application displayed: `The given data was invalid.`. No successful payment was reported.
+
+### QC status adjustment
+
+- QC-03 Access Control & Privacy: remains NOT RUN. The report does not establish unauthenticated Admin rejection or public-data privacy checks.
+- QC-04 Storefront & Cart: FAIL (owner-reported). Customer-facing storefront/order flow did not complete as expected. Exact failing request, page, and reproduction path still need to be isolated.
+- QC-06 Orders & Invoice: FAIL (owner-reported, partial). The new order's details were not visible in the Admin UI until manual refresh. After refresh, they appeared. Investigate client-side cache/state invalidation, list/detail refresh behavior, and API response timing before choosing a fix.
+- QC-08 Payment Link: PARTIAL evidence only. The link was sent and gateway page opened, but this alone does not prove payment-link correctness or successful payment.
+- QC-09 Zibal/online payment: FAIL (owner-reported validation response). The attempt returned `The given data was invalid.`; no successful payment/callback/verification is confirmed. Do not retry with real funds or change merchant settings during QC.
+
+### Follow-up TODOs (Staging only)
+
+1. Reproduce the customer-facing storefront and order journey from a clean browser session; record the exact page/step, sanitized request/response, and whether the issue occurs before order creation or at checkout.
+2. Trace the `The given data was invalid.` response to its originating validation layer and field errors (frontend payload, API FormRequest/validator, payment initiation contract, or gateway adapter). Record sanitized field names only; never log tokens, phone numbers, or customer data.
+3. Verify that the frontend checkout payload matches the backend's current request contract and that validation errors are mapped to useful customer-facing messages.
+4. Investigate why a newly created order's items/reports were absent until Admin page refresh; check query invalidation/refetch, optimistic state, route navigation state, and API cache behavior. Confirm whether the order list, detail, and reports share the same stale state.
+5. Re-run the affected flows after a fix using synthetic Staging data; verify first-load visibility without manual refresh, then verify refresh persistence.
+6. Verify payment initiation and callback/verification only with a confirmed sandbox merchant or mocks. Do not perform a real charge.
+7. Confirm SMS driver/mode and treat the owner-reported SMS sends as already performed; no additional real SMS tests without explicit separate authorization.
+
+### Safety and release gate
+
+No root cause or code fix is asserted by this report. Do not change Production, Staging environment variables, Cron, scheduler, database records, or merchant configuration as part of this follow-up. No real payment is authorized. Production remains FROZEN / NO TOUCH.
+
+
+### GitHub follow-up issues created
+
+Both owner-reported failures were classified as **QC Bug Report** and entered for later reproduction/root-cause work:
+- #109 — [Customer storefront checkout returns validation error](https://github.com/telar-lab/otragh/issues/109)
+- #110 — [Newly created order details appear in Admin only after refresh](https://github.com/telar-lab/otragh/issues/110)
+
+These issues do not assert a root cause or authorize code/deployment changes. Reproduce on Staging with synthetic data before implementation.
+
+
+## 2026-12-01 — Owner-reported auth deep-link behavior
+
+### Observed Staging behavior
+
+- After logout, opening `/admin/pos` displayed the Admin login page. After successful login, the app navigated to the Admin home/dashboard rather than restoring `/admin/pos`.
+- After logout, opening `/orders` displayed the public homepage. The intended contract for this path has not yet been established from the route map; it may be a protected customer order-history route, public order-tracking route, or undefined route.
+- No unauthorized data exposure was reported. These observations do not establish an authorization bypass.
+
+### QC-03 status
+
+- Admin UI route guard: **PARTIAL PASS (owner-observed)** — a guest was redirected to Admin login when opening `/admin/pos`.
+- Intended destination restoration: **FAIL (owner-observed UX behavior)** — successful login did not return to `/admin/pos`.
+- Customer `/orders` route classification: **BLOCKED / NEEDS CODE AUDIT** — actual route intent and route definition have not yet been verified.
+- Backend/API access control and public-data privacy checks: **NOT RUN**. Therefore QC-03 overall is **INCOMPLETE**, not PASS.
+
+### Recommended UX contract
+
+For a valid protected deep link, redirect guests to the appropriate login page, preserve only a validated same-origin relative destination (including safe query parameters), then re-check role and resource ownership after login before returning to that destination. Invalid or unauthorized destinations must show a clear safe fallback. Unknown routes should render a real not-found state rather than silently showing the homepage. Never place tokens, OTPs, cookies, PII, or sensitive identifiers in a return URL. Client route guards are UX only; backend authorization remains mandatory.
+
+The exact intended behavior for `/orders` must be decided after auditing current route definitions and product intent. If it is customer order history, it should require customer authentication and return there after login; if public order tracking, it needs an explicitly safe public lookup contract.
+
+### Follow-up issue
+
+- #111 — [Preserve intended protected destination after login](https://github.com/telar-lab/otragh/issues/111) — classified as **UI Feature / Change Request**. It includes route classification, safe return-path validation, role/ownership re-checks, and test-first acceptance criteria.
+
+No code, route configuration, authentication policy, backend, database, environment, Cron, deployment, SMS, or payment changes were made. Production remains FROZEN / NO TOUCH.
+
+
+### Code-level root-cause confirmation — exact Staging source SHA
+
+Read-only review was performed against the exact deployed source commit `879680b7b3038b572d2ea131486b32ca5673ade6` (package `bd15bf2cc25448656458b057112fd8da852d8b36`):
+
+- `src/router.ts` recognizes `/orders` as a customer account orders route.
+- `src/App.tsx` redirects a guest from `/orders` to login only when a valid `invoice` query parameter exists. Bare `/orders` stays in the public view.
+- `src/components/PublicView.tsx` renders the account modal only when both `showMyAccountModal` and `currentUser` are truthy. This explains why a guest at bare `/orders` sees the public homepage.
+- `src/App.tsx` unconditionally navigates to `/admin` after Admin login success, discarding the original requested Admin tab/path. This explains the `/admin/pos` → login → `/admin` behavior.
+- `backend/routes/api.php` groups customer order endpoints under `auth:sanctum` + `role:customer`, and Admin APIs under `auth:sanctum` + `role:admin`. This is source-level evidence only; live unauthenticated API response codes/data were not independently observed in this QC step.
+
+Issue #111 has been reclassified as **QC Bug Report** and updated with these exact code findings and regression-test acceptance criteria. No code change or test execution has occurred yet.
+
+### Revised next step
+
+Start Issue #111 on a short-lived branch from refreshed `develop`: write failing tests for Admin deep-link restoration, guest `/orders` customer-login flow, invalid return paths/open-redirect rejection, wrong-role access, and unknown routes. Only then implement. Keep QC-03 overall INCOMPLETE until live API authorization and public-data privacy checks are independently verified.
+
+## وضعیت فعلی Release و QC — 2026-12-02
+
+این بخش بر Snapshotهای تاریخی همین Runbook مقدم است:
+
+- Develop پس از PRهای #129، #134 و #135 در SHA برابر `9b26ae4a754ed49ae8e3647803a7b2f0313e07e8` قرار دارد.
+- Package فعلی شاخه `deploy/staging` برابر `f5229d19c58882a444b51ea32b587bbda7f8af09` است و Manifest آن Source برابر `39b326690feca1e9cc8b03f81d476cf6f2890d34` و Build Run برابر `46676382191` را نشان می‌دهد.
+- Develop نسبت به Source بسته فعلی 57 commit جلوتر است. Runtime verification مورخ 2026-12-01 مربوط به Package قدیمی‌تر با Source برابر `879680b7b3038b572d2ea131486b32ca5673ade6` بود و PASS آن به Package فعلی منتقل نمی‌شود.
+- PR #129 در Develop ادغام شده و پرچم‌های پرداخت فقط در Backend Staging build فعال‌اند؛ هیچ workflow dispatch یا انتشار جدیدی انجام نشده است.
+- پیش از QC رفتاری روی Release جدید، باید Package SHA دقیق، دو Query فقط‌خواندنی Preflight، تأیید مالک برای همان SHA، و سپس Runtime identity، `/up` و `/api/v1/meta` دوباره بررسی شوند.
+- Issue #109 پس از ادغام اصلاح checkout همچنان منتظر تأیید رفتاری روی Staging است؛ Issue #110 بسته شده؛ اصلاح مسیرهای عمیق از PR #112 و سیاست سلسله‌مراتبی از PR #118 در Develop ادغام شده‌اند، اما QC رفتاری Staging آن‌ها هنوز باید ثبت شود.
+- Snappfood طبق تصمیم مالک در 2026-12-02 با نشانگر منبع، روش `online` و Provider `Snappfood` ثبت می‌شود و هنگام پرداخت مشتری Paid است؛ واریز دوره‌ای پلتفرم، رویداد تسویه جداگانه برای هر فاکتور نیست. ADR-019 برای این دامنه superseded شده است.
+- هیچ SMS واقعی یا پرداخت واقعی بدون مجوز جداگانه انجام نشود. Production همچنان FROZEN / NO TOUCH است.
