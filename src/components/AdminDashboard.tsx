@@ -1714,7 +1714,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const normPayStatus = normalizePaymentStatus(order.paymentStatus);
         if (historyPaymentStatusFilter === 'paid' && normPayStatus !== 'paid') return false;
         if (historyPaymentStatusFilter === 'unpaid' && normPayStatus !== 'unpaid') return false;
-        if (historyPaymentStatusFilter === 'pending' && normPayStatus !== 'pending' && normPayStatus !== 'processing') return false;
+        if (historyPaymentStatusFilter === 'pending' && !['pending', 'processing', 'unknown', 'review_required'].includes(normPayStatus)) return false;
         if (historyPaymentStatusFilter === 'failed' && normPayStatus !== 'failed' && normPayStatus !== 'cancelled' && normPayStatus !== 'expired') return false;
       }
 
