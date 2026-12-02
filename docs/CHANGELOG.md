@@ -932,3 +932,10 @@
 - Date-only `from`/`to` filters use inclusive Asia/Tehran calendar days converted to UTC; exact date-time values remain supported.
 - Added `GET /api/v1/admin/orders/summary`; count includes all matching orders, while monetary totals exclude cancelled and voided orders.
 - OpenAPI and `docs/backend/ADMIN_ORDERS_API.md` describe filters, pagination, status/payment semantics, and timestamp fields.
+
+## Admin Customer Search and Financial Totals — Issue #28 (2026-12-02)
+
+- Added normalized customer search columns for names, Iranian phone numbers and customer codes, with a chunked backfill and model-save maintenance.
+- Search normalizes Arabic/Persian letter variants, Persian/Arabic digits, ZWNJ/format characters, `0098`' phone prefixes and last-four-digit queries.
+- Admin customer list/detail top-level `total_orders`' and `total_spent`' now derive from the live `CustomerFinancialSummary`' definition; sorting uses matching server-side subqueries.
+- Pagination remains capped at 100; OpenAPI and customer search/financial-summary docs record the contract and the Staging database engine/collation verification gap.

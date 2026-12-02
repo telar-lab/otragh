@@ -859,10 +859,39 @@ paths:
   /admin/customers:
     get:
       summary: List admin customers
-      description: Admin-only customer data. Customer notes are limited to 500 characters. customer_source is non-null, defaults to direct, and accepts direct or snappfood. Internal customer_source classification is not part of customer-facing APIs.
+      description: Admin-only customer data. Search normalizes Persian/Arabic letter variants, Persian/Arabic digits, ZWNJ, Iranian phone prefixes and customer codes. per_page is capped at 100. Customer notes are limited to 500 characters. customer_source is non-null, defaults to direct, and accepts direct or snappfood.
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          description: Values above 100 are clamped to 100.
+          schema: { type: integer, minimum: 1, default: 25, maximum: 100 }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [created_at, name, total_orders, total_spent], default: created_at }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+        - name: segment
+          in: query
+          schema: { type: string, enum: [all, birthday_today, inactive, churn], default: all }
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
       responses:
         '200':
-          description: Paginated customers
+          description: Paginated customers with current financial totals and pagination metadata
     post:
       summary: Create unclaimed customer
       description: Customer notes accept at most 500 characters; customer_source is non-null, defaults to direct, and accepts direct or snappfood. It is an admin-only internal classification.

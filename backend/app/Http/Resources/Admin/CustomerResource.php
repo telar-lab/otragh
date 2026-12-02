@@ -13,6 +13,11 @@ class CustomerResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $financialSummary = $this->resource->getAttribute('financial_summary');
+        if (! is_array($financialSummary)) {
+            $financialSummary = app(CustomerFinancialSummary::class)->calculate($this->resource);
+        }
+
         return [
             'id' => $this->id,
             'name' => $this->name,
@@ -27,9 +32,9 @@ class CustomerResource extends JsonResource
             'created_by_admin' => $this->created_by_admin,
             'is_claimed' => $this->isClaimed(),
             'claimed_at' => $this->claimed_at?->toIso8601String(),
-            'total_orders' => $this->total_orders,
-            'total_spent' => $this->total_spent,
-            'financial_summary' => $this->financial_summary ?? app(CustomerFinancialSummary::class)->calculate($this->resource),
+            'total_orders' => (int) ($financialSummary['order_count'] ?? 0),
+            'total_spent' => (int) ($financialSummary['paid_amount'] ?? 0),
+            'financial_summary' => $financialSummary,
             'archived_at' => $this->archived_at?->toIso8601String(),
             'version' => $this->version,
             'created_at' => $this->created_at?->toIso8601String(),
