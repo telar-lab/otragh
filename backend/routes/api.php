@@ -184,6 +184,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/orders', [AdminOrderController::class, 'index']);
             Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
             Route::patch('/orders/{order}', [AdminOrderController::class, 'update']);
+            Route::post('/orders/{order}/card-to-card/confirm', [AdminOrderController::class, 'confirmSnappfoodCardToCard']);
             Route::post('/orders/{order}/transitions', [AdminOrderController::class, 'transitions']);
             Route::post('/orders/{order}/void', [AdminOrderController::class, 'void']);
             Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice']);
