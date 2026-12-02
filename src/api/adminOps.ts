@@ -86,7 +86,7 @@ export function mapSmsDelivery(m: ApiSmsMessage): SmsDelivery {
 
 export async function fetchAdminDashboard(range?: string): Promise<AdminDashboardData> {
   await ensureCsrfCookie();
-  const suffix = range && range !== 'all' ? `?range=${encodeURIComponent(range)}` : '';
+  const suffix = range ? `?range=${encodeURIComponent(range)}` : '';
   return apiGet<AdminDashboardData>(`/api/v1/admin/dashboard${suffix}`);
 }
 
