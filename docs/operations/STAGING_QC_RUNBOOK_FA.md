@@ -91,10 +91,11 @@
 - هیچ Order تکراری با Retry ساخته نشود.
 
 ### QC-05 — POS، سفارش حضوری و سفارش Snappfood
+**Gate:** این سناریو فقط پس از ادغام اصلاح Issue #31 و تأیید Runtime SHA بسته Staging اجرا شود؛ Package فعلی هنوز نگاشت قدیمی `card_to_card` را دارد.
 1. یک مشتری مصنوعی با برچسب QC ایجاد کنید.
 2. یک سفارش POS با روش Cash و یک سفارش جداگانه با روش Card Reader ثبت کنید؛ انتخاب Card Reader پس از تأیید اپراتور روی دستگاه فیزیکی انجام می‌شود.
 3. یک سفارش ورودی از Snappfood را با نشانگر Snappfood ثبت/بررسی کنید؛ روش پرداخت باید `online` و ارائه‌دهنده `Snappfood` باشد.
-4. وضعیت سفارش Snappfood باید پس از پرداخت مشتری در Snappfood، Paid باشد؛ منتظر واریز دوره‌ای Snappfood به حساب پذیرنده نمی‌مانیم.
+4. در دفتر پرداخت، دقیقاً یک Payment با `provider=Snappfood`، `status=paid`، مبلغ دقیق، `currency=IRT`، `request_state=snappfood_paid` و `paid_at` ثبت شده باشد. وضعیت فاکتور باید Paid باشد؛ منتظر واریز دوره‌ای Snappfood به حساب پذیرنده نمی‌مانیم.
 5. برای Snappfood هیچ تأیید دستی کارت‌به‌کارت، دلیل/مرجع بانکی یا PaymentAttempt از نوع Reconcile اجرا نکنید.
 6. مسیر عمومی Payment Link با روش Card-to-Card را جداگانه بررسی کنید؛ ارسال رسید مشتری باید تا تأیید مجاز اپراتور `pending_review` بماند.
 
