@@ -964,3 +964,11 @@
 - ADR-019 is superseded for Snappfood POS. The proposed manual card-to-card confirmation implementation in PR #131 was closed without merge; Issues #130 and #132 were closed as not planned.
 - Public customer Card-to-Card invoice-link receipt review remains a separate `pending_review` flow.
 - No application code, database migration, historical ledger update, real payment, Staging deployment, or Production operation was performed by this documentation update. Production remains FROZEN / NO TOUCH.
+
+
+## Staging runtime evidence and release baseline refresh — 2026-12-02
+
+- Preserved the owner-reported 2026-12-01 Staging runtime identity/health verification as historical evidence, explicitly scoped to package `bd15bf2cc25448656458b057112fd8da852d8b36` / source `879680b7b3038b572d2ea131486b32ca5673ade6`.
+- Current Develop after PRs #129/#134/#135 is `9b26ae4a754ed49ae8e3647803a7b2f0313e07e8`; current `deploy/staging` remains `f5229d19c58882a444b51ea32b587bbda7f8af09`, whose manifest source is `39b326690feca1e9cc8b03f81d476cf6f2890d34` (build run #46676382191).
+- Develop is 57 commits ahead of the current Staging package source. Runtime identity and the exact-SHA DB preflight/owner approval must be reverified for any new package; historical PASS evidence does not transfer.
+- No workflow dispatch, deployment, database, SMS, payment or Production action was performed. Production remains FROZEN / NO TOUCH.

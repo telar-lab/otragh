@@ -14,19 +14,24 @@
 
 ### وضعیت Git و Release در شروع این مرحله
 
-- `develop` candidate: `4ce82cb6825e8297321845feefa30c47faa42b2e` (پایه PR #129؛ شامل ادغام PRهای #123 تا #127).
+- `develop` candidate: `9b26ae4a754ed49ae8e3647803a7b2f0313e07e8` (پس از ادغام PRهای #129، #134 و #135).
 - `deploy/staging` package HEAD ثبت‌شده در آخرین Refresh: `f5229d19c58882a444b51ea32b587bbda7f8af09`; manifest source: `39b326690feca1e9cc8b03f81d476cf6f2890d34`; build run `46676382191`.
-- طبق مقایسه ثبت‌شده در Issue #33، Develop در آن Refresh پنجاه‌وچهار Commit جلوتر از Source بسته بود؛ این Package نسخه فعلی candidate را شامل نمی‌شود.
-- هویت Runtime زنده پس از آن Package در این مرحله دوباره تأیید نشده است. پیش از QC یا انتشار، `release.json`، `/up` و `/api/v1/meta` باید روی Staging بررسی شوند.
-- PR #129 ابتدا فقط Assertionهای CI را تغییر داد و Red مورد انتظار در run #46911643447 ثبت شد. ادامه همین PR شامل فعال‌سازی محدود Flagهای Staging و اصلاح مستندات است؛ تا CI نهایی سبز، Merge یا Release انجام نمی‌شود.
+- مقایسه دقیق Source بسته `39b326690feca1e9cc8b03f81d476cf6f2890d34` با Develop فعلی نشان می‌دهد Develop تعداد 57 Commit جلوتر است؛ این Package نسخه فعلی candidate را شامل نمی‌شود.
+- Runtime verification ثبت‌شده در 2026-12-01 برای Package قدیمی‌تر با Source `879680b7b3038b572d2ea131486b32ca5673ade6` PASS شد؛ این نتیجه به Package فعلی `39b326...` منتقل نمی‌شود. هویت Runtime برای Package فعلی هنوز دوباره تأیید نشده است.
+- PR #129 در `develop` ادغام شده است (merge commit `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c`)؛ CI روی PR head `ff63de6e3db161129b999e627f8b6d57e822dc4c` با Run #46921411021 موفق شد. ادغام، workflow dispatch یا انتشار جدید انجام نداده است.
 
 ### گیت انتشار و محدودیت‌ها
 
-- PR #129 هیچ Workflow dispatch یا Deployment انجام نمی‌دهد.
-- Issue #33 همچنان مرجع Release است: CI کامل، Package SHA دقیق، دو Query فقط‌خواندنی Preflight با نتیجه صفر، تأیید مالک مقید به SHA دقیق `deploy/staging`، و سپس بررسی Runtime و QC واقعی لازم است.
+- PR #129 هیچ Workflow dispatch یا Deployment انجام نداده است.
+- Issue #33 همچنان مرجع Release است: Package جدید باید از Develop فعلی ساخته شود؛ سپس SHA دقیق Package، دو Query فقط‌خواندنی Preflight با نتیجه صفر، تأیید مالک مقید به همان SHA، و بررسی مجدد Runtime و QC واقعی لازم است. تأییدهای قبلی برای SHAهای متفاوت معتبر نیستند.
 - برای هر Package جدید، تأیید Preflight قبلی خودکار معتبر نیست؛ SHA جدید باید جداگانه بررسی و تأیید شود.
 - هیچ Terminal/SSH از مالک درخواست نشود؛ اقدامات مالک فقط از UIهای cPanel و GitHub Actions انجام می‌شوند.
 - پس از QC، Issueهای مربوط فقط با شواهد واقعی Staging بسته می‌شوند. CI سبز به‌تنهایی Staging verified نیست.
+
+### مراجع Runtime QC تاريخي
+
+- [STAGING_RUNTIME_VERIFICATION_2026-12-01.md](../operations/STAGING_RUNTIME_VERIFICATION_2026-12-01.md) — نتیجه اولیه mismatch و بررسی health برای Package مورخ 2026-12-01.
+- [STAGING_RUNTIME_VERIFICATION_FOLLOWUP_2026-12-01.md](../operations/STAGING_RUNTIME_VERIFICATION_FOLLOWUP_2026-12-01.md) — تأیید نهایی cache-busting و health برای Source `879680b7...`؛ صرفاً تاریخی و غیرقابل تعمیم به Package جدید.
 
 ### Rollback
 
