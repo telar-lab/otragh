@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
@@ -149,6 +150,21 @@ class Phase4AcceptanceTest extends ApiTestCase
         ]);
         $oldOrder->forceFill(['created_at' => $oldCreatedAt])->save();
 
+        for ($index = 1; $index <= 11; $index++) {
+            OrderItem::query()->create([
+                'order_id' => $oldOrder->id,
+                'menu_item_id' => null,
+                'name' => 'All-time item '.$index,
+                'unit' => 'portion',
+                'unit_price' => 1000,
+                'quantity' => 1,
+                'line_subtotal' => 1000,
+                'tax_amount' => 0,
+                'discount_amount' => 0,
+                'sort_order' => $index,
+            ]);
+        }
+
         Order::query()->create([
             'order_number' => 'T-ALLTIME-CURRENT',
             'customer_id' => Customer::factory()->create()->id,
@@ -174,7 +190,8 @@ class Phase4AcceptanceTest extends ApiTestCase
             ->assertJsonPath('data.sales.orders_count', 2)
             ->assertJsonPath('data.sales.total_amount', 30000)
             ->assertJsonPath('data.orders.completed_count', 2)
-            ->assertJsonPath('data.orders.pending_count', 0);
+            ->assertJsonPath('data.orders.pending_count', 0)
+            ->assertJsonCount(11, 'data.top_items');
     }
 
     public function test_phase4_online_payment_callback_marks_paid(): void
