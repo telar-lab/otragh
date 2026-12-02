@@ -1935,7 +1935,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     const reasonValidation = validateInvoiceEditReason(cardToCardConfirmReason);
-    if (!reasonValidation.ok) {
+    if (reasonValidation.ok === false) {
       setCardToCardConfirmError(reasonValidation.message);
       return;
     }
