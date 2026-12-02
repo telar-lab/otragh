@@ -465,6 +465,49 @@ class SnappfoodSupportTest extends ApiTestCase
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
     }
 
+    public function test_confirmation_rejects_non_snappfood_or_non_pos_orders(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $pos = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $storefront = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+
+        foreach ([
+            ['channel' => $pos, 'is_snappfood' => false],
+            ['channel' => $storefront, 'is_snappfood' => true],
+        ] as $case) {
+            $order = Order::query()->create([
+                'order_number' => 'T-'.Str::upper(Str::random(8)),
+                'customer_id' => $customer->id,
+                'sales_channel_id' => $case['channel']->id,
+                'status' => 'confirmed',
+                'order_type' => 'immediate',
+                'payment_method' => 'card_to_card',
+                'is_snappfood' => $case['is_snappfood'],
+                'subtotal' => 50000,
+                'discount_amount' => 0,
+                'tax_amount' => 0,
+                'delivery_fee' => 0,
+                'total_amount' => 50000,
+                'delivery_address_snapshot' => [],
+                'accepted_terms_version' => 0,
+                'accepted_terms_hash' => hash('sha256', 'pos'),
+                'accepted_terms_at' => now('UTC'),
+                'version' => 1,
+            ]);
+
+            $this->actingAs($admin)->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => (string) Str::uuid(),
+            ])->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+                'amount' => 50000,
+                'reason' => 'تلاش برای تسویه سفارش خارج از دامنه',
+            ])->assertUnprocessable()->assertJsonValidationErrors('order');
+
+            $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+        }
+    }
+
     public function test_snappfood_pos_card_to_card_confirmation_rejects_amount_mismatch(): void
     {
         $admin = User::factory()->admin()->create();
@@ -489,6 +532,12 @@ class SnappfoodSupportTest extends ApiTestCase
             'accepted_terms_at' => now('UTC'),
             'version' => 1,
         ]);
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+                'amount' => 50000,
+                'reason' => 'درخواست بدون کلید',
+            ])->assertUnprocessable()->assertJsonValidationErrors('Idempotency-Key');
 
         $this->actingAs($admin)->withHeaders([
             ...$this->sessionHeaders(),
