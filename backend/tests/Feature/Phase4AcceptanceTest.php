@@ -172,7 +172,9 @@ class Phase4AcceptanceTest extends ApiTestCase
             ->getJson('/api/v1/admin/dashboard?range=all')
             ->assertOk()
             ->assertJsonPath('data.sales.orders_count', 2)
-            ->assertJsonPath('data.sales.total_amount', 30000);
+            ->assertJsonPath('data.sales.total_amount', 30000)
+            ->assertJsonPath('data.orders.completed_count', 2)
+            ->assertJsonPath('data.orders.pending_count', 0);
     }
 
     public function test_phase4_online_payment_callback_marks_paid(): void
