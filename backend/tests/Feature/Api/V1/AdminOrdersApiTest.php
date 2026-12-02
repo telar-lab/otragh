@@ -10,6 +10,7 @@ use App\Models\StoreSetting;
 use App\Models\User;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
@@ -37,7 +38,9 @@ class AdminOrdersApiTest extends ApiTestCase
         ]);
 
         $admin = User::factory()->admin()->create();
-        $response = $this->actingAs($admin)->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders?per_page=10');
+        Auth::forgetGuards();
+        $this->actingAs($admin);
+        $response = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders?per_page=10');
 
         $response->assertOk()
             ->assertJsonPath('data.0.id', $second->id)
@@ -61,7 +64,9 @@ class AdminOrdersApiTest extends ApiTestCase
         ]);
 
         $admin = User::factory()->admin()->create();
-        $response = $this->actingAs($admin)->withHeaders($this->sessionHeaders())->getJson(
+        Auth::forgetGuards();
+        $this->actingAs($admin);
+        $response = $this->withHeaders($this->sessionHeaders())->getJson(
             '/api/v1/admin/orders?from=2026-12-02&to=2026-12-02',
         );
 
@@ -81,7 +86,9 @@ class AdminOrdersApiTest extends ApiTestCase
         $voided->forceFill(['status' => OrderStatus::Voided])->save();
 
         $admin = User::factory()->admin()->create();
-        $response = $this->actingAs($admin)->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders/summary');
+        Auth::forgetGuards();
+        $this->actingAs($admin);
+        $response = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders/summary');
 
         $response->assertOk()
             ->assertJsonPath('data.count', 4)
