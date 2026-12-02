@@ -1902,6 +1902,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         freshOrder.paymentMethod !== 'card_to_card'
         || freshOrder.isSnappfood !== true
         || freshOrder.paymentStatus !== 'unknown'
+        || freshOrder.paymentReconciliationRequired !== true
       ) {
         setOrders((prev) => prev.map((row) => row.id === freshOrder.id ? freshOrder : row));
         setAdminToast({ message: 'وضعیت این فاکتور تغییر کرده است؛ اطلاعات تازه دریافت شد.', type: 'error' });
@@ -4887,7 +4888,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </button>
                             )}
 
-                            {isApiConnected && order.isSnappfood === true && order.paymentMethod === 'card_to_card' && order.paymentStatus === 'unknown' && (
+                            {isApiConnected && order.isSnappfood === true && order.paymentMethod === 'card_to_card' && order.paymentStatus === 'unknown' && order.paymentReconciliationRequired === true && (
                               <button
                                 type="button"
                                 onClick={() => { void handleStartConfirmSnappfoodTransfer(order); }}
