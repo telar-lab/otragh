@@ -43,7 +43,7 @@ final class AdminCustomerService
             $query->whereNull('archived_at');
         }
 
-        if (! empty($filters['search'])) {
+        if (empty($filters['search']) === false) {
             $searchText = CustomerSearchNormalizer::text((string) $filters['search']);
             $searchPhone = CustomerSearchNormalizer::phone((string) $filters['search']);
             $textPattern = '%'.$searchText.'%';
@@ -71,11 +71,11 @@ final class AdminCustomerService
 
         $this->applySegment($query, (string) ($filters['segment'] ?? 'all'));
 
-        if (! empty($filters['from'])) {
+        if (empty($filters['from']) === false) {
             $query->where('created_at', '>=', $filters['from']);
         }
 
-        if (! empty($filters['to'])) {
+        if (empty($filters['to']) === false) {
             $query->where('created_at', '<=', $filters['to']);
         }
 
@@ -445,7 +445,7 @@ final class AdminCustomerService
 
     private function assertCustomerCodeAvailable(string $code, ?int $ignoreId = null): void
     {
-        if (!CustomerSubscriptionCode::isValidShape($code)) {
+        if (CustomerSubscriptionCode::isValidShape($code) === false) {
             throw ValidationException::withMessages([
                 'customer_code' => [CustomerSubscriptionCode::INVALID_MESSAGE],
             ]);
