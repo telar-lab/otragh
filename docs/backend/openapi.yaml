@@ -843,6 +843,50 @@ paths:
       responses:
         '200':
           description: Server-calculated sales, payment, order, customer and top-item summaries for the requested range
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      range:
+                        type: object
+                        properties:
+                          from: { type: string, format: date-time }
+                          to: { type: string, format: date-time }
+                      sales:
+                        type: object
+                        properties:
+                          total_amount: { type: integer }
+                          orders_count: { type: integer }
+                          average_ticket: { type: integer }
+                      orders:
+                        type: object
+                        properties:
+                          completed_count: { type: integer }
+                          pending_count: { type: integer, description: Includes pending and confirmed orders. }
+                      payments:
+                        type: object
+                        properties:
+                          paid_amount: { type: integer }
+                          by_method:
+                            type: object
+                            additionalProperties: { type: integer }
+                      customers:
+                        type: object
+                        properties:
+                          new_count: { type: integer }
+                      top_items:
+                        type: array
+                        description: All matching items for range=all; limited to top 10 for other ranges.
+                        items:
+                          type: object
+                          properties:
+                            name: { type: string }
+                            quantity: { type: number }
+                            revenue: { type: integer }
         '422':
           description: Unsupported range or invalid custom date bounds
   /admin/shifts:
