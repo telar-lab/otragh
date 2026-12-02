@@ -724,8 +724,8 @@ final class OrderService
     }
 
     /**
-     * Record a manually confirmed POS tender exactly once.
-     * Card-to-card is accepted only for Snappfood POS orders.
+     * Record synchronous cash/card-reader POS tenders exactly once.
+     * Asynchronous card-to-card transfers use the explicit confirmation workflow.
      */
     private function settlePosTender(Order $order, User $actor): void
     {
