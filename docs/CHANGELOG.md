@@ -932,3 +932,10 @@
 - Date-only `from`/`to` filters use inclusive Asia/Tehran calendar days converted to UTC; exact date-time values remain supported.
 - Added `GET /api/v1/admin/orders/summary`; count includes all matching orders, while monetary totals exclude cancelled and voided orders.
 - OpenAPI and `docs/backend/ADMIN_ORDERS_API.md` describe filters, pagination, status/payment semantics, and timestamp fields.
+
+## Payment Return URL Safety — Issue #115 (2026-12-02)
+
+- Payment return URLs are restricted to the application origin or explicit host allowlist, exact `/orders` path and approved `invoice`/`orderId` query keys; external, protocol-relative and other paths are rejected.
+- Active payment reservation reuse fills a missing return destination with the first accepted non-null URL and preserves it on subsequent retries.
+- Callback redirect re-validates persisted URLs and falls back to the application-generated order result URL for legacy/invalid values.
+- OpenAPI and `docs/payments/RETURN_URL_CONTRACT.md` document the policy; tests use mocked providers only.

@@ -1002,6 +1002,19 @@ paths:
   /orders/{order}/payments:
     post:
       summary: Start online payment for owned order
+      description: Optional return_url must use the application origin or an explicitly configured allowed host, the exact /orders path, and only invoice/orderId query parameters. Unsafe destinations are rejected with 422.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                return_url:
+                  type: string
+                  format: uri
+                  maxLength: 2048
+                  description: Approved order result URL. The first accepted non-null destination is retained for the active payment reservation; a retry may fill a missing destination but cannot overwrite an existing one.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -1012,6 +1025,8 @@ paths:
       responses:
         '201':
           description: Payment attempt and redirect next_action
+        '422':
+          description: Invalid return_url or order cannot start payment
   /payments/zibal/callback:
     get:
       summary: Zibal browser return callback (trackId)
