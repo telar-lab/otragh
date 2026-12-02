@@ -33,6 +33,16 @@ Endpoint: `GET /api/v1/admin/customers`
 - `financial_summary.outstanding_amount`: ماندهٔ سفارش‌های فعال؛ POS legacy unreconciled جداگانه نگه داشته می‌شود.
 - `financial_summary.legacy_pos_unreconciled_amount`: مبلغ سفارش‌های تاریخی POS cash/card-reader بدون Payment ledger؛ نه پرداخت تأییدشده محسوب می‌شود و نه بدهی قطعی.
 
+### تفاوت با Daily Report و Dashboard
+
+`total_spent` عمداً با معیار عملیاتی Daily Report یکی نیست و نباید این دو عدد به‌عنوان یک شاخص واحد تفسیر شوند:
+
+- Daily Report سفارش‌های `cancelled` و `voided` را حذف می‌کند و سفارش را در صورت `completed` بودن **یا** `paymentStatus=paid` بودن واجد شرایط فروش روزانه می‌داند. بنابراین یک سفارش POS قدیمیِ تکمیل‌شده حتی بدون Payment ledger می‌تواند در گزارش عملیاتی روزانه بیاید.
+- Customer `total_spent` فقط مجموع Paymentهای با وضعیت `paid` روی سفارش‌های غیر `cancelled` و غیر `voided` است. سفارش POS تاریخی بدون Payment ledger در `legacy_pos_unreconciled_amount` جدا نمایش داده می‌شود و به `total_spent` اضافه نمی‌شود.
+- Dashboard نیز دو مفهوم جدا دارد: `sales.total_amount` جمع سفارش‌های فعال در بازه است (به‌جز `cancelled` و `voided`)، درحالی‌که `payments.paid_amount` از Payment ledgerهای `paid` محاسبه می‌شود. در نتیجه sales total لزوماً معادل paid revenue نیست.
+
+این تفکیک برای جلوگیری از ثبت دریافت تأییدنشده به‌عنوان پول وصول‌شده حفظ شده است. اگر قرار باشد تعریف واحدی برای گزارش عملیاتی و مالی اعمال شود، آن تغییر نیازمند تصمیم محصولی و Issue مستقل است؛ در این تسک معنای ledger-based `total_spent` تغییر نمی‌کند.
+
 به‌دلیل محاسبه در زمان خواندن، ایجاد سفارش، تغییر سفارش، انتقال وضعیت و void کردن آن در درخواست بعدی list/detail منعکس می‌شود. Sortهای `total_orders` و `total_spent` نیز از subqueryهای هم‌تعریف با همین منطق استفاده می‌کنند.
 
 ## Pagination و محدودیت درخواست
