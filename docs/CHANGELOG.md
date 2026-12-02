@@ -902,3 +902,12 @@
 - **طراحی منوی عمومی (Public View):** پیاده‌سازی صفحه فرود و منوی آنلاین مشتریان با قابلیت جستجوی درجا، فیلتر دسته‌بندی‌ها و بخش سفارش آسان.
 - **ایجاد سیستم سبد خرید:** سبد خرید پویا به همراه محاسبه خودکار سهم مالیات و عوارض، هزینه تحویل و آفر تحویل رایگان برای خریدهای بالای حد معین.
 - **سامانه مدیریت (Admin POS):** پنل پیشرفته صندوق‌دار با امکان مدیریت محصولات، به‌روزرسانی لحظه‌ای قیمت‌ها، وضعیت موجودی انبار روزانه و مدیریت وضعیت سفارشات (تحویل شده، در حال پخت، لغو شده و غیره).
+
+
+## Admin Orders API — Issue #27 (2026-12-02)
+
+- Admin order list now eager-loads `items.options` and uses `id DESC` as a stable secondary sort key.
+- List and summary share one validated filter builder; unknown query parameters are ignored.
+- Date-only `from`/`to` filters use inclusive Asia/Tehran calendar days converted to UTC; exact date-time values remain supported.
+- Added `GET /api/v1/admin/orders/summary`; count includes all matching orders, while monetary totals exclude cancelled and voided orders.
+- OpenAPI and `docs/backend/ADMIN_ORDERS_API.md` describe filters, pagination, status/payment semantics, and timestamp fields.
