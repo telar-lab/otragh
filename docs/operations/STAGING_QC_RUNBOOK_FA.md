@@ -90,11 +90,13 @@
 - خطای موجودی/قیمت به‌درستی نمایش داده شود؛
 - هیچ Order تکراری با Retry ساخته نشود.
 
-### QC-05 — POS و سفارش حضوری
+### QC-05 — POS، سفارش حضوری و سفارش Snappfood
 1. یک مشتری مصنوعی با برچسب QC ایجاد کنید.
-2. سفارش POS با روش Cash و سپس یک سفارش با روش card_to_card (در صورت فعال بودن محیط تست) بسازید.
-3. در card_to_card، فقط انتخاب روش را انجام دهید و وضعیت مالی را بررسی کنید.
-4. مسیر تأیید مستقل مدیر را جداگانه تست کنید.
+2. یک سفارش POS با روش Cash و یک سفارش جداگانه با روش Card Reader ثبت کنید؛ انتخاب Card Reader پس از تأیید اپراتور روی دستگاه فیزیکی انجام می‌شود.
+3. یک سفارش ورودی از Snappfood را با نشانگر Snappfood ثبت/بررسی کنید؛ روش پرداخت باید `online` و ارائه‌دهنده `Snappfood` باشد.
+4. وضعیت سفارش Snappfood باید پس از پرداخت مشتری در Snappfood، Paid باشد؛ منتظر واریز دوره‌ای Snappfood به حساب پذیرنده نمی‌مانیم.
+5. برای Snappfood هیچ تأیید دستی کارت‌به‌کارت، دلیل/مرجع بانکی یا PaymentAttempt از نوع Reconcile اجرا نکنید.
+6. مسیر عمومی Payment Link با روش Card-to-Card را جداگانه بررسی کنید؛ ارسال رسید مشتری باید تا تأیید مجاز اپراتور `pending_review` بماند.
 
 #### پیش‌نویس POS و بازیابی پس از Refresh
 1. مشتری QC را انتخاب کنید و حداقل دو قلم به سبد اضافه کنید.
@@ -108,8 +110,9 @@
 
 انتظار:
 - Cash مطابق قرارداد جاری ثبت شود؛
-- انتخاب card_to_card به‌تنهایی Paid ایجاد نکند؛
-- فقط تأیید مستقل مدیر با مبلغ دقیق و Audit تسویه کند؛
+- Cash و Card Reader پس از ثبت موفق سفارش و تأیید اپراتور، Paid باشند؛
+- سفارش Snappfood با روش online و Provider=Snappfood در زمان پرداخت مشتری Paid باشد؛
+- تأیید دستی کارت‌به‌کارت فقط در مسیر عمومی دریافت رسید کاربرد دارد، نه برای سفارش Snappfood؛
 - تکرار درخواست، Payment تکراری نسازد؛
 - Refresh قبل از Submit، همان کلید Idempotency و همان payload را حفظ کند؛
 - بعد از ثبت موفق، پیش‌نویس پاک شود؛
@@ -244,15 +247,14 @@ Production فقط وقتی قابل بررسی است که:
 **هیچ‌یک از تست‌های این Runbook مجوز Production محسوب نمی‌شود.**
 
 ### QC-13 — POS tender ledger and payment labels (Issue #82)
-1. Create a test POS Cash order and a separate test POS Card Reader order.
-2. Confirm each successful submission has exactly one paid Payment ledger row with exact order amount, IRT, manual_settled and paid_at.
-3. Replay the same Idempotency-Key/payload and verify no duplicate order, inventory movement or payment ledger row.
-4. Submit a card-to-card test request and verify it remains pending_review with no Paid ledger row until authorized approval.
-5. Verify Sales History, payment filters, order detail, Dashboard and reports agree.
-6. Verify pending labels differ by method: cash, card-reader, card-to-card review and online gateway.
+1. یک سفارش POS Cash و یک سفارش جداگانه POS Card Reader ثبت کنید.
+2. بررسی کنید هر سفارش موفق دقیقاً یک Payment ledger با مبلغ دقیق، IRT، `manual_settled` و `paid_at` داشته باشد.
+3. همان Idempotency-Key/payload را تکرار کنید و مطمئن شوید Order، حرکت موجودی یا Payment ledger تکراری ایجاد نمی‌شود.
+4. یک سفارش Snappfood را با نشانگر Snappfood، روش `online` و Provider `Snappfood` ثبت/بررسی کنید؛ پس از پرداخت مشتری، فاکتور باید Paid باشد.
+5. مسیر عمومی Card-to-Card invoice link را جداگانه آزمایش کنید؛ ثبت رسید مشتری باید `pending_review` بماند و فقط تأیید مجاز آن را Paid کند.
+6. Sales History، فیلترهای پرداخت، جزئیات سفارش، Dashboard و گزارش‌ها را از نظر تطابق وضعیت و مبالغ بررسی کنید.
 
 No real payment or SMS. No direct database edits. CI and Staging QC are separate evidence; only owner-confirmed Staging results may be marked PASS.
-
 
 ## 2026-11-30 — Latest Develop changes awaiting Staging
 
@@ -276,18 +278,15 @@ Do not infer Staging PASS from CI. Deploy through the approved staging workflow 
 - Production همچنان نیازمند مجوز جداگانه و صریح مالک است.
 
 
-## 2026-11-30 — Issue #31 Snappfood POS card-to-card ledger QC (Develop implementation)
+## 2026-12-02 — Owner-accepted Snappfood payment lifecycle (Issue #31)
 
-1. Create a new POS order with `payment_method=card_to_card` and `is_snappfood=true`; verify exactly one Paid Payment row for the exact order total, `request_state=manual_settled`, server `paid_at`, and operator audit.
-2. Verify order detail shows Paid, paid amount equals total and remaining amount is zero.
-3. Verify Dashboard paid total and card-to-card method bucket include the ledger amount exactly once.
-4. Verify Sales Report separates order `total_amount` from `paid_amount` and reports the paid amount under `paid_by_method.card_to_card`.
-5. Create/use a historical POS Snappfood card-to-card fixture without a Payment row; it must show unknown/reconciliation required and null remaining amount. Viewing or editing unrelated fields must not settle it.
-6. Explicitly re-select `card_to_card` with `is_snappfood=true` in the admin invoice edit flow; verify one ledger row and audit event are created. Replaying/repeating must not create another row.
-7. Verify public customer Card-to-Card receipt submission still remains pending review and only authorized approval creates the Paid row.
-
-Use test fixtures or staging-only controlled records. No real payment/SMS. Do not bulk backfill historical rows. Production remains blocked.
-
+- Admin identifies the order source using the Snappfood checkbox/flag.
+- Payment method is `online`; provider is `Snappfood`.
+- The customer pays when placing the order through Snappfood, so the invoice is Paid at that point.
+- Snappfood's later periodic merchant payout is not a per-order payment confirmation or reconciliation task.
+- Do not run the former Snappfood POS card-to-card confirmation/reconciliation QC. That interpretation was superseded by the owner and Issue #31 was closed as accepted.
+- Public Card-to-Card invoice-link receipt review remains separate and still requires authorized approval.
+- The owner confirms the current Staging behavior is sufficient for the immediate operating need. This is not a Production deployment approval.
 
 ### OTP abuse-protection checks (Issue #23)
 
