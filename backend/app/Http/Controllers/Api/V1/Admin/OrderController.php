@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreAdminOrderRequest;
 use App\Http\Requests\Admin\TransitionOrderRequest;
 use App\Http\Requests\Admin\UpdateAdminOrderRequest;
+use App\Http\Requests\Admin\ConfirmSnappfoodCardToCardRequest;
 use App\Http\Requests\Admin\VoidOrderRequest;
 use App\Http\Resources\AdminOrderResource;
 use App\Http\Resources\SmsMessageResource;
@@ -224,6 +225,32 @@ final class OrderController extends Controller
         $updated = $orders->adminUpdate($order, $request->validated(), $request->user());
 
         return ApiResponse::success(['order' => AdminOrderResource::make($updated)->resolve()]);
+    }
+
+    public function confirmSnappfoodCardToCard(
+        ConfirmSnappfoodCardToCardRequest $request,
+        Order $order,
+        OrderService $orders,
+        IdempotencyService $idempotency,
+    ): JsonResponse {
+        return $idempotency->run(
+            key: (string) $request->header('Idempotency-Key'),
+            route: 'POST /api/v1/admin/orders/'.$order->id.'/card-to-card/confirm',
+            requestPayload: ['order_id' => $order->id, ...$request->validated()],
+            user: $request->user(),
+            callback: function () use ($request, $order, $orders): JsonResponse {
+                $confirmed = $orders->confirmSnappfoodPosCardToCard(
+                    $order,
+                    $request->validated(),
+                    $request->user(),
+                );
+
+                return ApiResponse::success([
+                    'order' => AdminOrderResource::make($confirmed)->resolve(),
+                ]);
+            },
+            atomic: true,
+        );
     }
 
     public function transitions(TransitionOrderRequest $request, Order $order, OrderService $orders): JsonResponse
