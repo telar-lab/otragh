@@ -16,6 +16,9 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int|null $user_id
  * @property string $normalized_phone
+ * @property string|null $search_name
+ * @property string|null $search_phone
+ * @property string|null $search_codes
  * @property string $membership_code
  * @property string $customer_code
  * @property bool $customer_code_is_manual
