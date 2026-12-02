@@ -89,9 +89,9 @@ final class PaymentService
                     }
 
                     $canReuse = $this->canReuseActivePayment($activePayment, $lockedOrder);
-                    $safeReturnUrl = $paymentLinkId === null ? $this->sanitizeReturnUrl($returnUrl) : null;
+                    $safeReturnUrl = $this->sanitizeReturnUrl($returnUrl, $paymentLinkId !== null);
 
-                    $existingSafeReturnUrl = $this->sanitizeReturnUrl($activePayment->return_url);
+                    $existingSafeReturnUrl = $this->sanitizeReturnUrl($activePayment->return_url, $paymentLinkId !== null);
                     if ($canReuse && $existingSafeReturnUrl === null && $safeReturnUrl !== null) {
                         $activePayment->forceFill(['return_url' => $safeReturnUrl])->save();
                     }
@@ -114,7 +114,7 @@ final class PaymentService
                     'request_started_at' => Carbon::now('UTC'),
                     'amount' => (int) $lockedOrder->total_amount,
                     'currency' => 'IRT',
-                    'return_url' => $this->sanitizeReturnUrl($returnUrl),
+                    'return_url' => $this->sanitizeReturnUrl($returnUrl, $paymentLinkId !== null),
                     'version' => 1,
                 ]);
 
@@ -955,7 +955,7 @@ final class PaymentService
             }
         }
 
-        $base = $this->sanitizeReturnUrl($payment->return_url) ?? $this->defaultReturnUrl($payment);
+        $base = $this->sanitizeReturnUrl($payment->return_url, $payment->payment_link_id !== null) ?? $this->defaultReturnUrl($payment);
         $separator = str_contains($base, '?') ? '&' : '?';
 
         return $base.$separator.'payment='.$outcome.'&order_id='.$payment->order_id;
@@ -1246,11 +1246,12 @@ final class PaymentService
         ]);
     }
 
-    private function sanitizeReturnUrl(?string $returnUrl): ?string
+    private function sanitizeReturnUrl(?string $returnUrl, bool $allowPaymentLinkPath = false): ?string
     {
         return PaymentReturnUrl::sanitize(
             $returnUrl,
             (array) config('services.'.$this->providerName().'.allowed_return_hosts', []),
+            $allowPaymentLinkPath,
         );
     }
 
