@@ -119,6 +119,62 @@ class Phase4AcceptanceTest extends ApiTestCase
         $this->assertStringContainsString('application/pdf', (string) $zPdf->headers->get('Content-Type'));
     }
 
+    public function test_phase4_dashboard_all_range_returns_server_side_all_time_totals(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+
+        $oldCustomer = Customer::factory()->create();
+        $oldCreatedAt = now('UTC')->subYears(2);
+        $oldCustomer->forceFill(['created_at' => $oldCreatedAt])->save();
+
+        $oldOrder = Order::query()->create([
+            'order_number' => 'T-ALLTIME-OLD',
+            'customer_id' => $oldCustomer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Completed,
+            'order_type' => 'immediate',
+            'payment_method' => 'cash',
+            'subtotal' => 10000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 10000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'all-time-old'),
+            'accepted_terms_at' => $oldCreatedAt,
+            'version' => 1,
+        ]);
+        $oldOrder->forceFill(['created_at' => $oldCreatedAt])->save();
+
+        Order::query()->create([
+            'order_number' => 'T-ALLTIME-CURRENT',
+            'customer_id' => Customer::factory()->create()->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Completed,
+            'order_type' => 'immediate',
+            'payment_method' => 'cash',
+            'subtotal' => 20000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 20000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'all-time-current'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/dashboard?range=all')
+            ->assertOk()
+            ->assertJsonPath('data.sales.orders_count', 2)
+            ->assertJsonPath('data.sales.total_amount', 30000);
+    }
+
     public function test_phase4_online_payment_callback_marks_paid(): void
     {
         config(['otragh.payment.driver' => 'zibal']);
