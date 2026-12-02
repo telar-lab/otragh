@@ -45,9 +45,7 @@ class UpdateAdminOrderRequest extends FormRequest
 
             $paymentClassificationChanged = $this->has('payment_method') || $this->has('is_snappfood');
             $isLegacySnappfoodCardToCard = $currentSnappfood
-                && $currentMethod === 'card_to_card'
-                && $order !== null
-                && ! $order->payments()->exists();
+                && $currentMethod === 'card_to_card';
 
             if ($isLegacySnappfoodCardToCard && $paymentClassificationChanged) {
                 $validator->errors()->add('payment_method', 'Legacy Snappfood payment classification is immutable; no per-invoice reconciliation is supported.');
