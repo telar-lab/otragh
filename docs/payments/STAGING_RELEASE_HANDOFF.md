@@ -21,16 +21,16 @@
 
 | مورد | مقدار | منبع |
 |---|---|---|
-| develop application-code baseline | 483d2a5248e5c24de00f6d41e145433e781ed603 | آخرین baseline پیش از docs-only PR #106؛ PR #106 در 699d189c8e5f577324887f767606a5044c56730e ادغام شد و فقط docs را تغییر داد |
+| develop application-code baseline | 713545ed597be6c83337c0557203370d625449c7 | آخرین baseline پیش از docs-only PR #106؛ PR #106 در 699d189c8e5f577324887f767606a5044c56730e ادغام شد و فقط docs را تغییر داد |
 | main HEAD | 35d9b0b19f2083ac5b1b1dbd19360c1db34c5001 | ادغام PR #104 |
-| بستهٔ deploy/staging | bd15bf2cc25448656458b057112fd8da852d8b36 (source 879680b7b3038b572d2ea131486b32ca5673ade6) | run 46598548275 — success |
-| Runtime فعلی dev.otragh3.ir طبق آخرین شاهد | 5a1b6cfa…، source_ref: main، run 46598471714 | release.json — HTTP 200 در 07:33Z؛ پس از آن Refresh نشده |
+| بستهٔ deploy/staging | f5229d19c58882a444b51ea32b587bbda7f8af09 (source 39b326690feca1e9cc8b03f81d476cf6f2890d34) | run 46676382191 — success |
+| Runtime فعلی dev.otragh3.ir پس از Package با source 39b326… | هویت Runtime پس از آخرین Package هنوز تأیید نشده؛ release.json باید دوباره بررسی شود |
 | deploy/production | 68ca2ec99a337a714b353e9ebd362bf2b5e5963c — بدون تغییر | GitHub refs |
 | Runtime Production طبق آخرین شاهد ثبت‌شده | source e35f414e… | release.json؛ پیش از ادعای زنده Refresh شود |
 
-- بستهٔ Staging از HEAD فعلی develop قدیمی‌تر است؛ source بسته 879680b7… و HEAD فعلی 483d2a52… است. پیش از بسته‌بندی جدید، اختلاف commitها را مشخص کنید؛ اگر فقط docs تغییر کرده‌اند، صرفاً برای همگام‌سازی docs انتشار لازم نیست.
+- بستهٔ Staging از HEAD فعلی develop قدیمی‌تر است؛ source بسته 39b32669… و HEAD فعلی 713545ed… است. پیش از بسته‌بندی جدید، اختلاف commitها را مشخص کنید؛ اگر فقط docs تغییر کرده‌اند، صرفاً برای همگام‌سازی docs انتشار لازم نیست.
 - **سیاست Flagهای پرداخت:** تا زمانی که QC کامل Zibal Sandbox و چرخه پرداخت در Staging با شواهد مالک انجام نشده، `VITE_PAYMENT_LINKS`، `VITE_ONLINE_PAYMENT` و `VITE_CARD_TO_CARD` باید در build استیجینگ خاموش باشند. خاموش بودن UI به معنی حذف APIهای Backend نیست. این سیاست بر Snapshotهای تاریخی پایین سند مقدم است.
-- **Preflight:** مالک باید دو Query فقط‌خواندنی سازگاری پرداخت را طبق [OWNER_ACCESS_GUIDE_FA.md](../operations/OWNER_ACCESS_GUIDE_FA.md) روی دیتابیس Staging اجرا کند؛ هر دو count باید صفر باشند. سپس در File Manager مقدارهای تأیید را فقط برای SHA دقیق deploy/staging ثبت و QUEUE_CONNECTION=database / CACHE_STORE=database را بررسی کند. SHA بستهٔ فعلی bd15bf2cc25448656458b057112fd8da852d8b36 است. هیچ مقدار .env یا خروجی خام DB در چت/GitHub/Notion ثبت نشود.
+- **Preflight:** مالک باید دو Query فقط‌خواندنی سازگاری پرداخت را طبق [OWNER_ACCESS_GUIDE_FA.md](../operations/OWNER_ACCESS_GUIDE_FA.md) روی دیتابیس Staging اجرا کند؛ هر دو count باید صفر باشند. سپس در File Manager مقدارهای تأیید را فقط برای SHA دقیق deploy/staging ثبت و QUEUE_CONNECTION=database / CACHE_STORE=database را بررسی کند. SHA بستهٔ فعلی f5229d19c58882a444b51ea32b587bbda7f8af09 است. هیچ مقدار .env یا خروجی خام DB در چت/GitHub/Notion ثبت نشود.
 - **منطق فنی گیت:** EnvironmentValidator مقدار تأیید را فقط وقتی می‌پذیرد که OTRAGH_DB_PREFLIGHT_RELEASE_SHA دقیقاً با SHA همان Release برابر باشد. تأیید برای SHA متفاوت معتبر نیست. Deploy ابتدا config را پاک‌سازی و validate می‌کند، سپس Migrationها را اجرا می‌کند و تنها پس از موفقیت Migration، کد و Assetها را publish می‌کند. Rollback سلامت HTTP، symlink کد را به Release قبلی برمی‌گرداند؛ Migrationهای additive را خودکار rollback نمی‌کند.
 - Production Freeze مطلق است؛ هیچ Merge/Deploy/Promotion/Workflow/DB/Env/فایل روی Production بدون مجوز صریح و موردی مالک مجاز نیست.
 
