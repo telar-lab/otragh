@@ -68,7 +68,7 @@ export const PaymentStatusBadge: React.FC<PaymentStatusBadgeProps> = ({ status, 
       return (
         <span className="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-amber-300 whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
-          {paymentMethod === 'card_to_card' ? 'در انتظار تطبیق واریز' : 'وضعیت نامشخص'}
+          {paymentMethod === 'card_to_card' ? 'در انتظار بررسی کارت‌به‌کارت' : 'وضعیت نامشخص'}
         </span>
       );
     case 'unpaid':
