@@ -62,6 +62,7 @@ import {
   fetchAdminOrders,
   patchAdminOrder,
   sendAdminInvoiceSms,
+  confirmSnappfoodPosCardToCard,
   transitionAdminOrder,
   voidAdminOrder,
   type PageMeta,
@@ -1501,6 +1502,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [showOrderDeleteConfirm, setShowOrderDeleteConfirm] = useState<boolean>(false);
   const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItem | null>(null);
   const [paymentLinkOrder, setPaymentLinkOrder] = useState<Order | null>(null);
+  const [cardToCardConfirmOrder, setCardToCardConfirmOrder] = useState<Order | null>(null);
+  const [cardToCardConfirmAmountInput, setCardToCardConfirmAmountInput] = useState('');
+  const [cardToCardConfirmReason, setCardToCardConfirmReason] = useState('');
+  const [cardToCardConfirmReference, setCardToCardConfirmReference] = useState('');
+  const [cardToCardConfirmError, setCardToCardConfirmError] = useState<string | null>(null);
+  const [cardToCardConfirming, setCardToCardConfirming] = useState(false);
+  const [cardToCardConfirmIdempotencyKey, setCardToCardConfirmIdempotencyKey] = useState('');
 
   // --- ADMIN SYSTEM TOAST ---
   const [adminToast, setAdminToastState] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -1879,6 +1887,86 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       } finally {
         setEditingOrderLoading(false);
       }
+    }
+  };
+
+  const handleStartConfirmSnappfoodTransfer = async (order: Order) => {
+    if (!isApiConnected) {
+      setAdminToast({ message: 'تأیید دریافت وجه فقط در اتصال مستقیم به سرور امکان‌پذیر است.', type: 'error' });
+      return;
+    }
+
+    try {
+      const freshOrder = await fetchAdminOrder(order.id);
+      if (
+        freshOrder.paymentMethod !== 'card_to_card'
+        || freshOrder.isSnappfood !== true
+        || freshOrder.paymentStatus !== 'unknown'
+      ) {
+        setOrders((prev) => prev.map((row) => row.id === freshOrder.id ? freshOrder : row));
+        setAdminToast({ message: 'وضعیت این فاکتور تغییر کرده است؛ اطلاعات تازه دریافت شد.', type: 'error' });
+        return;
+      }
+
+      setOrders((prev) => prev.map((row) => row.id === freshOrder.id ? freshOrder : row));
+      setCardToCardConfirmOrder(freshOrder);
+      setCardToCardConfirmAmountInput(formatInputMoneyValue(freshOrder.totalAmount, displayUnit));
+      setCardToCardConfirmReason('');
+      setCardToCardConfirmReference('');
+      setCardToCardConfirmError(null);
+      setCardToCardConfirmIdempotencyKey(createIdempotencyKey('snappfood-settle'));
+    } catch (err) {
+      setAdminToast({ message: catalogErrorMessage(err, 'دریافت اطلاعات تازه فاکتور ناموفق بود.'), type: 'error' });
+    }
+  };
+
+  const handleConfirmSnappfoodTransfer = async () => {
+    if (!cardToCardConfirmOrder || cardToCardConfirming) return;
+
+    const amountCheck = validateMoneyInput(cardToCardConfirmAmountInput, displayUnit, { allowEmptyAsZero: false });
+    if (!amountCheck.ok) {
+      setCardToCardConfirmError(amountCheck.message || 'مبلغ واردشده معتبر نیست.');
+      return;
+    }
+    if (amountCheck.apiAmount !== cardToCardConfirmOrder.totalAmount) {
+      setCardToCardConfirmError('مبلغ باید دقیقاً با مبلغ فعلی فاکتور برابر باشد. پرداخت ناقص یا اضافه در این مرحله پذیرفته نمی‌شود.');
+      return;
+    }
+
+    const reasonValidation = validateInvoiceEditReason(cardToCardConfirmReason);
+    if (!reasonValidation.ok) {
+      setCardToCardConfirmError(reasonValidation.message);
+      return;
+    }
+
+    setCardToCardConfirmError(null);
+    setCardToCardConfirming(true);
+    try {
+      const updated = await confirmSnappfoodPosCardToCard(cardToCardConfirmOrder.id, {
+        amount: amountCheck.apiAmount,
+        reason: reasonValidation.value,
+        ...(cardToCardConfirmReference.trim() ? { reference: cardToCardConfirmReference.trim() } : {}),
+        idempotencyKey: cardToCardConfirmIdempotencyKey,
+      });
+      setOrders((prev) => prev.map((row) => row.id === updated.id ? updated : row));
+      setCardToCardConfirmOrder(null);
+      setCardToCardConfirmIdempotencyKey('');
+      setAdminToast({ message: 'دریافت وجه ثبت شد و وضعیت مالی فاکتور به پرداخت‌شده تغییر کرد.', type: 'success' });
+
+      const customerId = updated.customerId || cardToCardConfirmOrder.customerId;
+      if (customerId) {
+        try {
+          const freshCustomer = await fetchAdminCustomer(customerId);
+          setCustomers((prev) => prev.map((customer) => customer.id === freshCustomer.id ? freshCustomer : customer));
+          setSelectedCustomerDetail((prev) => prev && prev.id === freshCustomer.id ? freshCustomer : prev);
+        } catch {
+          // The payment ledger is authoritative; customer summary refresh is best-effort.
+        }
+      }
+    } catch (err) {
+      setCardToCardConfirmError(catalogErrorMessage(err, 'ثبت تأیید دریافت وجه ناموفق بود. دوباره با همان درخواست تلاش کنید.'));
+    } finally {
+      setCardToCardConfirming(false);
     }
   };
 
@@ -4786,6 +4874,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </button>
                             )}
 
+                            {isApiConnected && order.isSnappfood === true && order.paymentMethod === 'card_to_card' && order.paymentStatus === 'unknown' && (
+                              <button
+                                type="button"
+                                onClick={() => { void handleStartConfirmSnappfoodTransfer(order); }}
+                                className="text-xs text-emerald-700 hover:text-emerald-800 font-bold hover:bg-emerald-50 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-emerald-200 bg-emerald-50"
+                                title="ثبت تأیید مستقل دریافت وجه پس از بررسی حساب بانکی"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>تأیید واریز</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleStartEditOrder(order)}
@@ -10676,6 +10775,109 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EXPLICIT SNAPPFOOD POS CARD-TO-CARD CONFIRMATION */}
+      {cardToCardConfirmOrder && (
+        <div
+          className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-[80] no-print"
+          style={{ direction: 'rtl' }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="snappfood-card-to-card-confirm-title"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div className="bg-slate-950 text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <h3 id="snappfood-card-to-card-confirm-title" className="font-extrabold text-sm">تأیید مستقل دریافت کارت‌به‌کارت</h3>
+                <p className="text-slate-300 text-[10px] mt-1">فاکتور {formatNumericIdentifier(cardToCardConfirmOrder.orderNumber)} · اسنپ‌فود</p>
+              </div>
+              <button type="button" onClick={() => setCardToCardConfirmOrder(null)} disabled={cardToCardConfirming} className="text-slate-300 hover:text-white p-1 rounded-lg disabled:opacity-50">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] leading-6 text-amber-900">
+                فقط پس از مشاهده و تطبیق واریز در حساب بانکی کسب‌وکار تأیید کنید. انتخاب روش کارت‌به‌کارت یا مشاهده تصویر رسید مشتری به‌تنهایی اثبات وصول وجه نیست.
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <span className="block text-[10px] text-slate-500 font-bold mb-1">مبلغ فاکتور</span>
+                  <strong className="text-sm text-slate-900">{formatMoney(cardToCardConfirmOrder.totalAmount, displayUnit)}</strong>
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <span className="block text-[10px] text-slate-500 font-bold mb-1">وضعیت فعلی</span>
+                  <strong className="text-sm text-amber-700">در انتظار تطبیق</strong>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5" htmlFor="snappfood-confirm-amount">مبلغ واریزی تأییدشده</label>
+                <input
+                  id="snappfood-confirm-amount"
+                  inputMode="numeric"
+                  value={cardToCardConfirmAmountInput}
+                  onChange={(event) => setCardToCardConfirmAmountInput(event.target.value)}
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold outline-none focus:border-emerald-500"
+                />
+                <p className="text-[10px] text-slate-400 mt-1">مبلغ باید دقیقاً برابر مبلغ فاکتور باشد؛ پرداخت ناقص یا اضافه در این نسخه پشتیبانی نمی‌شود.</p>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5" htmlFor="snappfood-confirm-reason">دلیل بررسی و تأیید <span className="text-rose-600">*</span></label>
+                <textarea
+                  id="snappfood-confirm-reason"
+                  rows={2}
+                  maxLength={500}
+                  value={cardToCardConfirmReason}
+                  onChange={(event) => setCardToCardConfirmReason(event.target.value)}
+                  placeholder="مثلاً: واریز با مبلغ فاکتور در گردش حساب کسب‌وکار مشاهده و تطبیق شد."
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-xs outline-none focus:border-emerald-500 resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5" htmlFor="snappfood-confirm-reference">شناسه/مرجع بانکی (اختیاری)</label>
+                <input
+                  id="snappfood-confirm-reference"
+                  maxLength={64}
+                  value={cardToCardConfirmReference}
+                  onChange={(event) => setCardToCardConfirmReference(event.target.value)}
+                  placeholder="فقط مرجع غیرحساس؛ شماره کارت یا اطلاعات محرمانه وارد نکنید."
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-xs outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {cardToCardConfirmError && (
+                <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-2 text-[11px] font-bold">
+                  {cardToCardConfirmError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={cardToCardConfirming}
+                  onClick={() => setCardToCardConfirmOrder(null)}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-bold disabled:opacity-50"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="button"
+                  disabled={cardToCardConfirming}
+                  onClick={() => { void handleConfirmSnappfoodTransfer(); }}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-2 disabled:opacity-60"
+                >
+                  {cardToCardConfirming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  تأیید دریافت وجه
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
