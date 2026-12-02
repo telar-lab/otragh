@@ -8,7 +8,14 @@ export interface AdminDashboardData {
     orders_count: number;
     average_ticket: number;
   };
-  payments: { paid_amount: number };
+  orders?: {
+    completed_count?: number;
+    pending_count?: number;
+  };
+  payments: {
+    paid_amount: number;
+    by_method?: Record<string, number>;
+  };
   customers: { new_count: number };
   top_items: Array<{ name: string; quantity: number; revenue: number; unit?: string }>;
 }
