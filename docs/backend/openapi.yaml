@@ -632,10 +632,22 @@ paths:
           schema: { type: string, enum: [sent, unsent] }
         - name: from
           in: query
-          schema: { type: string, format: date-time }
+          schema:
+            oneOf:
+              - type: string
+                format: date
+              - type: string
+                format: date-time
+            description: Date-only values are inclusive Asia/Tehran calendar days; date-time values are exact instants.
         - name: to
           in: query
-          schema: { type: string, format: date-time }
+          schema:
+            oneOf:
+              - type: string
+                format: date
+              - type: string
+                format: date-time
+            description: Date-only values are inclusive Asia/Tehran calendar days; date-time values are exact instants.
         - name: sort
           in: query
           schema: { type: string, enum: [created_at, total_amount, status], default: created_at }
@@ -662,6 +674,75 @@ paths:
       responses:
         '201':
           description: POS order and printable invoice
+  /admin/orders/summary:
+    get:
+      summary: Admin order summary
+      description: Uses the same supported filters as GET /admin/orders. count includes all matching orders; monetary totals exclude cancelled and voided orders.
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, confirmed, completed, cancelled, voided] }
+        - name: order_type
+          in: query
+          schema: { type: string, enum: [immediate, preorder] }
+        - name: delivery_date
+          in: query
+          schema: { type: string, format: date }
+        - name: delivery_slot_id
+          in: query
+          schema: { type: string, maxLength: 64 }
+        - name: payment_method
+          in: query
+          schema: { type: string, enum: [online, pos, cash, card_to_card] }
+        - name: sales_channel
+          in: query
+          schema: { type: string, maxLength: 64 }
+        - name: customer_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: invoice_sms
+          in: query
+          schema: { type: string, enum: [sent, unsent] }
+        - name: from
+          in: query
+          schema:
+            oneOf:
+              - type: string
+                format: date
+              - type: string
+                format: date-time
+            description: Date-only values are inclusive Asia/Tehran calendar days; date-time values are exact instants.
+        - name: to
+          in: query
+          schema:
+            oneOf:
+              - type: string
+                format: date
+              - type: string
+                format: date-time
+            description: Date-only values are inclusive Asia/Tehran calendar days; date-time values are exact instants.
+      responses:
+        '200':
+          description: Matching order count and totals by payment method; cancelled/voided orders are excluded from monetary amounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    required: [count, total_amount, totals_by_payment_method]
+                    properties:
+                      count: { type: integer, description: Includes cancelled and voided matching orders. }
+                      total_amount: { type: integer, description: Excludes cancelled and voided orders. }
+                      totals_by_payment_method:
+                        type: object
+                        additionalProperties: { type: integer }
+        '403':
+          description: Forbidden
   /admin/orders/{order}:
     parameters:
       - name: order

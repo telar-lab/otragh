@@ -1,3 +1,16 @@
+## [Unreleased] - نگه‌داشتن رابط پرداخت Staging در وضعیت غیرفعال — 2026-12-02
+
+### Changed
+- بسته‌بندی Backend روی Staging با `VITE_PAYMENT_LINKS=false`، `VITE_ONLINE_PAYMENT=false` و `VITE_CARD_TO_CARD=false` انجام می‌شود.
+- بسته‌بندی Frontend مستقل نیز `VITE_CARD_TO_CARD=false` را enforce می‌کند.
+- گیت CI اکنون هر سه Flag پرداخت در Workflow بک‌اند و Flag کارت‌به‌کارت در Workflow فرانت‌اند را کنترل می‌کند تا تا پیش از تکمیل QC تأییدشدهٔ Zibal Sandbox و چرخه پرداخت، UI پرداخت فعال نشود.
+
+### Safety
+- APIهای Backend حذف یا غیرفعال نشده‌اند؛ فقط نقاط ورود UI از طریق build-time feature flags خاموش می‌مانند.
+- هیچ Workflow dispatch، Deploy، Migration، تغییر محیط خصوصی، پیامک واقعی، پرداخت واقعی یا عملیات Production در این تغییر انجام نشده است.
+
+---
+
 ## [Unreleased] - محدودسازی تلاش ورود ادمین — 2026-12-01
 
 ### Security
@@ -910,3 +923,12 @@
 - The all-time window starts at the earliest relevant Order, Customer, or Payment timestamp; empty datasets resolve to the current instant.
 - Dashboard range values are validated and documented; omitted range defaults to today, and date-based ranges use Asia/Tehran boundaries converted to UTC.
 - The Admin UI now explicitly requests `range=all` and uses server values for all-time metrics/top items rather than summing the currently loaded orders. If the API fails, the UI warns that local values may be incomplete.
+
+
+## Admin Orders API — Issue #27 (2026-12-02)
+
+- Admin order list now eager-loads `items.options` and uses `id DESC` as a stable secondary sort key.
+- List and summary share one validated filter builder; unknown query parameters are ignored.
+- Date-only `from`/`to` filters use inclusive Asia/Tehran calendar days converted to UTC; exact date-time values remain supported.
+- Added `GET /api/v1/admin/orders/summary`; count includes all matching orders, while monetary totals exclude cancelled and voided orders.
+- OpenAPI and `docs/backend/ADMIN_ORDERS_API.md` describe filters, pagination, status/payment semantics, and timestamp fields.
