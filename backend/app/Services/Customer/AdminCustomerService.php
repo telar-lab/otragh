@@ -445,7 +445,7 @@ final class AdminCustomerService
 
     private function assertCustomerCodeAvailable(string $code, ?int $ignoreId = null): void
     {
-        if (! CustomerSubscriptionCode::isValidShape($code)) {
+        if (!CustomerSubscriptionCode::isValidShape($code)) {
             throw ValidationException::withMessages([
                 'customer_code' => [CustomerSubscriptionCode::INVALID_MESSAGE],
             ]);
