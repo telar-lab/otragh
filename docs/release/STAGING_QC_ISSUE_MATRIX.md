@@ -1,7 +1,7 @@
 # Staging Issue Acceptance Matrix
 
 **Snapshot:** 2026-12-02  
-**Develop baseline observed:** `026901f99ce97449ad0813452fdc0d04a5063f5f`  
+**Develop baseline at branch point:** `0dc325f4667f216baafd54f49d9c7e502149ab84`  
 **Release authority:** [Issue #33](https://github.com/telar-lab/otragh/issues/33)
 
 This document separates code delivery from runtime acceptance. A merged PR and green CI do not prove that the same code is deployed or verified on Staging.
@@ -33,7 +33,7 @@ This document separates code delivery from runtime acceptance. A merged PR and g
 | [#28 Customer search/stats](https://github.com/telar-lab/otragh/issues/28) | Qolzam | PR #126 merged; CI #46907569464 passed. Normalized Persian/Arabic text/digits, phone normalization, substring search, pagination and ledger summaries integrated. | **Code complete; Staging database/search QC pending.** | Target DB engine/collation, migration/backfill, Persian/Arabic and phone variants, immediate appearance of new web customers, pagination and financial-summary consistency. |
 | [#29 Dashboard range=all](https://github.com/telar-lab/otragh/issues/29) | Qolzam | PR #125 merged; CI #46891140503 passed (339 backend tests / 2,008 assertions plus frontend/security/MySQL gates). | **Code complete; Staging dashboard QC pending.** | Compare all/default/today/yesterday/7d/30d/custom against controlled data and verify Asia/Tehran boundaries. |
 | [#30 Invoice SMS persistence](https://github.com/telar-lab/otragh/issues/30) | Qolzam | PRs #78/#88 integrated; CI #46442918444 passed. Latest status, last success timestamp, success count, failed-resend preservation, sent/unsent filters and pagination covered by source/tests. | **Code complete; transactional SMS QC pending.** | Verify persistence/list/detail/filter/pagination with mocks or dry-run; confirm operator-click-only dispatch. Real SMS only to owner-controlled test numbers with explicit per-test approval; no campaign/bulk sends. |
-| [#31 Snappfood payment classification](https://github.com/telar-lab/otragh/issues/31) | Qolzam | Existing code still forces Snappfood POS to `card_to_card`; correction in progress on `fix/snappfood-online-provider-payment`. | **Reopened 2026-12-02; PR/CI pending.** | New POS orders must use source flag + `online` + Payment provider `Snappfood` + Paid at order time. Preserve public Card-to-Card review and legacy rows; Staging QC only after exact-SHA release.
+| [#31 Snappfood payment classification](https://github.com/telar-lab/otragh/issues/31) | Qolzam | Existing code still forces Snappfood POS to `card_to_card`; correction in progress on `fix/snappfood-online-provider-payment`. | **Reopened 2026-12-02; PR/CI pending.** | New POS orders must use source flag + `online` + Payment provider `Snappfood` + Paid at order time. Preserve public Card-to-Card review and legacy rows; Staging QC only after exact-SHA release. |
 | [#130 ADR-019 settlement correction](https://github.com/telar-lab/otragh/issues/130) | Qolzam | Owner clarification established that the assumed Snappfood manual bank-confirmation lifecycle does not match the business process. | **Closed as not planned 2026-12-02.** | No endpoint, manual reconciliation UI, reconcile attempt or legacy ledger audit is required for Snappfood. |
 | [#132 Legacy ledger audit](https://github.com/telar-lab/otragh/issues/132) | Qolzam | Audit proposal depended on the superseded assumption that previous Snappfood Paid rows might be false settlements. | **Closed as not planned 2026-12-02.** | No historical Production query, export, correction or backfill is required. |
 | [#33 Staging release/QC](https://github.com/telar-lab/otragh/issues/33) | Release gate | Authoritative exact-SHA release sequence. PR #129 is merged into `develop`; owner accepted #31; #130/#132 are no longer blockers. | **Open — release and behavioral QC pending.** | Verify current source/package/runtime SHAs; perform exact-SHA read-only DB preflight; obtain owner approval bound to the exact `deploy/staging` SHA before any action that can publish to the Staging runtime; then run the remaining controlled QC. |
@@ -67,13 +67,13 @@ The following issues are implementation-integrated or operationally scoped; thei
 
 ## Required release sequence
 
-1. Do not merge PR #131; it is closed without merge because its proposed Snappfood workflow is not part of the accepted product behavior.
-2. PR #129 is merged at `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c`; its CI passed on the exact PR head. The current Develop head after documentation-only PRs #134/#135/#136 is `026901f99ce97449ad0813452fdc0d04a5063f5f`.
+1. Do not merge PR #131; it is closed without merge because its manual-confirmation workflow is not part of the accepted product behavior. Issue #31 is reopened for the focused online/Snappfood-provider correction.
+2. PR #129 is merged at `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c`; its CI passed on the exact PR head. The Develop branch point for the current Snappfood correction is `0dc325f4667f216baafd54f49d9c7e502149ab84`.
 3. Build the package using the approved backend Staging publisher only. The historical standalone frontend publisher is not the approved Staging publisher.
 4. Verify package source SHA, package SHA and manifest; perform exact-release read-only DB preflight.
 5. Obtain explicit owner approval bound to the exact 40-character `deploy/staging` SHA. Approval is not reusable for a different SHA.
 6. Only then perform separately authorized Staging deployment. Verify `release.json`, `/up`, `/api/v1/meta`, runtime identity and health.
-7. Run controlled QC for the still-open feature/security issues as applicable. Snappfood POS is treated as an online Snappfood payment and is not subject to manual bank confirmation. Transaction SMS remains operator-initiated/test-number-only; Zibal remains Sandbox/mock-only; no campaign sends.
+7. Run controlled QC for the still-open feature/security issues as applicable. For Snappfood, first merge the focused Issue #31 correction and verify that the exact Staging runtime SHA contains it; only then test Online / provider Snappfood / Paid-at-order-time and confirm no manual bank confirmation. Transaction SMS remains operator-initiated/test-number-only; Zibal remains Sandbox/mock-only; no campaign sends.
 8. Keep Production FROZEN / NO TOUCH. No real-money payment, Production DB operation or historical ledger correction is included.
 
 ## Status vocabulary
