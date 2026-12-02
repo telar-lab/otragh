@@ -902,3 +902,11 @@
 - **طراحی منوی عمومی (Public View):** پیاده‌سازی صفحه فرود و منوی آنلاین مشتریان با قابلیت جستجوی درجا، فیلتر دسته‌بندی‌ها و بخش سفارش آسان.
 - **ایجاد سیستم سبد خرید:** سبد خرید پویا به همراه محاسبه خودکار سهم مالیات و عوارض، هزینه تحویل و آفر تحویل رایگان برای خریدهای بالای حد معین.
 - **سامانه مدیریت (Admin POS):** پنل پیشرفته صندوق‌دار با امکان مدیریت محصولات، به‌روزرسانی لحظه‌ای قیمت‌ها، وضعیت موجودی انبار روزانه و مدیریت وضعیت سفارشات (تحویل شده، در حال پخت، لغو شده و غیره).
+
+
+## Payment Return URL Safety — Issue #115 (2026-12-02)
+
+- Payment return URLs are restricted to the application origin or explicit host allowlist, exact `/orders` path and approved `invoice`/`orderId` query keys; external, protocol-relative and other paths are rejected.
+- Active payment reservation reuse fills a missing return destination with the first accepted non-null URL and preserves it on subsequent retries.
+- Callback redirect re-validates persisted URLs and falls back to the application-generated order result URL for legacy/invalid values.
+- OpenAPI and `docs/payments/RETURN_URL_CONTRACT.md` document the policy; tests use mocked providers only.
