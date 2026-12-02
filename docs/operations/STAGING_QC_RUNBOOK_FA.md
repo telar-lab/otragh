@@ -448,9 +448,9 @@ Start Issue #111 on a short-lived branch from refreshed `develop`: write failing
 
 این بخش بر Snapshotهای تاریخی همین Runbook مقدم است:
 
-- Develop پس از PRهای #129، #134 و #135 در SHA برابر `9b26ae4a754ed49ae8e3647803a7b2f0313e07e8` قرار دارد.
+- Develop پس از PRهای #129 و #134 تا #137 در SHA برابر `0dc325f4667f216baafd54f49d9c7e502149ab84` قرار دارد.
 - Package فعلی شاخه `deploy/staging` برابر `f5229d19c58882a444b51ea32b587bbda7f8af09` است و Manifest آن Source برابر `39b326690feca1e9cc8b03f81d476cf6f2890d34` و Build Run برابر `46676382191` را نشان می‌دهد.
-- Develop نسبت به Source بسته فعلی 57 commit جلوتر است. Runtime verification مورخ 2026-12-01 مربوط به Package قدیمی‌تر با Source برابر `879680b7b3038b572d2ea131486b32ca5673ade6` بود و PASS آن به Package فعلی منتقل نمی‌شود.
+- Develop نسبت به Source بسته فعلی 59 commit جلوتر است. Runtime verification مورخ 2026-12-01 مربوط به Package قدیمی‌تر با Source برابر `879680b7b3038b572d2ea131486b32ca5673ade6` بود و PASS آن به Package فعلی منتقل نمی‌شود.
 - PR #129 در Develop ادغام شده و پرچم‌های پرداخت فقط در Backend Staging build فعال‌اند؛ هیچ workflow dispatch یا انتشار جدیدی انجام نشده است.
 - پیش از QC رفتاری روی Release جدید، باید Package SHA دقیق، دو Query فقط‌خواندنی Preflight، تأیید مالک برای همان SHA، و سپس Runtime identity، `/up` و `/api/v1/meta` دوباره بررسی شوند.
 - Issue #109 پس از ادغام اصلاح checkout همچنان منتظر تأیید رفتاری روی Staging است؛ Issue #110 بسته شده؛ اصلاح مسیرهای عمیق از PR #112 و سیاست سلسله‌مراتبی از PR #118 در Develop ادغام شده‌اند، اما QC رفتاری Staging آن‌ها هنوز باید ثبت شود.
