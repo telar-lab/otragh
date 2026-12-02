@@ -103,3 +103,13 @@
 سیاست تسویه کارت‌به‌کارت POS در [ADR-019](decisions/019-pos-card-to-card-settlement-policy.md) ثبت شده است: انتخاب روش به‌تنهایی Paid نمی‌کند و نیازمند تأیید مستقل و Audit است.
 
 PRD و ROADMAP قدیمی در بخش‌هایی Snapshot تاریخی‌اند؛ شرح آن‌ها را بدون تطبیق با کد، تست، OpenAPI و مستندات جاری، حقیقت قطعی فرض نکنید.
+
+
+## مرجع جاری Release و QC — 2026-12-02
+
+- ماتریس Issueها و وضعیت پذیرش: [STAGING_QC_ISSUE_MATRIX.md](release/STAGING_QC_ISSUE_MATRIX.md)
+- گیت انتشار و وضعیت SHAهای جاری: [Issue #33](https://github.com/telar-lab/otragh/issues/33)
+- Runbook رفتارهای Staging: [STAGING_QC_RUNBOOK_FA.md](operations/STAGING_QC_RUNBOOK_FA.md)
+- Handoff انتشار و Preflight: [STAGING_RELEASE_HANDOFF.md](payments/STAGING_RELEASE_HANDOFF.md)
+- ADR-019 برای Snappfood POS با تصمیم مالک 2026-12-02 superseded شده است؛ مرجع جاری در ADR و Payment System ثبت شده.
+- Production remains FROZEN / NO TOUCH. هر اقدام Release باید به SHA دقیق و مجوز مالک مقید باشد.
