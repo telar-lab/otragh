@@ -9,7 +9,7 @@ final class PaymentReturnUrl
     /**
      * @param  array<int, string>  $allowedHosts
      */
-    public static function sanitize(?string $returnUrl, array $allowedHosts = []): ?string
+    public static function sanitize(?string $returnUrl, array $allowedHosts = [], bool $allowPaymentLinkPath = false): ?string
     {
         if ($returnUrl === null || trim($returnUrl) === '' || strlen($returnUrl) > 2048) {
             return null;
@@ -60,7 +60,11 @@ final class PaymentReturnUrl
         }
 
         $path = $parts['path'] ?? '/';
-        if (! in_array($path, self::ALLOWED_PATHS, true)) {
+        $isOrderPath = in_array($path, self::ALLOWED_PATHS, true);
+        $isPaymentLinkPath = $allowPaymentLinkPath
+            && preg_match('#^/pay/[A-Za-z0-9_-]{16,128}$#D', $path) === 1;
+
+        if (! $isOrderPath && ! $isPaymentLinkPath) {
             return null;
         }
 
@@ -69,18 +73,24 @@ final class PaymentReturnUrl
             parse_str($parts['query'], $query);
         }
 
-        if (array_diff(array_keys($query), ['invoice', 'orderId']) !== []) {
-            return null;
-        }
+        if ($isPaymentLinkPath) {
+            if ($query !== []) {
+                return null;
+            }
+        } else {
+            if (array_diff(array_keys($query), ['invoice', 'orderId']) !== []) {
+                return null;
+            }
 
-        if (isset($query['invoice'])
-            && (! is_string($query['invoice']) || preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $query['invoice']) !== 1)) {
-            return null;
-        }
+            if (isset($query['invoice'])
+                && (! is_string($query['invoice']) || preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $query['invoice']) !== 1)) {
+                return null;
+            }
 
-        if (isset($query['orderId'])
-            && (! is_string($query['orderId']) || preg_match('/^[1-9][0-9]{0,19}$/D', $query['orderId']) !== 1)) {
-            return null;
+            if (isset($query['orderId'])
+                && (! is_string($query['orderId']) || preg_match('/^[1-9][0-9]{0,19}$/D', $query['orderId']) !== 1)) {
+                return null;
+            }
         }
 
         $authority = $host.($port !== $defaultPort ? ':'.$port : '');
