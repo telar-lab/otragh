@@ -15,6 +15,7 @@ use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\Customer\CustomerFinancialSummary;
 use App\Services\Payment\PaymentProvider;
+use App\Services\Payment\PaymentService;
 use App\Support\BusinessDate;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
@@ -310,6 +311,95 @@ class PaymentFlowTest extends ApiTestCase
         );
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
         $this->assertDatabaseCount('payment_attempts', 1);
+    }
+
+    public function test_payment_return_url_is_same_origin_path_allowlisted_and_first_accepted_destination_wins(): void
+    {
+        config(['app.url' => 'https://app.otragh.test']);
+
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+        $requestCount = 0;
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturnUsing(function () use (&$requestCount): array {
+            $requestCount++;
+
+            return [
+                'authority' => 'RETURN-URL-TRACK-1',
+                'redirect_url' => 'https://gateway.zibal.ir/start/RETURN-URL-TRACK-1',
+                'expires_at' => now('UTC')->addMinutes(30),
+            ];
+        });
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $this->actingAs($user);
+        $url = '/api/v1/orders/'.$order->id.'/payments';
+
+        $first = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, []);
+        $first->assertCreated();
+
+        $expectedReturnUrl = 'https://app.otragh.test/orders?invoice=INV-123&orderId='.$order->id;
+        $second = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, ['return_url' => $expectedReturnUrl]);
+        $second->assertOk();
+
+        $third = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, [
+            'return_url' => 'https://app.otragh.test/orders?invoice=INV-999&orderId='.$order->id,
+        ]);
+        $third->assertOk();
+
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        $this->assertSame($expectedReturnUrl, $payment->return_url);
+        $redirect = app(PaymentService::class)->resultRedirectUrl($payment, 'success');
+        $this->assertStringContainsString('invoice=INV-123', $redirect);
+        $this->assertStringContainsString('orderId='.$order->id, $redirect);
+        $this->assertStringContainsString('payment=success', $redirect);
+        $this->assertStringContainsString('order_id='.$order->id, $redirect);
+        $this->assertSame(1, $requestCount);
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+    }
+
+    public function test_payment_start_rejects_external_and_non_order_return_destinations(): void
+    {
+        config(['app.url' => 'https://app.otragh.test']);
+
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $order = $this->createOnlineOrder($customer);
+        $this->actingAs($user);
+        $url = '/api/v1/orders/'.$order->id.'/payments';
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, [
+            'return_url' => 'https://evil.example/orders?invoice=INV-123',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['return_url']);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, [
+            'return_url' => 'https://app.otragh.test/admin',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['return_url']);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, [
+            'return_url' => '//evil.example/orders?invoice=INV-123',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['return_url']);
+
+        $this->assertDatabaseCount('payments', 0);
     }
 
     public function test_concurrent_payment_start_does_not_send_a_second_provider_request_while_the_first_is_in_flight(): void
