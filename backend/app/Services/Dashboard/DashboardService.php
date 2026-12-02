@@ -33,6 +33,7 @@ final class DashboardService
         $paidByMethod = Payment::query()
             ->join('orders', 'orders.id', '=', 'payments.order_id')
             ->where('payments.status', PaymentStatus::Paid->value)
+            ->whereNotIn('orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
             ->whereBetween('payments.paid_at', [$start, $end])
             ->selectRaw('orders.payment_method as payment_method, SUM(payments.amount) as paid_amount')
             ->groupBy('orders.payment_method')
