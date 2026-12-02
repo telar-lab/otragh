@@ -756,7 +756,7 @@ No automatic SMS, automatic link creation, automatic Card-to-Card approval, hist
 
 This owner decision supersedes the historical Snappfood POS card-to-card settlement paragraph that previously followed the public Card-to-Card invoice-link policy.
 
-- Admin uses the existing Snappfood order flag/checkbox to identify the order source.
+- Admin uses the existing Snappfood order flag/checkbox to identify the order source; it is an order-time snapshot and cannot be changed after POS order creation.
 - The order payment method is `online`, and the payment provider is `Snappfood`.
 - The customer pays Snappfood at order time. Once the Snappfood order/payment is recorded as paid, the invoice is Paid immediately; it must not wait for the platform's later merchant payout.
 - Snappfood's periodic payout to the business bank account is platform-to-merchant settlement, not a second customer-payment event and not a per-invoice Admin reconciliation action.
