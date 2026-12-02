@@ -186,6 +186,81 @@ class PaymentFlowTest extends ApiTestCase
             ->assertJsonPath('data.0.remaining_amount', 0);
     }
 
+    public function test_quote_based_online_order_failure_callback_returns_to_the_exact_customer_invoice_url(): void
+    {
+        config(['otragh.payment.driver' => 'zibal', 'app.url' => 'https://app.otragh.test']);
+        $provider = Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('requestPayment')->once()->andReturn([
+            'authority' => '12345678912',
+            'redirect_url' => 'https://gateway.zibal.ir/start/12345678912',
+            'expires_at' => now('UTC')->addMinutes(30),
+        ]);
+        $provider->shouldReceive('verifyPayment')->once()->andReturn([
+            'ok' => false,
+            'already_verified' => false,
+            'ref_id' => null,
+            'card_pan' => null,
+            'code' => 202,
+            'state' => 'unpaid',
+            'status' => 2,
+            'amount' => 500000,
+            'expected_amount' => 500000,
+        ]);
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $customer = Customer::factory()->claimed()->create();
+        $user = User::query()->findOrFail($customer->user_id);
+        $item = MenuItem::factory()->tracksStock()->create(['price' => 50000]);
+        DailyInventory::factory()->create([
+            'menu_item_id' => $item->id,
+            'business_date' => BusinessDate::today(),
+            'opening_quantity' => 10,
+            'sold_quantity' => 0,
+            'reserved_quantity' => 0,
+        ]);
+
+        $this->actingAs($user);
+        $headers = $this->sessionHeaders();
+        $quote = $this->withHeaders($headers)->postJson('/api/v1/checkout/quote', [
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'order_type' => 'immediate',
+            'payment_method' => 'online',
+        ]);
+        $quote->assertOk();
+
+        $order = $this->withHeaders([
+            ...$headers,
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders', [
+            'quote_token' => $quote->json('data.quote_token'),
+            'payment_method' => 'online',
+            'accepted_terms_version' => $quote->json('data.accepted_terms_version'),
+            'delivery_address' => [
+                'recipient_name' => 'Test',
+                'recipient_phone' => $customer->normalized_phone,
+                'address_line' => 'Street 1',
+            ],
+        ]);
+        $order->assertCreated()->assertJsonPath('data.payment', null);
+
+        $orderId = (int) $order->json('data.order.id');
+        $invoiceNumber = (string) $order->json('data.order.order_number');
+        $expectedReturnUrl = 'https://app.otragh.test/orders?invoice='.$invoiceNumber.'&orderId='.$orderId;
+        $paymentStart = $this->withHeaders([
+            ...$headers,
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/orders/'.$orderId.'/payments', ['return_url' => $expectedReturnUrl]);
+        $paymentStart->assertCreated();
+
+        $authority = $paymentStart->json('data.next_action.authority');
+        $callback = $this->get('/api/v1/payments/zibal/callback?trackId='.$authority.'&success=0');
+        $callback->assertRedirect($expectedReturnUrl.'&payment=failed&order_id='.$orderId);
+
+        $payment = Payment::query()->where('authority', $authority)->firstOrFail();
+        $this->assertSame(PaymentStatus::Failed, $payment->status);
+        $this->assertSame($expectedReturnUrl, $payment->return_url);
+    }
+
     public function test_online_order_creation_replays_the_same_order_without_starting_payment(): void
     {
         config(['otragh.payment.driver' => 'zibal']);
