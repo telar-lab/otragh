@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -233,24 +234,30 @@ final class OrderController extends Controller
         OrderService $orders,
         IdempotencyService $idempotency,
     ): JsonResponse {
-        return $idempotency->run(
-            key: (string) $request->header('Idempotency-Key'),
-            route: 'POST /api/v1/admin/orders/'.$order->id.'/card-to-card/confirm',
-            requestPayload: ['order_id' => $order->id, ...$request->validated()],
-            user: $request->user(),
-            callback: function () use ($request, $order, $orders): JsonResponse {
-                $confirmed = $orders->confirmSnappfoodPosCardToCard(
-                    $order,
-                    $request->validated(),
-                    $request->user(),
-                );
+        return DB::transaction(function () use ($request, $order, $orders, $idempotency): JsonResponse {
+            // Serialize the idempotency lookup itself for concurrent retries of this order.
+            // The service's atomic callback also locks this row before writing the ledger.
+            Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-                return ApiResponse::success([
-                    'order' => AdminOrderResource::make($confirmed)->resolve(),
-                ]);
-            },
-            atomic: true,
-        );
+            return $idempotency->run(
+                key: (string) $request->header('Idempotency-Key'),
+                route: 'POST /api/v1/admin/orders/'.$order->id.'/card-to-card/confirm',
+                requestPayload: ['order_id' => $order->id, ...$request->validated()],
+                user: $request->user(),
+                callback: function () use ($request, $order, $orders): JsonResponse {
+                    $confirmed = $orders->confirmSnappfoodPosCardToCard(
+                        $order,
+                        $request->validated(),
+                        $request->user(),
+                    );
+
+                    return ApiResponse::success([
+                        'order' => AdminOrderResource::make($confirmed)->resolve(),
+                    ]);
+                },
+                atomic: true,
+            );
+        });
     }
 
     public function transitions(TransitionOrderRequest $request, Order $order, OrderService $orders): JsonResponse
