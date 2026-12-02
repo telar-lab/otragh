@@ -43,6 +43,11 @@ class UpdateAdminOrderRequest extends FormRequest
                 ? filter_var($this->input('is_snappfood'), FILTER_VALIDATE_BOOLEAN)
                 : $currentSnappfood;
 
+            if ($this->has('is_snappfood') && $isSnappfood !== $currentSnappfood) {
+                $validator->errors()->add('is_snappfood', 'Order source is immutable after POS order creation.');
+                return;
+            }
+
             $paymentClassificationChanged = $this->has('payment_method') || $this->has('is_snappfood');
             $isLegacySnappfoodCardToCard = $currentSnappfood
                 && $currentMethod === 'card_to_card';
