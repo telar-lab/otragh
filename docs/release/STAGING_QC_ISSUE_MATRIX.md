@@ -16,7 +16,7 @@ This document separates code delivery from runtime acceptance. A merged PR and g
 - PR #131 is closed without merge. Its explicit manual-confirmation endpoint, extra reconciliation workflow and related UI must not be merged or deployed.
 - PR #129 merged into `develop` as `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c` after full CI run #46921411021 passed. This enables payment UI flags in the backend Staging build only; it does not dispatch a release.
 - PRs #134–#137 are documentation-only updates merged before this correction. The Snappfood code correction branches from Develop `0dc325f4667f216baafd54f49d9c7e502149ab84`; current branch is `fix/snappfood-online-provider-payment`.
-- Current `deploy/staging` package source remains `39b326690feca1e9cc8b03f81d476cf6f2890d34`, 58 commits behind Develop. The prior 2026-12-01 runtime PASS applies only to its earlier package and is not transferable.
+- Current `deploy/staging` package source remains `39b326690feca1e9cc8b03f81d476cf6f2890d34`, 59 commits behind Develop. The prior 2026-12-01 runtime PASS applies only to its earlier package and is not transferable.
 - No Staging package/deployment was performed by these documentation updates. Production remains FROZEN / NO TOUCH.
 
 ## Issue matrix
