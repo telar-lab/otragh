@@ -1908,6 +1908,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && !isLegacySnappfoodPayment
         ? 'online'
         : (editingOrderPaymentMethod === 'card_to_card' && !editingOrderIsSnappfood ? 'pos' : editingOrderPaymentMethod);
+    const shouldSendPaymentMethod =
+      effectivePaymentMethod !== editingOrder.paymentMethod
+      || (editingOrder.paymentReconciliationRequired && !isLegacySnappfoodPayment
+        && (effectivePaymentMethod === 'cash' || effectivePaymentMethod === 'pos'));
 
     const reasonValidation = validateInvoiceEditReason(editingOrderReason);
     const reason = reasonValidation.ok ? reasonValidation.value : '';
@@ -1951,7 +1955,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             reason,
             manual_discount: resolvedDiscount,
             delivery_fee: resolvedDeliveryFee,
-            ...(effectivePaymentMethod !== editingOrder.paymentMethod ? { payment_method: effectivePaymentMethod } : {}),
+            ...(shouldSendPaymentMethod ? { payment_method: effectivePaymentMethod } : {}),
             ...(CARD_TO_CARD_ENABLED && isSnappChanged ? { is_snappfood: editingOrderIsSnappfood } : {}),
             items: editingOrderItems.map((item) => ({
               menu_item_id: Number(item.menuItemId),
