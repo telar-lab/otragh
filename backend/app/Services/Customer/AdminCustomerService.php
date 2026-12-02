@@ -5,8 +5,8 @@ namespace App\Services\Customer;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
-use App\Models\Payment;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\CustomerSearchNormalizer;
@@ -29,8 +29,8 @@ final class AdminCustomerService
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
         private readonly CustomerFinancialSummary $financialSummary,
-    ) {
-    }
+    )
+    {}
 
     /**
      * @param  array<string, mixed>  $filters
