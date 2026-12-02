@@ -9,6 +9,7 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\PaymentAttemptType;
 use App\Enums\SalesUnit;
 use App\Models\CouponRedemption;
 use App\Models\Customer;
@@ -21,6 +22,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -284,7 +286,7 @@ final class OrderService
 
             // The POS operator selects a manual tender only after funds are received.
             // Snappfood card-to-card is a POS settlement, not the public invoice receipt-review flow.
-            $this->settlePosTender($order, $admin, allowSnappfoodCardToCard: (bool) $order->is_snappfood);
+            $this->settlePosTender($order, $admin);
 
             $customer->forceFill([
                 'total_orders' => $customer->total_orders + 1,
@@ -302,6 +304,108 @@ final class OrderService
             $this->catalogCache->flush();
 
             return $order->load(['items.options', 'customer', 'salesChannel']);
+        });
+    }
+
+    /**
+     * Confirm one exact Snappfood POS card-to-card transfer after an operator has
+     * independently verified receipt in the business bank account.
+     *
+     * This is a database-only, atomic ledger transition. It deliberately does not
+     * accept partial/over payments: those require a separate reconciliation workflow.
+     *
+     * @param  array{amount:int, reason:string, reference?:string|null}  $input
+     */
+    public function confirmSnappfoodPosCardToCard(Order $order, array $input, User $actor): Order
+    {
+        if (! $actor->isAdmin()) {
+            throw new HttpException(403, 'Only an authorized admin may confirm a manual transfer.');
+        }
+
+        return DB::transaction(function () use ($order, $input, $actor): Order {
+            // Serialize confirmation against invoice edits and any competing settlement.
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $lockedOrder->load(['payments', 'salesChannel']);
+
+            if (
+                $lockedOrder->salesChannel?->code !== 'pos'
+                || $lockedOrder->payment_method !== PaymentMethod::CardToCard
+                || ! $lockedOrder->is_snappfood
+            ) {
+                throw ValidationException::withMessages([
+                    'order' => ['Only Snappfood POS card-to-card orders can use this confirmation action.'],
+                ]);
+            }
+
+            if (in_array($lockedOrder->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+                throw ValidationException::withMessages([
+                    'order' => ['Cancelled or voided orders cannot be settled.'],
+                ]);
+            }
+
+            if ($lockedOrder->payments->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'order' => ['A payment record already exists. Reconcile the existing payment instead of creating another.'],
+                ]);
+            }
+
+            $expectedAmount = (int) $lockedOrder->total_amount;
+            $confirmedAmount = (int) $input['amount'];
+            if ($expectedAmount <= 0 || $confirmedAmount !== $expectedAmount) {
+                throw ValidationException::withMessages([
+                    'amount' => ["The confirmed transfer amount must exactly match the current outstanding invoice amount ({$expectedAmount} IRT)."],
+                ]);
+            }
+
+            $now = now('UTC');
+            $payment = Payment::query()->create([
+                'order_id' => $lockedOrder->id,
+                'customer_id' => $lockedOrder->customer_id,
+                'provider' => PaymentMethod::CardToCard->value,
+                'status' => PaymentStatus::Paid,
+                'amount' => $confirmedAmount,
+                'currency' => 'IRT',
+                'request_state' => 'manual_settled',
+                'request_completed_at' => $now,
+                'paid_at' => $now,
+                'version' => 1,
+            ]);
+
+            PaymentAttempt::query()->create([
+                'payment_id' => $payment->id,
+                'attempt_type' => PaymentAttemptType::Reconcile,
+                'provider_ref' => isset($input['reference']) ? trim((string) $input['reference']) : null,
+                'success' => true,
+                'meta' => [
+                    'source' => 'snappfood_pos_manual_confirmation',
+                    'actor_user_id' => $actor->id,
+                    'reason' => trim((string) $input['reason']),
+                    'confirmed_amount' => $confirmedAmount,
+                    'currency' => 'IRT',
+                    'invoice_total_snapshot' => $expectedAmount,
+                ],
+                'created_at' => $now,
+            ]);
+
+            $this->auditLogger->record(
+                action: 'payment.pos_card_to_card_confirmed',
+                resourceType: 'payment',
+                resourceId: (string) $payment->id,
+                after: [
+                    'order_id' => $lockedOrder->id,
+                    'order_number' => $lockedOrder->order_number,
+                    'payment_method' => PaymentMethod::CardToCard->value,
+                    'amount' => $confirmedAmount,
+                    'currency' => 'IRT',
+                    'request_state' => 'manual_settled',
+                    'actor_user_id' => $actor->id,
+                    'reason' => trim((string) $input['reason']),
+                    'reference_present' => ! empty($input['reference']),
+                ],
+                actor: $actor,
+            );
+
+            return $lockedOrder->fresh(['items.options', 'statusHistory', 'customer', 'salesChannel', 'payments']);
         });
     }
 
@@ -543,13 +647,10 @@ final class OrderService
             $order->bumpVersion();
             $order->save();
 
-            // Re-selecting a manual tender is an explicit operator confirmation for legacy rows.
+            // Cash/card-reader tenders may be settled at the till. Card-to-card always
+            // requires the separate confirmation action below; invoice edits never settle it.
             if (array_key_exists('payment_method', $input)) {
-                $this->settlePosTender(
-                    $order,
-                    $actor,
-                    allowSnappfoodCardToCard: (bool) $order->is_snappfood,
-                );
+                $this->settlePosTender($order, $actor);
             }
 
             $order->load(['items']);
@@ -626,19 +727,15 @@ final class OrderService
      * Record a manually confirmed POS tender exactly once.
      * Card-to-card is accepted only for Snappfood POS orders.
      */
-    private function settlePosTender(Order $order, User $actor, bool $allowSnappfoodCardToCard = false): void
+    private function settlePosTender(Order $order, User $actor): void
     {
         if (SalesChannel::query()->whereKey($order->sales_channel_id)->value('code') !== 'pos') {
             return;
         }
 
-        $isCashOrCardReader = in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true);
-        $isSnappfoodCardToCard = $allowSnappfoodCardToCard
-            && $order->payment_method === PaymentMethod::CardToCard
-            && (bool) $order->is_snappfood;
-
-        $shouldSettle = $isCashOrCardReader || $isSnappfoodCardToCard;
-        if ($shouldSettle === false) {
+        // Cash and card-reader payments are collected synchronously at the POS.
+        // Card-to-card is asynchronous and must use confirmSnappfoodPosCardToCard().
+        if (! in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)) {
             return;
         }
 
