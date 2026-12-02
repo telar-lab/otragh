@@ -613,7 +613,7 @@ class SnappfoodSupportTest extends ApiTestCase
             ->assertJsonMissingPath('data.is_snappfood');
     }
 
-    public function test_legacy_snappfood_card_to_card_order_stays_unknown_until_operator_reconfirms_tender(): void
+    public function test_legacy_snappfood_card_to_card_order_stays_unknown_until_explicit_bank_transfer_confirmation(): void
     {
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create();
@@ -671,13 +671,28 @@ class SnappfoodSupportTest extends ApiTestCase
 
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
 
+        // Re-selecting the same tender through invoice editing is not proof of receipt.
         $this->withHeaders($this->sessionHeaders())
             ->patchJson("/api/v1/admin/orders/{$order->id}", [
                 'version' => 2,
-                'reason' => 'تأیید مجدد تسویه کارت‌به‌کارت اسنپ‌فود',
+                'reason' => 'ثبت توضیحات بررسی فاکتور قدیمی؛ بدون تأیید وصول وجه',
                 'payment_method' => 'card_to_card',
                 'is_snappfood' => true,
             ])
+            ->assertOk()
+            ->assertJsonPath('data.order.payment_status', 'unknown')
+            ->assertJsonPath('data.order.payment_reconciliation_required', true)
+            ->assertJsonPath('data.order.paid_amount', 0)
+            ->assertJsonPath('data.order.remaining_amount', null);
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+            'amount' => 50000,
+            'reason' => 'وصول واریز با مبلغ فاکتور در گردش حساب کسب‌وکار مشاهده و تطبیق شد.',
+            'reference' => 'TEST-LEGACY-REF-001',
+        ])
             ->assertOk()
             ->assertJsonPath('data.order.payment_status', 'paid')
             ->assertJsonPath('data.order.payment_reconciliation_required', false)
