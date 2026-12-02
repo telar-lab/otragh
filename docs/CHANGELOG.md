@@ -1,13 +1,14 @@
-## [Unreleased] - نگه‌داشتن رابط پرداخت Staging در وضعیت غیرفعال — 2026-12-02
+## [Unreleased] - فعال‌سازی رابط پرداخت Staging برای Sandbox QC — 2026-12-02
 
 ### Changed
-- بسته‌بندی Backend روی Staging با `VITE_PAYMENT_LINKS=false`، `VITE_ONLINE_PAYMENT=false` و `VITE_CARD_TO_CARD=false` انجام می‌شود.
-- بسته‌بندی Frontend مستقل نیز `VITE_CARD_TO_CARD=false` را enforce می‌کند.
-- گیت CI اکنون هر سه Flag پرداخت در Workflow بک‌اند و Flag کارت‌به‌کارت در Workflow فرانت‌اند را کنترل می‌کند تا تا پیش از تکمیل QC تأییدشدهٔ Zibal Sandbox و چرخه پرداخت، UI پرداخت فعال نشود.
+- در Backend Staging build، پرچم‌های VITE_PAYMENT_LINKS، VITE_ONLINE_PAYMENT و VITE_CARD_TO_CARD صراحتاً true هستند تا QC مالک روی Zibal Sandbox و مسیرهای پرداخت انجام شود.
+- Workflow مستقل تاریخی Frontend تغییر نکرده و خارج از مسیر تأییدشده Staging است.
+- انتشار همچنان فقط با workflow_dispatch از شاخه develop انجام می‌شود؛ هیچ انتشار خودکاری از Push به main مجاز نیست.
 
 ### Safety
-- APIهای Backend حذف یا غیرفعال نشده‌اند؛ فقط نقاط ورود UI از طریق build-time feature flags خاموش می‌مانند.
-- هیچ Workflow dispatch، Deploy، Migration، تغییر محیط خصوصی، پیامک واقعی، پرداخت واقعی یا عملیات Production در این تغییر انجام نشده است.
+- این پرچم‌ها فقط در build مربوط به Staging فعال‌اند؛ هیچ مجوزی برای پرداخت واقعی، تغییر Production، یا تغییر Secrets/Providerهای خصوصی ایجاد نمی‌کنند.
+- سرویس SMS فعال Staging حفظ می‌شود؛ QC پیامک فقط تراکنشی و operator-initiated به شماره‌های تست تحت کنترل مالک است. هیچ کمپین/Bulk SMS مجاز نیست.
+- PR #129 ادغام شده، اما workflow dispatch یا deployment انجام نداده است. Issue #33 و Preflight/تأیید دقیق SHA همچنان الزامی‌اند.
 
 ---
 
