@@ -37,7 +37,7 @@ class AdminOrdersApiTest extends ApiTestCase
         ]);
 
         $admin = User::factory()->admin()->create();
-        $response = $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/orders?per_page=10');
+        $response = $this->actingAs($admin)->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders?per_page=10');
 
         $response->assertOk()
             ->assertJsonPath('data.0.id', $second->id)
@@ -61,7 +61,7 @@ class AdminOrdersApiTest extends ApiTestCase
         ]);
 
         $admin = User::factory()->admin()->create();
-        $response = $this->actingAs($admin, 'sanctum')->getJson(
+        $response = $this->actingAs($admin)->withHeaders($this->sessionHeaders())->getJson(
             '/api/v1/admin/orders?from=2026-12-02&to=2026-12-02',
         );
 
@@ -81,7 +81,7 @@ class AdminOrdersApiTest extends ApiTestCase
         $voided->forceFill(['status' => OrderStatus::Voided])->save();
 
         $admin = User::factory()->admin()->create();
-        $response = $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/orders/summary');
+        $response = $this->actingAs($admin)->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders/summary');
 
         $response->assertOk()
             ->assertJsonPath('data.count', 4)
