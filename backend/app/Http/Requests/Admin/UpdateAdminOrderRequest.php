@@ -43,7 +43,7 @@ class UpdateAdminOrderRequest extends FormRequest
                 ? filter_var($this->input('is_snappfood'), FILTER_VALIDATE_BOOLEAN)
                 : $currentSnappfood;
 
-            $paymentClassificationChanged = $this->exists('payment_method') || $this->exists('is_snappfood');
+            $paymentClassificationChanged = $this->has('payment_method') || $this->has('is_snappfood');
             $isLegacySnappfoodCardToCard = $currentSnappfood
                 && $currentMethod === 'card_to_card'
                 && $order !== null
