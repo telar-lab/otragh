@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CustomerGender;
+use App\Support\CustomerSearchNormalizer;
 use App\Support\EnforcesOptimisticLock;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -56,6 +57,19 @@ class Customer extends Model
         'version',
         'archived_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Customer $customer): void {
+            $customer->search_name = mb_substr(CustomerSearchNormalizer::text($customer->name), 0, 255);
+            $customer->search_phone = mb_substr(CustomerSearchNormalizer::phone($customer->normalized_phone), 0, 20);
+            $customer->search_codes = mb_substr(
+                CustomerSearchNormalizer::codes($customer->membership_code, $customer->customer_code),
+                0,
+                128,
+            );
+        });
+    }
 
     protected function casts(): array
     {
