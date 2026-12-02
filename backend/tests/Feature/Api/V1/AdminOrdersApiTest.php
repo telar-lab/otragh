@@ -64,7 +64,6 @@ class AdminOrdersApiTest extends ApiTestCase
         ]);
 
         $admin = User::factory()->admin()->create();
-        Auth::forgetGuards();
         $this->actingAs($admin);
         $response = $this->withHeaders($this->sessionHeaders())->getJson(
             '/api/v1/admin/orders?from=2026-12-02&to=2026-12-02',
@@ -86,7 +85,6 @@ class AdminOrdersApiTest extends ApiTestCase
         $voided->forceFill(['status' => OrderStatus::Voided])->save();
 
         $admin = User::factory()->admin()->create();
-        Auth::forgetGuards();
         $this->actingAs($admin);
         $response = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders/summary');
 
