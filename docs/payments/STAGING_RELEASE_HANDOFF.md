@@ -5,7 +5,7 @@
 ### تصمیم قطعی مالک
 
 - رابط پرداخت در Staging باید فعال بماند تا تمام مسیرهای پرداخت در QC قابل بررسی باشند.
-- `VITE_PAYMENT_LINKS=true`، `VITE_ONLINE_PAYMENT=true` و `VITE_CARD_TO_CARD=true` فقط در build مربوط به Staging فعال می‌شوند؛ این تغییر نباید به تنظیمات Build یا محیط Production سرایت کند.
+- `VITE_PAYMENT_LINKS=true`، `VITE_ONLINE_PAYMENT=true` و `VITE_CARD_TO_CARD=true` فقط در build مربوط به Backend Staging فعال می‌شوند؛ همین build، SPA را نیز بسته‌بندی می‌کند. Workflow مستقل و تاریخی Frontend (`deploy/frontend`) خارج از مسیر تأییدشدهٔ Staging است و نباید تغییر کند یا اجرا شود.
 - Zibal فقط با Sandbox/Mock در QC آزمایش می‌شود. هیچ پرداخت واقعی، برداشت، Capture، Refund یا تسویه مالی مجاز نیست.
 - سرویس SMS فعلی Staging فعال و عملیاتی است و باید همان‌طور باقی بماند. هیچ Agent یا Release نباید Driver را به `fake` برگرداند، قابلیت SMS را خاموش کند یا مقادیر خصوصی SMS.ir را بازنویسی کند.
 - QC پیامک محدود به جریان‌های تراکنشی و operator-initiated مانند OTP، Invoice SMS و Payment-link SMS است و فقط به شماره‌های تست تحت کنترل مالک ارسال می‌شود. ارسال ناخواسته به مشتریان و کمپین/Bulk SMS جزو این بسته QC نیست؛ ارسال واقعی ممکن است هزینه Provider داشته باشد.
