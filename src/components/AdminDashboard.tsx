@@ -2622,9 +2622,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const validSaleOrders = filteredOrders.filter(isValidSale);
 
-    // Financial collection totals come from the payment ledger, not the order total.
-    // Legacy/demo cash and card-reader orders without a ledger snapshot retain their
-    // synchronous POS assumption; online and Snappfood card-to-card never do.
+    // Payment-method collection breakdown comes from the payment ledger, not tender selection.
+    // Gross sales below remain order-value totals; legacy/demo cash and card-reader orders
+    // without a ledger snapshot retain their synchronous POS assumption.
     const collectedAmount = (order: Order): number => {
       if (typeof order.paidAmount === 'number') return Math.max(0, order.paidAmount);
       if (order.paymentStatus) {
@@ -2636,7 +2636,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return Math.max(0, order.totalAmount || 0);
     };
 
-    const totalSales = validSaleOrders.reduce((sum, order) => sum + collectedAmount(order), 0);
+    const totalSales = validSaleOrders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
 
     const salesCash = validSaleOrders
       .filter(o => o.paymentMethod === 'cash')
