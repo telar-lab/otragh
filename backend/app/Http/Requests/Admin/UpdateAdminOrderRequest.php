@@ -46,6 +46,7 @@ class UpdateAdminOrderRequest extends FormRequest
             $sourceChanged = $this->has('is_snappfood') && $isSnappfood !== $currentSnappfood;
             if ($sourceChanged) {
                 $validator->errors()->add('is_snappfood', 'Order source is immutable after POS order creation.');
+
                 return;
             }
 
@@ -56,6 +57,7 @@ class UpdateAdminOrderRequest extends FormRequest
 
             if ($isLegacySnappfoodCardToCard && $paymentClassificationChanged) {
                 $validator->errors()->add('payment_method', 'Legacy Snappfood payment classification is immutable; no per-invoice reconciliation is supported.');
+
                 return;
             }
 
