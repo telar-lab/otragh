@@ -27,7 +27,7 @@ Unsafe, external, malformed, or non-order destinations return 422 before a provi
 An active Payment reservation has one callback destination:
 
 1. If it already has a valid non-null `return_url`, retries preserve it. A later request cannot replace it.
-2. If the active reservation has no `return_url`, a retry may fill it with a valid approved order result URL.
+2. If the active reservation has no valid approved `return_url` (missing or legacy-invalid), a retry may fill it with a valid approved order result URL.
 3. Invalid values never overwrite an existing value.
 4. Only a reusable active reservation may be updated; non-reusable reservations keep their existing state.
 5. The first accepted non-null destination wins. This prevents a later retry from redirecting the callback to a different route.
