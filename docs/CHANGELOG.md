@@ -955,3 +955,12 @@
 - Preserve the existing working Staging SMS provider configuration; do not switch it to the fake driver or overwrite private credentials/templates.
 - Controlled SMS QC is operator-initiated and limited to owner-controlled test numbers for transactional flows. No unsolicited customer sends or bulk/campaign sends are included.
 - Production build, provider configuration, secrets and deployment remain separate and frozen.
+
+
+## Snappfood payment policy clarification — 2026-12-02
+
+- Owner clarified the actual business lifecycle: Admin identifies Snappfood orders with the existing flag; payment method is `online` with provider `Snappfood`; the invoice is Paid when the customer pays at order time.
+- Snappfood's periodic merchant payout is not a second customer-payment event and does not require per-invoice Admin confirmation or reconciliation.
+- ADR-019 is superseded for Snappfood POS. The proposed manual card-to-card confirmation implementation in PR #131 was closed without merge; Issues #130 and #132 were closed as not planned.
+- Public customer Card-to-Card invoice-link receipt review remains a separate `pending_review` flow.
+- No application code, database migration, historical ledger update, real payment, Staging deployment, or Production operation was performed by this documentation update. Production remains FROZEN / NO TOUCH.
