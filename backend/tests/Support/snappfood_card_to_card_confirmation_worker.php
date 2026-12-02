@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use App\\Models\\Order;
-use App\\Models\\User;
-use App\\Services\\Idempotency\\IdempotencyService;
-use App\\Services\\Order\\OrderService;
-use Illuminate\\Contracts\\Console\\Kernel;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\Order;
+use App\Models\User;
+use App\Services\Idempotency\IdempotencyService;
+use App\Services\Order\OrderService;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
 
 $backendRoot = dirname(__DIR__, 2);
 require $backendRoot.'/vendor/autoload.php';
@@ -23,7 +23,7 @@ $amount = (int) ($argv[5] ?? 0);
 $idempotencyKey = (string) ($argv[6] ?? '');
 
 if ($orderId < 1 || $adminId < 1 || $readyFile === '' || $barrierFile === '' || $amount < 1 || $idempotencyKey === '') {
-    fwrite(STDERR, "Invalid Snappfood settlement worker arguments.\\n");
+    fwrite(STDERR, "Invalid Snappfood settlement worker arguments.\n");
     exit(64);
 }
 
@@ -31,7 +31,7 @@ file_put_contents($readyFile, 'ready');
 $deadline = microtime(true) + 15;
 while (! is_file($barrierFile)) {
     if (microtime(true) >= $deadline) {
-        fwrite(STDERR, "Snappfood settlement concurrency barrier timed out.\\n");
+        fwrite(STDERR, "Snappfood settlement concurrency barrier timed out.\n");
         exit(70);
     }
     usleep(10000);
