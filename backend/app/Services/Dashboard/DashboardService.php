@@ -26,6 +26,8 @@ final class DashboardService
 
         $salesTotal = (int) (clone $orders)->sum('total_amount');
         $ordersCount = (clone $orders)->count();
+        $completedOrdersCount = (clone $orders)->where('status', OrderStatus::Completed->value)->count();
+        $pendingOrdersCount = (clone $orders)->whereIn('status', [OrderStatus::Pending->value, OrderStatus::Confirmed->value])->count();
         $avgTicket = $ordersCount > 0 ? (int) round($salesTotal / $ordersCount) : 0;
 
         $paidByMethod = Payment::query()
@@ -53,7 +55,7 @@ final class DashboardService
                 ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]))
             ->groupBy('name')
             ->orderByDesc('quantity')
-            ->limit(10)
+            ->when($range !== 'all', static fn ($query) => $query->limit(10))
             ->get()
             ->map(fn ($row) => [
                 'name' => (string) $row->name,
@@ -71,6 +73,10 @@ final class DashboardService
                 'total_amount' => $salesTotal,
                 'orders_count' => $ordersCount,
                 'average_ticket' => $avgTicket,
+            ],
+            'orders' => [
+                'completed_count' => $completedOrdersCount,
+                'pending_count' => $pendingOrdersCount,
             ],
             'payments' => [
                 'paid_amount' => $paymentsPaid,
