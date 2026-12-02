@@ -1,3 +1,16 @@
+## [Unreleased] - نگه‌داشتن رابط پرداخت Staging در وضعیت غیرفعال — 2026-12-02
+
+### Changed
+- بسته‌بندی Backend روی Staging با `VITE_PAYMENT_LINKS=false`، `VITE_ONLINE_PAYMENT=false` و `VITE_CARD_TO_CARD=false` انجام می‌شود.
+- بسته‌بندی Frontend مستقل نیز `VITE_CARD_TO_CARD=false` را enforce می‌کند.
+- گیت CI اکنون هر سه Flag پرداخت در Workflow بک‌اند و Flag کارت‌به‌کارت در Workflow فرانت‌اند را کنترل می‌کند تا تا پیش از تکمیل QC تأییدشدهٔ Zibal Sandbox و چرخه پرداخت، UI پرداخت فعال نشود.
+
+### Safety
+- APIهای Backend حذف یا غیرفعال نشده‌اند؛ فقط نقاط ورود UI از طریق build-time feature flags خاموش می‌مانند.
+- هیچ Workflow dispatch، Deploy، Migration، تغییر محیط خصوصی، پیامک واقعی، پرداخت واقعی یا عملیات Production در این تغییر انجام نشده است.
+
+---
+
 ## [Unreleased] - محدودسازی تلاش ورود ادمین — 2026-12-01
 
 ### Security
