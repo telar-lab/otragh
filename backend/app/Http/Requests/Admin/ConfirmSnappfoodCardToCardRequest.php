@@ -4,7 +4,6 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\Order;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\ValidationException;
 
 class ConfirmSnappfoodCardToCardRequest extends FormRequest
 {
@@ -25,13 +24,16 @@ class ConfirmSnappfoodCardToCardRequest extends FormRequest
         ];
     }
 
-    protected function passedValidation(): void
+    public function withValidator($validator): void
     {
-        $key = $this->header('Idempotency-Key');
-        if (! is_string($key) || trim($key) === '' || strlen($key) > 191) {
-            throw ValidationException::withMessages([
-                'Idempotency-Key' => ['A valid Idempotency-Key header (1–191 characters) is required.'],
-            ]);
-        }
+        $validator->after(function ($validator): void {
+            $key = $this->header('Idempotency-Key');
+            if (! is_string($key) || trim($key) === '' || strlen($key) > 191) {
+                $validator->errors()->add(
+                    'Idempotency-Key',
+                    'A valid Idempotency-Key header (1–191 characters) is required.',
+                );
+            }
+        });
     }
 }
