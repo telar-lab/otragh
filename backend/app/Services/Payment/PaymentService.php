@@ -90,7 +90,8 @@ final class PaymentService
                     $canReuse = $this->canReuseActivePayment($activePayment, $lockedOrder);
                     $safeReturnUrl = $paymentLinkId === null ? $this->sanitizeReturnUrl($returnUrl) : null;
 
-                    if ($canReuse && $activePayment->return_url === null && $safeReturnUrl !== null) {
+                    $existingSafeReturnUrl = $this->sanitizeReturnUrl($activePayment->return_url);
+                    if ($canReuse && $existingSafeReturnUrl === null && $safeReturnUrl !== null) {
                         $activePayment->forceFill(['return_url' => $safeReturnUrl])->save();
                     }
 
