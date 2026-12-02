@@ -873,6 +873,7 @@ paths:
                           paid_amount: { type: integer }
                           by_method:
                             type: object
+                            description: Paid ledger amounts grouped by payment method for non-cancelled and non-voided orders.
                             additionalProperties: { type: integer }
                       customers:
                         type: object
