@@ -113,3 +113,12 @@ PRD و ROADMAP قدیمی در بخش‌هایی Snapshot تاریخی‌اند�
 - Handoff انتشار و Preflight: [STAGING_RELEASE_HANDOFF.md](payments/STAGING_RELEASE_HANDOFF.md)
 - ADR-019 برای Snappfood POS با تصمیم مالک 2026-12-02 superseded شده است؛ مرجع جاری در ADR و Payment System ثبت شده.
 - Production remains FROZEN / NO TOUCH. هر اقدام Release باید به SHA دقیق و مجوز مالک مقید باشد.
+
+
+## 2026-12-02 — Snappfood payment implementation correction
+
+Owner-confirmed target: Admin POS Snappfood flag + `payment_method=online` + Payment provider `Snappfood` + Paid at order registration. The platform's later merchant payout is not a per-invoice reconciliation event.
+
+Code audit found the previous implementation still forced Snappfood POS orders to `card_to_card` and wrote `manual_settled`. Issue #31 is reopened; correction is in progress on branch `fix/snappfood-online-provider-payment`, based on Develop `0dc325f4667f216baafd54f49d9c7e502149ab84`. The current Staging package source `39b326690feca1e9cc8b03f81d476cf6f2890d34` does not include the fix. Never claim the target behavior is live on Staging until exact-SHA release and QC prove it.
+
+Preserve ordinary POS Cash/Card Reader, Zibal server-side Verify, and public Card-to-Card invoice-link `pending_review`. Do not backfill or manually reconcile legacy Snappfood Card-to-Card records. No Staging dispatch or Production action is included; Production remains FROZEN / NO TOUCH.
