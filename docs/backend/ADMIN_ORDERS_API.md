@@ -12,6 +12,25 @@
 - صفحهٔ پیش‌فرض ۱، `per_page` پیش‌فرض ۲۵ و سقف `per_page` برابر ۱۰۰ است. مقادیر خارج از محدودهٔ اعتبارسنجی 422 می‌گیرند.
 - metadata شامل `page`، `per_page`، `total` و `last_page` است.
 
+## جزئیات سفارش
+
+`GET /api/v1/admin/orders/{id}`
+
+این endpoint همچنان همان `AdminOrderResource` موجود را برمی‌گرداند؛ تغییر فهرست سفارش‌ها قرارداد Detail را تغییر نمی‌دهد. شکل `data` شامل گروه‌های زیر است:
+
+- شناسه و وضعیت: `id`، `order_number`، `customer_id`، `status`، `order_type`، `version`، `created_at` و `updated_at`.
+- روابط بارگذاری‌شده: `customer {id, name, phone}` و `sales_channel {id, code, name}`.
+- پرداخت: `payment_method`، `payment_status`، `paid_amount`، `remaining_amount`، `payment_reconciliation_required` و `can_retry_payment`.
+- مبالغ فاکتور: `subtotal`، `discount_amount`، `tax_amount`، `delivery_fee`، `total_amount` و `coupon_code`.
+- تحویل و یادداشت: `delivery_address`، `delivery_date`، `delivery_slot_id`، `notes` و `estimated_ready_at`.
+- شرایط و بازخورد: `accepted_terms_version`، `feedback_rating`، `feedback_comment` و `feedback_at`.
+- لغو/ابطال: `cancelled_at`، `cancel_reason`، `voided_at`، `void_reason` و `refund_method`.
+- اقلام: `items[]` با `id`، `menu_item_id`، `name`، `unit`، `unit_price`، `quantity`، `line_subtotal` و `options[]`؛ هر Option شامل `option_key`، `option_name`، `value_name` و `price_delta` است.
+- تاریخچه: `status_history[]` با `from_status`، `to_status`، `reason`، `actor_user_id`، `meta` و `created_at`.
+- وضعیت پیامک فاکتور: `invoice_sms_status`، `invoice_sms_sent_at`، `invoice_sms_count` و `is_snappfood`.
+
+`payment_status` یکی از وضعیت‌های Payment ذکرشده در ادامه یا مقدار مشتق‌شدهٔ `unknown` است. مقدار `unknown` به معنی پرداخت تأییدشده نیست؛ برای Legacy POS بدون Payment ledger، `payment_reconciliation_required=true` می‌شود.
+
 ### فیلترهای پشتیبانی‌شده
 
 | پارامتر | قرارداد |
@@ -58,7 +77,7 @@
 ## قرارداد وضعیت و زمان پرداخت
 
 - وضعیت‌های Order: `pending`، `confirmed`، `completed`، `cancelled`، `voided`.
-- وضعیت‌های Payment: `pending`، `redirected`، `paid`، `failed`، `cancelled`، `expired`.
+- وضعیت‌های Payment: `pending`، `redirected`، `paid`، `failed`، `cancelled`، `expired`؛ مقدار مشتق‌شدهٔ `unknown` نیز برای سفارش POS قدیمیِ بدون Payment ledger و نیازمند تطبیق برگردانده می‌شود.
 - روش‌های پرداخت سفارش: `online`، `pos`، `cash`، `card_to_card`. مقدار `card_to_card` برای POS سفارش‌های Snappfood است؛ پرداخت کارت‌به‌کارت لینک فاکتور، وضعیت بررسی جداگانه دارد و این فیلد نیست.
 - `paid_at` روی رکورد Payment قرار دارد، نه روی Order؛ پاسخ Order به‌جای آن وضعیت پرداخت و مقادیر `paid_amount` و `remaining_amount` را می‌دهد.
 - در Schema فعلی Order ستون `delivered_at` وجود ندارد. زمان رخدادهای انتقال وضعیت در `status_history.created_at` ثبت می‌شود.

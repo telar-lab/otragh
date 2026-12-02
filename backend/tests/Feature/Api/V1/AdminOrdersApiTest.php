@@ -141,6 +141,73 @@ class AdminOrdersApiTest extends ApiTestCase
             ->assertJsonValidationErrors(['per_page']);
     }
 
+    public function test_admin_order_detail_response_shape_remains_stable(): void
+    {
+        $order = $this->createCustomerOrder('cash', 42000);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $response = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders/'.$order->id);
+
+        $response->assertOk()->assertJsonStructure([
+            'data' => [
+                'id',
+                'order_number',
+                'customer_id',
+                'customer' => ['id', 'name', 'phone'],
+                'sales_channel' => ['id', 'code', 'name'],
+                'status',
+                'order_type',
+                'payment_method',
+                'payment_status',
+                'paid_amount',
+                'remaining_amount',
+                'payment_reconciliation_required',
+                'can_retry_payment',
+                'invoice_editable',
+                'subtotal',
+                'discount_amount',
+                'tax_amount',
+                'delivery_fee',
+                'total_amount',
+                'coupon_code',
+                'delivery_address',
+                'delivery_date',
+                'delivery_slot_id',
+                'notes',
+                'accepted_terms_version',
+                'feedback_rating',
+                'feedback_comment',
+                'feedback_at',
+                'cancelled_at',
+                'cancel_reason',
+                'voided_at',
+                'void_reason',
+                'refund_method',
+                'estimated_ready_at',
+                'version',
+                'created_at',
+                'updated_at',
+                'items' => [[
+                    'id',
+                    'menu_item_id',
+                    'name',
+                    'unit',
+                    'unit_price',
+                    'quantity',
+                    'line_subtotal',
+                    'options',
+                ]],
+                'status_history' => [],
+                'invoice_sms_status',
+                'invoice_sms_sent_at',
+                'invoice_sms_count',
+                'is_snappfood',
+            ],
+        ]);
+    }
+
     private function createCustomerOrder(string $paymentMethod, int $itemPrice): Order
     {
         $customer = Customer::factory()->claimed()->create();
