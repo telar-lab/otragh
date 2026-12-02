@@ -385,3 +385,14 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - مقایسه Source Commit فعلی Staging (`29e74cef...`) با `develop` نشان داد دقیقاً شش Commit مستنداتی جلوتر هستیم؛ Application Code تغییر نکرده است. بنابراین تا زمان تغییر کد/ساخت Release جدید، اجرای مجدد Workflow فقط برای همگام‌کردن docs با Runtime لازم نیست.
 - Runbook جامع تست پذیرش: [STAGING_QC_RUNBOOK_FA.md](STAGING_QC_RUNBOOK_FA.md). این سند سناریوهای Health/Auth/Privacy/Storefront/POS/Orders/SMS/Zibal/Card-to-card/Reconciliation/Reports و گیت خروج از Staging را مشخص می‌کند.
 - Issue #33 باید باز بماند تا اجرای واقعی QC توسط مالک/تست‌کننده و ثبت PASS/FAIL برای سناریوهای لازم تکمیل شود.
+
+
+## 2026-12-02 — Snappfood payment classification correction (supersedes earlier Issue #31 snapshots)
+
+Owner-confirmed target: Admin POS source flag `is_snappfood=true`, order `payment_method=online`, Payment provider `Snappfood`, and a Paid ledger row at order registration because the customer pays Snappfood at order time. Periodic platform-to-merchant payouts are not per-invoice customer-payment events.
+
+A read-only code audit found the existing Develop/Staging implementation still forces Snappfood to `card_to_card` and creates a `manual_settled` payment row. Issue #31 has therefore been reopened and the correction is in progress on `fix/snappfood-online-provider-payment`, branched from Develop `0dc325f4667f216baafd54f49d9c7e502149ab84`.
+
+The change must preserve POS Cash/Card Reader manual tender behavior, ordinary Online/Zibal verification, and the public Card-to-Card invoice-link `pending_review` workflow. Historical Snappfood Card-to-Card rows must remain unchanged and must not be manually reconciled or backfilled by this work.
+
+Current Staging package source `39b326690feca1e9cc8b03f81d476cf6f2890d34` does not contain this correction. Do not mark Snappfood Staging QC PASS or promote the behavior until the PR is merged, a new package is built from its exact merged SHA, exact-SHA preflight/owner approval is completed, and runtime identity is verified. Production remains FROZEN / NO TOUCH.
