@@ -2,10 +2,14 @@
 
 namespace App\Services\Customer;
 
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Models\Customer;
+use App\Models\Payment;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\CustomerSearchNormalizer;
 use App\Support\CustomerSubscriptionCode;
 use App\Support\PhoneNormalizer;
 use App\Support\SequentialIdentifiers;
@@ -40,12 +44,28 @@ final class AdminCustomerService
         }
 
         if (! empty($filters['search'])) {
-            $search = '%'.$filters['search'].'%';
-            $query->where(function (Builder $builder) use ($search): void {
-                $builder->where('name', 'like', $search)
-                    ->orWhere('normalized_phone', 'like', $search)
-                    ->orWhere('membership_code', 'like', $search)
-                    ->orWhere('customer_code', 'like', $search);
+            $searchText = CustomerSearchNormalizer::text((string) $filters['search']);
+            $searchPhone = CustomerSearchNormalizer::phone((string) $filters['search']);
+            $textPattern = '%'.$searchText.'%';
+            $phonePattern = '%'.$searchPhone.'%';
+
+            $query->where(function (Builder $builder) use ($searchText, $searchPhone, $textPattern, $phonePattern): void {
+                if ($searchText !== '') {
+                    $builder->where('search_name', 'like', $textPattern)
+                        ->orWhere('search_codes', 'like', $textPattern);
+                }
+
+                if ($searchPhone !== '') {
+                    if ($searchText !== '') {
+                        $builder->orWhere('search_phone', 'like', $phonePattern);
+                    } else {
+                        $builder->where('search_phone', 'like', $phonePattern);
+                    }
+                }
+
+                if ($searchText === '' && $searchPhone === '') {
+                    $builder->whereRaw('1 = 0');
+                }
             });
         }
 
@@ -63,7 +83,28 @@ final class AdminCustomerService
             ? $filters['sort']
             : 'created_at';
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
-        $query->orderBy($sort, $direction);
+
+        if ($sort === 'total_orders') {
+            $query->orderBy(
+                Order::query()
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('customer_id', 'customers.id')
+                    ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]),
+                $direction,
+            );
+        } elseif ($sort === 'total_spent') {
+            $query->orderBy(
+                Payment::query()
+                    ->join('orders as customer_orders', 'customer_orders.id', '=', 'payments.order_id')
+                    ->selectRaw('COALESCE(SUM(payments.amount), 0)')
+                    ->whereColumn('customer_orders.customer_id', 'customers.id')
+                    ->where('payments.status', PaymentStatus::Paid->value)
+                    ->whereNotIn('customer_orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]),
+                $direction,
+            );
+        } else {
+            $query->orderBy($sort, $direction);
+        }
 
         $paginator = $query->with('addresses')->paginate($perPage);
         $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->pluck('id')->all());
