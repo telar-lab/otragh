@@ -6,8 +6,8 @@ use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\MenuItem;
 use App\Models\Order;
-use App\Models\User;
 use App\Models\StoreSetting;
+use App\Models\User;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\DB;
@@ -72,8 +72,8 @@ class AdminOrdersApiTest extends ApiTestCase
 
     public function test_admin_orders_summary_excludes_cancelled_and_voided_amounts_and_groups_by_payment_method(): void
     {
-        $cash = $this->createCustomerOrder('cash', 42000);
-        $online = $this->createCustomerOrder('online', 51000);
+        $this->createCustomerOrder('cash', 42000);
+        $this->createCustomerOrder('online', 51000);
         $cancelled = $this->createCustomerOrder('cash', 23000);
         $voided = $this->createCustomerOrder('online', 17000);
 
