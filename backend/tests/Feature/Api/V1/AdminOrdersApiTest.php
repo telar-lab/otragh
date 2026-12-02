@@ -95,6 +95,52 @@ class AdminOrdersApiTest extends ApiTestCase
             ->assertJsonPath('data.totals_by_payment_method.online', 51000);
     }
 
+    public function test_admin_orders_list_includes_items_for_a_filtered_customer(): void
+    {
+        $order = $this->createCustomerOrder('cash', 12000);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?customer_id='.$order->customer_id)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.items.0.name', $order->items->first()->name)
+            ->assertJsonPath('data.0.items.0.options', []);
+    }
+
+    public function test_admin_orders_summary_uses_the_same_customer_filter_and_ignores_unknown_parameters(): void
+    {
+        $matching = $this->createCustomerOrder('cash', 18000);
+        $this->createCustomerOrder('online', 29000);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders/summary?customer_id='.$matching->customer_id.'&unknown_filter=ignored')
+            ->assertOk()
+            ->assertJsonPath('data.count', 1)
+            ->assertJsonPath('data.total_amount', 18000)
+            ->assertJsonPath('data.totals_by_payment_method.cash', 18000);
+    }
+
+    public function test_admin_orders_reject_invalid_calendar_dates_and_per_page_over_limit(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $headers = $this->sessionHeaders();
+
+        $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/orders?from=not-a-date')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['from']);
+
+        $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/orders?per_page=101')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['per_page']);
+    }
+
     private function createCustomerOrder(string $paymentMethod, int $itemPrice): Order
     {
         $customer = Customer::factory()->claimed()->create();
