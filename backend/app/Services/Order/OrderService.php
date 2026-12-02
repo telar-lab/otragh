@@ -284,8 +284,8 @@ final class OrderService
                 'created_at' => now('UTC'),
             ]);
 
-            // The POS operator selects a manual tender only after funds are received.
-            // Snappfood card-to-card is a POS settlement, not the public invoice receipt-review flow.
+            // Cash and card-reader tenders settle synchronously at the POS.
+            // Snappfood card-to-card remains pending until the separate bank-transfer confirmation action.
             $this->settlePosTender($order, $admin);
 
             $customer->forceFill([
