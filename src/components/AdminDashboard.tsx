@@ -2619,7 +2619,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ...localStats,
       totalSales: effectiveSales,
       totalOrdersCount: effectiveOrders,
-      completedOrdersCount: effectiveOrders,
+      salesCash: isAllTime ? (dashboardApi.payments?.by_method?.cash ?? 0) : localStats.salesCash,
+      salesPOS: isAllTime ? (dashboardApi.payments?.by_method?.pos ?? 0) : localStats.salesPOS,
+      salesOnline: isAllTime ? (dashboardApi.payments?.by_method?.online ?? 0) : localStats.salesOnline,
+      salesCardToCard: isAllTime ? (dashboardApi.payments?.by_method?.card_to_card ?? 0) : localStats.salesCardToCard,
+      completedOrdersCount: isAllTime ? (dashboardApi.orders?.completed_count ?? 0) : localStats.completedOrdersCount,
+      pendingOrdersCount: isAllTime ? (dashboardApi.orders?.pending_count ?? 0) : localStats.pendingOrdersCount,
       averageTicket: effectiveAvg,
       totalCustomersCount: isAllTime
         ? (dashboardApi.customers?.new_count ?? 0)
