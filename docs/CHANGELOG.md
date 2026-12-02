@@ -1,3 +1,17 @@
+## [Unreleased] - اصلاح طبقه‌بندی پرداخت سفارش Snappfood — 2026-12-02
+
+### Changed
+- قرارداد سفارش POS اسنپ‌فود به `payment_method=online` و Payment provider برابر `Snappfood` اصلاح می‌شود؛ پرداخت مشتری در زمان ثبت سفارش به‌صورت Paid در دفتر پرداخت ثبت می‌شود.
+- پرداخت Snappfood از مسیر manual-settlement کارتخوان/کارت‌به‌کارت جداست؛ واریز دوره‌ای پلتفرم به پذیرنده، رویداد پرداخت هر فاکتور نیست.
+- مسیر عمومی Card-to-Card و تأیید رسید آن، Cash/Card Reader و Verify درگاه Zibal مستقل و بدون تغییر باقی می‌مانند.
+- رکوردهای قدیمی Snappfood با روش `card_to_card` به‌صورت خودکار تغییر یا تسویه نمی‌شوند.
+
+### Verification / Release
+- تغییر در Branch `fix/snappfood-online-provider-payment` در حال توسعه است؛ Issue #31 باز است و PR/CI هنوز در انتظار است.
+- Package فعلی Staging شامل این اصلاح نیست. هیچ Staging deployment، پرداخت واقعی یا عملیات Production انجام نشده است. Production همچنان FROZEN / NO TOUCH.
+
+---
+
 ## [Unreleased] - فعال‌سازی رابط پرداخت Staging برای Sandbox QC — 2026-12-02
 
 ### Changed
