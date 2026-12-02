@@ -6,11 +6,12 @@ use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\StoreSetting;
+use App\Models\SalesChannel;
 use App\Models\User;
 use Database\Seeders\LegalDocumentsSeeder;
 use Database\Seeders\SalesChannelSeeder;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
@@ -38,7 +39,6 @@ class AdminOrdersApiTest extends ApiTestCase
         ]);
 
         $admin = User::factory()->admin()->create();
-        Auth::forgetGuards();
         $this->actingAs($admin);
         $response = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders?per_page=10');
 
@@ -100,35 +100,41 @@ class AdminOrdersApiTest extends ApiTestCase
     private function createCustomerOrder(string $paymentMethod, int $itemPrice): Order
     {
         $customer = Customer::factory()->claimed()->create();
-        $user = User::query()->findOrFail($customer->user_id);
+        $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
         $item = MenuItem::factory()->create(['price' => $itemPrice]);
 
-        $this->actingAs($user);
-        $headers = $this->sessionHeaders();
-
-        $quote = $this->withHeaders($headers)->postJson('/api/v1/checkout/quote', [
-            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Confirmed,
             'order_type' => 'immediate',
             'payment_method' => $paymentMethod,
-        ]);
-        $quote->assertOk();
-
-        $created = $this->withHeaders([
-            ...$headers,
-            'Idempotency-Key' => (string) Str::uuid(),
-        ])->postJson('/api/v1/orders', [
-            'quote_token' => $quote->json('data.quote_token'),
-            'payment_method' => $paymentMethod,
-            'accepted_terms_version' => $quote->json('data.accepted_terms_version'),
-            'delivery_address' => [
-                'recipient_name' => 'Test Customer',
-                'recipient_phone' => $customer->normalized_phone,
-                'address_line' => 'Test Street',
-            ],
+            'subtotal' => $itemPrice,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => $itemPrice,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'issue-27-test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
         ]);
 
-        $created->assertCreated();
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'menu_item_id' => $item->id,
+            'name' => $item->name,
+            'unit' => $item->unit->value,
+            'unit_price' => $itemPrice,
+            'quantity' => '1.000',
+            'line_subtotal' => $itemPrice,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'sort_order' => 0,
+        ]);
 
-        return Order::query()->with('items')->findOrFail($created->json('data.order.id'));
+        return $order->load(['items.options']);
     }
 }
