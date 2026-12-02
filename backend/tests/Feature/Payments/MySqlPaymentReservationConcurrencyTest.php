@@ -119,7 +119,7 @@ class MySqlPaymentReservationConcurrencyTest extends TestCase
         }
     }
 
-    public function test_two_independent_workers_cannot_confirm_one_snappfood_transfer_twice(): void
+    public function test_two_independent_workers_replay_the_same_snappfood_confirmation_idempotency_key(): void
     {
         $this->assertSame('mysql', config('database.default'), 'This integration test must run against MySQL/InnoDB.');
         $this->seed(SalesChannelSeeder::class);
@@ -159,8 +159,8 @@ class MySqlPaymentReservationConcurrencyTest extends TestCase
 
         $worker = base_path('tests/Support/snappfood_card_to_card_confirmation_worker.php');
         $processes = [
-            new Process([PHP_BINARY, $worker, (string) $order->id, (string) $admin->id, $readyOne, $barrier, '75000'], base_path()),
-            new Process([PHP_BINARY, $worker, (string) $order->id, (string) $admin->id, $readyTwo, $barrier, '75000'], base_path()),
+            new Process([PHP_BINARY, $worker, (string) $order->id, (string) $admin->id, $readyOne, $barrier, '75000', 'snappfood-same-key-'.$order->id], base_path()),
+            new Process([PHP_BINARY, $worker, (string) $order->id, (string) $admin->id, $readyTwo, $barrier, '75000', 'snappfood-same-key-'.$order->id], base_path()),
         ];
 
         try {
@@ -193,9 +193,12 @@ class MySqlPaymentReservationConcurrencyTest extends TestCase
                 $processes,
             );
 
-            $this->assertSame(1, count(array_filter($results, static fn (array $result): bool => $result['result'] === 'confirmed')));
-            $this->assertSame(1, count(array_filter($results, static fn (array $result): bool => $result['result'] === 'rejected')));
+            $this->assertSame(200, $results[0]['status']);
+            $this->assertSame(200, $results[1]['status']);
+            $this->assertSame($results[0]['payload'], $results[1]['payload'], 'Concurrent same-key retries must replay the exact stored response.');
+            $this->assertArrayHasKey('payment_id', $results[0]['payload']);
             $this->assertSame(1, Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Paid)->count());
+            $this->assertSame(1, DB::table('idempotency_keys')->where('key', 'snappfood-same-key-'.$order->id)->count());
             $this->assertSame(1, DB::table('payment_attempts')->where('payment_id', Payment::query()->where('order_id', $order->id)->value('id'))->where('attempt_type', 'reconcile')->count());
             $this->assertSame(1, DB::table('audit_logs')->where('action', 'payment.pos_card_to_card_confirmed')->where('resource_id', (string) Payment::query()->where('order_id', $order->id)->value('id'))->count());
         } finally {
