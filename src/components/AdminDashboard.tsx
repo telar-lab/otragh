@@ -9099,7 +9099,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <input
                             type="checkbox"
                             checked={editingOrderIsSnappfood}
-                            disabled={Boolean(editingOrder.paymentMethod === 'card_to_card' && editingOrderIsSnappfood)}
+                            disabled={true}
                             onChange={(e) => {
                               const next = e.target.checked;
                               setEditingOrderIsSnappfood(next);
