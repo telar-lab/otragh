@@ -411,13 +411,17 @@ final class OrderService
 
     public function cancel(Order $order, string $reason, User $actor): Order
     {
-        if (! in_array($order->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
-            throw ValidationException::withMessages([
-                'order' => ['Order cannot be cancelled in its current status.'],
-            ]);
-        }
+        $orderId = $order->id;
 
-        return DB::transaction(function () use ($order, $reason, $actor): Order {
+        return DB::transaction(function () use ($orderId, $reason, $actor): Order {
+            // Serialize cancellation with invoice edits and payment settlement.
+            $order = Order::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
+            if (! in_array($order->status, [OrderStatus::Pending, OrderStatus::Confirmed], true)) {
+                throw ValidationException::withMessages([
+                    'order' => ['Order cannot be cancelled in its current status.'],
+                ]);
+            }
+
             $from = $order->status;
 
             $this->reverseInventoryAndCoupon($order, $reason, $actor);
@@ -464,15 +468,19 @@ final class OrderService
             OrderStatus::Confirmed->value => [OrderStatus::Completed, OrderStatus::Cancelled],
         ];
 
-        $from = $order->status;
-        $candidates = $allowed[$from->value] ?? [];
-        if (! in_array($toStatus, $candidates, true)) {
-            throw ValidationException::withMessages([
-                'to_status' => ["Cannot transition order from {$from->value} to {$toStatus->value}."],
-            ]);
-        }
+        $orderId = $order->id;
 
-        return DB::transaction(function () use ($order, $toStatus, $reason, $estimatedReadyAt, $actor, $from): Order {
+        return DB::transaction(function () use ($orderId, $toStatus, $reason, $estimatedReadyAt, $actor, $allowed): Order {
+            // Every lifecycle transition shares the same order lock as settlement.
+            $order = Order::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
+            $from = $order->status;
+            $candidates = $allowed[$from->value] ?? [];
+            if (! in_array($toStatus, $candidates, true)) {
+                throw ValidationException::withMessages([
+                    'to_status' => ["Cannot transition order from {$from->value} to {$toStatus->value}."],
+                ]);
+            }
+
             if ($toStatus === OrderStatus::Cancelled) {
                 $this->reverseInventoryAndCoupon($order, $reason ?? 'admin_transition', $actor);
                 $order->forceFill([
@@ -517,13 +525,17 @@ final class OrderService
      */
     public function void(Order $order, string $reason, ?string $refundMethod, User $actor): Order
     {
-        if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
-            throw ValidationException::withMessages([
-                'order' => ['Order is already cancelled or voided.'],
-            ]);
-        }
+        $orderId = $order->id;
 
-        return DB::transaction(function () use ($order, $reason, $refundMethod, $actor): Order {
+        return DB::transaction(function () use ($orderId, $reason, $refundMethod, $actor): Order {
+            // Serialize voiding with payment settlement and invoice edits.
+            $order = Order::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
+            if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+                throw ValidationException::withMessages([
+                    'order' => ['Order is already cancelled or voided.'],
+                ]);
+            }
+
             $from = $order->status;
 
             $this->reverseInventoryAndCoupon($order, $reason, $actor);
