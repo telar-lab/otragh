@@ -399,6 +399,13 @@ class PaymentFlowTest extends ApiTestCase
             'return_url' => '//evil.example/orders?invoice=INV-123',
         ])->assertUnprocessable()->assertJsonValidationErrors(['return_url']);
 
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson($url, [
+            'return_url' => 'https://app.otragh.test/pay/PayLinkStartToken1234567',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['return_url']);
+
         $this->assertDatabaseCount('payments', 0);
     }
 
