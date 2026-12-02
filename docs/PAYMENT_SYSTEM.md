@@ -752,12 +752,15 @@ No automatic SMS, automatic link creation, automatic Card-to-Card approval, hist
 ---
 
 
-## Snappfood POS card-to-card settlement — Issue #31 — 2026-11-30
+## Snappfood order classification and payment — owner decision 2026-12-02
 
-- A newly created POS order with `payment_method=card_to_card` and the explicit order snapshot `is_snappfood=true` is a manually confirmed POS tender. It creates exactly one Paid Payment ledger row for the exact order total in IRT, with `request_state=manual_settled`, server `paid_at`, and an operator audit event.
-- The same settlement helper is idempotent and is used by POS creation and an explicit admin re-selection of a manual tender on an editable invoice. Merely editing notes/items or viewing a historical invoice does not settle it.
-- Historical POS Snappfood card-to-card invoices without a Payment row remain `unknown`, with reconciliation required and null remaining amount. No backfill is performed from the payment-method label. An operator must explicitly re-confirm the method through the audited invoice-edit path.
-- This exception is strictly scoped to POS orders whose `is_snappfood` snapshot is true. Public customer Card-to-Card invoice links remain pending review until authorized receipt approval; no automatic public receipt approval is introduced.
-- Dashboard and sales-report payment totals use Paid Payment ledger rows and expose paid amounts grouped by the order's payment method. Order sales totals remain distinct from actually paid ledger totals.
+This owner decision supersedes the historical Snappfood POS card-to-card settlement paragraph that previously followed the public Card-to-Card invoice-link policy.
 
-No real payment, SMS, historical backfill, Staging deployment, or Production operation is part of this implementation.
+- Admin uses the existing Snappfood order flag/checkbox to identify the order source.
+- The order payment method is `online`, and the payment provider is `Snappfood`.
+- The customer pays Snappfood at order time. Once the Snappfood order/payment is recorded as paid, the invoice is Paid immediately; it must not wait for the platform's later merchant payout.
+- Snappfood's periodic payout to the business bank account is platform-to-merchant settlement, not a second customer-payment event and not a per-invoice Admin reconciliation action.
+- Do not use the POS `card_to_card` manual-review flow, the separate Admin confirmation endpoint, or a Reconcile PaymentAttempt for Snappfood orders.
+- The public customer Card-to-Card invoice-link flow remains separate: customer receipt submission stays `pending_review` until an authorized operator approves it.
+
+The current Staging implementation is accepted by the owner for the immediate operational requirement. No code change, database migration, historical backfill, real payment, or Production operation is authorized by this documentation decision. Production remains FROZEN / NO TOUCH.
