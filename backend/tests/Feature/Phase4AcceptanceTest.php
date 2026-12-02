@@ -166,6 +166,25 @@ class Phase4AcceptanceTest extends ApiTestCase
         }
 
         Order::query()->create([
+            'order_number' => 'T-ALLTIME-CANCELLED',
+            'customer_id' => Customer::factory()->create()->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Cancelled,
+            'order_type' => 'immediate',
+            'payment_method' => 'cash',
+            'subtotal' => 5000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 5000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'all-time-cancelled'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        Order::query()->create([
             'order_number' => 'T-ALLTIME-CURRENT',
             'customer_id' => Customer::factory()->create()->id,
             'sales_channel_id' => $channel->id,
@@ -184,6 +203,29 @@ class Phase4AcceptanceTest extends ApiTestCase
             'version' => 1,
         ]);
 
+        Payment::query()->create([
+            'order_id' => $oldOrder->id,
+            'customer_id' => $oldCustomer->id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 10000,
+            'currency' => 'IRT',
+            'paid_at' => $oldCreatedAt,
+            'version' => 1,
+        ]);
+
+        $cancelledOrder = Order::query()->where('order_number', 'T-ALLTIME-CANCELLED')->firstOrFail();
+        Payment::query()->create([
+            'order_id' => $cancelledOrder->id,
+            'customer_id' => $cancelledOrder->customer_id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 5000,
+            'currency' => 'IRT',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
         $this->withHeaders($this->sessionHeaders())
             ->getJson('/api/v1/admin/dashboard?range=all')
             ->assertOk()
@@ -191,6 +233,8 @@ class Phase4AcceptanceTest extends ApiTestCase
             ->assertJsonPath('data.sales.total_amount', 30000)
             ->assertJsonPath('data.orders.completed_count', 2)
             ->assertJsonPath('data.orders.pending_count', 0)
+            ->assertJsonPath('data.payments.paid_amount', 10000)
+            ->assertJsonPath('data.payments.by_method.cash', 10000)
             ->assertJsonCount(11, 'data.top_items');
     }
 
