@@ -13,7 +13,7 @@ class CustomerResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $financialSummary = $this->financial_summary;
+        $financialSummary = $this->resource->getAttribute('financial_summary');
         if (! is_array($financialSummary)) {
             $financialSummary = app(CustomerFinancialSummary::class)->calculate($this->resource);
         }
