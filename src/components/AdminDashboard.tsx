@@ -6407,7 +6407,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <option value="cash">نقدی / حضوری</option>
                     <option value="online">پرداخت آنلاین</option>
                     {(CARD_TO_CARD_ENABLED || orders.some(o => o.paymentMethod === 'card_to_card')) && (
-                      <option value="card_to_card">کارت به کارت (اسنپ‌فود)</option>
+                      <option value="card_to_card">کارت به کارت (رسید عمومی)</option>
                     )}
                   </select>
                 </div>
