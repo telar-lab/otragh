@@ -124,7 +124,7 @@ class MySqlPaymentReservationConcurrencyTest extends TestCase
         $this->assertSame('mysql', config('database.default'), 'This integration test must run against MySQL/InnoDB.');
         $this->seed(SalesChannelSeeder::class);
 
-        $admin = \\App\\Models\\User::factory()->admin()->create();
+        $admin = \App\Models\User::factory()->admin()->create();
         $customer = Customer::factory()->create();
         $channelId = SalesChannel::query()->where('code', 'pos')->value('id');
         $order = Order::query()->create([
