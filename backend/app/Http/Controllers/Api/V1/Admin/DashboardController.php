@@ -14,6 +14,12 @@ final class DashboardController extends Controller
     {
         abort_unless($request->user()?->isAdmin(), 403);
 
+        $request->validate([
+            'range' => ['sometimes', 'nullable', 'string', 'in:today,yesterday,7d,30d,custom,all'],
+            'from' => ['sometimes', 'nullable', 'date'],
+            'to' => ['sometimes', 'nullable', 'date', 'after_or_equal:from'],
+        ]);
+
         return ApiResponse::success($dashboard->summarize(
             $request->query('range'),
             $request->query('from'),

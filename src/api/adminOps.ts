@@ -8,7 +8,14 @@ export interface AdminDashboardData {
     orders_count: number;
     average_ticket: number;
   };
-  payments: { paid_amount: number };
+  orders?: {
+    completed_count?: number;
+    pending_count?: number;
+  };
+  payments: {
+    paid_amount: number;
+    by_method?: Record<string, number>;
+  };
   customers: { new_count: number };
   top_items: Array<{ name: string; quantity: number; revenue: number; unit?: string }>;
 }
@@ -86,7 +93,7 @@ export function mapSmsDelivery(m: ApiSmsMessage): SmsDelivery {
 
 export async function fetchAdminDashboard(range?: string): Promise<AdminDashboardData> {
   await ensureCsrfCookie();
-  const suffix = range && range !== 'all' ? `?range=${encodeURIComponent(range)}` : '';
+  const suffix = range ? `?range=${encodeURIComponent(range)}` : '';
   return apiGet<AdminDashboardData>(`/api/v1/admin/dashboard${suffix}`);
 }
 

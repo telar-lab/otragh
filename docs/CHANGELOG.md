@@ -917,6 +917,14 @@
 - **سامانه مدیریت (Admin POS):** پنل پیشرفته صندوق‌دار با امکان مدیریت محصولات، به‌روزرسانی لحظه‌ای قیمت‌ها، وضعیت موجودی انبار روزانه و مدیریت وضعیت سفارشات (تحویل شده، در حال پخت، لغو شده و غیره).
 
 
+## Admin Dashboard All-Time Range — Issue #29 (2026-12-02)
+
+- `GET /api/v1/admin/dashboard?range=all` now calculates lifetime sales, paid payments, customers, and top items server-side from the complete database dataset.
+- The all-time window starts at the earliest relevant Order, Customer, or Payment timestamp; empty datasets resolve to the current instant.
+- Dashboard range values are validated and documented; omitted range defaults to today, and date-based ranges use Asia/Tehran boundaries converted to UTC.
+- The Admin UI now explicitly requests `range=all` and uses server values for all-time metrics/top items rather than summing the currently loaded orders. If the API fails, the UI warns that local values may be incomplete.
+
+
 ## Admin Orders API — Issue #27 (2026-12-02)
 
 - Admin order list now eager-loads `items.options` and uses `id DESC` as a stable secondary sort key.

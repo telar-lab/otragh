@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\StoreSetting;
@@ -117,6 +118,124 @@ class Phase4AcceptanceTest extends ApiTestCase
         $zPdf = $this->withHeaders($headers)->get("/api/v1/admin/shifts/{$shiftId}/z-report?format=pdf");
         $zPdf->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $zPdf->headers->get('Content-Type'));
+    }
+
+    public function test_phase4_dashboard_all_range_returns_server_side_all_time_totals(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+
+        $oldCustomer = Customer::factory()->create();
+        $oldCreatedAt = now('UTC')->subYears(2);
+        $oldCustomer->forceFill(['created_at' => $oldCreatedAt])->save();
+
+        $oldOrder = Order::query()->create([
+            'order_number' => 'T-ALLTIME-OLD',
+            'customer_id' => $oldCustomer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Completed,
+            'order_type' => 'immediate',
+            'payment_method' => 'cash',
+            'subtotal' => 10000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 10000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'all-time-old'),
+            'accepted_terms_at' => $oldCreatedAt,
+            'version' => 1,
+        ]);
+        $oldOrder->forceFill(['created_at' => $oldCreatedAt])->save();
+
+        for ($index = 1; $index <= 11; $index++) {
+            OrderItem::query()->create([
+                'order_id' => $oldOrder->id,
+                'menu_item_id' => null,
+                'name' => 'All-time item '.$index,
+                'unit' => 'portion',
+                'unit_price' => 1000,
+                'quantity' => 1,
+                'line_subtotal' => 1000,
+                'tax_amount' => 0,
+                'discount_amount' => 0,
+                'sort_order' => $index,
+            ]);
+        }
+
+        Order::query()->create([
+            'order_number' => 'T-ALLTIME-CANCELLED',
+            'customer_id' => Customer::factory()->create()->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Cancelled,
+            'order_type' => 'immediate',
+            'payment_method' => 'cash',
+            'subtotal' => 5000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 5000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'all-time-cancelled'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        Order::query()->create([
+            'order_number' => 'T-ALLTIME-CURRENT',
+            'customer_id' => Customer::factory()->create()->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Completed,
+            'order_type' => 'immediate',
+            'payment_method' => 'cash',
+            'subtotal' => 20000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 20000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'all-time-current'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        Payment::query()->create([
+            'order_id' => $oldOrder->id,
+            'customer_id' => $oldCustomer->id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 10000,
+            'currency' => 'IRT',
+            'paid_at' => $oldCreatedAt,
+            'version' => 1,
+        ]);
+
+        $cancelledOrder = Order::query()->where('order_number', 'T-ALLTIME-CANCELLED')->firstOrFail();
+        Payment::query()->create([
+            'order_id' => $cancelledOrder->id,
+            'customer_id' => $cancelledOrder->customer_id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 5000,
+            'currency' => 'IRT',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/dashboard?range=all')
+            ->assertOk()
+            ->assertJsonPath('data.sales.orders_count', 2)
+            ->assertJsonPath('data.sales.total_amount', 30000)
+            ->assertJsonPath('data.orders.completed_count', 2)
+            ->assertJsonPath('data.orders.pending_count', 0)
+            ->assertJsonPath('data.payments.paid_amount', 10000)
+            ->assertJsonPath('data.payments.by_method.cash', 10000)
+            ->assertJsonCount(11, 'data.top_items');
     }
 
     public function test_phase4_online_payment_callback_marks_paid(): void

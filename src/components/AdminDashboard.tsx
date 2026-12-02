@@ -276,6 +276,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>(route.adminTab || 'reports');
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
   const [dashboardApi, setDashboardApi] = useState<AdminDashboardData | null>(null);
+  const [dashboardApiFailed, setDashboardApiFailed] = useState(false);
 
   // Browser-style Multi-Tab Workspace state
   const [openTabs, setOpenTabs] = useState<AdminTab[]>(() => [route.adminTab || 'reports']);
@@ -1265,13 +1266,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     if (!isApiConnected || !isReportsViewActive) return;
-    if (dashboardDateFilter === 'all' || dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
+    if (dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
       setDashboardApi(null);
+      setDashboardApiFailed(false);
       return;
     }
     let cancelled = false;
     setDashboardApi(null);
-    const rangeMap: Record<'today' | 'yesterday' | 'last7' | 'last30', string> = {
+    setDashboardApiFailed(false);
+    const rangeMap: Record<'all' | 'today' | 'yesterday' | 'last7' | 'last30', string> = {
+      all: 'all',
       today: 'today',
       yesterday: 'yesterday',
       last7: '7d',
@@ -1283,7 +1287,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const data = await fetchAdminDashboard(rangeParam);
         if (!cancelled) setDashboardApi(data);
       } catch {
-        if (!cancelled) setDashboardApi(null);
+        if (!cancelled) {
+          setDashboardApi(null);
+          setDashboardApiFailed(true);
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -2581,18 +2588,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const stats = useMemo(() => {
     if (!dashboardApi) return localStats;
 
-    if (dashboardDateFilter === 'all' || dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
-      // Build strictly from loaded orders for full-history or custom solar date filters
+    if (dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
       return localStats;
     }
 
-    const apiSales = dashboardApi.sales?.total_amount || 0;
-    const apiOrders = dashboardApi.sales?.orders_count || 0;
-    const effectiveSales = apiSales > 0 ? apiSales : localStats.totalSales;
-    const effectiveOrders = apiOrders > 0 ? apiOrders : localStats.totalOrdersCount;
-    const effectiveAvg = dashboardApi.sales?.average_ticket && dashboardApi.sales.average_ticket > 0
-      ? dashboardApi.sales.average_ticket
-      : (effectiveOrders > 0 ? Math.round(effectiveSales / effectiveOrders) : localStats.averageTicket);
+    const isAllTime = dashboardDateFilter === 'all';
+    const apiSales = dashboardApi.sales?.total_amount ?? 0;
+    const apiOrders = dashboardApi.sales?.orders_count ?? 0;
+    const effectiveSales = isAllTime ? apiSales : apiSales > 0 ? apiSales : localStats.totalSales;
+    const effectiveOrders = isAllTime ? apiOrders : apiOrders > 0 ? apiOrders : localStats.totalOrdersCount;
+    const effectiveAvg = isAllTime
+      ? (dashboardApi.sales?.average_ticket ?? 0)
+      : (dashboardApi.sales?.average_ticket && dashboardApi.sales.average_ticket > 0
+        ? dashboardApi.sales.average_ticket
+        : (effectiveOrders > 0 ? Math.round(effectiveSales / effectiveOrders) : localStats.averageTicket));
 
     const fallbackApiItems = (dashboardApi.top_items || []).map((t) => ({
       menuItemId: String(t.menu_item_id ?? t.name),
@@ -2610,10 +2619,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ...localStats,
       totalSales: effectiveSales,
       totalOrdersCount: effectiveOrders,
-      completedOrdersCount: effectiveOrders,
+      salesCash: isAllTime ? (dashboardApi.payments?.by_method?.cash ?? 0) : localStats.salesCash,
+      salesPOS: isAllTime ? (dashboardApi.payments?.by_method?.pos ?? 0) : localStats.salesPOS,
+      salesOnline: isAllTime ? (dashboardApi.payments?.by_method?.online ?? 0) : localStats.salesOnline,
+      salesCardToCard: isAllTime ? (dashboardApi.payments?.by_method?.card_to_card ?? 0) : localStats.salesCardToCard,
+      completedOrdersCount: isAllTime ? (dashboardApi.orders?.completed_count ?? 0) : localStats.completedOrdersCount,
+      pendingOrdersCount: isAllTime ? (dashboardApi.orders?.pending_count ?? 0) : localStats.pendingOrdersCount,
       averageTicket: effectiveAvg,
-      totalCustomersCount: dashboardApi.customers?.new_count || localStats.totalCustomersCount,
-      topItems: localStats.topItems.length > 0 ? localStats.topItems : fallbackApiItems,
+      totalCustomersCount: isAllTime
+        ? (dashboardApi.customers?.new_count ?? 0)
+        : (dashboardApi.customers?.new_count || localStats.totalCustomersCount),
+      topItems: isAllTime
+        ? fallbackApiItems
+        : (localStats.topItems.length > 0 ? localStats.topItems : fallbackApiItems),
     };
   }, [dashboardApi, localStats, dashboardDateFilter, soldItemsSortBy, customers.length, orders.length]);
 
@@ -4328,9 +4346,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
             
             {/* Notice banner for all-time incomplete or loading state */}
-            {dashboardDateFilter === 'all' && isApiConnected && isHistoryCoverageIncomplete && (
+            {dashboardDateFilter === 'all' && isApiConnected && dashboardApiFailed && (
               <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-center text-xs font-bold text-rose-800">
-                بارگذاری کامل سفارش‌ها انجام نشد. صفحه را دوباره بارگذاری کن.
+                دریافت آمار همه‌دوره از سرور ناموفق بود؛ اعداد محلی ممکن است کامل نباشند.
+              </div>
+            )}
+            {dashboardDateFilter === 'all' && isApiConnected && isHistoryCoverageIncomplete && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-center text-xs font-bold text-amber-800">
+                بارگذاری کامل جدول سفارش‌ها انجام نشد؛ آمار کل از سرور محاسبه می‌شود اما فهرست سفارش‌ها ممکن است ناقص باشد.
               </div>
             )}
             {dashboardDateFilter === 'all' && isApiConnected && ordersLoading && (
