@@ -708,8 +708,15 @@ class SnappfoodSupportTest extends ApiTestCase
             'request_state' => 'manual_settled',
         ]);
         $this->assertDatabaseHas('audit_logs', [
-            'action' => 'payment.pos_tender_settled',
+            'action' => 'payment.pos_card_to_card_confirmed',
+            'actor_user_id' => $admin->id,
             'resource_type' => 'payment',
+        ]);
+        $this->assertDatabaseHas('payment_attempts', [
+            'payment_id' => Payment::query()->where('order_id', $order->id)->value('id'),
+            'attempt_type' => 'reconcile',
+            'provider_ref' => 'TEST-LEGACY-REF-001',
+            'success' => true,
         ]);
     }
 }
