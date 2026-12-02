@@ -453,7 +453,7 @@ class SnappfoodSupportTest extends ApiTestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('payment_method');
 
-        $this->assertSame('unknown', $order->fresh()->effectivePaymentStatus()->value);
+        $this->assertTrue($order->fresh()->hasUnreconciledLegacyPosTender());
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
         $this->assertDatabaseMissing('audit_logs', [
             'action' => 'payment.snappfood_recorded',
