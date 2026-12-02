@@ -118,4 +118,96 @@ class MySqlPaymentReservationConcurrencyTest extends TestCase
             @unlink($readyTwo);
         }
     }
+
+    public function test_two_independent_workers_cannot_confirm_one_snappfood_transfer_twice(): void
+    {
+        $this->assertSame('mysql', config('database.default'), 'This integration test must run against MySQL/InnoDB.');
+        $this->seed(SalesChannelSeeder::class);
+
+        $admin = \\App\\Models\\User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $channelId = SalesChannel::query()->where('code', 'pos')->value('id');
+        $order = Order::query()->create([
+            'order_number' => 'T-SNAPP-RACE-'.$customer->id,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channelId,
+            'status' => 'confirmed',
+            'order_type' => 'immediate',
+            'payment_method' => 'card_to_card',
+            'is_snappfood' => true,
+            'subtotal' => 75000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 75000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'mysql-snappfood-confirmation-race'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $barrier = tempnam(sys_get_temp_dir(), 'otragh-snapp-confirm-barrier-');
+        $readyOne = tempnam(sys_get_temp_dir(), 'otragh-snapp-confirm-ready-');
+        $readyTwo = tempnam(sys_get_temp_dir(), 'otragh-snapp-confirm-ready-');
+        if ($barrier === false || $readyOne === false || $readyTwo === false) {
+            $this->fail('Could not create temporary Snappfood confirmation coordination files.');
+        }
+        unlink($barrier);
+        unlink($readyOne);
+        unlink($readyTwo);
+
+        $worker = base_path('tests/Support/snappfood_card_to_card_confirmation_worker.php');
+        $processes = [
+            new Process([PHP_BINARY, $worker, (string) $order->id, (string) $admin->id, $readyOne, $barrier, '75000'], base_path()),
+            new Process([PHP_BINARY, $worker, (string) $order->id, (string) $admin->id, $readyTwo, $barrier, '75000'], base_path()),
+        ];
+
+        try {
+            foreach ($processes as $process) {
+                $process->setTimeout(30);
+                $process->start();
+            }
+
+            $deadline = microtime(true) + 15;
+            while (! is_file($readyOne) || ! is_file($readyTwo)) {
+                foreach ($processes as $process) {
+                    if (! $process->isRunning() && ! $process->isSuccessful()) {
+                        $this->fail('A Snappfood confirmation worker exited before reaching the barrier: '.$process->getErrorOutput());
+                    }
+                }
+                if (microtime(true) >= $deadline) {
+                    $this->fail('Snappfood confirmation workers did not reach the concurrency barrier.');
+                }
+                usleep(10000);
+            }
+
+            touch($barrier);
+            foreach ($processes as $process) {
+                $process->wait();
+                $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+            }
+
+            $results = array_map(
+                static fn (Process $process): array => json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR),
+                $processes,
+            );
+
+            $this->assertSame(1, count(array_filter($results, static fn (array $result): bool => $result['result'] === 'confirmed')));
+            $this->assertSame(1, count(array_filter($results, static fn (array $result): bool => $result['result'] === 'rejected')));
+            $this->assertSame(1, Payment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Paid)->count());
+            $this->assertSame(1, DB::table('payment_attempts')->where('payment_id', Payment::query()->where('order_id', $order->id)->value('id'))->where('attempt_type', 'reconcile')->count());
+            $this->assertSame(1, DB::table('audit_logs')->where('action', 'payment.pos_card_to_card_confirmed')->where('resource_id', (string) Payment::query()->where('order_id', $order->id)->value('id'))->count());
+        } finally {
+            foreach ($processes as $process) {
+                if ($process->isRunning()) {
+                    $process->stop(1);
+                }
+            }
+            @unlink($barrier);
+            @unlink($readyOne);
+            @unlink($readyTwo);
+        }
+    }
+
 }
