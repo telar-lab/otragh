@@ -29,8 +29,9 @@ final class AdminCustomerService
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
         private readonly CustomerFinancialSummary $financialSummary,
-    )
-    {}
+    ) {
+        // Dependencies are initialized through constructor property promotion.
+    }
 
     /**
      * @param  array<string, mixed>  $filters
