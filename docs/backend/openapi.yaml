@@ -826,9 +826,25 @@ paths:
   /admin/dashboard:
     get:
       summary: Admin dashboard summaries
+      description: All ranges are calculated server-side from the complete database dataset. Date-based boundaries use Asia/Tehran and are converted to UTC.
+      parameters:
+        - name: range
+          in: query
+          description: Defaults to today when omitted. all returns lifetime totals from the earliest relevant order/customer/payment record through the current instant.
+          schema: { type: string, enum: [today, yesterday, 7d, 30d, custom, all], default: today }
+        - name: from
+          in: query
+          description: Used with range=custom; date-only values are interpreted in Asia/Tehran.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Used with range=custom; date-only values are interpreted in Asia/Tehran and include the full calendar day.
+          schema: { type: string, format: date }
       responses:
         '200':
-          description: Sales payment order customer top-item summaries
+          description: Server-calculated sales, payment, order, customer and top-item summaries for the requested range
+        '422':
+          description: Unsupported range or invalid custom date bounds
   /admin/shifts:
     get:
       summary: List register shifts
