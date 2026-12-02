@@ -5,8 +5,10 @@ namespace Tests\Feature\Admin;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
 use Database\Seeders\SalesChannelSeeder;
@@ -268,6 +270,99 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->assertContains($churnCustomer->id, $churnIds);
         $this->assertNotContains($inactiveCustomer->id, $churnIds);
         $this->assertNotContains($activeCustomer->id, $churnIds);
+    }
+
+    public function test_admin_customer_search_normalizes_persian_arabic_text_codes_and_phone_formats(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create([
+            'name' => 'مهدی‌كاظمي',
+            'normalized_phone' => '09121234567',
+            'customer_code' => '1001',
+            'membership_code' => '1001',
+        ]);
+        $this->actingAs($admin);
+
+        $searchTerms = [
+            'مهد',
+            'مهدی کاظمی',
+            'مهدی‌کاظمی',
+            'مهدى‌كاظمي',
+            '1001',
+            '۱۰۰۱',
+            '09121234567',
+            '9121234567',
+            '+989121234567',
+            '00989121234567',
+            '4567',
+            '٤٥٦٧',
+        ];
+
+        foreach ($searchTerms as $term) {
+            $response = $this->withHeaders($this->sessionHeaders())
+                ->getJson('/api/v1/admin/customers?search='.rawurlencode($term));
+
+            $response->assertOk()
+                ->assertJsonPath('meta.total', 1)
+                ->assertJsonPath('meta.per_page', 25)
+                ->assertJsonPath('meta.last_page', 1)
+                ->assertJsonPath('data.0.id', $customer->id);
+        }
+    }
+
+    public function test_admin_customer_statistics_are_calculated_from_current_active_orders_and_paid_ledger(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $customer = Customer::factory()->create([
+            'name' => 'Live Statistics Customer',
+            'total_orders' => 0,
+            'total_spent' => 0,
+        ]);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $order = $this->createOrderAt($customer, $channel, now('UTC'));
+
+        Payment::query()->create([
+            'order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 5000,
+            'currency' => 'IRT',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $list = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?search=Live%20Statistics');
+        $list->assertOk()
+            ->assertJsonPath('data.0.total_orders', 1)
+            ->assertJsonPath('data.0.total_spent', 5000);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers/'.$customer->id)
+            ->assertOk()
+            ->assertJsonPath('data.total_orders', 1)
+            ->assertJsonPath('data.total_spent', 5000);
+
+        $order->forceFill(['status' => OrderStatus::Voided])->save();
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers/'.$customer->id)
+            ->assertOk()
+            ->assertJsonPath('data.total_orders', 0)
+            ->assertJsonPath('data.total_spent', 0);
+    }
+
+    public function test_admin_customer_pagination_enforces_maximum_per_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?per_page=101')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 100);
     }
 
     public function test_customer_role_forbidden_from_admin_customer_endpoints(): void

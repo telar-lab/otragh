@@ -18,6 +18,10 @@ final class PhoneNormalizer
             throw new InvalidArgumentException('Phone number is invalid.');
         }
 
+        if (str_starts_with($digits, '0098') && strlen($digits) === 14) {
+            $digits = '0'.substr($digits, 4);
+        }
+
         if (str_starts_with($digits, '98') && strlen($digits) === 12) {
             $digits = '0'.substr($digits, 2);
         }

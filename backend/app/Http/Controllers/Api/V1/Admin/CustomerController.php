@@ -21,6 +21,10 @@ final class CustomerController extends Controller
     {
         $this->authorize('viewAny', Customer::class);
 
+        $request->validate([
+            'search' => ['sometimes', 'string', 'max:100'],
+        ]);
+
         $paginator = $customers->list($request->query());
 
         return ApiResponse::success(
