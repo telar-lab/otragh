@@ -939,3 +939,10 @@
 - Search normalizes Arabic/Persian letter variants, Persian/Arabic digits, ZWNJ/format characters, `0098`' phone prefixes and last-four-digit queries.
 - Admin customer list/detail top-level `total_orders`' and `total_spent`' now derive from the live `CustomerFinancialSummary`' definition; sorting uses matching server-side subqueries.
 - Pagination remains capped at 100; OpenAPI and customer search/financial-summary docs record the contract and the Staging database engine/collation verification gap.
+
+## Payment Return URL Safety — Issue #115 (2026-12-02)
+
+- Payment return URLs are restricted to the application origin or explicit host allowlist, exact `/orders` path and approved `invoice`/`orderId` query keys; external, protocol-relative and other paths are rejected.
+- Active payment reservation reuse fills a missing return destination with the first accepted non-null URL and preserves it on subsequent retries.
+- Callback redirect re-validates persisted URLs and falls back to the application-generated order result URL for legacy/invalid values.
+- OpenAPI and `docs/payments/RETURN_URL_CONTRACT.md` document the policy; tests use mocked providers only.

@@ -15,6 +15,7 @@ use App\Models\PaymentCallbackEvent;
 use App\Models\PaymentLink;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\PaymentReturnUrl;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -87,9 +88,17 @@ final class PaymentService
                         $activePayment->forceFill(['payment_link_id' => $paymentLinkId])->save();
                     }
 
+                    $canReuse = $this->canReuseActivePayment($activePayment, $lockedOrder);
+                    $safeReturnUrl = $this->sanitizeReturnUrl($returnUrl, $paymentLinkId !== null);
+
+                    $existingSafeReturnUrl = $this->sanitizeReturnUrl($activePayment->return_url, $paymentLinkId !== null);
+                    if ($canReuse && $existingSafeReturnUrl === null && $safeReturnUrl !== null) {
+                        $activePayment->forceFill(['return_url' => $safeReturnUrl])->save();
+                    }
+
                     return [
                         'payment' => $activePayment,
-                        'reused' => $this->canReuseActivePayment($activePayment, $lockedOrder),
+                        'reused' => $canReuse,
                         'created' => false,
                     ];
                 }
@@ -105,7 +114,7 @@ final class PaymentService
                     'request_started_at' => Carbon::now('UTC'),
                     'amount' => (int) $lockedOrder->total_amount,
                     'currency' => 'IRT',
-                    'return_url' => $this->sanitizeReturnUrl($returnUrl),
+                    'return_url' => $this->sanitizeReturnUrl($returnUrl, $paymentLinkId !== null),
                     'version' => 1,
                 ]);
 
@@ -946,7 +955,7 @@ final class PaymentService
             }
         }
 
-        $base = $payment->return_url ?? $this->defaultReturnUrl($payment);
+        $base = $this->sanitizeReturnUrl($payment->return_url, $payment->payment_link_id !== null) ?? $this->defaultReturnUrl($payment);
         $separator = str_contains($base, '?') ? '&' : '?';
 
         return $base.$separator.'payment='.$outcome.'&order_id='.$payment->order_id;
@@ -1237,20 +1246,13 @@ final class PaymentService
         ]);
     }
 
-    private function sanitizeReturnUrl(?string $returnUrl): ?string
+    private function sanitizeReturnUrl(?string $returnUrl, bool $allowPaymentLinkPath = false): ?string
     {
-        if ($returnUrl === null || $returnUrl === '') {
-            return null;
-        }
-
-        $host = parse_url($returnUrl, PHP_URL_HOST);
-        $allowed = (array) config('services.'.$this->providerName().'.allowed_return_hosts', []);
-
-        if ($host === null || ($allowed !== [] && ! in_array($host, $allowed, true))) {
-            return null;
-        }
-
-        return $returnUrl;
+        return PaymentReturnUrl::sanitize(
+            $returnUrl,
+            (array) config('services.'.$this->providerName().'.allowed_return_hosts', []),
+            $allowPaymentLinkPath,
+        );
     }
 
     private function defaultReturnUrl(Payment $payment): string
