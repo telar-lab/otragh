@@ -199,6 +199,25 @@ export async function createAdminOrder(input: {
   return { order: mapAdminOrder(data.order) };
 }
 
+export async function confirmSnappfoodPosCardToCard(
+  id: string | number,
+  input: {
+    amount: number;
+    reason: string;
+    reference?: string;
+    idempotencyKey: string;
+  },
+): Promise<Order> {
+  await ensureCsrfCookie();
+  const { idempotencyKey, ...body } = input;
+  const data = await apiPost<{ order: ApiAdminOrder }>(
+    `/api/v1/admin/orders/${id}/card-to-card/confirm`,
+    body,
+    { headers: { 'Idempotency-Key': idempotencyKey } },
+  );
+  return mapAdminOrder(data.order);
+}
+
 export async function transitionAdminOrder(
   id: string | number,
   to_status: 'confirmed' | 'completed' | 'cancelled',
