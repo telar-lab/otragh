@@ -37,7 +37,7 @@ class PaymentFlowTest extends ApiTestCase
 
     public function test_online_order_creates_payment_and_callback_marks_paid(): void
     {
-        config(['otragh.payment.driver' => 'zibal']);
+        config(['otragh.payment.driver' => 'zibal', 'app.url' => 'https://app.otragh.test']);
         $provider = Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('requestPayment')->once()->andReturn([
             'authority' => '12345678901',
@@ -98,10 +98,12 @@ class PaymentFlowTest extends ApiTestCase
         $this->assertDatabaseCount('payments', 0);
 
         $orderId = (int) $order->json('data.order.id');
+        $invoiceNumber = (string) $order->json('data.order.order_number');
+        $expectedReturnUrl = 'https://app.otragh.test/orders?invoice='.$invoiceNumber.'&orderId='.$orderId;
         $paymentStart = $this->withHeaders([
             ...$headers,
             'Idempotency-Key' => (string) Str::uuid(),
-        ])->postJson('/api/v1/orders/'.$orderId.'/payments', []);
+        ])->postJson('/api/v1/orders/'.$orderId.'/payments', ['return_url' => $expectedReturnUrl]);
         $paymentStart->assertCreated();
 
         $orderAmount = (int) Order::query()->where('customer_id', $customer->id)->value('total_amount');
@@ -126,6 +128,10 @@ class PaymentFlowTest extends ApiTestCase
         $this->assertNotEmpty($authority);
 
         $payment = Payment::query()->where('authority', $authority)->firstOrFail();
+        $this->assertSame(
+            $expectedReturnUrl.'&payment=failed&order_id='.$orderId,
+            app(PaymentService::class)->resultRedirectUrl($payment, 'failed'),
+        );
         $this->assertSame(PaymentStatus::Redirected, $payment->status);
 
         PaymentAttempt::query()->create([
@@ -148,7 +154,7 @@ class PaymentFlowTest extends ApiTestCase
             ->assertJsonPath('data.attempts.1.verified_at', null);
 
         $callback = $this->get('/api/v1/payments/zibal/callback?trackId='.$authority.'&success=1');
-        $callback->assertRedirect();
+        $callback->assertRedirect($expectedReturnUrl.'&payment=paid&order_id='.$orderId);
 
         $payment->refresh();
         $this->assertSame(PaymentStatus::Paid->value, $payment->status->value);
