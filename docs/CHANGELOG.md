@@ -902,3 +902,11 @@
 - **طراحی منوی عمومی (Public View):** پیاده‌سازی صفحه فرود و منوی آنلاین مشتریان با قابلیت جستجوی درجا، فیلتر دسته‌بندی‌ها و بخش سفارش آسان.
 - **ایجاد سیستم سبد خرید:** سبد خرید پویا به همراه محاسبه خودکار سهم مالیات و عوارض، هزینه تحویل و آفر تحویل رایگان برای خریدهای بالای حد معین.
 - **سامانه مدیریت (Admin POS):** پنل پیشرفته صندوق‌دار با امکان مدیریت محصولات، به‌روزرسانی لحظه‌ای قیمت‌ها، وضعیت موجودی انبار روزانه و مدیریت وضعیت سفارشات (تحویل شده، در حال پخت، لغو شده و غیره).
+
+
+## Admin Customer Search and Financial Totals — Issue #28 (2026-12-02)
+
+- Added normalized customer search columns for names, Iranian phone numbers and customer codes, with a chunked backfill and model-save maintenance.
+- Search normalizes Arabic/Persian letter variants, Persian/Arabic digits, ZWNJ/format characters, `0098`' phone prefixes and last-four-digit queries.
+- Admin customer list/detail top-level `total_orders`' and `total_spent`' now derive from the live `CustomerFinancialSummary`' definition; sorting uses matching server-side subqueries.
+- Pagination remains capped at 100; OpenAPI and customer search/financial-summary docs record the contract and the Staging database engine/collation verification gap.
