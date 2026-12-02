@@ -299,6 +299,7 @@ class SnappfoodSupportTest extends ApiTestCase
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
     }
 
+    /** Regression: tender selection is not proof of receipt; only the separate confirmation action may settle. */
     public function test_admin_can_confirm_snappfood_pos_card_to_card_with_exact_amount(): void
     {
         $admin = User::factory()->admin()->create();
