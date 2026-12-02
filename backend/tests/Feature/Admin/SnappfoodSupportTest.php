@@ -416,6 +416,42 @@ class SnappfoodSupportTest extends ApiTestCase
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
     }
 
+    public function test_cancelled_snappfood_pos_order_cannot_be_confirmed(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => 'cancelled',
+            'order_type' => 'immediate',
+            'payment_method' => 'card_to_card',
+            'is_snappfood' => true,
+            'subtotal' => 50000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 50000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'pos'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin)->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/card-to-card/confirm", [
+            'amount' => 50000,
+            'reason' => 'تلاش برای تسویه سفارش لغوشده',
+        ])->assertUnprocessable()->assertJsonValidationErrors('order');
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+    }
+
     public function test_snappfood_pos_card_to_card_confirmation_rejects_amount_mismatch(): void
     {
         $admin = User::factory()->admin()->create();
