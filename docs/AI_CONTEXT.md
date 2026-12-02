@@ -100,7 +100,7 @@
 
 سند مرجع سیاست کسب‌وکار، دامنه محصول، مدل استقرار، نقش‌ها، سیاست مالی، AI و Release در [docs/operations/PRODUCT_OPERATING_MODEL_FA.md](operations/PRODUCT_OPERATING_MODEL_FA.md) است. Otragh یک محصول عمودی برای کسب‌وکارهای غذا/رستوران است؛ معماری فعلی Modular Monolith + Laravel API + React/TypeScript SPA حفظ می‌شود و مدل استقرار تجاری فعلی Single-tenant per deployment است. Multi-tenant SaaS، Microservices و بازنویسی فناوری تا زمان اثبات نیاز در اولویت نیستند.
 
-سیاست تسویه کارت‌به‌کارت POS در [ADR-019](decisions/019-pos-card-to-card-settlement-policy.md) ثبت شده است: انتخاب روش به‌تنهایی Paid نمی‌کند و نیازمند تأیید مستقل و Audit است.
+ADR-019 در 2026-12-02 برای Snappfood POS با تصمیم مالک superseded شده است: سفارش Snappfood با نشانگر منبع، روش online و Provider=Snappfood در زمان پرداخت مشتری Paid است. جریان عمومی Card-to-Card invoice link مستقل است و رسید آن تا تأیید مجاز اپراتور pending_review می‌ماند.
 
 PRD و ROADMAP قدیمی در بخش‌هایی Snapshot تاریخی‌اند؛ شرح آن‌ها را بدون تطبیق با کد، تست، OpenAPI و مستندات جاری، حقیقت قطعی فرض نکنید.
 
