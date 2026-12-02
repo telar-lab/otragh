@@ -5705,6 +5705,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             setPosIsSnappfood(next);
                             if (!next && (posPaymentMethod === 'card_to_card' || posPaymentMethod === 'online')) {
                               setPosPaymentMethod('pos');
+                            }
                           }}
                           className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
                         />
@@ -9100,6 +9101,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setEditingOrderIsSnappfood(next);
                               if (!next && (editingOrderPaymentMethod === 'card_to_card' || editingOrderPaymentMethod === 'online')) {
                                 setEditingOrderPaymentMethod('pos');
+                              }
                             }}
                             className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
                           />
@@ -9107,7 +9109,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </label>
                         {editingOrderIsSnappfood && (
                           <span className="text-[10px] text-sky-700 font-bold bg-sky-100/70 px-2 py-0.5 rounded-md">
-                            پرداخت قفل روی کارت به کارت
+                            {editingOrder.paymentReconciliationRequired ? 'ثبت قدیمی؛ بدون تسویه خودکار' : 'پرداخت آنلاین ثبت‌شده در اسنپ‌فود'}
                           </span>
                         )}
                       </div>
@@ -9124,6 +9126,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         >
                           {CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && !editingOrder.paymentReconciliationRequired ? (
                             <option value="online">پرداخت آنلاین (اسنپ‌فود)</option>
+                          ) : editingOrderIsSnappfood && editingOrder.paymentReconciliationRequired ? (
+                            <option value="card_to_card">ثبت قدیمی اسنپ‌فود (بدون دفتر پرداخت)</option>
                           ) : (
                             <>
                               <option value="pos">کارتخوان</option>
