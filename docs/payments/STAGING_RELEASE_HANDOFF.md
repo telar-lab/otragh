@@ -5,11 +5,11 @@
 ### PR #139 و CI
 - PR #139 با عنوان `[PAYMENTS] Record Snappfood POS orders as Online / Snappfood and Paid` با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در Develop ادغام شده است.
 - SHA کد اصلاحی پس از رفع ایراد PHPStan: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
-- CI روی SHA قبلی `813394d15e25fec19a30f8f64cf050a7ee198ef4` در Pint موفق شد و سپس PHPStan به علت شرط زائد `|| $sourceChanged` شکست خورد. این شرط در SHA کد جاری حذف شده؛ نتیجه CI روی SHA جاری هنوز باید مستقلاً تأیید شود.
+- تاریخچه CI: اجرای `813394d...` در PHPStan شکست خورد؛ شرط زائد در `f2c48bb...` اصلاح شد. CI نهایی روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` با Run #47031543591 کامل PASS شد.
 - اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798): Type-check، 110 تست Frontend، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک fixture قدیمی InvoiceSmsTest با Snappfood `card_to_card` شکست خورد. Fixture در Commit `f778e28...` به Online اصلاح شده است؛ CI مجدد روی HEAD نهایی لازم است و MySQL/InnoDB gates هنوز باید PASS شوند.
-- اجرای نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` با Run #47030871993 کاملاً PASS شد: Frontend 110 tests؛ Backend 346 tests / 2122 assertions؛ Pint، PHPStan، Type-check، Build؛ MySQL/InnoDB idempotency 4 tests / 22 assertions و payment reservation concurrency 1 test / 9 assertions. PR ادغام شده است؛ Staging package/Preflight/owner approval/Runtime QC همچنان انجام نشده‌اند.
+- اجرای نهایی روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` با Run #47031543591 کاملاً PASS شد: Frontend 110 tests؛ Backend 346 tests / 2122 assertions؛ Pint، PHPStan، Type-check، Build؛ MySQL/InnoDB idempotency 4 tests / 22 assertions و payment reservation concurrency 1 test / 9 assertions. PR ادغام شده است؛ Staging package/Preflight/owner approval/Runtime QC همچنان انجام نشده‌اند.
 - روی SHA قبلی، Frontend Type-check، 110 تست Frontend، Frontend Build و Pint موفق بودند. دو گیت MySQL/InnoDB به علت توقف Job پیش از رسیدن به آن‌ها اجرا نشدند.
-- تا CI کامل و Review موفق، PR Merge نشود.
+- CI و Review داخلی کامل شده‌اند؛ Merge انجام شده است. Staging release همچنان به Preflight و تأیید مالک برای SHA دقیق نیاز دارد.
 
 ### وضعیت دقیق Release
 - Source فعلی Package ثبت‌شده Staging: `39b326690feca1e9cc8b03f81d476cf6f2890d34`؛ شامل اصلاح PR #139 نیست.
