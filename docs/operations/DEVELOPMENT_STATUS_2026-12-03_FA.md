@@ -55,11 +55,11 @@ PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنا
 
 ### گیت‌های باقی‌مانده پس از Merge PR #139
 
-1. CI کامل روی آخرین SHA سبز شود.
-2. بازبینی نهایی کد سرویس سفارش، اعتبارسنجی POS، UI ادمین، Payment ledger، Audit و Idempotency انجام شود.
-3. تست‌ها ثابت کنند برای سفارش Snappfood دقیقاً یک Payment با مبلغ درست و وضعیت Paid ایجاد می‌شود.
-4. Cash، Card Reader، Zibal Verify و Public Card-to-Card `pending_review` بدون تغییر ناخواسته باقی بمانند.
-5. PR پس از Review و CI موفق به Develop ادغام شود.
+1. PR #139 با CI کامل PASS و Review داخلی Squash-merge شده است؛ merge commit `63b332c...` در Develop قرار دارد.
+2. Source SHA دقیق Develop را به‌عنوان Release candidate ثبت و Package Staging را از Workflow رسمی بسازید.
+3. Preflight فقط‌خواندنی، ثبت Package/Source SHA و تأیید مالک برای همان SHA را انجام دهید؛ سپس انتشار مجاز و QC کنترل‌شده.
+4. Runtime QC باید ثبت دقیق یک Payment، Provider، مبلغ، Paid-at، Audit و Idempotency را تأیید کند.
+5. Cash، Card Reader، Zibal Verify و Public Card-to-Card `pending_review` در Staging بدون Regression تأیید شوند.
 
 ## 3. وضعیت شاخه‌ها و Release
 
@@ -77,13 +77,12 @@ PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنا
 
 ### P0 — Release Integrity و تکمیل پذیرش Staging
 
-1. تکمیل و Merge ایمن PR #139 پس از CI و Review.
-2. تعیین تکلیف Issue #138 و حفظ دقیق مسیر `/255`؛ بدون بازگرداندن `/256`.
-3. جلوگیری از Merge عجولانه PR #32 تا حل Divergence شاخه Main.
-4. ساخت بسته Staging از Develop با Workflow رسمی و ثبت Source SHA، Package SHA و Manifest.
-5. اجرای Preflight فقط‌خواندنی روی همان Release دقیق و دریافت تأیید مالک مقید به SHA.
-6. انتشار Staging فقط پس از مجوز صریح و سپس QC سناریوهای پرداخت، POS، حساب مشتری، SMS و مسیرهای محافظت‌شده.
-7. ثبت PASS/FAIL/BLOCKED/NOT RUN برای هر Issue با شواهد قابل ردیابی.
+1. PR #139 ادغام شده است؛ Develop HEAD فعلی را به‌عنوان کاندید Staging دقیق ثبت کنید.
+2. ساخت بسته Staging از Develop با Workflow رسمی و ثبت Source/Package SHA و Manifest؛ سپس Preflight فقط‌خواندنی و تأیید مالک برای همان SHA.
+3. انتشار Staging فقط با مجوز صریح و اجرای QC ماتریسی POS، Snappfood، Cash/Card Reader، Zibal، Payment Links، حساب مشتری، نشست، SMS و مسیرهای محافظت‌شده.
+4. تعیین تکلیف Issue #138 و حفظ دقیق مسیر `/255`؛ مسیر `/256` نباید بازگردد.
+5. جلوگیری از Merge عجولانه PR #32 تا حل Divergence شاخه Main.
+6. ثبت شواهد PASS/FAIL/BLOCKED/NOT RUN در Issueها و ماتریس QC.
 
 ### P1 — آمادگی Production، فقط پس از Staging PASS
 
