@@ -143,3 +143,13 @@ Preserve ordinary POS Cash/Card Reader, Zibal server-side Verify, and public Car
 - Production: **FROZEN / NO TOUCH**. هیچ dispatch، deployment، migration، پرداخت واقعی یا ارسال Bulk SMS انجام نشده است.
 
 نتیجه CI، Merge، بسته‌بندی Staging، انتشار و Runtime QC را جداگانه ثبت کنید. CI سبز به‌تنهایی مجوز Release نیست.
+
+## Current verified repository state — 2026-12-03
+
+- PR #139 (Snappfood POS payment classification) merged into develop at 63b332c7951352935e8dabce42a968812a022fc0; final PR head 3d27313447e66a4c6341d957efbd9f763d5c7f38 passed CI Run #47031543591.
+- CI evidence: 110 frontend tests; 346 backend tests / 2,122 assertions; Pint 387 files; PHPStan; frontend type-check/build; MySQL/InnoDB idempotency 4 tests / 22 assertions; payment reservation concurrency 1 test / 9 assertions.
+- New Snappfood POS orders: immutable order-time source flag, payment_method=online, provider Snappfood, exactly one Paid payment record at customer order time. No per-invoice bank confirmation; no historical legacy Card-to-Card conversion/backfill.
+- Current recorded Staging package source remains 39b326690feca1e9cc8b03f81d476cf6f2890d34; it does not contain PR #139. No new Staging deployment or Runtime QC has occurred.
+- GitHub comparison at this snapshot: Develop vs deploy/staging = 705 ahead / 114 behind (diverged); Develop vs main = 580 ahead / 11 behind (diverged). PR #32 remains blocked; Issue #138 tracks only the approved /255 QR landing page port (never restore /256).
+- Next priority: read-only Staging release-integrity audit, exact-SHA package/preflight/owner-approval sequence, then controlled Staging QC. Do not directly push to deploy/staging or merge Develop to Main as a shortcut.
+- Production and deploy/production remain FROZEN / NO TOUCH. No real payment, bulk SMS, production DB/migration, secrets, or cPanel changes without separate explicit owner authorization.
