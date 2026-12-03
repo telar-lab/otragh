@@ -147,7 +147,7 @@ Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 
 ## PAY-04 — Snappfood POS Online / provider settlement
 
-**Gate:** فقط پس از Merge شدن PR #139، ساخت Package از SHA ادغام‌شده، Preflight، تأیید مالک، انتشار مجاز و تأیید Runtime identity اجرا شود. تا پیش از آن وضعیت **BLOCKED / NOT RUN** است.
+**Gate:** Merge PR #139 در Develop انجام شده است؛ اما تست فقط پس از ساخت Package از SHA دقیق Develop، Preflight، تأیید مالک، انتشار مجاز و تأیید Runtime identity اجرا می‌شود. تا تکمیل این مراحل وضعیت **BLOCKED / NOT RUN** است.
 
 | ID | تست | نتیجه مورد انتظار | محدودیت |
 |---|---|---|---|
