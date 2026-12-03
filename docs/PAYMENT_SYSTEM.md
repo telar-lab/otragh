@@ -763,7 +763,7 @@ This owner decision supersedes the historical Snappfood POS card-to-card settlem
 - Do not use the POS `card_to_card` manual-review flow, the separate Admin confirmation endpoint, or a Reconcile PaymentAttempt for Snappfood orders.
 - The public customer Card-to-Card invoice-link flow remains separate: customer receipt submission stays `pending_review` until an authorized operator approves it.
 
-Implementation status (2026-12-02): the owner subsequently requested that this contract be implemented before release. The focused correction is being developed on branch `fix/snappfood-online-provider-payment`; the current Develop/Staging package still contains the legacy POS `card_to_card` mapping until the change is merged and a new exact-SHA Staging package is approved. Do not report this contract as implemented on Staging or mark its QC PASS yet.
+Implementation status (2026-12-03): the owner-approved contract is implemented and merged into Develop by PR #139 (squash merge `63b332c7951352935e8dabce42a968812a022fc0`). The current Staging package still contains the legacy POS `card_to_card` mapping until a new exact-SHA Staging package is built, approved and runtime-verified. Do not mark Staging QC PASS yet.
 
 No database migration, historical backfill, real payment, or Production operation is included. Historical rows are not rewritten. Production remains FROZEN / NO TOUCH.
 
@@ -794,5 +794,5 @@ No database migration, historical backfill, real payment, or Production operatio
 
 ### وضعیت انتشار
 
-اصلاح در PR #139 روی Branch `fix/snappfood-online-provider-payment` در حال بررسی است و هنوز Merge نشده است. آخرین SHA ثبت‌شده `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` است؛ نتیجه CI باید روی همین SHA بررسی شود. Package فعلی Staging این تغییر را ندارد. این سند قرارداد محصول را ثبت می‌کند و ادعای فعال بودن آن در Runtime نیست.
+اصلاح در PR #139 با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در Develop ادغام شده است. CI نهایی روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` با Run #47031543591 موفق شد. Package فعلی Staging همچنان این تغییر را ندارد؛ این سند قرارداد محصول و وضعیت کد Develop را ثبت می‌کند، نه ادعای فعال بودن در Runtime.
 
