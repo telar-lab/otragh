@@ -432,3 +432,8 @@ Current Staging package source `39b326690feca1e9cc8b03f81d476cf6f2890d34` does n
 Develop is currently diverged from deploy/staging (705 ahead / 114 behind in the recorded GitHub comparison). Do not push or merge branch refs directly as a shortcut. Use the approved backend Staging workflow from Develop, verify the generated package/manifest/source SHA, perform exact-release read-only preflight, and obtain owner approval bound to the exact 40-character release SHA before any poller-driven publication.
 
 No new package, Staging deployment, live migration, or runtime verification has occurred as part of this handoff update. A previous Runtime PASS is not transferable to the new candidate. Snappfood QC remains blocked until the runtime reports a release containing the exact merged Develop commit. Production remains FROZEN / NO TOUCH.
+
+
+### Release workflow implementation note — read-only audit 2026-12-03
+
+The approved backend workflow is explicitly manual (workflow_dispatch) and runs only when the selected ref is develop. It runs secret scan, frontend type-check/tests/build, backend quality gates, creates a release manifest with the source commit/ref/run ID and lockfile hashes, then invokes the publisher. The publisher creates or resets a separate worktree from the current origin/deploy/staging branch, overlays the packaged release, commits the artifact and pushes that commit to deploy/staging. This is an artifact publication flow, not a merge of Develop history into the deploy branch. Therefore the source/deploy branch divergence must not be resolved with a manual merge or direct push; use the workflow and verify its generated manifests. No workflow_dispatch was run during this audit.
