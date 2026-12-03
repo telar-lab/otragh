@@ -483,3 +483,14 @@ Start Issue #111 on a short-lived branch from refreshed `develop`: write failing
 5. Regression مستقل برای Cash، Card Reader، Zibal Verify و Public Card-to-Card `pending_review`.
 6. تأیید اینکه سفارش‌های تاریخی Snappfood `card_to_card` بدون تغییر مانده‌اند.
 
+
+## وضعیت جاری پس از ادغام اصلاح Snappfood — 2026-12-03
+
+- PR #139 در Develop ادغام شد؛ Merge commit: 63b332c7951352935e8dabce42a968812a022fc0.
+- CI روی PR head 3d27313447e66a4c6341d957efbd9f763d5c7f38 در Run #47031543591 موفق بود: 110 تست Frontend، 346 تست Backend با 2,122 assertion، Pint روی 387 فایل، PHPStan، Type-check، Build و دو گیت MySQL/InnoDB (Idempotency: 4 تست/22 assertion؛ Payment reservation concurrency: 1 تست/9 assertion).
+- بسته ثبت‌شده Staging هنوز Source SHA برابر 39b326690feca1e9cc8b03f81d476cf6f2890d34 دارد و اصلاح Snappfood را شامل نمی‌شود.
+- develop و deploy/staging در GitHub Diverged هستند؛ مقایسه در Snapshot برابر 705 جلو و 114 عقب است. هرگونه ساخت/انتشار باید از Workflow رسمی و با Manifest دقیق انجام شود؛ push مستقیم به deploy/staging ممنوع است.
+- QC سناریوی Snappfood تا زمانی که Runtime SHA دقیق حاوی Merge commit شناسایی نشود، **BLOCKED** است.
+- هیچ Staging deployment جدید، Migration عملیاتی، پرداخت واقعی یا SMS واقعی در این به‌روزرسانی انجام نشده است.
+
+در QC نسخه‌ای که بعداً مجازانه منتشر می‌شود، Snappfood باید با online / provider Snappfood / Paid-at-order-time بررسی شود؛ Cash، Card Reader، Zibal Sandbox و Public Card-to-Card pending_review نیز باید جداگانه regression-test شوند. Production همچنان FROZEN / NO TOUCH است.
