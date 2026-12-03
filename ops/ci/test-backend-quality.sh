@@ -104,6 +104,27 @@ grep -Fq 'application code was rolled back' "$deploy_script" || {
 
 echo "Backend deploy safety ordering passed"
 
+# Preserve the owner-approved /255 printed QR landing page and its relative image.
+qr_landing_page="$backend_dir/public/255/index.html"
+qr_landing_image="$backend_dir/public/255/Top.jpg"
+[[ -s "$qr_landing_page" ]] || {
+  echo "Required /255 QR landing page is missing." >&2
+  exit 1
+}
+[[ -s "$qr_landing_image" ]] || {
+  echo "Required /255 QR landing image is missing." >&2
+  exit 1
+}
+grep -Fq 'src="Top.jpg"' "$qr_landing_page" || {
+  echo "The /255 QR landing page must reference its colocated Top.jpg asset." >&2
+  exit 1
+}
+[[ ! -e "$backend_dir/public/256/index.html" ]] || {
+  echo "The retired /256 QR landing page must not be restored." >&2
+  exit 1
+}
+echo "Approved /255 QR landing page source checks passed"
+
 (
   cd "$backend_dir"
 
