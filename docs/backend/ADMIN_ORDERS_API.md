@@ -78,7 +78,7 @@
 
 - وضعیت‌های Order: `pending`، `confirmed`، `completed`، `cancelled`، `voided`.
 - وضعیت‌های Payment: `pending`، `redirected`، `paid`، `failed`، `cancelled`، `expired`؛ مقدار مشتق‌شدهٔ `unknown` نیز برای سفارش POS قدیمیِ بدون Payment ledger و نیازمند تطبیق برگردانده می‌شود.
-- روش‌های پرداخت سفارش: `online`، `pos`، `cash`، `card_to_card`. مقدار `card_to_card` برای POS سفارش‌های Snappfood است؛ پرداخت کارت‌به‌کارت لینک فاکتور، وضعیت بررسی جداگانه دارد و این فیلد نیست.
+- روش‌های پرداخت سفارش: `online`، `pos` و `cash` برای سفارش‌های جدید POS؛ `card_to_card` فقط برای فیلتر/نمایش سوابق تاریخی باقی مانده و در ایجاد POS جدید رد می‌شود. سفارش جدید Snappfood با `is_snappfood=true` باید `payment_method=online` داشته باشد و یک Payment Paid با provider=`Snappfood` در لحظه ایجاد ثبت می‌کند. رسید عمومی Card-to-Card لینک فاکتور جریان جداگانه `pending_review` است.
 - `paid_at` روی رکورد Payment قرار دارد، نه روی Order؛ پاسخ Order به‌جای آن وضعیت پرداخت و مقادیر `paid_amount` و `remaining_amount` را می‌دهد.
 - در Schema فعلی Order ستون `delivered_at` وجود ندارد. زمان رخدادهای انتقال وضعیت در `status_history.created_at` ثبت می‌شود.
 
