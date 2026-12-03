@@ -36,7 +36,7 @@ PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنا
 | `d493b59c...` | Failed | Pint یک مورد قالب‌بندی در `UpdateAdminOrderRequest.php` گزارش کرد. |
 | `813394d15e25fec19a30f8f64cf050a7ee198ef4` | Failed | Pint موفق شد؛ PHPStan شرط منطقی زائد `|| $sourceChanged` را تشخیص داد. |
 | `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` | شرط PHPStan اصلاح شد | شرط زائد حذف شد؛ اجرای کامل بعدی به تست‌های Backend رسید. |
-| `aaded9aa0eaf60faf0c7f0d9eaf5e918421360ba` | Failed | Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک تست `InvoiceSmsTest` به‌علت fixture قدیمی Snappfood با `card_to_card` ناموفق شد. دو گیت MySQL/InnoDB به‌علت توقف زودهنگام اجرا نشدند. |
+| `aaded9aa0eaf60faf0c7f0d9eaf5e918421360ba` | Failed — Run #47030135798 | Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک تست `InvoiceSmsTest` به‌علت fixture قدیمی Snappfood با `card_to_card` ناموفق شد. دو گیت MySQL/InnoDB به‌علت توقف زودهنگام اجرا نشدند. |
 | `f778e28d5a585d48ee4ef3239bf398f57eddcd20` | اصلاح تست | fixture تست پیامک فاکتور Snappfood به `online` تغییر کرد؛ اجرای CI نهایی روی HEAD بعد از مستندسازی باید بررسی شود. |
 
 برای SHA قبلی `813394d...` شواهد زیر ثبت شده است:
@@ -47,7 +47,7 @@ PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنا
 - PHPStan: ناموفق به علت شرط منطقی زائد در فایل درخواست ویرایش سفارش ادمین
 - دو گیت MySQL/InnoDB به دلیل توقف زودهنگام Job اجرا نشدند.
 
-این نتایج به SHA قبلی تعلق دارند و به‌تنهایی موفقیت SHA فعلی `f2c48bb...` را اثبات نمی‌کنند. پس از اجرای مجدد باید تمام Checkها، به‌خصوص PHPStan و دو گیت MySQL/InnoDB، روی همان SHA بررسی شوند.
+شواهد اجرای `813394d...` فقط به همان SHA تعلق دارند. در اجرای کامل بعدی روی SHA `aaded9aa...`، PHPStan و مراحل فرانت‌اند موفق شدند اما یک fixture قدیمی InvoiceSmsTest شکست خورد. fixture در Commit `f778e28d5a585d48ee4ef3239bf398f57eddcd20` از `card_to_card` به `online` اصلاح شده است؛ CI کامل باید روی HEAD نهایی پس از این اصلاح دوباره اجرا شود و دو گیت MySQL/InnoDB نیز باید اجرا و PASS شوند.
 
 ### گیت‌های باقی‌مانده PR #139
 
