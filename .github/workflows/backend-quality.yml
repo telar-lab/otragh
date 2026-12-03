@@ -5,7 +5,7 @@ on:
   pull_request:
     paths:
       - 'backend/**'
-      - 'docs/backend/**'
+      - 'docs/**'
       - 'ops/**'
       - '.github/workflows/backend-quality.yml'
       - '.github/workflows/backend-cpanel.yml'
@@ -21,7 +21,7 @@ on:
       - develop
     paths:
       - 'backend/**'
-      - 'docs/backend/**'
+      - 'docs/**'
       - 'ops/**'
       - '.github/workflows/backend-quality.yml'
       - '.github/workflows/backend-cpanel.yml'
