@@ -421,3 +421,14 @@ A read-only code audit found the existing Develop/Staging implementation still f
 The change must preserve POS Cash/Card Reader manual tender behavior, ordinary Online/Zibal verification, and the public Card-to-Card invoice-link `pending_review` workflow. Historical Snappfood Card-to-Card rows must remain unchanged and must not be manually reconciled or backfilled by this work.
 
 Current Staging package source `39b326690feca1e9cc8b03f81d476cf6f2890d34` does not contain this correction. Do not mark Snappfood Staging QC PASS or promote the behavior until the PR is merged, a new package is built from its exact merged SHA, exact-SHA preflight/owner approval is completed, and runtime identity is verified. Production remains FROZEN / NO TOUCH.
+
+## Current release handoff — 2026-12-03 (after PR #139)
+
+**Develop candidate:** 63b332c7951352935e8dabce42a968812a022fc0 (merge commit for PR #139).  
+**PR #139 final head:** 3d27313447e66a4c6341d957efbd9f763d5c7f38.  
+**CI:** PASS, Run [#47031543591](https://github.com/telar-lab/otragh/actions/runs/47031543591).  
+**Current recorded Staging package source:** 39b326690feca1e9cc8b03f81d476cf6f2890d34 — does not include PR #139.
+
+Develop is currently diverged from deploy/staging (705 ahead / 114 behind in the recorded GitHub comparison). Do not push or merge branch refs directly as a shortcut. Use the approved backend Staging workflow from Develop, verify the generated package/manifest/source SHA, perform exact-release read-only preflight, and obtain owner approval bound to the exact 40-character release SHA before any poller-driven publication.
+
+No new package, Staging deployment, live migration, or runtime verification has occurred as part of this handoff update. A previous Runtime PASS is not transferable to the new candidate. Snappfood QC remains blocked until the runtime reports a release containing the exact merged Develop commit. Production remains FROZEN / NO TOUCH.
