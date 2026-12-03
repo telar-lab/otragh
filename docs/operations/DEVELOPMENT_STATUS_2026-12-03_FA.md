@@ -3,7 +3,8 @@
 **تاریخ Snapshot:** 2026-12-03  
 **مخزن:** telar-lab/otragh  
 **شاخه توسعه:** develop  
-**آخرین SHA شاخه Develop:** 63b332c7951352935e8dabce42a968812a022fc0  
+**SHA مبنای ادغام کد Snappfood:** 63b332c7951352935e8dabce42a968812a022fc0  
+**HEAD پیش از این Refresh مستندات:** fcb6676d95ae8b83e4c6eae4c51b18a5e5b71cdf (شامل Commitهای مستندسازی این گزارش و اسناد مرتبط)  
 **PR اصلاح پرداخت Snappfood:** #139 — ادغام‌شده  
 **وضعیت انتشار:** هیچ بسته جدیدی ساخته یا روی Staging/Production منتشر نشده است.
 
@@ -54,8 +55,8 @@
 | main HEAD | 694403f866bbee0032293e263c086481c1d423c3 |
 
 مقایسه‌های GitHub در زمان Snapshot:
-- Develop در مقایسه با deploy/staging: **705 commit جلو و 114 commit عقب**؛ وضعیت diverged، merge-base برابر 7a2563019adff4fb4be4410c81bada949dad3f71.
-- Develop در مقایسه با main: **580 commit جلو و 11 commit عقب**؛ وضعیت diverged، merge-base برابر fe48031cdb4fdd158759512e991655fcd14b2368.
+- Develop در مقایسه با deploy/staging: **714 commit جلو و 114 commit عقب**؛ وضعیت diverged، merge-base برابر 7a2563019adff4fb4be4410c81bada949dad3f71.
+- Develop در مقایسه با main: **589 commit جلو و 11 commit عقب**؛ وضعیت diverged، merge-base برابر fe48031cdb4fdd158759512e991655fcd14b2368.
 
 هیچ‌یک از این شاخه‌ها نباید با push یا merge مستقیم و بدون برنامه reconciliation یکپارچه شوند. PR #32 از Develop به Main همچنان **BLOCKED — DO NOT MERGE** است.
 
