@@ -1,3 +1,10 @@
+## 2026-12-03 — PR #152 post-merge CI verification
+- PR #152 documentation-only changes merged as `923f5148abfe43f96f019102aac88442847bc395`.
+- Exact post-merge Push CI Run #47102912630 completed SUCCESS on that SHA; frontend, backend, MySQL/InnoDB and dependency-audit gates all passed.
+- CI success does not imply Staging package publication, deployment, runtime QC, or Production authorization.
+- Next gate remains owner-controlled Staging backend poll/deploy Cron review/control before manual release workflow dispatch. Scheduler, Queue and Production Cron must remain untouched.
+- No release dispatch, package publication, preflight, approval, deployment, migration, Runtime QC, real payment/SMS or Production operation occurred.
+
 ## 2026-12-03 — Staging readiness refresh
 
 - Exact current Develop HEAD `2dc1dccb3a03f28abcf0ebeb1e9f85601a3bff9f`; post-merge Push CI Run #47100612176 SUCCESS on that SHA.
