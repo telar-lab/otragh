@@ -131,24 +131,34 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 |---|---|
 | `develop` | شاخه یکپارچه‌سازی و توسعه اصلی؛ مبنای توسعه بک‌اند و تغییرات یکپارچه، با CI و بازبینی PR. |
 | `main` | شاخه اصلی کد/مرجع ادغام نهایی؛ ادغام فقط پس از ممیزی کامل Divergence و تأیید مالک. |
-| `deploy/frontend` | شاخه انتشار Frontend؛ باید مستقل از مسیر انتشار Backend ردیابی، CI، بسته‌بندی و Runtime/QC خودش را داشته باشد. |
+| `deploy/frontend` | شاخه Artifact/انتشار Frontend که در موجودی Canonical حفظ و از نظر CI و منشأ Artifact ردیابی می‌شود؛ در توپولوژی فعلی cPanel، Runtime/Cron جداگانه‌ای برای آن تأیید نشده و انتشار Staging از بسته یکپارچه Backend انجام می‌شود. |
 | `deploy/staging` | شاخه بسته/انتشار Backend Staging؛ فقط از مسیر رسمی artifact-based و با Source SHA و Package SHA دقیق، Preflight، تأیید مالک و QC کنترل‌شده. |
 | `deploy/production` | شاخه انتشار Backend Production؛ همواره FROZEN / NO TOUCH تا مجوز صریح و گیت مستقل Production. |
 
 **قواعد گزارش‌دهی و انتشار:**
 - در هر پایش، هر پنج HEAD و SHA کامل، آخرین Commit، CI دقیق همان SHA، اختلاف با شاخه‌های مرتبط، PRها و وضعیت Runtime مربوطه جداگانه بررسی و ثبت شوند. اگر شاخه‌ای قابل‌خواندن یا CI آن قابل‌تأیید نبود، «نامشخص/بررسی‌نشده» درج شود؛ مقدار حدسی ممنوع است.
-- Frontend یک مسیر انتشار مستقل و الزامی است؛ موفقیت CI یا QC بک‌اند، وضعیت Frontend را اثبات نمی‌کند و برعکس. هیچ‌یک از دو مسیر را با دیگری یکی نگیرید.
-- پیش از هر Release نهایی Staging، هر دو مسیر Frontend و Backend باید با Source SHA/Artifact یا Package SHA مشخص، Preflightهای مربوط، تأیید مالک و تست‌های Runtime/QC متناسب بررسی شوند. وابستگی‌ها و سازگاری نسخه‌های Frontend/API باید ثبت شوند.
+- کیفیت Frontend باید مستقل از منطق Backend با lint، unit test و build کنترل شود؛ اما در توپولوژی فعلی Staging، خروجی SPA داخل بسته Backend قرار می‌گیرد و Runtime جداگانه‌ای برای Frontend روی cPanel وجود ندارد. بنابراین QC Staging باید هم SPA و هم API را در همان Release یکپارچه بررسی کند؛ Workflow مستقل `deploy/frontend` برای این هاست اجرا نمی‌شود.
+- پیش از هر Release نهایی Staging، Source SHA و Package SHA بسته یکپارچه Backend باید مشخص و به هم متصل باشند؛ تست‌های Frontend و Backend در CI و سپس رفتار SPA/API روی Runtime واحد Staging بررسی شوند. Preflight و تأیید مالک به Package SHA دقیق مقید است. اگر در آینده Frontend روی هاست/Runtime جداگانه مستقر شد، آن مسیر فقط پس از ADR و تأیید صریح مالک به Release Gate مستقل تبدیل می‌شود.
 - پس از تکمیل Staging و PASS مستند و تأیید مالک، آماده‌سازی Production صرفاً به‌عنوان مرحله‌ای جداگانه انجام می‌شود؛ انتشار واقعی Production بدون مجوز صریح جدید ممنوع است.
 - PR #32 تا پایان ممیزی Divergence و حل تمام commitهای اختصاصی Main همچنان **BLOCKED — DO NOT MERGE** است. هیچ Merge مستقیم بین شاخه‌های Diverged انجام نشود.
 
 این جدول تعریف ساختاری پنج شاخه اصلی است، نه ادعای سلامت یا آمادگی انتشار آن‌ها. SHA و وضعیت هر شاخه باید در هر اجرای پایش از GitHub دوباره خوانده شود.
 
 
-### تفکیک مسیرهای واقعی CI و انتشار پنج شاخه — بازبینی 2026-12-03
+### Snapshot تاریخی مسیرهای CI و انتشار — superseded by the current Staging topology section below
 
 - **Frontend:** `main` → `.github/workflows/frontend-cpanel.yml` (روی push به main یا اجرای دستی) → build/test/package → fast-forward انتشار Artifact به `deploy/frontend`. آخرین HEAD خوانده‌شده `deploy/frontend`: `bf0df69ced065935a4b543178c9c3fbc9203d709`. پیام همان Commit منبع `bd49d08f684c8b85ccf8e7e1bf730adad09098b9` را ذکر می‌کند. در این پایش برای SHA منبع، Workflow Run یا Check سبز قابل بازیابی نشد؛ بنابراین CI Frontend را PASS اعلام نکنید. Compare بین `main` و `deploy/frontend` پاسخ «No common ancestor» داد؛ این شاخه را به‌عنوان شاخه Artifact انتشار در نظر بگیرید و Merge تاریخچه‌ای با main انجام ندهید.
 - **Backend Staging:** `develop` → `.github/workflows/backend-cpanel.yml` با `workflow_dispatch` فقط روی ref `develop` → بسته‌سازی Backend و انتشار Artifact به `deploy/staging`. اجرای آن بدون بررسی Cron/poller، Preflight، Source SHA و Package SHA دقیق، و تأیید مالک ممنوع است.
 - **Production:** `deploy/staging` → `.github/workflows/promote-production.yml` با `workflow_dispatch` و ورودی اجباری SHA کامل ۴۰ کاراکتری از Commit بسته‌بندی‌شده روی `deploy/staging` → fast-forward به `deploy/production`. این مسیر فقط پس از PASS کامل Staging QC و مجوز صریح و جداگانه مالک قابل استفاده است؛ تا آن زمان Production FROZEN / NO TOUCH باقی می‌ماند.
 
-در نتیجه، «پنج شاخه اصلی» شامل سه شاخه کد/یکپارچه‌سازی (`develop` و `main`) و سه شاخه انتشار (`deploy/frontend`، `deploy/staging`، `deploy/production`) است؛ این در واقع **دو شاخه کد + سه شاخه انتشار = پنج شاخه**. Frontend و Backend مسیرهای build، CI، artifact و QC مستقل دارند؛ موفقیت یکی جایگزین دیگری نیست.
+در نتیجه، پنج شاخه Canonical شامل دو شاخه کد (`develop` و `main`) و سه شاخه Artifact/انتشار (`deploy/frontend`، `deploy/staging`، `deploy/production`) هستند. این دسته‌بندی به معنی وجود سه Runtime مجزا نیست: در توپولوژی تأییدشده cPanel، `deploy/frontend` یک Artifact lane جداگانه و فعلاً غیرفعال برای Runtime این هاست است؛ بسته Staging از Workflow Backend ساخته می‌شود و SPA را همراه Laravel منتشر می‌کند.
+
+
+## توپولوژی اجرایی جاری Staging — بازبینی 2026-12-03
+
+- مرجع توپولوژی Runtime، موجودی تأییدشده مالک در `docs/deployment/CPANEL_BACKEND.md` است: فقط یک cPanel repository برای Backend روی `deploy/staging` و یک poll/deploy Cron بک‌اند به‌همراه Scheduler و Queue ثبت شده‌اند؛ Repository یا Cron جداگانه‌ای برای Frontend در هاست فعلی تأیید نشده است.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` از `develop`، SPA را build می‌کند و فایل‌های خروجی را داخل بسته Backend/Laravel قرار می‌دهد؛ همین بسته به `deploy/staging` منتشر و توسط Poller بک‌اند مستقر می‌شود.
+- `deploy/frontend` همچنان یکی از پنج شاخه Canonical است و باید در موجودی و گزارش‌ها ردیابی شود، اما در توپولوژی فعلی، شاخه Artifact تاریخی/مستقل است و نباید به‌عنوان Runtime فعال Staging یا Cron مجزا فرض شود. Workflow مستقل Frontend را برای هاست فعلی dispatch نکنید.
+- QC نهایی Staging باید Frontend و Backend را به‌عنوان دو لایه از یک Release یکپارچه بررسی کند: Source SHA، Package SHA، manifest، SPA assets، API، cookie/session، پرداخت Sandbox، POS، سفارش، گزارش‌ها و عملیات. موفقیت CI به‌تنهایی Runtime/QC را ثابت نمی‌کند.
+- هر تغییر آینده که بخواهد Frontend را به هاست یا Runtime جداگانه منتقل کند، نیازمند ADR، بررسی مسیر rollback، تأیید توپولوژی توسط مالک و اصلاح Runbook پیش از اجراست.
+- این سیاست، انتشار Production را مجاز نمی‌کند. `deploy/production` همچنان FROZEN / NO TOUCH است و هر انتشار Production به مجوز صریح و جداگانه مالک نیاز دارد.

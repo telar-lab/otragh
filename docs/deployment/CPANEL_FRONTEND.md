@@ -1,5 +1,8 @@
 # Frontend CI/CD to cPanel
 
+
+> **Historical / inactive for the owner-confirmed cPanel topology (rechecked 2026-12-03).** Do not follow this document as the active Staging or Production deployment runbook. The confirmed cPanel inventory has one Backend repository and no separate Frontend repository/Cron. The official Backend release workflow builds the SPA and bundles it into the Laravel release package. `deploy/frontend` remains tracked as a canonical artifact branch, but this standalone Frontend deployment path is not active on the current host. Re-activation requires a reviewed ADR, confirmed separate host/runtime, rollback plan, and explicit owner approval.
+
 This pipeline deploys the React/Vite frontend to `dev.otragh3.ir` without allowing GitHub to connect to cPanel.
 
 ## Flow
