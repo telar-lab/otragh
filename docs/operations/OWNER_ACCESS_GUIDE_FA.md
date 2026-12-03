@@ -1,3 +1,58 @@
+> ## Current authoritative snapshot — 2026-12-03 (supersedes older status blocks below)
+>
+> Fresh GitHub verification after PR #151 merge:
+>
+> ### Five canonical branches
+> | Branch | HEAD SHA | GitHub protection |
+> |---|---|---|
+> | `develop` | `2dc1dccb3a03f28abcf0ebeb1e9f85601a3bff9f` | `false` |
+> | `main` | `66e4bf1152ea36b46746a607532ce29e835c5ddd` | `false` |
+> | `deploy/frontend` | `970bd6b177375ca8bc548126e2073ac0c69e7460` | `false` |
+> | `deploy/staging` | `f5229d19c58882a444b51ea32b587bbda7f8af09` | `false` |
+> | `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | `false` |
+>
+> These are the only five canonical long-lived branches. Keep Frontend in every branch inventory and governance policy.
+>
+> ### Exact CI evidence
+> - Current Develop HEAD: `2dc1dccb3a03f28abcf0ebeb1e9f85601a3bff9f`.
+> - Exact post-merge Push CI Run #`47100612176`: **SUCCESS** on that exact SHA.
+> - PR #151 was documentation-only and merged; its exact PR-head CI Run #`47100178203` also succeeded.
+> - CI PASS proves checks on this SHA only. It does not prove a new Staging package, deployment, runtime identity or behavioral QC.
+>
+> ### Current divergence
+> - Develop vs Main: diverged, **603 ahead / 12 behind**, merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains **BLOCKED — DO NOT MERGE**.
+> - Develop vs deploy/staging: diverged, **728 ahead / 114 behind**, merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+> - Develop vs deploy/production: diverged, **728 ahead / 103 behind**, same merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+> - Never merge artifact branch history into Develop or push Develop directly to an artifact branch. Use the official artifact workflow.
+>
+> ### Staging package provenance
+> - Current `deploy/staging` HEAD: `f5229d19c58882a444b51ea32b587bbda7f8af09`.
+> - Its `release-manifest.json` identifies release/source `39b326690feca1e9cc8b03f81d476cf6f2890d34`, build Run #`46676382191`, built `2026-12-01T15:14:01Z`.
+> - This is a historical package, not the current Develop candidate.
+> - No new Staging workflow dispatch, package publication, poller change, DB preflight, owner approval for a new package, deployment, migration, Runtime QC, real payment/SMS or Production operation has occurred.
+>
+> ### Release workflow and mandatory order
+> - `.github/workflows/backend-cpanel.yml` is manual (`workflow_dispatch`) and its job runs only when the selected ref is `develop`.
+> - It builds/tests the Frontend SPA and Backend, creates the release manifest, then publishes an artifact commit to `deploy/staging`; this is not a history merge.
+> - The cPanel Staging backend poll/deploy Cron can fetch the new branch and start deployment. The repository script runs the release-scoped environment validator, then `php artisan migrate --force`, and only afterwards switches application code/assets. Therefore do not dispatch until the owner has safely controlled the Staging backend poll/deploy Cron.
+> - Owner must pause/control **only the Staging backend poll/deploy Cron** if required, recording its original schedule/command and restoration plan. Do not stop Scheduler, Queue, or any Production Cron.
+> - After package publication, read the exact `deploy/staging` package HEAD and manifest. Do not substitute Develop source SHA for package SHA.
+> - Run the two read-only SQL checks in `OWNER_ACCESS_GUIDE_FA.md` against Staging only. Both counts must equal zero. If either is nonzero, stop; no manual data edits.
+> - Only after both results are zero, owner sets `OTRAGH_DB_PREFLIGHT_APPROVED=true` and `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=<exact 40-character deploy/staging package SHA>` in the private Staging environment. Any new package SHA invalidates the approval. Never put secrets, raw DB output, or customer data in GitHub/Notion/chat.
+> - Restore/enable the Staging backend poll/deploy Cron only after the exact-SHA approval is in place; then verify `release.json`, `/up`, `/api/v1/meta`, and exact runtime identity before running the QC matrix.
+>
+> ### Inventory and governance
+> - GitHub currently lists **97 branch refs**: five canonical plus 92 non-canonical. No non-canonical branch was deleted.
+> - Only open PR: #32 (Develop → Main), blocked. Its 12 Main-only commits require a separate inventory/reconciliation; no merge or force-push.
+> - Open Issues: 32 including deferred #6; **31** remain in current scope when #6 is excluded. Issue #33 is the release authority; #39 is branch governance.
+> - All five canonical branches currently report `protected=false`; Owner/Admin must configure and verify rulesets/required checks.
+> - Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+>
+> ### Handoff rule
+> Every assistant must refresh GitHub state before acting, preserve historical snapshots, and keep the status report, release handoff, AI Context, QC runbook/matrix, Owner guide, Changelog and Notion continuity log aligned. Do not claim a gate passed without exact evidence.
+>
+> ---
+>
 # راهنمای عملیات مالک Otragh در cPanel — بدون Terminal/SSH
 
 **محدودیت قطعی:** پنل cPanel هاست Otragh هیچ Terminal/SSH در اختیار مالک قرار نمی‌دهد. همهٔ مراحل این راهنما فقط با رابط گرافیکی انجام می‌شوند. هیچ دستیار یا توسعه‌دهنده‌ای نباید از مالک اجرای دستور shell یا SSH بخواهد.
