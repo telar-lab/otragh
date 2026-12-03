@@ -1,3 +1,12 @@
+## 2026-12-03 — PR #154 post-merge CI and Staging handoff
+
+- PR #154 merged at `0dd7f1dbdc45ab216c893436a5e7bb3dbf605ef1`.
+- Exact post-merge Backend quality gates Run #47109711963 (run 697) completed SUCCESS on that SHA; frontend, backend, both MySQL/InnoDB gates and production dependency audit all passed.
+- CI success is not Staging package/deployment/runtime/QC approval. No cPanel Cron, release dispatch, package publication, preflight, deployment, payment/SMS, or Production action occurred.
+- Next owner action: inspect and record only the exact Staging backend Poller command `poll-and-deploy-backend.sh` and its original schedule; do not change any Cron until positively identified. Scheduler, Queue and Production Cron remain untouched.
+
+---
+
 ## 2026-12-03 — Staging readiness continuity
 
 - Merged documentation continuity PR #153 at `251d6d085350f9456ed753dbf1b05ae34d56f492`.

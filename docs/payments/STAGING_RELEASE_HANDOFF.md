@@ -1,15 +1,16 @@
-> ## Latest verified checkpoint — 2026-12-03 (PR #153 post-merge CI)
+> ## Latest verified checkpoint — 2026-12-03 (PR #154 post-merge CI)
 >
-> - PR #153 (documentation-only continuity update) is merged. Merge commit: `251d6d085350f9456ed753dbf1b05ae34d56f492`.
-> - Exact push workflow Run #47105696281 (Backend quality gates, run 695) completed **SUCCESS** on this exact merge SHA. All 15 substantive steps passed: secret scan, PHP/Node setup, backend/frontend dependency installation, frontend type-check, unit tests, production build, backend quality gates, MySQL/InnoDB idempotency/replay gate, payment-reservation concurrency gate, and production frontend dependency audit.
-> - This verifies CI only for this SHA. It does **not** establish a Staging package, deployment, runtime identity, migration, or behavioral QC.
+> - PR #154 (documentation-only continuity update) is merged. Merge commit and exact current Develop candidate: `0dd7f1dbdc45ab216c893436a5e7bb3dbf605ef1`.
+> - Exact post-merge push workflow Run #47109711963 (Backend quality gates, run 697) completed **SUCCESS** on that exact SHA. All steps passed: secret scan; PHP/Node setup; backend/frontend dependency installation; frontend type-check, unit tests and production build; backend quality gates; MySQL/InnoDB idempotency storage/replay; MySQL/InnoDB payment reservation concurrency; production frontend dependency audit; cleanup.
+> - This verifies CI only. It does **not** establish a Staging package, deployment, runtime identity, migration, or behavioral QC.
 > - Canonical branches remain: `develop`, `main`, `deploy/frontend`, `deploy/staging`, `deploy/production`. Preserve all five in every inventory and governance record.
-> - No cPanel Poller change, release workflow dispatch, package publication, Staging SQL preflight, exact-package owner approval, deployment, migration, Runtime QC, real payment/SMS, or Production operation has occurred.
-> - Next gate remains owner inspection/recording of only the Staging backend poll/deploy Cron (original schedule and command), followed by temporary control of that Poller if needed. Do not stop Scheduler, Queue, or any Production Cron. Do not dispatch the workflow before Poller control is confirmed.
-> - After a controlled package build, verify Source SHA, Package/Release SHA, manifest, Build Run ID, and package identity at `deploy/staging`; then perform the two read-only Staging SQL preflight checks (both counts must be zero), obtain approval bound to the exact package SHA, restore the Poller, and perform runtime identity and QC.
+> - No cPanel Cron/Poller change, release workflow dispatch, package publication, Staging SQL preflight, exact-package owner approval, deployment, migration, Runtime QC, real payment/SMS, or Production operation has occurred.
+> - **Next owner gate:** inspect cPanel Cron Jobs and identify only the Staging backend poll/deploy job by its exact command `poll-and-deploy-backend.sh`. Record the complete command and original schedule. Do not edit or disable anything until the job is unambiguously identified and its schedule/command are recorded. Do not stop Scheduler, Queue, any Production Cron, or any unidentified job.
+> - Once identified, pause/control only that Staging Poller as instructed, then manually dispatch the official Backend CI and cPanel release workflow from `develop`. Verify Source SHA, Package/Release SHA, manifest, Build Run ID, and package identity at `deploy/staging`; then run the two read-only Staging SQL preflight checks (both counts must be zero), obtain approval bound to the exact package SHA, restore the Poller, and perform runtime identity and QC.
 > - PR #32 remains blocked; `main` reconciliation remains separate. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
 >
 > ---
+
 
 > ## Latest verified checkpoint — 2026-12-03 (PR #152 post-merge CI)
 >
