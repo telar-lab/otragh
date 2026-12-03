@@ -766,3 +766,33 @@ This owner decision supersedes the historical Snappfood POS card-to-card settlem
 Implementation status (2026-12-02): the owner subsequently requested that this contract be implemented before release. The focused correction is being developed on branch `fix/snappfood-online-provider-payment`; the current Develop/Staging package still contains the legacy POS `card_to_card` mapping until the change is merged and a new exact-SHA Staging package is approved. Do not report this contract as implemented on Staging or mark its QC PASS yet.
 
 No database migration, historical backfill, real payment, or Production operation is included. Historical rows are not rewritten. Production remains FROZEN / NO TOUCH.
+
+
+---
+
+## قرارداد پرداخت POS اسنپ‌فود — تصمیم مالک 2026-12-02 / وضعیت پیاده‌سازی 2026-12-03
+
+این بخش برای جریان POS اسنپ‌فود بر متن‌ها و فرض‌های قدیمی‌تر این سند مقدم است:
+
+- سفارش با نشانگر منبع `is_snappfood` مشخص می‌شود؛ این مقدار Snapshot منبع در زمان ایجاد POS order است و پس از ایجاد سفارش قابل تغییر نیست.
+- روش پرداخت سفارش `payment_method=online` است.
+- Payment provider برابر `Snappfood` ثبت می‌شود.
+- مشتری مبلغ سفارش را هنگام ثبت در پلتفرم اسنپ‌فود پرداخت کرده است؛ بنابراین Payment ledger باید همان لحظه Paid باشد.
+- واریز دوره‌ای Snappfood به پذیرنده، settlement بین پلتفرم و کسب‌وکار است و نباید برای هر فاکتور به‌عنوان پرداخت دوم، تأیید دستی یا reconciliation ثبت شود.
+- هیچ backfill یا تغییر خودکار روی سفارش‌های تاریخی Snappfood با `card_to_card` مجاز نیست.
+
+### جریان‌های مستقل که نباید با Snappfood ادغام شوند
+
+| جریان | طبقه‌بندی |
+|---|---|
+| POS Snappfood | `online` / Provider=`Snappfood` / Paid هنگام ایجاد |
+| POS Cash | پرداخت نقدی طبق ثبت/تأیید POS و Ledger جاری |
+| POS Card Reader | پرداخت حضوری کارت‌خوان طبق تأیید POS و Ledger جاری |
+| Customer Online Checkout | فقط پس از Verify معتبر سمت سرور و تطبیق مبلغ Paid |
+| Zibal | Provider درگاه آنلاین؛ Redirect مرورگر به‌تنهایی اثبات پرداخت نیست |
+| Public Card-to-Card invoice link | رسید مشتری تا بررسی مجاز اپراتور `pending_review` می‌ماند |
+
+### وضعیت انتشار
+
+اصلاح در PR #139 روی Branch `fix/snappfood-online-provider-payment` در حال بررسی است و هنوز Merge نشده است. آخرین SHA ثبت‌شده `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` است؛ نتیجه CI باید روی همین SHA بررسی شود. Package فعلی Staging این تغییر را ندارد. این سند قرارداد محصول را ثبت می‌کند و ادعای فعال بودن آن در Runtime نیست.
+
