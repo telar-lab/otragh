@@ -75,6 +75,26 @@ find "$output_dir/public" -type f -name '*.map' -delete
   exit 71
 }
 
+# The printed /255 QR URL must survive the backend release package unchanged.
+for qr_path in "255/index.html" "255/Top.jpg"; do
+  [[ -s "$backend_dir/public/$qr_path" ]] || {
+    echo "Backend source is missing required QR asset: $qr_path" >&2
+    exit 72
+  }
+  [[ -s "$output_dir/public/$qr_path" ]] || {
+    echo "Packaged release is missing required QR asset: $qr_path" >&2
+    exit 73
+  }
+done
+grep -Fq 'src="Top.jpg"' "$output_dir/public/255/index.html" || {
+  echo "Packaged /255 page does not reference its colocated Top.jpg asset." >&2
+  exit 74
+}
+[[ ! -e "$output_dir/public/256/index.html" ]] || {
+  echo "The retired /256 QR landing page must not be included in the release." >&2
+  exit 75
+}
+
 # Deploy-branch ignore rules must allow vendor/ (CI ships Composer deps; cPanel cannot install them).
 cat > "$output_dir/.gitignore" <<'EOF'
 .env
