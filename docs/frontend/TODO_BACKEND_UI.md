@@ -11,7 +11,7 @@ This file tracks backend capabilities that are required or intentionally modeled
 - [x] Add the admin forgotten-password OTP and password-reset screens.
 - [x] Session via `GET /api/v1/me` + logout; purge legacy localStorage keys on boot (discard demo browser data; no import wizard on staging).
 - [x] Admin customers CRM/POS search-create against `/api/v1/admin/customers`.
-- [x] Admin POS + history orders against `/api/v1/admin/orders` (transitions/void); Snappfood source marker is available behind the Staging feature flag and new Snappfood POS orders use Online / provider Snappfood / Paid-at-order-time (PR #139 is not yet merged or Staging-verified).
+- [x] Admin POS + history orders against `/api/v1/admin/orders` (transitions/void); Snappfood source marker is available behind the Staging feature flag and new Snappfood POS orders use Online / provider Snappfood / Paid-at-order-time (PR #139 merged to Develop at `63b332c...`; not yet Staging-verified).
 - [x] Reports KPIs from `/api/v1/admin/dashboard`; SMS campaigns from `/api/v1/admin/sms/*`.
 - [x] Public checkout via quote/order APIs; terms from `GET /legal/documents/online_order_terms/current`; online payment start + redirect.
 - [x] Customer account orders/profile/addresses against customer APIs; loyalty tab hidden in v1.
