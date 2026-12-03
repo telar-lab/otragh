@@ -130,11 +130,11 @@ Preserve ordinary POS Cash/Card Reader, Zibal server-side Verify, and public Car
 
 پیش از هر اقدام توسعه یا Release، گزارش [DEVELOPMENT_STATUS_2026-12-03_FA.md](operations/DEVELOPMENT_STATUS_2026-12-03_FA.md) را بخوانید. این گزارش مرجع وضعیت جاری PR #139، SHA، CI، Issueها و ترتیب کار است.
 
-- PR #139 هنوز باز و Merge نشده است؛ Branch: `fix/snappfood-online-provider-payment`.
+- PR #139 با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در Develop ادغام شده است؛ Source fix اکنون در Develop است.
 - آخرین SHA هنگام ثبت این بخش: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
 - اجرای قبلی روی SHA `813394d...` بعد از موفقیت Type-check، 110 تست Frontend، Build و Pint در PHPStan به علت شرط زائد `|| $sourceChanged` شکست خورد. این شرط در SHA جاری حذف شده؛ نتیجه CI روی SHA جاری باید مستقلاً بررسی شود.
 - اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798): Type-check، 110 تست Frontend، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک fixture قدیمی `InvoiceSmsTest` با `card_to_card` شکست خورد. Fixture در Commit `f778e28...` به Online اصلاح شده؛ CI نهایی روی HEAD پس از اصلاح باید کامل PASS شود.
-- CI نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` (Run #47030871993) کاملاً PASS شد: Frontend 110 tests؛ Backend 346 tests / 2122 assertions؛ Pint/PHPStan، Type-check/Build و MySQL/InnoDB idempotency (4/22) و payment concurrency (1/9) همگی PASS. PR #139 هنوز open/unmerged است؛ Staging QC و انتشار همچنان انجام نشده‌اند.
+- CI نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` (Run #47030871993) کاملاً PASS شد: Frontend 110 tests؛ Backend 346 tests / 2122 assertions؛ Pint/PHPStan، Type-check/Build و MySQL/InnoDB idempotency (4/22) و payment concurrency (1/9) همگی PASS. PR #139 در merge commit `63b332c...` ادغام شده است؛ Staging QC و انتشار همچنان انجام نشده‌اند.
 - CI قبلی دو گیت MySQL/InnoDB را اجرا نکرد؛ تا موفقیت آن‌ها، PR آماده Merge نیست.
 - قرارداد مالک برای Snappfood: source marker + `payment_method=online` + Provider=`Snappfood` + Paid در زمان ثبت سفارش. واریز دوره‌ای پلتفرم تسویه پذیرنده است، نه پرداخت دوم مشتری.
 - Legacy Snappfood `card_to_card` نباید backfill یا دستی reconcile شود.
@@ -143,3 +143,10 @@ Preserve ordinary POS Cash/Card Reader, Zibal server-side Verify, and public Car
 - Production: **FROZEN / NO TOUCH**. هیچ dispatch، deployment، migration، پرداخت واقعی یا ارسال Bulk SMS انجام نشده است.
 
 نتیجه CI، Merge، بسته‌بندی Staging، انتشار و Runtime QC را جداگانه ثبت کنید. CI سبز به‌تنهایی مجوز Release نیست.
+
+
+## Post-merge update — 2026-12-03
+- PR #139 merged to `develop` at `63b332c7951352935e8dabce42a968812a022fc0` (squash).
+- Final PR-head CI: Run #47031543591 on `3d27313447e66a4c6341d957efbd9f763d5c7f38`, all checks passed.
+- Staging package source is still `39b326690feca1e9cc8b03f81d476cf6f2890d34` and does not contain the merged change. No Staging workflow dispatch, package build, preflight, deployment or runtime QC has occurred.
+- Next release action requires the current exact Develop SHA, a new package/manifest, read-only preflight and owner approval bound to that exact package SHA. Production remains FROZEN / NO TOUCH.
