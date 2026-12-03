@@ -618,7 +618,7 @@ paths:
           schema: { type: string }
         - name: payment_method
           in: query
-          description: Admin report/order filter. card_to_card is a POS-only method for Snappfood orders; invoice-link card-to-card submissions remain pending_review and are not this order payment method.
+          description: Admin report/order filter. online includes Snappfood POS orders (provider Snappfood); card_to_card is retained only for filtering historical legacy POS rows. New POS order creation rejects card_to_card. Public invoice-link card-to-card receipts are a separate pending_review flow.
           schema: { type: string, enum: [online, pos, cash, card_to_card] }
         - name: sales_channel
           in: query
@@ -664,6 +664,7 @@ paths:
           description: Forbidden
     post:
       summary: Create POS order
+      description: Creates a POS order idempotently. New Snappfood orders require is_snappfood=true and payment_method=online; the backend records one Paid Payment with provider Snappfood at order creation. POS card_to_card is rejected; public invoice-link receipt review is a separate flow. Cash and card-reader POS tenders retain their operator-confirmed behavior.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -696,6 +697,7 @@ paths:
           schema: { type: string, maxLength: 64 }
         - name: payment_method
           in: query
+          description: Admin summary filter. online includes Snappfood POS orders (provider Snappfood); card_to_card is retained only for historical legacy POS rows.
           schema: { type: string, enum: [online, pos, cash, card_to_card] }
         - name: sales_channel
           in: query
