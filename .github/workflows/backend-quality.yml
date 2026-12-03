@@ -66,3 +66,6 @@ jobs:
 
       - name: Run backend quality gates
         run: bash ops/ci/test-backend-quality.sh
+
+      - name: Audit production frontend dependencies
+        run: bash ops/ci/npm-audit-high.sh
