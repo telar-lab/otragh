@@ -1,3 +1,20 @@
+> ## اولویت اجرایی تأییدشده — 2026-12-03
+>
+> **P0 — Release Integrity / Staging Gate (بدون اجرای انتشار خودکار):**
+> 1. تازه‌خوانی SHA و وضعیت واقعی Branchها و CI.
+> 2. حل مغایرت مستندات و PR #140؛ PR #140 با وجود CI سبز روی Head خودش، در وضعیت فعلی `dirty` و Diverged است و نباید Merge شود.
+> 3. بررسی و رفع اختلاف Branchها فقط از مسیرهای کنترل‌شده؛ PR #32 همچنان BLOCKED — DO NOT MERGE.
+> 4. بررسی وضعیت poll/deploy Cron پیش از هر workflow dispatch؛ تأیید Preflight فقط‌خواندنی و مقید به SHA دقیق Package؛ هیچ انتشار/مهاجرت بدون گیت‌های کامل.
+> 5. پس از تأیید و انتشار مجاز Staging، بررسی Runtime identity و اجرای QC ماتریسی با داده مصنوعی.
+>
+> **P1 — Repository governance:** Issue #39؛ Branch protection و Required Checks برای شاخه‌های حساس باید توسط مالک/ادمین فعال و راستی‌آزمایی شود. در Snapshot فعلی GitHub، حفاظت شاخه‌ها فعال نبود.
+>
+> **P2 — Product development:** پس از عبور از Release Gate، تثبیت POS، پرداخت، حساب مشتری، گزارش و تنظیمات؛ سپس Inventory & Purchasing عمومی و بعد AI Operations با کنترل انسانی. توسعه چندصنفی/Multi-tenant قبل از تثبیت Core و اعتبارسنجی بازار اولویت ندارد.
+>
+> Production و `deploy/production` همیشه FROZEN / NO TOUCH هستند. CI، package publication، deployment، runtime verification و behavioral QC گیت‌های مستقل‌اند.
+>
+> ---
+>
 > **وضعیت سند — 2026-11-29:** این Roadmap شامل فازهای اولیه و بعضی برنامه‌های قدیمی است و وضعیت تیک‌خورده آن به‌تنهایی اثبات اجرای قابلیت در Runtime نیست. نقشه راه معتبر و اولویت‌های فعلی در [مدل عملیاتی محصول Otragh](operations/PRODUCT_OPERATING_MODEL_FA.md#11-roadmap-منتخب) تعریف شده است. وضعیت واقعی هر قابلیت باید از کد، تست، Issue/PR و QC استیجینگ استخراج شود.
 
 ---
