@@ -208,9 +208,11 @@ These routes are not implemented, exposed, or required by version 1. Version 1 P
 
 ## POS manual tender settlement semantics (Issue #82)
 
-On successful POST /api/v1/admin/orders, payment_method cash or pos creates a single manual Payment ledger entry inside the same database transaction as order creation. Payment is Paid for the exact order total in IRT, request_state manual_settled and paid_at set by the server. An audit event records the acting administrator. Idempotency replay must not duplicate the Payment row.
+On successful POST /api/v1/admin/orders, POS `payment_method=cash` or `pos` creates a single operator-confirmed Payment ledger entry inside the same database transaction as order creation. Payment is Paid for the exact order total in IRT, request_state `manual_settled` and `paid_at` set by the server. An audit event records the acting administrator. Idempotency replay must not duplicate the Payment row.
 
-Public/customer Card-to-Card invoice links do not auto-settle; receipt submissions remain pending review until authorized review approval. Exception: a POS order with the explicit `is_snappfood=true` snapshot and `payment_method=card_to_card` is a manually confirmed POS tender and creates one Paid ledger row at order creation. An editable historical POS Snappfood card-to-card order without a ledger row remains unknown until an operator explicitly re-selects/confirms the method through the audited admin edit path. `payment_method=online` remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from a method label.
+Owner-confirmed Snappfood exception: a new POS order with `is_snappfood=true` must use `payment_method=online`; it creates exactly one Paid Payment ledger row with provider `Snappfood`, exact IRT amount, request_state `snappfood_paid` and server-side `paid_at` at order creation. The customer paid Snappfood at order time; later periodic platform-to-merchant payout is not a per-invoice payment or reconciliation event. The source flag is immutable after POS order creation.
+
+Public/customer Card-to-Card invoice links remain a separate flow: receipt submissions stay `pending_review` until authorized review approval. New POS Card-to-Card tender creation is rejected. Historical Snappfood POS `card_to_card` rows remain unchanged; no automatic backfill or manual per-invoice reconciliation is supported. Customer Online Checkout remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from a method label.
 
 
 
@@ -228,8 +230,9 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 
 - `GET /admin/dashboard` exposes `payments.paid_amount` and `payments.by_method`, calculated only from Paid Payment rows grouped by the related order's `payment_method`.
 - `GET /admin/reports/sales` keeps `totals.total_amount` as sales/order value and separately exposes `totals.paid_amount` plus `totals.paid_by_method` from Paid ledger rows. The selected order date range and optional payment-method/status filters apply to this ledger aggregate.
-- POS cash/card-reader behavior remains manually settled as before. Snappfood POS card-to-card uses the same auditable manual settlement semantics. Public customer Card-to-Card receipt approval remains a separate flow.
-- Historical POS Snappfood card-to-card invoices with no Payment row remain unknown until explicit operator re-confirmation. No silent migration or backfill is allowed.
+- POS cash/card-reader behavior remains manually settled as before. New Snappfood POS orders use `online` with Provider `Snappfood` and are Paid at order creation because the customer paid the platform.
+- The Snappfood source marker is immutable after POS order creation. Historical POS Snappfood `card_to_card` invoices without a Payment row remain unknown and immutable in payment classification; no operator re-confirmation, manual reconciliation, migration or backfill is supported.
+- Public customer Card-to-Card receipt approval remains a separate `pending_review` flow.
 
 
 ## Customer payment attempt history (Issue #83)
