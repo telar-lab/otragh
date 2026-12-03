@@ -14,6 +14,7 @@
 > ### PR و CI
 > - PR #139 ادغام شده است: Merge commit `63b332c7951352935e8dabce42a968812a022fc0`. آخرین CI روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` در Run #47031543591 موفق بود؛ 110 تست Frontend، 346 تست Backend / 2,122 assertion، Pint، PHPStan، Type-check، Build و دو گیت MySQL/InnoDB همگی موفق شدند.
 > - PR #140 هنوز Open و غیرقابل Merge گزارش شده است (`mergeable=false`, `mergeable_state=dirty`). Head آن `9de6bb22bc855038405dbdc47d00f2476e7b9b9e` و CI خودش در Run #47032844222 موفق است؛ با این حال Branch آن با Develop فعلی Diverged است و محتوای آن در وضعیت فعلی قابل Merge مستقیم نیست. CI سبز، جایگزین تطبیق تاریخچه و Review نیست.
+> - PR #141 برای همسان‌سازی مستندات و قواعد تداوم باز است؛ Head فعلی آن پس از ثبت این Snapshot باید از GitHub تازه‌خوانی شود. این PR فقط 8 فایل مستندات را تغییر می‌دهد و هیچ Application Code ندارد. CI مربوط به backend-quality برای آن اجرا نشده، چون Path Filter فعلی فایل‌های عمومی docs را پوشش نمی‌دهد؛ این وضعیت را PASS تلقی نکنید.
 > - PR #32 همچنان **BLOCKED — DO NOT MERGE** است. 11 Commit منحصربه‌فرد Main باید جداگانه بررسی و با Develop reconciled شوند. Main و Production در مسیر Staging release قرار ندارند.
 >
 > ### Staging و Production
