@@ -1,3 +1,30 @@
+> # Current Agent Handoff — 2026-12-03
+>
+> **Read this block first on every new conversation.** Do not rely on the previous chat transcript for project state.
+>
+> - Repository: `telar-lab/otragh`; current `develop` HEAD: `a370bb1fa38a078367f86fb5c0ceee969ed9128c`.
+> - PR #139 is merged at `63b332c7951352935e8dabce42a968812a022fc0`; its final CI passed in Run #47031543591.
+> - PR #140 is open but non-mergeable/dirty; CI #47032844222 passed on its own stale/diverged head. Do not merge it directly.
+> - PR #141 is the current documentation-only continuity PR, targeting develop; head SHA را در لحظه از GitHub بخوان؛ SHA خودارجاعی در این سند ثبت نمی‌شود; it changes 8 documentation files and has no backend-quality CI run because the workflow path filter excludes those paths. Review it before merge; do not claim CI PASS.
+> - PR #32 remains BLOCKED — DO NOT MERGE. Develop/Main are 594 ahead / 11 behind; Develop/Staging 719 ahead / 114 behind; Develop/Production 719 ahead / 103 behind.
+> - Current Staging branch package HEAD: `f5229d19c58882a444b51ea32b587bbda7f8af09`; recorded package source: `39b326690feca1e9cc8b03f81d476cf6f2890d34`. It does not contain PR #139.
+> - No new Staging dispatch/build/preflight/deployment/Runtime QC occurred in this snapshot. Runtime evidence for older packages must not be reused.
+> - The manual Staging workflow publishes to `deploy/staging`; cPanel poller may deploy automatically. Inspect the poller schedule and owner-controlled preflight gate before any dispatch. Exact package SHA approval is required before migration; deployment then runs `migrate --force`.
+> - Branch protection was disabled in GitHub reads for develop/main/deploy/staging/deploy/production; Issue #39 needs owner/admin attention.
+> - Production and `deploy/production` are FROZEN / NO TOUCH.
+>
+> ## Non-negotiable continuity and task-completion rules
+> 1. No project knowledge, decision, TODO, prompt, or next step may exist only in a chat. GitHub is the source of truth for code/PR/Issue/CI; repository docs are the source of truth for architecture, decisions, operations and handoff.
+> 2. At the end of every task, development, fix, TODO or prompt change, update all affected docs, changelog, status report and this AI context where relevant. Include exact SHA, tests/CI evidence, risks, remaining work and acceptance criteria.
+> 3. On every new conversation, re-read live GitHub and repository docs before acting; never assume a previous conversation's state is current.
+> 4. Keep feature work on short-lived branches targeting develop; require CI and review before merge. Do not merge directly into main or deployment branches.
+> 5. CI PASS is not package PASS, deployment PASS, Runtime PASS or behavioral QC PASS.
+> 6. Never run real payments, customer SMS, bulk SMS, destructive migrations, manual financial backfills or Production operations without explicit per-action authorization.
+> 7. Production remains FROZEN / NO TOUCH. PR #32 remains BLOCKED — DO NOT MERGE until the 11 Main-only commits and branch strategy are reconciled.
+> 8. Staging release must use the official artifact-based workflow, exact Source/Package SHA, owner-approved read-only preflight, poller timing control, exact-SHA approval, runtime identity checks and controlled QC.
+>
+> ---
+>
 # Project AI Context (راهنمای هوش مصنوعی و توسعه‌دهندگان)
 
 این فایل به عنوان مرجع اصلی برای هوش مصنوعی (AI Code Agents) و توسعه‌دهندگان جدید طراحی شده است تا ساختار، پشته فناوری، معماری و اصول حاکم بر پروژه را به سرعت درک کنند.
@@ -153,3 +180,34 @@ Preserve ordinary POS Cash/Card Reader, Zibal server-side Verify, and public Car
 - GitHub comparison at this snapshot: Develop vs deploy/staging = 705 ahead / 114 behind (diverged); Develop vs main = 580 ahead / 11 behind (diverged). PR #32 remains blocked; Issue #138 tracks only the approved /255 QR landing page port (never restore /256).
 - Next priority: read-only Staging release-integrity audit, exact-SHA package/preflight/owner-approval sequence, then controlled Staging QC. Do not directly push to deploy/staging or merge Develop to Main as a shortcut.
 - Production and deploy/production remain FROZEN / NO TOUCH. No real payment, bulk SMS, production DB/migration, secrets, or cPanel changes without separate explicit owner authorization.
+
+
+## مرجع رسمی پنج شاخه اصلی و نهایی Otragh
+
+از این پس ساختار شاخه‌های اصلی پروژه دقیقاً شامل **پنج شاخه** زیر است؛ هر پنج شاخه باید در همه گزارش‌های وضعیت، Handoffها، Release checklistها و مستندات معماری/عملیاتی ذکر شوند. حذف یا نادیده‌گرفتن شاخه Frontend از گزارش‌ها مجاز نیست:
+
+| شاخه اصلی | دامنه و مسئولیت |
+|---|---|
+| `develop` | شاخه یکپارچه‌سازی و توسعه اصلی؛ مبنای توسعه بک‌اند و تغییرات یکپارچه، با CI و بازبینی PR. |
+| `main` | شاخه اصلی کد/مرجع ادغام نهایی؛ ادغام فقط پس از ممیزی کامل Divergence و تأیید مالک. |
+| `deploy/frontend` | شاخه انتشار Frontend؛ باید مستقل از مسیر انتشار Backend ردیابی، CI، بسته‌بندی و Runtime/QC خودش را داشته باشد. |
+| `deploy/staging` | شاخه بسته/انتشار Backend Staging؛ فقط از مسیر رسمی artifact-based و با Source SHA و Package SHA دقیق، Preflight، تأیید مالک و QC کنترل‌شده. |
+| `deploy/production` | شاخه انتشار Backend Production؛ همواره FROZEN / NO TOUCH تا مجوز صریح و گیت مستقل Production. |
+
+**قواعد گزارش‌دهی و انتشار:**
+- در هر پایش، هر پنج HEAD و SHA کامل، آخرین Commit، CI دقیق همان SHA، اختلاف با شاخه‌های مرتبط، PRها و وضعیت Runtime مربوطه جداگانه بررسی و ثبت شوند. اگر شاخه‌ای قابل‌خواندن یا CI آن قابل‌تأیید نبود، «نامشخص/بررسی‌نشده» درج شود؛ مقدار حدسی ممنوع است.
+- Frontend یک مسیر انتشار مستقل و الزامی است؛ موفقیت CI یا QC بک‌اند، وضعیت Frontend را اثبات نمی‌کند و برعکس. هیچ‌یک از دو مسیر را با دیگری یکی نگیرید.
+- پیش از هر Release نهایی Staging، هر دو مسیر Frontend و Backend باید با Source SHA/Artifact یا Package SHA مشخص، Preflightهای مربوط، تأیید مالک و تست‌های Runtime/QC متناسب بررسی شوند. وابستگی‌ها و سازگاری نسخه‌های Frontend/API باید ثبت شوند.
+- پس از تکمیل Staging و PASS مستند و تأیید مالک، آماده‌سازی Production صرفاً به‌عنوان مرحله‌ای جداگانه انجام می‌شود؛ انتشار واقعی Production بدون مجوز صریح جدید ممنوع است.
+- PR #32 تا پایان ممیزی Divergence و حل تمام commitهای اختصاصی Main همچنان **BLOCKED — DO NOT MERGE** است. هیچ Merge مستقیم بین شاخه‌های Diverged انجام نشود.
+
+این جدول تعریف ساختاری پنج شاخه اصلی است، نه ادعای سلامت یا آمادگی انتشار آن‌ها. SHA و وضعیت هر شاخه باید در هر اجرای پایش از GitHub دوباره خوانده شود.
+
+
+### تفکیک مسیرهای واقعی CI و انتشار پنج شاخه — بازبینی 2026-12-03
+
+- **Frontend:** `main` → `.github/workflows/frontend-cpanel.yml` (روی push به main یا اجرای دستی) → build/test/package → fast-forward انتشار Artifact به `deploy/frontend`. آخرین HEAD خوانده‌شده `deploy/frontend`: `bf0df69ced065935a4b543178c9c3fbc9203d709`. پیام همان Commit منبع `bd49d08f684c8b85ccf8e7e1bf730adad09098b9` را ذکر می‌کند. در این پایش برای SHA منبع، Workflow Run یا Check سبز قابل بازیابی نشد؛ بنابراین CI Frontend را PASS اعلام نکنید. Compare بین `main` و `deploy/frontend` پاسخ «No common ancestor» داد؛ این شاخه را به‌عنوان شاخه Artifact انتشار در نظر بگیرید و Merge تاریخچه‌ای با main انجام ندهید.
+- **Backend Staging:** `develop` → `.github/workflows/backend-cpanel.yml` با `workflow_dispatch` فقط روی ref `develop` → بسته‌سازی Backend و انتشار Artifact به `deploy/staging`. اجرای آن بدون بررسی Cron/poller، Preflight، Source SHA و Package SHA دقیق، و تأیید مالک ممنوع است.
+- **Production:** `deploy/staging` → `.github/workflows/promote-production.yml` با `workflow_dispatch` و ورودی اجباری SHA کامل ۴۰ کاراکتری از Commit بسته‌بندی‌شده روی `deploy/staging` → fast-forward به `deploy/production`. این مسیر فقط پس از PASS کامل Staging QC و مجوز صریح و جداگانه مالک قابل استفاده است؛ تا آن زمان Production FROZEN / NO TOUCH باقی می‌ماند.
+
+در نتیجه، «پنج شاخه اصلی» شامل سه شاخه کد/یکپارچه‌سازی (`develop` و `main`) و سه شاخه انتشار (`deploy/frontend`، `deploy/staging`، `deploy/production`) است؛ این در واقع **دو شاخه کد + سه شاخه انتشار = پنج شاخه**. Frontend و Backend مسیرهای build، CI، artifact و QC مستقل دارند؛ موفقیت یکی جایگزین دیگری نیست.

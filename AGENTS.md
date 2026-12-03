@@ -109,3 +109,46 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 تمام Agentها و دستیارها موظف‌اند در ابتدای هر Prompt، سند [docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md](docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md) را مطالعه و در انتهای هر Prompt/مرحله چک‌لیست آن را اجرا کنند. این سند ترتیب مطالعه منابع، Test-first، ثبت شواهد، به‌روزرسانی docs، گزارش محدودیت‌ها، ثبت Notion و تولید Handoff/Prompt آماده برای دستیار بعدی را تعریف می‌کند.
 
 **پایان کار بدون Handoff کامل مجاز نیست:** مستندات مرتبط Repository، Issue/PR و کامنت انگلیسی، گزارش تاریخ‌دار در Notion و یک گام بعدی دقیق باید ثبت شوند؛ اگر دسترسی یا ابزار مانع شد، کار انجام‌نشده و دلیل آن صریحاً گزارش شود. Notion مرجع هماهنگی است و جایگزین GitHub یا docs نیست.
+
+
+## ۱۲) تداوم مستقل از گفت‌وگو و مستندسازی پایان هر تسک — الزام دائمی
+
+- هیچ تصمیم، وضعیت، TODO، Prompt، گزارش یا اقدام بعدی نباید فقط در یک گفت‌وگوی ChatGPT باقی بماند. گفت‌وگوها قابل حذف یا محدود شدن هستند و مرجع تداوم نیستند.
+- GitHub مرجع حقیقت کد، Branch، Commit، Issue، PR و CI است؛ مستندات مخزن مرجع دانش پایدار، تصمیم‌ها، معماری، Release و handoff هستند.
+- در شروع هر گفت‌وگوی جدید، وضعیت زنده GitHub و مستندات جاری را دوباره بخوانید؛ SHA یا وضعیت را از چت قبلی حدس نزنید.
+- Definition of Done برای هر تسک، توسعه، Bug Fix، TODO یا تغییر Prompt شامل به‌روزرسانی تمام اسناد متأثر است: حداقل Changelog و در صورت ارتباط AI_CONTEXT، گزارش وضعیت، Roadmap، ADR، API/OpenAPI، QC/Runbook و Release Handoff.
+- هر گزارش باید Branch و SHA دقیق، PR/Issue، CI Run و نتیجه واقعی، تست‌ها، فایل‌های تغییرکرده، ریسک‌ها، rollback، موانع و اقدام بعدی با معیار پذیرش را ثبت کند.
+- وضعیت‌های تاریخی را حذف نکنید؛ آن‌ها را با تاریخ Snapshot و مرجع جدید supersede کنید. CI سبز را با Merge، Package، Deployment، Runtime verification یا QC یکی ندانید.
+- پایان کار بدون به‌روزرسانی مستندات و handoff کامل محسوب نمی‌شود؛ اگر به‌روزرسانی ممکن نیست، تسک باید صریحاً blocked بماند.
+- هیچ Automation یا گزارش روزانه‌ای که به یک گفت‌وگوی مشخص وابسته است، جایگزین این پروتکل نیست.
+
+
+## مرجع رسمی پنج شاخه اصلی و نهایی Otragh
+
+از این پس ساختار شاخه‌های اصلی پروژه دقیقاً شامل **پنج شاخه** زیر است؛ هر پنج شاخه باید در همه گزارش‌های وضعیت، Handoffها، Release checklistها و مستندات معماری/عملیاتی ذکر شوند. حذف یا نادیده‌گرفتن شاخه Frontend از گزارش‌ها مجاز نیست:
+
+| شاخه اصلی | دامنه و مسئولیت |
+|---|---|
+| `develop` | شاخه یکپارچه‌سازی و توسعه اصلی؛ مبنای توسعه بک‌اند و تغییرات یکپارچه، با CI و بازبینی PR. |
+| `main` | شاخه اصلی کد/مرجع ادغام نهایی؛ ادغام فقط پس از ممیزی کامل Divergence و تأیید مالک. |
+| `deploy/frontend` | شاخه انتشار Frontend؛ باید مستقل از مسیر انتشار Backend ردیابی، CI، بسته‌بندی و Runtime/QC خودش را داشته باشد. |
+| `deploy/staging` | شاخه بسته/انتشار Backend Staging؛ فقط از مسیر رسمی artifact-based و با Source SHA و Package SHA دقیق، Preflight، تأیید مالک و QC کنترل‌شده. |
+| `deploy/production` | شاخه انتشار Backend Production؛ همواره FROZEN / NO TOUCH تا مجوز صریح و گیت مستقل Production. |
+
+**قواعد گزارش‌دهی و انتشار:**
+- در هر پایش، هر پنج HEAD و SHA کامل، آخرین Commit، CI دقیق همان SHA، اختلاف با شاخه‌های مرتبط، PRها و وضعیت Runtime مربوطه جداگانه بررسی و ثبت شوند. اگر شاخه‌ای قابل‌خواندن یا CI آن قابل‌تأیید نبود، «نامشخص/بررسی‌نشده» درج شود؛ مقدار حدسی ممنوع است.
+- Frontend یک مسیر انتشار مستقل و الزامی است؛ موفقیت CI یا QC بک‌اند، وضعیت Frontend را اثبات نمی‌کند و برعکس. هیچ‌یک از دو مسیر را با دیگری یکی نگیرید.
+- پیش از هر Release نهایی Staging، هر دو مسیر Frontend و Backend باید با Source SHA/Artifact یا Package SHA مشخص، Preflightهای مربوط، تأیید مالک و تست‌های Runtime/QC متناسب بررسی شوند. وابستگی‌ها و سازگاری نسخه‌های Frontend/API باید ثبت شوند.
+- پس از تکمیل Staging و PASS مستند و تأیید مالک، آماده‌سازی Production صرفاً به‌عنوان مرحله‌ای جداگانه انجام می‌شود؛ انتشار واقعی Production بدون مجوز صریح جدید ممنوع است.
+- PR #32 تا پایان ممیزی Divergence و حل تمام commitهای اختصاصی Main همچنان **BLOCKED — DO NOT MERGE** است. هیچ Merge مستقیم بین شاخه‌های Diverged انجام نشود.
+
+این جدول تعریف ساختاری پنج شاخه اصلی است، نه ادعای سلامت یا آمادگی انتشار آن‌ها. SHA و وضعیت هر شاخه باید در هر اجرای پایش از GitHub دوباره خوانده شود.
+
+
+### تفکیک مسیرهای واقعی CI و انتشار پنج شاخه — بازبینی 2026-12-03
+
+- **Frontend:** `main` → `.github/workflows/frontend-cpanel.yml` (روی push به main یا اجرای دستی) → build/test/package → fast-forward انتشار Artifact به `deploy/frontend`. آخرین HEAD خوانده‌شده `deploy/frontend`: `bf0df69ced065935a4b543178c9c3fbc9203d709`. پیام همان Commit منبع `bd49d08f684c8b85ccf8e7e1bf730adad09098b9` را ذکر می‌کند. در این پایش برای SHA منبع، Workflow Run یا Check سبز قابل بازیابی نشد؛ بنابراین CI Frontend را PASS اعلام نکنید. Compare بین `main` و `deploy/frontend` پاسخ «No common ancestor» داد؛ این شاخه را به‌عنوان شاخه Artifact انتشار در نظر بگیرید و Merge تاریخچه‌ای با main انجام ندهید.
+- **Backend Staging:** `develop` → `.github/workflows/backend-cpanel.yml` با `workflow_dispatch` فقط روی ref `develop` → بسته‌سازی Backend و انتشار Artifact به `deploy/staging`. اجرای آن بدون بررسی Cron/poller، Preflight، Source SHA و Package SHA دقیق، و تأیید مالک ممنوع است.
+- **Production:** `deploy/staging` → `.github/workflows/promote-production.yml` با `workflow_dispatch` و ورودی اجباری SHA کامل ۴۰ کاراکتری از Commit بسته‌بندی‌شده روی `deploy/staging` → fast-forward به `deploy/production`. این مسیر فقط پس از PASS کامل Staging QC و مجوز صریح و جداگانه مالک قابل استفاده است؛ تا آن زمان Production FROZEN / NO TOUCH باقی می‌ماند.
+
+در نتیجه، «پنج شاخه اصلی» شامل سه شاخه کد/یکپارچه‌سازی (`develop` و `main`) و سه شاخه انتشار (`deploy/frontend`، `deploy/staging`، `deploy/production`) است؛ این در واقع **دو شاخه کد + سه شاخه انتشار = پنج شاخه**. Frontend و Backend مسیرهای build، CI، artifact و QC مستقل دارند؛ موفقیت یکی جایگزین دیگری نیست.

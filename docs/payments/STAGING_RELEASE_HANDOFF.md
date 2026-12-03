@@ -1,3 +1,43 @@
+> ## وضعیت مرجع و قواعد تداوم — Snapshot تأییدشده 2026-12-03
+>
+> این بخش بر هر Snapshot یا وضعیت جاری قدیمی‌تر در ادامه سند مقدم است. وضعیت واقعی باید در هر اجرای بعدی دوباره از GitHub خوانده شود.
+>
+> ### وضعیت مخزن و شاخه‌ها
+> - مخزن: `telar-lab/otragh`
+> - `develop`: `a370bb1fa38a078367f86fb5c0ceee969ed9128c`
+> - `main`: `694403f866bbee0032293e263c086481c1d423c3`
+> - `deploy/staging`: `f5229d19c58882a444b51ea32b587bbda7f8af09`
+> - `deploy/production`: `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`
+> - مقایسه GitHub: Develop نسبت به Main برابر 594 جلو / 11 عقب؛ نسبت به deploy/staging برابر 719 جلو / 114 عقب؛ نسبت به deploy/production برابر 719 جلو / 103 عقب. هر سه تاریخچه Diverged هستند؛ Merge مستقیم ممنوع است.
+> - Branch protection در بررسی GitHub برای develop، main، deploy/staging و deploy/production فعال نبود و Required Checks ثبت نشده بود. موضوع باید در Issue #39 با اقدام مالک/ادمین تعیین تکلیف شود؛ این بررسی هیچ تنظیمی را تغییر نداده است.
+>
+> ### PR و CI
+> - PR #139 ادغام شده است: Merge commit `63b332c7951352935e8dabce42a968812a022fc0`. آخرین CI روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` در Run #47031543591 موفق بود؛ 110 تست Frontend، 346 تست Backend / 2,122 assertion، Pint، PHPStan، Type-check، Build و دو گیت MySQL/InnoDB همگی موفق شدند.
+> - PR #141 برای همسان‌سازی مستندات باز است؛ Head جاری را از GitHub بخوان؛ SHA خودارجاعی در Handoff ثبت نمی‌شود، شامل 8 فایل مستندات و بدون Application Code است. به علت Path Filter فعلی، CI خودکار برای این PR ایجاد نشده؛ CI سبز ادعا نمی‌شود.
+> - PR #140 هنوز Open و غیرقابل Merge گزارش شده است (`mergeable=false`, `mergeable_state=dirty`). Head آن `9de6bb22bc855038405dbdc47d00f2476e7b9b9e` و CI خودش در Run #47032844222 موفق است؛ با این حال Branch آن با Develop فعلی Diverged است و محتوای آن در وضعیت فعلی قابل Merge مستقیم نیست. CI سبز، جایگزین تطبیق تاریخچه و Review نیست.
+> - PR #32 همچنان **BLOCKED — DO NOT MERGE** است. 11 Commit منحصربه‌فرد Main باید جداگانه بررسی و با Develop reconciled شوند. Main و Production در مسیر Staging release قرار ندارند.
+>
+> ### Staging و Production
+> - آخرین `deploy/staging` HEAD ثبت‌شده: `f5229d19c58882a444b51ea32b587bbda7f8af09`; manifest source ثبت‌شده: `39b326690feca1e9cc8b03f81d476cf6f2890d34`; build run #46676382191. این بسته شامل PR #139 نیست.
+> - هیچ Staging workflow dispatch، package build جدید، Preflight جدید، deployment جدید یا Runtime QC جدید در این Snapshot انجام نشده است. Runtime PASS تاریخی به بسته جدید قابل تعمیم نیست.
+> - Workflow رسمی `Backend CI and cPanel release` فقط با `workflow_dispatch` از `develop` اجرا می‌شود؛ بسته می‌سازد و آن را در `deploy/staging` منتشر می‌کند. cPanel poller می‌تواند Branch را دریافت و deploy را آغاز کند؛ بنابراین پیش از dispatch باید وضعیت poll/deploy schedule و امکان اجرای زودهنگام بررسی شود.
+> - اسکریپت deploy پیش از Migration، `otragh:validate-environment --deploy --release-sha=<exact deploy/staging SHA>` را اجرا می‌کند. Validator وجود `OTRAGH_DB_PREFLIGHT_APPROVED=true` و تطبیق دقیق `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` با SHA همان Release را الزامی می‌کند؛ پس از موفقیت Validator، اسکریپت `php artisan migrate --force` اجرا می‌کند. بنابراین هرگونه آماده‌سازی/انتشار باید با Preflight فقط‌خواندنی، SHA دقیق، کنترل poller و تأیید مالک هماهنگ شود.
+> - ما به Cron خصوصی، فایل env خصوصی، دیتابیس Staging یا Runtime میزبان دسترسی تأییدشده نداریم؛ هیچ‌یک را حدس نمی‌زنیم.
+> - Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند. هیچ پرداخت واقعی، SMS واقعی، Migration عملیاتی، تغییر Secret یا تغییر داده مالی تاریخی مجاز نیست.
+>
+> ### قانون تداوم و مستندسازی
+> - GitHub منبع حقیقت کد، Branch، Commit، PR، Issue و CI است؛ مستندات مخزن منبع حقیقت دانش فنی و تحویل بین گفت‌وگوها هستند.
+> - هیچ وضعیت، تصمیم، تسک، Prompt یا TODO نباید فقط در یک گفت‌وگو باقی بماند.
+> - پایان هر تسک/توسعه/اصلاح/Prompt باید اسناد مرتبط، Changelog، گزارش وضعیت، AI Context و معیار پذیرش/اقدام بعدی را در صورت اثرگذاری به‌روزرسانی کند.
+> - هر Snapshot باید تاریخ، Branch، SHA، Run ID، شواهد، وضعیت Staging/Runtime، موانع و اقدام بعدی را ثبت کند. Snapshotهای قدیمی حذف نشوند؛ صریحاً Historical علامت‌گذاری شوند.
+> - در هر گفت‌وگوی جدید، ابتدا GitHub و مستندات مخزن را دوباره بخوان؛ به تاریخچه چت قبلی وابسته نباش.
+>
+> ---
+>
+# تحویل انتشار Staging — مرجع اجرایی
+
+> Snapshotهای پایین سند سوابق تاریخی هستند. برای وضعیت جاری فقط بخش مرجع بالای سند و آخرین شواهد GitHub ملاک است.
+
 ## وضعیت اجرایی تازه — 2026-12-03 (مقدم بر Snapshotهای پایین)
 
 مرجع جامع وضعیت: [گزارش توسعه 2026-12-03](../operations/DEVELOPMENT_STATUS_2026-12-03_FA.md).
@@ -437,3 +477,34 @@ No new package, Staging deployment, live migration, or runtime verification has 
 ### Release workflow implementation note — read-only audit 2026-12-03
 
 The approved backend workflow is explicitly manual (workflow_dispatch) and runs only when the selected ref is develop. It runs secret scan, frontend type-check/tests/build, backend quality gates, creates a release manifest with the source commit/ref/run ID and lockfile hashes, then invokes the publisher. The publisher creates or resets a separate worktree from the current origin/deploy/staging branch, overlays the packaged release, commits the artifact and pushes that commit to deploy/staging. This is an artifact publication flow, not a merge of Develop history into the deploy branch. Therefore the source/deploy branch divergence must not be resolved with a manual merge or direct push; use the workflow and verify its generated manifests. No workflow_dispatch was run during this audit.
+
+
+## مرجع رسمی پنج شاخه اصلی و نهایی Otragh
+
+از این پس ساختار شاخه‌های اصلی پروژه دقیقاً شامل **پنج شاخه** زیر است؛ هر پنج شاخه باید در همه گزارش‌های وضعیت، Handoffها، Release checklistها و مستندات معماری/عملیاتی ذکر شوند. حذف یا نادیده‌گرفتن شاخه Frontend از گزارش‌ها مجاز نیست:
+
+| شاخه اصلی | دامنه و مسئولیت |
+|---|---|
+| `develop` | شاخه یکپارچه‌سازی و توسعه اصلی؛ مبنای توسعه بک‌اند و تغییرات یکپارچه، با CI و بازبینی PR. |
+| `main` | شاخه اصلی کد/مرجع ادغام نهایی؛ ادغام فقط پس از ممیزی کامل Divergence و تأیید مالک. |
+| `deploy/frontend` | شاخه انتشار Frontend؛ باید مستقل از مسیر انتشار Backend ردیابی، CI، بسته‌بندی و Runtime/QC خودش را داشته باشد. |
+| `deploy/staging` | شاخه بسته/انتشار Backend Staging؛ فقط از مسیر رسمی artifact-based و با Source SHA و Package SHA دقیق، Preflight، تأیید مالک و QC کنترل‌شده. |
+| `deploy/production` | شاخه انتشار Backend Production؛ همواره FROZEN / NO TOUCH تا مجوز صریح و گیت مستقل Production. |
+
+**قواعد گزارش‌دهی و انتشار:**
+- در هر پایش، هر پنج HEAD و SHA کامل، آخرین Commit، CI دقیق همان SHA، اختلاف با شاخه‌های مرتبط، PRها و وضعیت Runtime مربوطه جداگانه بررسی و ثبت شوند. اگر شاخه‌ای قابل‌خواندن یا CI آن قابل‌تأیید نبود، «نامشخص/بررسی‌نشده» درج شود؛ مقدار حدسی ممنوع است.
+- Frontend یک مسیر انتشار مستقل و الزامی است؛ موفقیت CI یا QC بک‌اند، وضعیت Frontend را اثبات نمی‌کند و برعکس. هیچ‌یک از دو مسیر را با دیگری یکی نگیرید.
+- پیش از هر Release نهایی Staging، هر دو مسیر Frontend و Backend باید با Source SHA/Artifact یا Package SHA مشخص، Preflightهای مربوط، تأیید مالک و تست‌های Runtime/QC متناسب بررسی شوند. وابستگی‌ها و سازگاری نسخه‌های Frontend/API باید ثبت شوند.
+- پس از تکمیل Staging و PASS مستند و تأیید مالک، آماده‌سازی Production صرفاً به‌عنوان مرحله‌ای جداگانه انجام می‌شود؛ انتشار واقعی Production بدون مجوز صریح جدید ممنوع است.
+- PR #32 تا پایان ممیزی Divergence و حل تمام commitهای اختصاصی Main همچنان **BLOCKED — DO NOT MERGE** است. هیچ Merge مستقیم بین شاخه‌های Diverged انجام نشود.
+
+این جدول تعریف ساختاری پنج شاخه اصلی است، نه ادعای سلامت یا آمادگی انتشار آن‌ها. SHA و وضعیت هر شاخه باید در هر اجرای پایش از GitHub دوباره خوانده شود.
+
+
+### تفکیک مسیرهای واقعی CI و انتشار پنج شاخه — بازبینی 2026-12-03
+
+- **Frontend:** `main` → `.github/workflows/frontend-cpanel.yml` (روی push به main یا اجرای دستی) → build/test/package → fast-forward انتشار Artifact به `deploy/frontend`. آخرین HEAD خوانده‌شده `deploy/frontend`: `bf0df69ced065935a4b543178c9c3fbc9203d709`. پیام همان Commit منبع `bd49d08f684c8b85ccf8e7e1bf730adad09098b9` را ذکر می‌کند. در این پایش برای SHA منبع، Workflow Run یا Check سبز قابل بازیابی نشد؛ بنابراین CI Frontend را PASS اعلام نکنید. Compare بین `main` و `deploy/frontend` پاسخ «No common ancestor» داد؛ این شاخه را به‌عنوان شاخه Artifact انتشار در نظر بگیرید و Merge تاریخچه‌ای با main انجام ندهید.
+- **Backend Staging:** `develop` → `.github/workflows/backend-cpanel.yml` با `workflow_dispatch` فقط روی ref `develop` → بسته‌سازی Backend و انتشار Artifact به `deploy/staging`. اجرای آن بدون بررسی Cron/poller، Preflight، Source SHA و Package SHA دقیق، و تأیید مالک ممنوع است.
+- **Production:** `deploy/staging` → `.github/workflows/promote-production.yml` با `workflow_dispatch` و ورودی اجباری SHA کامل ۴۰ کاراکتری از Commit بسته‌بندی‌شده روی `deploy/staging` → fast-forward به `deploy/production`. این مسیر فقط پس از PASS کامل Staging QC و مجوز صریح و جداگانه مالک قابل استفاده است؛ تا آن زمان Production FROZEN / NO TOUCH باقی می‌ماند.
+
+در نتیجه، «پنج شاخه اصلی» شامل سه شاخه کد/یکپارچه‌سازی (`develop` و `main`) و سه شاخه انتشار (`deploy/frontend`، `deploy/staging`، `deploy/production`) است؛ این در واقع **دو شاخه کد + سه شاخه انتشار = پنج شاخه**. Frontend و Backend مسیرهای build، CI، artifact و QC مستقل دارند؛ موفقیت یکی جایگزین دیگری نیست.
