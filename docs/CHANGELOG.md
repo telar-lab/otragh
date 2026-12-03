@@ -1,3 +1,13 @@
+## 2026-12-03 — Staging release topology reconciled; CI #699 passed
+
+- PR #155 documentation sync merged to Develop at `96bfce6663bcd67985161b5f88b31792b1ff9e59`; exact post-merge Backend quality gates Run #699 (`47147223321`) passed all frontend/backend, MySQL/InnoDB and production dependency-audit steps.
+- Resolved the runbook conflict using the owner-confirmed cPanel inventory: one Backend repository/poller deploys one integrated package containing both Laravel and the compiled SPA. No separate Frontend cPanel repository/Cron is confirmed for the current host.
+- `deploy/frontend` remains tracked as a canonical artifact branch, but its standalone Frontend deployment runbook is marked historical/inactive for this host. No Frontend workflow dispatch or cPanel change was performed.
+- Updated the normative Delivery Law, Backend/Frontend cPanel runbooks and Staging release/owner handoff snapshots. This is documentation-only; no application code, Cron, private environment, database, package or deployment was changed.
+- Staging release remains blocked pending fresh owner-visible identification of the exact Backend poll/deploy Cron command and original schedule. Production remains FROZEN / NO TOUCH and requires separate explicit owner approval.
+
+---
+
 ## 2026-12-03 — PR #154 post-merge CI and Staging handoff
 
 - PR #154 merged at `0dd7f1dbdc45ab216c893436a5e7bb3dbf605ef1`.
