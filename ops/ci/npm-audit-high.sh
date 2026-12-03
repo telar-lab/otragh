@@ -73,5 +73,32 @@ if (!isAudit) {
 const high = Number(meta.high ?? 0);
 const critical = Number(meta.critical ?? 0);
 console.log(`npm audit production: high=${high} critical=${critical}`);
+
+if (high > 0 || critical > 0) {
+  const vulnerabilities = Object.values(report.vulnerabilities ?? {})
+    .filter((item) => item && ['high', 'critical'].includes(item.severity))
+    .sort((a, b) => {
+      const rank = { critical: 0, high: 1 };
+      return rank[a.severity] - rank[b.severity] || String(a.name).localeCompare(String(b.name));
+    });
+
+  console.error('Blocking production advisories:');
+  for (const item of vulnerabilities) {
+    console.error(`- package=${item.name ?? 'unknown'} severity=${item.severity} direct=${Boolean(item.isDirect)} range=${item.range ?? 'unknown'}`);
+    for (const advisory of item.via ?? []) {
+      if (typeof advisory === 'string') {
+        console.error(`  dependency-chain: ${advisory}`);
+      } else {
+        console.error(`  advisory: ${advisory.title ?? advisory.name ?? 'unknown'}; severity=${advisory.severity ?? 'unknown'}; range=${advisory.range ?? 'unknown'}; url=${advisory.url ?? 'unavailable'}`);
+        if (Array.isArray(advisory.cwe) && advisory.cwe.length > 0) {
+          console.error(`  cwe: ${advisory.cwe.join(', ')}`);
+        }
+      }
+    }
+    console.error(`  dependency-nodes: ${(item.nodes ?? []).join(', ') || 'unavailable'}`);
+    console.error(`  fix-available: ${JSON.stringify(item.fixAvailable ?? null)}`);
+  }
+}
+
 process.exit(high > 0 || critical > 0 ? 1 : 0);
 NODE
