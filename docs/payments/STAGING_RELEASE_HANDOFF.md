@@ -1,3 +1,26 @@
+## وضعیت اجرایی تازه — 2026-12-03 (مقدم بر Snapshotهای پایین)
+
+مرجع جامع وضعیت: [گزارش توسعه 2026-12-03](../operations/DEVELOPMENT_STATUS_2026-12-03_FA.md).
+
+### PR #139 و CI
+- PR #139 با عنوان `[PAYMENTS] Record Snappfood POS orders as Online / Snappfood and Paid` روی `fix/snappfood-online-provider-payment` باز و Merge نشده است.
+- SHA کد اصلاحی پس از رفع ایراد PHPStan: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
+- CI روی SHA قبلی `813394d15e25fec19a30f8f64cf050a7ee198ef4` در Pint موفق شد و سپس PHPStan به علت شرط زائد `|| $sourceChanged` شکست خورد. این شرط در SHA کد جاری حذف شده؛ نتیجه CI روی SHA جاری هنوز باید مستقلاً تأیید شود.
+- روی SHA قبلی، Frontend Type-check، 110 تست Frontend، Frontend Build و Pint موفق بودند. دو گیت MySQL/InnoDB به علت توقف Job پیش از رسیدن به آن‌ها اجرا نشدند.
+- تا CI کامل و Review موفق، PR Merge نشود.
+
+### وضعیت دقیق Release
+- Source فعلی Package ثبت‌شده Staging: `39b326690feca1e9cc8b03f81d476cf6f2890d34`؛ شامل اصلاح PR #139 نیست.
+- هیچ Workflow dispatch، Package build جدید، Preflight جدید یا Deployment جدید در این مرحله انجام نشده است.
+- Runtime PASS مورخ 2026-12-01 به این Package یا SHAهای جدید قابل تعمیم نیست.
+- پس از Merge باید از Workflow رسمی Backend Staging publisher بسته ساخته شود؛ سپس Package SHA، Source SHA و Manifest ثبت، Preflight فقط‌خواندنی اجرا و تأیید مالک برای همان SHA اخذ شود. هر تغییر SHA این گیت را باطل می‌کند.
+- PR #32 به Main مسدود باقی می‌ماند تا Divergence و Commitهای منحصربه‌فرد Main تعیین تکلیف شوند. Issue #138 برای حفظ مسیر QR `/255` در Develop باز است؛ `/256` نباید بازگردد.
+
+### محدودیت‌ها
+هیچ پرداخت واقعی، ارسال Bulk SMS، تغییر Secret/Cron/DB، Migration یا اقدام روی Production مجاز نیست. `deploy/production` و دامنه Production همچنان **FROZEN / NO TOUCH** هستند.
+
+---
+
 ## وضعیت جاری Release و سیاست Payment/SMS QC — 2026-12-02
 
 این بخش بر تمام Snapshotهای تاریخی پایین سند مقدم است. وضعیت Branch/Package/Runtime باید پیش از هر اقدام Release دوباره از GitHub و Runtime Refresh شود.
