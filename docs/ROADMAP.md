@@ -139,11 +139,11 @@
 گزارش تفصیلی وضعیت، SHAها، شواهد CI و ماتریس Issueها در [گزارش وضعیت توسعه 2026-12-03](operations/DEVELOPMENT_STATUS_2026-12-03_FA.md) ثبت شده است. این بخش بر ترتیب اجرایی قدیمی‌تر همین فایل مقدم است.
 
 ### P0 — Release Integrity / Staging acceptance
-1. تکمیل CI کامل و Review برای PR #139 روی SHA دقیق؛ سپس Merge به Develop. PR هنوز باز است و تا سبز شدن PHPStan و گیت‌های MySQL/InnoDB نباید Merge شود.
-2. حفظ QR landing page مسیر `/255` در Develop از طریق Issue #138؛ مسیر `/256` نباید بازگردد.
-3. حل Divergence و inventory commitهای Main پیش از PR #32؛ Merge یا force-update Main ممنوع تا تعیین تکلیف.
-4. ساخت بسته از Develop با Workflow رسمی، ثبت Source/Package SHA و Manifest؛ سپس Preflight فقط‌خواندنی و تأیید مالک برای همان SHA.
-5. انتشار Staging فقط با مجوز صریح و اجرای QC ماتریسی POS، Snappfood، Cash/Card Reader، Zibal، Payment Links، حساب مشتری، نشست، SMS و مسیرهای محافظت‌شده.
+1. PR #139 با CI کامل و Review داخلی Squash-merge شده است؛ merge commit `63b332c...` در Develop قرار دارد.
+2. ساخت بسته Staging از Develop با Workflow رسمی، ثبت Source/Package SHA و Manifest؛ سپس Preflight فقط‌خواندنی و تأیید مالک برای همان SHA.
+3. انتشار Staging فقط با مجوز صریح و اجرای QC ماتریسی POS، Snappfood، Cash/Card Reader، Zibal، Payment Links، حساب مشتری، نشست، SMS و مسیرهای محافظت‌شده.
+4. حفظ QR landing page مسیر `/255` در Develop از طریق Issue #138؛ مسیر `/256` نباید بازگردد.
+5. حل Divergence و inventory commitهای Main پیش از PR #32؛ Merge یا force-update Main ممنوع تا تعیین تکلیف.
 6. ثبت شواهد PASS/FAIL/BLOCKED/NOT RUN در Issueها و ماتریس QC.
 
 ### P1 — Production readiness (بعد از Staging PASS)
