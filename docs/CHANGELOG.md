@@ -12,7 +12,7 @@
 - Production remains FROZEN / NO TOUCH.
 
 ### Documentation / continuity policy
-- PR #141 (docs-only, head `9d7cb540d8e56815de4fecbe7743fb20d378067b`) opened from `docs/continuity-release-audit-2026-12-03` to `develop`; it updates 8 documentation files and codifies the conversation-independent handoff rules. No backend-quality workflow run was created because the current workflow path filter excludes these documentation-only paths; no CI PASS is claimed.
+- PR #141 (docs-only, head را در لحظه از GitHub بخوان؛ SHA خودارجاعی در Changelog ثبت نمی‌شود) opened from `docs/continuity-release-audit-2026-12-03` to `develop`; it updates 8 documentation files and codifies the conversation-independent handoff rules. No backend-quality workflow run was created because the current workflow path filter excludes these documentation-only paths; no CI PASS is claimed.
 - Every completed task, code change, TODO or prompt change must update affected repository documentation and the handoff/report trail before the task is considered complete.
 - Project continuity must not depend on a particular ChatGPT conversation. GitHub and repository documentation are the durable source of truth.
 - CI success, Merge, package publication, Staging deployment, Runtime verification and behavioral QC are distinct gates.
