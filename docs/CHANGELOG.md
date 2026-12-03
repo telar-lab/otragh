@@ -1,15 +1,16 @@
-## [Unreleased] - اصلاح طبقه‌بندی پرداخت سفارش Snappfood — 2026-12-02
+## [Unreleased] - اصلاح طبقه‌بندی پرداخت سفارش Snappfood — 2026-12-03
 
 ### Changed
-- قرارداد سفارش POS اسنپ‌فود به `payment_method=online` و Payment provider برابر `Snappfood` اصلاح می‌شود؛ پرداخت مشتری در زمان ثبت سفارش به‌صورت Paid در دفتر پرداخت ثبت می‌شود.
-- پرداخت Snappfood از مسیر manual-settlement کارتخوان/کارت‌به‌کارت جداست؛ واریز دوره‌ای پلتفرم به پذیرنده، رویداد پرداخت هر فاکتور نیست.
-- مسیر عمومی Card-to-Card و تأیید رسید آن، Cash/Card Reader و Verify درگاه Zibal مستقل و بدون تغییر باقی می‌مانند.
-- رکوردهای قدیمی Snappfood با روش `card_to_card` به‌صورت خودکار تغییر یا تسویه نمی‌شوند.
+- قرارداد مورد تأیید مالک برای POS Snappfood: نشانگر منبع Snappfood، روش پرداخت `online`، Provider برابر `Snappfood` و ثبت Paid در زمان ثبت سفارش؛ پرداخت دوره‌ای پلتفرم به پذیرنده، رویداد پرداخت دوم فاکتور نیست.
+- منطق ویرایش سفارش از تغییر منبع Snappfood پس از ایجاد سفارش جلوگیری می‌کند؛ طبقه‌بندی legacy Snappfood `card_to_card` نیز بدون backfill و بدون reconciliation دستی حفظ می‌شود.
+- مسیرهای Cash، Card Reader، Zibal server-side Verify و Public Card-to-Card `pending_review` باید مستقل و بدون regression باقی بمانند.
 
 ### Verification / Release
-- تغییر در Branch `fix/snappfood-online-provider-payment` در حال توسعه است؛ Issue #31 باز است و PR/CI هنوز در انتظار است.
-- Package فعلی Staging شامل این اصلاح نیست. هیچ Staging deployment، پرداخت واقعی یا عملیات Production انجام نشده است. Production همچنان FROZEN / NO TOUCH.
-
+- PR #139 در Branch `fix/snappfood-online-provider-payment` باز و Merge نشده است.
+- آخرین SHA ثبت‌شده در زمان این یادداشت: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
+- CI روی SHA قبلی `813394d...` پس از موفقیت Frontend Type-check، 110 تست Frontend، Build و Pint، در PHPStan به علت شرط منطقی زائد شکست خورد. شرط زائد در SHA جاری حذف شده؛ نتیجه CI جاری هنوز باید روی همان SHA بررسی شود.
+- دو گیت MySQL/InnoDB در اجرای ناموفق قبلی Skip شدند و باید در اجرای موفق نهایی اجرا شوند.
+- Package فعلی Staging شامل اصلاح نیست. هیچ Staging deployment، پرداخت واقعی یا عملیات Production انجام نشده است. Production همچنان FROZEN / NO TOUCH.
 ---
 
 ## [Unreleased] - فعال‌سازی رابط پرداخت Staging برای Sandbox QC — 2026-12-02
