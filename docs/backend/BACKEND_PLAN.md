@@ -97,7 +97,7 @@ Design rules:
 - Delivery rules are server-owned and configurable through the settings API. Version 1 seeds the current UI behavior: the normal flat delivery fee comes from store settings, free delivery is enabled when the server-calculated item subtotal reaches 450,000 Tomans, and service-area restrictions are disabled. The schema/API also support changing the threshold, disabling free delivery, and defining service areas later without a backend redesign.
 - Coupon rules are server-owned and configurable through coupon administration APIs. Version 1 seeds the three current UI coupons: `BERYOON1405` at 15 percent, `SARI_CITY` at 10 percent, and `WELCOME_OTRAGH` as 25,000 Tomans off a minimum 100,000-Toman subtotal. Initial behavior matches the UI by allowing one coupon per order; eligibility, activation, validity dates, usage limits, customer/category/item restrictions, stacking policy, and cancellation/refund treatment remain represented in the schema and API for later admin or AI-assisted UI development.
 - Pre-order rules are server-owned and configurable. Initial values match the latest UI: immediate orders use today’s store state, inventory and daily capacity; pre-orders allow the next three days and the currently displayed delivery slots. The API/schema support future horizon, slot, cutoff and per-day/per-slot capacity controls.
-- SnappFood is not used in version 1. Its current POS tender/report option is hidden during API integration and no SnappFood endpoint or credential is exposed. Orders nevertheless reference an extensible sales channel, and provider-neutral external references/events are idempotent, so a separately approved marketplace adapter can be added later without changing the core order model.
+- Historical discovery assumption (superseded by owner decision 2026-12-02): SnappFood was initially considered out of scope for version 1 and its POS tender/report option was to be hidden. The current approved contract is recorded at the top of this file and in `docs/PAYMENT_SYSTEM.md`.
 - Loyalty is excluded from version 1. Existing UI loyalty fields are ignored/removed during API integration and reserved for a later approved version.
 - Online order terms are versioned; each order stores the accepted terms version, timestamp, customer identity, IP, and user agent.
 - Development starts from `docs/legal/DRAFT_POLICIES_FA.md`, an editable Persian privacy/consent/online-order/account-anonymization draft based on Iranian e-commerce and consumer-protection requirements. It is not represented as final legal advice; the owner must replace business placeholders and approve a published version before production.
@@ -121,7 +121,7 @@ Authentication flow:
 - `menu_categories`, `menu_items`, `menu_item_options`, `menu_item_option_values`
 - `daily_inventories`, `inventory_movements`
 - `sales_channels`, `orders`, `order_items`, `order_item_options`, `order_status_history`
-- `external_order_links`, `integration_events` (provider-neutral, unused by SnappFood in version 1)
+- `external_order_links`, `integration_events` (provider-neutral extension points; the earlier note that SnappFood was unused in version 1 is historical and superseded)
 - `payments`, `payment_attempts`, `payment_webhook_events`
 - `coupons`, `coupon_redemptions`
 - `sms_campaigns`, `sms_messages`, `notification_templates`
