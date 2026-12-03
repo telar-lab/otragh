@@ -50,3 +50,11 @@
 
 ## ممنوعیت
 تا تکمیل تست‌ها و QC استیجینگ، تغییر وضعیت مالی سفارش‌های Production یا اصلاح دستی رکوردهای مالی ممنوع است.
+
+## Owner decision and implementation update — 2026-12-03
+
+The historical Card-to-Card settlement framing in this ADR does **not** apply to Snappfood POS orders. The owner confirmed that the customer pays Snappfood at order time; therefore a newly created Snappfood POS order is classified as online, uses Payment provider Snappfood, and is Paid immediately. The platform's later batch payout to the merchant is not an individual invoice payment lifecycle.
+
+PR #139 implemented this rule and merged into develop at 63b332c7951352935e8dabce42a968812a022fc0; final PR-head CI run #47031543591 passed. The source flag is an immutable order-time snapshot. Existing legacy Snappfood card_to_card records are not backfilled, converted, or manually reconciled. Public invoice-link Card-to-Card receipt review remains a separate flow and continues to use pending_review.
+
+**Acceptance status:** implementation and CI complete; exact-SHA Staging release and runtime QC pending. This ADR does not authorize deployment or Production changes.
