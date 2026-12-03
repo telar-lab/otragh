@@ -188,8 +188,24 @@ final class EnvironmentValidator
                 $errors[] = 'SESSION_SECURE_COOKIE must be true for deploy/staging/production.';
             }
 
-            if ($this->blank($env, 'SESSION_DOMAIN')) {
+            if ($this->string($env, 'SESSION_DRIVER') !== 'database') {
+                $errors[] = 'SESSION_DRIVER must be database for deploy/staging/production.';
+            }
+
+            $sessionDomain = strtolower(trim($this->string($env, 'SESSION_DOMAIN')));
+            $appHost = strtolower($this->appHost($env));
+            if ($sessionDomain === '') {
                 $errors[] = 'SESSION_DOMAIN must be set for deploy/staging/production.';
+            } elseif ($appHost !== '' && $sessionDomain !== $appHost) {
+                $errors[] = 'SESSION_DOMAIN must exactly match APP_URL host to isolate environment sessions.';
+            }
+
+            $statefulDomains = array_values(array_filter(array_map(
+                static fn (string $domain): string => strtolower(trim($domain)),
+                explode(',', $this->string($env, 'SANCTUM_STATEFUL_DOMAINS')),
+            )));
+            if ($appHost !== '' && ! in_array($appHost, $statefulDomains, true)) {
+                $errors[] = 'SANCTUM_STATEFUL_DOMAINS must include the APP_URL host for first-party session authentication.';
             }
 
             if ($appEnv === 'production') {

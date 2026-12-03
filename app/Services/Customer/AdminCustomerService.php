@@ -2,10 +2,14 @@
 
 namespace App\Services\Customer;
 
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\CustomerSearchNormalizer;
 use App\Support\CustomerSubscriptionCode;
 use App\Support\PhoneNormalizer;
 use App\Support\SequentialIdentifiers;
@@ -25,7 +29,9 @@ final class AdminCustomerService
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
         private readonly CustomerFinancialSummary $financialSummary,
-    ) {}
+    ) {
+        // Dependencies are initialized through constructor property promotion.
+    }
 
     /**
      * @param  array<string, mixed>  $filters
@@ -39,23 +45,39 @@ final class AdminCustomerService
             $query->whereNull('archived_at');
         }
 
-        if (! empty($filters['search'])) {
-            $search = '%'.$filters['search'].'%';
-            $query->where(function (Builder $builder) use ($search): void {
-                $builder->where('name', 'like', $search)
-                    ->orWhere('normalized_phone', 'like', $search)
-                    ->orWhere('membership_code', 'like', $search)
-                    ->orWhere('customer_code', 'like', $search);
+        if (empty($filters['search']) === false) {
+            $searchText = CustomerSearchNormalizer::text((string) $filters['search']);
+            $searchPhone = CustomerSearchNormalizer::phone((string) $filters['search']);
+            $textPattern = '%'.$searchText.'%';
+            $phonePattern = '%'.$searchPhone.'%';
+
+            $query->where(function (Builder $builder) use ($searchText, $searchPhone, $textPattern, $phonePattern): void {
+                if (strlen($searchText) > 0) {
+                    $builder->where('search_name', 'like', $textPattern)
+                        ->orWhere('search_codes', 'like', $textPattern);
+                }
+
+                if (strlen($searchPhone) > 0) {
+                    if (strlen($searchText) > 0) {
+                        $builder->orWhere('search_phone', 'like', $phonePattern);
+                    } else {
+                        $builder->where('search_phone', 'like', $phonePattern);
+                    }
+                }
+
+                if (strlen($searchText) === 0 && strlen($searchPhone) === 0) {
+                    $builder->whereRaw('1 = 0');
+                }
             });
         }
 
         $this->applySegment($query, (string) ($filters['segment'] ?? 'all'));
 
-        if (! empty($filters['from'])) {
+        if (empty($filters['from']) === false) {
             $query->where('created_at', '>=', $filters['from']);
         }
 
-        if (! empty($filters['to'])) {
+        if (empty($filters['to']) === false) {
             $query->where('created_at', '<=', $filters['to']);
         }
 
@@ -63,7 +85,28 @@ final class AdminCustomerService
             ? $filters['sort']
             : 'created_at';
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
-        $query->orderBy($sort, $direction);
+
+        if ($sort === 'total_orders') {
+            $query->orderBy(
+                Order::query()
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('customer_id', 'customers.id')
+                    ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]),
+                $direction,
+            );
+        } elseif ($sort === 'total_spent') {
+            $query->orderBy(
+                Payment::query()
+                    ->join('orders as customer_orders', 'customer_orders.id', '=', 'payments.order_id')
+                    ->selectRaw('COALESCE(SUM(payments.amount), 0)')
+                    ->whereColumn('customer_orders.customer_id', 'customers.id')
+                    ->where('payments.status', PaymentStatus::Paid->value)
+                    ->whereNotIn('customer_orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]),
+                $direction,
+            );
+        } else {
+            $query->orderBy($sort, $direction);
+        }
 
         $paginator = $query->with('addresses')->paginate($perPage);
         $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->pluck('id')->all());
@@ -313,7 +356,7 @@ final class AdminCustomerService
         $perPage = min(max((int) ($filters['per_page'] ?? 25), 1), 100);
         $query = Order::query()->where('customer_id', $customer->id)->with(['salesChannel', 'payments']);
 
-        if (! empty($filters['status'])) {
+        if (empty($filters['status']) === false) {
             $query->where('status', $filters['status']);
         }
 
@@ -404,7 +447,7 @@ final class AdminCustomerService
 
     private function assertCustomerCodeAvailable(string $code, ?int $ignoreId = null): void
     {
-        if (! CustomerSubscriptionCode::isValidShape($code)) {
+        if (CustomerSubscriptionCode::isValidShape($code) === false) {
             throw ValidationException::withMessages([
                 'customer_code' => [CustomerSubscriptionCode::INVALID_MESSAGE],
             ]);

@@ -26,11 +26,14 @@ final class DashboardService
 
         $salesTotal = (int) (clone $orders)->sum('total_amount');
         $ordersCount = (clone $orders)->count();
+        $completedOrdersCount = (clone $orders)->where('status', OrderStatus::Completed->value)->count();
+        $pendingOrdersCount = (clone $orders)->whereIn('status', [OrderStatus::Pending->value, OrderStatus::Confirmed->value])->count();
         $avgTicket = $ordersCount > 0 ? (int) round($salesTotal / $ordersCount) : 0;
 
         $paidByMethod = Payment::query()
             ->join('orders', 'orders.id', '=', 'payments.order_id')
             ->where('payments.status', PaymentStatus::Paid->value)
+            ->whereNotIn('orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
             ->whereBetween('payments.paid_at', [$start, $end])
             ->selectRaw('orders.payment_method as payment_method, SUM(payments.amount) as paid_amount')
             ->groupBy('orders.payment_method')
@@ -53,7 +56,7 @@ final class DashboardService
                 ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]))
             ->groupBy('name')
             ->orderByDesc('quantity')
-            ->limit(10)
+            ->when($range !== 'all', static fn ($query) => $query->limit(10))
             ->get()
             ->map(fn ($row) => [
                 'name' => (string) $row->name,
@@ -71,6 +74,10 @@ final class DashboardService
                 'total_amount' => $salesTotal,
                 'orders_count' => $ordersCount,
                 'average_ticket' => $avgTicket,
+            ],
+            'orders' => [
+                'completed_count' => $completedOrdersCount,
+                'pending_count' => $pendingOrdersCount,
             ],
             'payments' => [
                 'paid_amount' => $paymentsPaid,
@@ -92,6 +99,7 @@ final class DashboardService
         $now = Carbon::now($tz);
 
         return match ($range) {
+            'all' => $this->allTimeRange(),
             'yesterday' => [$now->copy()->subDay()->startOfDay()->utc(), $now->copy()->subDay()->endOfDay()->utc()],
             '7d' => [$now->copy()->subDays(6)->startOfDay()->utc(), $now->copy()->endOfDay()->utc()],
             '30d' => [$now->copy()->subDays(29)->startOfDay()->utc(), $now->copy()->endOfDay()->utc()],
@@ -101,5 +109,30 @@ final class DashboardService
             ],
             default => [$now->copy()->startOfDay()->utc(), $now->copy()->endOfDay()->utc()],
         };
+    }
+
+    /**
+     * Resolve a server-side lifetime window from the earliest relevant record.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function allTimeRange(): array
+    {
+        $timestamps = [
+            Order::query()->min('created_at'),
+            Customer::query()->min('created_at'),
+            Payment::query()->min('paid_at'),
+        ];
+        $timestamps = array_values(array_filter(
+            $timestamps,
+            static fn ($value): bool => is_string($value) && $value !== '',
+        ));
+        $earliest = $timestamps === [] ? null : min($timestamps);
+        $end = Carbon::now('UTC');
+        $start = $earliest === null
+            ? $end->copy()
+            : Carbon::parse($earliest, 'UTC')->utc();
+
+        return [$start, $end];
     }
 }

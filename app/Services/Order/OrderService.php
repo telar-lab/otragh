@@ -26,7 +26,6 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CatalogCache;
 use App\Services\Checkout\CheckoutQuoteService;
-use App\Services\Payment\PaymentService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
 use App\Support\Quantity;
@@ -42,12 +41,11 @@ final class OrderService
         private readonly CheckoutQuoteService $quotes,
         private readonly AuditLogger $auditLogger,
         private readonly CatalogCache $catalogCache,
-        private readonly PaymentService $payments,
     ) {}
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{order: Order, payment: array<string, mixed>|null}
+     * @return array{order: Order, payment: null}
      */
     public function createFromQuote(array $input, Customer $customer, User $actor): array
     {
@@ -188,21 +186,13 @@ final class OrderService
             return $order->load(['items.options', 'statusHistory', 'redemption']);
         });
 
-        $this->quotes->consume((string) $input['quote_token']);
+        return ['order' => $order, 'payment' => null];
+    }
+
+    public function consumeQuote(string $quoteToken): void
+    {
+        $this->quotes->consume($quoteToken);
         $this->catalogCache->flush();
-
-        $payment = null;
-        if ($paymentMethod === PaymentMethod::Online) {
-            $result = $this->payments->startPayment($order, $customer, $actor);
-            $payment = [
-                'id' => $result['payment']->id,
-                'status' => $result['payment']->status->value,
-                'provider' => $result['payment']->provider,
-                'next_action' => $result['next_action'],
-            ];
-        }
-
-        return ['order' => $order, 'payment' => $payment];
     }
 
     /**
@@ -292,9 +282,9 @@ final class OrderService
                 'created_at' => now('UTC'),
             ]);
 
-            // The POS operator selects a manual tender only after funds are received.
-            // Snappfood card-to-card is a POS settlement, not the public invoice receipt-review flow.
-            $this->settlePosTender($order, $admin, allowSnappfoodCardToCard: (bool) $order->is_snappfood);
+            // Cash/card-reader are operator-confirmed POS tenders. Snappfood is
+            // already paid by the customer on the platform and is recorded separately.
+            $this->recordPosPayment($order, $admin);
 
             $customer->forceFill([
                 'total_orders' => $customer->total_orders + 1,
@@ -553,13 +543,10 @@ final class OrderService
             $order->bumpVersion();
             $order->save();
 
-            // Re-selecting a manual tender is an explicit operator confirmation for legacy rows.
-            if (array_key_exists('payment_method', $input)) {
-                $this->settlePosTender(
-                    $order,
-                    $actor,
-                    allowSnappfoodCardToCard: (bool) $order->is_snappfood,
-                );
+            // Only legacy Cash/Card Reader tenders may be operator-confirmed here.
+            // Snappfood is recorded as paid at order creation and is never manually reconciled.
+            if (array_key_exists('payment_method', $input) && ! $order->is_snappfood) {
+                $this->recordPosPayment($order, $actor);
             }
 
             $order->load(['items']);
@@ -633,22 +620,19 @@ final class OrderService
     }
 
     /**
-     * Record a manually confirmed POS tender exactly once.
-     * Card-to-card is accepted only for Snappfood POS orders.
+     * Record the authoritative POS payment event exactly once.
+     * Cash/Card Reader are operator-confirmed; Snappfood is already paid by the customer.
      */
-    private function settlePosTender(Order $order, User $actor, bool $allowSnappfoodCardToCard = false): void
+    private function recordPosPayment(Order $order, User $actor): void
     {
         if (SalesChannel::query()->whereKey($order->sales_channel_id)->value('code') !== 'pos') {
             return;
         }
 
         $isCashOrCardReader = in_array($order->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true);
-        $isSnappfoodCardToCard = $allowSnappfoodCardToCard
-            && $order->payment_method === PaymentMethod::CardToCard
-            && (bool) $order->is_snappfood;
+        $isSnappfoodOnline = (bool) $order->is_snappfood && $order->payment_method === PaymentMethod::Online;
 
-        $shouldSettle = $isCashOrCardReader || $isSnappfoodCardToCard;
-        if ($shouldSettle === false) {
+        if (! $isCashOrCardReader && ! $isSnappfoodOnline) {
             return;
         }
 
@@ -656,14 +640,16 @@ final class OrderService
             return;
         }
 
+        $provider = $isSnappfoodOnline ? 'Snappfood' : $order->payment_method->value;
+        $requestState = $isSnappfoodOnline ? 'snappfood_paid' : 'manual_settled';
         $payment = Payment::query()->create([
             'order_id' => $order->id,
             'customer_id' => $order->customer_id,
-            'provider' => $order->payment_method->value,
+            'provider' => $provider,
             'status' => PaymentStatus::Paid,
             'amount' => $order->total_amount,
             'currency' => 'IRT',
-            'request_state' => 'manual_settled',
+            'request_state' => $requestState,
             'paid_at' => now('UTC'),
             'version' => 1,
         ]);
@@ -672,16 +658,17 @@ final class OrderService
         $order->load('payments');
 
         $this->auditLogger->record(
-            action: 'payment.pos_tender_settled',
+            action: $isSnappfoodOnline ? 'payment.snappfood_recorded' : 'payment.pos_tender_settled',
             resourceType: 'payment',
             resourceId: (string) $payment->id,
             after: [
                 'order_id' => $order->id,
                 'order_number' => $order->order_number,
                 'payment_method' => $order->payment_method->value,
+                'provider' => $provider,
                 'amount' => $order->total_amount,
                 'currency' => 'IRT',
-                'request_state' => 'manual_settled',
+                'request_state' => $requestState,
                 'is_snappfood' => (bool) $order->is_snappfood,
             ],
             actor: $actor,
