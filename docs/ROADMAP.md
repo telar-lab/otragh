@@ -130,3 +130,36 @@
 - [ ] #30/#31/#39/#51 remaining acceptance and #33 release gates.
 - [x] Owner confirmed Staging backup/preflight and exact release-SHA approval were completed on 2026-11-29. Do not repeat this gate; before a future publish, compare the approved private SHA with the exact source SHA. If Develop has advanced, obtain approval for the new SHA. Staging deployment and QC are separate and still pending. No Production.
 
+
+
+---
+
+## Execution update — 2026-12-03 (current priority order)
+
+گزارش تفصیلی وضعیت، SHAها، شواهد CI و ماتریس Issueها در [گزارش وضعیت توسعه 2026-12-03](operations/DEVELOPMENT_STATUS_2026-12-03_FA.md) ثبت شده است. این بخش بر ترتیب اجرایی قدیمی‌تر همین فایل مقدم است.
+
+### P0 — Release Integrity / Staging acceptance
+1. تکمیل CI کامل و Review برای PR #139 روی SHA دقیق؛ سپس Merge به Develop. PR هنوز باز است و تا سبز شدن PHPStan و گیت‌های MySQL/InnoDB نباید Merge شود.
+2. حفظ QR landing page مسیر `/255` در Develop از طریق Issue #138؛ مسیر `/256` نباید بازگردد.
+3. حل Divergence و inventory commitهای Main پیش از PR #32؛ Merge یا force-update Main ممنوع تا تعیین تکلیف.
+4. ساخت بسته از Develop با Workflow رسمی، ثبت Source/Package SHA و Manifest؛ سپس Preflight فقط‌خواندنی و تأیید مالک برای همان SHA.
+5. انتشار Staging فقط با مجوز صریح و اجرای QC ماتریسی POS، Snappfood، Cash/Card Reader، Zibal، Payment Links، حساب مشتری، نشست، SMS و مسیرهای محافظت‌شده.
+6. ثبت شواهد PASS/FAIL/BLOCKED/NOT RUN در Issueها و ماتریس QC.
+
+### P1 — Production readiness (بعد از Staging PASS)
+امنیت، نشست، Branch Rules، Backup/Restore، Rollback و پایش باید با شواهد مستقل پذیرفته شوند. این مرحله مجوز ضمنی Production ایجاد نمی‌کند.
+
+### P2 — Stabilization & Productization
+تثبیت عملیات روزمره POS/Orders/Invoices/Customers/Reports، استانداردسازی Onboarding و Config و ماژول‌های مشترک. معماری Modular Monolith و Single-tenant per deployment حفظ شود.
+
+### P3 — Inventory & Purchasing Intelligence
+مدل‌سازی مواد اولیه/رسپی/مصرف، خرید، موجودی و ضایعات؛ گزارش باید داده قطعی را از تخمین جدا کند و پیشنهاد خرید/آماده‌سازی نیازمند تأیید مدیر باشد.
+
+### P4 — AI Operations
+تحلیل روزانه، پیش‌بینی قابل توضیح و پیش‌نویس محتوا/کمپین؛ اقدام بیرونی فقط با تأیید انسانی و Audit.
+
+### P5 — Scale
+خودکارسازی استقرار مستقل مشتریان، Onboarding، Backup و Monitoring؛ Multi-tenant فقط با نیاز اثبات‌شده و ADR مستقل.
+
+### Release safety
+`deploy/production` و محیط Production همچنان **FROZEN / NO TOUCH** هستند. هیچ پرداخت واقعی، Migration، تغییر Secret/Cron یا ارسال Bulk SMS در این مرحله انجام نمی‌شود. CI Green، Staging Verified و Production Ready سه وضعیت متفاوت‌اند.

@@ -11,7 +11,7 @@ This file tracks backend capabilities that are required or intentionally modeled
 - [x] Add the admin forgotten-password OTP and password-reset screens.
 - [x] Session via `GET /api/v1/me` + logout; purge legacy localStorage keys on boot (discard demo browser data; no import wizard on staging).
 - [x] Admin customers CRM/POS search-create against `/api/v1/admin/customers`.
-- [x] Admin POS + history orders against `/api/v1/admin/orders` (transitions/void); SnappFood tender hidden.
+- [x] Admin POS + history orders against `/api/v1/admin/orders` (transitions/void); Snappfood source marker is available behind the Staging feature flag and new Snappfood POS orders use Online / provider Snappfood / Paid-at-order-time (PR #139 is not yet merged or Staging-verified).
 - [x] Reports KPIs from `/api/v1/admin/dashboard`; SMS campaigns from `/api/v1/admin/sms/*`.
 - [x] Public checkout via quote/order APIs; terms from `GET /legal/documents/online_order_terms/current`; online payment start + redirect.
 - [x] Customer account orders/profile/addresses against customer APIs; loyalty tab hidden in v1.
@@ -51,5 +51,5 @@ This file tracks backend capabilities that are required or intentionally modeled
 
 - [ ] Decide whether favorites remain device-local or synchronize to customer accounts (currently in-memory only).
 - [ ] Design loyalty administration and customer UI only after loyalty rules receive separate approval.
-- [ ] Add SnappFood/marketplace connection only after an official integration is separately approved.
+- [ ] Add external SnappFood/marketplace API synchronization (automated order ingestion/status sync) only after an official integration is separately approved. This is distinct from the existing POS source marker and payment classification.
 - [ ] Design offline POS/PWA synchronization only as a separately approved post-version-1 project.

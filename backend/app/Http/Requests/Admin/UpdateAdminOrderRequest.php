@@ -43,12 +43,29 @@ class UpdateAdminOrderRequest extends FormRequest
                 ? filter_var($this->input('is_snappfood'), FILTER_VALIDATE_BOOLEAN)
                 : $currentSnappfood;
 
-            if ($isSnappfood && $method !== 'card_to_card') {
-                $validator->errors()->add('payment_method', 'A Snappfood order must be settled with card_to_card.');
+            $sourceChanged = $this->has('is_snappfood') && $isSnappfood !== $currentSnappfood;
+            if ($sourceChanged) {
+                $validator->errors()->add('is_snappfood', 'Order source is immutable after POS order creation.');
+
+                return;
             }
 
-            if (! $isSnappfood && $method === 'card_to_card') {
-                $validator->errors()->add('is_snappfood', 'card_to_card is only valid for Snappfood orders.');
+            $paymentClassificationChanged = $this->has('payment_method') && $method !== $currentMethod;
+            $isLegacySnappfoodCardToCard = $currentSnappfood
+                && $currentMethod === 'card_to_card';
+
+            if ($isLegacySnappfoodCardToCard && $paymentClassificationChanged) {
+                $validator->errors()->add('payment_method', 'Legacy Snappfood payment classification is immutable; no per-invoice reconciliation is supported.');
+
+                return;
+            }
+
+            if ($paymentClassificationChanged && $isSnappfood && $method !== 'online') {
+                $validator->errors()->add('payment_method', 'A Snappfood order must use the online payment classification.');
+            }
+
+            if ($paymentClassificationChanged && $method === 'card_to_card') {
+                $validator->errors()->add('payment_method', 'Card-to-Card is only available through the public invoice-link receipt flow, not POS order edits.');
             }
         });
     }

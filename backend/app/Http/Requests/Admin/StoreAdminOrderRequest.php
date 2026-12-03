@@ -36,12 +36,12 @@ class StoreAdminOrderRequest extends FormRequest
             $isSnappfood = filter_var($this->input('is_snappfood', false), FILTER_VALIDATE_BOOLEAN);
             $method = (string) $this->input('payment_method');
 
-            if ($isSnappfood && $method !== 'card_to_card') {
-                $validator->errors()->add('payment_method', 'A Snappfood order must be settled with card_to_card.');
+            if ($isSnappfood && $method !== 'online') {
+                $validator->errors()->add('payment_method', 'A Snappfood order must use the online payment classification.');
             }
 
-            if (! $isSnappfood && $method === 'card_to_card') {
-                $validator->errors()->add('is_snappfood', 'card_to_card is only valid for Snappfood orders.');
+            if ($method === 'card_to_card') {
+                $validator->errors()->add('payment_method', 'Card-to-Card is only available through the public invoice-link receipt flow, not POS order creation.');
             }
 
             if (! $this->headers->has('Idempotency-Key') || ! is_string($this->header('Idempotency-Key')) || $this->header('Idempotency-Key') === '') {

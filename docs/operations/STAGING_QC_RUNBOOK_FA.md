@@ -91,10 +91,11 @@
 - هیچ Order تکراری با Retry ساخته نشود.
 
 ### QC-05 — POS، سفارش حضوری و سفارش Snappfood
+**Gate:** این سناریو فقط پس از ادغام اصلاح Issue #31 و تأیید Runtime SHA بسته Staging اجرا شود؛ Package فعلی هنوز نگاشت قدیمی `card_to_card` را دارد.
 1. یک مشتری مصنوعی با برچسب QC ایجاد کنید.
 2. یک سفارش POS با روش Cash و یک سفارش جداگانه با روش Card Reader ثبت کنید؛ انتخاب Card Reader پس از تأیید اپراتور روی دستگاه فیزیکی انجام می‌شود.
 3. یک سفارش ورودی از Snappfood را با نشانگر Snappfood ثبت/بررسی کنید؛ روش پرداخت باید `online` و ارائه‌دهنده `Snappfood` باشد.
-4. وضعیت سفارش Snappfood باید پس از پرداخت مشتری در Snappfood، Paid باشد؛ منتظر واریز دوره‌ای Snappfood به حساب پذیرنده نمی‌مانیم.
+4. در دفتر پرداخت، دقیقاً یک Payment با `provider=Snappfood`، `status=paid`، مبلغ دقیق، `currency=IRT`، `request_state=snappfood_paid` و `paid_at` ثبت شده باشد. وضعیت فاکتور باید Paid باشد؛ منتظر واریز دوره‌ای Snappfood به حساب پذیرنده نمی‌مانیم.
 5. برای Snappfood هیچ تأیید دستی کارت‌به‌کارت، دلیل/مرجع بانکی یا PaymentAttempt از نوع Reconcile اجرا نکنید.
 6. مسیر عمومی Payment Link با روش Card-to-Card را جداگانه بررسی کنید؛ ارسال رسید مشتری باید تا تأیید مجاز اپراتور `pending_review` بماند.
 
@@ -278,15 +279,16 @@ Do not infer Staging PASS from CI. Deploy through the approved staging workflow 
 - Production همچنان نیازمند مجوز جداگانه و صریح مالک است.
 
 
-## 2026-12-02 — Owner-accepted Snappfood payment lifecycle (Issue #31)
+## 2026-12-02 — Owner decision and Snappfood implementation correction (Issue #31 reopened)
 
 - Admin identifies the order source using the Snappfood checkbox/flag.
-- Payment method is `online`; provider is `Snappfood`.
-- The customer pays when placing the order through Snappfood, so the invoice is Paid at that point.
+- Target payment method is `online`; Payment provider is `Snappfood`.
+- The customer pays when placing the order through Snappfood, so the invoice must be Paid at order registration.
 - Snappfood's later periodic merchant payout is not a per-order payment confirmation or reconciliation task.
-- Do not run the former Snappfood POS card-to-card confirmation/reconciliation QC. That interpretation was superseded by the owner and Issue #31 was closed as accepted.
 - Public Card-to-Card invoice-link receipt review remains separate and still requires authorized approval.
-- The owner confirms the current Staging behavior is sufficient for the immediate operating need. This is not a Production deployment approval.
+- The owner explicitly requested implementation before release. The correction is in progress on `fix/snappfood-online-provider-payment`; Issue #31 is reopened.
+- The current Staging package still contains the legacy POS `card_to_card` mapping. Do not run or mark the new Snappfood QC PASS until a package containing the merged fix is deployed and its exact runtime source SHA is verified.
+- No historical ledger backfill, manual per-invoice reconciliation, real payment, or Production action is authorized.
 
 ### OTP abuse-protection checks (Issue #23)
 
@@ -446,11 +448,38 @@ Start Issue #111 on a short-lived branch from refreshed `develop`: write failing
 
 این بخش بر Snapshotهای تاریخی همین Runbook مقدم است:
 
-- Develop پس از PRهای #129، #134 و #135 در SHA برابر `9b26ae4a754ed49ae8e3647803a7b2f0313e07e8` قرار دارد.
+- Develop پس از PRهای #129 و #134 تا #137 در SHA برابر `0dc325f4667f216baafd54f49d9c7e502149ab84` قرار دارد.
 - Package فعلی شاخه `deploy/staging` برابر `f5229d19c58882a444b51ea32b587bbda7f8af09` است و Manifest آن Source برابر `39b326690feca1e9cc8b03f81d476cf6f2890d34` و Build Run برابر `46676382191` را نشان می‌دهد.
-- Develop نسبت به Source بسته فعلی 57 commit جلوتر است. Runtime verification مورخ 2026-12-01 مربوط به Package قدیمی‌تر با Source برابر `879680b7b3038b572d2ea131486b32ca5673ade6` بود و PASS آن به Package فعلی منتقل نمی‌شود.
+- Develop نسبت به Source بسته فعلی 59 commit جلوتر است. Runtime verification مورخ 2026-12-01 مربوط به Package قدیمی‌تر با Source برابر `879680b7b3038b572d2ea131486b32ca5673ade6` بود و PASS آن به Package فعلی منتقل نمی‌شود.
 - PR #129 در Develop ادغام شده و پرچم‌های پرداخت فقط در Backend Staging build فعال‌اند؛ هیچ workflow dispatch یا انتشار جدیدی انجام نشده است.
 - پیش از QC رفتاری روی Release جدید، باید Package SHA دقیق، دو Query فقط‌خواندنی Preflight، تأیید مالک برای همان SHA، و سپس Runtime identity، `/up` و `/api/v1/meta` دوباره بررسی شوند.
 - Issue #109 پس از ادغام اصلاح checkout همچنان منتظر تأیید رفتاری روی Staging است؛ Issue #110 بسته شده؛ اصلاح مسیرهای عمیق از PR #112 و سیاست سلسله‌مراتبی از PR #118 در Develop ادغام شده‌اند، اما QC رفتاری Staging آن‌ها هنوز باید ثبت شود.
-- Snappfood طبق تصمیم مالک در 2026-12-02 با نشانگر منبع، روش `online` و Provider `Snappfood` ثبت می‌شود و هنگام پرداخت مشتری Paid است؛ واریز دوره‌ای پلتفرم، رویداد تسویه جداگانه برای هر فاکتور نیست. ADR-019 برای این دامنه superseded شده است.
+- قرارداد هدف Snappfood طبق تصمیم مالک در 2026-12-02 شامل نشانگر منبع، روش `online` و Provider `Snappfood` و وضعیت Paid در زمان ثبت سفارش است؛ اما Package فعلی Staging هنوز رفتار قدیمی `card_to_card` دارد. اصلاح کد در Branch `fix/snappfood-online-provider-payment` و Issue #31 باز است؛ QC این رفتار تا انتشار و تأیید SHA جدید **NOT RUN** می‌ماند. واریز دوره‌ای پلتفرم، رویداد تسویه جداگانه برای هر فاکتور نیست.
 - هیچ SMS واقعی یا پرداخت واقعی بدون مجوز جداگانه انجام نشود. Production همچنان FROZEN / NO TOUCH است.
+
+
+---
+
+## وضعیت اجرایی و Gate جدید QC — 2026-12-03
+
+این بخش بر Snapshotهای قدیمی‌تر Runbook مقدم است. گزارش جامع: [DEVELOPMENT_STATUS_2026-12-03_FA.md](DEVELOPMENT_STATUS_2026-12-03_FA.md).
+
+- PR #139 برای اصلاح Snappfood هنوز باز و Merge نشده است؛ آخرین SHA کد اصلاحی ثبت‌شده `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` است.
+- اجرای CI روی SHA قبلی `813394d...` در PHPStan به علت شرط منطقی زائد شکست خورد؛ شرط در SHA جاری حذف شده است. اجرای کامل روی SHA نهایی باید PASS شود و دو گیت MySQL/InnoDB نیز باید واقعاً اجرا شوند.
+- اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798) از Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan عبور کرد؛ 345 تست Backend موفق و یک fixture قدیمی `InvoiceSmsTest` که Snappfood را `card_to_card` می‌ساخت شکست خورد. Fixture در Commit `f778e28...` به `online` اصلاح شده است؛ اجرای کامل مجدد روی HEAD نهایی و اجرای دو گیت MySQL/InnoDB الزامی است.
+- اجرای نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` با Run #47030871993 کاملاً PASS شد: 110 تست Frontend، 346 تست Backend / 2122 assertion، Pint/PHPStan، Type-check/Build و هر دو گیت MySQL/InnoDB موفق. این فقط CI است؛ QC-05 مربوط به Snappfood همچنان تا Merge، Package دقیق، Preflight، تأیید مالک، انتشار مجاز و Runtime identity verification اجرا نمی‌شود.
+- Package فعلی Staging همچنان Source برابر `39b326690feca1e9cc8b03f81d476cf6f2890d34` را دارد و اصلاح Snappfood را شامل نمی‌شود.
+- سناریوی QC-05 برای Snappfood تا Merge PR #139، ساخت Package از SHA ادغام‌شده، Preflight، تأیید مالک، انتشار مجاز و بررسی Runtime identity باید **BLOCKED / NOT RUN** باقی بماند.
+- هیچ QC با پرداخت واقعی، backfill تاریخی، تغییر دستی Payment ledger یا تأیید دستی فاکتورهای Snappfood انجام نشود.
+- مسیر عمومی Card-to-Card همچنان `pending_review` است؛ Zibal فقط Sandbox/Mock و SMS فقط تست تراکنشی با مجوز و شماره تست تحت کنترل مالک.
+- Production / `otragh3.ir` همچنان **FROZEN / NO TOUCH** است.
+
+### شواهد لازم برای بستن QC-05
+
+1. ثبت Source SHA در `release.json` و تطبیق با SHA ادغام‌شده PR #139.
+2. ثبت دقیقاً یک Payment برای سفارش جدید Snappfood با مبلغ صحیح، Provider=`Snappfood`، وضعیت Paid و زمان پرداخت سمت سرور.
+3. بررسی اینکه نشانگر منبع بعد از ایجاد سفارش قابل تغییر نیست.
+4. بررسی عدم ایجاد Payment تکراری در replay همان درخواست.
+5. Regression مستقل برای Cash، Card Reader، Zibal Verify و Public Card-to-Card `pending_review`.
+6. تأیید اینکه سفارش‌های تاریخی Snappfood `card_to_card` بدون تغییر مانده‌اند.
+

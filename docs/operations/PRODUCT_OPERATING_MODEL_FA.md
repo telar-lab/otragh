@@ -309,3 +309,25 @@ AI در مرحله اول **Decision Support** است، نه اختیار خود
 - اگر فعلاً در دسترس نیست، دسترسی Write را به حداقل افراد لازم محدود کنید، Merge/Deploy را فقط از PR/Workflow مستند انجام دهید، CI را در Workflow انتشار دوباره اجرا کنید و هر bypass را در Handoff ثبت کنید.
 - `deploy/production` فقط از Promotion Workflow و SHA دقیق `deploy/staging` به‌روزرسانی شود.
 - این کنترل جایگزین کامل Branch Protection نیست؛ Issue #39 تا اعمال و راستی‌آزمایی واقعی قواعد باز می‌ماند.
+
+
+---
+
+## الحاقیه اجرایی — 2026-12-03
+
+سیاست و اولویت‌های محصول در این سند ثابت می‌ماند؛ وضعیت روزانه اجرا در [گزارش توسعه 2026-12-03](DEVELOPMENT_STATUS_2026-12-03_FA.md) و ماتریس QC ثبت می‌شود.
+
+### وضعیت P0 در این تاریخ
+- PR #139 برای اصلاح POS Snappfood روی Branch `fix/snappfood-online-provider-payment` باز و Merge نشده است.
+- SHA کد اصلاحی ثبت‌شده: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`. CI اجرای قبلی در PHPStan به علت شرط زائد شکست خورد؛ شرط حذف شده و CI کامل روی SHA جاری باید موفق شود.
+- اجرای کامل بعدی (Run #47030135798) از Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan عبور کرد؛ 345 تست Backend موفق و یک fixture قدیمی InvoiceSmsTest با Snappfood `card_to_card` شکست خورد. Fixture در Commit `f778e28...` به Online اصلاح شده؛ CI کامل روی HEAD نهایی باید دوباره PASS شود.
+- اجرای نهایی CI روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` (Run #47030871993) کامل PASS شد: 110 تست Frontend، 346 تست Backend / 2122 assertion، Pint/PHPStan، Type-check/Build و هر دو گیت MySQL/InnoDB. گام باقی‌مانده، Review/Merge و سپس Release gate مستقل Staging است.
+- بعد از CI و Review، PR به Develop Merge می‌شود؛ سپس Issue #138 برای حفظ مسیر QR `/255` تعیین تکلیف می‌شود.
+- PR #32 به Main تا بررسی کامل Divergence و commitهای منحصربه‌فرد Main مسدود است.
+- انتشار Staging فقط با Workflow رسمی، Preflight فقط‌خواندنی، Package/Source SHA دقیق و تأیید مالک برای همان SHA مجاز است.
+- Package فعلی Staging شامل اصلاح Snappfood نیست و QC آن BLOCKED است.
+
+### ترتیب اولویت پس از این Snapshot
+P0: Release Integrity و Staging QC؛ P1: Production readiness پس از Staging PASS؛ P2: تثبیت و Productization؛ P3: Inventory & Purchasing Intelligence؛ P4: AI Operations؛ P5: Scale.
+
+Production همچنان **FROZEN / NO TOUCH** است. هیچ CI سبز یا Merge به‌تنهایی مجوز انتشار Production ایجاد نمی‌کند.

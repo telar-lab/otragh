@@ -113,3 +113,33 @@ PRD و ROADMAP قدیمی در بخش‌هایی Snapshot تاریخی‌اند�
 - Handoff انتشار و Preflight: [STAGING_RELEASE_HANDOFF.md](payments/STAGING_RELEASE_HANDOFF.md)
 - ADR-019 برای Snappfood POS با تصمیم مالک 2026-12-02 superseded شده است؛ مرجع جاری در ADR و Payment System ثبت شده.
 - Production remains FROZEN / NO TOUCH. هر اقدام Release باید به SHA دقیق و مجوز مالک مقید باشد.
+
+
+## 2026-12-02 — Snappfood payment implementation correction
+
+Owner-confirmed target: Admin POS Snappfood flag + `payment_method=online` + Payment provider `Snappfood` + Paid at order registration. The platform's later merchant payout is not a per-invoice reconciliation event.
+
+Code audit found the previous implementation still forced Snappfood POS orders to `card_to_card` and wrote `manual_settled`. Issue #31 is reopened; correction is in progress on branch `fix/snappfood-online-provider-payment`, based on Develop `0dc325f4667f216baafd54f49d9c7e502149ab84`. The current Staging package source `39b326690feca1e9cc8b03f81d476cf6f2890d34` does not include the fix. Never claim the target behavior is live on Staging until exact-SHA release and QC prove it.
+
+Preserve ordinary POS Cash/Card Reader, Zibal server-side Verify, and public Card-to-Card invoice-link `pending_review`. Do not backfill or manually reconcile legacy Snappfood Card-to-Card records. No Staging dispatch or Production action is included; Production remains FROZEN / NO TOUCH.
+
+
+---
+
+## وضعیت اجرایی جاری — 2026-12-03 (مرجع مقدم بر Snapshotهای قبلی)
+
+پیش از هر اقدام توسعه یا Release، گزارش [DEVELOPMENT_STATUS_2026-12-03_FA.md](operations/DEVELOPMENT_STATUS_2026-12-03_FA.md) را بخوانید. این گزارش مرجع وضعیت جاری PR #139، SHA، CI، Issueها و ترتیب کار است.
+
+- PR #139 هنوز باز و Merge نشده است؛ Branch: `fix/snappfood-online-provider-payment`.
+- آخرین SHA هنگام ثبت این بخش: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
+- اجرای قبلی روی SHA `813394d...` بعد از موفقیت Type-check، 110 تست Frontend، Build و Pint در PHPStan به علت شرط زائد `|| $sourceChanged` شکست خورد. این شرط در SHA جاری حذف شده؛ نتیجه CI روی SHA جاری باید مستقلاً بررسی شود.
+- اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798): Type-check، 110 تست Frontend، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک fixture قدیمی `InvoiceSmsTest` با `card_to_card` شکست خورد. Fixture در Commit `f778e28...` به Online اصلاح شده؛ CI نهایی روی HEAD پس از اصلاح باید کامل PASS شود.
+- CI نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` (Run #47030871993) کاملاً PASS شد: Frontend 110 tests؛ Backend 346 tests / 2122 assertions؛ Pint/PHPStan، Type-check/Build و MySQL/InnoDB idempotency (4/22) و payment concurrency (1/9) همگی PASS. PR #139 هنوز open/unmerged است؛ Staging QC و انتشار همچنان انجام نشده‌اند.
+- CI قبلی دو گیت MySQL/InnoDB را اجرا نکرد؛ تا موفقیت آن‌ها، PR آماده Merge نیست.
+- قرارداد مالک برای Snappfood: source marker + `payment_method=online` + Provider=`Snappfood` + Paid در زمان ثبت سفارش. واریز دوره‌ای پلتفرم تسویه پذیرنده است، نه پرداخت دوم مشتری.
+- Legacy Snappfood `card_to_card` نباید backfill یا دستی reconcile شود.
+- Staging package source ثبت‌شده `39b326690feca1e9cc8b03f81d476cf6f2890d34` این اصلاح را ندارد؛ هیچ QC مربوط به Snappfood تا انتشار و شناسایی SHA دقیق مجاز نیست.
+- Issue #138 برای حفظ مسیر QR `/255` در Develop باز است؛ `/256` نباید بازگردد. PR #32 به Main همچنان مسدود است.
+- Production: **FROZEN / NO TOUCH**. هیچ dispatch، deployment، migration، پرداخت واقعی یا ارسال Bulk SMS انجام نشده است.
+
+نتیجه CI، Merge، بسته‌بندی Staging، انتشار و Runtime QC را جداگانه ثبت کنید. CI سبز به‌تنهایی مجوز Release نیست.
