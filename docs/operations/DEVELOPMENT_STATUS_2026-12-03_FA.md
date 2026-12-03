@@ -5,9 +5,11 @@
 **شاخه تغییر جاری:** `fix/snappfood-online-provider-payment`  
 **SHA کد اصلاحی PR #139:** `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`  
 **توجه:** پس از ثبت این Snapshot، چند Commit مستندسازی روی همان Branch ایجاد شده‌اند؛ SHA کد اصلاحی با SHA نهایی مستندات/Branch یکی نیست.  
-**PR جاری:** [#139 — Record Snappfood POS orders as Online / Snappfood and Paid](https://github.com/telar-lab/otragh/pull/139)  
-**وضعیت ادغام:** باز؛ Merge نشده  
+**PR پیاده‌سازی:** [#139 — Record Snappfood POS orders as Online / Snappfood and Paid](https://github.com/telar-lab/otragh/pull/139) — ادغام‌شده در Develop  
+**وضعیت ادغام:** ادغام شد؛ Squash merge commit برابر `63b332c7951352935e8dabce42a968812a022fc0`  
 **وضعیت انتشار:** هیچ انتشار جدیدی انجام نشده است
+**Develop HEAD پس از Merge:** `63b332c7951352935e8dabce42a968812a022fc0`  
+**CI نهایی PR:** Run #47031543591 روی SHA `3d27313447e66a4c6341d957efbd9f763d5c7f38` — PASS
 
 > این گزارش Snapshot شواهد مخزن و GitHub است. CI سبز، Merge، بسته Staging و QC Runtime چهار رویداد جداگانه‌اند و نباید به‌جای یکدیگر گزارش شوند.
 
@@ -27,7 +29,7 @@
 
 ## 2. وضعیت PR #139 و شواهد CI
 
-PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنای Develop ایجاد شده است.
+PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنای Develop ایجاد شد و در 2026-12-03 با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در Develop ادغام شد.
 
 ### تاریخچه آخرین بررسی
 
@@ -39,6 +41,7 @@ PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنا
 | `aaded9aa0eaf60faf0c7f0d9eaf5e918421360ba` | Failed — Run #47030135798 | Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک تست `InvoiceSmsTest` به‌علت fixture قدیمی Snappfood با `card_to_card` ناموفق شد. دو گیت MySQL/InnoDB به‌علت توقف زودهنگام اجرا نشدند. |
 | `f778e28d5a585d48ee4ef3239bf398f57eddcd20` | اصلاح تست | fixture تست پیامک فاکتور Snappfood به `online` تغییر کرد؛ اجرای CI نهایی روی HEAD بعد از مستندسازی باید بررسی شود. |
 | `52c4bd621755d61de7c637cfc59cf441d4430b8b` | **PASS — Run #47030871993** | Type-check و Build فرانت‌اند موفق؛ 110 تست فرانت‌اند؛ Pint و PHPStan موفق؛ 346 تست Backend با 2122 assertion؛ MySQL/InnoDB idempotency: 4 تست / 22 assertion؛ payment reservation concurrency: 1 تست / 9 assertion؛ همه مراحل موفق. |
+| `3d27313447e66a4c6341d957efbd9f763d5c7f38` | **PASS — Run #47031543591** | CI کامل روی آخرین PR head قبل از Merge؛ تمام مراحل و هر دو گیت MySQL/InnoDB موفق. PR با merge commit `63b332c...` در Develop ادغام شد. |
 
 برای SHA قبلی `813394d...` شواهد زیر ثبت شده است:
 - Frontend Type-check: موفق
@@ -50,7 +53,7 @@ PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنا
 
 اجرای نهایی کامل روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` در Run #47030871993 با نتیجه PASS تمام شد: 110 تست فرانت‌اند، 346 تست Backend / 2122 assertion، Pint، PHPStan، Build، Type-check، گیت MySQL/InnoDB مربوط به Idempotency (4 تست / 22 assertion) و گیت Payment Reservation Concurrency (1 تست / 9 assertion) همگی موفق شدند. این نتیجه فقط CI همان SHA را تأیید می‌کند؛ Merge، بسته Staging، انتشار و Runtime QC هنوز رویدادهای جداگانه‌اند.
 
-### گیت‌های باقی‌مانده PR #139
+### گیت‌های باقی‌مانده پس از Merge PR #139
 
 1. CI کامل روی آخرین SHA سبز شود.
 2. بازبینی نهایی کد سرویس سفارش، اعتبارسنجی POS، UI ادمین، Payment ledger، Audit و Idempotency انجام شود.
