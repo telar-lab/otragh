@@ -35,7 +35,9 @@ PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنا
 |---|---|---|
 | `d493b59c...` | Failed | Pint یک مورد قالب‌بندی در `UpdateAdminOrderRequest.php` گزارش کرد. |
 | `813394d15e25fec19a30f8f64cf050a7ee198ef4` | Failed | Pint موفق شد؛ PHPStan شرط منطقی زائد `|| $sourceChanged` را تشخیص داد. |
-| `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` | در انتظار اجرای/تأیید CI در زمان تهیه گزارش | شرط زائد حذف شده است؛ نتیجه این SHA باید مستقلاً از GitHub Actions خوانده شود. |
+| `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` | شرط PHPStan اصلاح شد | شرط زائد حذف شد؛ اجرای کامل بعدی به تست‌های Backend رسید. |
+| `aaded9aa0eaf60faf0c7f0d9eaf5e918421360ba` | Failed | Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک تست `InvoiceSmsTest` به‌علت fixture قدیمی Snappfood با `card_to_card` ناموفق شد. دو گیت MySQL/InnoDB به‌علت توقف زودهنگام اجرا نشدند. |
+| `f778e28d5a585d48ee4ef3239bf398f57eddcd20` | اصلاح تست | fixture تست پیامک فاکتور Snappfood به `online` تغییر کرد؛ اجرای CI نهایی روی HEAD بعد از مستندسازی باید بررسی شود. |
 
 برای SHA قبلی `813394d...` شواهد زیر ثبت شده است:
 - Frontend Type-check: موفق
