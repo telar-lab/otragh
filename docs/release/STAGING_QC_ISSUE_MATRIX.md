@@ -1,3 +1,16 @@
+> ## Latest verified checkpoint — 2026-12-03 (PR #153 post-merge CI)
+>
+> - PR #153 (documentation-only continuity update) is merged. Merge commit: `251d6d085350f9456ed753dbf1b05ae34d56f492`.
+> - Exact push workflow Run #47105696281 (Backend quality gates, run 695) completed **SUCCESS** on this exact merge SHA. All 15 substantive steps passed: secret scan, PHP/Node setup, backend/frontend dependency installation, frontend type-check, unit tests, production build, backend quality gates, MySQL/InnoDB idempotency/replay gate, payment-reservation concurrency gate, and production frontend dependency audit.
+> - This verifies CI only for this SHA. It does **not** establish a Staging package, deployment, runtime identity, migration, or behavioral QC.
+> - Canonical branches remain: `develop`, `main`, `deploy/frontend`, `deploy/staging`, `deploy/production`. Preserve all five in every inventory and governance record.
+> - No cPanel Poller change, release workflow dispatch, package publication, Staging SQL preflight, exact-package owner approval, deployment, migration, Runtime QC, real payment/SMS, or Production operation has occurred.
+> - Next gate remains owner inspection/recording of only the Staging backend poll/deploy Cron (original schedule and command), followed by temporary control of that Poller if needed. Do not stop Scheduler, Queue, or any Production Cron. Do not dispatch the workflow before Poller control is confirmed.
+> - After a controlled package build, verify Source SHA, Package/Release SHA, manifest, Build Run ID, and package identity at `deploy/staging`; then perform the two read-only Staging SQL preflight checks (both counts must be zero), obtain approval bound to the exact package SHA, restore the Poller, and perform runtime identity and QC.
+> - PR #32 remains blocked; `main` reconciliation remains separate. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+>
+> ---
+
 > ## Latest verified checkpoint — 2026-12-03 (PR #152 post-merge CI)
 >
 > - PR #152 (documentation-only) is merged. Its merge commit / post-merge Develop candidate is `923f5148abfe43f96f019102aac88442847bc395`.
