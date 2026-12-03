@@ -8,7 +8,7 @@
 **PR پیاده‌سازی:** [#139 — Record Snappfood POS orders as Online / Snappfood and Paid](https://github.com/telar-lab/otragh/pull/139) — ادغام‌شده در Develop  
 **وضعیت ادغام:** ادغام شد؛ Squash merge commit برابر `63b332c7951352935e8dabce42a968812a022fc0`  
 **وضعیت انتشار:** هیچ انتشار جدیدی انجام نشده است
-**Develop HEAD پس از Merge:** `63b332c7951352935e8dabce42a968812a022fc0`  
+**Merge commit مربوط به PR #139 در Develop:** `63b332c7951352935e8dabce42a968812a022fc0`  
 **CI نهایی PR:** Run #47031543591 روی SHA `3d27313447e66a4c6341d957efbd9f763d5c7f38` — PASS
 
 > این گزارش Snapshot شواهد مخزن و GitHub است. CI سبز، Merge، بسته Staging و QC Runtime چهار رویداد جداگانه‌اند و نباید به‌جای یکدیگر گزارش شوند.
