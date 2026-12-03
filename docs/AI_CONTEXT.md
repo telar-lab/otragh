@@ -1,3 +1,29 @@
+> # Current Agent Handoff — 2026-12-03
+>
+> **Read this block first on every new conversation.** Do not rely on the previous chat transcript for project state.
+>
+> - Repository: `telar-lab/otragh`; current `develop` HEAD: `a370bb1fa38a078367f86fb5c0ceee969ed9128c`.
+> - PR #139 is merged at `63b332c7951352935e8dabce42a968812a022fc0`; its final CI passed in Run #47031543591.
+> - PR #140 is open but non-mergeable/dirty; CI #47032844222 passed on its own stale/diverged head. Do not merge it directly.
+> - PR #32 remains BLOCKED — DO NOT MERGE. Develop/Main are 594 ahead / 11 behind; Develop/Staging 719 ahead / 114 behind; Develop/Production 719 ahead / 103 behind.
+> - Current Staging branch package HEAD: `f5229d19c58882a444b51ea32b587bbda7f8af09`; recorded package source: `39b326690feca1e9cc8b03f81d476cf6f2890d34`. It does not contain PR #139.
+> - No new Staging dispatch/build/preflight/deployment/Runtime QC occurred in this snapshot. Runtime evidence for older packages must not be reused.
+> - The manual Staging workflow publishes to `deploy/staging`; cPanel poller may deploy automatically. Inspect the poller schedule and owner-controlled preflight gate before any dispatch. Exact package SHA approval is required before migration; deployment then runs `migrate --force`.
+> - Branch protection was disabled in GitHub reads for develop/main/deploy/staging/deploy/production; Issue #39 needs owner/admin attention.
+> - Production and `deploy/production` are FROZEN / NO TOUCH.
+>
+> ## Non-negotiable continuity and task-completion rules
+> 1. No project knowledge, decision, TODO, prompt, or next step may exist only in a chat. GitHub is the source of truth for code/PR/Issue/CI; repository docs are the source of truth for architecture, decisions, operations and handoff.
+> 2. At the end of every task, development, fix, TODO or prompt change, update all affected docs, changelog, status report and this AI context where relevant. Include exact SHA, tests/CI evidence, risks, remaining work and acceptance criteria.
+> 3. On every new conversation, re-read live GitHub and repository docs before acting; never assume a previous conversation's state is current.
+> 4. Keep feature work on short-lived branches targeting develop; require CI and review before merge. Do not merge directly into main or deployment branches.
+> 5. CI PASS is not package PASS, deployment PASS, Runtime PASS or behavioral QC PASS.
+> 6. Never run real payments, customer SMS, bulk SMS, destructive migrations, manual financial backfills or Production operations without explicit per-action authorization.
+> 7. Production remains FROZEN / NO TOUCH. PR #32 remains BLOCKED — DO NOT MERGE until the 11 Main-only commits and branch strategy are reconciled.
+> 8. Staging release must use the official artifact-based workflow, exact Source/Package SHA, owner-approved read-only preflight, poller timing control, exact-SHA approval, runtime identity checks and controlled QC.
+>
+> ---
+>
 # Project AI Context (راهنمای هوش مصنوعی و توسعه‌دهندگان)
 
 این فایل به عنوان مرجع اصلی برای هوش مصنوعی (AI Code Agents) و توسعه‌دهندگان جدید طراحی شده است تا ساختار، پشته فناوری، معماری و اصول حاکم بر پروژه را به سرعت درک کنند.
