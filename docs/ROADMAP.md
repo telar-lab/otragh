@@ -1,6 +1,6 @@
 > ## اولویت اجرایی تأییدشده — 2026-12-03
 >
-> **P0 — Release Integrity / Staging Gate (بدون اجرای انتشار خودکار):**
+> **P0 — Release Integrity / Staging Gate (بدون انتشار یا Migration غیرمجاز):**
 > 1. تازه‌خوانی SHA و وضعیت واقعی Branchها و CI.
 > 2. حل مغایرت مستندات و PR #140؛ PR #140 با وجود CI سبز روی Head خودش، در وضعیت فعلی `dirty` و Diverged است و نباید Merge شود.
 > 3. بررسی و رفع اختلاف Branchها فقط از مسیرهای کنترل‌شده؛ PR #32 همچنان BLOCKED — DO NOT MERGE.
