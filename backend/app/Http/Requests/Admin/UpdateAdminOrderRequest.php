@@ -50,8 +50,7 @@ class UpdateAdminOrderRequest extends FormRequest
                 return;
             }
 
-            $paymentClassificationChanged = ($this->has('payment_method') && $method !== $currentMethod)
-                || $sourceChanged;
+            $paymentClassificationChanged = $this->has('payment_method') && $method !== $currentMethod;
             $isLegacySnappfoodCardToCard = $currentSnappfood
                 && $currentMethod === 'card_to_card';
 
