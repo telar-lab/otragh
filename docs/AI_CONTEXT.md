@@ -133,6 +133,7 @@ Preserve ordinary POS Cash/Card Reader, Zibal server-side Verify, and public Car
 - PR #139 هنوز باز و Merge نشده است؛ Branch: `fix/snappfood-online-provider-payment`.
 - آخرین SHA هنگام ثبت این بخش: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
 - اجرای قبلی روی SHA `813394d...` بعد از موفقیت Type-check، 110 تست Frontend، Build و Pint در PHPStan به علت شرط زائد `|| $sourceChanged` شکست خورد. این شرط در SHA جاری حذف شده؛ نتیجه CI روی SHA جاری باید مستقلاً بررسی شود.
+- اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798): Type-check، 110 تست Frontend، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک fixture قدیمی `InvoiceSmsTest` با `card_to_card` شکست خورد. Fixture در Commit `f778e28...` به Online اصلاح شده؛ CI نهایی روی HEAD پس از اصلاح باید کامل PASS شود.
 - CI قبلی دو گیت MySQL/InnoDB را اجرا نکرد؛ تا موفقیت آن‌ها، PR آماده Merge نیست.
 - قرارداد مالک برای Snappfood: source marker + `payment_method=online` + Provider=`Snappfood` + Paid در زمان ثبت سفارش. واریز دوره‌ای پلتفرم تسویه پذیرنده است، نه پرداخت دوم مشتری.
 - Legacy Snappfood `card_to_card` نباید backfill یا دستی reconcile شود.
