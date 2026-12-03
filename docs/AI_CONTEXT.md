@@ -147,6 +147,7 @@ Preserve ordinary POS Cash/Card Reader, Zibal server-side Verify, and public Car
 
 ## Post-merge update — 2026-12-03
 - PR #139 merged to `develop` at `63b332c7951352935e8dabce42a968812a022fc0` (squash).
+- Final PR-head CI on `3d27313447e66a4c6341d957efbd9f763d5c7f38` passed in Run #47031543591; all checks including MySQL/InnoDB gates succeeded.
 - Final PR-head CI: Run #47031543591 on `3d27313447e66a4c6341d957efbd9f763d5c7f38`, all checks passed.
 - Staging package source is still `39b326690feca1e9cc8b03f81d476cf6f2890d34` and does not contain the merged change. No Staging workflow dispatch, package build, preflight, deployment or runtime QC has occurred.
 - Next release action requires the current exact Develop SHA, a new package/manifest, read-only preflight and owner approval bound to that exact package SHA. Production remains FROZEN / NO TOUCH.
