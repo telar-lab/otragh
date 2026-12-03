@@ -58,7 +58,7 @@
 - Develop در مقایسه با deploy/staging: **714 commit جلو و 114 commit عقب**؛ وضعیت diverged، merge-base برابر 7a2563019adff4fb4be4410c81bada949dad3f71.
 - Develop در مقایسه با main: **589 commit جلو و 11 commit عقب**؛ وضعیت diverged، merge-base برابر fe48031cdb4fdd158759512e991655fcd14b2368.
 
-هیچ‌یک از این شاخه‌ها نباید با push یا merge مستقیم و بدون برنامه reconciliation یکپارچه شوند. PR #32 از Develop به Main همچنان **BLOCKED — DO NOT MERGE** است.
+این اختلاف به معنی مجوز Merge مستقیم دو شاخه نیست. Workflow رسمی Staging در Develop بسته را می‌سازد و اسکریپت انتشار، محتوای بسته را در Worktree جداگانه‌ای بر پایه deploy/staging قرار می‌دهد و سپس Commit بسته را Push می‌کند؛ بنابراین باید فقط از همین مسیر artifact-based استفاده شود، نه merge یا push دستی تاریخچه Develop. PR #32 از Develop به Main همچنان **BLOCKED — DO NOT MERGE** است.
 
 ## 4. وضعیت Staging و Release
 
