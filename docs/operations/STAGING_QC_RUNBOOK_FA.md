@@ -466,6 +466,7 @@ Start Issue #111 on a short-lived branch from refreshed `develop`: write failing
 
 - PR #139 برای اصلاح Snappfood هنوز باز و Merge نشده است؛ آخرین SHA کد اصلاحی ثبت‌شده `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` است.
 - اجرای CI روی SHA قبلی `813394d...` در PHPStan به علت شرط منطقی زائد شکست خورد؛ شرط در SHA جاری حذف شده است. اجرای کامل روی SHA نهایی باید PASS شود و دو گیت MySQL/InnoDB نیز باید واقعاً اجرا شوند.
+- اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798) از Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan عبور کرد؛ 345 تست Backend موفق و یک fixture قدیمی `InvoiceSmsTest` که Snappfood را `card_to_card` می‌ساخت شکست خورد. Fixture در Commit `f778e28...` به `online` اصلاح شده است؛ اجرای کامل مجدد روی HEAD نهایی و اجرای دو گیت MySQL/InnoDB الزامی است.
 - Package فعلی Staging همچنان Source برابر `39b326690feca1e9cc8b03f81d476cf6f2890d34` را دارد و اصلاح Snappfood را شامل نمی‌شود.
 - سناریوی QC-05 برای Snappfood تا Merge PR #139، ساخت Package از SHA ادغام‌شده، Preflight، تأیید مالک، انتشار مجاز و بررسی Runtime identity باید **BLOCKED / NOT RUN** باقی بماند.
 - هیچ QC با پرداخت واقعی، backfill تاریخی، تغییر دستی Payment ledger یا تأیید دستی فاکتورهای Snappfood انجام نشود.
