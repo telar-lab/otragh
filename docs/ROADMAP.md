@@ -2,7 +2,7 @@
 >
 > **P0 — Release Integrity / Staging Gate (بدون انتشار یا Migration غیرمجاز):**
 > 1. تازه‌خوانی SHA و وضعیت واقعی Branchها و CI.
-> 2. Review و تعیین تکلیف PR #141 (docs-only, head `9d7cb540d8e56815de4fecbe7743fb20d378067b`)؛ حل مغایرت مستندات و عدم Merge مستقیم PR #140؛ PR #140 با وجود CI سبز روی Head خودش، در وضعیت فعلی `dirty` و Diverged است و نباید Merge شود.
+> 2. Review و تعیین تکلیف PR #141 (docs-only, Head جاری را از GitHub بخوان؛ SHA خودارجاعی در Roadmap ثبت نمی‌شود)؛ حل مغایرت مستندات و عدم Merge مستقیم PR #140؛ PR #140 با وجود CI سبز روی Head خودش، در وضعیت فعلی `dirty` و Diverged است و نباید Merge شود.
 > 3. بررسی و رفع اختلاف Branchها فقط از مسیرهای کنترل‌شده؛ PR #32 همچنان BLOCKED — DO NOT MERGE.
 > 4. بررسی وضعیت poll/deploy Cron پیش از هر workflow dispatch؛ تأیید Preflight فقط‌خواندنی و مقید به SHA دقیق Package؛ هیچ انتشار/مهاجرت بدون گیت‌های کامل.
 > 5. پس از تأیید و انتشار مجاز Staging، بررسی Runtime identity و اجرای QC ماتریسی با داده مصنوعی.
