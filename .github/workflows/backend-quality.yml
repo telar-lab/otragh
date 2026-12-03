@@ -64,6 +64,9 @@ jobs:
       - name: Build production frontend
         run: npm run build
 
+      - name: Test frontend cPanel packaging, deployment, and pull trigger
+        run: bash ops/ci/test-frontend-deployment.sh
+
       - name: Run backend quality gates
         run: bash ops/ci/test-backend-quality.sh
 
