@@ -1,3 +1,16 @@
+## 2026-12-03 — Staging readiness refresh
+
+- Exact current Develop HEAD `2dc1dccb3a03f28abcf0ebeb1e9f85601a3bff9f`; post-merge Push CI Run #47100612176 SUCCESS on that SHA.
+- PR #151 documentation refresh merged; exact PR-head CI #47100178203 SUCCESS.
+- Five canonical branches and all HEADs rechecked; all report protection=false.
+- Develop/Main diverged 603/12; Develop/Staging 728/114; Develop/Production 728/103.
+- Current Staging manifest remains historical source/release `39b326690feca1e9cc8b03f81d476cf6f2890d34`, Run #46676382191.
+- Official backend release workflow is manual from Develop and publishes an artifact commit to deploy/staging. cPanel Staging poll/deploy Cron can deploy it automatically.
+- Mandatory release order: control only Staging backend poll/deploy Cron; dispatch official workflow; record exact package SHA/manifest; run both read-only Staging SQL checks (both zero); bind owner approval to exact package SHA; restore Cron; verify runtime identity/health; run QC.
+- No new Staging package, preflight, approval, deployment, migration, runtime QC, real payment/SMS or Production operation occurred.
+- 97 branch refs (five canonical + 92 non-canonical); no non-canonical branch deleted. Only open PR #32 remains blocked. 32 open issues including deferred #6; 31 in active scope.
+- Production remains FROZEN / NO TOUCH.
+
 ## [Unreleased] - تازه‌سازی مرجع Release Staging و تداوم — 2026-12-03
 
 ### Current verified state
