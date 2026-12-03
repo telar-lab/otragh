@@ -11,6 +11,7 @@
 
 ### Verification / Release
 - PR #139 در Branch `fix/snappfood-online-provider-payment` با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در `develop` ادغام شد.
+- CI نهایی روی آخرین PR head پیش از Merge، SHA `3d27313447e66a4c6341d957efbd9f763d5c7f38` با Run #47031543591 کاملاً PASS شد؛ همه گیت‌ها از جمله MySQL/InnoDB اجرا و موفق شدند.
 - SHA اصلاح اصلی منطق پرداخت: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`؛ SHA اصلاح fixture تست پیامک: `f778e28d5a585d48ee4ef3239bf398f57eddcd20`.
 - CI روی SHA `813394d...` در PHPStan به علت شرط منطقی زائد شکست خورد؛ شرط در SHA `f2c48bb...` حذف شد. اجرای کامل روی HEAD بعدی `aaded9aa...`: Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan موفق شدند؛ 345 تست Backend موفق و یک تست قدیمی InvoiceSmsTest به‌علت fixture Snappfood با `card_to_card` شکست خورد. Fixture در `f778e28...` به `online` اصلاح شد؛ اجرای نهایی روی SHA `52c4bd...` با Run #47030871993 PASS شد؛ جزئیات کامل در گزارش وضعیت توسعه ثبت شده است.
 - اجرای نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` با Run #47030871993 کاملاً PASS شد: 110 تست Frontend؛ 346 تست Backend / 2122 assertions؛ Pint، PHPStan، Type-check، Build و دو گیت MySQL/InnoDB (4 تست / 22 assertion برای idempotency و 1 تست / 9 assertion برای concurrency). CI سبز به معنی Merge یا Staging Runtime PASS نیست.
