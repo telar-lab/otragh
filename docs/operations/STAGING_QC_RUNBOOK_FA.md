@@ -464,19 +464,19 @@ Start Issue #111 on a short-lived branch from refreshed `develop`: write failing
 
 این بخش بر Snapshotهای قدیمی‌تر Runbook مقدم است. گزارش جامع: [DEVELOPMENT_STATUS_2026-12-03_FA.md](DEVELOPMENT_STATUS_2026-12-03_FA.md).
 
-- PR #139 برای اصلاح Snappfood هنوز باز و Merge نشده است؛ آخرین SHA کد اصلاحی ثبت‌شده `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` است.
+- PR #139 با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در Develop ادغام شده است؛ CI نهایی PR head با Run #47031543591 PASS شد.
 - اجرای CI روی SHA قبلی `813394d...` در PHPStan به علت شرط منطقی زائد شکست خورد؛ شرط در SHA جاری حذف شده است. اجرای کامل روی SHA نهایی باید PASS شود و دو گیت MySQL/InnoDB نیز باید واقعاً اجرا شوند.
 - اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798) از Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan عبور کرد؛ 345 تست Backend موفق و یک fixture قدیمی `InvoiceSmsTest` که Snappfood را `card_to_card` می‌ساخت شکست خورد. Fixture در Commit `f778e28...` به `online` اصلاح شده است؛ اجرای کامل مجدد روی HEAD نهایی و اجرای دو گیت MySQL/InnoDB الزامی است.
 - اجرای نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` با Run #47030871993 کاملاً PASS شد: 110 تست Frontend، 346 تست Backend / 2122 assertion، Pint/PHPStan، Type-check/Build و هر دو گیت MySQL/InnoDB موفق. این فقط CI است؛ QC-05 مربوط به Snappfood همچنان تا Merge، Package دقیق، Preflight، تأیید مالک، انتشار مجاز و Runtime identity verification اجرا نمی‌شود.
 - Package فعلی Staging همچنان Source برابر `39b326690feca1e9cc8b03f81d476cf6f2890d34` را دارد و اصلاح Snappfood را شامل نمی‌شود.
-- سناریوی QC-05 برای Snappfood تا Merge PR #139، ساخت Package از SHA ادغام‌شده، Preflight، تأیید مالک، انتشار مجاز و بررسی Runtime identity باید **BLOCKED / NOT RUN** باقی بماند.
+- Merge PR #139 انجام شده، اما سناریوی QC-05 برای Snappfood تا ساخت Package از SHA دقیق Develop، Preflight، تأیید مالک، انتشار مجاز و بررسی Runtime identity باید **BLOCKED / NOT RUN** باقی بماند.
 - هیچ QC با پرداخت واقعی، backfill تاریخی، تغییر دستی Payment ledger یا تأیید دستی فاکتورهای Snappfood انجام نشود.
 - مسیر عمومی Card-to-Card همچنان `pending_review` است؛ Zibal فقط Sandbox/Mock و SMS فقط تست تراکنشی با مجوز و شماره تست تحت کنترل مالک.
 - Production / `otragh3.ir` همچنان **FROZEN / NO TOUCH** است.
 
 ### شواهد لازم برای بستن QC-05
 
-1. ثبت Source SHA در `release.json` و تطبیق با SHA ادغام‌شده PR #139.
+1. ثبت Source SHA فعلی Develop در `release.json` و تطبیق با merge commit `63b332c...` و تاریخچه آن.
 2. ثبت دقیقاً یک Payment برای سفارش جدید Snappfood با مبلغ صحیح، Provider=`Snappfood`، وضعیت Paid و زمان پرداخت سمت سرور.
 3. بررسی اینکه نشانگر منبع بعد از ایجاد سفارش قابل تغییر نیست.
 4. بررسی عدم ایجاد Payment تکراری در replay همان درخواست.
