@@ -3,11 +3,11 @@
 مرجع جامع وضعیت: [گزارش توسعه 2026-12-03](../operations/DEVELOPMENT_STATUS_2026-12-03_FA.md).
 
 ### PR #139 و CI
-- PR #139 با عنوان `[PAYMENTS] Record Snappfood POS orders as Online / Snappfood and Paid` روی `fix/snappfood-online-provider-payment` باز و Merge نشده است.
+- PR #139 با عنوان `[PAYMENTS] Record Snappfood POS orders as Online / Snappfood and Paid` با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در Develop ادغام شده است.
 - SHA کد اصلاحی پس از رفع ایراد PHPStan: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
 - CI روی SHA قبلی `813394d15e25fec19a30f8f64cf050a7ee198ef4` در Pint موفق شد و سپس PHPStan به علت شرط زائد `|| $sourceChanged` شکست خورد. این شرط در SHA کد جاری حذف شده؛ نتیجه CI روی SHA جاری هنوز باید مستقلاً تأیید شود.
 - اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798): Type-check، 110 تست Frontend، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک fixture قدیمی InvoiceSmsTest با Snappfood `card_to_card` شکست خورد. Fixture در Commit `f778e28...` به Online اصلاح شده است؛ CI مجدد روی HEAD نهایی لازم است و MySQL/InnoDB gates هنوز باید PASS شوند.
-- اجرای نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` با Run #47030871993 کاملاً PASS شد: Frontend 110 tests؛ Backend 346 tests / 2122 assertions؛ Pint، PHPStan، Type-check، Build؛ MySQL/InnoDB idempotency 4 tests / 22 assertions و payment reservation concurrency 1 test / 9 assertions. PR هنوز Merge نشده؛ Staging package/Preflight/owner approval/Runtime QC همچنان انجام نشده‌اند.
+- اجرای نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` با Run #47030871993 کاملاً PASS شد: Frontend 110 tests؛ Backend 346 tests / 2122 assertions؛ Pint، PHPStan، Type-check، Build؛ MySQL/InnoDB idempotency 4 tests / 22 assertions و payment reservation concurrency 1 test / 9 assertions. PR ادغام شده است؛ Staging package/Preflight/owner approval/Runtime QC همچنان انجام نشده‌اند.
 - روی SHA قبلی، Frontend Type-check، 110 تست Frontend، Frontend Build و Pint موفق بودند. دو گیت MySQL/InnoDB به علت توقف Job پیش از رسیدن به آن‌ها اجرا نشدند.
 - تا CI کامل و Review موفق، PR Merge نشود.
 
@@ -15,7 +15,7 @@
 - Source فعلی Package ثبت‌شده Staging: `39b326690feca1e9cc8b03f81d476cf6f2890d34`؛ شامل اصلاح PR #139 نیست.
 - هیچ Workflow dispatch، Package build جدید، Preflight جدید یا Deployment جدید در این مرحله انجام نشده است.
 - Runtime PASS مورخ 2026-12-01 به این Package یا SHAهای جدید قابل تعمیم نیست.
-- پس از Merge باید از Workflow رسمی Backend Staging publisher بسته ساخته شود؛ سپس Package SHA، Source SHA و Manifest ثبت، Preflight فقط‌خواندنی اجرا و تأیید مالک برای همان SHA اخذ شود. هر تغییر SHA این گیت را باطل می‌کند.
+- پس از Merge انجام‌شده باید از Develop فعلی و Workflow رسمی Backend Staging publisher بسته جدید ساخته شود؛ سپس Package SHA، Source SHA و Manifest ثبت، Preflight فقط‌خواندنی اجرا و تأیید مالک برای همان SHA اخذ شود. هر تغییر SHA این گیت را باطل می‌کند.
 - PR #32 به Main مسدود باقی می‌ماند تا Divergence و Commitهای منحصربه‌فرد Main تعیین تکلیف شوند. Issue #138 برای حفظ مسیر QR `/255` در Develop باز است؛ `/256` نباید بازگردد.
 
 ### محدودیت‌ها
