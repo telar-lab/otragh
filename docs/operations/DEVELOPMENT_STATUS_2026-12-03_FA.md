@@ -1,0 +1,152 @@
+# گزارش وضعیت توسعه و تحویل Otragh
+
+**تاریخ Snapshot:** 2026-12-03  
+**مخزن:** `telar-lab/otragh`  
+**شاخه تغییر جاری:** `fix/snappfood-online-provider-payment`  
+**آخرین SHA ثبت‌شده هنگام تهیه این گزارش:** `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`  
+**PR جاری:** [#139 — Record Snappfood POS orders as Online / Snappfood and Paid](https://github.com/telar-lab/otragh/pull/139)  
+**وضعیت ادغام:** باز؛ Merge نشده  
+**وضعیت انتشار:** هیچ انتشار جدیدی انجام نشده است
+
+> این گزارش Snapshot شواهد مخزن و GitHub است. CI سبز، Merge، بسته Staging و QC Runtime چهار رویداد جداگانه‌اند و نباید به‌جای یکدیگر گزارش شوند.
+
+---
+
+## 1. خلاصه اجرایی
+
+تمرکز توسعه فعلی، اصلاح قرارداد مالی سفارش‌های POS اسنپ‌فود و سپس تکمیل Release Integrity و پذیرش Staging است. کارهای توسعه‌ای جدید نباید پیش از عبور از این گیت مالی/انتشار به‌صورت موازی و پراکنده شروع شوند.
+
+تصمیم قطعی مالک محصول برای Snappfood:
+- سفارش در POS با نشانگر منبع Snappfood مشخص می‌شود.
+- روش پرداخت سفارش `online` است.
+- Provider پرداخت `Snappfood` ثبت می‌شود.
+- چون مشتری هنگام ثبت سفارش در پلتفرم اسنپ‌فود پرداخت کرده، فاکتور از همان لحظه Paid است.
+- واریز دوره‌ای پلتفرم به پذیرنده، تسویه پلتفرم با کسب‌وکار است؛ نه پرداخت دوم مشتری و نه تأیید دستی هر فاکتور.
+- سوابق قدیمی Snappfood با `card_to_card` نباید به‌صورت خودکار تغییر یا backfill شوند.
+
+## 2. وضعیت PR #139 و شواهد CI
+
+PR #139 روی شاخه `fix/snappfood-online-provider-payment` و بر مبنای Develop ایجاد شده است.
+
+### تاریخچه آخرین بررسی
+
+| SHA بررسی‌شده | نتیجه | شواهد |
+|---|---|---|
+| `d493b59c...` | Failed | Pint یک مورد قالب‌بندی در `UpdateAdminOrderRequest.php` گزارش کرد. |
+| `813394d15e25fec19a30f8f64cf050a7ee198ef4` | Failed | Pint موفق شد؛ PHPStan شرط منطقی زائد `|| $sourceChanged` را تشخیص داد. |
+| `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` | در انتظار اجرای/تأیید CI در زمان تهیه گزارش | شرط زائد حذف شده است؛ نتیجه این SHA باید مستقلاً از GitHub Actions خوانده شود. |
+
+برای SHA قبلی `813394d...` شواهد زیر ثبت شده است:
+- Frontend Type-check: موفق
+- Frontend Unit Tests: تعداد 110 تست، 110 موفق، صفر ناموفق
+- Production Frontend Build: موفق
+- Pint: 387 فایل، موفق
+- PHPStan: ناموفق به علت شرط منطقی زائد در فایل درخواست ویرایش سفارش ادمین
+- دو گیت MySQL/InnoDB به دلیل توقف زودهنگام Job اجرا نشدند.
+
+این نتایج به SHA قبلی تعلق دارند و به‌تنهایی موفقیت SHA فعلی `f2c48bb...` را اثبات نمی‌کنند. پس از اجرای مجدد باید تمام Checkها، به‌خصوص PHPStan و دو گیت MySQL/InnoDB، روی همان SHA بررسی شوند.
+
+### گیت‌های باقی‌مانده PR #139
+
+1. CI کامل روی آخرین SHA سبز شود.
+2. بازبینی نهایی کد سرویس سفارش، اعتبارسنجی POS، UI ادمین، Payment ledger، Audit و Idempotency انجام شود.
+3. تست‌ها ثابت کنند برای سفارش Snappfood دقیقاً یک Payment با مبلغ درست و وضعیت Paid ایجاد می‌شود.
+4. Cash، Card Reader، Zibal Verify و Public Card-to-Card `pending_review` بدون تغییر ناخواسته باقی بمانند.
+5. PR پس از Review و CI موفق به Develop ادغام شود.
+
+## 3. وضعیت شاخه‌ها و Release
+
+- شاخه توسعه اصلی: `develop`
+- نقطه مبنای شاخه اصلاح Snappfood: `0dc325f4667f216baafd54f49d9c7e502149ab84`
+- Source SHA بسته Staging ثبت‌شده در Snapshot قبلی: `39b326690feca1e9cc8b03f81d476cf6f2890d34`
+- بسته Staging فعلی شامل اصلاح PR #139 نیست.
+- گزارش Runtime PASS مورخ 2026-12-01 مربوط به بسته قبلی است و برای Source/Package جدید اعتبار خودکار ندارد.
+- PR #32 از Develop به Main همچنان مسدود است؛ ابتدا باید اختلاف تاریخچه و Commitهای منحصربه‌فرد Main بررسی و تصمیم‌گیری شود.
+- Issue #138 برای انتقال کنترل‌شده صفحه QR با مسیر `/255` به Develop باز است؛ مسیر `/256` که مالک حذف آن را خواسته، نباید بازگردد.
+
+**هیچ Workflow انتشار، Deployment، Migration، تغییر Secret یا عملیات روی Production در این مرحله انجام نشده است.**
+
+## 4. اولویت‌های توسعه
+
+### P0 — Release Integrity و تکمیل پذیرش Staging
+
+1. تکمیل و Merge ایمن PR #139 پس از CI و Review.
+2. تعیین تکلیف Issue #138 و حفظ دقیق مسیر `/255`؛ بدون بازگرداندن `/256`.
+3. جلوگیری از Merge عجولانه PR #32 تا حل Divergence شاخه Main.
+4. ساخت بسته Staging از Develop با Workflow رسمی و ثبت Source SHA، Package SHA و Manifest.
+5. اجرای Preflight فقط‌خواندنی روی همان Release دقیق و دریافت تأیید مالک مقید به SHA.
+6. انتشار Staging فقط پس از مجوز صریح و سپس QC سناریوهای پرداخت، POS، حساب مشتری، SMS و مسیرهای محافظت‌شده.
+7. ثبت PASS/FAIL/BLOCKED/NOT RUN برای هر Issue با شواهد قابل ردیابی.
+
+### P1 — آمادگی Production، فقط پس از Staging PASS
+
+- رفع و پذیرش باقی‌مانده‌های امنیتی، نشست، پرداخت، پیامک و گزارش‌ها.
+- تکمیل Branch Rules/Required Checks از طریق مالک/ادمین و راستی‌آزمایی واقعی Issue #39.
+- تهیه برنامه Rollback، Backup/Restore و پایش قبل از هر تصمیم انتشار.
+- Production فقط با مجوز مستقل و موردی مالک قابل بررسی است.
+
+### P2 — تثبیت و Productization
+
+- کاهش بدهی فنی و تثبیت مسیرهای پرتکرار POS، سفارش، فاکتور، مشتری و گزارش.
+- استانداردسازی Onboarding، تنظیمات هر کسب‌وکار، Feature Flags، پشتیبانی و مستندات تحویل.
+- حفظ معماری Modular Monolith + Laravel API + React/TypeScript SPA و مدل Single-tenant per deployment؛ بازنویسی یا Multi-tenant بدون ADR و نیاز اثبات‌شده در اولویت نیست.
+
+### P3 — Inventory & Purchasing Intelligence
+
+- طراحی مدل مواد اولیه، رسپی/مصرف، خرید، موجودی و ضایعات با فرض‌های قابل مشاهده.
+- اتصال فروش ثبت‌شده به برآورد مصرف، بدون وانمودکردن دقتی که داده عملیاتی پشتیبانی نمی‌کند.
+- پیشنهاد خرید و آماده‌سازی با تأیید مدیر؛ هیچ سفارش خرید خودکار بدون تأیید انسانی.
+
+### P4 — AI Operations
+
+- گزارش روزانه و تحلیل روند، پیش‌بینی و پیشنهادهای قابل توضیح.
+- پیش‌نویس محتوا و کمپین؛ انتشار یا ارسال بیرونی فقط با تأیید انسانی و Audit.
+- توسعه AI پس از تثبیت داده‌ها و فرایندهای پایه، نه به‌عنوان جایگزین آن‌ها.
+
+### P5 — Scale
+
+- تکرار استقرار برای چند مشتری مستقل و خودکارسازی Onboarding، Upgrade، Backup و Monitoring.
+- بررسی Multi-tenant فقط در صورت اثبات نیاز تجاری و با ADR مستقل.
+
+## 5. ماتریس مهم Issueها
+
+| Issue | موضوع | وضعیت کلی |
+|---|---|---|
+| #139 / #31 | طبقه‌بندی پرداخت Snappfood | اصلاح در PR؛ CI/Review/Merge و سپس Staging QC باقی است |
+| #138 | حفظ QR landing page `/255` | باز؛ پیش‌نیاز ادغام امن با Main |
+| #32 | Develop → Main | مسدود؛ Divergence باید بررسی شود |
+| #33 | انتشار Develop به Staging و QC کامل | Release gate؛ نیازمند SHA دقیق و تأیید مالک |
+| #82 | وضعیت پرداخت POS | کدهای Cash/Card Reader یکپارچه؛ QC ماتریسی باقی است |
+| #37 / #56 | Zibal و Payment Links | پیاده‌سازی یکپارچه؛ Sandbox QC باقی است |
+| #41–#43 / #49–#51 / #115 | Payment Core و Callback | کد یکپارچه؛ QC چرخه کامل و هم‌زمانی باقی است |
+| #79 | POS Draft lifecycle | بخش عمده کد یکپارچه؛ QC بازیابی/Reset/Logout باقی است |
+| #83 | حساب مشتری و چرخه فاکتور/پرداخت | بخشی یکپارچه؛ QC جزئیات فاکتور، نشست و جداسازی مشتری باقی است |
+| #30 / #36 | پیامک فاکتور | مسیر و سرویس نیازمند QC کنترل‌شده؛ Bulk SMS خارج از Scope |
+| #20–#23 | نشست و Rate Limit / OTP | کدهای اصلی یکپارچه؛ QC عملیاتی/امنیتی باقی است |
+| #97 / #109 / #111 / #114 | ویرایش فاکتور، Checkout و Routing | اصلاحات کد یکپارچه؛ پذیرش Staging باقی است |
+| #39 | Branch Protection | نیازمند اقدام مالک/ادمین و راستی‌آزمایی |
+| #6 | کمپین پیامکی | طبق تصمیم مالک Deferred؛ مانع Release فعلی نیست |
+
+این جدول خلاصه است؛ وضعیت پذیرش هر مورد باید با Issue و [ماتریس QC](../release/STAGING_QC_ISSUE_MATRIX.md) تطبیق داده شود.
+
+## 6. محدودیت‌های ایمنی غیرقابل‌تخطی
+
+- `deploy/production`، دامنه Production، DB، cPanel، Cron و Secretهای Production: **FROZEN / NO TOUCH**.
+- هیچ پرداخت واقعی، ارسال کمپین/Bulk SMS، Migration یا اصلاح دستی داده مالی تاریخی در این مرحله انجام نشود.
+- Snappfood legacy `card_to_card` backfill یا reconcile نشود.
+- Zibal فقط در Sandbox/Mock و با تأیید قطعی محیط تست بررسی شود.
+- SMS فقط تست تراکنشی و operator-initiated با شماره تست تحت کنترل مالک؛ هیچ ارسال واقعی بدون مجوز جداگانه.
+- تأیید Release فقط برای SHA دقیق معتبر است؛ با تغییر SHA باید Preflight و تأیید مربوط به همان SHA تکرار شود.
+- CI Green به معنی Staging Verified یا Production Ready نیست.
+
+## 7. مرجع و نگهداری گزارش
+
+- [Product Operating Model](PRODUCT_OPERATING_MODEL_FA.md)
+- [Staging QC Issue Matrix](../release/STAGING_QC_ISSUE_MATRIX.md)
+- [Staging QC Runbook](STAGING_QC_RUNBOOK_FA.md)
+- [Payment Release Handoff](../payments/STAGING_RELEASE_HANDOFF.md)
+- [Payment System](../PAYMENT_SYSTEM.md)
+- [AI Context](../AI_CONTEXT.md)
+- [Changelog](../CHANGELOG.md)
+
+هر به‌روزرسانی بعدی باید تاریخ، Branch، SHA، PR، نتیجه CI دقیق، وضعیت Staging و اقدام بعدی را ثبت کند. Snapshotهای قدیمی حذف نشوند؛ با گزارش جدید جایگزین مفهومی شوند.
