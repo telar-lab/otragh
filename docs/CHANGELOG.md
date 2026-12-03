@@ -1,3 +1,26 @@
+## [Unreleased] - تازه‌سازی مرجع Release Staging و تداوم — 2026-12-03
+
+### Current verified state
+- پنج شاخه Canonical: `develop`, `main`, `deploy/frontend`, `deploy/staging`, `deploy/production`; HEADها و وضعیت حفاظت در Snapshot جاری گزارش وضعیت ثبت شده‌اند.
+- Develop candidate `4099ccaa205e41dd4b79883435d209e2096cfb97`؛ Push CI Run #47095263239 روی همین SHA دقیقاً SUCCESS.
+- Develop/Main diverged: 602 ahead / 12 behind؛ PR #32 همچنان BLOCKED — DO NOT MERGE.
+- Develop/Staging diverged: 727 ahead / 114 behind؛ Develop/Production diverged: 727 ahead / 103 behind.
+- Staging manifest فعلی هنوز source/release `39b326690feca1e9cc8b03f81d476cf6f2890d34` و Run #46676382191 را ثبت می‌کند؛ candidate جدید هنوز package/deploy نشده است.
+- Workflow رسمی Backend فقط workflow_dispatch از develop را می‌پذیرد و artifact را به deploy/staging منتشر می‌کند. Poller سی‌پنل می‌تواند پس از انتشار آن را دریافت و deploy کند.
+- تمام پنج شاخه Canonical در GitHub با protected=false گزارش شدند؛ Issue #39 نیازمند Owner/Admin است.
+- هیچ Staging dispatch، package جدید، Poller action، preflight، deployment، migration، runtime QC، پرداخت/SMS واقعی یا Production operation انجام نشده است.
+- Issue #6 Deferred است؛ 30 Issue دیگر در Scope جاری باقی است. 91 شاخه غیرCanonical نیازمند ممیزی/پاک‌سازی هستند؛ هیچ شاخه‌ای در این مرحله حذف نشده است.
+
+### Next gates
+1. کنترل Poller cPanel و حفظ روش بازگردانی.
+2. اجرای Workflow رسمی روی develop و ثبت exact source/package SHA و manifest.
+3. دو Query فقط‌خواندنی preflight با نتیجه صفر.
+4. تأیید مالک برای package SHA دقیق در تنظیم خصوصی Staging.
+5. فعال‌سازی Poller، تأیید runtime identity و اجرای QC ماتریس Issue #33.
+6. Production تا تصمیم و مجوز جداگانه FROZEN / NO TOUCH باقی می‌ماند.
+
+---
+
 ## [Unreleased] - ممیزی تداوم، Branchها و Release Gate — 2026-12-03
 
 ### Current verified state
