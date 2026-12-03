@@ -1,3 +1,14 @@
+> ## Latest authoritative checkpoint — 2026-12-03 (Develop CI #699; Staging not yet released)
+>
+> - Current `develop` candidate: `96bfce6663bcd67985161b5f88b31792b1ff9e59`; exact post-merge quality Run #699 (`47147223321`) completed **SUCCESS**. This confirms automated code gates only, not Staging deployment or behavioral QC.
+> - PR #156 reconciles the active cPanel topology in the normative Delivery Law and deployment runbooks. Its exact-head CI Run #701 (`47150567061`) is being checked separately; do not claim PASS until completed.
+> - Active Staging topology: one Backend cPanel repository/poller. The Backend release workflow builds and bundles the SPA with Laravel. No separate Frontend repository/Cron is confirmed for this host. Keep all five canonical branches in reports; `deploy/frontend` is tracked but its standalone cPanel deployment guide is historical/inactive for this host.
+> - Current `deploy/staging` package HEAD remains `f5229d19c58882a444b51ea32b587bbda7f8af09`, manifest source `39b326690feca1e9cc8b03f81d476cf6f2890d34`, build Run #46676382191. This is a historical package, not the current Develop candidate.
+> - No new package, preflight, exact-package approval, poller change, deployment, migration, runtime identity verification, or behavioral QC has occurred. The owner must first provide a fresh Cron Jobs screenshot showing the exact Staging backend poll/deploy command and original schedule. Do not edit any Cron until positively identified.
+> - Production and `deploy/production` remain **FROZEN / NO TOUCH**. Owner-led Staging testing and explicit confirmation are mandatory before any separate Production decision; every Production deployment requires its own explicit owner approval.
+>
+> ---
+
 > ## Latest verified checkpoint — 2026-12-03 (PR #154 post-merge CI)
 >
 > - PR #154 (documentation-only continuity update) is merged. Merge commit and exact current Develop candidate: `0dd7f1dbdc45ab216c893436a5e7bb3dbf605ef1`.
