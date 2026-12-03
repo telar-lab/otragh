@@ -465,11 +465,11 @@ Start Issue #111 on a short-lived branch from refreshed `develop`: write failing
 این بخش بر Snapshotهای قدیمی‌تر Runbook مقدم است. گزارش جامع: [DEVELOPMENT_STATUS_2026-12-03_FA.md](DEVELOPMENT_STATUS_2026-12-03_FA.md).
 
 - PR #139 با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در Develop ادغام شده است؛ CI نهایی PR head با Run #47031543591 PASS شد.
-- اجرای CI روی SHA قبلی `813394d...` در PHPStan به علت شرط منطقی زائد شکست خورد؛ شرط در SHA جاری حذف شده است. اجرای کامل روی SHA نهایی باید PASS شود و دو گیت MySQL/InnoDB نیز باید واقعاً اجرا شوند.
+- تاریخچه CI: اجرای `813394d...` در PHPStan شکست خورد؛ شرط در `f2c48bb...` اصلاح شد. اجرای نهایی روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` با Run #47031543591 پس از اصلاح fixture تست، کاملاً PASS شد.
 - اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798) از Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan عبور کرد؛ 345 تست Backend موفق و یک fixture قدیمی `InvoiceSmsTest` که Snappfood را `card_to_card` می‌ساخت شکست خورد. Fixture در Commit `f778e28...` به `online` اصلاح شده است؛ اجرای کامل مجدد روی HEAD نهایی و اجرای دو گیت MySQL/InnoDB الزامی است.
-- اجرای نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` با Run #47030871993 کاملاً PASS شد: 110 تست Frontend، 346 تست Backend / 2122 assertion، Pint/PHPStan، Type-check/Build و هر دو گیت MySQL/InnoDB موفق. این فقط CI است؛ QC-05 مربوط به Snappfood همچنان تا Merge، Package دقیق، Preflight، تأیید مالک، انتشار مجاز و Runtime identity verification اجرا نمی‌شود.
+- اجرای نهایی روی SHA `3d27313447e66a4c6341d957efbd9f763d5c7f38` با Run #47031543591 کاملاً PASS شد؛ تمام مراحل و هر دو گیت MySQL/InnoDB موفق بودند. این فقط CI است؛ QC-05 مربوط به Snappfood تا Package دقیق، Preflight، تأیید مالک، انتشار مجاز و Runtime identity verification اجرا نمی‌شود.
 - Package فعلی Staging همچنان Source برابر `39b326690feca1e9cc8b03f81d476cf6f2890d34` را دارد و اصلاح Snappfood را شامل نمی‌شود.
-- Merge PR #139 انجام شده، اما سناریوی QC-05 برای Snappfood تا ساخت Package از SHA دقیق Develop، Preflight، تأیید مالک، انتشار مجاز و بررسی Runtime identity باید **BLOCKED / NOT RUN** باقی بماند.
+- PR #139 ادغام شده است، اما سناریوی QC-05 برای Snappfood تا ساخت Package از SHA دقیق Develop، Preflight، تأیید مالک، انتشار مجاز و بررسی Runtime identity باید **BLOCKED / NOT RUN** باقی بماند.
 - هیچ QC با پرداخت واقعی، backfill تاریخی، تغییر دستی Payment ledger یا تأیید دستی فاکتورهای Snappfood انجام نشود.
 - مسیر عمومی Card-to-Card همچنان `pending_review` است؛ Zibal فقط Sandbox/Mock و SMS فقط تست تراکنشی با مجوز و شماره تست تحت کنترل مالک.
 - Production / `otragh3.ir` همچنان **FROZEN / NO TOUCH** است.
