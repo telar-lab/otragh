@@ -5,7 +5,7 @@
 > - Repository: `telar-lab/otragh`; current `develop` HEAD: `a370bb1fa38a078367f86fb5c0ceee969ed9128c`.
 > - PR #139 is merged at `63b332c7951352935e8dabce42a968812a022fc0`; its final CI passed in Run #47031543591.
 > - PR #140 is open but non-mergeable/dirty; CI #47032844222 passed on its own stale/diverged head. Do not merge it directly.
-> - PR #141 is the current documentation-only continuity PR, targeting develop; head SHA `9d7cb540d8e56815de4fecbe7743fb20d378067b`; it changes 8 documentation files and has no backend-quality CI run because the workflow path filter excludes those paths. Review it before merge; do not claim CI PASS.
+> - PR #141 is the current documentation-only continuity PR, targeting develop; head SHA را در لحظه از GitHub بخوان؛ SHA خودارجاعی در این سند ثبت نمی‌شود; it changes 8 documentation files and has no backend-quality CI run because the workflow path filter excludes those paths. Review it before merge; do not claim CI PASS.
 > - PR #32 remains BLOCKED — DO NOT MERGE. Develop/Main are 594 ahead / 11 behind; Develop/Staging 719 ahead / 114 behind; Develop/Production 719 ahead / 103 behind.
 > - Current Staging branch package HEAD: `f5229d19c58882a444b51ea32b587bbda7f8af09`; recorded package source: `39b326690feca1e9cc8b03f81d476cf6f2890d34`. It does not contain PR #139.
 > - No new Staging dispatch/build/preflight/deployment/Runtime QC occurred in this snapshot. Runtime evidence for older packages must not be reused.
