@@ -1,3 +1,42 @@
+> ## وضعیت مرجع و قواعد تداوم — Snapshot تأییدشده 2026-12-03
+>
+> این بخش بر هر Snapshot یا وضعیت جاری قدیمی‌تر در ادامه سند مقدم است. وضعیت واقعی باید در هر اجرای بعدی دوباره از GitHub خوانده شود.
+>
+> ### وضعیت مخزن و شاخه‌ها
+> - مخزن: `telar-lab/otragh`
+> - `develop`: `a370bb1fa38a078367f86fb5c0ceee969ed9128c`
+> - `main`: `694403f866bbee0032293e263c086481c1d423c3`
+> - `deploy/staging`: `f5229d19c58882a444b51ea32b587bbda7f8af09`
+> - `deploy/production`: `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`
+> - مقایسه GitHub: Develop نسبت به Main برابر 594 جلو / 11 عقب؛ نسبت به deploy/staging برابر 719 جلو / 114 عقب؛ نسبت به deploy/production برابر 719 جلو / 103 عقب. هر سه تاریخچه Diverged هستند؛ Merge مستقیم ممنوع است.
+> - Branch protection در بررسی GitHub برای develop، main، deploy/staging و deploy/production فعال نبود و Required Checks ثبت نشده بود. موضوع باید در Issue #39 با اقدام مالک/ادمین تعیین تکلیف شود؛ این بررسی هیچ تنظیمی را تغییر نداده است.
+>
+> ### PR و CI
+> - PR #139 ادغام شده است: Merge commit `63b332c7951352935e8dabce42a968812a022fc0`. آخرین CI روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` در Run #47031543591 موفق بود؛ 110 تست Frontend، 346 تست Backend / 2,122 assertion، Pint، PHPStan، Type-check، Build و دو گیت MySQL/InnoDB همگی موفق شدند.
+> - PR #140 هنوز Open و غیرقابل Merge گزارش شده است (`mergeable=false`, `mergeable_state=dirty`). Head آن `9de6bb22bc855038405dbdc47d00f2476e7b9b9e` و CI خودش در Run #47032844222 موفق است؛ با این حال Branch آن با Develop فعلی Diverged است و محتوای آن در وضعیت فعلی قابل Merge مستقیم نیست. CI سبز، جایگزین تطبیق تاریخچه و Review نیست.
+> - PR #32 همچنان **BLOCKED — DO NOT MERGE** است. 11 Commit منحصربه‌فرد Main باید جداگانه بررسی و با Develop reconciled شوند. Main و Production در مسیر Staging release قرار ندارند.
+>
+> ### Staging و Production
+> - آخرین `deploy/staging` HEAD ثبت‌شده: `f5229d19c58882a444b51ea32b587bbda7f8af09`; manifest source ثبت‌شده: `39b326690feca1e9cc8b03f81d476cf6f2890d34`; build run #46676382191. این بسته شامل PR #139 نیست.
+> - هیچ Staging workflow dispatch، package build جدید، Preflight جدید، deployment جدید یا Runtime QC جدید در این Snapshot انجام نشده است. Runtime PASS تاریخی به بسته جدید قابل تعمیم نیست.
+> - Workflow رسمی `Backend CI and cPanel release` فقط با `workflow_dispatch` از `develop` اجرا می‌شود؛ بسته می‌سازد و آن را در `deploy/staging` منتشر می‌کند. cPanel poller می‌تواند Branch را دریافت و deploy را آغاز کند؛ بنابراین پیش از dispatch باید وضعیت poll/deploy schedule و امکان اجرای زودهنگام بررسی شود.
+> - اسکریپت deploy پیش از Migration، `otragh:validate-environment --deploy --release-sha=<exact deploy/staging SHA>` را اجرا می‌کند. Validator وجود `OTRAGH_DB_PREFLIGHT_APPROVED=true` و تطبیق دقیق `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` با SHA همان Release را الزامی می‌کند؛ پس از موفقیت Validator، اسکریپت `php artisan migrate --force` اجرا می‌کند. بنابراین هرگونه آماده‌سازی/انتشار باید با Preflight فقط‌خواندنی، SHA دقیق، کنترل poller و تأیید مالک هماهنگ شود.
+> - ما به Cron خصوصی، فایل env خصوصی، دیتابیس Staging یا Runtime میزبان دسترسی تأییدشده نداریم؛ هیچ‌یک را حدس نمی‌زنیم.
+> - Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند. هیچ پرداخت واقعی، SMS واقعی، Migration عملیاتی، تغییر Secret یا تغییر داده مالی تاریخی مجاز نیست.
+>
+> ### قانون تداوم و مستندسازی
+> - GitHub منبع حقیقت کد، Branch، Commit، PR، Issue و CI است؛ مستندات مخزن منبع حقیقت دانش فنی و تحویل بین گفت‌وگوها هستند.
+> - هیچ وضعیت، تصمیم، تسک، Prompt یا TODO نباید فقط در یک گفت‌وگو باقی بماند.
+> - پایان هر تسک/توسعه/اصلاح/Prompt باید اسناد مرتبط، Changelog، گزارش وضعیت، AI Context و معیار پذیرش/اقدام بعدی را در صورت اثرگذاری به‌روزرسانی کند.
+> - هر Snapshot باید تاریخ، Branch، SHA، Run ID، شواهد، وضعیت Staging/Runtime، موانع و اقدام بعدی را ثبت کند. Snapshotهای قدیمی حذف نشوند؛ صریحاً Historical علامت‌گذاری شوند.
+> - در هر گفت‌وگوی جدید، ابتدا GitHub و مستندات مخزن را دوباره بخوان؛ به تاریخچه چت قبلی وابسته نباش.
+>
+> ---
+>
+# تحویل انتشار Staging — مرجع اجرایی
+
+> Snapshotهای پایین سند سوابق تاریخی هستند. برای وضعیت جاری فقط بخش مرجع بالای سند و آخرین شواهد GitHub ملاک است.
+
 ## وضعیت اجرایی تازه — 2026-12-03 (مقدم بر Snapshotهای پایین)
 
 مرجع جامع وضعیت: [گزارش توسعه 2026-12-03](../operations/DEVELOPMENT_STATUS_2026-12-03_FA.md).
