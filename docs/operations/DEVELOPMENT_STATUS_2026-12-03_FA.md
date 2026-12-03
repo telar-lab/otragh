@@ -3,7 +3,8 @@
 **تاریخ Snapshot:** 2026-12-03  
 **مخزن:** `telar-lab/otragh`  
 **شاخه تغییر جاری:** `fix/snappfood-online-provider-payment`  
-**آخرین SHA ثبت‌شده هنگام تهیه این گزارش:** `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`  
+**SHA کد اصلاحی PR #139:** `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`  
+**توجه:** پس از ثبت این Snapshot، چند Commit مستندسازی روی همان Branch ایجاد شده‌اند؛ SHA کد اصلاحی با SHA نهایی مستندات/Branch یکی نیست.  
 **PR جاری:** [#139 — Record Snappfood POS orders as Online / Snappfood and Paid](https://github.com/telar-lab/otragh/pull/139)  
 **وضعیت ادغام:** باز؛ Merge نشده  
 **وضعیت انتشار:** هیچ انتشار جدیدی انجام نشده است
