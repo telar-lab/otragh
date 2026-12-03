@@ -85,3 +85,14 @@ The following issues are implementation-integrated or operationally scoped; thei
 - **Deferred:** owner explicitly postponed the work; it is outside this release's acceptance scope.
 
 This matrix is a control document, not deployment authorization. Update it only with evidence tied to exact PR heads, merge commits, package SHAs and Staging runtime observations.
+
+## Current state correction after PR #139 merge — 2026-12-03
+
+This section supersedes earlier statements in this matrix that PR #139 is open or that its CI/review/merge are still pending.
+
+- Issue #31 implementation PR #139 is **MERGED** into develop at 63b332c7951352935e8dabce42a968812a022fc0 (PR head 3d27313447e66a4c6341d957efbd9f763d5c7f38).
+- Exact PR-head CI Run #47031543591 is **PASS**: 110 frontend tests; 346 backend tests / 2,122 assertions; Pint 387 files; PHPStan; frontend type-check/build; MySQL/InnoDB idempotency 4 tests / 22 assertions; payment reservation concurrency 1 test / 9 assertions.
+- Issue #31 is now **implementation complete / Staging runtime QC pending**, not an unmerged PR. QC must confirm new Snappfood POS orders as online, provider Snappfood, Paid at order time, immutable source marker, and no per-invoice manual reconciliation. Historical Snappfood card_to_card rows must remain unchanged.
+- Current Staging package source remains 39b326690feca1e9cc8b03f81d476cf6f2890d34; it does not include PR #139. No new Staging package/deployment/runtime verification has been performed.
+- Current branch comparisons: Develop vs deploy/staging is diverged (705 ahead / 114 behind); Develop vs main is diverged (580 ahead / 11 behind). Do not push directly to deploy/staging or merge PR #32 as a shortcut.
+- Issue #33 remains the release authority. Exact-SHA package identity, read-only preflight, explicit owner approval, deployment and runtime verification are separate gates. Production remains FROZEN / NO TOUCH.
