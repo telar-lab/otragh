@@ -992,3 +992,11 @@
 - Current Develop after PRs #129/#134/#135 is `9b26ae4a754ed49ae8e3647803a7b2f0313e07e8`; current `deploy/staging` remains `f5229d19c58882a444b51ea32b587bbda7f8af09`, whose manifest source is `39b326690feca1e9cc8b03f81d476cf6f2890d34` (build run #46676382191).
 - Develop is 57 commits ahead of the current Staging package source. Runtime identity and the exact-SHA DB preflight/owner approval must be reverified for any new package; historical PASS evidence does not transfer.
 - No workflow dispatch, deployment, database, SMS, payment or Production action was performed. Production remains FROZEN / NO TOUCH.
+
+## 2026-12-03 — Snappfood POS payment classification merged
+
+- Merged PR #139 into develop (merge commit 63b332c7951352935e8dabce42a968812a022fc0; final PR head 3d27313447e66a4c6341d957efbd9f763d5c7f38).
+- New Snappfood POS orders are recorded as payment_method=online, provider Snappfood, Paid at customer order time, with an immutable order-time source marker and idempotent/auditable payment creation.
+- Historical Snappfood card_to_card records are not converted or backfilled. Public invoice-link Card-to-Card remains a separate pending_review flow.
+- CI Run #47031543591 passed: frontend 110/110; backend 346 tests / 2,122 assertions; Pint, PHPStan, Type-check, production build, MySQL idempotency 4/22 and payment reservation concurrency 1/9.
+- This is a Develop code merge only. No new Staging package/deployment or Runtime QC occurred; the recorded Staging package source remains 39b326690feca1e9cc8b03f81d476cf6f2890d34. Production remains FROZEN / NO TOUCH.
