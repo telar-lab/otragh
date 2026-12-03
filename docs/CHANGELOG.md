@@ -5,6 +5,10 @@
 - منطق ویرایش سفارش از تغییر منبع Snappfood پس از ایجاد سفارش جلوگیری می‌کند؛ طبقه‌بندی legacy Snappfood `card_to_card` نیز بدون backfill و بدون reconciliation دستی حفظ می‌شود.
 - مسیرهای Cash، Card Reader، Zibal server-side Verify و Public Card-to-Card `pending_review` باید مستقل و بدون regression باقی بمانند.
 
+### Documentation
+- گزارش وضعیت توسعه، Roadmap، مدل عملیاتی، AI Context، README و WIKI به‌روز شدند.
+- قراردادهای Backend/OpenAPI، راهنمای Admin Orders، ADR-013 و ADR-019، QC checklist/runbook، ماتریس Issueها و Release Handoff با تصمیم جدید Snappfood هم‌راستا شدند.
+
 ### Verification / Release
 - PR #139 در Branch `fix/snappfood-online-provider-payment` باز و Merge نشده است.
 - آخرین SHA ثبت‌شده در زمان این یادداشت: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
