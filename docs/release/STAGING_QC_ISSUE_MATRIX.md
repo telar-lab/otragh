@@ -96,3 +96,8 @@ This section supersedes earlier statements in this matrix that PR #139 is open o
 - Current Staging package source remains 39b326690feca1e9cc8b03f81d476cf6f2890d34; it does not include PR #139. No new Staging package/deployment/runtime verification has been performed.
 - Current branch comparisons: Develop vs deploy/staging is diverged (705 ahead / 114 behind); Develop vs main is diverged (580 ahead / 11 behind). Do not push directly to deploy/staging or merge PR #32 as a shortcut.
 - Issue #33 remains the release authority. Exact-SHA package identity, read-only preflight, explicit owner approval, deployment and runtime verification are separate gates. Production remains FROZEN / NO TOUCH.
+
+
+## Release workflow source audit — 2026-12-03
+
+Read-only review of .github/workflows/backend-cpanel.yml and the package/publish scripts confirms that the approved workflow is manual (workflow_dispatch), restricted to ref develop, runs CI/security gates, builds a release manifest tied to github.sha and run ID, and publishes the packaged artifact by creating a worktree from the current deploy/staging branch and committing the artifact there. This is not a direct merge of Develop's source history into deploy/staging. Do not manually merge or push the divergent branch refs; use only the approved workflow and verify the resulting source/package manifests. No dispatch or deployment was performed during this review.
