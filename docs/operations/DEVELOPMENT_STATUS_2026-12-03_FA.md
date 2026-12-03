@@ -1,3 +1,59 @@
+> ## آخرین Snapshot معتبر — 2026-12-03 15:18 +03:30
+>
+> این Snapshot جایگزین مقادیر جاری قدیمی‌تر در ادامه سند است. هر دستیار باید پیش از اقدام، SHAها و وضعیت CI را دوباره از GitHub بخواند.
+>
+> ### پنج شاخه اصلی و وضعیت حفاظت
+> | شاخه | HEAD | GitHub branch protection |
+> |---|---|---|
+> | `develop` | `4099ccaa205e41dd4b79883435d209e2096cfb97` | غیرفعال |
+> | `main` | `66e4bf1152ea36b46746a607532ce29e835c5ddd` | غیرفعال |
+> | `deploy/frontend` | `970bd6b177375ca8bc548126e2073ac0c69e7460` | غیرفعال |
+> | `deploy/staging` | `f5229d19c58882a444b51ea32b587bbda7f8af09` | غیرفعال |
+> | `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | غیرفعال |
+>
+> این پنج شاخه تنها شاخه‌های Canonical و بلندمدت هستند؛ هیچ‌یک از پنج شاخه نباید از اسناد یا سیاست حفاظت حذف شود.
+>
+> ### Develop و CI
+> - Develop candidate: `4099ccaa205e41dd4b79883435d209e2096cfb97`.
+> - اجرای Push CI شماره `47095263239` روی همین SHA دقیقاً `SUCCESS` است.
+> - گیت‌های ثبت‌شده در این Run شامل Secret Scan، Frontend type-check، 110 تست Frontend، Build، Backend quality، هر دو MySQL/InnoDB gate و Production npm audit هستند.
+> - این نتیجه فقط CI همان SHA را ثابت می‌کند؛ Staging deployment، runtime identity و behavioral QC هنوز PASS نیستند.
+>
+> ### مقایسه شاخه‌ها
+> - `develop` در برابر `main`: Diverged؛ 602 جلو / 12 عقب؛ merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 همچنان **BLOCKED — DO NOT MERGE** است.
+> - `develop` در برابر `deploy/staging`: Diverged؛ 727 جلو / 114 عقب؛ merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+> - `develop` در برابر `deploy/production`: Diverged؛ 727 جلو / 103 عقب؛ merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+> - تاریخچه شاخه‌های Artifact را با Develop ادغام نکنید؛ انتشار Backend فقط از Workflow رسمی انجام می‌شود.
+>
+> ### وضعیت بسته Staging
+> - `deploy/staging` HEAD: `f5229d19c58882a444b51ea32b587bbda7f8af09`.
+> - فایل `release-manifest.json` در همین شاخه تأیید می‌کند: release/source `39b326690feca1e9cc8b03f81d476cf6f2890d34`، build run `46676382191`، زمان build `2026-12-01T15:14:01Z`.
+> - بسته فعلی شامل Develop candidate `4099ccaa205e41dd4b79883435d209e2096cfb97` نیست و باید بسته جدید از مسیر رسمی ساخته شود.
+> - Workflow `.github/workflows/backend-cpanel.yml` فقط `workflow_dispatch` دارد و فقط وقتی Ref برابر `develop` است کار می‌کند؛ سپس artifact را در `deploy/staging` منتشر می‌کند.
+> - cPanel poller شاخه `deploy/staging` را fetch و fast-forward می‌کند و در صورت نیاز deploy را اجرا می‌کند؛ انتشار Branch می‌تواند عملاً deployment را آغاز کند.
+>
+> ### گیت‌های اجباری و وضعیت انجام
+> - [ ] کنترل و در صورت نیاز توقف موقت Poller مربوط به deploy در cPanel، با حفظ زمان‌بندی و امکان فعال‌سازی مجدد.
+> - [ ] اجرای Workflow رسمی از Ref برابر `develop` و ثبت دقیق source SHA، package/release SHA، manifest و Run ID.
+> - [ ] اجرای دو Query فقط‌خواندنی Preflight روی دیتابیس Staging و تأیید صفر بودن هر دو شمارش؛ هیچ داده‌ای را دستی تغییر ندهید.
+> - [ ] ثبت تأیید مالک برای همان SHA دقیق بسته در تنظیم خصوصی Staging؛ تأیید SHA دیگر معتبر نیست.
+> - [ ] فعال‌سازی Poller فقط پس از تکمیل Preflight و تأیید دقیق SHA.
+> - [ ] تأیید Runtime identity با release manifest و endpointهای Staging، سپس اجرای ماتریس QC و ثبت شواهد.
+>
+> در این Snapshot هیچ Workflow dispatch، بسته جدید، تغییر Poller، Preflight، deployment، migration، Runtime QC، پرداخت واقعی، SMS واقعی یا عملیات Production انجام نشده است.
+>
+> ### صف و محدودیت‌ها
+> - تنها PR باز #32 است و ادغام آن ممنوع است تا 12 Commit منحصربه‌فرد Main بررسی و reconcile شوند.
+> - 31 Issue باز (با احتساب Issue #6) وجود دارد؛ 30 مورد از Scope جاری باقی می‌ماند و #6 همچنان Deferred است. Issue #33 مرجع Staging و #39 مرجع Branch protection است.
+> - 96 شاخه در GitHub دیده می‌شود: 5 شاخه Canonical و 91 شاخه غیراصلی برای ممیزی/پاک‌سازی. در این مرحله هیچ شاخه‌ای حذف نشده است.
+> - Branch protection برای هر پنج شاخه غیرفعال گزارش شده؛ پیکربندی آن نیازمند Owner/Admin است و از طریق اتصال فعلی قابل اعمال نیست.
+> - Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند.
+>
+> ### اقدام بعدی
+> پس از تکمیل مستندات، از مالک فقط اطلاعات و اقدام‌های UI لازم برای کنترل Poller و سپس اجرای کنترل‌شده Workflow/Preflight/تأیید SHA درخواست شود. هیچ‌گاه از مالک Terminal/SSH یا افشای Secret درخواست نشود.
+>
+> ---
+>
 > ## وضعیت مرجع و قواعد تداوم — Snapshot تأییدشده 2026-12-03
 >
 > این بخش بر هر Snapshot یا وضعیت جاری قدیمی‌تر در ادامه سند مقدم است. وضعیت واقعی باید در هر اجرای بعدی دوباره از GitHub خوانده شود.
