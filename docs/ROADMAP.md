@@ -163,3 +163,14 @@
 
 ### Release safety
 `deploy/production` و محیط Production همچنان **FROZEN / NO TOUCH** هستند. هیچ پرداخت واقعی، Migration، تغییر Secret/Cron یا ارسال Bulk SMS در این مرحله انجام نمی‌شود. CI Green، Staging Verified و Production Ready سه وضعیت متفاوت‌اند.
+
+## Current execution order — 2026-12-03
+
+1. **Release Integrity (P0):** PR #139 is merged into Develop and its final PR-head CI is green (Run #47031543591). Next, audit the 705-ahead/114-behind divergence between Develop and deploy/staging, verify the official backend Staging workflow and exact-SHA release gates, and prepare—not publish—a candidate until read-only preflight and owner approval are complete.
+2. **Staging acceptance (P0):** publish only through the approved backend Staging workflow after exact Source SHA/Package SHA/Manifest checks. Then verify runtime identity and run the payment/POS/customer/SMS/security QC matrix. Snappfood runtime QC must verify online / provider Snappfood / Paid-at-order-time.
+3. **Main reconciliation (P1):** Issue #32 remains blocked because Develop and Main are diverged (580 ahead / 11 behind); inventory the 11 Main-only commits and resolve Issue #138's approved /255 QR landing page before any Main integration. Never restore /256.
+4. **Product stabilization (P2):** complete POS draft, Cash/Card Reader, customer account/invoice, payment links/Zibal Sandbox, transactional invoice SMS and access-control acceptance on Staging.
+5. **Inventory & Purchasing (P3):** design generalizable purchases, inventory, recipes/consumption, waste and overhead accounting with explicit uncertainty and manager approval.
+6. **AI Operations (P4):** introduce daily operational insights and explainable recommendations only after core data quality and workflows are stable; external sends/publishing remain human-approved.
+
+No Staging or Production release is implied by this roadmap update. Production remains FROZEN / NO TOUCH.
