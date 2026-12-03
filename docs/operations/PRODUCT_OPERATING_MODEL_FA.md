@@ -318,11 +318,11 @@ AI در مرحله اول **Decision Support** است، نه اختیار خود
 سیاست و اولویت‌های محصول در این سند ثابت می‌ماند؛ وضعیت روزانه اجرا در [گزارش توسعه 2026-12-03](DEVELOPMENT_STATUS_2026-12-03_FA.md) و ماتریس QC ثبت می‌شود.
 
 ### وضعیت P0 در این تاریخ
-- PR #139 برای اصلاح POS Snappfood روی Branch `fix/snappfood-online-provider-payment` باز و Merge نشده است.
+- PR #139 برای اصلاح POS Snappfood با Squash merge commit `63b332c7951352935e8dabce42a968812a022fc0` در Develop ادغام شده است.
 - SHA کد اصلاحی ثبت‌شده: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`. CI اجرای قبلی در PHPStan به علت شرط زائد شکست خورد؛ شرط حذف شده و CI کامل روی SHA جاری باید موفق شود.
 - اجرای کامل بعدی (Run #47030135798) از Type-check، 110 تست فرانت‌اند، Build، Pint و PHPStan عبور کرد؛ 345 تست Backend موفق و یک fixture قدیمی InvoiceSmsTest با Snappfood `card_to_card` شکست خورد. Fixture در Commit `f778e28...` به Online اصلاح شده؛ CI کامل روی HEAD نهایی باید دوباره PASS شود.
-- اجرای نهایی CI روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` (Run #47030871993) کامل PASS شد: 110 تست Frontend، 346 تست Backend / 2122 assertion، Pint/PHPStan، Type-check/Build و هر دو گیت MySQL/InnoDB. گام باقی‌مانده، Review/Merge و سپس Release gate مستقل Staging است.
-- بعد از CI و Review، PR به Develop Merge می‌شود؛ سپس Issue #138 برای حفظ مسیر QR `/255` تعیین تکلیف می‌شود.
+- اجرای نهایی CI روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` (Run #47031543591) کامل PASS شد: 110 تست Frontend، 346 تست Backend / 2122 assertion، Pint/PHPStan، Type-check/Build و هر دو گیت MySQL/InnoDB. گام باقی‌مانده، Release gate مستقل Staging است.
+- PR #139 در Develop ادغام شده است؛ گام بعدی ساخت بسته Staging دقیق و سپس تعیین تکلیف Issue #138 برای حفظ مسیر QR `/255` است.
 - PR #32 به Main تا بررسی کامل Divergence و commitهای منحصربه‌فرد Main مسدود است.
 - انتشار Staging فقط با Workflow رسمی، Preflight فقط‌خواندنی، Package/Source SHA دقیق و تأیید مالک برای همان SHA مجاز است.
 - Package فعلی Staging شامل اصلاح Snappfood نیست و QC آن BLOCKED است.
