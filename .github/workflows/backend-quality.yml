@@ -1,7 +1,24 @@
 name: Backend quality gates
 
+# PR gate, automatic Develop gate, and manual exact-SHA Develop verification.
 on:
   pull_request:
+    paths:
+      - 'backend/**'
+      - 'docs/backend/**'
+      - 'ops/**'
+      - '.github/workflows/backend-quality.yml'
+      - '.github/workflows/backend-cpanel.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'public/**'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - 'eslint.config.*'
+  push:
+    branches:
+      - develop
     paths:
       - 'backend/**'
       - 'docs/backend/**'
