@@ -1,3 +1,15 @@
+> ## Release-specific gate — 2026-12-03
+>
+> The dated package identifiers and runtime results in the historical sections below are not current release authorization. The current `deploy/staging` branch is `f5229d19c58882a444b51ea32b587bbda7f8af09`, with recorded source `39b326690feca1e9cc8b03f81d476cf6f2890d34`; it does not include PR #139. Current Develop HEAD is `a370bb1fa38a078367f86fb5c0ceee969ed9128c`.
+>
+> Do not start behavioral QC until a new package containing the approved source SHA is published, the exact package SHA and manifest are verified, the read-only database preflight is complete, the owner approval is bound to that exact package SHA, and live Runtime identity is confirmed. CI green or an old Runtime PASS does not satisfy these gates.
+>
+> Before any workflow dispatch, inspect the cPanel poll/deploy schedule: publishing to `deploy/staging` may cause the poller to attempt deployment. The deploy script runs the release-scoped environment validator before `php artisan migrate --force`; a mismatch or missing exact-SHA preflight must stop deployment. Never assume the private host configuration or Cron state.
+>
+> Production is FROZEN / NO TOUCH. Use synthetic data only. No real payment, real customer SMS, bulk SMS, destructive SQL, direct data edits or Production testing.
+>
+> ---
+>
 # راهنمای QC جامع Staging — Otragh
 **نسخه:** 1.0  
 **تاریخ مبنا:** 2026-11-29  
