@@ -796,3 +796,17 @@ No database migration, historical backfill, real payment, or Production operatio
 
 اصلاح در PR #139 روی Branch `fix/snappfood-online-provider-payment` در حال بررسی است و هنوز Merge نشده است. آخرین SHA ثبت‌شده `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` است؛ نتیجه CI باید روی همین SHA بررسی شود. Package فعلی Staging این تغییر را ندارد. این سند قرارداد محصول را ثبت می‌کند و ادعای فعال بودن آن در Runtime نیست.
 
+
+## Current Snappfood POS payment contract — 2026-12-03
+
+PR #139 was merged into develop at merge commit 63b332c7951352935e8dabce42a968812a022fc0. The final PR head 3d27313447e66a4c6341d957efbd9f763d5c7f38 passed CI run [#47031543591](https://github.com/telar-lab/otragh/actions/runs/47031543591).
+
+For newly created Admin POS orders marked is_snappfood=true:
+- Persist payment_method=online.
+- Record provider Snappfood in the Payment ledger.
+- Create exactly one Paid payment record for the exact order total in IRT at order registration, with server-side paid_at and idempotent/auditable behavior.
+- The customer's payment to Snappfood is complete at order time. Later batch payout from Snappfood to the merchant is platform-to-merchant settlement, not a second customer payment and not a per-invoice manual confirmation.
+- The source marker is an order-time snapshot and is immutable after POS order creation.
+- Historical Snappfood card_to_card rows remain historical records; do not silently convert, backfill, or manually reconcile them.
+
+This implementation is merged into Develop but is **not yet verified on the live Staging runtime**. The currently recorded Staging package source is still 39b326690feca1e9cc8b03f81d476cf6f2890d34, which predates PR #139. Do not treat CI success as Staging acceptance. Cash, POS Card Reader operator attestation, Zibal server-side Verify, and public invoice-link Card-to-Card pending_review remain separate flows.
