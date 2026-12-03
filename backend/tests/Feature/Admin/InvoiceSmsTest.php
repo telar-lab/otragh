@@ -70,14 +70,14 @@ class InvoiceSmsTest extends ApiTestCase
         $this->assertSame(2, (int) Order::query()->findOrFail($orderId)->invoice_sms_count);
     }
 
-    public function test_invoice_sms_is_allowed_for_card_to_card_snappfood_orders(): void
+    public function test_invoice_sms_is_allowed_for_online_snappfood_orders(): void
     {
         [$admin, $orderId] = $this->createPosOrder(
             '09121110013',
             'بریونی اسنپ‌فود',
             50000,
             'مشتری اسنپ',
-            'card_to_card',
+            'online',
             true,
         );
 
