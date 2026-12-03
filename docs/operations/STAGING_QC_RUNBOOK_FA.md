@@ -456,3 +456,28 @@ Start Issue #111 on a short-lived branch from refreshed `develop`: write failing
 - Issue #109 پس از ادغام اصلاح checkout همچنان منتظر تأیید رفتاری روی Staging است؛ Issue #110 بسته شده؛ اصلاح مسیرهای عمیق از PR #112 و سیاست سلسله‌مراتبی از PR #118 در Develop ادغام شده‌اند، اما QC رفتاری Staging آن‌ها هنوز باید ثبت شود.
 - قرارداد هدف Snappfood طبق تصمیم مالک در 2026-12-02 شامل نشانگر منبع، روش `online` و Provider `Snappfood` و وضعیت Paid در زمان ثبت سفارش است؛ اما Package فعلی Staging هنوز رفتار قدیمی `card_to_card` دارد. اصلاح کد در Branch `fix/snappfood-online-provider-payment` و Issue #31 باز است؛ QC این رفتار تا انتشار و تأیید SHA جدید **NOT RUN** می‌ماند. واریز دوره‌ای پلتفرم، رویداد تسویه جداگانه برای هر فاکتور نیست.
 - هیچ SMS واقعی یا پرداخت واقعی بدون مجوز جداگانه انجام نشود. Production همچنان FROZEN / NO TOUCH است.
+
+
+---
+
+## وضعیت اجرایی و Gate جدید QC — 2026-12-03
+
+این بخش بر Snapshotهای قدیمی‌تر Runbook مقدم است. گزارش جامع: [DEVELOPMENT_STATUS_2026-12-03_FA.md](DEVELOPMENT_STATUS_2026-12-03_FA.md).
+
+- PR #139 برای اصلاح Snappfood هنوز باز و Merge نشده است؛ آخرین SHA کد اصلاحی ثبت‌شده `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` است.
+- اجرای CI روی SHA قبلی `813394d...` در PHPStan به علت شرط منطقی زائد شکست خورد؛ شرط در SHA جاری حذف شده است. اجرای کامل روی SHA نهایی باید PASS شود و دو گیت MySQL/InnoDB نیز باید واقعاً اجرا شوند.
+- Package فعلی Staging همچنان Source برابر `39b326690feca1e9cc8b03f81d476cf6f2890d34` را دارد و اصلاح Snappfood را شامل نمی‌شود.
+- سناریوی QC-05 برای Snappfood تا Merge PR #139، ساخت Package از SHA ادغام‌شده، Preflight، تأیید مالک، انتشار مجاز و بررسی Runtime identity باید **BLOCKED / NOT RUN** باقی بماند.
+- هیچ QC با پرداخت واقعی، backfill تاریخی، تغییر دستی Payment ledger یا تأیید دستی فاکتورهای Snappfood انجام نشود.
+- مسیر عمومی Card-to-Card همچنان `pending_review` است؛ Zibal فقط Sandbox/Mock و SMS فقط تست تراکنشی با مجوز و شماره تست تحت کنترل مالک.
+- Production / `otragh3.ir` همچنان **FROZEN / NO TOUCH** است.
+
+### شواهد لازم برای بستن QC-05
+
+1. ثبت Source SHA در `release.json` و تطبیق با SHA ادغام‌شده PR #139.
+2. ثبت دقیقاً یک Payment برای سفارش جدید Snappfood با مبلغ صحیح، Provider=`Snappfood`، وضعیت Paid و زمان پرداخت سمت سرور.
+3. بررسی اینکه نشانگر منبع بعد از ایجاد سفارش قابل تغییر نیست.
+4. بررسی عدم ایجاد Payment تکراری در replay همان درخواست.
+5. Regression مستقل برای Cash، Card Reader، Zibal Verify و Public Card-to-Card `pending_review`.
+6. تأیید اینکه سفارش‌های تاریخی Snappfood `card_to_card` بدون تغییر مانده‌اند.
+
