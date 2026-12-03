@@ -4,7 +4,7 @@
 >
 > - Develop HEAD: `a370bb1fa38a078367f86fb5c0ceee969ed9128c`; Main: `694403f866bbee0032293e263c086481c1d423c3`.
 > - Develop/Main: 594 ahead / 11 behind؛ Develop/deploy-staging: 719 ahead / 114 behind؛ Develop/deploy-production: 719 ahead / 103 behind. هیچ Merge مستقیم میان این شاخه‌ها مجاز نیست.
-> - PR #139 merged؛ CI نهایی #47031543591 PASS. PR #140 باز اما dirty/non-mergeable است. PR #141 (head `9d7cb540d8e56815de4fecbe7743fb20d378067b`) برای مستندات و تداوم مستقل باز است؛ docs-only و بدون اجرای backend-quality CI به علت Path Filter. PR #32 BLOCKED — DO NOT MERGE.
+> - PR #139 merged؛ CI نهایی #47031543591 PASS. PR #140 باز اما dirty/non-mergeable است. PR #141 (Head جاری را از GitHub بخوان؛ SHA خودارجاعی در این سند ثبت نمی‌شود) برای مستندات و تداوم مستقل باز است؛ docs-only و بدون اجرای backend-quality CI به علت Path Filter. PR #32 BLOCKED — DO NOT MERGE.
 > - Staging package branch HEAD `f5229d19c58882a444b51ea32b587bbda7f8af09` و source manifest `39b326690feca1e9cc8b03f81d476cf6f2890d34` است و تغییر Snappfood را ندارد.
 > - Workflow انتشار Staging، artifact را به `deploy/staging` push می‌کند و poller میزبان ممکن است آن را خودکار دریافت کند. قبل از dispatch باید زمان‌بندی poller بررسی شود؛ Preflight فقط‌خواندنی و approval باید به SHA دقیق Package مقید باشند. Validator قبل از اجرای Migration این تطبیق را الزامی می‌کند.
 > - هیچ Staging workflow dispatch، deploy، Migration یا Runtime QC جدید در این Snapshot انجام نشده است. Production FROZEN / NO TOUCH.
