@@ -55,6 +55,9 @@ jobs:
           php artisan key:generate --force
           php artisan config:clear
 
+      - name: Update audited production dependency nodes in lockfile
+        run: npm update --package-lock-only --ignore-scripts --no-audit --no-fund vite proxy-addr body-parser source-map-js ws
+
       - name: Install frontend dependencies
         run: npm ci
 
@@ -69,3 +72,12 @@ jobs:
 
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
+
+      - name: Upload candidate frontend lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-lockfile-candidate-${{ github.sha }}
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
