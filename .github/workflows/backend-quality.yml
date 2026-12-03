@@ -55,9 +55,6 @@ jobs:
           php artisan key:generate --force
           php artisan config:clear
 
-      - name: Update audited production dependency nodes in lockfile
-        run: npm update --package-lock-only --ignore-scripts --no-audit --no-fund vite proxy-addr body-parser source-map-js ws
-
       - name: Install frontend dependencies
         run: npm ci
 
@@ -73,51 +70,4 @@ jobs:
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
 
-      - name: Upload candidate frontend lockfile
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-lockfile-candidate-${{ github.sha }}
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 7
-
-  commit-frontend-lockfile-candidate:
-    name: Commit reviewed candidate lockfile to this PR branch
-    needs: quality
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.ref == 'fix/frontend-audit-diagnostics-2026-12-03' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.quality.result == 'success'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Check out this PR branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          fetch-depth: 0
-
-      - name: Download candidate lockfile artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: frontend-lockfile-candidate-${{ github.sha }}
-          path: ${{ runner.temp }}/candidate-lockfile
-
-      - name: Commit candidate package lock only
-        env:
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: |
-          cp "${{ runner.temp }}/candidate-lockfile/package-lock.json" package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "Candidate lockfile is already committed."
-            exit 0
-          fi
-          git commit -m "fix(deps): patch frontend production audit advisories"
-          git push origin "HEAD:${HEAD_REF}"
 
