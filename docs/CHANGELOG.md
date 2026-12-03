@@ -1,3 +1,23 @@
+## [Unreleased] - ممیزی تداوم، Branchها و Release Gate — 2026-12-03
+
+### Current verified state
+- PR #139 merged at `63b332c7951352935e8dabce42a968812a022fc0`; exact final-head CI Run #47031543591 passed.
+- PR #140 remains open and non-mergeable (`dirty`); its CI Run #47032844222 passed on its own head, but its branch has diverged from current Develop. Do not merge it directly.
+- Current Develop HEAD: `a370bb1fa38a078367f86fb5c0ceee969ed9128c`; Main HEAD: `694403f866bbee0032293e263c086481c1d423c3`.
+- Develop/Main compare: 594 ahead / 11 behind. Develop/Staging: 719 ahead / 114 behind. Develop/Production: 719 ahead / 103 behind. No direct branch merge is authorized.
+- Staging deploy branch remains `f5229d19c58882a444b51ea32b587bbda7f8af09`, with recorded source `39b326690feca1e9cc8b03f81d476cf6f2890d34`; PR #139 is not in that package.
+- No new Staging workflow dispatch, package, preflight, deployment or Runtime QC was performed in this refresh.
+- The official workflow publishes to `deploy/staging`; the cPanel poller may automatically attempt deployment. Before dispatch, verify poller timing and owner-controlled preflight readiness. The deploy script validates the exact package SHA approval before running migrations.
+- Branch protection was reported disabled for develop, main, deploy/staging and deploy/production in the current GitHub branch reads; track remediation with owner/admin in Issue #39.
+- Production remains FROZEN / NO TOUCH.
+
+### Documentation / continuity policy
+- Every completed task, code change, TODO or prompt change must update affected repository documentation and the handoff/report trail before the task is considered complete.
+- Project continuity must not depend on a particular ChatGPT conversation. GitHub and repository documentation are the durable source of truth.
+- CI success, Merge, package publication, Staging deployment, Runtime verification and behavioral QC are distinct gates.
+
+---
+
 ## [Unreleased] - اصلاح طبقه‌بندی پرداخت سفارش Snappfood — 2026-12-03
 
 ### Changed
