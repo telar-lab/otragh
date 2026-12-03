@@ -145,16 +145,24 @@ Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 ```
 
 
-## PAY-04 — Snappfood POS card-to-card manual tender
+## PAY-04 — Snappfood POS Online / provider settlement
+
+**Gate:** فقط پس از Merge شدن PR #139، ساخت Package از SHA ادغام‌شده، Preflight، تأیید مالک، انتشار مجاز و تأیید Runtime identity اجرا شود. تا پیش از آن وضعیت **BLOCKED / NOT RUN** است.
 
 | ID | تست | نتیجه مورد انتظار | محدودیت |
 |---|---|---|---|
-| PAY-04A | سفارش POS جدید با `card_to_card` و `is_snappfood=true` | دقیقاً یک Payment با وضعیت Paid، مبلغ دقیق، `manual_settled` و Audit اپراتور | داده تستی |
-| PAY-04B | Dashboard و Sales Report | مجموع Paid و تفکیک روش پرداخت با Ledger برابر باشد؛ فروش از مبلغ تسویه‌شده جدا بماند | داده تستی |
-| PAY-04C | سفارش تاریخی بدون Payment | وضعیت unknown و نیازمند تطبیق؛ بدون backfill خودکار | فقط fixture کنترل‌شده |
-| PAY-04D | تأیید مجدد صریح روش پرداخت توسط اپراتور | یک Payment و یک Audit؛ بدون رکورد تکراری | Staging با تأیید مالک |
-| PAY-04E | لینک عمومی Card-to-Card مشتری | رسید تا تأیید مجاز اپراتور pending_review بماند | Sandbox/fixture |
+| PAY-04A | سفارش POS جدید با `is_snappfood=true` و `payment_method=online` | دقیقاً یک Payment با provider=`Snappfood`، status=`paid`، مبلغ دقیق، currency=`IRT`، request_state=`snappfood_paid` و `paid_at` سمت سرور؛ فاکتور Paid | فقط Staging و داده مصنوعی |
+| PAY-04B | Dashboard و Sales Report | مبلغ Paid در Ledger با گزارش برابر باشد؛ روش پرداخت `online` و نشانگر منبع Snappfood جداگانه قابل شناسایی باشد | داده تستی |
+| PAY-04C | سفارش تاریخی Snappfood با `card_to_card` و بدون Payment | وضعیت unknown باقی بماند؛ روش پرداخت و نشانگر منبع تغییر نکند؛ Payment جدید ایجاد نشود | فقط fixture کنترل‌شده؛ بدون backfill یا reconcile |
+| PAY-04D | لینک عمومی Card-to-Card مشتری | رسید تا تأیید مجاز اپراتور `pending_review` بماند و با Snappfood POS اشتباه نشود | Sandbox/fixture |
+| PAY-04E | POS Cash و Card Reader | رفتار دستی تأییدشده، Payment Paid و گزارش قبلی بدون Regression باقی بماند | داده مصنوعی Staging |
 
+انتظارهای مشترک:
+- Replay همان Idempotency-Key نباید Payment تکراری بسازد.
+- نشانگر منبع Snappfood پس از ایجاد POS order قابل تغییر نیست.
+- هیچ تأیید دستی برای تسویه دوره‌ای Snappfood انجام نمی‌شود؛ payout پلتفرم رویداد پرداخت دوم فاکتور نیست.
+- هیچ پرداخت واقعی، تغییر داده تاریخی یا عملیات Production مجاز نیست.
+- Zibal فقط با Sandbox/Mock بررسی می‌شود؛ SMS واقعی فقط با تأیید جداگانه و شماره تست تحت کنترل مالک.
 
 ## امنیت OTP و محدودیت درخواست‌ها — Issue #23
 
