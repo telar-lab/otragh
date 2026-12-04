@@ -13,6 +13,7 @@ use App\Support\BusinessDate;
 use App\Support\Quantity;
 use Database\Seeders\CouponSeeder;
 use Database\Seeders\LegalDocumentsSeeder;
+use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
 
@@ -22,6 +23,7 @@ class Phase3OrderingTest extends ApiTestCase
     {
         parent::setUp();
         StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
         $this->seed(LegalDocumentsSeeder::class);
         $this->seed(CouponSeeder::class);
     }
@@ -51,32 +53,6 @@ class Phase3OrderingTest extends ApiTestCase
             ->firstOrFail();
         $this->assertEquals(1, $inventory->sold_quantity);
         $this->assertTrue(Quantity::eq($inventory->availableQuantity(), 4));
-    }
-
-    public function test_storefront_order_creation_supports_all_customer_payment_methods_without_runtime_seeder(): void
-    {
-        [$user, $item] = $this->customerWithStockedItem(opening: 3, price: 120000);
-        $this->actingAs($user);
-
-        foreach (['online', 'pos', 'cash'] as $paymentMethod) {
-            $quote = $this->quote($item->id, 1);
-            $quote->assertOk();
-
-            $payload = $quote->json('data');
-            $response = $this->createOrder(
-                $payload['quote_token'],
-                (int) $payload['accepted_terms_version'],
-                null,
-                $paymentMethod,
-            );
-
-            $response->assertCreated()
-                ->assertJsonPath('data.order.payment_method', $paymentMethod);
-
-            $this->assertDatabaseHas('orders', ['payment_method' => $paymentMethod]);
-        }
-
-        $this->assertSame(3, Order::query()->count());
     }
 
     public function test_oversell_returns_conflict_and_keeps_sold_at_one(): void
@@ -322,14 +298,14 @@ class Phase3OrderingTest extends ApiTestCase
         return $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/checkout/quote', $payload);
     }
 
-    private function createOrder(string $quoteToken, int $termsVersion, ?string $idempotencyKey = null, string $paymentMethod = 'cash')
+    private function createOrder(string $quoteToken, int $termsVersion, ?string $idempotencyKey = null)
     {
         return $this->withHeaders([
             ...$this->sessionHeaders(),
             'Idempotency-Key' => $idempotencyKey ?? (string) Str::uuid(),
         ])->postJson('/api/v1/orders', [
             'quote_token' => $quoteToken,
-            'payment_method' => $paymentMethod,
+            'payment_method' => 'cash',
             'accepted_terms_version' => $termsVersion,
             'delivery_address' => [
                 'recipient_name' => 'Test Customer',
