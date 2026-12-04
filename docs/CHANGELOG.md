@@ -1,3 +1,12 @@
+## 2026-12-04 — Issue #160: constrain Admin open-tab strip height
+
+- Set a stable 48px tab-strip height and explicitly hide vertical overflow on the strip and tablist.
+- Preserve horizontal auto-scroll, flex shrinking, drag/reorder, close actions and tab focus behavior.
+- Added a frontend layout-contract regression test for stable height, hidden vertical overflow and retained horizontal scrolling.
+- No backend/API, DB, migration, payment/SMS, Cron/cPanel or Production change. CI and Staging visual retest pending.
+
+---
+
 ## 2026-12-04 — Issue #159: keep unavailable items in Admin catalog
 
 - Admin now loads the complete non-archived menu catalog from the authenticated Admin API, including unavailable items, separately from the public storefront catalog.

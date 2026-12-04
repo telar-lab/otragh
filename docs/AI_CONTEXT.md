@@ -1,3 +1,13 @@
+## 2026-12-04 — Issue #160 Admin tab strip layout
+
+- Root cause: tablist used overflow-x-auto while overflow-y remained at the CSS computed auto behavior, and its parent had no fixed height. Slight vertical overflow therefore produced an unwanted vertical scrollbar.
+- Branch: fix/issue-160-admin-tab-strip-height-2026-12-04, based on Develop 26fd795a553408d48896b0e96672a29b463a3757.
+- Added a shared layout class contract with a fixed 48px strip height, overflow-y-hidden on container and tablist, and overflow-x-auto/overscroll-x-contain retained on the tablist.
+- Added a regression test for the layout class contract. CI and owner Staging visual retest pending.
+- No backend/API, DB, migration, Cron, cPanel, payment/SMS or Production operation.
+
+---
+
 ## 2026-12-04 — Issue #159 Admin catalog separation
 
 - Root cause confirmed: App previously used one shared menuItems state loaded from fetchStorefrontSnapshot() for both PublicView and AdminDashboard. The public endpoint intentionally filters with MenuItem::available(), so Admin could not see unavailable items after catalog refresh.
