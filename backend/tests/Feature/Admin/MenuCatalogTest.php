@@ -214,5 +214,4 @@ class MenuCatalogTest extends ApiTestCase
                 'is_available' => true,
             ]);
     }
-
 }
