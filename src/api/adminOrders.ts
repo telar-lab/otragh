@@ -60,6 +60,7 @@ export interface PageMeta {
   last_page: number;
   has_more?: boolean;
   next_cursor?: string | null;
+  snapshot_max_id?: number;
 }
 
 function mapPaymentMethod(method: string): Order['paymentMethod'] {
@@ -143,6 +144,7 @@ export async function fetchAdminOrders(params?: {
   per_page?: number;
   cursor_mode?: boolean;
   cursor?: string;
+  snapshot_max_id?: number;
   invoice_sms?: 'sent' | 'unsent';
 }): Promise<{ orders: Order[]; meta: PageMeta }> {
   await ensureCsrfCookie();
@@ -158,6 +160,7 @@ export async function fetchAdminOrders(params?: {
       per_page: requestedPerPage,
       cursor_mode: params?.cursor_mode ? 1 : undefined,
       cursor: params?.cursor,
+      snapshot_max_id: params?.snapshot_max_id,
       invoice_sms: params?.invoice_sms,
     })}`,
   );
@@ -183,6 +186,9 @@ export async function fetchAdminOrders(params?: {
       last_page: Math.max(1, computedLastPage),
       has_more: typeof meta.has_more === 'boolean' ? meta.has_more : undefined,
       next_cursor: typeof meta.next_cursor === 'string' ? meta.next_cursor : null,
+      snapshot_max_id: Number.isFinite(Number(meta.snapshot_max_id))
+        ? Number(meta.snapshot_max_id)
+        : undefined,
     },
   };
 }
@@ -194,17 +200,21 @@ export async function fetchAdminOrders(params?: {
  */
 export async function fetchAllAdminOrders(perPage = 100): Promise<{ orders: Order[]; meta: PageMeta }> {
   const collection = await collectCursorPages<Order>(
-    async (cursor) => {
+    async (cursor, snapshot) => {
       const response = await fetchAdminOrders({
         per_page: perPage,
         cursor_mode: true,
         cursor,
+        snapshot_max_id: snapshot === undefined ? undefined : Number(snapshot),
       });
       return {
         items: response.orders,
         total: response.meta.total,
         hasMore: response.meta.has_more === true,
         nextCursor: response.meta.next_cursor ?? null,
+        snapshot: response.meta.snapshot_max_id === undefined
+          ? undefined
+          : String(response.meta.snapshot_max_id),
       };
     },
     (order) => order.id,
