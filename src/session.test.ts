@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { ApiError, ensureCsrfCookie } from './api/client';
 import { fetchMe } from './api/session';
+import { adminLogin } from './api/admin';
 
 const originalFetch = globalThis.fetch;
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -67,6 +68,28 @@ describe('CSRF cookie bootstrap coordination', () => {
     );
     await ensureCsrfCookie();
     assert.equal(calls, 2);
+  });
+});
+
+describe('Admin login session confirmation', () => {
+  it('does not classify a failed /me confirmation as invalid credentials', async () => {
+    installBrowserGlobals();
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/sanctum/csrf-cookie')) return new Response(null, { status: 204 });
+      if (url.endsWith('/api/v1/auth/admin/login') && init?.method === 'POST') {
+        return jsonResponse(200, {
+          data: { user: { id: 7, name: 'Admin', username: 'admin' }, role: 'admin' },
+        });
+      }
+      return jsonResponse(403, { message: 'Forbidden', code: 'FORBIDDEN' });
+    };
+
+    await assert.rejects(adminLogin('admin', 'test-password'), (error: unknown) =>
+      error instanceof ApiError &&
+      error.code === 'ADMIN_SESSION_NOT_CONFIRMED' &&
+      error.status === 403,
+    );
   });
 });
 
