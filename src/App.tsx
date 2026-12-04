@@ -253,12 +253,16 @@ export default function App() {
     let cancelled = false;
     fetchAdminMenuItems()
       .then((items) => {
-        if (!cancelled) setAdminMenuItems(items);
+        if (cancelled) return;
+        setAdminMenuItems(items);
+        // A successful Admin API resource proves the server is reachable even
+        // when the independent public storefront snapshot failed.
+        setApiOnline(true);
       })
       .catch((error) => {
         if (cancelled) return;
-        setAdminMenuItems([]);
-        setApiOnline(false);
+        // Preserve the last known catalog and do not mark the entire API
+        // offline because one independent Admin resource failed.
         setApiLoadError(error instanceof Error ? error.message : 'دریافت فهرست کامل منوی مدیریت ناموفق بود.');
       });
 
@@ -334,7 +338,9 @@ export default function App() {
       );
     }
 
-    setApiOnline(snapshotResult.status === 'fulfilled');
+    setApiOnline(
+      snapshotResult.status === 'fulfilled' || adminCatalogResult.status === 'fulfilled',
+    );
     setApiLoadError(errors.length > 0 ? errors.join('؛ ') : null);
   }, [mergeCategoryColors, currentUser?.role]);
 
@@ -446,7 +452,10 @@ export default function App() {
         setApiOnline(true);
         setApiLoadError(null);
       } else {
-        setApiOnline(false);
+        // A confirmed authenticated session is enough to allow independent
+        // Admin data requests to proceed. Storefront failure must not disable
+        // the entire Admin API surface.
+        setApiOnline(sessionResult.status === 'authenticated');
         setApiLoadError(
           snapshotResult.reason instanceof Error
             ? snapshotResult.reason.message
@@ -553,7 +562,7 @@ export default function App() {
 
   return (
     <div className="font-sans min-h-screen text-slate-800 selection:bg-orange-500 selection:text-white">
-      {apiLoadError && !apiOnline && !isDisabledPayRoute && (
+      {apiLoadError && currentView !== 'admin' && !isDisabledPayRoute && (
         <div className="bg-amber-50 text-amber-900 text-xs text-center py-1.5 px-3 border-b border-amber-200" role="status">
           ارتباط با سرور برقرار نشد. منو ممکن است ناقص باشد.
         </div>
