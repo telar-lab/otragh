@@ -35,10 +35,17 @@ final class OrderController extends Controller
         $baseQuery = $this->filteredOrdersQuery($request);
 
         if ($request->boolean('cursor_mode')) {
-            // Cursor pagination keeps a stable traversal when new orders are
-            // inserted while the Admin dashboard is loading the full history.
-            // A deterministic (created_at, id) order prevents offset-page shifts.
-            $cursorQuery = (clone $baseQuery)
+            // Freeze the result set at the first page's maximum ID. This
+            // keeps both the total and all subsequent cursor pages consistent
+            // even if new orders are inserted while the scan is in progress.
+            $snapshotMaxId = $request->query('snapshot_max_id') !== null
+                ? (int) $request->query('snapshot_max_id')
+                : (int) ((clone $baseQuery)->max('id') ?? 0);
+            $snapshotQuery = (clone $baseQuery)->where('id', '<=', $snapshotMaxId);
+            $snapshotTotal = (clone $snapshotQuery)->count();
+
+            // A deterministic (created_at, id) cursor prevents offset-page shifts.
+            $cursorQuery = (clone $snapshotQuery)
                 ->with(['items.options', 'customer', 'salesChannel', 'payments'])
                 ->orderByDesc('created_at')
                 ->orderByDesc('id');
@@ -48,7 +55,7 @@ final class OrderController extends Controller
                 'cursor',
                 $request->query('cursor'),
             );
-            $aggregate = (clone $baseQuery)->reorder()->getQuery()->selectRaw(
+            $aggregate = (clone $snapshotQuery)->reorder()->getQuery()->selectRaw(
                 'count(*) as orders_count, coalesce(sum(total_amount), 0) as total_amount_sum',
             )->first();
 
@@ -56,7 +63,8 @@ final class OrderController extends Controller
                 AdminOrderResource::collection($paginator->items())->resolve(),
                 [
                     'per_page' => $paginator->perPage(),
-                    'total' => (clone $baseQuery)->count(),
+                    'total' => $snapshotTotal,
+                    'snapshot_max_id' => $snapshotMaxId,
                     'has_more' => $paginator->hasMorePages(),
                     'next_cursor' => $paginator->nextCursor()?->encode(),
                     'orders_count' => (int) ($aggregate->orders_count ?? 0),
@@ -144,6 +152,7 @@ final class OrderController extends Controller
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'cursor_mode' => ['sometimes', 'boolean'],
             'cursor' => ['sometimes', 'nullable', 'string', 'max:2048'],
+            'snapshot_max_id' => ['sometimes', 'integer', 'min:0'],
         ]);
 
         $query = Order::query();
