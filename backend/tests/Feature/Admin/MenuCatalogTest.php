@@ -191,9 +191,12 @@ class MenuCatalogTest extends ApiTestCase
                 'archived_at' => null,
             ]);
 
-        $this->getJson('/api/v1/storefront?include=categories')
-            ->assertOk()
-            ->assertJsonMissing(['id' => $item->id]);
+        $storefrontWhileUnavailable = $this->getJson('/api/v1/storefront?include=categories')->assertOk();
+        $this->assertFalse(
+            collect($storefrontWhileUnavailable->json('data.items'))->contains(
+                fn (array $row): bool => (int) $row['id'] === $item->id,
+            ),
+        );
 
         $this->withHeaders($this->sessionHeaders())
             ->patchJson('/api/v1/admin/menu/items/'.$item->id, [
