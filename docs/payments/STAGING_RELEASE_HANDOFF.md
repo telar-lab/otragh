@@ -1,3 +1,15 @@
+> ## Latest authoritative checkpoint — 2026-12-04 (Laravel dependency security fixed; Develop CI #716 passed)
+>
+> - Current `develop` HEAD: `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; exact post-merge Backend quality Run #716 (`47315279301`) completed **SUCCESS** on this SHA.
+> - Laravel Composer audit blocker: previous lockfile v13.43.0 was affected by GHSA-c25c-x5r7-2v5m / CVE-2026-142610. Security PR #163 upgraded `backend/composer.lock` to Laravel v13.45.0 and merged at `760ecfc39d9c71fac2ff55af33dad5bbcd4d699f`. Exact PR-head Run #708 (`47311224195`) passed. Develop Run #716 confirms backend dependency installation with v13.45.0, backend quality including Composer audit, frontend type-check/tests/build, both MySQL/InnoDB gates and frontend dependency audit all passed. No audit bypass.
+> - PR #161 / #164 / #165 are merged; Issues #158/#159/#160 have CI-green code fixes and remain open for owner Staging retest. Issue #43 storefront order creation failure for online/POS/cash remains open and unverified; suspected missing `sales_channels.storefront` seed is not confirmed.
+> - Five canonical branch HEADs (GitHub refreshed 2026-12-04): `develop` = `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; `main` = `66e4bf1152ea36b46746a607532ce29e835c5ddd`; `deploy/frontend` = `970bd6b177375ca8bc548126e2073ac0c69e7460`; `deploy/staging` = `0c18ff550776fd5c8476d0eb74c71f86e223773b`; `deploy/production` = `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`. GitHub currently reports branch protection false for all five; no protection setting was changed.
+> - Current live Staging remains the previously verified package SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, build Run #140. It does **not** contain the fixes in PRs #161/#164/#165 or the Laravel v13.45.0 security update. No new package, Cron change, migration, DB mutation, deployment or new package-SHA owner approval has occurred.
+> - Release sequence remains unchanged: refresh Cron and release workflow, control only the identified Staging poller if required, build from exact Develop SHA, verify artifact and package SHA, run read-only DB preflight, obtain owner approval bound to the exact package SHA, restore the poller, then runtime/QC. Never reuse approval from the old package.
+> - Production and `deploy/production` remain **FROZEN / NO TOUCH**. No Production Cron, config, DB, files or release branch may be changed without separate explicit approval for that specific operation/deployment. PR #32 remains **BLOCKED — DO NOT MERGE**.
+>
+> ---
+
 > ## Latest authoritative checkpoint — 2026-12-03 (PR #156 merged; post-merge CI #703 passed)
 >
 > - Current `develop` HEAD: `d10cd4b9c0d0d12d3223d58bbbd2fec060d9e3bc`. PR #156 merged to this SHA; its exact PR-head Backend quality Run #702 (`47150976919`) passed. Exact post-merge Develop Run #703 (`47151614182`) also completed **SUCCESS** on this exact SHA.
