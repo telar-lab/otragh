@@ -20,7 +20,7 @@ import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, getDashboardOrdersForDisplay, aggregateSoldMenuItems, computePaymentGatewayShares, computeNextTabsAfterClose, type DashboardDateFilter, type DiscountMode } from '../utils';
+import { ADMIN_BROWSER_TAB_STRIP_CLASSES, formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, getDashboardOrdersForDisplay, aggregateSoldMenuItems, computePaymentGatewayShares, computeNextTabsAfterClose, type DashboardDateFilter, type DiscountMode } from '../utils';
 import { normalizePaymentStatus } from '../utils/paymentStatus';
 import {
   currencyLabel,
@@ -7742,11 +7742,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-5">
               {/* Browser-style Tab Strip */}
               <div className="no-print relative" ref={newTabPickerRef}>
-                <div className="flex items-end gap-1.5 bg-slate-200/80 border border-slate-300/80 rounded-t-2xl px-2 pt-2">
+                <div className={ADMIN_BROWSER_TAB_STRIP_CLASSES.container}>
                   <div
                     role="tablist"
                     aria-label="تب‌های باز پنل مدیریت"
-                    className="flex items-end gap-1 overflow-x-auto flex-1 min-w-0 select-none"
+                    className={ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist}
                   >
                     {openTabs.map((tabKey) => {
                       const isActive = tabKey === activeTab && !isNewTabScreen;
