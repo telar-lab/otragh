@@ -1,5 +1,6 @@
 import { DEMO_MODE_ENABLED, getDemoAdminCredentials } from '../config/features';
-import { apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import { ApiError, apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import { fetchMe } from './session';
 import { mapApiCategory, mapApiMenuItem, mapApiStoreSettings } from './mappers';
 import type { ApiMedia, ApiMenuCategory, ApiMenuItem, ApiStoreSettings, ApiUser } from './types';
 import type { Category, MenuItem, StoreSettings, User } from '../types';
@@ -48,41 +49,45 @@ export async function offlineAdminLogin(username: string, password: string): Pro
 
 export async function adminLogin(username: string, password: string, remember = true): Promise<User> {
   await ensureCsrfCookie();
+
+  let data: AdminLoginResponse;
   try {
-    const data = await apiPost<AdminLoginResponse>('/api/v1/auth/admin/login', {
+    data = await apiPost<AdminLoginResponse>('/api/v1/auth/admin/login', {
       username,
       password,
       remember,
     });
-
-    const user: User = {
-      id: String(data.user.id),
-      username: data.user.username ?? username,
-      name: data.user.name,
-      phone: data.user.phone ?? '',
-      address: '',
-      role: 'admin',
-    };
-
-    if (typeof window !== 'undefined') {
-      try {
-        // Store strictly name and role to avoid leaking customer or secret data in localStorage
-        localStorage.setItem(
-          'otragh_admin_session',
-          JSON.stringify({ name: user.name, role: user.role }),
-        );
-      } catch {
-        // ignore
-      }
-    }
-
-    return user;
   } catch (err) {
     if (DEMO_MODE_ENABLED) {
       return offlineAdminLogin(username, password);
     }
     throw err;
   }
+
+  // A successful login response is not enough: confirm that the browser
+  // actually retained the session cookie before entering the Admin panel.
+  const confirmedUser = await fetchMe();
+  if (!confirmedUser || confirmedUser.role !== 'admin') {
+    throw new ApiError(
+      'ورود انجام شد، اما نشست مدیریت از طرف سرور تأیید نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
+      401,
+      'ADMIN_SESSION_NOT_CONFIRMED',
+    );
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      // This marker is display metadata only, never proof of authentication.
+      localStorage.setItem(
+        'otragh_admin_session',
+        JSON.stringify({ name: confirmedUser.name, role: confirmedUser.role }),
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  return confirmedUser;
 }
 
 export async function adminLogout(): Promise<void> {
