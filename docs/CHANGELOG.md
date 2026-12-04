@@ -1,3 +1,13 @@
+## 2026-12-04 — Issue #159: keep unavailable items in Admin catalog
+
+- Admin now loads the complete non-archived menu catalog from the authenticated Admin API, including unavailable items, separately from the public storefront catalog.
+- PublicView continues to receive only the public available-item snapshot; POS continues to use the Admin catalog but the existing available/sellable guard prevents unavailable items from being added to new POS orders.
+- Admin catalog loading follows pagination (100 items per page) and preserves unavailable status so the same item can be re-enabled.
+- Added backend regression coverage for unavailable item persistence in Admin, exclusion from storefront, re-enable behavior, and no archive mutation; added frontend API pagination/status coverage.
+- No deletion, schema change, migration, DB mutation, payment/SMS, Cron, cPanel or Production change. CI and Staging retest pending.
+
+---
+
 ## 2026-12-04 — Issue #158: dashboard date filter scope and apply behavior
 
 - Owner-reported Staging defect: a selected date appeared to include orders through the current day; active pending/confirmed rows and pending counts were not consistently scoped to the selected date window.
