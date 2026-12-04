@@ -1,3 +1,19 @@
+## Latest authoritative checkpoint — 2026-12-04 (PR #167 merged; Develop CI #725 pending)
+
+This checkpoint supersedes older PR #167 status statements below wherever they conflict.
+
+- PR #167 resolves the pre-payment storefront order-creation defect tracked by Issue #109 and was squash-merged into `develop` at `b03ebcc17c4a9619518f1cee8cc2ffa2c0b22b19`. The current `develop` HEAD is this exact SHA.
+- Exact PR-head CI #722 / run `47332568066` passed on code head `b5cf6d8e539f1511cababc7b945da7eff0f5d69b`; docs-refresh CI #724 / run `47333825226` passed on final PR head `5bfba5c9344413600cfb613063bb9476d7d616ac`.
+- Post-merge Develop CI #725 / run `47334472810` is **IN_PROGRESS** on exact merge SHA `b03ebcc17c4a9619518f1cee8cc2ffa2c0b22b19`. Do not claim post-merge CI PASS until all workflow steps complete.
+- The merged migration `2026_12_04_000001_seed_required_sales_channels.php` inserts required `storefront` and `pos` reference rows with insert-ignore semantics. The `sales_channels.code` unique index ensures idempotency; existing custom names and active/inactive states are preserved. Dedicated tests cover both channels, customer storefront order creation with `online`, `pos`, and `cash`, and preservation/idempotency.
+- Issue #109 remains **OPEN — Staging runtime QC pending**. CI proves the migrated test database and checkout paths, not the live Staging deployment. Issue #43 remains a separate online-checkout payment lifecycle.
+- Issues #158/#159/#160 have merged CI-green fixes but remain open for owner retest on the next exact-SHA Staging package. Issue #162 remains open until Laravel v13.45.0 is present and runtime-verified on Staging.
+- Live Staging remains historical package SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Build Run #140. No new package, read-only preflight, exact-SHA approval, deployment, live DB operation, Cron/cPanel change, real payment/SMS, or runtime retest has occurred.
+- Before any Staging release, the owner must provide a fresh cPanel Cron Jobs screenshot identifying the exact Staging backend poll/deploy command (documented candidate: `poll-and-deploy-backend.sh`) and its original schedule. Do not edit or disable an unidentified job. Only the positively identified Staging poller may be controlled under the release plan; never stop Scheduler, Queue, or any Production Cron.
+- Issue #33 remains the release gate. PR #32 remains **BLOCKED — DO NOT MERGE** pending Main-only commit reconciliation. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+---
+
 ## Latest verified checkpoint — 2026-12-04 (PR #167 CI #722 PASS)
 
 This checkpoint supersedes older PR #167 / Issue #109 status statements below wherever they conflict.
