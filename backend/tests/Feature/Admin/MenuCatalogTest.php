@@ -154,6 +154,7 @@ class MenuCatalogTest extends ApiTestCase
             'media_id' => null,
         ])->assertOk()->assertJsonMissingPath('data.media.id');
     }
+
     public function test_unavailable_menu_item_remains_in_admin_catalog_and_is_hidden_from_storefront(): void
     {
         $admin = User::factory()->admin()->create();
