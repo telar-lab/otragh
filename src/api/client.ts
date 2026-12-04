@@ -33,11 +33,19 @@ function readCookie(name: string): string | null {
 }
 
 export async function ensureCsrfCookie(): Promise<void> {
-  await fetch(`${API_BASE}/sanctum/csrf-cookie`, {
+  const response = await fetch(`${API_BASE}/sanctum/csrf-cookie`, {
     method: 'GET',
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
   });
+
+  if (!response.ok) {
+    throw new ApiError(
+      'دریافت توکن امنیتی نشست از سرور ناموفق بود.',
+      response.status,
+      'CSRF_COOKIE_FAILED',
+    );
+  }
 }
 
 async function parseJson(response: Response): Promise<unknown> {
