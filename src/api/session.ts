@@ -62,47 +62,28 @@ async function hydrateCustomerAddresses(user: User): Promise<User> {
   }
 }
 
+function clearCachedAdminMarker(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem('otragh_admin_session');
+  } catch {
+    // Storage is optional; the server remains the source of truth.
+  }
+}
+
+/**
+ * The server is the sole authority for authentication. Only an explicit 401
+ * means there is no authenticated session; authorization and transient errors
+ * must remain distinguishable to callers.
+ */
 export async function fetchMe(): Promise<User | null> {
   await ensureCsrfCookie();
   try {
     const data = await apiGet<MeResponse>('/api/v1/me');
     return hydrateCustomerAddresses(mapMeToUser(data));
   } catch (err) {
-    // If the server explicitly responded with 401 or 403, the session is expired or invalid.
-    // Purge stale local cache and return null so the user is cleanly prompted to log in.
-    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.removeItem('otragh_admin_session');
-        } catch {
-          // ignore
-        }
-      }
-      return null;
-    }
-
-    // Only fallback to local cached admin session for network/offline errors:
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('otragh_admin_session');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && parsed.role === 'admin') {
-            return {
-              id: 'admin',
-              username: 'admin',
-              name: parsed.name || 'مدیریت',
-              phone: '',
-              address: '',
-              role: 'admin',
-            };
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-    if (err instanceof ApiError) {
+    if (err instanceof ApiError && err.status === 401) {
+      clearCachedAdminMarker();
       return null;
     }
     throw err;

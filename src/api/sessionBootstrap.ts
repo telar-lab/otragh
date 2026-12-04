@@ -1,0 +1,70 @@
+import type { User } from '../types';
+import { ApiError } from './client';
+
+export type SessionBootstrapResult =
+  | { status: 'authenticated'; user: User }
+  | { status: 'unauthenticated' }
+  | { status: 'unavailable'; error: unknown };
+
+export async function bootstrapSession(
+  fetchSession: () => Promise<User | null>,
+  wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds)),
+): Promise<SessionBootstrapResult> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const user = await fetchSession();
+      return user
+        ? { status: 'authenticated', user }
+        : { status: 'unauthenticated' };
+    } catch (error) {
+      // Authorization and non-retryable client errors are not session expiry.
+      // Keep them visible without repeatedly issuing the same forbidden request.
+      if (
+        error instanceof ApiError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.status !== 419 &&
+        error.status !== 429
+      ) {
+        return { status: 'unavailable', error };
+      }
+      if (attempt === 2) {
+        return { status: 'unavailable', error };
+      }
+      await wait(attempt === 0 ? 300 : 900);
+    }
+  }
+  return { status: 'unavailable', error: new Error('Session bootstrap exhausted.') };
+}
+
+
+/**
+ * Confirm that a newly-created Admin login is represented by a valid
+ * server-side session before the UI accepts the login.
+ */
+export async function confirmAdminSession(
+  fetchSession: () => Promise<User | null>,
+): Promise<User> {
+  let user: User | null;
+  try {
+    user = await fetchSession();
+  } catch (error) {
+    throw new ApiError(
+      'ورود انجام شد، اما تأیید نشست مدیریت از سرور ممکن نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
+      error instanceof ApiError ? error.status : 0,
+      'ADMIN_SESSION_NOT_CONFIRMED',
+      undefined,
+      error instanceof ApiError ? error.requestId : undefined,
+    );
+  }
+
+  if (!user || user.role !== 'admin') {
+    throw new ApiError(
+      'ورود انجام شد، اما نشست مدیریت از طرف سرور تأیید نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
+      401,
+      'ADMIN_SESSION_NOT_CONFIRMED',
+    );
+  }
+  return user;
+}

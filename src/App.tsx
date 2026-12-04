@@ -10,6 +10,7 @@ import { DEMO_MODE_ENABLED, PAYMENT_LINKS_ENABLED } from './config/features';
 import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchAdminMenuItems } from './api/admin';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
+import { bootstrapSession } from './api/sessionBootstrap';
 import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
 import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolvePostLoginDestination } from './router';
@@ -218,6 +219,7 @@ export default function App() {
   const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const previousAdminUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -293,21 +295,47 @@ export default function App() {
   }, []);
 
   const refreshCatalogFromApi = useCallback(async () => {
-    try {
-      const [snapshot, adminCatalog] = await Promise.all([
-        fetchStorefrontSnapshot(),
-        currentUser?.role === 'admin' ? fetchAdminMenuItems() : Promise.resolve(null),
-      ]);
+    const [snapshotResult, adminCatalogResult] = await Promise.all([
+      fetchStorefrontSnapshot().then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason: unknown) => ({ status: 'rejected' as const, reason }),
+      ),
+      currentUser?.role === 'admin'
+        ? fetchAdminMenuItems().then(
+            (value) => ({ status: 'fulfilled' as const, value }),
+            (reason: unknown) => ({ status: 'rejected' as const, reason }),
+          )
+        : Promise.resolve({ status: 'skipped' as const }),
+    ]);
+
+    // Apply each successful resource independently. A failed Admin catalog
+    // request must not discard a valid storefront snapshot, and vice versa.
+    const errors: string[] = [];
+    if (snapshotResult.status === 'fulfilled') {
+      const snapshot = snapshotResult.value;
       setCategories(mergeCategoryColors(snapshot.categories));
       setMenuItems(snapshot.menuItems);
-      if (adminCatalog) setAdminMenuItems(adminCatalog);
       setSettings(snapshot.settings);
-      setApiOnline(true);
-      setApiLoadError(null);
-    } catch (err) {
-      setApiOnline(false);
-      setApiLoadError(err instanceof Error ? err.message : 'ارتباط با سرور برقرار نشد.');
+    } else {
+      errors.push(
+        snapshotResult.reason instanceof Error
+          ? snapshotResult.reason.message
+          : 'دریافت اطلاعات فروشگاه از سرور ناموفق بود.',
+      );
     }
+
+    if (adminCatalogResult.status === 'fulfilled') {
+      setAdminMenuItems(adminCatalogResult.value);
+    } else if (adminCatalogResult.status === 'rejected') {
+      errors.push(
+        adminCatalogResult.reason instanceof Error
+          ? adminCatalogResult.reason.message
+          : 'دریافت کاتالوگ مدیریت از سرور ناموفق بود.',
+      );
+    }
+
+    setApiOnline(snapshotResult.status === 'fulfilled');
+    setApiLoadError(errors.length > 0 ? errors.join('؛ ') : null);
   }, [mergeCategoryColors, currentUser?.role]);
 
   useEffect(() => {
@@ -323,7 +351,7 @@ export default function App() {
       } else if (sessionReady && currentUser?.role === 'customer') {
         setCurrentView('public');
         setShowAuthModal(false);
-      } else if (sessionReady) {
+      } else if (sessionReady && !sessionUnavailable) {
         const requestedPath = getCurrentPath();
         const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
         setCurrentView('public');
@@ -350,7 +378,7 @@ export default function App() {
       }
       setShowAuthModal(route.showAuthModal || Boolean(route.invoiceNumber && !currentUser));
     }
-  }, [route, currentUser, sessionReady]);
+  }, [route, currentUser, sessionReady, sessionUnavailable]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || currentView !== 'pay') return;
@@ -401,21 +429,29 @@ export default function App() {
     let cancelled = false;
 
     (async () => {
-      try {
-        const [snapshot, me] = await Promise.all([
-          fetchStorefrontSnapshot(),
-          fetchMe().catch(() => null),
-        ]);
-        if (cancelled) return;
+      const [snapshotResult, sessionResult] = await Promise.all([
+        fetchStorefrontSnapshot().then(
+          (value) => ({ status: 'fulfilled' as const, value }),
+          (reason: unknown) => ({ status: 'rejected' as const, reason }),
+        ),
+        bootstrapSession(fetchMe),
+      ]);
+      if (cancelled) return;
+
+      if (snapshotResult.status === 'fulfilled') {
+        const snapshot = snapshotResult.value;
         setCategories(mergeCategoryColors(snapshot.categories));
         setMenuItems(snapshot.menuItems);
         setSettings(snapshot.settings);
-        setCurrentUser(me);
         setApiOnline(true);
         setApiLoadError(null);
-      } catch (error) {
-        if (cancelled) return;
+      } else {
         setApiOnline(false);
+        setApiLoadError(
+          snapshotResult.reason instanceof Error
+            ? snapshotResult.reason.message
+            : 'دریافت اطلاعات فروشگاه از سرور ناموفق بود.',
+        );
         if (DEMO_MODE_ENABLED) {
           setCategories(INITIAL_CATEGORIES);
           setMenuItems(INITIAL_MENU_ITEMS);
@@ -423,15 +459,25 @@ export default function App() {
           setCategories([]);
           setMenuItems([]);
         }
-        try {
-          const me = await fetchMe();
-          if (!cancelled) setCurrentUser(me);
-        } catch {
-          if (!cancelled) setCurrentUser(null);
-        }
-      } finally {
-        if (!cancelled) setSessionReady(true);
       }
+
+      if (sessionResult.status === 'authenticated') {
+        setCurrentUser(sessionResult.user);
+        setSessionUnavailable(false);
+      } else if (sessionResult.status === 'unauthenticated') {
+        setCurrentUser(null);
+        setSessionUnavailable(false);
+      } else {
+        // Keep the requested admin route intact. A temporary /me failure is
+        // not evidence that the user is logged out.
+        setSessionUnavailable(true);
+        setApiLoadError(
+          sessionResult.error instanceof Error
+            ? sessionResult.error.message
+            : 'بررسی نشست مدیریت موقتاً ممکن نیست.',
+        );
+      }
+      setSessionReady(true);
     })();
 
     return () => {
@@ -440,7 +486,7 @@ export default function App() {
         hasBootstrappedRef.current = false;
       }
     };
-  }, [isDisabledPayRoute]);
+  }, [isDisabledPayRoute, mergeCategoryColors]);
 
   const handleAuthSuccess = (user: User) => {
     setCurrentUser(user);
@@ -476,6 +522,26 @@ export default function App() {
       navigate('/login');
     }
   };
+
+  if (sessionReady && sessionUnavailable && route.view === 'admin' && !isDisabledPayRoute) {
+    return (
+      <div className="font-sans min-h-screen flex items-center justify-center bg-slate-50 p-6" style={{ direction: 'rtl' }}>
+        <div className="max-w-md w-full rounded-2xl border border-amber-200 bg-white p-6 text-center space-y-4 shadow-sm">
+          <h1 className="text-base font-black text-slate-900">بررسی نشست مدیریت موقتاً ناموفق بود</h1>
+          <p className="text-sm leading-7 text-slate-600">
+            ارتباط با سرویس نشست برقرار نشد یا سرور پاسخ قابل تأییدی نداد. نشست شما نامعتبر فرض نشده و از حساب خارج نشده‌اید.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white"
+          >
+            تلاش مجدد برای اتصال
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!sessionReady && !isDisabledPayRoute) {
     return (
