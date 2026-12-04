@@ -499,6 +499,9 @@ export default function App() {
 
   const handleAuthSuccess = (user: User) => {
     setCurrentUser(user);
+    // The login flow has already confirmed the server session; a failed
+    // storefront snapshot must not keep the Admin API in an offline state.
+    setApiOnline(true);
     setShowAuthModal(false);
     const roleSafeDestination = resolvePostLoginDestination(route.returnTo, user.role);
     const invoicePath = invoiceReturnPath(route.invoiceNumber);
