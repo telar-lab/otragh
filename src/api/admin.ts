@@ -50,9 +50,8 @@ export async function offlineAdminLogin(username: string, password: string): Pro
 export async function adminLogin(username: string, password: string, remember = true): Promise<User> {
   await ensureCsrfCookie();
 
-  let data: AdminLoginResponse;
   try {
-    data = await apiPost<AdminLoginResponse>('/api/v1/auth/admin/login', {
+    await apiPost<AdminLoginResponse>('/api/v1/auth/admin/login', {
       username,
       password,
       remember,
