@@ -2,6 +2,7 @@ import { ApiError, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie }
 import type { Order, OrderItem } from '../types';
 import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 import { CARD_TO_CARD_ENABLED } from '../config/features';
+import { collectCursorPages } from './orderPagination';
 
 export interface ApiAdminOrder {
   id: number;
@@ -57,6 +58,8 @@ export interface PageMeta {
   per_page: number;
   total: number;
   last_page: number;
+  has_more?: boolean;
+  next_cursor?: string | null;
 }
 
 function mapPaymentMethod(method: string): Order['paymentMethod'] {
@@ -138,6 +141,8 @@ export async function fetchAdminOrders(params?: {
   to?: string;
   page?: number;
   per_page?: number;
+  cursor_mode?: boolean;
+  cursor?: string;
   invoice_sms?: 'sent' | 'unsent';
 }): Promise<{ orders: Order[]; meta: PageMeta }> {
   await ensureCsrfCookie();
@@ -151,6 +156,8 @@ export async function fetchAdminOrders(params?: {
       to: params?.to,
       page: params?.page,
       per_page: requestedPerPage,
+      cursor_mode: params?.cursor_mode ? 1 : undefined,
+      cursor: params?.cursor,
       invoice_sms: params?.invoice_sms,
     })}`,
   );
@@ -174,6 +181,44 @@ export async function fetchAdminOrders(params?: {
       per_page: reportedPerPage,
       total: reportedTotal,
       last_page: Math.max(1, computedLastPage),
+      has_more: typeof meta.has_more === 'boolean' ? meta.has_more : undefined,
+      next_cursor: typeof meta.next_cursor === 'string' ? meta.next_cursor : null,
+    },
+  };
+}
+
+/**
+ * Loads the complete order history using keyset pagination. Unlike offset
+ * pages, the cursor remains stable when new orders arrive during the scan.
+ * Partial collections are rejected and never replace the visible order list.
+ */
+export async function fetchAllAdminOrders(perPage = 100): Promise<{ orders: Order[]; meta: PageMeta }> {
+  const collection = await collectCursorPages<Order>(
+    async (cursor) => {
+      const response = await fetchAdminOrders({
+        per_page: perPage,
+        cursor_mode: true,
+        cursor,
+      });
+      return {
+        items: response.orders,
+        total: response.meta.total,
+        hasMore: response.meta.has_more === true,
+        nextCursor: response.meta.next_cursor ?? null,
+      };
+    },
+    (order) => order.id,
+  );
+
+  return {
+    orders: collection.items,
+    meta: {
+      page: 1,
+      per_page: perPage,
+      total: collection.total,
+      last_page: Math.max(1, Math.ceil(collection.total / perPage)),
+      has_more: false,
+      next_cursor: null,
     },
   };
 }
