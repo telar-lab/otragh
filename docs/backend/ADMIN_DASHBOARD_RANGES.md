@@ -38,6 +38,13 @@ Endpoint: `GET /api/v1/admin/dashboard`
 
 در تب all-time، UI مقدار `range=all` را صریحاً درخواست می‌کند و اعداد فروش، تعداد سفارش، میانگین فاکتور، مشتریان جدید و top items را از پاسخ سرور می‌گیرد. فهرست سفارش‌هایی که در جدول نمایش داده می‌شود ممکن است به‌دلیل سقف صفحه‌بندی کامل نباشد؛ این فهرست منبع محاسبهٔ شاخص‌های all-time نیست. در صورت شکست درخواست API، UI هشدار می‌دهد که اعداد محلی ممکن است ناقص باشند.
 
+### Frontend filter interaction contract
+
+- single_day is an exact Asia/Tehran Solar business-date match; it must never be interpreted as the selected date through the current date.
+- custom is an inclusive start/end range. Both dates are required, normalized and validated; a reversed or invalid range must not be applied.
+- The Admin UI keeps draft date inputs separate from the currently applied filter. Single-day and custom values take effect only after the user presses «اعمال فیلتر». Today/Yesterday shortcuts apply their exact day directly.
+- All dashboard counts and the visible order list, including pending/confirmed kitchen orders, must use the same applied date window. Active orders from outside that window must not be appended to the result.
+
 ## Rollback
 
 این تغییر migration ندارد. Rollback با revert کردن تغییرات API و فرانت‌اند انجام می‌شود.
