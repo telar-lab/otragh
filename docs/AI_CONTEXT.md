@@ -9,6 +9,17 @@
 - Production and deploy/production remain FROZEN / NO TOUCH. No DB mutation, migration, Cron/config, real payment/SMS or Production operation is authorized by these follow-up bug reports.
 - The next code promotion requires a new controlled Staging release, fresh package SHA, read-only preflight and owner approval bound to that exact package SHA. The old package approval cannot be reused.
 
+
+---
+
+## 2026-12-04 — Laravel dependency security remediation
+
+- CI Run #707 on dashboard PR #161 failed the mandatory Composer audit because backend/composer.lock pinned laravel/framework v13.43.0, affected by high-severity CVE-2026-142610 / GHSA-c25c-x5r7-2v5m.
+- Laravel v13.44.1 is the minimum patched release for that advisory; v13.45.0 is the latest inspected 13.x release and also fixes GHSA-jrc9-gpx2-4p3r (distinct validation DoS). The package's production require/replace metadata matches v13.43.0; only its own require-dev jasonmccreary/double constraint changed.
+- Separate security branch: security/laravel-13-45-0-cve-2026-142610, from Develop dcb67153fc3b966c141bfa31a6d843d9ee7e47d2. Candidate lock commit 9907372d9d40e9cf0b68186348890f73978df551 updates Laravel framework lock metadata to v13.45.0; Composer audit/CI verification pending.
+- No Composer audit bypass, application behavior, schema, DB, migration, Cron, cPanel, payment/SMS or Production operation. Production remains FROZEN / NO TOUCH.
+
+
 ---
 
 > ## Latest verified checkpoint — 2026-12-03 (PR #154 post-merge CI)
