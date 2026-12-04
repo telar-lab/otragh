@@ -1,0 +1,40 @@
+# Admin Session Bootstrap Reliability
+
+**Status:** Implementation in isolated branch; CI and Staging verification pending  
+**Scope:** Frontend session bootstrap and initial application data loading  
+**Branch:** `fix/admin-session-bootstrap-reliability`
+
+## Confirmed source-level failure modes
+
+1. The previous `fetchMe()` implementation treated both HTTP 401 and 403 as an absent session. A 403 is an authorization response and must not be interpreted as proof that the browser has no authenticated session.
+2. The previous implementation returned `null` for other API errors and could synthesize an Admin user from the `otragh_admin_session` localStorage marker after a network failure. A browser cache marker is not authentication evidence.
+3. The application bootstrap used `Promise.all()` for the public storefront snapshot and session lookup. A failure in either request could prevent the successful result of the other from being applied.
+4. The CSRF-cookie bootstrap did not check the HTTP response status, allowing an unsuccessful CSRF endpoint response to pass as a successful bootstrap step.
+
+## Changes in this branch
+
+- The server's `GET /api/v1/me` response is the only source of authenticated identity.
+- Only an explicit HTTP 401 from `/api/v1/me` clears the cached Admin marker and resolves as unauthenticated.
+- HTTP 403, 419, 429, 5xx, and network failures remain errors; they are not converted into logout.
+- The CSRF-cookie request now throws a typed API error when the endpoint returns a non-success HTTP status.
+- Session bootstrap has explicit outcomes: `authenticated`, `unauthenticated`, and `unavailable`.
+- Transient session bootstrap failures receive at most two retries (300 ms and 900 ms delays). Exhaustion preserves the requested Admin route and presents a retry action rather than forcing logout.
+- Storefront snapshot loading and session validation are independent. A failure in one no longer discards a successful result from the other.
+- Added deterministic tests for authenticated, unauthenticated, transient failure, and recovery outcomes.
+
+## Verification still required
+
+- Run the complete repository test suite and TypeScript check in CI.
+- Review the PR diff and confirm no unrelated changes.
+- On Staging, verify the exact deployed commit SHA before runtime checks.
+- With sanitized browser/network evidence, inspect status codes for `/sanctum/csrf-cookie`, `POST /api/v1/auth/admin/login`, `GET /api/v1/me`, and the first Admin data requests. Never collect or publish cookies, session IDs, XSRF tokens, Authorization headers, passwords, or secret environment values.
+- Verify effective runtime session configuration on the server without exposing secret values: session driver/table availability, stable APP_KEY, APP_URL and SESSION_DOMAIN alignment, SANCTUM_STATEFUL_DOMAINS, HTTPS cookie flags, and session persistence.
+- Staging acceptance: fresh login, immediate `/me`, parallel Admin requests, reload, delayed first response, CSRF refresh, expired/revoked session, and isolated partial API failure/recovery.
+- Record the exact tested SHA and evidence in the release checkpoint.
+
+## Release safety
+
+- This branch is not deployed.
+- Production remains **FROZEN / NO TOUCH**.
+- Do not merge to `main` or deploy Production as part of this issue.
+- Staging deployment and runtime validation are separate gates after CI and review pass.
