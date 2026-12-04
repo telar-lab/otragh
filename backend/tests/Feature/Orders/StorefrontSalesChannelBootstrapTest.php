@@ -33,6 +33,11 @@ class StorefrontSalesChannelBootstrapTest extends ApiTestCase
             'name' => 'Storefront',
             'is_active' => true,
         ]);
+        $this->assertDatabaseHas('sales_channels', [
+            'code' => 'pos',
+            'name' => 'POS',
+            'is_active' => true,
+        ]);
 
         [$user, $item] = $this->customerWithStockedItem(opening: 3, price: 120000);
         $this->actingAs($user);
@@ -57,6 +62,29 @@ class StorefrontSalesChannelBootstrapTest extends ApiTestCase
             3,
             Order::query()->where('sales_channel_id', SalesChannel::query()->where('code', 'storefront')->value('id'))->count(),
         );
+    }
+
+    public function test_sales_channel_bootstrap_migration_is_idempotent_and_preserves_existing_channel_state(): void
+    {
+        $storefront = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+        $storefront->update([
+            'name' => 'Owner-defined storefront label',
+            'is_active' => false,
+        ]);
+
+        $migration = require database_path('migrations/2026_12_04_000001_seed_required_sales_channels.php');
+        $migration->up();
+
+        $this->assertDatabaseHas('sales_channels', [
+            'code' => 'storefront',
+            'name' => 'Owner-defined storefront label',
+            'is_active' => false,
+        ]);
+        $this->assertDatabaseHas('sales_channels', [
+            'code' => 'pos',
+            'name' => 'POS',
+            'is_active' => true,
+        ]);
     }
 
     /**
