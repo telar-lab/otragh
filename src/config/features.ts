@@ -10,7 +10,7 @@
  * Read from env variable VITE_SNAPFOOD_FIELDS (default: false).
  */
 export const SNAPFOOD_CUSTOMER_FIELDS_ENABLED: boolean =
-  import.meta.env.VITE_SNAPFOOD_FIELDS === 'true';
+  import.meta.env?.VITE_SNAPFOOD_FIELDS === 'true';
 
 /**
  * Feature Safety Switch for Task 4:
@@ -19,7 +19,7 @@ export const SNAPFOOD_CUSTOMER_FIELDS_ENABLED: boolean =
  * Read from env variable VITE_CARD_TO_CARD (default: false).
  */
 export const CARD_TO_CARD_ENABLED: boolean =
-  import.meta.env.VITE_CARD_TO_CARD === 'true';
+  import.meta.env?.VITE_CARD_TO_CARD === 'true';
 
 /**
  * Feature Safety Switch for Task R (Payment Links):
@@ -29,7 +29,7 @@ export const CARD_TO_CARD_ENABLED: boolean =
  * Read from env variable VITE_PAYMENT_LINKS (default: false).
  */
 export const PAYMENT_LINKS_ENABLED: boolean =
-  import.meta.env.VITE_PAYMENT_LINKS === 'true';
+  import.meta.env?.VITE_PAYMENT_LINKS === 'true';
 
 /**
  * Feature Safety Switch for Task R (Online Payment Checkout):
@@ -39,7 +39,7 @@ export const PAYMENT_LINKS_ENABLED: boolean =
  * Read from env variable VITE_ONLINE_PAYMENT (default: false).
  */
 export const ONLINE_PAYMENT_ENABLED: boolean =
-  import.meta.env.VITE_ONLINE_PAYMENT === 'true';
+  import.meta.env?.VITE_ONLINE_PAYMENT === 'true';
 
 /**
  * Polling Constants & Safety Switch for Task C:
@@ -54,7 +54,7 @@ export const ORDERS_POLL_PAGE_SIZE = 50;
  * Enabled by default; disabled ONLY when VITE_ORDERS_POLLING === 'false'.
  */
 export const ORDERS_POLLING_ENABLED: boolean =
-  import.meta.env.VITE_ORDERS_POLLING !== 'false';
+  import.meta.env?.VITE_ORDERS_POLLING !== 'false';
 
 /**
  * Feature Safety Switch for Task G:
@@ -63,7 +63,7 @@ export const ORDERS_POLLING_ENABLED: boolean =
  * Only when VITE_DEMO_MODE === 'true', mock data and offline operation are active (for local dev).
  */
 export const DEMO_MODE_ENABLED: boolean =
-  import.meta.env.VITE_DEMO_MODE === 'true';
+  import.meta.env?.VITE_DEMO_MODE === 'true';
 
 /**
  * Demo Admin Credentials (Task H & Task J):
