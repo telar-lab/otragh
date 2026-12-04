@@ -2637,7 +2637,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [dashboardApi, localStats, dashboardDateFilter, soldItemsSortBy, customers.length, orders.length]);
 
   // --- DASHBOARD ORDERS TO SHOW: sales and active kitchen orders within the committed date window ---
-  const dashboardOrdersToShow = useMemo(() => getDashboardOrdersForDisplay(
+  const dashboardOrdersToShow = useMemo(() => getDashboardOrdersForDisplay<Order>(
     orders,
     dashboardDateFilter,
     {
