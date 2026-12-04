@@ -231,6 +231,15 @@ export default function App() {
     previousAdminUserIdRef.current = nextAdminUserId;
   }, [currentUser]);
 
+  const [route] = useAppRoute();
+  const [currentView, setCurrentView] = useState<'public' | 'admin' | 'pay'>(() =>
+    route.view === 'pay' && route.paymentLinkToken ? 'pay' : 'public',
+  );
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  const [apiOnline, setApiOnline] = useState(false);
+  const [apiLoadError, setApiLoadError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!sessionReady) return;
 
@@ -256,14 +265,6 @@ export default function App() {
     };
   }, [currentUser?.id, currentUser?.role, sessionReady]);
 
-  const [route] = useAppRoute();
-  const [currentView, setCurrentView] = useState<'public' | 'admin' | 'pay'>(() =>
-    route.view === 'pay' && route.paymentLinkToken ? 'pay' : 'public',
-  );
-  const [showAuthModal, setShowAuthModal] = useState(false);
-
-  const [apiOnline, setApiOnline] = useState(false);
-  const [apiLoadError, setApiLoadError] = useState<string | null>(null);
   const hasBootstrappedRef = useRef(false);
   const isDisabledPayRoute =
     !PAYMENT_LINKS_ENABLED && route.view === 'pay' && Boolean(route.paymentLinkToken);
