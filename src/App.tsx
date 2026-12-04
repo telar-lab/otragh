@@ -295,21 +295,47 @@ export default function App() {
   }, []);
 
   const refreshCatalogFromApi = useCallback(async () => {
-    try {
-      const [snapshot, adminCatalog] = await Promise.all([
-        fetchStorefrontSnapshot(),
-        currentUser?.role === 'admin' ? fetchAdminMenuItems() : Promise.resolve(null),
-      ]);
+    const [snapshotResult, adminCatalogResult] = await Promise.all([
+      fetchStorefrontSnapshot().then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason: unknown) => ({ status: 'rejected' as const, reason }),
+      ),
+      currentUser?.role === 'admin'
+        ? fetchAdminMenuItems().then(
+            (value) => ({ status: 'fulfilled' as const, value }),
+            (reason: unknown) => ({ status: 'rejected' as const, reason }),
+          )
+        : Promise.resolve({ status: 'skipped' as const }),
+    ]);
+
+    // Apply each successful resource independently. A failed Admin catalog
+    // request must not discard a valid storefront snapshot, and vice versa.
+    const errors: string[] = [];
+    if (snapshotResult.status === 'fulfilled') {
+      const snapshot = snapshotResult.value;
       setCategories(mergeCategoryColors(snapshot.categories));
       setMenuItems(snapshot.menuItems);
-      if (adminCatalog) setAdminMenuItems(adminCatalog);
       setSettings(snapshot.settings);
-      setApiOnline(true);
-      setApiLoadError(null);
-    } catch (err) {
-      setApiOnline(false);
-      setApiLoadError(err instanceof Error ? err.message : 'ارتباط با سرور برقرار نشد.');
+    } else {
+      errors.push(
+        snapshotResult.reason instanceof Error
+          ? snapshotResult.reason.message
+          : 'دریافت اطلاعات فروشگاه از سرور ناموفق بود.',
+      );
     }
+
+    if (adminCatalogResult.status === 'fulfilled') {
+      setAdminMenuItems(adminCatalogResult.value);
+    } else if (adminCatalogResult.status === 'rejected') {
+      errors.push(
+        adminCatalogResult.reason instanceof Error
+          ? adminCatalogResult.reason.message
+          : 'دریافت کاتالوگ مدیریت از سرور ناموفق بود.',
+      );
+    }
+
+    setApiOnline(snapshotResult.status === 'fulfilled');
+    setApiLoadError(errors.length > 0 ? errors.join('؛ ') : null);
   }, [mergeCategoryColors, currentUser?.role]);
 
   useEffect(() => {
