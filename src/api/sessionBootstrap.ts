@@ -37,3 +37,34 @@ export async function bootstrapSession(
   }
   return { status: 'unavailable', error: new Error('Session bootstrap exhausted.') };
 }
+
+
+/**
+ * Confirm that a newly-created Admin login is represented by a valid
+ * server-side session before the UI accepts the login.
+ */
+export async function confirmAdminSession(
+  fetchSession: () => Promise<User | null>,
+): Promise<User> {
+  let user: User | null;
+  try {
+    user = await fetchSession();
+  } catch (error) {
+    throw new ApiError(
+      'ورود انجام شد، اما تأیید نشست مدیریت از سرور ممکن نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
+      error instanceof ApiError ? error.status : 0,
+      'ADMIN_SESSION_NOT_CONFIRMED',
+      undefined,
+      error instanceof ApiError ? error.requestId : undefined,
+    );
+  }
+
+  if (!user || user.role !== 'admin') {
+    throw new ApiError(
+      'ورود انجام شد، اما نشست مدیریت از طرف سرور تأیید نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
+      401,
+      'ADMIN_SESSION_NOT_CONFIRMED',
+    );
+  }
+  return user;
+}
