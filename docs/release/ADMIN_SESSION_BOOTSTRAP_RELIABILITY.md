@@ -13,14 +13,15 @@
 
 ## Changes in this branch
 
-- The server's `GET /api/v1/me` response is the only source of authenticated identity.
+- The server's `GET /api/v1/me` response is the only source of authenticated identity, including immediately after an Admin login.
+- Admin login now confirms the new browser session with `/api/v1/me` before the UI accepts the login and writes its non-authoritative local display marker.
 - Only an explicit HTTP 401 from `/api/v1/me` clears the cached Admin marker and resolves as unauthenticated.
 - HTTP 403, 419, 429, 5xx, and network failures remain errors; they are not converted into logout.
 - The CSRF-cookie request now throws a typed API error when the endpoint returns a non-success HTTP status.
 - Session bootstrap has explicit outcomes: `authenticated`, `unauthenticated`, and `unavailable`.
 - Transient session bootstrap failures receive at most two retries (300 ms and 900 ms delays). Exhaustion preserves the requested Admin route and presents a retry action rather than forcing logout.
 - Storefront snapshot loading and session validation are independent. A failure in one no longer discards a successful result from the other.
-- Added deterministic tests for authenticated, unauthenticated, transient failure, and recovery outcomes.
+- Added deterministic tests for authenticated, unauthenticated, transient failure, forbidden authorization response, and recovery outcomes.
 
 ## Verification still required
 
