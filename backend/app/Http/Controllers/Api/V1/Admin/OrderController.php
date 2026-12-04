@@ -32,9 +32,40 @@ final class OrderController extends Controller
         $this->authorize('viewAny', Order::class);
 
         $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
-        $query = $this->filteredOrdersQuery($request)
-            ->with(['items.options', 'customer', 'salesChannel', 'payments']);
+        $baseQuery = $this->filteredOrdersQuery($request);
 
+        if ($request->boolean('cursor_mode')) {
+            // Cursor pagination keeps a stable traversal when new orders are
+            // inserted while the Admin dashboard is loading the full history.
+            // A deterministic (created_at, id) order prevents offset-page shifts.
+            $cursorQuery = (clone $baseQuery)
+                ->with(['items.options', 'customer', 'salesChannel', 'payments'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id');
+            $paginator = $cursorQuery->cursorPaginate(
+                $perPage,
+                ['*'],
+                'cursor',
+                $request->query('cursor'),
+            );
+            $aggregate = (clone $baseQuery)->reorder()->getQuery()->selectRaw(
+                'count(*) as orders_count, coalesce(sum(total_amount), 0) as total_amount_sum',
+            )->first();
+
+            return ApiResponse::success(
+                AdminOrderResource::collection($paginator->items())->resolve(),
+                [
+                    'per_page' => $paginator->perPage(),
+                    'total' => (clone $baseQuery)->count(),
+                    'has_more' => $paginator->hasMorePages(),
+                    'next_cursor' => $paginator->nextCursor()?->encode(),
+                    'orders_count' => (int) ($aggregate->orders_count ?? 0),
+                    'total_amount_sum' => (int) ($aggregate->total_amount_sum ?? 0),
+                ],
+            );
+        }
+
+        $query = (clone $baseQuery)->with(['items.options', 'customer', 'salesChannel', 'payments']);
         $sort = in_array($request->query('sort'), ['created_at', 'total_amount', 'status'], true)
             ? $request->query('sort')
             : 'created_at';
@@ -111,6 +142,8 @@ final class OrderController extends Controller
             'direction' => ['sometimes', 'string', Rule::in(['asc', 'desc'])],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor_mode' => ['sometimes', 'boolean'],
+            'cursor' => ['sometimes', 'nullable', 'string', 'max:2048'],
         ]);
 
         $query = Order::query();
