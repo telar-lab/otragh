@@ -32,7 +32,9 @@ function readCookie(name: string): string | null {
   return decodeURIComponent(match.slice(name.length + 1));
 }
 
-export async function ensureCsrfCookie(): Promise<void> {
+let csrfCookiePromise: Promise<void> | null = null;
+
+async function requestCsrfCookie(): Promise<void> {
   const response = await fetch(`${API_BASE}/sanctum/csrf-cookie`, {
     method: 'GET',
     credentials: 'same-origin',
@@ -48,6 +50,20 @@ export async function ensureCsrfCookie(): Promise<void> {
   }
 }
 
+/**
+ * Concurrent initial Admin requests must share one CSRF-cookie handshake.
+ * Issuing several parallel Sanctum cookie requests can race cookie updates
+ * while the dashboard is bootstrapping its independent data resources.
+ */
+export function ensureCsrfCookie(): Promise<void> {
+  if (!csrfCookiePromise) {
+    csrfCookiePromise = requestCsrfCookie().finally(() => {
+      csrfCookiePromise = null;
+    });
+  }
+  return csrfCookiePromise;
+}
+
 async function parseJson(response: Response): Promise<unknown> {
   try {
     return await response.json();
@@ -56,15 +72,8 @@ async function parseJson(response: Response): Promise<unknown> {
   }
 }
 
-let csrfRefreshPromise: Promise<void> | null = null;
-
-export async function refreshCsrfShared(): Promise<void> {
-  if (!csrfRefreshPromise) {
-    csrfRefreshPromise = ensureCsrfCookie().finally(() => {
-      csrfRefreshPromise = null;
-    });
-  }
-  return csrfRefreshPromise;
+export function refreshCsrfShared(): Promise<void> {
+  return ensureCsrfCookie();
 }
 
 async function apiRequest<T>(
