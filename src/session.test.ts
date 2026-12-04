@@ -100,6 +100,26 @@ describe('CSRF cookie bootstrap coordination', () => {
     assert.equal(calls, 1);
   });
 
+  it('makes ordinary callers wait for an in-flight forced CSRF refresh', async () => {
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { cookie: 'XSRF-TOKEN=stale-token' },
+    });
+    let calls = 0;
+    let resolveRequest!: (response: Response) => void;
+    globalThis.fetch = () => {
+      calls += 1;
+      return new Promise<Response>((resolve) => { resolveRequest = resolve; });
+    };
+
+    const forcedRefresh = refreshCsrfShared();
+    const regularCaller = ensureCsrfCookie();
+    assert.equal(calls, 1);
+    resolveRequest(new Response(null, { status: 204 }));
+    await Promise.all([forcedRefresh, regularCaller]);
+    assert.equal(calls, 1);
+  });
+
 });
 
 describe('Admin login session confirmation', () => {
