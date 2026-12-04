@@ -8,6 +8,7 @@ import { MenuItem, Customer, Order, StoreSettings, User, Category, CATEGORY_COLO
 import { INITIAL_MENU_ITEMS, INITIAL_SETTINGS, INITIAL_CATEGORIES, INITIAL_CUSTOMERS, INITIAL_ORDERS } from './data/initialData';
 import { DEMO_MODE_ENABLED, PAYMENT_LINKS_ENABLED } from './config/features';
 import { fetchStorefrontSnapshot } from './api/storefront';
+import { fetchAdminMenuItems } from './api/admin';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
@@ -167,6 +168,7 @@ export default function App() {
   }, [categories]);
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [adminMenuItems, setAdminMenuItems] = useState<MenuItem[]>([]);
   const [customers, setCustomers] = useState<Customer[]>(() => {
     if (!DEMO_MODE_ENABLED) return [];
     try {
@@ -237,6 +239,32 @@ export default function App() {
 
   const [apiOnline, setApiOnline] = useState(false);
   const [apiLoadError, setApiLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!sessionReady) return;
+
+    if (currentUser?.role !== 'admin') {
+      setAdminMenuItems([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetchAdminMenuItems()
+      .then((items) => {
+        if (!cancelled) setAdminMenuItems(items);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setAdminMenuItems([]);
+        setApiOnline(false);
+        setApiLoadError(error instanceof Error ? error.message : 'دریافت فهرست کامل منوی مدیریت ناموفق بود.');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.role, sessionReady]);
+
   const hasBootstrappedRef = useRef(false);
   const isDisabledPayRoute =
     !PAYMENT_LINKS_ENABLED && route.view === 'pay' && Boolean(route.paymentLinkToken);
@@ -266,9 +294,13 @@ export default function App() {
 
   const refreshCatalogFromApi = useCallback(async () => {
     try {
-      const snapshot = await fetchStorefrontSnapshot();
+      const [snapshot, adminCatalog] = await Promise.all([
+        fetchStorefrontSnapshot(),
+        currentUser?.role === 'admin' ? fetchAdminMenuItems() : Promise.resolve(null),
+      ]);
       setCategories(mergeCategoryColors(snapshot.categories));
       setMenuItems(snapshot.menuItems);
+      if (adminCatalog) setAdminMenuItems(adminCatalog);
       setSettings(snapshot.settings);
       setApiOnline(true);
       setApiLoadError(null);
@@ -276,7 +308,7 @@ export default function App() {
       setApiOnline(false);
       setApiLoadError(err instanceof Error ? err.message : 'ارتباط با سرور برقرار نشد.');
     }
-  }, [mergeCategoryColors]);
+  }, [mergeCategoryColors, currentUser?.role]);
 
   useEffect(() => {
     if (route.view === 'pay' && route.paymentLinkToken) {
@@ -547,8 +579,8 @@ export default function App() {
             <AdminDashboard
               key={currentUser?.id ?? 'anonymous'}
               adminUserId={currentUser?.role === 'admin' ? currentUser.id : ''}
-              menuItems={menuItems}
-              setMenuItems={setMenuItems}
+              menuItems={adminMenuItems}
+              setMenuItems={setAdminMenuItems}
               categories={categories}
               setCategories={setCategories}
               customers={customers}
