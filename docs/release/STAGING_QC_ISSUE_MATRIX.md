@@ -1,3 +1,18 @@
+## 2026-12-04 — Owner-reported Staging defects and remediation queue
+
+The owner reports that most tested areas appear to work, with the following exceptions. These remain open until exact-code CI and owner Staging retest evidence are recorded:
+
+| Issue | Defect | Required Staging acceptance |
+|---|---|---|
+| [#158](https://github.com/telar-lab/otragh/issues/158) | Dashboard date selection leaked active orders/pending counts from outside the selected window; date inputs lacked an explicit Apply action. | Single date equals exactly one Asia/Tehran business day; custom range is inclusive and requires both valid dates plus «اعمال فیلتر»; counts and visible rows share the same applied range. |
+| [#159](https://github.com/telar-lab/otragh/issues/159) | Unavailable menu items disappeared from Admin because App reused the public available-only catalog. | Unavailable item remains visible/editable in Admin, is excluded from public storefront and POS ordering, and can be re-enabled without recreating it. |
+| [#160](https://github.com/telar-lab/otragh/issues/160) | Open Admin tab strip displayed a small vertical scrollbar. | No vertical scrollbar at supported viewport sizes; horizontal overflow, drag/reorder, close and focus remain functional. |
+| [#43](https://github.com/telar-lab/otragh/issues/43) | Owner reports storefront order creation fails for online, physical card-reader and cash methods before payment initiation. | Reproduce and trace exact failing request/validation layer; all three methods create one order, with online payment initiation remaining a separate subsequent step. |
+
+All fixes must be developed on short-lived branches targeting develop, test-first, and released only through the approved Staging artifact/preflight/exact-SHA approval flow. The current live Staging package does not contain these follow-up fixes. No real payment/SMS or Production operation is authorized. Production and deploy/production remain FROZEN / NO TOUCH.
+
+---
+
 > ## Latest authoritative checkpoint — 2026-12-03 (PR #156 merged; post-merge CI #703 passed)
 >
 > - Current `develop` HEAD: `d10cd4b9c0d0d12d3223d58bbbd2fec060d9e3bc`. PR #156 merged to this SHA; its exact PR-head Backend quality Run #702 (`47150976919`) passed. Exact post-merge Develop Run #703 (`47151614182`) also completed **SUCCESS** on this exact SHA.
