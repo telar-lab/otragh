@@ -52,6 +52,22 @@ describe('CSRF cookie bootstrap coordination', () => {
     await Promise.all([ensureCsrfCookie(), ensureCsrfCookie(), ensureCsrfCookie()]);
     assert.equal(calls, 1);
   });
+
+  it('allows a fresh CSRF handshake after the shared request fails', async () => {
+    installBrowserGlobals();
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return new Response(null, { status: 503 });
+      return new Response(null, { status: 204 });
+    };
+
+    await assert.rejects(ensureCsrfCookie(), (error: unknown) =>
+      error instanceof ApiError && error.status === 503,
+    );
+    await ensureCsrfCookie();
+    assert.equal(calls, 2);
+  });
 });
 
 describe('fetchMe server-authoritative session handling', () => {
