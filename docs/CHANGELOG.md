@@ -1,3 +1,14 @@
+## 2026-12-04 — Issue #109 storefront order bootstrap regression
+
+- Test-first PR #167 isolated the missing system channel condition: CI #720 completed with 347 passing tests and one failing dedicated clean-database regression because `sales_channels` had no `storefront` row after migrations.
+- Added migration-managed, idempotent insert-ignore reference rows for `storefront` and `pos`. Existing channel records, custom names and active/inactive states are not overwritten. Rollback intentionally leaves these reference rows in place to avoid deleting rows that may be referenced by existing orders.
+- Expanded dedicated tests cover customer storefront order creation with `online`, `pos`, and `cash`, and rerunning the migration while preserving an existing customized inactive row.
+- PR #167 current head `8345d33fc45b0f601d7beeaff8ef8130f520af4d`; CI #721 is in progress. Do not mark as verified until full CI passes.
+- Primary Staging bug is Issue #109. Issue #43 is the related but separate online-checkout payment lifecycle.
+- No live database, Staging deployment, cPanel/Cron, payment/SMS or Production action.
+
+---
+
 ## 2026-12-04 — Laravel dependency security blocker resolved; Develop CI #716 PASS
 
 - Mandatory Composer audit had blocked CI while the lockfile pinned Laravel v13.43.0, affected by GHSA-c25c-x5r7-2v5m / CVE-2026-142610.
