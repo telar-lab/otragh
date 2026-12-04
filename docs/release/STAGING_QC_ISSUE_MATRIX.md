@@ -1,3 +1,20 @@
+## 2026-12-04 — Current CI status for owner-reported Staging defects
+
+The following three code fixes are merged and CI-green on Develop, but are **not yet in the live Staging package** and remain open for owner runtime retest:
+
+| Issue | Code / CI evidence | Owner Staging acceptance still required |
+|---|---|---|
+| #158 Dashboard date filter | PR #161 merged at `6324500d32c6ddfd3d1cb52a7b486987cfdf1473`; PR CI #710 and Develop CI #711 PASS. | Verify exact single Solar day, inclusive custom range, explicit Apply behavior, and counts/list using the same applied range. |
+| #159 Unavailable menu items | PR #164 merged at `26fd795a553408d48896b0e96672a29b463a3757`; PR CI #712 and Develop CI #713 PASS. | Unavailable item remains editable in Admin, is excluded from public/POS ordering, and returns after re-enable without recreation. |
+| #160 Admin tab strip | PR #165 merged at `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; PR CI #714 and Develop CI #716 PASS. | Confirm no vertical scrollbar at desktop/mobile widths while horizontal scroll, reorder, close and keyboard focus remain functional. |
+| #43 Storefront order creation | Existing checkout integrated; owner reports all methods fail before order creation. | Trace common request/service failure and verify exactly one order for cash/POS/online; payment start remains a separate online step. |
+
+Laravel dependency security gate: PR #163 merged v13.45.0 at `760ecfc39d9c71fac2ff55af33dad5bbcd4d699f`; exact PR CI #708 and Develop CI #716 PASS. Live Staging is still old package SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`; no new release or owner package-SHA approval exists.
+
+Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/SMS, DB mutation, migration, Cron or cPanel action is authorized by this checkpoint.
+
+---
+
 ## 2026-12-04 — Owner-reported Staging defects and remediation queue
 
 The owner reports that most tested areas appear to work, with the following exceptions. These remain open until exact-code CI and owner Staging retest evidence are recorded:
