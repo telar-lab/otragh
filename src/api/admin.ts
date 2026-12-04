@@ -65,7 +65,22 @@ export async function adminLogin(username: string, password: string, remember = 
 
   // A successful login response is not enough: confirm that the browser
   // actually retained the session cookie before entering the Admin panel.
-  const confirmedUser = await fetchMe();
+  let confirmedUser: User | null;
+  try {
+    confirmedUser = await fetchMe();
+  } catch (error) {
+    // A failure while confirming the newly-created session is not a bad
+    // password. Preserve the underlying HTTP status for diagnostics while
+    // giving the login form a stable code it can classify as recoverable.
+    throw new ApiError(
+      'ورود انجام شد، اما تأیید نشست مدیریت از سرور ممکن نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
+      error instanceof ApiError ? error.status : 0,
+      'ADMIN_SESSION_NOT_CONFIRMED',
+      undefined,
+      error instanceof ApiError ? error.requestId : undefined,
+    );
+  }
+
   if (!confirmedUser || confirmedUser.role !== 'admin') {
     throw new ApiError(
       'ورود انجام شد، اما نشست مدیریت از طرف سرور تأیید نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
