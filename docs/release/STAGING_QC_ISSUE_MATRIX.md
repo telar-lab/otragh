@@ -1,3 +1,20 @@
+## Latest authoritative checkpoint — 2026-12-04 (cache-policy fix merged; Staging retest pending)
+
+This checkpoint supersedes older statements below wherever they conflict.
+
+- Current `develop` HEAD: `e62ebac89301dd8f8d01fd8c45f93007f4174923` (PR #170 merged). Exact PR-head Backend quality Run #734 (`47359590106`) completed **SUCCESS**, including the final-package cache-policy regression test, both MySQL/InnoDB gates and production frontend dependency audit. Exact post-merge Develop CI Run #735 (`47360380012`) is **IN_PROGRESS** at this checkpoint; do not claim post-merge CI PASS until it completes.
+- PR #170 adds `no-store, no-cache, must-revalidate` to the Laravel `backend/public/.htaccess` for `index.html` and `release.json`, plus one-year immutable caching only for fingerprinted assets. It preserves the cPanel PHP handler, Authorization/XSRF forwarding and Laravel front-controller rewrite. The package smoke test explicitly passed against the final packaged `public/.htaccess`.
+- Current Staging package remains `deploy/staging` SHA `cd594d7e7d84e72822129ee27a222b1806202248`, built from source `52530e744c7360a5ff82fb78b2c2497727dafe67`, workflow Run #141 (`47345985253`). It does **not** contain PR #170. Do not treat Develop HEAD `e62ebac...` as already deployed.
+- Owner supplied `/release.json` with source SHA `52530e...` / run #141, `/up` = `Application up`, and healthy `/api/v1/meta`. These owner-supplied responses confirm API health and backend source/build identity. The exact active cPanel `.otragh-release` package marker and exact HTML/JS bundle served to the browser have not been independently inspected.
+- Owner reports the two approved read-only Staging DB preflight counts were zero and the private shared Staging `.env` approval is bound to package SHA `cd594d7e7d84e72822129ee27a222b1806202248`. This approval applies only to that package SHA and must never be reused for a new package. Owner confirms Staging poller Cron row 1 was restored to the canonical combined poller/prune command at `* * * * *`; this is owner-reported.
+- Latest owner behavioral retest supersedes the earlier report that all four defects still reproduced: #158, #159 and #160 now appear corrected on iPhone/Safari and macOS/Firefox after a hard reload. Normal reload behavior and live Cache-Control headers are still unverified, so keep these issues open. #109 customer-account storefront order creation remains unresolved.
+- #162 Laravel security update to v13.45.0 is merged and CI-green; its Staging runtime acceptance remains tied to the current approved package and owner QC.
+- Develop vs Main is diverged **635 ahead / 12 behind**, merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains **BLOCKED — DO NOT MERGE** until all 12 Main-only commits are inventoried and deliberately reconciled. Never merge artifact branch histories.
+- Next: wait for exact Develop CI #735 PASS; then create a fresh Staging package only through the official `workflow_dispatch` workflow on `develop`. Verify source SHA, package SHA and manifests; rerun both read-only DB preflight queries; obtain owner approval bound to the new package SHA; then verify the active marker, `/release.json`, `/up`, `/api/v1/meta`, live Cache-Control headers, normal reload and issue-specific behavior.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No Staging CI/build/package authorizes Production promotion. Production requires full owner-accepted Staging QC and separate explicit approval for the exact Production release SHA/action.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-04 (Staging runtime verified; four owner-reported defects persist)
 
 This checkpoint supersedes earlier statements in this document that live Staging identity/health had not yet been verified.
