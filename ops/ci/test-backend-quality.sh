@@ -141,6 +141,7 @@ echo "Approved /255 QR landing page source checks passed"
   bash -n "$project_root/ops/ci/secret-scan.sh"
   bash -n "$project_root/ops/ci/test-secret-scan.sh"
   bash -n "$project_root/ops/ci/test-backend-quality.sh"
+  bash -n "$project_root/ops/ci/test-release-cache-policy.sh"
 
   echo "Validating environment (local/testing defaults)"
   php artisan otragh:validate-environment
@@ -183,6 +184,10 @@ RELEASE_SOURCE_COMMIT="ci-package-smoke" \
 RELEASE_SOURCE_REF="ci-smoke" \
 RELEASE_RUN_ID="ci-smoke" \
   bash "$project_root/ops/ci/package-backend-release.sh" "$project_root/dist" "$package_smoke_dir/release"
+
+bash "$project_root/ops/ci/test-release-cache-policy.sh" \
+  "$package_smoke_dir/release/public/.htaccess" \
+  "$backend_dir/public/.htaccess"
 
 for qr_path in "255/index.html" "255/Top.jpg"; do
   [[ -s "$package_smoke_dir/release/public/$qr_path" ]] || {
