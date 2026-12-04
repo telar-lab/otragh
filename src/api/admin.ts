@@ -1,5 +1,5 @@
 import { DEMO_MODE_ENABLED, getDemoAdminCredentials } from '../config/features';
-import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import { apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import { mapApiCategory, mapApiMenuItem, mapApiStoreSettings } from './mappers';
 import type { ApiMedia, ApiMenuCategory, ApiMenuItem, ApiStoreSettings, ApiUser } from './types';
 import type { Category, MenuItem, StoreSettings, User } from '../types';
@@ -151,6 +151,34 @@ export async function updateMenuItem(id: string, input: Record<string, unknown>)
 export async function archiveMenuItem(id: string, reason: string): Promise<void> {
   await ensureCsrfCookie();
   await apiDelete(`/api/v1/admin/menu/items/${id}`, { reason });
+}
+
+/**
+ * Loads the complete non-archived Admin catalog, including unavailable items.
+ * The public storefront endpoint is intentionally available-only and must not
+ * be used as the source for Admin menu management.
+ */
+export async function fetchAdminMenuItems(): Promise<MenuItem[]> {
+  await ensureCsrfCookie();
+
+  const items: ApiMenuItem[] = [];
+  let page = 1;
+  let lastPage = 1;
+
+  do {
+    const response = await apiGetWithMeta<ApiMenuItem[]>(
+      `/api/v1/admin/menu/items?per_page=100&page=${page}`,
+    );
+    items.push(...response.data);
+
+    const reportedLastPage = Number(response.meta.last_page ?? page);
+    lastPage = Number.isFinite(reportedLastPage) && reportedLastPage >= page
+      ? Math.floor(reportedLastPage)
+      : page;
+    page += 1;
+  } while (page <= lastPage);
+
+  return items.map(mapApiMenuItem);
 }
 
 export async function fetchAdminSettings(): Promise<StoreSettings> {
