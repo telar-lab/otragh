@@ -228,6 +228,7 @@ class AdminOrdersApiTest extends ApiTestCase
 
         $firstPage->assertOk()
             ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.snapshot_max_id', $newest->id)
             ->assertJsonPath('meta.has_more', true);
         $this->assertNotEmpty($firstPage->json('meta.next_cursor'));
 
@@ -240,12 +241,15 @@ class AdminOrdersApiTest extends ApiTestCase
         ]);
 
         $cursor = $firstPage->json('meta.next_cursor');
+        $snapshotMaxId = $firstPage->json('meta.snapshot_max_id');
         $secondPage = $this->withHeaders($this->sessionHeaders())
-            ->getJson('/api/v1/admin/orders?cursor_mode=1&per_page=2&cursor='.urlencode($cursor));
+            ->getJson('/api/v1/admin/orders?cursor_mode=1&per_page=2&cursor='.urlencode($cursor).'&snapshot_max_id='.$snapshotMaxId);
 
         $secondPage->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $oldest->id)
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.snapshot_max_id', $snapshotMaxId)
             ->assertJsonPath('meta.has_more', false)
             ->assertJsonPath('meta.next_cursor', null);
     }
