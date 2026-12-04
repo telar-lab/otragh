@@ -264,6 +264,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       adminLastAttemptedKeyRef.current = currentAttemptKey;
 
       if (err instanceof ApiError) {
+        if (err.code === 'ADMIN_SESSION_NOT_CONFIRMED') {
+          setError(err.message);
+          return;
+        }
+
         // If 429 (Too Many Requests) or 423 (Locked), immediately disable auto-login until page refresh:
         if (err.status === 429 || err.status === 423) {
           adminFailedAttemptsRef.current = AUTO_LOGIN_MAX_FAILED_ATTEMPTS;
