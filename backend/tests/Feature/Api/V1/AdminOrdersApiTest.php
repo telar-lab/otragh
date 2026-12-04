@@ -208,6 +208,48 @@ class AdminOrdersApiTest extends ApiTestCase
         ]);
     }
 
+    public function test_admin_order_cursor_pagination_is_stable_when_new_orders_arrive_between_pages(): void
+    {
+        $oldest = $this->createCustomerOrder('cash', 12000);
+        $middle = $this->createCustomerOrder('cash', 13000);
+        $newest = $this->createCustomerOrder('cash', 14000);
+        $timestamp = '2026-12-01 10:00:00';
+
+        DB::table('orders')->whereIn('id', [$oldest->id, $middle->id, $newest->id])->update([
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $firstPage = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?cursor_mode=1&per_page=2');
+
+        $firstPage->assertOk()
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.has_more', true);
+        $this->assertNotEmpty($firstPage->json('meta.next_cursor'));
+
+        // A newly created order sorts ahead of the cursor. It must not shift
+        // the remaining older records or cause a duplicate/missing page item.
+        $insertedAfterPageOne = $this->createCustomerOrder('cash', 15000);
+        DB::table('orders')->where('id', $insertedAfterPageOne->id)->update([
+            'created_at' => '2026-12-02 10:00:00',
+            'updated_at' => '2026-12-02 10:00:00',
+        ]);
+
+        $cursor = $firstPage->json('meta.next_cursor');
+        $secondPage = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?cursor_mode=1&per_page=2&cursor='.urlencode($cursor));
+
+        $secondPage->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $oldest->id)
+            ->assertJsonPath('meta.has_more', false)
+            ->assertJsonPath('meta.next_cursor', null);
+    }
+
     private function createCustomerOrder(string $paymentMethod, int $itemPrice): Order
     {
         $customer = Customer::factory()->claimed()->create();
