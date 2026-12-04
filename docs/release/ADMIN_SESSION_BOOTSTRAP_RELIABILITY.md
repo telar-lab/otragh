@@ -1,6 +1,6 @@
 # Admin Session Bootstrap Reliability
 
-**Status:** Implementation complete on isolated branch; exact-head CI passed; Staging verification pending  
+**Status:** Merged to `develop` and deployed to Staging on 2026-12-04; follow-up Admin data reliability work is tracked in `ADMIN_DASHBOARD_DATA_RELIABILITY.md`  
 **Scope:** Frontend session bootstrap and initial application data loading  
 **Branch:** `fix/admin-session-bootstrap-reliability`
 
@@ -37,7 +37,8 @@
 
 ## Release safety
 
-- This branch is not deployed.
+- The original session-bootstrap fix is included in `develop` commit `8ef0c1e623138b16ea1cf93ec19a742d80e00fed` and was verified live on Staging (`build_run_id=47404213448`).
+- Owner runtime feedback identified intermittent Admin data-loading warnings after deployment; see `ADMIN_DASHBOARD_DATA_RELIABILITY.md` for the follow-up investigation and remediation.
 - Production remains **FROZEN / NO TOUCH**.
 - Do not merge to `main` or deploy Production as part of this issue.
 - Staging deployment and runtime validation are separate gates after CI and review pass.
