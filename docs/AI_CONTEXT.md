@@ -1,3 +1,16 @@
+## Current owner-reported Staging follow-up — 2026-12-04
+
+- Latest confirmed live Staging package remains deploy/staging package SHA 0c18ff550776fd5c8476d0eb74c71f86e223773b, source dcb67153fc3b966c141bfa31a6d843d9ee7e47d2, workflow Run #140. Owner verified exact .otragh-release, /up, /api/v1/meta, and live /release.json; QC-01 PASS.
+- Owner has since reported broad manual testing with most areas appearing successful, but four defects remain: dashboard date scoping/apply behavior (#158), unavailable menu item visibility in Admin (#159), vertical overflow in the open-tabs strip (#160), and storefront order creation failing for all three payment methods (#43).
+- Issue #158 remediation is in progress on short-lived branch fix/issue-158-dashboard-date-filter-2026-12-04 from exact Develop baseline dcb67153fc3b966c141bfa31a6d843d9ee7e47d2. Test-first regression cases and implementation commits are being prepared; CI has not yet been run on this branch.
+- #159 code audit found MenuCatalogService::updateItem correctly sets only is_available=false and does not archive. The disappearance occurs because App loads/refreshes the shared menu state from the public storefront endpoint, which intentionally excludes unavailable items. Admin must load the non-archived Admin catalog separately.
+- #160 code audit found the open tablist uses horizontal overflow without an explicit vertical overflow/height constraint.
+- Online checkout implementation is already integrated through PRs #64, #121 and #127; this is not an unstarted feature. Owner runtime order creation currently fails for online, pos, and cash before payment initiation. Exact failure layer still needs tracing; do not assume the gateway is the cause.
+- Production and deploy/production remain FROZEN / NO TOUCH. No DB mutation, migration, Cron/config, real payment/SMS or Production operation is authorized by these follow-up bug reports.
+- The next code promotion requires a new controlled Staging release, fresh package SHA, read-only preflight and owner approval bound to that exact package SHA. The old package approval cannot be reused.
+
+---
+
 > ## Latest verified checkpoint — 2026-12-03 (PR #154 post-merge CI)
 >
 > - PR #154 (documentation-only continuity update) is merged. Merge commit and exact current Develop candidate: `0dd7f1dbdc45ab216c893436a5e7bb3dbf605ef1`.
