@@ -154,4 +154,61 @@ class MenuCatalogTest extends ApiTestCase
             'media_id' => null,
         ])->assertOk()->assertJsonMissingPath('data.media.id');
     }
+    public function test_unavailable_menu_item_remains_in_admin_catalog_and_is_hidden_from_storefront(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = MenuCategory::factory()->create(['is_active' => true]);
+        $item = MenuItem::factory()->create([
+            'menu_category_id' => $category->id,
+            'is_available' => true,
+            'tracks_daily_stock' => false,
+            'archived_at' => null,
+        ]);
+
+        $this->actingAs($admin);
+
+        $unavailable = $this->withHeaders($this->sessionHeaders())
+            ->patchJson('/api/v1/admin/menu/items/'.$item->id, [
+                'version' => $item->version,
+                'is_available' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.is_available', false)
+            ->assertJsonPath('data.archived_at', null);
+
+        $this->assertDatabaseHas('menu_items', [
+            'id' => $item->id,
+            'is_available' => false,
+            'archived_at' => null,
+        ]);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/menu/items?per_page=100')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $item->id,
+                'is_available' => false,
+                'archived_at' => null,
+            ]);
+
+        $this->getJson('/api/v1/storefront?include=categories')
+            ->assertOk()
+            ->assertJsonMissing(['id' => $item->id]);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson('/api/v1/admin/menu/items/'.$item->id, [
+                'version' => $unavailable->json('data.version'),
+                'is_available' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.is_available', true);
+
+        $this->getJson('/api/v1/storefront?include=categories')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $item->id,
+                'is_available' => true,
+            ]);
+    }
+
 }
