@@ -22,6 +22,7 @@
 - Session bootstrap has explicit outcomes: `authenticated`, `unauthenticated`, and `unavailable`.
 - Transient session bootstrap failures receive at most two retries (300 ms and 900 ms delays). Exhaustion preserves the requested Admin route and presents a retry action rather than forcing logout.
 - Storefront snapshot loading and session validation are independent. A failure in one no longer discards a successful result from the other.
+- Post-login catalog refresh applies the public storefront snapshot and the full Admin catalog independently; a failure in one request no longer discards the successful result of the other, and the UI retains a clear partial-load error.
 - Added deterministic tests for authenticated, unauthenticated, transient failure, forbidden authorization response, recovery, actual `/me` 401/403/503 classification, CSRF endpoint failure, and concurrent CSRF handshake deduplication.
 
 ## Verification still required
