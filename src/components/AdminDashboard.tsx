@@ -34,6 +34,8 @@ import {
   type MoneyUnit,
 } from '../utils/currency';
 import { ApiError } from '../api/client';
+import { fetchMe } from '../api/session';
+import { checkAdminSession } from '../api/sessionBootstrap';
 import { classifyAdminApiFailure } from '../adminAuthErrors';
 import { getInvoiceEditErrorMessage, validateInvoiceEditReason } from '../utils/adminOrderEdit';
 import {
@@ -60,6 +62,7 @@ import {
   createAdminOrder,
   fetchAdminOrder,
   fetchAdminOrders,
+  fetchAllAdminOrders,
   patchAdminOrder,
   sendAdminInvoiceSms,
   transitionAdminOrder,
@@ -268,6 +271,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   const [route] = useAppRoute();
   const isApiConnected = apiOnline || catalogFromApi;
+  const onLogoutRef = useRef(onLogout);
+  useEffect(() => {
+    onLogoutRef.current = onLogout;
+  }, [onLogout]);
   const [initialPosDraft] = useState(() => readAdminPosDraft(adminUserId));
   const [posDraftRestorePending, setPosDraftRestorePending] = useState(
     () => Boolean(initialPosDraft?.items.length),
@@ -718,105 +725,97 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [serverOrdersMeta, setServerOrdersMeta] = useState<PageMeta | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersFetchFailed, setOrdersFetchFailed] = useState(false);
+  const ordersRefreshInFlightRef = useRef<Promise<void> | null>(null);
+  const ordersRefreshShowLoadingRef = useRef(false);
 
   const refreshAllOrders = useCallback(async (options?: { silent?: boolean }) => {
     if (!isApiConnected) return;
     const isSilent = Boolean(options?.silent);
+
+    // All entry points (initial load, manual refresh and polling) share one
+    // complete-history request. A visible caller can promote a silent request
+    // to the loading state without starting a competing pagination scan.
+    if (ordersRefreshInFlightRef.current) {
+      if (!isSilent) {
+        ordersRefreshShowLoadingRef.current = true;
+        setOrdersLoading(true);
+      }
+      return ordersRefreshInFlightRef.current;
+    }
+
+    ordersRefreshShowLoadingRef.current = !isSilent;
     if (!isSilent) {
       setOrdersLoading(true);
       setOrdersFetchFailed(false);
     }
-    try {
-      const orderRes = await fetchAdminOrders({ per_page: 100 });
-      const allFetchedMap = new Map<string, Order>();
-      // Deduplicate orders by id to avoid duplicates caused by shifting pagination
-      orderRes.orders.forEach(o => allFetchedMap.set(o.id, o));
 
-      const reportedLastPage = orderRes.meta.last_page || 1;
-      let hasError = false;
-
-      // Continue fetching while there are more pages.
-      // Even if reportedLastPage is 1, if page 1 returned 100 items (full page), keep fetching until an empty or partial page.
-      let p = 2;
-      while (true) {
-        if (reportedLastPage > 1 && p > reportedLastPage) break;
-        if (reportedLastPage <= 1 && orderRes.orders.length < 100) break;
-
+    const refreshPromise = (async () => {
+      try {
+        let history: Awaited<ReturnType<typeof fetchAllAdminOrders>>;
         try {
-          const nextRes = await fetchAdminOrders({ page: p, per_page: 100 });
-          if (!nextRes.orders || nextRes.orders.length === 0) {
-            break;
+          history = await fetchAllAdminOrders(100);
+        } catch (error) {
+          // A single endpoint 401 is not enough to discard an otherwise valid
+          // Admin session. Confirm /me first, then retry the history scan once.
+          if (!(error instanceof ApiError) || error.status !== 401) throw error;
+          const sessionCheck = await checkAdminSession(fetchMe);
+          if (sessionCheck.status === 'unauthenticated') {
+            setAdminToast({
+              message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
+              type: 'error',
+            });
+            onLogoutRef.current?.();
+            throw error;
           }
-          let newAdded = 0;
-          nextRes.orders.forEach(o => {
-            if (!allFetchedMap.has(o.id)) {
-              allFetchedMap.set(o.id, o);
-              newAdded++;
+          if (sessionCheck.status === 'unavailable') throw sessionCheck.error;
+          history = await fetchAllAdminOrders(100);
+        }
+
+        const allFetchedMap = new Map<string, Order>();
+        history.orders.forEach(order => allFetchedMap.set(order.id, order));
+
+        setServerOrdersMeta(history.meta);
+        setOrders(prev => {
+          const prevItemsMap = new Map<string, OrderItem[]>();
+          prev.forEach(order => {
+            if (order.items && order.items.length > 0) {
+              prevItemsMap.set(order.id, order.items);
+              if (order.orderNumber) prevItemsMap.set(order.orderNumber, order.items);
+              orderItemsCacheRef.current.set(order.id, order.items);
             }
           });
-          // If fewer items returned than 100 or no new items were added, we reached the end
-          if (nextRes.orders.length < 100 || newAdded === 0) {
-            break;
-          }
-          p++;
-          if (p > 100) {
-            if (allFetchedMap.size < (orderRes.meta.total || 0) || (reportedLastPage > 1 && p <= reportedLastPage)) {
-              hasError = true;
+          return Array.from(allFetchedMap.values()).map(order => {
+            if (!order.items || order.items.length === 0) {
+              const cached = orderItemsCacheRef.current.get(order.id)
+                || prevItemsMap.get(order.id)
+                || (order.orderNumber ? prevItemsMap.get(order.orderNumber) : undefined);
+              if (cached && cached.length > 0) return { ...order, items: cached };
+            } else {
+              orderItemsCacheRef.current.set(order.id, order.items);
             }
-            break; // Safety ceiling: up to 10,000 orders
-          }
-        } catch {
-          hasError = true;
-          break;
-        }
-      }
-
-      setServerOrdersMeta({
-        ...orderRes.meta,
-        total: Math.max(orderRes.meta.total, allFetchedMap.size),
-        last_page: Math.max(reportedLastPage, p - 1),
-      });
-
-      setOrders(prev => {
-        const prevItemsMap = new Map<string, OrderItem[]>();
-        prev.forEach(o => {
-          if (o.items && o.items.length > 0) {
-            prevItemsMap.set(o.id, o.items);
-            if (o.orderNumber) prevItemsMap.set(o.orderNumber, o.items);
-            orderItemsCacheRef.current.set(o.id, o.items);
-          }
+            return order;
+          });
         });
-        return Array.from(allFetchedMap.values()).map(o => {
-          if (!o.items || o.items.length === 0) {
-            const cached = orderItemsCacheRef.current.get(o.id) || prevItemsMap.get(o.id) || (o.orderNumber ? prevItemsMap.get(o.orderNumber) : undefined);
-            if (cached && cached.length > 0) {
-              return { ...o, items: cached };
-            }
-          } else {
-            orderItemsCacheRef.current.set(o.id, o.items);
-          }
-          return o;
-        });
-      });
 
-      // Record known IDs so initial load doesn't trigger spurious toasts
-      allFetchedMap.forEach((_, id) => knownOrderIdsRef.current.add(id));
-
-      if (hasError && allFetchedMap.size < (orderRes.meta.total || 0)) {
-        setOrdersFetchFailed(true);
-      } else {
+        allFetchedMap.forEach((_, id) => knownOrderIdsRef.current.add(id));
         setOrdersFetchFailed(false);
-      }
-    } catch {
-      if (!isSilent) {
+      } catch {
+        // Keep the last known complete list. Never replace it with a partial scan.
         setOrdersFetchFailed(true);
       }
+    })();
+
+    ordersRefreshInFlightRef.current = refreshPromise;
+    try {
+      await refreshPromise;
     } finally {
-      if (!isSilent) {
-        setOrdersLoading(false);
+      if (ordersRefreshInFlightRef.current === refreshPromise) {
+        ordersRefreshInFlightRef.current = null;
+        if (ordersRefreshShowLoadingRef.current) setOrdersLoading(false);
+        ordersRefreshShowLoadingRef.current = false;
       }
     }
-  }, [isApiConnected]);
+  }, [isApiConnected, setOrders]);
 
   // Automatic background polling for new incoming orders (Task C)
   useEffect(() => {
@@ -977,14 +976,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         if (err instanceof ApiError) {
           const authFailure = classifyAdminApiFailure(err.status);
           if (authFailure.kind === 'unauthenticated') {
+            // Confirm the shared Sanctum session independently before logging
+            // out. A transient endpoint-level 401 must not destroy a valid UI
+            // session; only /me returning 401 is authoritative for logout.
+            const sessionCheck = await checkAdminSession(fetchMe);
+            if (sessionCheck.status === 'authenticated') {
+              currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
+              setAdminToast({
+                message: 'دریافت سفارش‌ها موقتاً ناموفق بود؛ نشست مدیر همچنان معتبر است و دوباره تلاش می‌کنیم.',
+                type: 'error',
+              });
+              return;
+            }
+            if (sessionCheck.status === 'unavailable') {
+              currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
+              return;
+            }
+
             setAdminToast({
               message: authFailure.message ?? 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
               type: 'error',
             });
-            if (onLogout) {
-              onLogout();
-            }
-            return; // A confirmed 401 ends the authenticated polling session.
+            onLogoutRef.current?.();
+            return;
           }
 
           if (authFailure.kind === 'forbidden') {
@@ -1038,7 +1052,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [isApiConnected, onLogout, refreshAllOrders]);
+  }, [isApiConnected, refreshAllOrders]);
 
   const refreshAllCustomers = useCallback(async (params?: { signal?: AbortSignal }) => {
     if (!isApiConnected) return;

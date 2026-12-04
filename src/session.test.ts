@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { ApiError, ensureCsrfCookie } from './api/client';
+import { ApiError, ensureCsrfCookie, refreshCsrfShared } from './api/client';
 import { fetchMe } from './api/session';
 import { confirmAdminSession } from './api/sessionBootstrap';
 
@@ -69,6 +69,57 @@ describe('CSRF cookie bootstrap coordination', () => {
     await ensureCsrfCookie();
     assert.equal(calls, 2);
   });
+
+  it('reuses an existing XSRF cookie without another network handshake', async () => {
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { cookie: 'XSRF-TOKEN=existing-token' },
+    });
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return new Response(null, { status: 204 });
+    };
+
+    await ensureCsrfCookie();
+    assert.equal(calls, 0);
+  });
+
+  it('forces a new handshake after a CSRF mismatch even when a cookie exists', async () => {
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { cookie: 'XSRF-TOKEN=stale-token' },
+    });
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return new Response(null, { status: 204 });
+    };
+
+    await refreshCsrfShared();
+    assert.equal(calls, 1);
+  });
+
+  it('makes ordinary callers wait for an in-flight forced CSRF refresh', async () => {
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { cookie: 'XSRF-TOKEN=stale-token' },
+    });
+    let calls = 0;
+    let resolveRequest!: (response: Response) => void;
+    globalThis.fetch = () => {
+      calls += 1;
+      return new Promise<Response>((resolve) => { resolveRequest = resolve; });
+    };
+
+    const forcedRefresh = refreshCsrfShared();
+    const regularCaller = ensureCsrfCookie();
+    assert.equal(calls, 1);
+    resolveRequest(new Response(null, { status: 204 }));
+    await Promise.all([forcedRefresh, regularCaller]);
+    assert.equal(calls, 1);
+  });
+
 });
 
 describe('Admin login session confirmation', () => {

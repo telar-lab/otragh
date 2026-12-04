@@ -39,6 +39,29 @@ export async function bootstrapSession(
 }
 
 
+export type AdminSessionCheckResult =
+  | { status: 'authenticated'; user: User }
+  | { status: 'unauthenticated' }
+  | { status: 'unavailable'; error: unknown };
+
+/**
+ * Re-check the shared server session after an individual Admin endpoint
+ * returns 401. Only an explicit /me unauthenticated result authorizes logout;
+ * a temporary /me failure must remain recoverable.
+ */
+export async function checkAdminSession(
+  fetchSession: () => Promise<User | null>,
+): Promise<AdminSessionCheckResult> {
+  try {
+    const user = await fetchSession();
+    return user?.role === 'admin'
+      ? { status: 'authenticated', user }
+      : { status: 'unauthenticated' };
+  } catch (error) {
+    return { status: 'unavailable', error };
+  }
+}
+
 /**
  * Confirm that a newly-created Admin login is represented by a valid
  * server-side session before the UI accepts the login.

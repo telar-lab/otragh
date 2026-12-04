@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ApiError } from './api/client';
-import { bootstrapSession } from './api/sessionBootstrap';
+import { bootstrapSession, checkAdminSession } from './api/sessionBootstrap';
 import type { User } from './types';
 
 const admin: User = {
@@ -12,6 +12,27 @@ const admin: User = {
   address: '',
   role: 'admin',
 };
+
+describe('checkAdminSession', () => {
+  it('confirms an active Admin session', async () => {
+    const result = await checkAdminSession(async () => admin);
+    assert.deepEqual(result, { status: 'authenticated', user: admin });
+  });
+
+  it('treats an explicit missing or non-Admin identity as unauthenticated', async () => {
+    assert.deepEqual(await checkAdminSession(async () => null), { status: 'unauthenticated' });
+    assert.deepEqual(
+      await checkAdminSession(async () => ({ ...admin, role: 'customer' })),
+      { status: 'unauthenticated' },
+    );
+  });
+
+  it('preserves transient session-check failures as unavailable, not logout', async () => {
+    const error = new ApiError('Service unavailable', 503, 'HTTP_ERROR', undefined, 'req-503');
+    const result = await checkAdminSession(async () => { throw error; });
+    assert.deepEqual(result, { status: 'unavailable', error });
+  });
+});
 
 describe('bootstrapSession', () => {
   it('returns authenticated only after the server confirms a user', async () => {

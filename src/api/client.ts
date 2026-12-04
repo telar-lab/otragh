@@ -55,12 +55,20 @@ async function requestCsrfCookie(): Promise<void> {
  * Issuing several parallel Sanctum cookie requests can race cookie updates
  * while the dashboard is bootstrapping its independent data resources.
  */
-export function ensureCsrfCookie(): Promise<void> {
-  if (!csrfCookiePromise) {
-    csrfCookiePromise = requestCsrfCookie().finally(() => {
-      csrfCookiePromise = null;
-    });
+export function ensureCsrfCookie(forceRefresh = false): Promise<void> {
+  // Join an active handshake first, including a forced refresh after 419.
+  if (csrfCookiePromise) return csrfCookiePromise;
+
+  // Sanctum's XSRF cookie is readable by the browser and remains valid until
+  // expiry. Avoid issuing a fresh cookie request for every parallel GET or
+  // mutation; a real 419 response explicitly forces a refresh below.
+  if (!forceRefresh && typeof document !== 'undefined' && readCookie('XSRF-TOKEN')) {
+    return Promise.resolve();
   }
+
+  csrfCookiePromise = requestCsrfCookie().finally(() => {
+    csrfCookiePromise = null;
+  });
   return csrfCookiePromise;
 }
 
@@ -73,7 +81,7 @@ async function parseJson(response: Response): Promise<unknown> {
 }
 
 export function refreshCsrfShared(): Promise<void> {
-  return ensureCsrfCookie();
+  return ensureCsrfCookie(true);
 }
 
 async function apiRequest<T>(
