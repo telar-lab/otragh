@@ -270,6 +270,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   const [route] = useAppRoute();
   const isApiConnected = apiOnline || catalogFromApi;
+  const onLogoutRef = useRef(onLogout);
+  useEffect(() => {
+    onLogoutRef.current = onLogout;
+  }, [onLogout]);
   const [initialPosDraft] = useState(() => readAdminPosDraft(adminUserId));
   const [posDraftRestorePending, setPosDraftRestorePending] = useState(
     () => Boolean(initialPosDraft?.items.length),
@@ -759,7 +763,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
               type: 'error',
             });
-            onLogout?.();
+            onLogoutRef.current?.();
             throw error;
           }
           history = await fetchAllAdminOrders(100);
@@ -809,7 +813,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ordersRefreshShowLoadingRef.current = false;
       }
     }
-  }, [isApiConnected, onLogout, setOrders]);
+  }, [isApiConnected, setOrders]);
 
   // Automatic background polling for new incoming orders (Task C)
   useEffect(() => {
@@ -992,7 +996,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               message: authFailure.message ?? 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
               type: 'error',
             });
-            if (onLogout) onLogout();
+            onLogoutRef.current?.();
             return;
           }
 
@@ -1047,7 +1051,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [isApiConnected, onLogout, refreshAllOrders]);
+  }, [isApiConnected, refreshAllOrders]);
 
   const refreshAllCustomers = useCallback(async (params?: { signal?: AbortSignal }) => {
     if (!isApiConnected) return;
