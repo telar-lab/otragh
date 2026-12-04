@@ -352,7 +352,7 @@ export default function App() {
       }
       setShowAuthModal(route.showAuthModal || Boolean(route.invoiceNumber && !currentUser));
     }
-  }, [route, currentUser, sessionReady]);
+  }, [route, currentUser, sessionReady, sessionUnavailable]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || currentView !== 'pay') return;
