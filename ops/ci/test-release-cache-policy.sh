@@ -23,7 +23,7 @@ grep -Fq 'Header always set Cache-Control "no-store, no-cache, must-revalidate"'
   echo "SPA entry document and release manifest must not be cached." >&2
   exit 1
 }
-grep -Eq '<FilesMatch ".*-[A-Za-z0-9_-]\{8,\}\\\.' "$packaged_htaccess" || {
+grep -Fq '<FilesMatch "(?:^|[-.])[A-Za-z0-9_-]{8,}\\.(?:css|js|png|jpe?g|gif|svg|webp|woff2?)$">' "$packaged_htaccess" || {
   echo "Only fingerprinted static assets should receive immutable caching." >&2
   exit 1
 }
