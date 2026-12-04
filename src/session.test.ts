@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { ApiError } from './api/client';
+import { ApiError, ensureCsrfCookie } from './api/client';
 import { fetchMe } from './api/session';
 
 const originalFetch = globalThis.fetch;
@@ -37,6 +37,21 @@ afterEach(() => {
   } else {
     Reflect.deleteProperty(globalThis, 'window');
   }
+});
+
+describe('CSRF cookie bootstrap coordination', () => {
+  it('shares one in-flight CSRF handshake across concurrent callers', async () => {
+    installBrowserGlobals();
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return new Response(null, { status: 204 });
+    };
+
+    await Promise.all([ensureCsrfCookie(), ensureCsrfCookie(), ensureCsrfCookie()]);
+    assert.equal(calls, 1);
+  });
 });
 
 describe('fetchMe server-authoritative session handling', () => {
