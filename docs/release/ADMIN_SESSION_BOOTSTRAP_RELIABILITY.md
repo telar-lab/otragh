@@ -14,7 +14,7 @@
 ## Changes in this branch
 
 - The server's `GET /api/v1/me` response is the only source of authenticated identity, including immediately after an Admin login.
-- Admin login now confirms the new browser session with `/api/v1/me` before the UI accepts the login and writes its non-authoritative local display marker.
+- Admin login now confirms the new browser session with `/api/v1/me` before the UI accepts the login and writes its non-authoritative local display marker. A failed confirmation is shown as a session/connection problem, not misreported as an incorrect password or counted as a failed credential attempt.
 - Only an explicit HTTP 401 from `/api/v1/me` clears the cached Admin marker and resolves as unauthenticated.
 - HTTP 403, 419, 429, 5xx, and network failures remain errors; they are not converted into logout.
 - The CSRF-cookie request now throws a typed API error when the endpoint returns a non-success HTTP status.
