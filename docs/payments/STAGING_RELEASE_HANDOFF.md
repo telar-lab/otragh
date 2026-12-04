@@ -1,3 +1,17 @@
+> ## Latest checkpoint — 2026-12-04 (Issue #109 regression isolated; migration candidate under CI)
+>
+> - Current Develop baseline remains `5332fa6959fc83d982041f03144bdd7dec540014`; PR #167 is a Draft targeting Develop from this baseline.
+> - Four owner-reported Staging defects: #158 dashboard date filters, #159 unavailable Admin menu items, #160 Admin tab-strip overflow, and #109 pre-payment storefront order creation failure. PRs #161/#164/#165 are merged and CI-green; all three still require owner Staging retest.
+> - Issue mapping correction: #109 is the storefront order-creation/validation defect. GitHub Issue #43 is the separate online-checkout payment lifecycle (start/status/retry/ownership/idempotency) and remains related but distinct.
+> - CI #720 on PR #167's dedicated clean-database test completed with 347 passed / 1 failed. The only failure proved that migrations leave `sales_channels` empty and omit `storefront`.
+> - PR #167 adds idempotent insert-ignore migration rows for `storefront` and `pos`, preserving existing names and active/inactive state. Tests cover all three storefront payment methods and migration idempotency. Current head `8345d33fc45b0f601d7beeaff8ef8130f520af4d`; CI #721 is in progress, not yet passed.
+> - Laravel v13.45.0 is merged and CI-verified in Develop via PR #163; Issue #162 remains open until Staging verification.
+> - Live Staging package remains `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Run #140. No new package, preflight, owner approval, deployment, DB operation, or runtime retest has occurred.
+> - Issue #33 remains the release gate. Do not dispatch the manual backend release workflow until the owner has provided a fresh screenshot identifying the exact Staging backend poll/deploy Cron command and original schedule. Do not edit unidentified Cron jobs.
+> - Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+>
+> ---
+>
 > ## Latest authoritative checkpoint — 2026-12-04 (Laravel dependency security fixed; Develop CI #716 passed)
 >
 > - Current `develop` HEAD: `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; exact post-merge Backend quality Run #716 (`47315279301`) completed **SUCCESS** on this SHA.
