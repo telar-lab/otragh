@@ -1,4 +1,5 @@
 import type { User } from '../types';
+import { ApiError } from './client';
 
 export type SessionBootstrapResult =
   | { status: 'authenticated'; user: User }
@@ -17,6 +18,17 @@ export async function bootstrapSession(
         ? { status: 'authenticated', user }
         : { status: 'unauthenticated' };
     } catch (error) {
+      // Authorization and non-retryable client errors are not session expiry.
+      // Keep them visible without repeatedly issuing the same forbidden request.
+      if (
+        error instanceof ApiError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.status !== 419 &&
+        error.status !== 429
+      ) {
+        return { status: 'unavailable', error };
+      }
       if (attempt === 2) {
         return { status: 'unavailable', error };
       }
