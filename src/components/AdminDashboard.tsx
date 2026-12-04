@@ -35,6 +35,7 @@ import {
 } from '../utils/currency';
 import { ApiError } from '../api/client';
 import { fetchMe } from '../api/session';
+import { checkAdminSession } from '../api/sessionBootstrap';
 import { classifyAdminApiFailure } from '../adminAuthErrors';
 import { getInvoiceEditErrorMessage, validateInvoiceEditReason } from '../utils/adminOrderEdit';
 import {
@@ -757,8 +758,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           // A single endpoint 401 is not enough to discard an otherwise valid
           // Admin session. Confirm /me first, then retry the history scan once.
           if (!(error instanceof ApiError) || error.status !== 401) throw error;
-          const sessionUser = await fetchMe();
-          if (!sessionUser || sessionUser.role !== 'admin') {
+          const sessionCheck = await checkAdminSession(fetchMe);
+          if (sessionCheck.status === 'unauthenticated') {
             setAdminToast({
               message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
               type: 'error',
@@ -766,6 +767,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onLogoutRef.current?.();
             throw error;
           }
+          if (sessionCheck.status === 'unavailable') throw sessionCheck.error;
           history = await fetchAllAdminOrders(100);
         }
 
@@ -977,17 +979,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             // Confirm the shared Sanctum session independently before logging
             // out. A transient endpoint-level 401 must not destroy a valid UI
             // session; only /me returning 401 is authoritative for logout.
-            try {
-              const sessionUser = await fetchMe();
-              if (sessionUser?.role === 'admin') {
-                currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
-                setAdminToast({
-                  message: 'دریافت سفارش‌ها موقتاً ناموفق بود؛ نشست مدیر همچنان معتبر است و دوباره تلاش می‌کنیم.',
-                  type: 'error',
-                });
-                return;
-              }
-            } catch {
+            const sessionCheck = await checkAdminSession(fetchMe);
+            if (sessionCheck.status === 'authenticated') {
+              currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
+              setAdminToast({
+                message: 'دریافت سفارش‌ها موقتاً ناموفق بود؛ نشست مدیر همچنان معتبر است و دوباره تلاش می‌کنیم.',
+                type: 'error',
+              });
+              return;
+            }
+            if (sessionCheck.status === 'unavailable') {
               currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
               return;
             }
