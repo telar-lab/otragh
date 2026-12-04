@@ -1,3 +1,12 @@
+## 2026-12-04 — Security: Laravel framework lockfile patched to v13.45.0
+
+- Composer audit on PR #161 found high-severity CVE-2026-142610 / GHSA-c25c-x5r7-2v5m against the locked laravel/framework v13.43.0.
+- Updated only the locked Laravel framework package metadata to v13.45.0 (tag commit d511e1f6376ba37d2de4bd30cefc4acbd1b800ea); production require/replace constraints are unchanged and the root composer.json/content hash are unchanged.
+- v13.45.0 is also the patched release for the distinct-rule DoS advisory GHSA-jrc9-gpx2-4p3r.
+- Composer install, Composer audit, backend tests and full CI must pass before merge. No application behavior, schema, DB, migration, Cron, cPanel, payment/SMS or Production change.
+
+---
+
 ## 2026-12-03 — PR #156 merged; exact Develop CI #703 passed
 
 - PR #156 merged into `develop` at `d10cd4b9c0d0d12d3223d58bbbd2fec060d9e3bc`. Its exact PR-head CI Run #702 (`47150976919`) and exact post-merge Develop CI Run #703 (`47151614182`) both completed SUCCESS.
