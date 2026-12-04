@@ -1,6 +1,6 @@
 # Admin Session Bootstrap Reliability
 
-**Status:** Implementation in isolated branch; CI and Staging verification pending  
+**Status:** Implementation complete on isolated branch; exact-head CI passed; Staging verification pending  
 **Scope:** Frontend session bootstrap and initial application data loading  
 **Branch:** `fix/admin-session-bootstrap-reliability`
 
@@ -27,8 +27,8 @@
 
 ## Verification still required
 
-- Run the complete repository test suite and TypeScript check in CI.
-- Review the PR diff and confirm no unrelated changes.
+- Complete repository CI on exact PR head `47029882db642aeeebe11c1d8efe8cb814a941c6`: TypeScript check, frontend unit tests, production frontend build, backend quality gates, MySQL/InnoDB idempotency/replay, payment reservation concurrency, committed-secret scan, and production dependency audit — all passed in workflow `47392402881`.
+- Final source diff reviewed: nine files, scoped to session/bootstrap, independent catalog refresh, regression tests and release documentation; no unrelated changes identified.
 - On Staging, verify the exact deployed commit SHA before runtime checks.
 - With sanitized browser/network evidence, inspect status codes for `/sanctum/csrf-cookie`, `POST /api/v1/auth/admin/login`, `GET /api/v1/me`, and the first Admin data requests. Never collect or publish cookies, session IDs, XSRF tokens, Authorization headers, passwords, or secret environment values.
 - Verify effective runtime session configuration on the server without exposing secret values: session driver/table availability, stable APP_KEY, APP_URL and SESSION_DOMAIN alignment, SANCTUM_STATEFUL_DOMAINS, HTTPS cookie flags, and session persistence.
