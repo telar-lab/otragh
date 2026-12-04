@@ -1,3 +1,15 @@
+> ## Latest authoritative checkpoint — 2026-12-04 (dependency gate resolved; no new Staging release yet)
+>
+> - Develop is `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; post-merge CI Run #716 (`47315279301`) is **SUCCESS**. Laravel is locked to v13.45.0; Composer install/audit and all CI gates pass.
+> - The previous dependency blocker was Composer audit on Laravel v13.43.0 (CVE-2026-142610), not a persistent Composer hang. Security PR #163 merged at `760ecfc39d9c71fac2ff55af33dad5bbcd4d699f`; no security gate was disabled.
+> - PRs #161/#164/#165 are merged and CI-green. Issues #158/#159/#160 still require owner Staging retest.
+> - Current Staging package remains `0c18ff550776fd5c8476d0eb74c71f86e223773b` (source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Run #140); it does not contain these fixes or Laravel v13.45.0. No new deployment or package-SHA approval has occurred.
+> - No cPanel Terminal/SSH is available. Owner actions must use cPanel UI only; never request shell commands or secrets. Do not edit Staging Cron until the exact row/command and schedule are identified. Do not touch Scheduler/Queue rows or any Production Cron.
+> - Any new Staging release requires fresh artifact verification, read-only DB preflight, owner approval bound to the exact new package SHA, then runtime and behavioral QC. The old package approval cannot be reused.
+> - Production and `deploy/production` remain **FROZEN / NO TOUCH**; every Production deployment requires separate explicit owner approval for that specific release SHA.
+>
+> ---
+>
 > ## Latest authoritative checkpoint — 2026-12-03 (PR #156 merged; post-merge CI #703 passed)
 >
 > - Current `develop` HEAD: `d10cd4b9c0d0d12d3223d58bbbd2fec060d9e3bc`. PR #156 merged to this SHA; its exact PR-head Backend quality Run #702 (`47150976919`) passed. Exact post-merge Develop Run #703 (`47151614182`) also completed **SUCCESS** on this exact SHA.
