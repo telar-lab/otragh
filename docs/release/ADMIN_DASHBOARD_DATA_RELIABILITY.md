@@ -1,6 +1,6 @@
 # Admin Dashboard Data Reliability
 
-**Status:** Implemented on `fix/admin-dashboard-data-reliability`; CI and review pending  
+**Status:** Implemented on `fix/admin-dashboard-data-reliability`; exact-head CI passed; Staging deployment and owner acceptance pending  
 **Base:** `8ef0c1e623138b16ea1cf93ec19a742d80e00fed`  
 **Scope:** Admin connectivity bootstrap, session recovery after isolated 401 responses, and complete order-history loading
 
@@ -45,7 +45,9 @@ This is not accepted as a successful resolution. Warnings must not be hidden and
 
 ## Verification and release gates
 
-- Run frontend TypeScript check, all root and nested frontend tests, production frontend build, backend quality gates and the complete repository CI on the exact PR head.
+- PR #177 exact head `7063ade7959cd21a015f2b3256c6365b842a9926` passed Backend quality gates workflow run #768 (`47413260145`).
+- Verified successful steps: secret scan; TypeScript; all root and nested frontend tests; production frontend build; Pint (389 PHP files); PHPStan; SQLite migration fresh/rollback/re-migrate; Composer audit; 350 PHP tests / 2,162 assertions; MySQL/InnoDB idempotency; MySQL/InnoDB payment reservation concurrency; production npm audit; backend release package smoke test.
+- Run frontend TypeScript check, all root and nested frontend tests, production frontend build, backend quality gates and the complete repository CI on the exact PR head after any subsequent code change.
 - Review the full diff and exact backend cursor pagination behavior before merge.
 - After merge to `develop`, publish and activate the exact Staging package through the official release process; verify live `/release.json` before asking the owner to test.
 - Focused Staging acceptance: fresh Admin login; initial load when the public storefront snapshot is independently unavailable; all-time history with more than 100 orders; an order arriving while history is being fetched; one failed cursor page followed by retry; transient orders endpoint 401 while `/me` remains authenticated; and a true expired session where `/me` returns 401.
