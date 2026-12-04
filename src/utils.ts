@@ -859,6 +859,11 @@ export function computePaymentGatewayShares(
   }));
 }
 
+export const ADMIN_BROWSER_TAB_STRIP_CLASSES = {
+  container: 'flex h-12 min-h-12 max-h-12 items-end gap-1.5 overflow-y-hidden bg-slate-200/80 border border-slate-300/80 rounded-t-2xl px-2 pt-2',
+  tablist: 'flex h-full min-h-0 items-end gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain flex-1 min-w-0 select-none',
+} as const;
+
 export interface CloseTabResult<T extends string> {
   changed: boolean;
   nextOpenTabs: T[];
