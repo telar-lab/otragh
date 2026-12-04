@@ -7,14 +7,17 @@ interface Item { id: string; value: number }
 describe('collectCursorPages', () => {
   it('collects a complete cursor snapshot and deduplicates repeated records', async () => {
     const cursors: Array<string | undefined> = [];
-    const result = await collectCursorPages<Item>(async (cursor) => {
+    const snapshots: Array<string | undefined> = [];
+    const result = await collectCursorPages<Item>(async (cursor, snapshot) => {
       cursors.push(cursor);
+      snapshots.push(snapshot);
       if (!cursor) {
         return {
           items: [{ id: '3', value: 3 }, { id: '2', value: 2 }],
           total: 3,
           hasMore: true,
           nextCursor: 'cursor-2',
+          snapshot: '3',
         };
       }
       return {
@@ -22,10 +25,12 @@ describe('collectCursorPages', () => {
         total: 4, // A new record appeared after page one; snapshot total stays stable.
         hasMore: false,
         nextCursor: null,
+        snapshot: '3',
       };
     }, (item) => item.id);
 
     assert.deepEqual(cursors, [undefined, 'cursor-2']);
+    assert.deepEqual(snapshots, [undefined, '3']);
     assert.equal(result.total, 3);
     assert.equal(result.pages, 2);
     assert.deepEqual(result.items.map((item) => item.id), ['3', '2', '1']);
