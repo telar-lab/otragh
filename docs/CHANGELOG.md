@@ -1,3 +1,12 @@
+## 2026-12-04 — Laravel dependency security blocker resolved; Develop CI #716 PASS
+
+- Mandatory Composer audit had blocked CI while the lockfile pinned Laravel v13.43.0, affected by GHSA-c25c-x5r7-2v5m / CVE-2026-142610.
+- Dedicated security PR #163 updated `backend/composer.lock` to Laravel v13.45.0 and merged at `760ecfc39d9c71fac2ff55af33dad5bbcd4d699f`; root `backend/composer.json` constraint remains unchanged and Composer audit was not bypassed.
+- Exact security PR-head CI Run #708 passed; current Develop post-merge Run #716 (`47315279301`) passed on `36b7410fcd4574a56b777c3fe7c934c1d56393a4`, including backend dependency installation, backend quality/Composer audit, frontend type-check, 113 unit tests, production build, MySQL/InnoDB gates and frontend dependency audit.
+- This is CI/code verification only. No Staging release, migration, DB mutation, Cron/cPanel, payment/SMS or Production operation occurred. Security Issue #162 remains open pending Staging verification.
+
+---
+
 ## 2026-12-04 — Issue #160: constrain Admin open-tab strip height
 
 - Set a stable 48px tab-strip height and explicitly hide vertical overflow on the strip and tablist.
