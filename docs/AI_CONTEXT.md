@@ -49,15 +49,15 @@
 
 ## Current owner-reported Staging follow-up — 2026-12-04
 
-- Latest confirmed live Staging package remains deploy/staging package SHA 0c18ff550776fd5c8476d0eb74c71f86e223773b, source dcb67153fc3b966c141bfa31a6d843d9ee7e47d2, workflow Run #140. Owner verified exact .otragh-release, /up, /api/v1/meta, and live /release.json; QC-01 PASS.
-- Owner has since reported broad manual testing with most areas appearing successful, but four defects remain: dashboard date scoping/apply behavior (#158), unavailable menu item visibility in Admin (#159), vertical overflow in the open-tabs strip (#160), and storefront order creation failing for all three payment methods (#43).
-- Issue #158 remediation is in progress on short-lived branch fix/issue-158-dashboard-date-filter-2026-12-04 from exact Develop baseline dcb67153fc3b966c141bfa31a6d843d9ee7e47d2. Test-first regression cases and implementation commits are being prepared; CI has not yet been run on this branch.
-- #159 code audit found MenuCatalogService::updateItem correctly sets only is_available=false and does not archive. The disappearance occurs because App loads/refreshes the shared menu state from the public storefront endpoint, which intentionally excludes unavailable items. Admin must load the non-archived Admin catalog separately.
-- #160 code audit found the open tablist uses horizontal overflow without an explicit vertical overflow/height constraint.
-- Online checkout implementation is already integrated through PRs #64, #121 and #127; this is not an unstarted feature. Owner runtime order creation currently fails for online, pos, and cash before payment initiation. Exact failure layer still needs tracing; do not assume the gateway is the cause.
-- Production and deploy/production remain FROZEN / NO TOUCH. No DB mutation, migration, Cron/config, real payment/SMS or Production operation is authorized by these follow-up bug reports.
-- The next code promotion requires a new controlled Staging release, fresh package SHA, read-only preflight and owner approval bound to that exact package SHA. The old package approval cannot be reused.
-
+- Latest live Staging package remains `deploy/staging` SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Build Run #140. The owner previously verified release identity and health endpoints (QC-01 PASS); this package does not contain the three UI fixes or Laravel v13.45.0.
+- Four owner-reported runtime defects are tracked as #158 (Dashboard date filters), #159 (Admin unavailable menu visibility), #160 (Admin tab-strip vertical overflow), and #109 (pre-payment customer storefront order creation/validation failure).
+- PR #161/#164/#165 are merged and their exact CI plus post-merge Develop CI gates passed. These three issues remain open for owner retest on a new Staging package.
+- Important issue mapping: GitHub Issue #43 is the broader customer online-checkout payment lifecycle (start/status/retry/ownership/idempotency), related to #109 but not the same pre-payment order-creation defect. Keep #43 open independently.
+- #109 investigation: PR #167 uses a dedicated clean-database regression test. CI #720 on head `42b93adfb5f750230b750471ed17db65d104e0aa` produced exactly 1 failed / 347 passed; the sole failure proved that a fresh migrated `sales_channels` table had no `storefront` row, while existing tests passed.
+- PR #167 added migration `2026_12_04_000001_seed_required_sales_channels.php` with insert-ignore rows for `storefront` and `pos`. Existing names and active/inactive state are preserved; rollback intentionally retains system reference rows because existing orders may reference them. Tests now cover all three storefront payment_method values and idempotent preservation of an existing customized inactive row.
+- Current PR #167 head: `8345d33fc45b0f601d7beeaff8ef8130f520af4d`. CI #721 / run `47332192333` is IN_PROGRESS at this snapshot; do not claim PASS until complete. PR #167 remains Draft/unmerged.
+- Laravel dependency security: PR #163 merged Laravel v13.45.0; exact PR CI #708 and Develop CI #716 passed. Issue #162 remains open pending Staging package/runtime verification.
+- No new Staging package, preflight, exact-SHA owner approval, deployment, live DB operation, Cron/cPanel change, real payment/SMS, or Production operation has occurred. Production and `deploy/production` remain FROZEN / NO TOUCH.
 
 ---
 
