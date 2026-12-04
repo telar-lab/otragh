@@ -218,6 +218,7 @@ export default function App() {
   const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const previousAdminUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -323,7 +324,7 @@ export default function App() {
       } else if (sessionReady && currentUser?.role === 'customer') {
         setCurrentView('public');
         setShowAuthModal(false);
-      } else if (sessionReady) {
+      } else if (sessionReady && !sessionUnavailable) {
         const requestedPath = getCurrentPath();
         const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
         setCurrentView('public');
@@ -400,22 +401,43 @@ export default function App() {
     hasBootstrappedRef.current = true;
     let cancelled = false;
 
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const loadSession = async (): Promise<User | null> => {
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          return await fetchMe();
+        } catch (error) {
+          lastError = error;
+          // 401 is represented by fetchMe as null. Other failures are transient
+          // or authorization/configuration errors and must not trigger logout.
+          if (attempt < 2) await wait(attempt === 0 ? 300 : 900);
+        }
+      }
+      throw lastError;
+    };
+
     (async () => {
-      try {
-        const [snapshot, me] = await Promise.all([
-          fetchStorefrontSnapshot(),
-          fetchMe().catch(() => null),
-        ]);
-        if (cancelled) return;
+      const [snapshotResult, sessionResult] = await Promise.allSettled([
+        fetchStorefrontSnapshot(),
+        loadSession(),
+      ]);
+      if (cancelled) return;
+
+      if (snapshotResult.status === 'fulfilled') {
+        const snapshot = snapshotResult.value;
         setCategories(mergeCategoryColors(snapshot.categories));
         setMenuItems(snapshot.menuItems);
         setSettings(snapshot.settings);
-        setCurrentUser(me);
         setApiOnline(true);
         setApiLoadError(null);
-      } catch (error) {
-        if (cancelled) return;
+      } else {
         setApiOnline(false);
+        setApiLoadError(
+          snapshotResult.reason instanceof Error
+            ? snapshotResult.reason.message
+            : 'دریافت اطلاعات فروشگاه از سرور ناموفق بود.',
+        );
         if (DEMO_MODE_ENABLED) {
           setCategories(INITIAL_CATEGORIES);
           setMenuItems(INITIAL_MENU_ITEMS);
@@ -423,15 +445,22 @@ export default function App() {
           setCategories([]);
           setMenuItems([]);
         }
-        try {
-          const me = await fetchMe();
-          if (!cancelled) setCurrentUser(me);
-        } catch {
-          if (!cancelled) setCurrentUser(null);
-        }
-      } finally {
-        if (!cancelled) setSessionReady(true);
       }
+
+      if (sessionResult.status === 'fulfilled') {
+        setCurrentUser(sessionResult.value);
+        setSessionUnavailable(false);
+      } else {
+        // Keep the requested admin route intact. A temporary /me failure is
+        // not evidence that the user is logged out.
+        setSessionUnavailable(true);
+        setApiLoadError(
+          sessionResult.reason instanceof Error
+            ? sessionResult.reason.message
+            : 'بررسی نشست مدیریت موقتاً ممکن نیست.',
+        );
+      }
+      setSessionReady(true);
     })();
 
     return () => {
@@ -440,7 +469,7 @@ export default function App() {
         hasBootstrappedRef.current = false;
       }
     };
-  }, [isDisabledPayRoute]);
+  }, [isDisabledPayRoute, mergeCategoryColors]);
 
   const handleAuthSuccess = (user: User) => {
     setCurrentUser(user);
@@ -476,6 +505,26 @@ export default function App() {
       navigate('/login');
     }
   };
+
+  if (sessionReady && sessionUnavailable && route.view === 'admin' && !isDisabledPayRoute) {
+    return (
+      <div className="font-sans min-h-screen flex items-center justify-center bg-slate-50 p-6" style={{ direction: 'rtl' }}>
+        <div className="max-w-md w-full rounded-2xl border border-amber-200 bg-white p-6 text-center space-y-4 shadow-sm">
+          <h1 className="text-base font-black text-slate-900">بررسی نشست مدیریت موقتاً ناموفق بود</h1>
+          <p className="text-sm leading-7 text-slate-600">
+            ارتباط با سرویس نشست برقرار نشد یا سرور پاسخ قابل تأییدی نداد. نشست شما نامعتبر فرض نشده و از حساب خارج نشده‌اید.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white"
+          >
+            تلاش مجدد برای اتصال
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!sessionReady && !isDisabledPayRoute) {
     return (
