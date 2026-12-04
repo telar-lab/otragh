@@ -10,6 +10,7 @@ import { DEMO_MODE_ENABLED, PAYMENT_LINKS_ENABLED } from './config/features';
 import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchAdminMenuItems } from './api/admin';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
+import { bootstrapSession } from './api/sessionBootstrap';
 import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
 import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolvePostLoginDestination } from './router';
@@ -401,26 +402,13 @@ export default function App() {
     hasBootstrappedRef.current = true;
     let cancelled = false;
 
-    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    const loadSession = async (): Promise<User | null> => {
-      let lastError: unknown;
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        try {
-          return await fetchMe();
-        } catch (error) {
-          lastError = error;
-          // 401 is represented by fetchMe as null. Other failures are transient
-          // or authorization/configuration errors and must not trigger logout.
-          if (attempt < 2) await wait(attempt === 0 ? 300 : 900);
-        }
-      }
-      throw lastError;
-    };
-
     (async () => {
-      const [snapshotResult, sessionResult] = await Promise.allSettled([
-        fetchStorefrontSnapshot(),
-        loadSession(),
+      const [snapshotResult, sessionResult] = await Promise.all([
+        fetchStorefrontSnapshot().then(
+          (value) => ({ status: 'fulfilled' as const, value }),
+          (reason: unknown) => ({ status: 'rejected' as const, reason }),
+        ),
+        bootstrapSession(fetchMe),
       ]);
       if (cancelled) return;
 
@@ -447,16 +435,19 @@ export default function App() {
         }
       }
 
-      if (sessionResult.status === 'fulfilled') {
-        setCurrentUser(sessionResult.value);
+      if (sessionResult.status === 'authenticated') {
+        setCurrentUser(sessionResult.user);
+        setSessionUnavailable(false);
+      } else if (sessionResult.status === 'unauthenticated') {
+        setCurrentUser(null);
         setSessionUnavailable(false);
       } else {
         // Keep the requested admin route intact. A temporary /me failure is
         // not evidence that the user is logged out.
         setSessionUnavailable(true);
         setApiLoadError(
-          sessionResult.reason instanceof Error
-            ? sessionResult.reason.message
+          sessionResult.error instanceof Error
+            ? sessionResult.error.message
             : 'بررسی نشست مدیریت موقتاً ممکن نیست.',
         );
       }
