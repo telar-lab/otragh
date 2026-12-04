@@ -1,3 +1,13 @@
+## 2026-12-04 — Issue #158: dashboard date filter scope and apply behavior
+
+- Owner-reported Staging defect: a selected date appeared to include orders through the current day; active pending/confirmed rows and pending counts were not consistently scoped to the selected date window.
+- Frontend dashboard now separates draft date inputs from applied date values. Single-day and custom filters require explicit «اعمال فیلتر»; Today/Yesterday shortcuts apply their exact day immediately.
+- Dashboard pending counts and visible order rows now use the same committed date window. Active kitchen orders outside the selected date/range are no longer merged into the result.
+- Added regression coverage for exact Solar-day matching, inclusive custom-range boundaries and exclusion of out-of-range active orders.
+- No backend schema/API, DB, migration, Cron, cPanel, payment/SMS or Production change. CI and Staging retest remain pending.
+
+---
+
 ## 2026-12-03 — PR #156 merged; exact Develop CI #703 passed
 
 - PR #156 merged into `develop` at `d10cd4b9c0d0d12d3223d58bbbd2fec060d9e3bc`. Its exact PR-head CI Run #702 (`47150976919`) and exact post-merge Develop CI Run #703 (`47151614182`) both completed SUCCESS.
