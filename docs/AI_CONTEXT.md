@@ -1,3 +1,31 @@
+## Latest authoritative state — 2026-12-04 14:45 Europe/Berlin
+
+### Laravel dependency update / security gate
+- The apparent dependency-update block was caused by the mandatory Composer audit, not a hung Composer download: CI Run #707 failed because `backend/composer.lock` pinned `laravel/framework v13.43.0`, affected by GHSA-c25c-x5r7-2v5m / CVE-2026-142610.
+- Dedicated security PR #163 upgraded the lockfile to `laravel/framework v13.45.0`, merged to Develop at `760ecfc39d9c71fac2ff55af33dad5bbcd4d699f`. Root `backend/composer.json` constraint remains `^13.8`; no audit bypass was made.
+- Exact PR-head security CI Run #708 (`47311224195`) passed. The current Develop post-merge CI Run #716 (`47315279301`) passed on exact HEAD `36b7410fcd4574a56b777c3fe7c934c1d56393a4`. Its backend dependency-install step succeeded and installed Laravel v13.45.0; frontend type-check, 113 unit tests, production build, backend quality/Pint/PHPStan/PHP tests, Composer audit, both MySQL/InnoDB gates and frontend dependency audit all passed.
+- This is code/dependency CI only. No Staging package, deploy, migration, DB operation or runtime verification has occurred. Security Issue #162 remains open for Staging verification.
+
+### Five canonical branch heads — refreshed 2026-12-04
+| Branch | HEAD SHA | GitHub protected |
+|---|---|---|
+| `develop` | `36b7410fcd4574a56b777c3fe7c934c1d56393a4` | false |
+| `main` | `66e4bf1152ea36b46746a607532ce29e835c5ddd` | false |
+| `deploy/frontend` | `970bd6b177375ca8bc548126e2073ac0c69e7460` | false |
+| `deploy/staging` | `0c18ff550776fd5c8476d0eb74c71f86e223773b` | false |
+| `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | false |
+
+### Current work and release status
+- PR #161 / Issue #158: exact-date dashboard filters and Apply action merged at `6324500d32c6ddfd3d1cb52a7b486987cfdf1473`; PR CI #710 and post-merge CI #711 passed.
+- PR #164 / Issue #159: Admin catalog retains non-archived unavailable items separately from public catalog; merged at `26fd795a553408d48896b0e96672a29b463a3757`; PR CI #712 and post-merge CI #713 passed.
+- PR #165 / Issue #160: Admin tab strip fixed at 48px with vertical overflow hidden and horizontal scrolling preserved; merged at current Develop HEAD `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; PR CI #714 and post-merge CI #716 passed.
+- Issues #158, #159, #160 remain open for owner Staging retest; the current live package does not contain these changes.
+- Issue #43 remains open. Online checkout code exists (PRs #64/#121/#127); owner reports order creation fails for online, POS and cash. A missing seeded `sales_channels.storefront` row is a plausible shared failure because cPanel deploy migrates but does not seed; it is not confirmed. No DB mutation/seed or payment action.
+- Current live Staging package remains `deploy/staging` SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Run #140. No new package/deployment or fresh package-SHA preflight/approval has occurred.
+- Next: continue read-only/test-first investigation of Issue #43; before any release, refresh the exact release gates and obtain owner approval bound to the new package SHA. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+---
+
 ## 2026-12-04 — Issue #160 Admin tab strip layout
 
 - Root cause: tablist used overflow-x-auto while overflow-y remained at the CSS computed auto behavior, and its parent had no fixed height. Slight vertical overflow therefore produced an unwanted vertical scrollbar.
