@@ -1,3 +1,32 @@
+## Follow-up regression QC — 2026-12-04
+
+### QC-DASHBOARD-DATE — Issue #158
+- Use synthetic orders on the day before, selected day, and day after; include both completed sales and pending/confirmed active kitchen orders.
+- Select «تاریخ مشخص», enter one Persian date, and do not press Apply: displayed metrics must remain on the previously committed filter.
+- Press «اعمال فیلتر»: sales, order count, pending count, top items and visible dashboard order rows must include only the selected Asia/Tehran business date.
+- Select «بازه دلخواه», enter both boundaries and verify the start and end dates are inclusive. Change one input without applying; results must not change until Apply.
+- Invalid dates, missing boundaries and reversed ranges must not be applied.
+- Quick Today/Yesterday shortcuts must apply exactly their respective day.
+- Record PASS only after the owner confirms the live Staging behavior on the exact new package SHA.
+
+### QC-MENU-AVAILABILITY — Issue #159
+- Mark a menu item unavailable from Admin. It must remain visible and editable in Admin, but disappear from the public storefront and remain impossible to add to POS/customer cart.
+- Re-enable the same item. It must return to storefront ordering without recreating the record.
+- Confirm archived_at remains null and historical order-item snapshots are unchanged.
+
+### QC-ADMIN-TAB-STRIP — Issue #160
+- Open one Admin tab, then several tabs until horizontal overflow is needed.
+- Confirm the tab strip has no vertical scrollbar; horizontal scroll remains usable.
+- Verify tab drag/reorder, close buttons, focus, active styling, and main workspace scrolling at desktop and mobile widths.
+
+### QC-CUSTOMER-CHECKOUT-ORDER-CREATION — Issue #43
+- Test storefront order creation separately for cash, physical card reader (pos), and online.
+- Confirm each method creates exactly one order and order creation does not itself call the payment provider.
+- Only after an online order is persisted may the separate payment-start flow be tested using Zibal Sandbox/mocks.
+- No real-money charge, real SMS, or Production request. Capture only sanitized error field names/status; never capture credentials, cookies, OTPs, tokens, phone numbers, or customer data.
+
+---
+
 > ## Latest authoritative checkpoint — 2026-12-03 (PR #156 merged; post-merge CI #703 passed)
 >
 > - Current `develop` HEAD: `d10cd4b9c0d0d12d3223d58bbbd2fec060d9e3bc`. PR #156 merged to this SHA; its exact PR-head Backend quality Run #702 (`47150976919`) passed. Exact post-merge Develop Run #703 (`47151614182`) also completed **SUCCESS** on this exact SHA.

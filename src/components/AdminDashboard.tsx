@@ -20,7 +20,7 @@ import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, aggregateSoldMenuItems, computePaymentGatewayShares, computeNextTabsAfterClose, type DashboardDateFilter, type DiscountMode } from '../utils';
+import { formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, getDashboardOrdersForDisplay, aggregateSoldMenuItems, computePaymentGatewayShares, computeNextTabsAfterClose, type DashboardDateFilter, type DiscountMode } from '../utils';
 import { normalizePaymentStatus } from '../utils/paymentStatus';
 import {
   currencyLabel,
@@ -568,6 +568,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [dashboardSingleDate, setDashboardSingleDate] = useState<string>(() => getTehranTodayDate());
   const [dashboardStartDate, setDashboardStartDate] = useState<string>(() => getTehranTodayDate());
   const [dashboardEndDate, setDashboardEndDate] = useState<string>(() => getTehranTodayDate());
+  const [appliedDashboardSingleDate, setAppliedDashboardSingleDate] = useState<string>(() => getTehranTodayDate());
+  const [appliedDashboardStartDate, setAppliedDashboardStartDate] = useState<string>(() => getTehranTodayDate());
+  const [appliedDashboardEndDate, setAppliedDashboardEndDate] = useState<string>(() => getTehranTodayDate());
   const [soldItemsViewMode, setSoldItemsViewMode] = useState<'all' | 'top5'>('all');
   const [soldItemsSortBy, setSoldItemsSortBy] = useState<'quantity' | 'revenue'>('quantity');
   const [customerFilter, setCustomerFilter] = useState<'all' | 'churn'>('all');
@@ -2524,9 +2527,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- COMPUTED STATS ---
   const localStats = useMemo(() => {
     const filteredOrders = filterOrdersByDashboardRange<Order>(orders, dashboardDateFilter, {
-      singleDate: dashboardSingleDate,
-      startDate: dashboardStartDate,
-      endDate: dashboardEndDate,
+      singleDate: appliedDashboardSingleDate,
+      startDate: appliedDashboardStartDate,
+      endDate: appliedDashboardEndDate,
     });
 
     const validSaleOrders = filteredOrders.filter(isValidSale);
@@ -2552,7 +2555,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const totalOrdersCount = dashboardDateFilter === 'all' ? orders.length : filteredOrders.length;
     const completedOrdersCount = validSaleOrders.filter(o => o.status === 'completed').length;
-    const pendingOrdersCount = orders.filter(o => o.status === 'pending' || o.status === 'confirmed').length;
+    const pendingOrdersCount = filteredOrders.filter(o => o.status === 'pending' || o.status === 'confirmed').length;
     const totalCustomersCount = dashboardDateFilter === 'all' 
       ? customers.length 
       : customers.filter(c => validSaleOrders.some(o => o.customerId === c.id || o.customerPhone === c.phone)).length;
@@ -2581,7 +2584,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       topItems: sortedItems,
       filteredOrders
     };
-  }, [orders, customers, menuItems, dashboardDateFilter, dashboardSingleDate, dashboardStartDate, dashboardEndDate, soldItemsSortBy]);
+  }, [orders, customers, menuItems, dashboardDateFilter, appliedDashboardSingleDate, appliedDashboardStartDate, appliedDashboardEndDate, soldItemsSortBy]);
 
   const stats = useMemo(() => {
     if (!dashboardApi) return localStats;
@@ -2633,22 +2636,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
   }, [dashboardApi, localStats, dashboardDateFilter, soldItemsSortBy, customers.length, orders.length]);
 
-  // --- DASHBOARD ORDERS TO SHOW (ALL PENDING/CONFIRMED ORDERS + DATE FILTERED ORDERS) ---
-  const dashboardOrdersToShow = useMemo(() => {
-    // 1. Get all pending and confirmed orders in the entire system (kitchen orders)
-    const activeOrders = orders.filter(o => o.status === 'pending' || o.status === 'confirmed');
-    // 2. Get the date-filtered orders
-    const dateFilteredOrders = stats.filteredOrders.filter(isValidSale);
-
-    // 3. Combine them using Map to ensure unique records by ID
-    const combinedMap = new Map<string, Order>();
-    dateFilteredOrders.forEach(o => combinedMap.set(o.id, o));
-    activeOrders.forEach(o => combinedMap.set(o.id, o));
-
-    // 4. Return as list sorted descending by createdAt date
-    return Array.from(combinedMap.values())
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [orders, stats.filteredOrders]);
+  // --- DASHBOARD ORDERS TO SHOW: sales and active kitchen orders within the committed date window ---
+  const dashboardOrdersToShow = useMemo(() => getDashboardOrdersForDisplay<Order>(
+    orders,
+    dashboardDateFilter,
+    {
+      singleDate: appliedDashboardSingleDate,
+      startDate: appliedDashboardStartDate,
+      endDate: appliedDashboardEndDate,
+    },
+    isValidSale,
+  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [
+    orders,
+    dashboardDateFilter,
+    appliedDashboardSingleDate,
+    appliedDashboardStartDate,
+    appliedDashboardEndDate,
+  ]);
 
   const dashboardOrdersPageSize = 10;
   const totalDashboardOrdersPages = Math.ceil(dashboardOrdersToShow.length / dashboardOrdersPageSize);
@@ -2729,7 +2733,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Reset page states on filter changes
   useEffect(() => {
     setDashboardOrdersPage(1);
-  }, [dashboardDateFilter, dashboardSingleDate, dashboardStartDate, dashboardEndDate]);
+  }, [dashboardDateFilter, appliedDashboardSingleDate, appliedDashboardStartDate, appliedDashboardEndDate]);
 
   useEffect(() => {
     setHistoryOrdersPage(1);
@@ -4242,7 +4246,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                 <div className="text-right">
                   <h3 className="font-extrabold text-xs text-slate-900">فیلتر زمانی آمارهای داشبورد</h3>
-                  <p className="text-slate-400 text-[10px] mt-0.5">جهت به‌روزرسانی آنی درآمدهای تفکیکی، تراکنش‌ها و اقلام محبوب منو بازه زیر را انتخاب کنید</p>
+                  <p className="text-slate-400 text-[10px] mt-0.5">برای به‌روزرسانی آمار، بازه مورد نظر را انتخاب و سپس اعمال کنید</p>
                 </div>
                 <div className="flex bg-slate-100 p-1 rounded-xl gap-1 w-full lg:w-auto overflow-x-auto">
                   {[
@@ -4285,17 +4289,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setDashboardSingleDate(getTehranTodayDate())}
+                      onClick={() => {
+                        const today = getTehranTodayDate();
+                        setDashboardSingleDate(today);
+                        setAppliedDashboardSingleDate(today);
+                      }}
                       className="px-3 py-1.5 bg-white hover:bg-orange-50 text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold cursor-pointer"
                     >
                       امروز
                     </button>
                     <button
                       type="button"
-                      onClick={() => setDashboardSingleDate(getTehranTodayDate(new Date(Date.now() - 86400000)))}
+                      onClick={() => {
+                        const yesterday = getTehranTodayDate(new Date(Date.now() - 86400000));
+                        setDashboardSingleDate(yesterday);
+                        setAppliedDashboardSingleDate(yesterday);
+                      }}
                       className="px-3 py-1.5 bg-white hover:bg-orange-50 text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold cursor-pointer"
                     >
                       دیروز
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!normalizeSolarDate(dashboardSingleDate)}
+                      onClick={() => {
+                        const selected = normalizeSolarDate(dashboardSingleDate);
+                        if (selected) setAppliedDashboardSingleDate(selected);
+                      }}
+                      className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                    >
+                      اعمال فیلتر
                     </button>
                   </div>
                   {!normalizeSolarDate(dashboardSingleDate) && (
@@ -4331,14 +4354,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {(() => {
                     const s = normalizeSolarDate(dashboardStartDate);
                     const e = normalizeSolarDate(dashboardEndDate);
-                    if ((dashboardStartDate.trim() && !s) || (dashboardEndDate.trim() && !e)) {
-                      return <p className="text-[10px] text-rose-600 font-bold">فرمت تاریخ واردشده معتبر نیست.</p>;
+                    if (!s || !e) {
+                      return <p className="text-[10px] text-rose-600 font-bold">برای اعمال بازه، هر دو تاریخ شروع و پایان را وارد کنید.</p>;
                     }
-                    if (s && e && s > e) {
+                    if (s > e) {
                       return <p className="text-[10px] text-rose-600 font-bold">تاریخ شروع نمی‌تواند از تاریخ پایان بزرگ‌تر باشد.</p>;
                     }
                     return null;
                   })()}
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={!normalizeSolarDate(dashboardStartDate) || !normalizeSolarDate(dashboardEndDate) || normalizeSolarDate(dashboardStartDate)! > normalizeSolarDate(dashboardEndDate)!}
+                      onClick={() => {
+                        const start = normalizeSolarDate(dashboardStartDate);
+                        const end = normalizeSolarDate(dashboardEndDate);
+                        if (start && end && start <= end) {
+                          setAppliedDashboardStartDate(start);
+                          setAppliedDashboardEndDate(end);
+                        }
+                      }}
+                      className="px-4 py-2 bg-orange-600 hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                    >
+                      اعمال فیلتر
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

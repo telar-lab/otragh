@@ -1,9 +1,24 @@
+## Current owner-reported Staging follow-up — 2026-12-04
+
+- Latest confirmed live Staging package remains deploy/staging package SHA 0c18ff550776fd5c8476d0eb74c71f86e223773b, source dcb67153fc3b966c141bfa31a6d843d9ee7e47d2, workflow Run #140. Owner verified exact .otragh-release, /up, /api/v1/meta, and live /release.json; QC-01 PASS.
+- Owner has since reported broad manual testing with most areas appearing successful, but four defects remain: dashboard date scoping/apply behavior (#158), unavailable menu item visibility in Admin (#159), vertical overflow in the open-tabs strip (#160), and storefront order creation failing for all three payment methods (#43).
+- Issue #158 remediation is in progress on short-lived branch fix/issue-158-dashboard-date-filter-2026-12-04 from exact Develop baseline dcb67153fc3b966c141bfa31a6d843d9ee7e47d2. Test-first regression cases and implementation commits are being prepared; CI has not yet been run on this branch.
+- #159 code audit found MenuCatalogService::updateItem correctly sets only is_available=false and does not archive. The disappearance occurs because App loads/refreshes the shared menu state from the public storefront endpoint, which intentionally excludes unavailable items. Admin must load the non-archived Admin catalog separately.
+- #160 code audit found the open tablist uses horizontal overflow without an explicit vertical overflow/height constraint.
+- Online checkout implementation is already integrated through PRs #64, #121 and #127; this is not an unstarted feature. Owner runtime order creation currently fails for online, pos, and cash before payment initiation. Exact failure layer still needs tracing; do not assume the gateway is the cause.
+- Production and deploy/production remain FROZEN / NO TOUCH. No DB mutation, migration, Cron/config, real payment/SMS or Production operation is authorized by these follow-up bug reports.
+- The next code promotion requires a new controlled Staging release, fresh package SHA, read-only preflight and owner approval bound to that exact package SHA. The old package approval cannot be reused.
+
+
+---
+
 ## 2026-12-04 — Laravel dependency security remediation
 
 - CI Run #707 on dashboard PR #161 failed the mandatory Composer audit because backend/composer.lock pinned laravel/framework v13.43.0, affected by high-severity CVE-2026-142610 / GHSA-c25c-x5r7-2v5m.
 - Laravel v13.44.1 is the minimum patched release for that advisory; v13.45.0 is the latest inspected 13.x release and also fixes GHSA-jrc9-gpx2-4p3r (distinct validation DoS). The package's production require/replace metadata matches v13.43.0; only its own require-dev jasonmccreary/double constraint changed.
 - Separate security branch: security/laravel-13-45-0-cve-2026-142610, from Develop dcb67153fc3b966c141bfa31a6d843d9ee7e47d2. Candidate lock commit 9907372d9d40e9cf0b68186348890f73978df551 updates Laravel framework lock metadata to v13.45.0; Composer audit/CI verification pending.
 - No Composer audit bypass, application behavior, schema, DB, migration, Cron, cPanel, payment/SMS or Production operation. Production remains FROZEN / NO TOUCH.
+
 
 ---
 

@@ -1,9 +1,21 @@
+## 2026-12-04 — Issue #158: dashboard date filter scope and apply behavior
+
+- Owner-reported Staging defect: a selected date appeared to include orders through the current day; active pending/confirmed rows and pending counts were not consistently scoped to the selected date window.
+- Frontend dashboard now separates draft date inputs from applied date values. Single-day and custom filters require explicit «اعمال فیلتر»; Today/Yesterday shortcuts apply their exact day immediately.
+- Dashboard pending counts and visible order rows now use the same committed date window. Active kitchen orders outside the selected date/range are no longer merged into the result.
+- Added regression coverage for exact Solar-day matching, inclusive custom-range boundaries and exclusion of out-of-range active orders.
+- No backend schema/API, DB, migration, Cron, cPanel, payment/SMS or Production change. CI and Staging retest remain pending.
+
+
+---
+
 ## 2026-12-04 — Security: Laravel framework lockfile patched to v13.45.0
 
 - Composer audit on PR #161 found high-severity CVE-2026-142610 / GHSA-c25c-x5r7-2v5m against the locked laravel/framework v13.43.0.
 - Updated only the locked Laravel framework package metadata to v13.45.0 (tag commit d511e1f6376ba37d2de4bd30cefc4acbd1b800ea); production require/replace constraints are unchanged and the root composer.json/content hash are unchanged.
 - v13.45.0 is also the patched release for the distinct-rule DoS advisory GHSA-jrc9-gpx2-4p3r.
 - Composer install, Composer audit, backend tests and full CI must pass before merge. No application behavior, schema, DB, migration, Cron, cPanel, payment/SMS or Production change.
+
 
 ---
 

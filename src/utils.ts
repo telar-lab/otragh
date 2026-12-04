@@ -763,6 +763,30 @@ export function filterOrdersByDashboardRange<T extends { createdAt?: string | nu
   });
 }
 
+/**
+ * Returns the dashboard order rows for the committed date filter.
+ * Completed/paid sales and active kitchen orders are both visible, but every
+ * row must belong to the same selected business-date window.
+ */
+export function getDashboardOrdersForDisplay<T extends {
+  createdAt?: string | null;
+  status?: string;
+}>(
+  orders: readonly T[],
+  filter: DashboardDateFilter,
+  options: {
+    todayDate?: string;
+    singleDate?: string;
+    startDate?: string;
+    endDate?: string;
+  } | undefined,
+  isSale: (order: T) => boolean,
+): T[] {
+  return filterOrdersByDashboardRange(orders, filter, options).filter((order) =>
+    isSale(order) || order.status === 'pending' || order.status === 'confirmed',
+  );
+}
+
 export interface SoldItemAggregate {
   menuItemId: string;
   name: string;
