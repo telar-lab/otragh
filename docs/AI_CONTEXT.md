@@ -1,3 +1,14 @@
+## 2026-12-04 — Issue #159 Admin catalog separation
+
+- Root cause confirmed: App previously used one shared menuItems state loaded from fetchStorefrontSnapshot() for both PublicView and AdminDashboard. The public endpoint intentionally filters with MenuItem::available(), so Admin could not see unavailable items after catalog refresh.
+- Backend MenuCatalogService::updateItem already changes is_available without setting archived_at. Admin GET /api/v1/admin/menu/items returns all non-archived items by default, including unavailable; public storefront and POS order creation apply the available guard.
+- Remediation branch: fix/issue-159-admin-unavailable-menu-items-2026-12-04, based on Develop SHA 6324500d32c6ddfd3d1cb52a7b486987cfdf1473.
+- Added fetchAdminMenuItems() with pagination over the authenticated Admin endpoint; App maintains separate adminMenuItems and public menuItems states and passes each only to its corresponding view.
+- Test-first backend coverage and frontend API pagination/status coverage are being added. CI not yet run.
+- Production and deploy/production remain FROZEN / NO TOUCH. No data deletion, migration, DB mutation, payment/SMS, Cron/cPanel or Production action.
+
+---
+
 ## Current owner-reported Staging follow-up — 2026-12-04
 
 - Latest confirmed live Staging package remains deploy/staging package SHA 0c18ff550776fd5c8476d0eb74c71f86e223773b, source dcb67153fc3b966c141bfa31a6d843d9ee7e47d2, workflow Run #140. Owner verified exact .otragh-release, /up, /api/v1/meta, and live /release.json; QC-01 PASS.
