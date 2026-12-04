@@ -1,3 +1,31 @@
+## Latest verified checkpoint — 2026-12-04 (PR #167 CI #722 PASS)
+
+This checkpoint supersedes older PR #167 / Issue #109 status statements below wherever they conflict.
+
+- PR #167 remains **OPEN / DRAFT / NOT MERGED**, targeting `develop` at baseline `5332fa6959fc83d982041f03144bdd7dec540014`. Current reviewed head before this documentation refresh: `b5cf6d8e539f1511cababc7b945da7eff0f5d69b`.
+- Exact PR-head Backend quality workflow Run #722 (`47332568066`) completed **SUCCESS** on `b5cf6d8e539f1511cababc7b945da7eff0f5d69b` (workflow `.github/workflows/backend-quality.yml`). The single job completed every step successfully: secret scan; PHP/Node setup; backend/frontend dependency installation; frontend type-check, unit tests and production build; backend quality gates; MySQL/InnoDB idempotency/replay; MySQL/InnoDB payment reservation concurrency; and production frontend dependency audit.
+- PR #167 implementation adds migration `2026_12_04_000001_seed_required_sales_channels.php` with idempotent insert-ignore reference rows for `storefront` and `pos`; it preserves existing channel names and active/inactive states. Rollback intentionally retains these system reference rows because existing orders may reference them.
+- Dedicated regression tests cover both required channel rows, customer storefront order creation with `online`, `pos`, and `cash`, and migration idempotency/preservation of an existing customized inactive channel. CI PASS is code/test evidence, not Staging runtime acceptance.
+- GitHub PR review and inline-comment collections were empty at this checkpoint. The PR still requires final human/code review and explicit transition out of Draft before any merge.
+- Four owner-reported Staging defects remain #158, #159, #160 and #109. PRs #161/#164/#165 are merged and CI-green; all four Issues remain open until verified on a new exact-SHA Staging package. Issue #43 is the separate online-payment lifecycle (start/status/retry/ownership/idempotency), related but distinct from #109.
+- Laravel v13.45.0 is integrated through PR #163; Issue #162 remains open pending Staging package/runtime verification.
+- Live Staging remains historical `deploy/staging` package SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Build Run #140. No new package, preflight, exact-SHA owner approval, deployment, live DB operation, Cron/cPanel change, real payment/SMS, or runtime retest has occurred.
+- Before any Staging release, obtain a fresh owner screenshot identifying the exact Staging backend poll/deploy Cron command and original schedule. Do not edit unidentified Cron jobs or dispatch the manual release workflow before the documented release gates. Issue #33 remains the release gate.
+- PR #32 remains **BLOCKED — DO NOT MERGE** pending reconciliation of Main-only commits. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+---
+
+## 2026-12-04 — Issue #109 isolated test and migration implementation
+
+- CI #720 on PR #167 head `42b93adfb5f750230b750471ed17db65d104e0aa`: **347 passed / 1 failed**. The sole failure was the dedicated clean-database test because `sales_channels` was empty and `storefront` was missing. Existing tests passed, so this is isolated red evidence.
+- PR #167 adds migration `2026_12_04_000001_seed_required_sales_channels.php` using insert-ignore semantics for `storefront` and `pos`; existing records, names and active/inactive flags are preserved. Rollback intentionally retains these system reference rows.
+- Dedicated tests now cover both channels, customer storefront order creation with `online`, `pos`, and `cash`, and migration idempotency/preservation of a customized inactive channel.
+- PR #167 head `8345d33fc45b0f601d7beeaff8ef8130f520af4d`; CI #721 / `47332192333` is in progress at this snapshot. No pass claimed.
+- Cross-reference correction: the four owner-reported defects are #158, #159, #160 and **#109**. GitHub Issue #43 is the separate online-checkout payment lifecycle and remains related but distinct.
+- No live Staging DB, deployment, cPanel/Cron, payment/SMS or Production operation.
+
+---
+
 ## 2026-12-04 — Current CI status for owner-reported Staging defects
 
 The following three code fixes are merged and CI-green on Develop, but are **not yet in the live Staging package** and remain open for owner runtime retest:
@@ -7,7 +35,7 @@ The following three code fixes are merged and CI-green on Develop, but are **not
 | #158 Dashboard date filter | PR #161 merged at `6324500d32c6ddfd3d1cb52a7b486987cfdf1473`; PR CI #710 and Develop CI #711 PASS. | Verify exact single Solar day, inclusive custom range, explicit Apply behavior, and counts/list using the same applied range. |
 | #159 Unavailable menu items | PR #164 merged at `26fd795a553408d48896b0e96672a29b463a3757`; PR CI #712 and Develop CI #713 PASS. | Unavailable item remains editable in Admin, is excluded from public/POS ordering, and returns after re-enable without recreation. |
 | #160 Admin tab strip | PR #165 merged at `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; PR CI #714 and Develop CI #716 PASS. | Confirm no vertical scrollbar at desktop/mobile widths while horizontal scroll, reorder, close and keyboard focus remain functional. |
-| #43 Storefront order creation | Existing checkout integrated; owner reports all methods fail before order creation. | Trace common request/service failure and verify exactly one order for cash/POS/online; payment start remains a separate online step. |
+| #109 Storefront order creation | Existing checkout integrated; owner reports all methods fail before order creation. | Trace common request/service failure and verify exactly one order for cash/POS/online; payment start remains a separate online step. |
 
 Laravel dependency security gate: PR #163 merged v13.45.0 at `760ecfc39d9c71fac2ff55af33dad5bbcd4d699f`; exact PR CI #708 and Develop CI #716 PASS. Live Staging is still old package SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`; no new release or owner package-SHA approval exists.
 
@@ -24,7 +52,7 @@ The owner reports that most tested areas appear to work, with the following exce
 | [#158](https://github.com/telar-lab/otragh/issues/158) | Dashboard date selection leaked active orders/pending counts from outside the selected window; date inputs lacked an explicit Apply action. | Single date equals exactly one Asia/Tehran business day; custom range is inclusive and requires both valid dates plus «اعمال فیلتر»; counts and visible rows share the same applied range. |
 | [#159](https://github.com/telar-lab/otragh/issues/159) | Unavailable menu items disappeared from Admin because App reused the public available-only catalog. | Unavailable item remains visible/editable in Admin, is excluded from public storefront and POS ordering, and can be re-enabled without recreating it. |
 | [#160](https://github.com/telar-lab/otragh/issues/160) | Open Admin tab strip displayed a small vertical scrollbar. | No vertical scrollbar at supported viewport sizes; horizontal overflow, drag/reorder, close and focus remain functional. |
-| [#43](https://github.com/telar-lab/otragh/issues/43) | Owner reports storefront order creation fails for online, physical card-reader and cash methods before payment initiation. | Reproduce and trace exact failing request/validation layer; all three methods create one order, with online payment initiation remaining a separate subsequent step. |
+| [#109](https://github.com/telar-lab/otragh/issues/109) | Owner reports storefront order creation fails for online, physical card-reader and cash methods before payment initiation. | Reproduce and trace exact failing request/validation layer; all three methods create one order, with online payment initiation remaining a separate subsequent step. |
 
 All fixes must be developed on short-lived branches targeting develop, test-first, and released only through the approved Staging artifact/preflight/exact-SHA approval flow. The current live Staging package does not contain these follow-up fixes. No real payment/SMS or Production operation is authorized. Production and deploy/production remain FROZEN / NO TOUCH.
 
