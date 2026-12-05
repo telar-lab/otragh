@@ -7803,9 +7803,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               closeAdminBrowserTab(tabKey);
                             }
                           }}
-                          className={`group relative flex items-center gap-2 px-3.5 py-2 rounded-t-xl text-xs transition-colors shrink-0 max-w-[230px] cursor-grab active:cursor-grabbing ${
+                          className={`group relative flex ${ADMIN_BROWSER_TAB_STRIP_CLASSES.tab} gap-2 px-3.5 py-2 rounded-t-xl text-xs transition-colors shrink-0 max-w-[230px] cursor-grab active:cursor-grabbing ${
                             isActive
-                              ? 'bg-slate-100 text-slate-900 font-extrabold border border-slate-300/80 border-b-slate-100 -mb-px z-10'
+                              ? 'bg-slate-100 text-slate-900 font-extrabold border border-slate-300/80 border-b-slate-100 z-10'
                               : 'bg-slate-200/40 text-slate-600 hover:bg-slate-100/75 hover:text-slate-900 font-semibold border border-transparent'
                           } ${isDragTarget ? 'ring-2 ring-orange-500/60' : ''}`}
                         >
@@ -7846,7 +7846,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* Browser New Tab (+) Button & Actions — outside overflow-x-auto so dropdown never clips */}
-                  <div className="pb-1.5 flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => setShowNewTabPicker(prev => !prev)}
