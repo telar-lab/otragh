@@ -1,3 +1,22 @@
+## 2026-12-06 — Mandatory automation-first QA and current Staging status
+
+- Current Develop source `1ff748a288e23055334a16c0139675a5665cfde2`; Staging package `d2df8b106554f206f086fefc98bc570c5abc8954`; official release workflow #146 / `47576082332` succeeded.
+- Owner-supplied `/release.json`, `/up` and `/api/v1/meta` responses match the expected source/build and report a healthy backend. These do not independently prove cPanel active marker or browser-served asset hashes.
+- Owner-reported mobile smoke: Admin auth/data, invoice/customer creation, invoice SMS, payment-link creation and gateway page opening, categories/items, refresh persistence in invoice creation, customer login/storefront order and account data all worked in repeated tests. One transient `session is not valid` message was seen once, then unreproduced after refresh/retry. Desktop QA pending.
+- The gateway page was opened, but no payment was made. Do not mark callback, verify, settlement or reconciliation as tested.
+- DB preflight counts were owner-reported zero and approval was bound to the exact package SHA. Staging poller row 1 was restored to original command and `* * * * *`; do not touch Scheduler/Queue or Production Cron.
+
+### Automation-first rule for all future QA
+
+- All new changes require tests before implementation and full CI on every PR and every Push to `develop`; path filters must not exclude changes.
+- Staging publish must run all applicable tests before packaging. A failed gate stops the release.
+- Agents own technical QA: write/run unit, feature, integration and browser E2E tests; inspect CI/API/sanitized logs; generate Playwright diagnostics where needed.
+- Never ask the owner to open F12, inspect Console/Network, export HAR, or share cookies/tokens. If a browser-only visual check cannot yet be automated, ask only for a simple observed outcome or screenshot after providing a precise safe scenario; the owner is not responsible for diagnosing technical causes.
+- Do not close issues from generic smoke alone; issue-specific acceptance evidence is required.
+- See `docs/operations/QUALITY_GATE_POLICY_FA.md` and `AGENTS.md`.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-04 (cache-policy fix merged; Staging retest pending)
 
 This checkpoint supersedes older statements below wherever they conflict.

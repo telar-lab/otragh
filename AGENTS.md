@@ -162,3 +162,19 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 - QC نهایی Staging باید Frontend و Backend را به‌عنوان دو لایه از یک Release یکپارچه بررسی کند: Source SHA، Package SHA، manifest، SPA assets، API، cookie/session، پرداخت Sandbox، POS، سفارش، گزارش‌ها و عملیات. موفقیت CI به‌تنهایی Runtime/QC را ثابت نمی‌کند.
 - هر تغییر آینده که بخواهد Frontend را به هاست یا Runtime جداگانه منتقل کند، نیازمند ADR، بررسی مسیر rollback، تأیید توپولوژی توسط مالک و اصلاح Runbook پیش از اجراست.
 - این سیاست، انتشار Production را مجاز نمی‌کند. `deploy/production` همچنان FROZEN / NO TOUCH است و هر انتشار Production به مجوز صریح و جداگانه مالک نیاز دارد.
+
+
+## 13) قانون قطعی کیفیت، CI و تست خودکار — برای تمام Agentها و چت‌ها
+
+مرجع تفصیلی و الزام‌آور: [سیاست اجباری کیفیت، تست خودکار و انتشار](docs/operations/QUALITY_GATE_POLICY_FA.md).
+
+- **هیچ قابلیت، اصلاح، Refactor یا تغییر پیکربندی بدون تست خودکار متناسب و CI سبز روی SHA دقیق PR اجازه Merge به `develop` یا انتشار روی Staging ندارد.**
+- Test-first اجباری است: برای Bug ابتدا تست بازتولیدکننده؛ برای Feature ابتدا Acceptance Tests و سناریوهای منفی/مرزی/امنیتی.
+- CI باید برای تمام Pull Requestها و تمام Pushهای `develop` اجرا شود و Path Filter نباید تغییرات را مستثنا کند.
+- Workflow انتشار Staging باید همه Quality Gateها را پیش از Package/Publish پاس کند. شکست هر تست یعنی توقف Release.
+- هیچ تست/Assertion، Secret Scan، Dependency Audit یا گارد امنیتی را برای سبزکردن CI حذف، Skip یا تضعیف نکنید.
+- همه Agentها باید تست‌های مرتبط را خودشان ایجاد و اجرا کنند و Run URL، SHA و نتیجه را ثبت کنند.
+- **واگذاری F12، Console، Network، HAR، Cookies، Storage، Headers یا Tokens به مالک برای عیب‌یابی معمول ممنوع است.** ابتدا از CI، Unit/Feature/Integration، Playwright، API tests، Debug API مجاز Staging و لاگ‌های sanitized استفاده کنید.
+- اگر فقط دسترسی خصوصی مالک لازم است، یک اقدام مشخص و حداقلی درخواست کنید؛ مالک مسئول تحلیل فنی یا اجرای تست‌های فنی نیست.
+- Required status check در Branch protection/Ruleset باید از طریق Issue #39 توسط Owner/Admin اعمال شود. تا زمان تأیید آن، محدودیت Merge از نظر فنی تضمین نشده و باید صریحاً اعلام شود.
+- Definition of Done و حداقل تست‌ها در سند سیاست کیفیت آمده است. هیچ تسکی بدون تست/CI/مستندات/Handoff کامل نیست.

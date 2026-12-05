@@ -1,3 +1,15 @@
+## 2026-12-06 — Mandatory CI, automated testing and agent QA policy
+
+- Formalized a repository-wide quality policy: no feature, bug fix, refactor or configuration change may be merged into Develop or published to Staging without appropriate automated tests and green CI on the exact SHA.
+- Added a dedicated policy/runbook covering test-first delivery, required tests by change type, PR and post-merge gates, Staging gates, agent responsibilities, safe diagnostics and the no-F12 rule.
+- The Backend quality workflow is being changed to run on every Pull Request and every Push to `develop`, without path filters, so documentation and less-common paths cannot silently bypass CI.
+- Added cross-agent instructions: all AI/IDE agents must read `AGENTS.md` and the quality policy, write/run tests themselves, inspect CI and use automated diagnostics before requesting owner action.
+- Current Staging evidence: workflow #146 / run `47576082332` succeeded on Develop `1ff748a288e23055334a16c0139675a5665cfde2`; package SHA `d2df8b106554f206f086fefc98bc570c5abc8954`; owner reports basic mobile Admin/storefront flows passed with one unreproduced session anomaly. Gateway page opening passed; payment settlement was not tested. Desktop QA remains pending.
+- Issue #39 must be completed by an authorized Owner/Admin to require the Backend quality check in branch protection/rulesets. Until then, workflow execution is broader but GitHub cannot guarantee merge blocking.
+- Production remains FROZEN / NO TOUCH.
+
+---
+
 ## 2026-12-05 — Final dependency parity checkpoint (PR #189 merged)
 
 - PR #189 aligned `symfony/http-foundation` and `symfony/http-kernel` to 8.1.13; PR-head Backend quality Run #807 / `47564324728` and post-merge Develop Run #808 / `47564625493` both passed on exact SHAs.
