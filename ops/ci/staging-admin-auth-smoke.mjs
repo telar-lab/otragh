@@ -17,11 +17,13 @@ function resolveAdminLoginUsername(raw) {
   });
   const normalized = ascii.trim().toLocaleLowerCase();
   const digits = [...ascii].filter((char) => char >= '0' && char <= '9').join('');
-  const normalizedPhone = digits.startsWith('98') && digits.length === 12
-    ? `0${digits.slice(2)}`
-    : digits.length === 10
-      ? `0${digits}`
-      : digits;
+  const normalizedPhone = digits.startsWith('00989') && digits.length === 14
+    ? `0${digits.slice(4)}`
+    : digits.startsWith('989') && digits.length === 12
+      ? `0${digits.slice(2)}`
+      : digits.startsWith('9') && digits.length === 10
+        ? `0${digits}`
+        : digits;
 
   if (normalized === 'admin' || normalized === 'ادمین' || normalizedPhone === '09117400281') {
     return 'admin';
@@ -38,6 +40,7 @@ const normalizationCases = [
   ['۰۹۱۱۷۴۰۰۲۸۱', 'admin'],
   ['+989117400281', 'admin'],
   ['989117400281', 'admin'],
+  ['00989117400281', 'admin'],
   ['9117400281', 'admin'],
 ];
 for (const [input, expected] of normalizationCases) {
