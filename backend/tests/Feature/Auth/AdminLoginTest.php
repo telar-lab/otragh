@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\ApiTestCase;
 
 class AdminLoginTest extends ApiTestCase
@@ -31,6 +32,20 @@ class AdminLoginTest extends ApiTestCase
 
     public function test_admin_login_session_cookie_authenticates_the_next_independent_request(): void
     {
+        $this->assertAdminLoginSessionRoundtrip();
+    }
+
+    #[Group('mysql')]
+    public function test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions(): void
+    {
+        $this->assertSame('mysql', config('database.default'), 'This integration test must run against MySQL/InnoDB.');
+        $this->assertSame('database', config('session.driver'), 'This integration test must use database-backed sessions.');
+
+        $this->assertAdminLoginSessionRoundtrip();
+    }
+
+    private function assertAdminLoginSessionRoundtrip(): void
+    {
         $this->seed(AdminUserSeeder::class);
 
         $login = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/admin/login', [
@@ -48,6 +63,13 @@ class AdminLoginTest extends ApiTestCase
 
         // The test client encrypts outgoing request cookies, so restore the plaintext session ID first.
         $sessionId = Crypt::decryptString($sessionCookie->getValue());
+
+        if (config('session.driver') === 'database') {
+            $this->assertDatabaseHas('sessions', [
+                'id' => $sessionId,
+                'user_id' => User::query()->where('username', 'admin')->value('id'),
+            ]);
+        }
 
         $this->withCookie($sessionCookie->getName(), $sessionId)
             ->getJson('/api/v1/me')
