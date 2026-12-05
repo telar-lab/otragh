@@ -28,6 +28,7 @@ final class ValidateEnvironment extends Command
             'DB_DATABASE' => $db['database'] ?? null,
             'DB_USERNAME' => $db['username'] ?? null,
             'SESSION_DRIVER' => config('session.driver'),
+            'SESSION_COOKIE' => config('session.cookie'),
             'SESSION_SECURE_COOKIE' => config('session.secure') ? 'true' : 'false',
             'SESSION_DOMAIN' => config('session.domain'),
             'QUEUE_CONNECTION' => config('queue.default'),
