@@ -1,3 +1,13 @@
+## Final pre-Staging checkpoint — 2026-12-05 (Develop CI #808 PASS; Cron inventory unchanged)
+
+- Current Develop HEAD: `e0b726f2729858d4ace47cd7737986e46003135f`; exact PR #189 CI #807 and post-merge Develop CI #808 both passed.
+- Current Staging package branch HEAD: `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; manifest source `8f674d3516abff9c72467b3eeb04faafa6cf9838`; build run `47531045346`. The package source is eight commits behind Develop. No new package, preflight, approval or deployment has occurred.
+- The six Cron commands and five-field schedules below remain the owner-supplied inventory captured 2026-12-04. No Cron change is reported. The only Staging poll/deploy job is row 1; Scheduler and Queue are separate rows. All Production rows remain FROZEN / NO TOUCH.
+- Do not request repeated Cron details or screenshots unless the live cPanel listing changed. At final release handoff, control only Staging row 1 and restore its exact original schedule; do not touch Scheduler, Queue or Production.
+- This is an inventory/reference update, not authorization to dispatch, deploy, run migrations, change private environment values or promote Production.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-05 (Develop CI #806 PASS; Cron inventory unchanged)
 
 - Current Develop HEAD: `e12f0146c8167d1c00a9497d379c31a6d7ec8e83`; exact PR #188 CI #805 and post-merge Develop CI #806 both passed.
