@@ -135,6 +135,21 @@ jobs:
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
         run: php artisan test tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php
+      - name: Run MySQL-backed Admin session cookie persistence gate
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          CACHE_STORE: array
+          SESSION_DRIVER: database
+          SESSION_COOKIE: otragh-session
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Auth/AdminLoginTest.php --filter=test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
 

@@ -378,6 +378,24 @@ class EnvironmentValidatorTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
+    public function test_deploy_rejects_a_session_cookie_name_that_differs_from_the_product_name(): void
+    {
+        $result = (new EnvironmentValidator)->validate($this->baseEnv([
+            'APP_ENV' => 'staging',
+            'APP_URL' => 'https://dev.otragh3.ir',
+            'APP_DEBUG' => 'false',
+            'SESSION_COOKIE' => 'laravel-session',
+            'SESSION_SECURE_COOKIE' => 'true',
+            'SESSION_DOMAIN' => 'dev.otragh3.ir',
+            'OTRAGH_MONITORING_TOKEN' => 'monitor-token',
+        ]), deploy: true);
+
+        $this->assertContains(
+            'SESSION_COOKIE must be otragh-session for deploy/staging/production.',
+            $result['errors'],
+        );
+    }
+
     public function test_deploy_requires_database_backed_sessions(): void
     {
         $result = (new EnvironmentValidator)->validate($this->baseEnv([
@@ -437,6 +455,7 @@ class EnvironmentValidatorTest extends TestCase
             'DB_DATABASE' => ':memory:',
             'DB_USERNAME' => '',
             'SESSION_DRIVER' => 'database',
+            'SESSION_COOKIE' => 'otragh-session',
             'SESSION_SECURE_COOKIE' => 'false',
             'SESSION_DOMAIN' => null,
             'QUEUE_CONNECTION' => 'database',

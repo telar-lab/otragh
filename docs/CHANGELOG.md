@@ -1,3 +1,17 @@
+## 2026-12-05 — Admin session cookie roundtrip and configuration guard (Issue #178)
+
+- Captured Staging Network evidence shows the browser's failing `GET /api/v1/me` request sent `otragh-session` but not `laravel-session`, while the server response issued `laravel-session`. The session-cookie name mismatch explains the 401 mechanism; the private Staging `.env` source of that effective name still requires owner-side confirmation.
+- Added a test-first independent Admin login → `/api/v1/me` → protected Admin dashboard roundtrip using the exact session cookie returned by Login.
+- Added a deployment guard requiring the canonical `SESSION_COOKIE=otragh-session`; `ValidateEnvironment` now validates the effective Laravel session-cookie name after config is cleared.
+- Declared the canonical cookie in `backend/.env.example` and the cPanel deployment runbook. No schema/API contract/frontend behavior changed.
+- CI red evidence on test-only PR #179 head `10bec96aac62105624198c243044ff5dc60fc418`: 351 tests passed, 1 new environment-validator regression test failed as expected (2,168 assertions). The Admin session-cookie roundtrip test passed.
+- Implementation head `f30452ff17f15522c7cae943bf23f7be438d7e56` passed exact PR CI #774: 352 PHP tests / 2,169 assertions; frontend lint/tests/build; Pint, PHPStan, migration checks, Composer audit, secret scan, release-package smoke test, and both existing MySQL gates all passed.
+- Added a MySQL-specific regression test that requires `SESSION_DRIVER=database`, verifies the persisted `sessions` row, then authenticates separate `/api/v1/me` and protected Admin dashboard requests, performs logout, and verifies the old session no longer authenticates. The workflow runs this test against MySQL/InnoDB as a dedicated gate. CI #780 exposed a test-harness issue: Laravel's resolved Auth guards persist across requests in the same test application. The test now explicitly forgets guards between each simulated independent request. Exact-head CI #781 on `eed4e838a7856868edaaca62a642f079646cf692` passed: 352 PHP tests / 2,172 assertions; PHPStan, Pint, migrations, frontend type-check/tests/build, secret scan, package smoke test, Composer audit, all three MySQL/InnoDB gates, and npm production audit passed. The dedicated MySQL session persistence test passed (12 assertions); production frontend audit reported 0 high and 0 critical vulnerabilities.
+- Staging deployment and runtime verification have not occurred. Before the next Staging package can pass deploy validation, the owner must set `SESSION_COOKIE=otragh-session` in the private Staging shared `.env` (do not share the file or any secret values), then follow the normal release/preflight gate.
+- Any sessions issued under the old cookie name will need a fresh login after the Staging configuration is standardized. Do not rotate `APP_KEY`. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-04 (Staging runtime verified; four owner-reported defects persist)
 
 This checkpoint supersedes earlier statements in this document that live Staging identity/health had not yet been verified.
