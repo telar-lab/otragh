@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 
-const baseUrl = (process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir').replace(/\\/$/, '');
+const baseUrlValue = process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir';
+const baseUrl = baseUrlValue.endsWith('/') ? baseUrlValue.slice(0, -1) : baseUrlValue;
 const username = process.env.STAGING_ADMIN_USERNAME;
 const password = process.env.STAGING_ADMIN_PASSWORD;
 const iterations = Number(process.env.STAGING_AUTH_SMOKE_ITERATIONS || 20);
@@ -42,9 +43,9 @@ try {
         };
 
         const request = async (path, init = {}) => fetch(path, {
+          ...init,
           credentials: 'same-origin',
           headers: { Accept: 'application/json', ...(init.headers || {}) },
-          ...init,
         });
 
         const csrfBeforeLogin = await csrf();
