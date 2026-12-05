@@ -1,6 +1,6 @@
 name: Backend quality gates
 
-# PR gate, automatic Develop gate, and manual exact-SHA Develop verification.
+# Required PR gate and automatic Develop gate.
 on:
   # Run on every PR; path filters are intentionally forbidden for the quality gate.
   pull_request:
