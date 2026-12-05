@@ -1403,3 +1403,12 @@ This correction supersedes the earlier Develop HEAD in the 11:09 UTC checkpoint 
 - Non-core branch inventory at this checkpoint: 90 refs (56 heads of merged PRs, 32 heads of closed-unmerged PRs, 2 orphan refs). No non-core ref has been deleted.
 
 No Backend Staging workflow dispatch, artifact publication, cPanel poller operation, read-only preflight, runtime QC, migration, real payment/SMS or Production operation occurred. Before Staging publication, verify the package manifest and package SHA for source `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`, control the automatic cPanel poller, run the approved read-only preflight, and obtain owner approval bound to the exact package SHA. Then execute Issue #33's Staging runtime identity and QC matrix. Production remains FROZEN / NO TOUCH.
+
+## 2026-12-05 — Admin browser tab strip vertical alignment (Issue #185)
+
+- Added a regression contract requiring the Admin browser-style tab strip and tab items to remain vertically centered at fixed heights while retaining horizontal scrolling.
+- Replaced bottom alignment with vertical centering for the fixed-height tab strip and horizontally scrollable tab list; removed the extra top padding that reduced the available tab-list height.
+- Locked each tab to a 36px height and removed the active-tab negative bottom margin so the active item cannot sit on a different vertical baseline.
+- Vertically centered the adjacent new-tab/actions controls.
+- No routing, tab lifecycle, API, database, or deployment behavior changed.
+- Staging visual verification is still required with 1, 5, 6, 7, 8, and at least 10 open tabs at desktop and narrower supported viewport sizes. This changelog entry records the code change, not a Staging PASS.
