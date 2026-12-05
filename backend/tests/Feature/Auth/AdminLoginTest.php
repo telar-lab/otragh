@@ -65,7 +65,7 @@ class AdminLoginTest extends ApiTestCase
         $sessionId = Crypt::decryptString($sessionCookie->getValue());
 
         if (config('session.driver') === 'database') {
-            // Laravel may encode a migrated session as "old-id|current-id"; the database handler stores the current ID.
+            // Laravel prepends a cookie integrity prefix; the database handler stores only the session ID after that prefix.
             $currentSessionId = str_contains($sessionId, '|')
                 ? substr($sessionId, strrpos($sessionId, '|') + 1)
                 : $sessionId;
