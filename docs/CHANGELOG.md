@@ -1,8 +1,11 @@
-## 2026-12-05 — Update source-map-js to 1.3.0
+## 2026-12-05 — Update source-map-js to 1.3.0 (PR #187 merged)
 
-- Main and Develop had drifted: Main resolved `source-map-js@1.3.0`, while Develop resolved `1.2.4`. Both versions are outside the affected range for CVE-2026-93749 (affected: versions before 1.2.2; fixed in 1.2.2). This is a dependency-parity/current-release update, not a claim that 1.2.4 was vulnerable.
-- Updated only the transitive `node_modules/source-map-js` lock entry to `1.3.0`; its existing parent ranges (`^1.2.1` and `^1.2.2`) accept the version. No package manifest or unrelated lock entries were changed.
-- CI must verify `npm ci`, frontend lint/type-check/tests/build, production dependency audit and packaged cPanel smoke before merge. This change is not included in the current Staging package.
+- Main and Develop had drifted: Main resolved `source-map-js@1.3.0`, while Develop resolved `1.2.4`. CVE-2026-93749 affects versions before 1.2.2 and is fixed in 1.2.2; Develop's 1.2.4 was already patched. This is a dependency-parity/current-release update, not a vulnerability claim.
+- Updated only the transitive `node_modules/source-map-js` lock entry to `1.3.0`; existing parent ranges (`^1.2.1` and `^1.2.2`) accept the version. No package manifest or unrelated lock entry changed.
+- PR #187 exact-head Backend quality Run #799 / `47562508539` passed. PR #187 was squash-merged at `89faa5b0cc8b28fde27f13fa03e4f7fc1618f227`; post-merge Develop Run #800 / `47562705006` also passed on that exact SHA.
+- CI covered frontend lint/type-check/tests/build, backend quality, migrations, MySQL/InnoDB idempotency, payment reservation concurrency, MySQL-backed Admin session persistence, and production frontend dependency audit.
+- This change is not included in the current Staging package; a fresh official package and exact-SHA preflight/approval are still required.
+- Added the Staging QC matrix for Admin tab counts, normal reload/cache headers, 24-hour session and restart persistence; refreshed the release handoff, owner access guide and Cron inventory checkpoint. These are documentation-only updates; no server, Cron, DB, SMS or payment setting was changed.
 - References: [Snyk package/version status](https://security.snyk.io/package/npm/source-map-js), [Tenable CVE-2026-93749 advisory](https://www.tenable.com/plugins/container-security/472987), [npm package](https://www.npmjs.com/package/source-map-js).
 
 ---
