@@ -2,6 +2,7 @@
 
 - Main had `symfony/http-foundation` and `symfony/http-kernel` at 8.1.13 while Develop was at 8.1.12. This PR updates only those two Composer lock entries; `composer.json`, lock content-hash and package requirements remain unchanged.
 - The previous 8.1.12 baseline already includes the fix floor for the earlier Symfony advisories and passed Composer audit. This is patch-version parity/current-release maintenance, not remediation of a vulnerability in 8.1.12.
+- PR #188 added the Admin tabs/cache/session QC matrix and refreshed the owner/cPanel handoff. Its exact-head CI #805 / `47563590095` and post-merge Develop CI #806 / `47563871279` both passed; no runtime configuration or Cron was changed.
 - Exact-head CI must verify Composer install/audit, PHPStan, PHPUnit, migrations, frontend gates, MySQL/InnoDB idempotency and payment reservation concurrency, MySQL-backed Admin session persistence, and production frontend dependency audit before merge.
 - Dependency comparison also confirmed Develop is newer than Main on Laravel, Guzzle, dotenv, Tailwind, Autoprefixer and Motion, and includes Leaflet dependencies absent from Main. Main's `tsx@4.22.4` was not copied because Develop explicitly pins `4.20.6` for its dev/test scripts; the two branches have different toolchain scripts. No whole lockfile copy.
 
