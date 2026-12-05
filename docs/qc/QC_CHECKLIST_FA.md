@@ -129,6 +129,29 @@
 | UI-03 | Refresh روی Route داخلی | صفحه 404 نمی‌شود و همان View باز می‌شود |
 | UI-04 | Loading/Empty/Error | هر سه حالت قابل فهم و قابل بازیابی‌اند |
 
+## H. پنل Admin — تب‌های باز، Cache و ماندگاری نشست
+
+این بخش برای پذیرش تغییرات اخیر Admin و Release Cache الزامی است؛ Hard Reload به‌تنهایی PASS محسوب نمی‌شود.
+
+| ID | تست | نتیجه مورد انتظار | مدرک هنگام Fail |
+|---|---|---|---|
+| ADM-01 | پنل Admin را با ۱ تب باز کن | ارتفاع و تراز عمودی ثابت، بدون برش یا اسکرول عمودی ناخواسته | Screenshot |
+| ADM-02 | تب‌های ۵، ۶، ۷ و ۸ را باز کن | همه تب‌ها هم‌تراز و خوانا؛ ارتفاع ثابت؛ بدون Wrap/Clip | Screenshot |
+| ADM-03 | حداقل ۱۰ تب باز کن | تراز عمودی حفظ شود؛ فقط نوار تب در محور افقی حرکت کند؛ صفحه اسکرول عمودی اضافه نداشته باشد | Screenshot |
+| ADM-04 | بین تب‌ها جابه‌جا شو، تب فعال و غیرفعال را ببند و دوباره باز کن | ترتیب، انتخاب فعال و تعامل‌ها بدون پرش یا خرابی حفظ شوند | ویدیو فقط هنگام Fail |
+| ADM-05 | ADM-01 تا ADM-04 را در Desktop و عرض باریک پشتیبانی‌شده تکرار کن | صفحه افقی overflow نداشته باشد و نوار تب قابل استفاده بماند | Screenshot |
+| CACHE-01 | پس از Release با Reload معمولی صفحه را تازه کن؛ از Hard Reload استفاده نکن | نسخه جدید SPA بدون محتوای stale بارگذاری شود | Network response headers |
+| CACHE-02 | Headerهای `index.html` و `release.json` را بررسی کن | `Cache-Control: no-store, no-cache, must-revalidate` | Header فقط |
+| CACHE-03 | یک asset fingerprinted را بررسی کن | Cache بلندمدت و immutable فقط برای assetهای fingerprinted | Header فقط |
+| AUTH-09 | Admin Login → `/api/v1/me` → Dashboard → Refresh → Logout | نشست معتبر در Refresh حفظ و پس از Logout باطل شود | Status/path بدون Cookie یا Token |
+| AUTH-10 | نشست Admin را پس از ۲۴ ساعت عدم فعالیت بررسی کن | رفتار با تنظیم مؤثر Staging و سیاست remember-session سازگار باشد؛ خطای موقت API با Logout اشتباه نشود | زمان و Status فقط |
+| AUTH-11 | پس از Restart/Deploy کنترل‌شده Staging، نشست را بررسی کن | Session storage و APP_KEY پایدار باشند؛ هیچ Cookie/Token در گزارش ثبت نشود | Status/path فقط |
+
+- تمام موارد این بخش فقط روی Staging اجرا می‌شوند.
+- برای آزمون ۲۴ ساعته، زمان شروع و پایان را ثبت کن؛ نتیجه را از روی مقدار پیش‌فرض کد حدس نزن و تنظیم مؤثر خصوصی را افشا نکن.
+- برای CACHE-01، Hard Reload فقط ابزار تشخیص است و جایگزین Reload معمولی نیست.
+- هیچ‌گاه Cookie، Session ID، CSRF Token، OTP، API Key یا مقدار خصوصی `.env` را در Screenshot/Network/Issue ثبت نکن.
+
 ## گزارش پایان اجرای QC
 
 ```text
