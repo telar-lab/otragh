@@ -5,6 +5,7 @@
 - PR #187 exact-head Backend quality Run #799 / `47562508539` passed. PR #187 was squash-merged at `89faa5b0cc8b28fde27f13fa03e4f7fc1618f227`; post-merge Develop Run #800 / `47562705006` also passed on that exact SHA.
 - CI covered frontend lint/type-check/tests/build, backend quality, migrations, MySQL/InnoDB idempotency, payment reservation concurrency, MySQL-backed Admin session persistence, and production frontend dependency audit.
 - This change is not included in the current Staging package; a fresh official package and exact-SHA preflight/approval are still required.
+- Added the Staging QC matrix for Admin tab counts, normal reload/cache headers, 24-hour session and restart persistence; refreshed the release handoff, owner access guide and Cron inventory checkpoint. These are documentation-only updates; no server, Cron, DB, SMS or payment setting was changed.
 - References: [Snyk package/version status](https://security.snyk.io/package/npm/source-map-js), [Tenable CVE-2026-93749 advisory](https://www.tenable.com/plugins/container-security/472987), [npm package](https://www.npmjs.com/package/source-map-js).
 
 ---
