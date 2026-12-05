@@ -110,14 +110,15 @@ try {
       if (result.step !== 'complete') {
         failures.push({ attempt, ...result });
         console.error(JSON.stringify({ attempt, ...result }));
-        break;
+        if (result.step === 'login') break;
+        continue;
       }
 
       console.log(JSON.stringify({ attempt, result: 'passed' }));
     } catch {
       failures.push({ attempt, step: 'browser-or-network-error' });
       console.error(JSON.stringify({ attempt, step: 'browser-or-network-error' }));
-      break;
+      continue;
     } finally {
       await context.close();
     }
