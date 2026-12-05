@@ -1,3 +1,17 @@
+## Latest authoritative checkpoint — 2026-12-05 (Develop CI green; Staging package remains behind)
+
+- Exact current `develop` HEAD: `741e46edf3f94c0982a236ba78ac024d51ddae69`. Backend quality Run #798 / `47558007085` completed **SUCCESS** on this exact SHA. PR #186 (Admin tab-strip alignment) is merged; exact PR-head Run #797 / `47557325597` also passed. This proves CI only, not Staging visual acceptance.
+- Current `deploy/staging` package HEAD: `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; package manifest source: `8f674d3516abff9c72467b3eeb04faafa6cf9838`, official package build Run `47531045346`. The source is five commits behind Develop. A new official package is required to include the latest Develop changes.
+- Five canonical refs: `develop` = `741e46edf3f94c0982a236ba78ac024d51ddae69`; `main` = `865dcb119ecf14039e07e7c0af5f2e41df41f7f3`; `deploy/frontend` = `970bd6b177375ca8bc548126e2073ac0c69e7460`; `deploy/staging` = `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; `deploy/production` = `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` (unchanged; FROZEN / NO TOUCH).
+- The current open-issue inventory is 37. Owner exclusions are #6 and provisionally #174, leaving 35 in scope. Only open PR before this dependency update is #32 (`develop` → `main`); it remains **BLOCKED — DO NOT MERGE**. Develop vs Main is diverged 648 ahead / 13 behind, merge base `fe48031cdb4fdd158759512e991655fcd14b2368`.
+- Main-only commits were enumerated. The content-level tree comparison shows only the two legacy Zarinpal provider files absent from Develop; they are intentionally excluded because Otragh uses Zibal. Main's `/255` page is identical to Develop, Main's `PaymentReturnUrl` is older than Develop's allowlist implementation, and Develop's release/quality/auth-smoke workflows are more advanced. Do not merge the divergent artifact/source histories or copy Main lockfiles wholesale.
+- Branch inventory: 126 refs (five canonical + 121 working); 119 PR records: 86 merged, 32 closed without merge, one open (#32); three working refs have no PR. No bulk merge or deletion is authorized. All five canonical branches were previously reported `protected=false`; fresh API reads directly confirmed `develop` and `main` remain unprotected. Branch-protection read returns 403 to the connected integration; repository rulesets read returns 403 due GitHub plan/repository visibility. Issue #39 remains owner/admin work.
+- Issues #20–#23 have implementation and automated coverage in Develop; they remain open for exact-current-package Staging runtime acceptance (session persistence/24-hour idle, idempotency/concurrency, admin rate-limit/cache, OTP queue/cache/controlled test delivery). Payment, order, customer, dashboard, invoice-SMS, Snappfood, storefront and Admin visual issues likewise must not be closed from CI alone.
+- Official Staging workflow remains manual `workflow_dispatch` from `develop`, publishing to `deploy/staging`; connected GitHub tools cannot dispatch it. No cPanel Cron editor is connected. No new package, exact-SHA DB preflight, owner approval, deployment, migration or behavioral QC has occurred in this checkpoint. The owner action must be a final release handoff only after the remaining Develop work and CI are complete.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No Production change, payment, SMS or data operation is authorized.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-04 (cache-policy fix merged; Staging retest pending)
 
 This checkpoint supersedes older statements below wherever they conflict.
