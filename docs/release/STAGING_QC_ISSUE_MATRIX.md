@@ -1,3 +1,39 @@
+## Latest authoritative checkpoint — 2026-12-06 (Staging #146 runtime identity and mobile smoke)
+
+This section supersedes earlier release/runtime status statements below wherever they conflict.
+
+- Develop HEAD: `1ff748a288e23055334a16c0139675a5665cfde2`.
+- Backend CI and cPanel release workflow #146 / run `47576082332`: **SUCCESS** on exact `develop` SHA.
+- Current `deploy/staging` package SHA: `d2df8b106554f206f086fefc98bc570c5abc8954`.
+- `public/release.json` reports source SHA `1ff748a288e23055334a16c0139675a5665cfde2`, source ref `develop`, run `47576082332`, built at `2026-12-05T22:19:49Z`.
+- Owner reports both read-only Staging DB preflight counts zero, private approval bound to the exact package SHA, and Staging Cron Poller row 1 restored to its original command and `* * * * *` schedule.
+- Owner supplied runtime `/release.json`, `/up` healthy response, and `/api/v1/meta` API v1.0.0 / Asia-Tehran / toman. These confirm backend identity/health from owner-supplied responses; active cPanel release marker and exact served frontend asset hashes are not independently verified.
+- Owner-reported mobile smoke PASS: repeated Admin login/logout/re-login; Admin data load; invoice and customer creation; invoice SMS send; payment-link creation and opening the actual gateway page; categories/menu items; invoice form selections retained after refresh; customer login, storefront order creation and current account data.
+- Payment was **not completed**. Gateway link/redirect/page opening is PASS; charge, callback, server-side verify, settlement and reconciliation remain **NOT TESTED**.
+- One `session is not valid` message appeared once on login; refresh/retry succeeded and repeated later tests did not reproduce it. Mark **one-off anomaly / unreproduced / cause unknown**. Do not claim fixed or confirmed defect; use automated auth/session tests and monitor.
+- Desktop/laptop QA is **PENDING**.
+- No Issue is closed by this generic smoke alone. Each Issue remains governed by its own acceptance criteria and evidence.
+
+### Mandatory automated quality policy
+
+- No new feature, bug fix, refactor or configuration change may be merged into `develop` or published to Staging without appropriate automated tests and green CI on the exact SHA.
+- Test-first is mandatory. Regression tests must reproduce Bugs; Feature acceptance tests must exist before implementation.
+- CI must run for every PR and every Push to `develop`, without path filters. Staging packaging must run quality gates before publishing.
+- No skipping/removing/weakening tests, assertions, security gates or dependency audits to force green CI.
+- All agents must read `AGENTS.md` and `docs/operations/QUALITY_GATE_POLICY_FA.md`, implement and run tests themselves, and record exact run/SHA evidence.
+- Agents must not routinely ask the owner to inspect F12, Console, Network, HAR, cookies or tokens. Use automated tests, Playwright, API tests, safe Staging diagnostics and sanitized logs first.
+- Issue #39 remains the Owner/Admin dependency to enable and verify required status checks in branch protection/rulesets. Until enabled, CI runs on all PRs/Develop pushes, but GitHub merge blocking is not technically guaranteed.
+
+### Current acceptance boundaries
+
+- Gateway creation/redirect: PASS; actual payment/settlement: NOT TESTED.
+- Mobile smoke: owner-reported PASS for listed flows; desktop: PENDING.
+- One-off session anomaly: monitor, no diagnosis or fix claim.
+- PR #32 remains BLOCKED — DO NOT MERGE until Main-only history is reconciled.
+- Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-04 (cache-policy fix merged; Staging retest pending)
 
 This checkpoint supersedes older statements below wherever they conflict.
