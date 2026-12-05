@@ -16,7 +16,7 @@ function resolveAdminLoginUsername(raw) {
     return String(code >= 0x06f0 && code <= 0x06f9 ? code - 0x06f0 : code - 0x0660);
   });
   const normalized = ascii.trim().toLocaleLowerCase();
-  const digits = ascii.replace(/\\D/g, '');
+  const digits = [...ascii].filter((char) => char >= '0' && char <= '9').join('');
   const normalizedPhone = digits.startsWith('98') && digits.length === 12
     ? `0${digits.slice(2)}`
     : digits.length === 10
