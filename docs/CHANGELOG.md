@@ -1,3 +1,12 @@
+## 2026-12-05 — Final dependency parity checkpoint (PR #189 merged)
+
+- PR #189 aligned `symfony/http-foundation` and `symfony/http-kernel` to 8.1.13; PR-head Backend quality Run #807 / `47564324728` and post-merge Develop Run #808 / `47564625493` both passed on exact SHAs.
+- `source-map-js` is aligned at 1.3.0 through PR #187. Develop's prior 1.2.4 was already outside CVE-2026-93749's affected range (<1.2.2); the update was dependency parity, not vulnerability remediation.
+- The package-by-package dependency audit retained Develop's newer Laravel/Guzzle/dotenv/Tailwind/Autoprefixer/Motion/Leaflet dependencies and did not copy Main's tsx/esbuild toolchain because Develop explicitly pins tsx for dev/test scripts.
+- The current Staging package source is 8 commits behind Develop. No new package, preflight, approval, deployment or runtime QC has occurred. Production remains FROZEN / NO TOUCH.
+
+---
+
 ## 2026-12-05 — Align Symfony patch versions to 8.1.13 (PR #189)
 
 - Main had `symfony/http-foundation` and `symfony/http-kernel` at 8.1.13 while Develop was at 8.1.12. This PR updates only those two Composer lock entries; `composer.json`, lock content-hash and package requirements remain unchanged.
