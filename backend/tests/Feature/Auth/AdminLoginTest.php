@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Database\Seeders\AdminUserSeeder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -26,6 +27,33 @@ class AdminLoginTest extends ApiTestCase
             ->assertJsonPath('data.user.username', 'admin');
 
         $this->assertAuthenticatedAs(User::query()->where('username', 'admin')->first());
+    }
+
+    public function test_admin_login_session_cookie_authenticates_the_next_independent_request(): void
+    {
+        $this->seed(AdminUserSeeder::class);
+
+        $login = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/admin/login', [
+            'username' => 'admin',
+            'password' => 'change-me-now',
+        ]);
+
+        $login->assertOk();
+
+        $sessionCookie = collect($login->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
+
+        $this->assertNotNull($sessionCookie, 'Admin login must issue the configured session cookie.');
+
+        // The test client encrypts outgoing request cookies, so restore the plaintext session ID first.
+        $sessionId = Crypt::decryptString($sessionCookie->getValue());
+
+        $this->withCookie($sessionCookie->getName(), $sessionId)
+            ->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.user.username', 'admin');
+
+        $this->getJson('/api/v1/admin/dashboard?range=all')->assertOk();
     }
 
     public function test_admin_login_rejects_invalid_credentials(): void
