@@ -90,6 +90,9 @@ jobs:
           php artisan key:generate --force
           php artisan config:clear
 
+      - name: Validate Staging Admin auth smoke script
+        run: node --check ops/ci/staging-admin-auth-smoke.mjs
+
       - name: Install frontend dependencies
         run: npm ci
 

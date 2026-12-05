@@ -1,0 +1,135 @@
+import { chromium } from 'playwright';
+
+const baseUrlValue = process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir';
+const baseUrl = baseUrlValue.endsWith('/') ? baseUrlValue.slice(0, -1) : baseUrlValue;
+const username = process.env.STAGING_ADMIN_USERNAME;
+const password = process.env.STAGING_ADMIN_PASSWORD;
+const iterations = Number(process.env.STAGING_AUTH_SMOKE_ITERATIONS || 20);
+
+if (!username || !password) {
+  console.error('Missing required GitHub Actions secrets: STAGING_ADMIN_USERNAME and STAGING_ADMIN_PASSWORD.');
+  process.exit(2);
+}
+if (!Number.isInteger(iterations) || iterations < 1 || iterations > 30) {
+  console.error('STAGING_AUTH_SMOKE_ITERATIONS must be an integer from 1 to 30.');
+  process.exit(2);
+}
+
+const browser = await chromium.launch({ headless: true });
+const failures = [];
+
+try {
+  for (let attempt = 1; attempt <= iterations; attempt += 1) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+
+    try {
+      await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+
+      const result = await page.evaluate(async ({ username, password }) => {
+        const cookieValue = (name) => {
+          const prefix = name + '=';
+          const item = document.cookie.split('; ').find((part) => part.startsWith(prefix));
+          return item ? decodeURIComponent(item.slice(prefix.length)) : null;
+        };
+
+        const csrf = async () => {
+          const response = await fetch('/sanctum/csrf-cookie', {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+          });
+          return { status: response.status, token: cookieValue('XSRF-TOKEN') };
+        };
+
+        const request = async (path, init = {}) => fetch(path, {
+          ...init,
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', ...(init.headers || {}) },
+        });
+
+        const csrfBeforeLogin = await csrf();
+        if (csrfBeforeLogin.status !== 204 || !csrfBeforeLogin.token) {
+          return { step: 'csrf-before-login', status: csrfBeforeLogin.status, tokenPresent: Boolean(csrfBeforeLogin.token) };
+        }
+
+        const login = await request('/api/v1/auth/admin/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-XSRF-TOKEN': csrfBeforeLogin.token,
+          },
+          body: JSON.stringify({ username, password, remember: false }),
+        });
+        if (login.status !== 200) {
+          return { step: 'login', status: login.status, requestId: login.headers.get('X-Request-Id') };
+        }
+
+        const me = await request('/api/v1/me');
+        if (me.status !== 200) {
+          return { step: 'me-after-login', status: me.status, requestId: me.headers.get('X-Request-Id') };
+        }
+        const meBody = await me.json();
+        const role = meBody?.data?.role ?? meBody?.data?.user?.role;
+        if (role !== 'admin') {
+          return { step: 'me-role', status: me.status, role: role ?? null, requestId: me.headers.get('X-Request-Id') };
+        }
+
+        const dashboard = await request('/api/v1/admin/dashboard?range=all');
+        if (dashboard.status !== 200) {
+          return { step: 'admin-dashboard', status: dashboard.status, requestId: dashboard.headers.get('X-Request-Id') };
+        }
+
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        const meAfterReload = await request('/api/v1/me');
+        if (meAfterReload.status !== 200) {
+          return { step: 'me-after-reload', status: meAfterReload.status, requestId: meAfterReload.headers.get('X-Request-Id') };
+        }
+
+        const csrfBeforeLogout = await csrf();
+        if (csrfBeforeLogout.status !== 204 || !csrfBeforeLogout.token) {
+          return { step: 'csrf-before-logout', status: csrfBeforeLogout.status, tokenPresent: Boolean(csrfBeforeLogout.token) };
+        }
+
+        const logout = await request('/api/v1/auth/logout', {
+          method: 'POST',
+          headers: { 'X-XSRF-TOKEN': csrfBeforeLogout.token },
+        });
+        if (logout.status !== 200) {
+          return { step: 'logout', status: logout.status, requestId: logout.headers.get('X-Request-Id') };
+        }
+
+        const meAfterLogout = await request('/api/v1/me');
+        if (meAfterLogout.status !== 401) {
+          return { step: 'me-after-logout', status: meAfterLogout.status, requestId: meAfterLogout.headers.get('X-Request-Id') };
+        }
+
+        return { step: 'complete', status: 200 };
+      }, { username, password });
+
+      if (result.step !== 'complete') {
+        failures.push({ attempt, ...result });
+        console.error(JSON.stringify({ attempt, ...result }));
+        if (result.step === 'login') break;
+        continue;
+      }
+
+      console.log(JSON.stringify({ attempt, result: 'passed' }));
+    } catch {
+      failures.push({ attempt, step: 'browser-or-network-error' });
+      console.error(JSON.stringify({ attempt, step: 'browser-or-network-error' }));
+      continue;
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+if (failures.length > 0) {
+  console.error(`Staging Admin auth smoke failed: ${failures.length} failure(s).`);
+  process.exit(1);
+}
+
+console.log(`Staging Admin auth smoke passed: ${iterations} independent login/session/logout cycles.`);
