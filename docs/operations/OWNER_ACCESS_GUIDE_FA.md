@@ -1,3 +1,16 @@
+## Final pre-Staging checkpoint — 2026-12-05 (Develop CI #808 PASS)
+
+- Current Develop HEAD: `e0b726f2729858d4ace47cd7737986e46003135f`; PR #189 exact-head CI #807 and post-merge Develop CI #808 both passed.
+- Current Staging artifact branch HEAD: `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; `public/release.json` source `8f674d3516abff9c72467b3eeb04faafa6cf9838`, ref `develop`, build run `47531045346`. The source is eight commits behind Develop. This package does not include PR #186/#187/#188/#189; live activation has not been independently verified.
+- No new Staging package dispatch, read-only DB preflight, exact-package owner approval, deployment, migration or behavioral QC has occurred. Approval for a previous package SHA cannot authorize a new package.
+- The owner-supplied Cron inventory is already recorded below. Unless the live cPanel listing changed, no repeated screenshot or command is needed. Only Staging Cron row 1 is the backend poll/deploy+prune job at `* * * * *`; Staging Scheduler and Queue are separate rows. All Production rows are FROZEN / NO TOUCH.
+- Final owner sequence after repository-side implementation and CI are complete: (1) pause only Staging poller row 1; (2) in GitHub Actions dispatch `Backend CI and cPanel release` from exact ref `develop`; (3) verify resulting `deploy/staging` package SHA and `public/release.json`; (4) run the two read-only payment-consistency queries in phpMyAdmin and require both counts zero; (5) in private Staging shared `.env`, set approval bound to the exact 40-character package SHA; (6) restore only Staging poller row 1 to `* * * * *`; (7) verify runtime identity/health and complete QC.
+- Never edit Staging Scheduler/Queue or any Production Cron. Do not run shell/Terminal/SSH commands; the cPanel account has no usable Terminal. Use cPanel File Manager, Cron Jobs, phpMyAdmin (read-only checks only) and GitHub Actions UI.
+- Do not share private `.env`, credentials, DB passwords, debug tokens, SMS API keys, merchant IDs, cookies or OTPs. Only non-secret package SHA and public manifest metadata may be shared.
+- Production remains **FROZEN / NO TOUCH** and requires a separate explicit owner approval after complete Staging PASS.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-05 (Develop CI #806 PASS; Staging package remains behind)
 
 This checkpoint supersedes the older package/release snapshots below wherever they conflict. The cPanel UI instructions and environment separation remain in force.

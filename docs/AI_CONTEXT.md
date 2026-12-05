@@ -1,3 +1,19 @@
+## Final pre-Staging repository checkpoint — 2026-12-05 (Develop CI #808 PASS; dependency parity complete)
+
+- Exact current Develop HEAD at this checkpoint: `e0b726f2729858d4ace47cd7737986e46003135f`. PR #189 exact-head Backend quality Run #807 / `47564324728` and post-merge Develop Run #808 / `47564625493` both completed **SUCCESS**.
+- Dependency parity updates are integrated: `source-map-js@1.3.0`, `symfony/http-foundation@8.1.13`, `symfony/http-kernel@8.1.13`. The previous Symfony 8.1.12 already met the fixed-version floor for earlier advisories; this was patch parity, not a vulnerability claim.
+- Package-by-package comparison is complete. Develop is newer than Main on Laravel 13.45.0 vs 13.43.0, Guzzle 8.6.0 vs 8.5.2, dotenv 5.8.1 vs 5.8.0, Tailwind/Autoprefixer/Motion and has Leaflet dependencies absent from Main. Main's `tsx@4.22.4` was not copied because Develop explicitly pins 4.20.6 for its dev/test scripts. No whole lockfile copy.
+- Current Staging artifact branch HEAD: `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; `public/release.json` source: `8f674d3516abff9c72467b3eeb04faafa6cf9838`, ref `develop`, build run `47531045346`. The source is **8 commits ahead / 0 behind** this Develop baseline. The package does not include PR #186, #187, #188 or #189 and is not the release candidate; live activation has not been independently verified.
+- Canonical heads: `develop` = `e0b726f2729858d4ace47cd7737986e46003135f`; `main` = `865dcb119ecf14039e07e7c0af5f2e41df41f7f3`; `deploy/frontend` = `970bd6b177375ca8bc548126e2073ac0c69e7460`; `deploy/staging` = `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; `deploy/production` = `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` (FROZEN / NO TOUCH).
+- Develop vs Main remains diverged **651 ahead / 13 behind**, merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains **BLOCKED — DO NOT MERGE**; its base SHA metadata is stale relative to Main's actual HEAD.
+- Branch inventory after PR #189: 129 refs (5 canonical + 124 working); 122 PR records (89 merged, 32 closed without merge, 1 open #32); three working refs have no PR association. Fresh Branch API reports `protected=false` for all five canonical branches. Issue #39 remains owner/Admin configuration work.
+- 37 Issues remain open, with #6 and provisionally #174 excluded by owner direction; 35 are in scope. All in-scope Issues have current implementation/CI vs Staging acceptance status comments. CI PASS does not close an issue.
+- PR #186 Admin tab-strip, PR #187 source-map-js 1.3.0 and PR #189 Symfony 8.1.13 are integrated. PR #188 refreshed the QC/owner/release docs. QC covers 1/5/6/7/8/10+ tabs, normal reload/cache headers, 24-hour session and restart persistence, plus checkout, payment, POS, SMS, customer account, dashboard, routes, QR and runtime acceptance.
+- No new Staging package dispatch, DB preflight, exact-SHA owner approval, deployment, migration or behavioral QC has occurred. Official backend release remains manual `workflow_dispatch` from `develop`; cPanel Cron is owner-operated. Final owner controls must be requested only after this documentation PR and its exact-head CI pass.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-05 (PR #188 merged; Develop CI #806 PASS; Symfony parity PR pending)
 
 - Current Develop HEAD at this checkpoint: `e12f0146c8167d1c00a9497d379c31a6d7ec8e83`. PR #188's exact-head Backend quality Run #805 / `47563590095` passed; post-merge Develop Backend quality Run #806 / `47563871279` also completed **SUCCESS** on this exact SHA.

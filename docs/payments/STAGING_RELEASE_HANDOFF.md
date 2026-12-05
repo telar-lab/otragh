@@ -1,3 +1,19 @@
+## Final pre-Staging checkpoint — 2026-12-05 (Develop CI #808 PASS)
+
+This checkpoint supersedes earlier release-state entries below wherever they conflict.
+
+- Current Develop HEAD: `e0b726f2729858d4ace47cd7737986e46003135f`; PR #189 exact-head CI #807 / `47564324728` and post-merge Develop CI #808 / `47564625493` both completed **SUCCESS**.
+- Dependency parity updates `source-map-js@1.3.0`, `symfony/http-foundation@8.1.13` and `symfony/http-kernel@8.1.13` are integrated. Develop's prior Symfony 8.1.12 was already patched for earlier advisories; no vulnerability in 8.1.12 is asserted.
+- Current Staging artifact: `deploy/staging` package SHA `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; source SHA `8f674d3516abff9c72467b3eeb04faafa6cf9838`; build Run `47531045346`. The source is eight commits behind Develop and does not include PR #186/#187/#188/#189. Do not treat it as the release candidate or assume it is active on cPanel.
+- No new Staging package dispatch, read-only payment DB preflight for a new package, exact-SHA owner approval, deployment, migration or behavioral QC has occurred.
+- Develop vs Main remains diverged 651 ahead / 13 behind. PR #32 remains **BLOCKED — DO NOT MERGE**; do not merge source/artifact histories or import legacy Zarinpal files.
+- Branch inventory: 129 refs (5 canonical + 124 working); 122 PR records (89 merged, 32 closed without merge, 1 open #32); three orphan refs. All five canonical branches report `protected=false`; Issue #39 remains owner/Admin configuration work.
+- All 35 in-scope Issues remain evidence-gated. CI success confirms source/test gates only; it does not prove live Staging deployment or behavioral acceptance. Retain the Admin tab-strip/cache/session, checkout, payment, POS, SMS, customer-account, dashboard, routing, QR and framework-runtime QC gates.
+- Final owner actions only after this checkpoint PR and its exact-head CI pass: pause only Staging poller row 1 (not Scheduler/Queue/Production Cron), dispatch the official backend release from `develop`, verify the exact package SHA and `public/release.json`, run the two read-only Staging DB checks (both zero), set approval bound to the exact package SHA in private `.env`, restore only the poller to its original schedule, then verify runtime identity/health and complete the QC matrix.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment, real SMS, Production DB or deploy action is authorized.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-05 (PR #188 merged; Develop CI #806 PASS; dependency parity follow-up)
 
 This checkpoint supersedes earlier release-state entries below wherever they conflict.
