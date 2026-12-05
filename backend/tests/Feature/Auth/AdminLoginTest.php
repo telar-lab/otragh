@@ -82,6 +82,12 @@ class AdminLoginTest extends ApiTestCase
             ->assertJsonPath('data.user.username', 'admin');
 
         $this->getJson('/api/v1/admin/dashboard?range=all')->assertOk();
+
+        $this->postJson('/api/v1/auth/logout')
+            ->assertOk()
+            ->assertJsonPath('data.logged_out', true);
+
+        $this->getJson('/api/v1/me')->assertUnauthorized();
     }
 
     public function test_admin_login_rejects_invalid_credentials(): void
