@@ -76,17 +76,22 @@ class AdminLoginTest extends ApiTestCase
             ]);
         }
 
+        // Simulate separate HTTP requests: Laravel's test application otherwise retains resolved guards.
+        Auth::forgetGuards();
         $this->withCookie($sessionCookie->getName(), $sessionId)
             ->getJson('/api/v1/me')
             ->assertOk()
             ->assertJsonPath('data.user.username', 'admin');
 
+        Auth::forgetGuards();
         $this->getJson('/api/v1/admin/dashboard?range=all')->assertOk();
 
+        Auth::forgetGuards();
         $this->postJson('/api/v1/auth/logout')
             ->assertOk()
             ->assertJsonPath('data.logged_out', true);
 
+        Auth::forgetGuards();
         $this->getJson('/api/v1/me')->assertUnauthorized();
     }
 
