@@ -67,6 +67,8 @@ const failures = [];
 
 try {
   for (let attempt = 1; attempt <= iterations; attempt += 1) {
+    // Stay below the Staging API (120/min) and Admin login (10/min) rate limits.
+    if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, 8000));
     const context = await browser.newContext();
     const page = await context.newPage();
 
@@ -156,37 +158,71 @@ try {
           return { step: 'admin-dashboard', status: dashboard.status, requestId: dashboard.headers.get('X-Request-Id') };
         }
 
-        await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-        const meAfterReload = await request('/api/v1/me');
-        if (meAfterReload.status !== 200) {
-          return { step: 'me-after-reload', status: meAfterReload.status, requestId: meAfterReload.headers.get('X-Request-Id') };
-        }
-
-        const csrfBeforeLogout = await csrf();
-        if (csrfBeforeLogout.status !== 204 || !csrfBeforeLogout.token) {
-          return { step: 'csrf-before-logout', status: csrfBeforeLogout.status, tokenPresent: Boolean(csrfBeforeLogout.token) };
-        }
-
-        const logout = await request('/api/v1/auth/logout', {
-          method: 'POST',
-          headers: { 'X-XSRF-TOKEN': csrfBeforeLogout.token },
-        });
-        if (logout.status !== 200) {
-          return { step: 'logout', status: logout.status, requestId: logout.headers.get('X-Request-Id') };
-        }
-
-        const meAfterLogout = await request('/api/v1/me');
-        if (meAfterLogout.status !== 401) {
-          return { step: 'me-after-logout', status: meAfterLogout.status, requestId: meAfterLogout.headers.get('X-Request-Id') };
-        }
-
-        return { step: 'complete', status: 200 };
+        return { step: 'dashboard-ready', status: 200 };
       }, { username, password });
 
-      if (result.step !== 'complete') {
-        failures.push({ attempt, ...result });
-        console.error(JSON.stringify({ attempt, ...result }));
-        if (result.step === 'login') break;
+      // page.reload() is a Playwright operation and must run outside page.evaluate().
+      let finalResult = result;
+      if (result.step === 'dashboard-ready') {
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        finalResult = await page.evaluate(async () => {
+          const cookieValue = (name) => {
+            const prefix = name + '=';
+            const item = document.cookie.split('; ').find((part) => part.startsWith(prefix));
+            return item ? decodeURIComponent(item.slice(prefix.length)) : null;
+          };
+
+          const csrf = async () => {
+            const response = await fetch('/sanctum/csrf-cookie', {
+              method: 'GET',
+              credentials: 'same-origin',
+              headers: { Accept: 'application/json' },
+            });
+            return { status: response.status, token: cookieValue('XSRF-TOKEN') };
+          };
+
+          const request = async (path, init = {}) => fetch(path, {
+            ...init,
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', ...(init.headers || {}) },
+          });
+
+          const meAfterReload = await request('/api/v1/me');
+          if (meAfterReload.status !== 200) {
+            return { step: 'me-after-reload', status: meAfterReload.status, requestId: meAfterReload.headers.get('X-Request-Id') };
+          }
+          const meBody = await meAfterReload.json();
+          const role = meBody?.data?.role ?? meBody?.data?.user?.role;
+          if (role !== 'admin') {
+            return { step: 'me-role-after-reload', status: meAfterReload.status, role: role ?? null };
+          }
+
+          const csrfBeforeLogout = await csrf();
+          if (csrfBeforeLogout.status !== 204 || !csrfBeforeLogout.token) {
+            return { step: 'csrf-before-logout', status: csrfBeforeLogout.status, tokenPresent: Boolean(csrfBeforeLogout.token) };
+          }
+
+          const logout = await request('/api/v1/auth/logout', {
+            method: 'POST',
+            headers: { 'X-XSRF-TOKEN': csrfBeforeLogout.token },
+          });
+          if (logout.status !== 200) {
+            return { step: 'logout', status: logout.status, requestId: logout.headers.get('X-Request-Id') };
+          }
+
+          const meAfterLogout = await request('/api/v1/me');
+          if (meAfterLogout.status !== 401) {
+            return { step: 'me-after-logout', status: meAfterLogout.status, requestId: meAfterLogout.headers.get('X-Request-Id') };
+          }
+
+          return { step: 'complete', status: 200 };
+        });
+      }
+
+      if (finalResult.step !== 'complete') {
+        failures.push({ attempt, ...finalResult });
+        console.error(JSON.stringify({ attempt, ...finalResult }));
+        if (finalResult.step === 'login') break;
         continue;
       }
 
