@@ -1,3 +1,12 @@
+## 2026-12-05 — Align Symfony patch versions to 8.1.13 (PR #189)
+
+- Main had `symfony/http-foundation` and `symfony/http-kernel` at 8.1.13 while Develop was at 8.1.12. This PR updates only those two Composer lock entries; `composer.json`, lock content-hash and package requirements remain unchanged.
+- The previous 8.1.12 baseline already includes the fix floor for the earlier Symfony advisories and passed Composer audit. This is patch-version parity/current-release maintenance, not remediation of a vulnerability in 8.1.12.
+- Exact-head CI must verify Composer install/audit, PHPStan, PHPUnit, migrations, frontend gates, MySQL/InnoDB idempotency and payment reservation concurrency, MySQL-backed Admin session persistence, and production frontend dependency audit before merge.
+- Dependency comparison also confirmed Develop is newer than Main on Laravel, Guzzle, dotenv, Tailwind, Autoprefixer and Motion, and includes Leaflet dependencies absent from Main. Main's `tsx@4.22.4` was not copied because Develop explicitly pins `4.20.6` for its dev/test scripts; the two branches have different toolchain scripts. No whole lockfile copy.
+
+---
+
 ## 2026-12-05 — Update source-map-js to 1.3.0 (PR #187 merged)
 
 - Main and Develop had drifted: Main resolved `source-map-js@1.3.0`, while Develop resolved `1.2.4`. CVE-2026-93749 affects versions before 1.2.2 and is fixed in 1.2.2; Develop's 1.2.4 was already patched. This is a dependency-parity/current-release update, not a vulnerability claim.
