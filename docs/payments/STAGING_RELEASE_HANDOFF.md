@@ -1,3 +1,19 @@
+## Latest authoritative checkpoint — 2026-12-05 (Develop CI #800 PASS; no new Staging release)
+
+This checkpoint supersedes earlier release-state entries below wherever they conflict.
+
+- Current Develop HEAD: `89faa5b0cc8b28fde27f13fa03e4f7fc1618f227`. PR #187 exact-head Backend quality Run #799 / `47562508539` and post-merge Develop Run #800 / `47562705006` both completed **SUCCESS**.
+- PR #187 updates `source-map-js` to 1.3.0. CVE-2026-93749 is fixed in 1.2.2; previous 1.2.4 was not affected. This was a dependency parity/current-release update.
+- Current Staging artifact: `deploy/staging` package SHA `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; source SHA `8f674d3516abff9c72467b3eeb04faafa6cf9838`; package build Run `47531045346`. It is behind Develop and does not include PR #186/#187. Do not treat this artifact as the current release candidate or assume it is active on cPanel.
+- No new Staging package dispatch, read-only payment DB preflight for a new package, exact-SHA owner approval, deployment, migration or behavioral QC has occurred.
+- Current Develop vs Main: 649 ahead / 13 behind; merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains **BLOCKED — DO NOT MERGE**; its base SHA metadata is stale relative to Main. Do not merge source/artifact histories or import the legacy Zarinpal files.
+- Branch inventory: 127 refs (5 canonical + 122 working); 120 PR records (87 merged, 32 closed without merge, 1 open #32); three orphan refs. All five canonical branches report `protected=false`; Issue #39 remains owner/Admin configuration work.
+- All 35 in-scope Issues remain evidence-gated. CI success confirms code/test gates only; it does not prove live Staging deployment or behavioral acceptance. In particular, retain the Admin tab-strip/cache/session, checkout, payment, POS, SMS, customer-account, dashboard, routing, QR and framework-runtime QC gates.
+- Final owner actions must be requested only after repository-side implementation, integration and CI are complete: manual official GitHub Actions `workflow_dispatch` from `develop`, exact package SHA/manifests, two read-only Staging DB checks (both zero), approval bound to the exact package SHA, and restoration of only the identified Staging poller to its original schedule. Scheduler/Queue and every Production Cron remain untouched.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment, real SMS, Production DB or deploy action is authorized.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-04 (Staging runtime verified; four owner-reported defects persist)
 
 This checkpoint supersedes earlier statements in this document that live Staging identity/health had not yet been verified.
