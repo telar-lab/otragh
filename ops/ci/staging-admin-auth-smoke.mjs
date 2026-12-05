@@ -30,6 +30,22 @@ function resolveAdminLoginUsername(raw) {
   return normalized || 'admin';
 }
 
+const normalizationCases = [
+  ['admin', 'admin'],
+  [' ADMIN ', 'admin'],
+  ['ادمین', 'admin'],
+  ['09117400281', 'admin'],
+  ['۰۹۱۱۷۴۰۰۲۸۱', 'admin'],
+  ['+989117400281', 'admin'],
+  ['989117400281', 'admin'],
+  ['9117400281', 'admin'],
+];
+for (const [input, expected] of normalizationCases) {
+  if (resolveAdminLoginUsername(input) !== expected) {
+    throw new Error('Admin login identifier normalization self-check failed.');
+  }
+}
+
 const username = usernameInput ? resolveAdminLoginUsername(usernameInput) : '';
 // The actual sign-in form trims the password before calling adminLogin().
 const password = typeof passwordInput === 'string' ? passwordInput.trim() : '';
@@ -87,7 +103,7 @@ try {
             'Content-Type': 'application/json',
             'X-XSRF-TOKEN': csrfBeforeLogin.token,
           },
-          body: JSON.stringify({ username, password, remember: false }),
+          body: JSON.stringify({ username, password, remember: true }),
         });
         if (login.status !== 200) {
           // Read only structured, non-secret diagnostics. Never log response bodies,
