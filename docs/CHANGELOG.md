@@ -1,3 +1,15 @@
+## 2026-12-05 — Admin session cookie roundtrip and configuration guard (Issue #178)
+
+- Captured Staging Network evidence shows the browser's failing `GET /api/v1/me` request sent `otragh-session` but not `laravel-session`, while the server response issued `laravel-session`. The session-cookie name mismatch explains the 401 mechanism; the private Staging `.env` source of that effective name still requires owner-side confirmation.
+- Added a test-first independent Admin login → `/api/v1/me` → protected Admin dashboard roundtrip using the exact session cookie returned by Login.
+- Added a deployment guard requiring the canonical `SESSION_COOKIE=otragh-session`; `ValidateEnvironment` now validates the effective Laravel session-cookie name after config is cleared.
+- Declared the canonical cookie in `backend/.env.example` and the cPanel deployment runbook. No schema/API contract/frontend behavior changed.
+- CI red evidence on test-only PR #179 head `10bec96aac62105624198c243044ff5dc60fc418`: 351 tests passed, 1 new environment-validator regression test failed as expected (2,168 assertions). The Admin session-cookie roundtrip test passed.
+- Implementation is under review in PR #179. Staging deployment and runtime verification have not occurred. Before the next Staging package can pass deploy validation, the owner must set `SESSION_COOKIE=otragh-session` in the private Staging shared `.env` (do not share the file or any secret values), then follow the normal release/preflight gate.
+- Any sessions issued under the old cookie name will need a fresh login after the Staging configuration is standardized. Do not rotate `APP_KEY`. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-04 (Staging runtime verified; four owner-reported defects persist)
 
 This checkpoint supersedes earlier statements in this document that live Staging identity/health had not yet been verified.
