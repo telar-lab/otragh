@@ -39,6 +39,7 @@ class AdminLoginTest extends ApiTestCase
         ]);
 
         $login->assertOk();
+        $this->assertSame('otragh-session', config('session.cookie'));
 
         $sessionCookie = collect($login->headers->getCookies())
             ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
