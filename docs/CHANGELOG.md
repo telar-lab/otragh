@@ -8,6 +8,7 @@
 - References: [Snyk package/version status](https://security.snyk.io/package/npm/source-map-js), [Tenable CVE-2026-93749 advisory](https://www.tenable.com/plugins/container-security/472987), [npm package](https://www.npmjs.com/package/source-map-js).
 
 ---
+
 ## 2026-12-05 — Admin session cookie roundtrip and configuration guard (Issue #178)
 
 - Captured Staging Network evidence shows the browser's failing `GET /api/v1/me` request sent `otragh-session` but not `laravel-session`, while the server response issued `laravel-session`. The session-cookie name mismatch explains the 401 mechanism; the private Staging `.env` source of that effective name still requires owner-side confirmation.
