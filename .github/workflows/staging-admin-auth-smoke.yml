@@ -1,6 +1,12 @@
 name: Staging Admin Auth Runtime Smoke
 
 on:
+  push:
+    branches:
+      - develop
+    paths:
+      - ops/ci/staging-admin-auth-smoke.mjs
+      - .github/workflows/staging-admin-auth-smoke.yml
   workflow_dispatch:
     inputs:
       iterations:
