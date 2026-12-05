@@ -2,9 +2,56 @@ import { chromium } from 'playwright';
 
 const baseUrlValue = process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir';
 const baseUrl = baseUrlValue.endsWith('/') ? baseUrlValue.slice(0, -1) : baseUrlValue;
-const username = process.env.STAGING_ADMIN_USERNAME;
-const password = process.env.STAGING_ADMIN_PASSWORD;
+const usernameInput = process.env.STAGING_ADMIN_USERNAME;
+const passwordInput = process.env.STAGING_ADMIN_PASSWORD;
 const iterations = Number(process.env.STAGING_AUTH_SMOKE_ITERATIONS || 20);
+
+// Match the production AuthModal behavior: the visible admin phone/trigger is
+// resolved to the backend account username "admin" before the API request.
+// GitHub Actions secrets are intentionally allowed to contain the same value
+// the operator types into the sign-in form (for example 09117400281).
+function resolveAdminLoginUsername(raw) {
+  const ascii = String(raw ?? '').replace(/[۰-۹٠-٩]/g, (digit) => {
+    const code = digit.charCodeAt(0);
+    return String(code >= 0x06f0 && code <= 0x06f9 ? code - 0x06f0 : code - 0x0660);
+  });
+  const normalized = ascii.trim().toLocaleLowerCase();
+  const digits = [...ascii].filter((char) => char >= '0' && char <= '9').join('');
+  const normalizedPhone = digits.startsWith('00989') && digits.length === 14
+    ? `0${digits.slice(4)}`
+    : digits.startsWith('989') && digits.length === 12
+      ? `0${digits.slice(2)}`
+      : digits.startsWith('9') && digits.length === 10
+        ? `0${digits}`
+        : digits;
+
+  if (normalized === 'admin' || normalized === 'ادمین' || normalizedPhone === '09117400281') {
+    return 'admin';
+  }
+
+  return normalized || 'admin';
+}
+
+const normalizationCases = [
+  ['admin', 'admin'],
+  [' ADMIN ', 'admin'],
+  ['ادمین', 'admin'],
+  ['09117400281', 'admin'],
+  ['۰۹۱۱۷۴۰۰۲۸۱', 'admin'],
+  ['+989117400281', 'admin'],
+  ['989117400281', 'admin'],
+  ['00989117400281', 'admin'],
+  ['9117400281', 'admin'],
+];
+for (const [input, expected] of normalizationCases) {
+  if (resolveAdminLoginUsername(input) !== expected) {
+    throw new Error('Admin login identifier normalization self-check failed.');
+  }
+}
+
+const username = usernameInput ? resolveAdminLoginUsername(usernameInput) : '';
+// The actual sign-in form trims the password before calling adminLogin().
+const password = typeof passwordInput === 'string' ? passwordInput.trim() : '';
 
 if (!username || !password) {
   console.error('Missing required GitHub Actions secrets: STAGING_ADMIN_USERNAME and STAGING_ADMIN_PASSWORD.');
@@ -59,7 +106,7 @@ try {
             'Content-Type': 'application/json',
             'X-XSRF-TOKEN': csrfBeforeLogin.token,
           },
-          body: JSON.stringify({ username, password, remember: false }),
+          body: JSON.stringify({ username, password, remember: true }),
         });
         if (login.status !== 200) {
           // Read only structured, non-secret diagnostics. Never log response bodies,
