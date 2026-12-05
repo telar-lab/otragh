@@ -5,7 +5,9 @@
 - Added a deployment guard requiring the canonical `SESSION_COOKIE=otragh-session`; `ValidateEnvironment` now validates the effective Laravel session-cookie name after config is cleared.
 - Declared the canonical cookie in `backend/.env.example` and the cPanel deployment runbook. No schema/API contract/frontend behavior changed.
 - CI red evidence on test-only PR #179 head `10bec96aac62105624198c243044ff5dc60fc418`: 351 tests passed, 1 new environment-validator regression test failed as expected (2,168 assertions). The Admin session-cookie roundtrip test passed.
-- Implementation is under review in PR #179. Staging deployment and runtime verification have not occurred. Before the next Staging package can pass deploy validation, the owner must set `SESSION_COOKIE=otragh-session` in the private Staging shared `.env` (do not share the file or any secret values), then follow the normal release/preflight gate.
+- Implementation head `f30452ff17f15522c7cae943bf23f7be438d7e56` passed exact PR CI #774: 352 PHP tests / 2,169 assertions; frontend lint/tests/build; Pint, PHPStan, migration checks, Composer audit, secret scan, release-package smoke test, and both existing MySQL gates all passed.
+- Added a MySQL-specific regression test that requires `SESSION_DRIVER=database`, verifies the persisted `sessions` row, then authenticates a separate `/api/v1/me` request and protected Admin dashboard request. The workflow now runs this test against MySQL/InnoDB as a dedicated gate. Updated exact-head CI #776 is in progress; do not claim this additional gate passed until its result is available.
+- Staging deployment and runtime verification have not occurred. Before the next Staging package can pass deploy validation, the owner must set `SESSION_COOKIE=otragh-session` in the private Staging shared `.env` (do not share the file or any secret values), then follow the normal release/preflight gate.
 - Any sessions issued under the old cookie name will need a fresh login after the Staging configuration is standardized. Do not rotate `APP_KEY`. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
 
 ---
