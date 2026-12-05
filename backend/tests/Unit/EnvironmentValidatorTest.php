@@ -455,6 +455,7 @@ class EnvironmentValidatorTest extends TestCase
             'DB_DATABASE' => ':memory:',
             'DB_USERNAME' => '',
             'SESSION_DRIVER' => 'database',
+            'SESSION_COOKIE' => 'otragh-session',
             'SESSION_SECURE_COOKIE' => 'false',
             'SESSION_DOMAIN' => null,
             'QUEUE_CONNECTION' => 'database',
