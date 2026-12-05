@@ -62,7 +62,36 @@ try {
           body: JSON.stringify({ username, password, remember: false }),
         });
         if (login.status !== 200) {
-          return { step: 'login', status: login.status, requestId: login.headers.get('X-Request-Id') };
+          // Read only structured, non-secret diagnostics. Never log response bodies,
+          // submitted credentials, cookies, CSRF values, or session identifiers.
+          let diagnostic = { responseType: login.headers.get('content-type') || 'unknown' };
+          try {
+            const body = await login.clone().json();
+            const error = body?.error && typeof body.error === 'object' ? body.error : {};
+            const code = error.code ?? body?.error_code ?? body?.code ?? body?.data?.code ?? null;
+            const errorMaps = [
+              body?.errors,
+              error?.errors,
+              error?.details,
+              body?.data?.errors,
+            ];
+            const validationFields = [...new Set(errorMaps.flatMap((item) =>
+              item && typeof item === 'object' && !Array.isArray(item) ? Object.keys(item) : []
+            ))].filter((field) => /^[a-zA-Z0-9_.-]{1,64}$/.test(field)).slice(0, 20);
+            diagnostic = {
+              responseType: 'json',
+              ...(typeof code === 'string' ? { errorCode: code.slice(0, 80) } : {}),
+              ...(validationFields.length ? { validationFields } : {}),
+            };
+          } catch {
+            // Non-JSON bodies are intentionally not logged.
+          }
+          return {
+            step: 'login',
+            status: login.status,
+            requestId: login.headers.get('X-Request-Id'),
+            ...diagnostic,
+          };
         }
 
         const me = await request('/api/v1/me');
