@@ -1,3 +1,18 @@
+## Latest authoritative checkpoint — 2026-12-05 (Develop CI #800 PASS; Staging package remains behind)
+
+This checkpoint supersedes the older package/release snapshots below wherever they conflict. The cPanel UI instructions and environment separation remain in force.
+
+- Current Develop HEAD: `89faa5b0cc8b28fde27f13fa03e4f7fc1618f227`; PR #187 exact-head CI #799 / `47562508539` and post-merge Develop CI #800 / `47562705006` both completed **SUCCESS**.
+- Current Staging artifact branch HEAD: `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; its `public/release.json` identifies source `8f674d3516abff9c72467b3eeb04faafa6cf9838`, ref `develop`, build run `47531045346`. The source is six commits behind current Develop. This package does not include PR #186 or #187; its live activation has not been independently verified.
+- No new Staging package dispatch, new-package read-only DB preflight, exact-package owner approval, deployment, migration or behavioral QC has occurred. The previous approval for an older package SHA cannot authorize a new package.
+- The owner-supplied Cron inventory is already recorded in `docs/operations/CPANEL_CRON_INVENTORY.md`. Unless the live cPanel listing has changed, do not ask the owner to repeat the Cron command or send another screenshot. Only Staging Cron row 1 is the backend poll/deploy+prune job at `* * * * *`; Staging Scheduler and Queue are separate rows. All three Production rows are FROZEN / NO TOUCH.
+- When the repository-side release candidate and CI are complete, the owner-operated sequence is: (1) pause only the identified Staging poller row 1, preserving its original command/schedule; (2) in GitHub Actions manually dispatch `Backend CI and cPanel release` from exact ref `develop`; (3) verify the resulting `deploy/staging` package SHA and `public/release.json` source/build metadata; (4) in phpMyAdmin, run the two read-only payment-consistency preflight queries from this guide and require both counts to be zero; (5) in the private Staging shared `.env`, set release approval bound to the exact 40-character `deploy/staging` package SHA; (6) restore only the Staging poller to its original `* * * * *` schedule; (7) verify runtime identity/health and complete the Staging QC matrix.
+- Never pause or edit the Staging Scheduler/Queue rows, and never touch any Production Cron. Do not run shell/Terminal/SSH commands; this cPanel account has no usable Terminal. Use cPanel File Manager, Cron Jobs, phpMyAdmin (read-only checks only), and GitHub Actions UI.
+- Do not send private `.env`, credentials, DB passwords, debug tokens, SMS API keys, merchant IDs, cookies or OTPs to chat/GitHub/Notion. The owner performs the private approval edit; only the non-secret package SHA and public manifest metadata may be shared.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. Staging CI/build/preflight does not authorize Production promotion; Production requires complete Staging PASS and a separate explicit owner approval for the exact Production action/SHA.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-04 (Staging package #141 built; runtime verification pending)
 
 This checkpoint supersedes older release-status statements below wherever they conflict.
