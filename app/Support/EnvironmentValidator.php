@@ -192,6 +192,10 @@ final class EnvironmentValidator
                 $errors[] = 'SESSION_DRIVER must be database for deploy/staging/production.';
             }
 
+            if ($this->string($env, 'SESSION_COOKIE') !== 'otragh-session') {
+                $errors[] = 'SESSION_COOKIE must be otragh-session for deploy/staging/production.';
+            }
+
             $sessionDomain = strtolower(trim($this->string($env, 'SESSION_DOMAIN')));
             $appHost = strtolower($this->appHost($env));
             if ($sessionDomain === '') {
