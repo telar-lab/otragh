@@ -249,7 +249,19 @@ class AdminLoginTest extends ApiTestCase
             );
         }
 
-        $this->assertSame('database', config('session.block_store'));
+        $this->assertSame('array', config('session.block_store'));
+    }
+
+    #[Group('mysql')]
+    public function test_admin_session_route_lock_uses_mysql_cache_locks(): void
+    {
+        $this->assertSame('mysql', config('database.default'), 'This integration test must run against MySQL/InnoDB.');
+
+        config(['session.block_store' => 'database']);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/me')
+            ->assertUnauthorized();
     }
 
     public function test_customer_activity_does_not_receive_an_admin_remember_cookie(): void
