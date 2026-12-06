@@ -1,6 +1,6 @@
 import { chromium, firefox } from 'playwright';
 
-const baseUrl = (process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir').replace(/\\/$/, '');
+const baseUrl = (process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir').replace(/\/$/, '');
 const username = process.env.STAGING_ADMIN_USERNAME;
 const password = process.env.STAGING_ADMIN_PASSWORD;
 const cycles = Math.max(1, Math.min(Number(process.env.STAGING_AUTH_CYCLES || 20), 50));
