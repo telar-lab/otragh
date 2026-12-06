@@ -1,28 +1,39 @@
-# Current Repository & Admin Session Checkpoint — 2026-12-06
+# Current Repository & Staging Acceptance Checkpoint — 2026-12-06
 
-> **This section is the current status.** Older release checkpoints below are historical snapshots; in particular, the old SHA `1ff748a288e23055334a16c0139675a5665cfde2` is the source recorded by the current Staging manifest, not the current Develop HEAD.
+> This is the current authoritative status. Older sections below are historical snapshots unless explicitly refreshed.
 
-## Current repository and Admin session status
+## Current repository and release
 
 - Repository: `telar-lab/otragh`.
-- Current Develop HEAD at this checkpoint: `7a35d0e726eae942a66c81ca1c7fd62fefe73d29`.
-- Admin session race fix PR #196 is merged at `bd2a84174ffdfba777d94234275f8999a88b0e72`. It serializes session-sensitive Admin/auth routes using Laravel route-level session blocking backed by the shared database cache lock store.
-- PRs #197, #198 and #199 are merged documentation/continuity updates.
-- PR #200 is merged at `7a35d0e726eae942a66c81ca1c7fd62fefe73d29`. The live-origin acceptance harness now records all Admin API responses relative to logout, even if a response does not set cookies. Four focused Node tests passed locally. Exact-head Backend quality CI [#47646575776](https://github.com/telar-lab/otragh/actions/runs/47646575776) passed; live-origin validator [#47646575763](https://github.com/telar-lab/otragh/actions/runs/47646575763) passed syntax and unit tests. Post-merge Develop CI [#47646853819](https://github.com/telar-lab/otragh/actions/runs/47646853819) completed **SUCCESS**. Post-merge live-origin workflow [#47646853848](https://github.com/telar-lab/otragh/actions/runs/47646853848) completed **SUCCESS** for syntax and response-order unit validation; the actual live-origin job correctly **SKIPPED** until approved Staging deployment.
-- Current Staging manifest source: `1ff748a288e23055334a16c0139675a5665cfde2`; package SHA: `d2df8b106554f206f086fefc98bc570c5abc8954`; build run: `47576082332`. Current Develop is 8 commits ahead of this Staging source. The currently identified Staging package predates the Admin route-lock fix.
-- Live Staging acceptance of the Admin session fix is **PENDING**. Do not claim runtime resolution from CI alone.
+- Current Develop HEAD: `4607ff5e0817fdc8b7dfbaec1e16a40cf9944264`; exact post-merge Backend quality run [#47647548110](https://github.com/telar-lab/otragh/actions/runs/47647548110) passed.
+- Official Staging release [#47656001133](https://github.com/telar-lab/otragh/actions/runs/47656001133) succeeded from exact `develop` SHA above.
+- Current `deploy/staging` package SHA: `2fc7c85cc15e9fb8424ab678268eb40131a25481`; both package manifests identify source SHA `4607ff5e0817fdc8b7dfbaec1e16a40cf9944264`, ref `develop`, and build run `47656001133`.
+- Owner supplied live `/release.json`, `/up`, and `/api/v1/meta` responses matching source/build and reporting a healthy API. The active cPanel package marker and exact served SPA asset hashes remain unverified; runtime `release.json` does not expose the package SHA.
+- Owner confirmed both read-only Staging DB preflight counts were zero, approval was bound to the exact package SHA above, and Staging poller was restored. Do not touch Scheduler/Queue or Production Cron.
 
-## Next release gate
+## Admin session acceptance
 
-After exact-head and post-merge CI are green, the only owner-controlled work is the approved Staging release: pause only Staging Cron poll/deploy row 1, manually dispatch `Backend CI and cPanel release` on ref `develop`, verify the package SHA/manifest, run the two read-only DB preflight counts (both must be zero), bind the private Staging approval to that exact package SHA, restore only Staging row 1 to `* * * * *`, and verify runtime identity/health and QC. Do not touch Staging Scheduler/Queue or any Production Cron.
+- Route-level session-lock fix is merged. Exact Develop CI and release workflow passed.
+- [Staging Admin Auth Runtime Smoke #8](https://github.com/telar-lab/otragh/actions/runs/47659067183) passed on exact current SHA: Chromium 20/20 and Firefox 20/20 independent login/session/reload/logout cycles.
+- This smoke covers CSRF bootstrap, Admin API login/identity, dashboard API, reload persistence, logout and immediate post-logout `/me = 401`. It does not cover the separate full UI/late-response regression.
+- Remaining: manually dispatch [Staging Live-Origin Admin Auth E2E](https://github.com/telar-lab/otragh/actions/workflows/staging-live-origin-admin-auth-e2e.yml) on ref `develop` after the approved deployment. It tests the real `/admin` UI, delayed in-flight Admin responses after logout, Remember Me cookie removal, post-idle `/me = 401`, and page errors for 20 cycles in Chromium and Firefox. The connected GitHub integration cannot dispatch a new workflow; it can inspect the resulting run once an authorized user starts it.
 
-Then manually dispatch the live-origin Admin auth E2E workflow against the exact deployed SHA. Acceptance requires 20 login/logout cycles each in Chromium and Firefox, logout durability, no late Admin 200 responses after logout, no surviving Remember cookie, and no uncaught page errors.
+## Remaining Staging/product gates
 
-**Production and `deploy/production` remain FROZEN / NO TOUCH.** No Production deployment or mutation is authorized by this checkpoint.
+- #158 dashboard date filters, #159 Admin availability management, #160 Admin tab strip, and #109 customer checkout/order creation remain open pending issue-specific acceptance on this exact release.
+- Payment request/verify/callback/settlement/retry/idempotency/reconciliation remain untested end-to-end; use Zibal Sandbox/mocks only. No real payment or real SMS is authorized.
+- Desktop/laptop visual/product QA remains pending. Earlier mobile smoke was owner-reported and must not be conflated with current-release automated acceptance.
+- Issue #39: all five canonical branches currently report `protected=false`; required-check enforcement is not confirmed and needs authorized Owner/Admin configuration.
+- PR #32 remains BLOCKED — DO NOT MERGE pending deliberate Main/Develop history reconciliation.
+- Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+## Next step
+
+Run the separate Staging Live-Origin Admin Auth E2E workflow on `develop`; then the agent will inspect the exact run and continue the issue-specific Staging QC matrix and Issue #192 Playwright automation work.
 
 ---
 
-# Staging Release & Quality Checkpoint — 2026-12-06
+# Historical Staging Release & Quality Checkpoint — 2026-12-06 (superseded by current checkpoint)
 
 ## Executive status
 
