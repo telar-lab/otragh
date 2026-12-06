@@ -36,7 +36,10 @@ jobs:
       - name: Check test script syntax
         run: node --check ops/ci/staging-live-origin-admin-auth-e2e.mjs
 
+  # This tests the currently deployed Staging backend, not PR backend code.
+  # Run it only after an approved Staging deployment via workflow_dispatch.
   live-origin-auth:
+    if: github.event_name == 'workflow_dispatch'
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 30
