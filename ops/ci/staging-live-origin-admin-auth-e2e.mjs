@@ -1,4 +1,5 @@
 import { chromium, firefox } from 'playwright';
+import { getLateAdminSuccessResponses } from './admin-auth-response-order.mjs';
 
 const baseUrl = (process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir').replace(/\/$/, '');
 const username = process.env.STAGING_ADMIN_USERNAME;
@@ -143,7 +144,7 @@ function safeCookieMetadata(headerValue) {
   return metadata;
 }
 
-async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
+async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, responseEvents) {
   const logoutResponsePromise = page.waitForResponse(
     (response) => response.url().includes('/api/v1/auth/logout') && response.request().method() === 'POST',
     { timeout: 30000 },
@@ -244,14 +245,10 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
       httpOnly: cookie.httpOnly,
       secure: cookie.secure,
     }));
-  const logoutEventIndex = cookieEvents.findIndex((event) => event.path === '/api/v1/auth/logout');
-  const lateAdminSuccessResponses = logoutEventIndex >= 0
-    ? cookieEvents.slice(logoutEventIndex + 1).filter(
-      (event) => event.path.startsWith('/api/v1/admin/') && event.status === 200,
-    )
-    : [];
+  const { logoutObserved, lateAdminSuccessResponses } = getLateAdminSuccessResponses(responseEvents);
 
   if (
+    !logoutObserved ||
     result.meStatus !== 401 ||
     postIdleMeStatus !== 401 ||
     rememberCookies.length > 0 ||
@@ -266,6 +263,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
       rememberCookies,
       sessionCookies,
       logoutSetCookies,
+      logoutObserved,
       lateAdminSuccessResponses,
       recentAuthCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
     }));
@@ -288,6 +286,14 @@ async function runBrowser(browserName, browserType) {
       // stale in-memory SPA auth state before the next protected-route entry.
       const page = await context.newPage();
       const cookieEvents = [];
+      const responseEvents = [];
+      page.on('response', (response) => {
+        const path = new URL(response.url()).pathname;
+        const method = response.request().method();
+        if (path.startsWith('/api/v1/admin/') || (path === '/api/v1/auth/logout' && method === 'POST')) {
+          responseEvents.push({ path, method, status: response.status() });
+        }
+      });
       page.on('response', async (response) => {
         const headers = await response.headersArray().catch(() => []);
         const cookies = headers
@@ -311,7 +317,7 @@ async function runBrowser(browserName, browserType) {
 
       try {
         await login(page, browserName, cycle);
-        await logoutThroughSameOrigin(page, browserName, cycle, cookieEvents);
+        await logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, responseEvents);
       } finally {
         await page.close();
       }
