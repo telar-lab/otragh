@@ -244,8 +244,19 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
       httpOnly: cookie.httpOnly,
       secure: cookie.secure,
     }));
+  const logoutEventIndex = cookieEvents.findIndex((event) => event.path === '/api/v1/auth/logout');
+  const lateAdminSuccessResponses = logoutEventIndex >= 0
+    ? cookieEvents.slice(logoutEventIndex + 1).filter(
+      (event) => event.path.startsWith('/api/v1/admin/') && event.status === 200,
+    )
+    : [];
 
-  if (result.meStatus !== 401 || postIdleMeStatus !== 401 || rememberCookies.length > 0) {
+  if (
+    result.meStatus !== 401 ||
+    postIdleMeStatus !== 401 ||
+    rememberCookies.length > 0 ||
+    lateAdminSuccessResponses.length > 0
+  ) {
     console.log(JSON.stringify({
       browser: browserName,
       cycle,
@@ -255,10 +266,11 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
       rememberCookies,
       sessionCookies,
       logoutSetCookies,
+      lateAdminSuccessResponses,
       recentAuthCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
     }));
     throw new Error(
-      `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (immediateMe=${result.meStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}).`,
+      `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (immediateMe=${result.meStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
     );
   }
 }
