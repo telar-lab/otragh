@@ -57,7 +57,7 @@ async function login(page, browserName, cycle) {
       })),
       headings: Array.from(document.querySelectorAll('h1, h2, [role="alert"], [role="status"]'))
         .slice(0, 6)
-        .map((node) => (node.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 120)),
+        .map((node) => (node.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120)),
     })).catch(() => ({ diagnosticUnavailable: true }));
 
     console.log(JSON.stringify({
@@ -155,7 +155,7 @@ async function login(page, browserName, cycle) {
       }));
     const visibleAuthMessages = await page.locator('[role="alert"], [role="status"]')
       .evaluateAll((nodes) => nodes
-        .map((node) => (node.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 180))
+        .map((node) => (node.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 180))
         .filter(Boolean))
       .catch(() => []);
 
