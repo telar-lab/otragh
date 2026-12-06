@@ -16,10 +16,60 @@ const browserTypes = [
 ];
 
 async function login(page, browserName, cycle) {
-  await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const observedResponses = [];
+  let navigationStatus = null;
+
+  page.on('response', (response) => {
+    const url = response.url();
+    if (
+      url.includes('/api/v1/me') ||
+      url.includes('/sanctum/csrf-cookie') ||
+      url.includes('/api/v1/storefront') ||
+      url.includes('/api/v1/auth/admin/login')
+    ) {
+      observedResponses.push({
+        path: new URL(url).pathname,
+        status: response.status(),
+      });
+    }
+  });
+
+  const navigationResponse = await page.goto(`${baseUrl}/admin`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 30000,
+  });
+  navigationStatus = navigationResponse?.status() ?? null;
 
   const usernameField = page.locator('input[name="username"]');
-  await usernameField.waitFor({ state: 'visible', timeout: 20000 });
+  try {
+    // The app waits for its parallel storefront/session bootstrap before it
+    // opens the sign-in modal. Allow that real-origin bootstrap to settle.
+    await usernameField.waitFor({ state: 'visible', timeout: 45000 });
+  } catch {
+    const diagnostic = await page.evaluate(() => ({
+      path: window.location.pathname,
+      title: document.title,
+      inputs: Array.from(document.querySelectorAll('input')).slice(0, 8).map((input) => ({
+        name: input.getAttribute('name'),
+        type: input.getAttribute('type'),
+        placeholder: input.getAttribute('placeholder'),
+      })),
+      headings: Array.from(document.querySelectorAll('h1, h2, [role="alert"], [role="status"]'))
+        .slice(0, 6)
+        .map((node) => (node.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 120)),
+    })).catch(() => ({ diagnosticUnavailable: true }));
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      cycle,
+      event: 'admin_login_form_not_visible',
+      navigationStatus,
+      observedResponses,
+      diagnostic,
+    }));
+    throw new Error(`${browserName} cycle ${cycle}: Admin login form did not become visible after session bootstrap.`);
+  }
+
   // Entering the configured Admin identifier switches the shared auth modal
   // from customer OTP mode to the Admin password form.
   await usernameField.fill(username);
@@ -77,7 +127,6 @@ async function login(page, browserName, cycle) {
   await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
   await usernameField.waitFor({ state: 'detached', timeout: 15000 });
 }
-
 async function logoutThroughSameOrigin(page, browserName, cycle) {
   const result = await page.evaluate(async () => {
     const csrfResponse = await fetch('/sanctum/csrf-cookie', {
