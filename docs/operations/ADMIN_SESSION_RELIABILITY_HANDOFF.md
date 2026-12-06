@@ -1,3 +1,18 @@
+> **LATEST ADMIN SESSION CHECKPOINT — 2026-12-06 (after PR #200)**  
+>
+> - Current Develop HEAD at this checkpoint: `7a35d0e726eae942a66c81ca1c7fd62fefe73d29`.
+> - Runtime fix PR #196 is merged at `bd2a84174ffdfba777d94234275f8999a88b0e72`; PRs #197, #198 and #199 are merged documentation/continuity follow-ups.
+> - PR #200 is merged at `7a35d0e726eae942a66c81ca1c7fd62fefe73d29`. It closes a false-negative in the live-origin test harness: all Admin API response completions are now tracked relative to logout, even without Set-Cookie. Four focused Node tests passed locally; exact-head Backend quality CI [#47646575776](https://github.com/telar-lab/otragh/actions/runs/47646575776) passed; live-origin validator [#47646575763](https://github.com/telar-lab/otragh/actions/runs/47646575763) passed its syntax/unit validation and correctly skipped live Staging execution on the PR.
+> - Post-merge Develop CI [#47646853819](https://github.com/telar-lab/otragh/actions/runs/47646853819) and post-merge live-origin validator [#47646853848](https://github.com/telar-lab/otragh/actions/runs/47646853848) were launched; refresh their final status before release.
+> - Staging still identifies package `d2df8b106554f206f086fefc98bc570c5abc8954`, source `1ff748a288e23055334a16c0139675a5665cfde2`, build run `47576082332`. Current Develop is **8 commits ahead** of that source. This package does not include the route-lock fix.
+> - **Runtime acceptance remains OPEN.** The new Develop backend has not been deployed to Staging in this work. After CI is green, only the owner may operate the approved release path: pause only Staging poll/deploy Cron row 1; manually dispatch `Backend CI and cPanel release` from exact ref `develop`; verify package SHA and manifest; run the two read-only preflight counts (both zero); bind private Staging approval to the exact package SHA; restore only Staging row 1 to `* * * * *`; verify runtime identity/health and QC.
+> - After approved deployment, manually dispatch the live-origin Admin auth E2E workflow on the deployed SHA. It runs 20 login/logout cycles in Chromium and Firefox, checks durable 401 after logout, no surviving Remember cookie, no late Admin 200 response after logout, and no uncaught page errors.
+> - Never edit Staging Scheduler/Queue or Production Cron. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+>
+> This checkpoint supersedes earlier Admin-session current-status snapshots below. Earlier investigation and release snapshots are retained as historical audit records.
+>
+> ---
+>
 > **LATEST CHECKPOINT — 2026-12-06 (after PR #198)**  
 >
 > - Current Develop HEAD: `e99ddcf4f290f8c4f12dc47793cab676763136aa`.
