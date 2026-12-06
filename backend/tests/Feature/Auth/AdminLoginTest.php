@@ -198,7 +198,7 @@ class AdminLoginTest extends ApiTestCase
 
         Auth::forgetGuards();
         $logout = $this->withCookie(config('session.cookie'), $sessionId)
-            ->withCookie($rememberCookieName, $recallerValue)
+            ->withCookie($rememberCookieName, $decryptedRecallerCookie)
             ->postJson('/api/v1/auth/logout');
 
         $logout->assertOk()->assertJsonPath('data.logged_out', true);
@@ -222,7 +222,7 @@ class AdminLoginTest extends ApiTestCase
 
         Auth::forgetGuards();
         $this->withCookie(config('session.cookie'), $logoutSessionId)
-            ->withCookie($rememberCookieName, $recallerValue)
+            ->withCookie($rememberCookieName, $decryptedRecallerCookie)
             ->getJson('/api/v1/me')
             ->assertUnauthorized();
     }
