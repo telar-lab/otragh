@@ -35,6 +35,8 @@ jobs:
           node-version: 22
       - name: Check test script syntax
         run: node --check ops/ci/staging-live-origin-admin-auth-e2e.mjs
+      - name: Test live-origin response-order assertions
+        run: node --test ops/ci/admin-auth-response-order.test.mjs
 
   # This tests the currently deployed Staging backend, not PR backend code.
   # Run it only after an approved Staging deployment via workflow_dispatch.
