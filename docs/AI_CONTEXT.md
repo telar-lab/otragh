@@ -773,3 +773,17 @@ This correction supersedes the earlier Develop HEAD in the 11:09 UTC checkpoint 
 - Non-core branch inventory at this checkpoint: 90 refs (56 heads of merged PRs, 32 heads of closed-unmerged PRs, 2 orphan refs). No non-core ref has been deleted.
 
 No Backend Staging workflow dispatch, artifact publication, cPanel poller operation, read-only preflight, runtime QC, migration, real payment/SMS or Production operation occurred. Before Staging publication, verify the package manifest and package SHA for source `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`, control the automatic cPanel poller, run the approved read-only preflight, and obtain owner approval bound to the exact package SHA. Then execute Issue #33's Staging runtime identity and QC matrix. Production remains FROZEN / NO TOUCH.
+
+
+## 2026-12-06 — Admin session reliability investigation (active; not resolved)
+
+Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDOFF.md](operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md).
+
+- PR #193 bounded `/me` confirmation and PR #194 SPA recovery E2E are merged to `develop`; neither proves the original intermittent Firefox failure is fixed.
+- PR #196 is the active live-origin investigation. Latest known head: `b10f8405284731b12cd758a1d1899a0646bdaef4`.
+- Earlier real-origin run #47635116339 passed 17 Chromium login/logout cycles, then at cycle 18 saw `/api/v1/me` return 200 and the Admin dashboard render after a preceding logout roundtrip returned 401. This indicates possible post-logout reauthentication; the root cause is not yet confirmed.
+- The UI's `adminLogin` defaults `remember=true`. The current investigation adds a backend regression test for persistent recaller invalidation and a real-origin check for late remember-cookie resurrection after logout. Exact-head runs #47636494389 (Backend quality) and #47636494453 (live-origin E2E) must be checked before further conclusions.
+- Investigate SessionGuard logout/token rotation, `RefreshAdminRememberCookie`, concurrent authenticated API responses, cookie response ordering, and the same web-guard identity used by Sanctum. Treat any race as a hypothesis until reproduced and fixed by regression tests.
+- Login rate limits are intentional security controls; respect `Retry-After`, never disable or weaken them.
+- No Production or `deploy/production` changes. Staging publication/deployment remains subject to existing owner-controlled cPanel/poller/preflight/approval procedures. CI is not runtime acceptance.
+- All agents must continue ordinary implementation/test/CI iterations without asking the owner for repeated “continue” confirmations. Do not request F12/HAR/cookies/tokens. Update the handoff, this context, AGENTS.md, GitHub issue/PR notes, and Notion continuity log as evidence changes.
