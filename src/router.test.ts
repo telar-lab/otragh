@@ -120,12 +120,19 @@ describe('complete customer protected-route coverage', () => {
   });
 
   it('preserves every recognized Admin tab and rejects customer role restoration', () => {
-    for (const tab of ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'logs', 'settings']) {
+    for (const tab of ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'logs', 'settings']) {
       const destination = '/admin/' + tab;
       assert.equal(loginPathForDestination(destination), '/login?returnTo=' + encodeURIComponent(destination));
       assert.equal(resolvePostLoginDestination(destination, 'admin'), destination);
       assert.equal(resolvePostLoginDestination(destination, 'customer'), null);
     }
+  });
+
+  it('resolves the registered customer-club Admin tab instead of a not-found route', () => {
+    const route = parseRoute('/admin/club');
+    assert.equal(route.view, 'admin');
+    assert.equal(route.adminTab, 'club');
+    assert.equal(route.notFound, false);
   });
 });
 

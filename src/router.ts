@@ -30,7 +30,7 @@ export interface AppRoute {
 
 
 type AuthRole = 'admin' | 'customer';
-const ADMIN_DESTINATION = /^\/admin(?:\/(reports|pos|customers|history|menu|sms|logs|settings))?$/;
+const ADMIN_DESTINATION = /^\/admin(?:\/(reports|pos|customers|history|menu|sms|club|logs|settings))?$/;
 const CUSTOMER_DESTINATION = /^\/(account|profile|orders|my-orders|club|loyalty|addresses|payment\/result|payment\/callback)$/;
 const SENSITIVE_RETURN_PARAM = /(token|otp|password|secret|authorization|cookie|session|credential|verification|code)/i;
 
