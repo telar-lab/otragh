@@ -2,6 +2,7 @@
 
 namespace App\Services\Order;
 
+use App\Enums\ClubVoucherStatus;
 use App\Enums\ConsentSource;
 use App\Enums\CouponRedemptionStatus;
 use App\Enums\InventoryMovementType;
@@ -10,6 +11,7 @@ use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\SalesUnit;
+use App\Models\ClubVoucher;
 use App\Models\CouponRedemption;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -26,6 +28,8 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CatalogCache;
 use App\Services\Checkout\CheckoutQuoteService;
+use App\Services\Club\ClubReferralService;
+use App\Services\Club\ClubReviewService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
 use App\Support\Quantity;
@@ -41,6 +45,8 @@ final class OrderService
         private readonly CheckoutQuoteService $quotes,
         private readonly AuditLogger $auditLogger,
         private readonly CatalogCache $catalogCache,
+        private readonly ClubReferralService $clubReferrals,
+        private readonly ClubReviewService $clubReviews,
     ) {}
 
     /**
@@ -142,6 +148,15 @@ final class OrderService
                     'idempotency_key' => (string) Str::uuid(),
                     'created_at' => now('UTC'),
                 ]);
+
+                ClubVoucher::query()
+                    ->where('coupon_id', $quote['coupon_id'])
+                    ->where('status', ClubVoucherStatus::Issued->value)
+                    ->update([
+                        'status' => ClubVoucherStatus::Used->value,
+                        'used_at' => now('UTC'),
+                        'used_order_id' => $order->id,
+                    ]);
             }
 
             CustomerConsent::query()->create([
@@ -206,7 +221,7 @@ final class OrderService
         $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
         $paymentMethod = PaymentMethod::from($input['payment_method']);
 
-        return DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
+        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
             $lines = [];
             $subtotal = 0;
             foreach ($input['items'] as $index => $row) {
@@ -303,6 +318,11 @@ final class OrderService
 
             return $order->load(['items.options', 'customer', 'salesChannel']);
         });
+
+        // A paid POS sale is a successful order: qualify any pending friend referral.
+        $this->clubReferrals->qualifyForOrder($order, $admin);
+
+        return $order;
     }
 
     public function cancel(Order $order, string $reason, User $actor): Order
@@ -368,7 +388,7 @@ final class OrderService
             ]);
         }
 
-        return DB::transaction(function () use ($order, $toStatus, $reason, $estimatedReadyAt, $actor, $from): Order {
+        $updated = DB::transaction(function () use ($order, $toStatus, $reason, $estimatedReadyAt, $actor, $from): Order {
             if ($toStatus === OrderStatus::Cancelled) {
                 $this->reverseInventoryAndCoupon($order, $reason ?? 'admin_transition', $actor);
                 $order->forceFill([
@@ -406,6 +426,13 @@ final class OrderService
 
             return $order->fresh(['items.options', 'statusHistory', 'redemption']);
         });
+
+        if ($toStatus === OrderStatus::Completed) {
+            $this->clubReferrals->qualifyForOrder($updated, $actor);
+            $this->clubReviews->scheduleForOrder($updated);
+        }
+
+        return $updated;
     }
 
     /**
