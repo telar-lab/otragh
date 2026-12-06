@@ -4,8 +4,10 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Database\Seeders\AdminUserSeeder;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -162,6 +164,104 @@ class AdminLoginTest extends ApiTestCase
 
         $this->assertNotNull($cookie, 'Expected authenticated Admin activity to refresh the remember cookie.');
         $this->assertEqualsWithDelta($expectedExpiry, $cookie->getExpiresTime(), 5);
+    }
+
+    public function test_admin_logout_rotates_remember_token_and_invalidates_the_session(): void
+    {
+        $this->seed(AdminUserSeeder::class);
+
+        $login = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/admin/login', [
+            'username' => 'admin',
+            'password' => 'change-me-now',
+            'remember' => true,
+        ]);
+
+        $login->assertOk();
+
+        $sessionCookie = collect($login->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
+        $this->assertNotNull($sessionCookie, 'Remember Me login must issue a session cookie.');
+
+        $sessionCookieValue = Crypt::decryptString($sessionCookie->getValue());
+        $admin = User::query()->where('username', 'admin')->firstOrFail();
+        $oldRememberToken = $admin->getRememberToken();
+        $this->assertNotEmpty($oldRememberToken, 'Remember Me login must establish a remember token.');
+
+        Auth::forgetGuards();
+        $logout = $this->withCookie(config('session.cookie'), $sessionCookieValue)
+            ->postJson('/api/v1/auth/logout');
+
+        $logout->assertOk()->assertJsonPath('data.logged_out', true);
+
+        $this->assertNotSame(
+            $oldRememberToken,
+            User::query()->findOrFail($admin->id)->getRememberToken(),
+            'Logout must rotate the remember token so stale recaller cookies cannot authenticate.',
+        );
+
+        $logoutSessionCookie = collect($logout->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
+        $logoutSessionCookieValue = $logoutSessionCookie
+            ? Crypt::decryptString($logoutSessionCookie->getValue())
+            : $sessionCookieValue;
+
+        Auth::forgetGuards();
+        $this->withCookie(config('session.cookie'), $logoutSessionCookieValue)
+            ->getJson('/api/v1/me')
+            ->assertUnauthorized();
+    }
+
+    public function test_admin_session_sensitive_routes_enable_session_blocking(): void
+    {
+        $observedLocks = [];
+
+        Event::listen(RouteMatched::class, function (RouteMatched $event) use (&$observedLocks): void {
+            $uri = $event->route->uri();
+            if (in_array($uri, [
+                'api/v1/me',
+                'api/v1/admin/dashboard',
+                'api/v1/auth/admin/login',
+                'api/v1/auth/logout',
+                'sanctum/csrf-cookie',
+            ], true)) {
+                $observedLocks[$uri] = [
+                    'lock' => $event->route->locksFor(),
+                    'wait' => $event->route->waitsFor(),
+                ];
+            }
+        });
+
+        $this->getJson('/api/v1/me')->assertUnauthorized();
+        $this->getJson('/api/v1/admin/dashboard')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/logout')->assertUnauthorized();
+        $this->get('/sanctum/csrf-cookie')->assertNoContent();
+
+        foreach ([
+            'api/v1/me',
+            'api/v1/admin/dashboard',
+            'api/v1/auth/logout',
+            'sanctum/csrf-cookie',
+        ] as $uri) {
+            $this->assertSame(
+                ['lock' => 30, 'wait' => 30],
+                $observedLocks[$uri] ?? null,
+                "Expected session blocking on {$uri}.",
+            );
+        }
+
+        $this->assertSame('array', config('session.block_store'));
+    }
+
+    #[Group('mysql')]
+    public function test_admin_session_route_lock_uses_mysql_cache_locks(): void
+    {
+        $this->assertSame('mysql', config('database.default'), 'This integration test must run against MySQL/InnoDB.');
+
+        config(['session.block_store' => 'database']);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/me')
+            ->assertUnauthorized();
     }
 
     public function test_customer_activity_does_not_receive_an_admin_remember_cookie(): void

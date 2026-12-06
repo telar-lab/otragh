@@ -773,3 +773,30 @@ This correction supersedes the earlier Develop HEAD in the 11:09 UTC checkpoint 
 - Non-core branch inventory at this checkpoint: 90 refs (56 heads of merged PRs, 32 heads of closed-unmerged PRs, 2 orphan refs). No non-core ref has been deleted.
 
 No Backend Staging workflow dispatch, artifact publication, cPanel poller operation, read-only preflight, runtime QC, migration, real payment/SMS or Production operation occurred. Before Staging publication, verify the package manifest and package SHA for source `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`, control the automatic cPanel poller, run the approved read-only preflight, and obtain owner approval bound to the exact package SHA. Then execute Issue #33's Staging runtime identity and QC matrix. Production remains FROZEN / NO TOUCH.
+
+
+## 2026-12-06 — Admin session reliability investigation (active; not resolved)
+
+Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDOFF.md](operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md).
+
+- PR #193 bounded `/me` confirmation and PR #194 SPA recovery E2E are merged to `develop`; neither proves the original intermittent Firefox failure is fixed.
+- PR #196 is the active live-origin investigation. Latest known head: `b10f8405284731b12cd758a1d1899a0646bdaef4`.
+- Earlier real-origin run #47635116339 passed 17 Chromium login/logout cycles, then at cycle 18 saw `/api/v1/me` return 200 and the Admin dashboard render after a preceding logout roundtrip returned 401. This indicates possible post-logout reauthentication; the root cause is not yet confirmed.
+- The UI's `adminLogin` defaults `remember=true`. The current investigation adds a backend regression test for persistent recaller invalidation and a real-origin check for late remember-cookie resurrection after logout. Exact-head runs #47636494389 (Backend quality) and #47636494453 (live-origin E2E) must be checked before further conclusions.
+- Investigate SessionGuard logout/token rotation, `RefreshAdminRememberCookie`, concurrent authenticated API responses, cookie response ordering, and the same web-guard identity used by Sanctum. Treat any race as a hypothesis until reproduced and fixed by regression tests.
+- Login rate limits are intentional security controls; respect `Retry-After`, never disable or weaken them.
+- No Production or `deploy/production` changes. Staging publication/deployment remains subject to existing owner-controlled cPanel/poller/preflight/approval procedures. CI is not runtime acceptance.
+- All agents must continue ordinary implementation/test/CI iterations without asking the owner for repeated “continue” confirmations. Do not request F12/HAR/cookies/tokens. Update the handoff, this context, AGENTS.md, GitHub issue/PR notes, and Notion continuity log as evidence changes.
+
+
+## 2026-12-06 later checkpoint — session concurrency fix implemented; CI green
+
+- Active PR #196: https://github.com/telar-lab/otragh/pull/196
+- Latest exact code head: `4eb8e5d3c7abede32eee8a35e89155fdfe9602ed`.
+- Real-origin evidence: an authenticated `/api/v1/admin/orders` response arrived after logout and reissued session + remember cookies; separate runs sometimes saw a later `/api/v1/me` 200 after an immediate 401. This supports a same-session concurrent response/write race.
+- Fix: `AppServiceProvider` marks Admin/auth/CSRF routes with Laravel route-level session blocking (`block(30,30)`); `session.block_store` defaults to database using the existing `cache_locks` table.
+- Test environment uses the array lock store for SQLite tests; the MySQL group explicitly tests the database lock store. The backend-quality workflow includes both the MySQL Admin session persistence and cache-lock tests.
+- Exact-head Backend quality run #47638114442 passed: frontend type-check/unit/build, backend quality, feature tests, MySQL idempotency, payment concurrency, Admin session persistence, MySQL session lock acquisition, and dependency audit.
+- Live-origin workflow #47638114435 passed syntax validation and correctly skipped the actual Staging job on PR. The live acceptance job is manual-only after approved Staging deployment, because the PR backend code is not yet deployed to Staging.
+- No deployment occurred. Production remains FROZEN / NO TOUCH. Do not claim final runtime resolution until post-deployment Chromium and Firefox live-origin tests pass.
+- Full cross-agent handoff: [ADMIN_SESSION_RELIABILITY_HANDOFF.md](operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md).

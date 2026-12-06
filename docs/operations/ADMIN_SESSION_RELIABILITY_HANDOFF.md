@@ -1,0 +1,200 @@
+# Admin Session Reliability — Cross-Agent Handoff
+
+**Status date:** 2026-12-06  
+**Project:** Otragh  
+**Repository:** https://github.com/telar-lab/otragh  
+**Active PR:** https://github.com/telar-lab/otragh/pull/196  
+**Staging origin:** https://dev.otragh3.ir
+
+This document is the durable, self-contained handoff for any ChatGPT conversation, coding agent, or engineer continuing the intermittent Admin authentication/session investigation. Read this before changing authentication, session, cookie, CSRF, routing, or deployment behavior.
+
+## 1. User-visible problem
+
+Admin users intermittently see a false session-invalid/login redirect, reported most often in Firefox desktop. Some requests return 401 or transient fetch errors; the SPA may redirect to login and then recover to Admin. The issue was reported far less frequently in Chrome and was not reproduced in the same way on iPhone Safari.
+
+Do not claim the original issue is fixed. The frontend recovery mitigation is merged, but the naturally occurring Firefox failure's root cause has not yet been proven.
+
+## 2. Non-negotiable execution and safety rules
+
+- Work autonomously: inspect, implement, add regression tests, run CI, inspect failures, fix them, and rerun without asking the project owner to approve each ordinary engineering iteration.
+- Never ask the owner to collect F12, Console, Network, HAR, cookies, storage, headers, tokens, or screenshots for routine debugging. Use repository code, sanitized CI logs, automated browser tests, integration tests, and approved diagnostics.
+- Never print or store credentials, passwords, cookies, session IDs, CSRF values, tokens, customer data, or response bodies containing sensitive data.
+- Never weaken login throttles, CSRF, session security, assertions, secret scans, dependency audits, or CI gates just to get a green result.
+- Never change Production, `deploy/production`, production data/configuration, or production workflows. Production is **FROZEN / NO TOUCH**.
+- Staging deployment is not implied by a green CI run. The cPanel poller, package publication, private environment approval, database preflight, and release dispatch remain owner-controlled operations documented in the existing release runbooks. Do not bypass them.
+- No real payments, SMS, or customer-impacting actions in tests. Use test credentials and non-billable test paths.
+- Keep claims evidence-based: distinguish a passing test from a proven root cause and from live runtime acceptance.
+
+## 3. Merged work already in Develop
+
+### PR #193 — bounded session confirmation
+
+https://github.com/telar-lab/otragh/pull/193  
+Merge SHA: `2500fb8557125fb3abfd25ad0ee393b9d9b47225`
+
+- Added one bounded confirmation after the first null `/api/v1/me` result in session bootstrap/admin checks.
+- Distinguishes persistent unauthenticated state, transient failures, and non-Admin identities.
+- Does not explain why the first 401 occasionally occurs.
+
+### PR #194 — SPA-level recovery E2E
+
+https://github.com/telar-lab/otragh/pull/194  
+Merge SHA: `42360432ad0f89b84af7659be42aecc9b67c4aef`
+
+- Real SPA login and Admin dashboard flow tested in Chromium and Firefox against the Staging backend via a local Vite proxy.
+- Injects one synthetic transient `/me` 401 and verifies recovery.
+- Validates frontend route recovery, not native deployed-origin cookie behavior or the original intermittent cause.
+
+## 4. Current investigation PR and evidence
+
+### PR #196
+
+https://github.com/telar-lab/otragh/pull/196  
+Branch: `test/live-origin-auth-diagnostics`  
+Latest known head at this handoff: `b10f8405284731b12cd758a1d1899a0646bdaef4`
+
+PR #195 was closed without merge because its diagnostic commit did not update the expected head reference. PR #196 supersedes it.
+
+### Earlier live-origin run
+
+- Backend quality run `47635116288`: **SUCCESS**.
+- Live-origin browser run `47635116339`: **FAILURE**, with a useful real-origin observation.
+- Chromium completed 17 login/logout cycles. The run encountered the configured 10-per-minute IP login throttle and correctly waited for the server's `Retry-After` value; it did not bypass the limit.
+- At cycle 18, the real `/admin` page returned HTTP 200, `/api/v1/storefront` returned 200, and `/api/v1/me` returned 200. The Admin dashboard was rendered and there were no visible inputs, so the test did not see a login form.
+- This occurred after earlier cycles had passed an immediate logout roundtrip where `/api/v1/me` returned 401.
+- This is evidence that authentication appeared to return after logout in the same browser context. It is not yet proof of the underlying cause.
+
+### Latest test changes (not yet verified at this handoff)
+
+The latest PR #196 head adds:
+
+1. A backend feature test, `test_admin_logout_invalidates_persistent_remember_cookie`, intended to prove that:
+   - Remember Me login issues a persistent recaller cookie.
+   - Logout expires the recaller cookie.
+   - Logout rotates the user's remember token.
+   - Reusing the pre-logout recaller cookie with the post-logout session cannot authenticate `/api/v1/me`.
+2. A live-origin Playwright assertion that waits briefly after logout and checks:
+   - `/api/v1/me` remains 401 after in-flight Admin API responses have had time to complete.
+   - No Laravel `remember_web_*` cookie remains in the browser cookie jar.
+   - Diagnostic output contains cookie metadata only, never cookie values.
+
+Latest runs triggered on head `b10f8405284731b12cd758a1d1899a0646bdaef4`:
+- Backend quality: https://github.com/telar-lab/otragh/actions/runs/47636494389
+- Staging Live-Origin Admin Auth E2E: https://github.com/telar-lab/otragh/actions/runs/47636494453
+
+Read their final conclusions and logs before making the next change. Do not assume they passed.
+
+## 5. Relevant implementation facts
+
+Inspect the current source before modifying it; these facts were confirmed from Develop at the last investigation:
+
+- `src/api/admin.ts`: `adminLogin(username, password, remember = true)`. The normal UI Admin login therefore requests Remember Me by default.
+- `src/components/AuthModal.tsx`: Admin form calls `adminLogin(...)`.
+- `backend/app/Http/Controllers/Api/V1/Auth/AdminLoginController.php`:
+  - Uses Laravel's `web` SessionGuard.
+  - Performs Admin-only credential authentication.
+  - Sets or forgets `admin_remembered`.
+  - Regenerates and explicitly saves the session before returning.
+- `backend/app/Http/Controllers/Api/V1/Auth/LogoutController.php`:
+  - Records audit.
+  - Calls `Auth::guard('web')->logout()`.
+  - Invalidates the session and regenerates CSRF token.
+- `backend/app/Http/Middleware/RefreshAdminRememberCookie.php`:
+  - Runs on authenticated `/me` and Admin API routes.
+  - For a remembered Admin, queues a refreshed Laravel recaller cookie and stores `admin_remembered=true`.
+- `backend/routes/api.php`:
+  - `POST /api/v1/auth/logout` uses `auth:sanctum`.
+  - The authenticated `/me` and Admin API group uses `auth:sanctum` plus `RefreshAdminRememberCookie`.
+  - Logout is outside the refresh middleware group.
+- `backend/app/Providers/AppServiceProvider.php`: named `login` route throttle is 10 requests/minute per IP.
+- `backend/app/Http/Controllers/Api/V1/Auth/AdminLoginController.php`: additional failed-login limits exist per account and account+IP. Do not disable them.
+- `backend/config/session.php`: default session driver is database.
+- `src/api/sessionBootstrap.ts`: one bounded 300ms confirmation after a null `/me` response is already merged.
+
+### Working hypothesis — explicitly unconfirmed
+
+Because the normal UI sends `remember=true`, and the live-origin test saw `/me` return 401 immediately after logout but 200 on a later fresh page, investigate whether a remembered Admin recaller cookie can survive or be re-issued after logout. In particular, inspect the interaction between:
+- Laravel SessionGuard logout and remember-token rotation;
+- `RefreshAdminRememberCookie` on concurrent authenticated API requests;
+- queued Set-Cookie response ordering and late responses;
+- the browser's cookie jar after logout and after pending requests finish.
+
+Do not assume the middleware race is the cause. The new backend and browser regression tests should establish or reject it. Also inspect whether the logout request resolves the same `web` guard user as Sanctum's stateful guard.
+
+## 6. Required next engineering steps
+
+1. Poll and inspect the latest PR #196 exact-head CI and live-origin run logs.
+2. If the remember-cookie regression test fails, fix the actual LogoutController/guard/cookie behavior. Do not merely loosen the test.
+3. If the backend test passes but live-origin E2E still reproduces authentication after logout, add safe cookie metadata and response-order diagnostics; determine whether a late authenticated API response reissues the recaller cookie and whether the remember token is invalidated.
+4. Add a deterministic regression test for any proven race. If concurrency is involved, simulate delayed in-flight authenticated API responses and logout ordering; ensure stale recaller material cannot authenticate after logout.
+5. Keep Remember Me functional: login, browser restart/independent request, rolling expiry behavior, logout invalidation, and customer-session isolation all require tests.
+6. Re-run focused backend tests, all frontend type/unit/build gates, backend quality, MySQL/InnoDB idempotency, payment reservation concurrency, MySQL-backed session persistence, dependency audit, and real-origin Chromium + Firefox tests.
+7. Run post-merge Develop CI after merge. Do not merge until exact-head CI and the relevant live-origin regression pass.
+8. Update this document, `docs/AI_CONTEXT.md`, `AGENTS.md`, Notion's Otragh Execution Control & Continuity Log, and relevant GitHub issue/PR notes with exact SHAs, run URLs, outcomes, and remaining limitations.
+9. Keep Staging deployment separate from repository CI and follow the existing owner-controlled release gate. Production stays frozen.
+
+## 7. Definition of Done
+
+- A reproducible test demonstrates the previously observed post-logout reauthentication or transient false-invalid behavior before the fix.
+- The root cause is supported by code-level and test evidence, not inference alone.
+- The fix preserves Remember Me, session security, CSRF, rate limits, customer auth, and concurrent request correctness.
+- A regression test fails before the fix and passes after it.
+- Exact PR-head CI passes all applicable gates.
+- Real-origin Chromium and Firefox tests pass repeated login, Admin navigation/dashboard, logout, and post-logout unauthenticated checks without synthetic responses or cookie rewriting.
+- Exact post-merge Develop CI passes.
+- Documentation, issue/PR history, and Notion continuity record are updated for other agents.
+- No Production change or unapproved Staging deployment occurred.
+
+## 8. Required agent reporting format
+
+Every continuation must state:
+- current Develop SHA and active PR head SHA;
+- exact CI and browser run IDs/URLs and final conclusions;
+- what was changed and which files;
+- which tests passed, failed, or were not run;
+- what the evidence proves and what remains a hypothesis;
+- deployment status and explicit confirmation that Production was untouched;
+- links to the updated Notion continuity record and this handoff.
+
+**Do not ask the project owner to say “continue” between normal engineering iterations.** Continue autonomously until the Definition of Done is met or a genuinely owner-controlled operation is reached.
+
+
+## 9. Later checkpoint — 2026-12-06, route-level session-lock fix and exact-head CI
+
+This section supersedes the earlier "latest known head" and "not yet verified" status above.
+
+### Reproduced race evidence
+
+- Live-origin run [#47637281180](https://github.com/telar-lab/otragh/actions/runs/47637281180) showed an authenticated `/api/v1/admin/orders` response completing after the logout response and reissuing both `otragh-session` and `remember_web_*` cookies.
+- Other real-origin runs observed immediate `/api/v1/me` 401 followed by a later independent 200.
+- Logout itself emitted the expired recaller cookie with expected attributes. Backend regression coverage confirmed the SessionGuard rotates the remember token on logout.
+- This supports a concurrent same-session request/write race: a response from an authenticated Admin request can arrive after logout and overwrite browser session state. The fix is designed to serialize these routes so logout waits for prior same-session work.
+
+### Fix implemented in PR #196
+
+Latest code head at this checkpoint: `4eb8e5d3c7abede32eee8a35e89155fdfe9602ed`.
+
+- `backend/app/Providers/AppServiceProvider.php` listens for `RouteMatched` and applies Laravel route-level `block(30, 30)` to:
+  - `api/v1/admin/*`
+  - `api/v1/me`
+  - `api/v1/auth/admin/login`
+  - `api/v1/auth/logout`
+  - `sanctum/csrf-cookie`
+- `backend/config/session.php` sets `SESSION_BLOCK_STORE` default to `database`, so locks are shared between web workers using the existing `cache_locks` table.
+- `backend/phpunit.xml` uses `SESSION_BLOCK_STORE=array` for normal SQLite tests, avoiding a dependency on a MySQL cache-lock table in that isolated environment.
+- `AdminLoginTest` verifies Remember Me token rotation/session invalidation, route lock assignment, and a dedicated MySQL database lock-store request.
+- `.github/workflows/backend-quality.yml` runs the MySQL session persistence test and MySQL cache-lock test together.
+- The live-origin script now records safe session/remember cookie metadata and asserts no authenticated Admin success response completes after logout.
+
+### Exact-head verification
+
+- Backend quality run [#47638114442](https://github.com/telar-lab/otragh/actions/runs/47638114442): **SUCCESS** on the exact code head `4eb8e5d3c7abede32eee8a35e89155fdfe9602ed`.
+- Passed: frontend type-check, unit tests, production build, backend quality gates, all feature tests, MySQL/InnoDB idempotency, payment reservation concurrency, MySQL-backed Admin session persistence, MySQL-backed session-lock acquisition, and dependency audit.
+- Live-origin workflow [#47638114435](https://github.com/telar-lab/otragh/actions/runs/47638114435): syntax validation **SUCCESS**; live Staging acceptance job correctly **SKIPPED** on PR because it tests the currently deployed backend rather than un-deployed PR code.
+
+### Remaining release/acceptance boundary
+
+- PR #196 is ready for merge after its exact-head CI success.
+- The code has not been deployed to Staging, so the real-origin acceptance test has not yet verified the new backend behavior. The live-origin job is manual-only and must be dispatched after the approved Staging deployment.
+- No Staging deployment or environment mutation occurred in this work. Production and `deploy/production` remain FROZEN / NO TOUCH.
+- Do not claim final live resolution until post-deployment Chromium and Firefox live-origin cycles pass, including logout, delayed in-flight Admin responses, and a fresh unauthenticated `/api/v1/me`.
