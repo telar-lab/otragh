@@ -1,3 +1,48 @@
+## 2026-12-06 — Authoritative Staging release and Admin auth smoke checkpoint
+
+This entry supersedes all earlier release/source/package status below where they conflict.
+
+### Repository and release identity
+
+- Current `develop` HEAD: `4607ff5e0817fdc8b7dfbaec1e16a40cf9944264`.
+- Exact post-merge Develop Backend quality run #861 / `47647548110`: **SUCCESS** on this SHA. All listed steps passed, including frontend type-check/unit/build, backend quality, MySQL/InnoDB idempotency and payment-reservation concurrency, MySQL-backed Admin session persistence and lock acquisition, and dependency audit.
+- Official Backend CI and cPanel release run #147 / `47656001133`: **SUCCESS**, `workflow_dispatch` from `develop` at the exact SHA above.
+- `deploy/staging` package branch HEAD: `2fc7c85cc15e9fb8424ab678268eb40131a25481`.
+- Both `release-manifest.json` and `public/release.json` in that branch identify source `4607ff5e0817fdc8b7dfbaec1e16a40cf9944264`, ref `develop`, build run `47656001133`, built at `2026-12-06T13:38:42Z`. The package manifest includes the composer/package lock hashes.
+- Owner supplied the live `/release.json`, `/up`, and `/api/v1/meta` responses. They match source/build identity; `/up` reports `Application up`; meta reports API `1.0.0`, timezone `Asia/Tehran`, and money unit `toman`. These are owner-provided runtime observations.
+- Owner confirmed both read-only Staging DB preflight counts were zero, the private Staging `.env` approval is bound to package SHA `2fc7c85cc15e9fb8424ab678268eb40131a25481`, and only the Staging poller was restored to its original active schedule. Do not touch Scheduler/Queue or any Production Cron.
+- Important evidence boundary: the package SHA is verified on GitHub and in the release workflow output/branch manifest context, but the live `/release.json` does not expose the package SHA. The active cPanel release marker and exact browser-served asset hashes have not been independently inspected. Do not claim direct runtime proof of the active package SHA.
+
+### Admin session smoke — completed
+
+- Workflow [Staging Admin Auth Runtime Smoke #8](https://github.com/telar-lab/otragh/actions/runs/47659067183): **SUCCESS** on `develop` SHA `4607ff5e0817fdc8b7dfbaec1e16a40cf9944264`.
+- Chromium: 20/20 independent login/session/reload/logout cycles passed.
+- Firefox: 20/20 independent login/session/reload/logout cycles passed.
+- The script checked CSRF bootstrap, Admin login, `/api/v1/me` Admin identity, Admin dashboard API success, session persistence after reload, logout, and immediate post-logout `/api/v1/me = 401`. It respected configured login throttling.
+- This is a strong API/session runtime smoke. It is **not** the separate full live-origin UI/response-order acceptance test described below.
+
+### Remaining Admin session acceptance
+
+- The route-level session-lock fix is merged and exact-head/post-merge CI is green.
+- The separate workflow [Staging Live-Origin Admin Auth E2E](https://github.com/telar-lab/otragh/actions/workflows/staging-live-origin-admin-auth-e2e.yml) must still be manually dispatched **after** this approved Staging deployment. It tests the actual `/admin` login UI and verifies delayed in-flight Admin responses cannot return success after logout, no Remember Me recaller survives, post-idle `/api/v1/me` remains 401, and no uncaught page errors occur. It runs 20 cycles in Chromium and Firefox.
+- The connected GitHub integration can inspect runs/jobs/logs and retry failed jobs, but exposes no workflow-dispatch action. Therefore an authorized user must click **Run workflow** for this one workflow on ref `develop`; no credentials or logs should be sent. Only the resulting run URL is needed for agent-side verification.
+
+### Product and governance QC still open
+
+- Issues #158 (dashboard date/range consistency), #159 (unavailable items remain manageable in Admin), and #160 (Admin tab strip vertical overflow) remain open; their issue-specific behavior has not been re-accepted on this exact release.
+- Issue #109 (customer storefront checkout validation/order creation) remains open pending exact-release retest, despite the merged sales-channel seed fix and earlier owner-reported mobile order smoke on a previous checkpoint.
+- Payment lifecycle remains **NOT TESTED end-to-end**: no real payment was made. Zibal request/verify/callback/settlement/retry/idempotency/reconciliation require Sandbox/mocks and dedicated evidence. No real SMS test is authorized; earlier invoice-SMS success was owner-reported and provider delivery was not independently audited.
+- Desktop/laptop product QA remains pending.
+- Issue #39 remains open: GitHub currently reports `protected=false` for all five canonical branches (`develop`, `main`, `deploy/frontend`, `deploy/staging`, `deploy/production`). Required-check enforcement is not confirmed; authorized Owner/Admin configuration is needed.
+- PR #32 remains **BLOCKED — DO NOT MERGE** while Main/Develop history is divergent. Do not merge artifact branch histories or touch Production.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+### Next action
+
+Dispatch the separate Live-Origin Admin Auth E2E workflow on `develop` and send only its run URL. The agent will inspect the run, exact SHA, both browser jobs, assertions and sanitized logs. After that, continue issue-specific Staging acceptance and the wider Playwright coverage tracked by Issue #192. Do not close issues from generic smoke or CI alone.
+
+---
+
 ## 2026-12-06 — Latest Staging runtime and payment boundary
 
 - Develop source: `1ff748a288e23055334a16c0139675a5665cfde2`; official Backend CI and cPanel release workflow #146 / `47576082332`: SUCCESS.
