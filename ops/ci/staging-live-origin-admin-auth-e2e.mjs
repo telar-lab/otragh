@@ -258,12 +258,23 @@ async function runBrowser(browserName, browserType) {
   const attachDiagnostics = (page) => {
     const cookieEvents = [];
     const responseEvents = [];
+    const requestStartedAt = new WeakMap();
 
+    page.on('request', (request) => {
+      requestStartedAt.set(request, Date.now());
+    });
     page.on('response', (response) => {
       const path = new URL(response.url()).pathname;
-      const method = response.request().method();
+      const request = response.request();
+      const method = request.method();
       if (path.startsWith('/api/v1/admin/') || (path === '/api/v1/auth/logout' && method === 'POST')) {
-        responseEvents.push({ path, method, status: response.status() });
+        responseEvents.push({
+          path,
+          method,
+          status: response.status(),
+          startedAt: requestStartedAt.get(request),
+          receivedAt: Date.now(),
+        });
       }
     });
     page.on('response', async (response) => {
@@ -273,9 +284,12 @@ async function runBrowser(browserName, browserType) {
         .map((header) => safeCookieMetadata(header.value))
         .filter((cookie) => cookie.name.startsWith('remember_web_') || cookie.name.toLowerCase().includes('session'));
       if (cookies.length > 0) {
+        const request = response.request();
         cookieEvents.push({
           path: new URL(response.url()).pathname,
           status: response.status(),
+          startedAt: requestStartedAt.get(request),
+          receivedAt: Date.now(),
           cookies,
         });
       }
@@ -307,8 +321,8 @@ async function runBrowser(browserName, browserType) {
         await login(nextPage, browserName, cycle + 1);
 
         await page.waitForTimeout(1200);
-        const { logoutObserved, lateAdminSuccessResponses } =
-          getLateAdminSuccessResponses(diagnostics.responseEvents);
+        const { logoutObserved, lateAdminSuccessResponses, lateAdminCookieResponses } =
+          getLateAdminSuccessResponses(diagnostics.responseEvents, diagnostics.cookieEvents);
         const postLoginMeStatus = await nextPage.evaluate(async () => {
           const response = await fetch('/api/v1/me', {
             method: 'GET',
@@ -322,6 +336,7 @@ async function runBrowser(browserName, browserType) {
         if (
           !logoutObserved ||
           lateAdminSuccessResponses.length > 0 ||
+          lateAdminCookieResponses.length > 0 ||
           postLoginMeStatus !== 200
         ) {
           const browserCookies = await context.cookies(baseUrl);
@@ -346,10 +361,11 @@ async function runBrowser(browserName, browserType) {
             sessionCookies,
             logoutObserved,
             lateAdminSuccessResponses,
+            lateAdminCookieResponses,
             recentAuthCookieResponses: diagnostics.cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
           }));
           throw new Error(
-            `${browserName} cycle ${cycle}: subsequent login was not stable after UI logout (logoutObserved=${logoutObserved}, postLoginMe=${postLoginMeStatus}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
+            `${browserName} cycle ${cycle}: subsequent login was not stable after UI logout (logoutObserved=${logoutObserved}, postLoginMe=${postLoginMeStatus}, lateAdminSuccesses=${lateAdminSuccessResponses.length}, lateAdminCookieResponses=${lateAdminCookieResponses.length}).`,
           );
         }
 
@@ -391,14 +407,15 @@ async function runBrowser(browserName, browserType) {
             httpOnly: cookie.httpOnly,
             secure: cookie.secure,
           }));
-        const { logoutObserved, lateAdminSuccessResponses } =
-          getLateAdminSuccessResponses(diagnostics.responseEvents);
+        const { logoutObserved, lateAdminSuccessResponses, lateAdminCookieResponses } =
+          getLateAdminSuccessResponses(diagnostics.responseEvents, diagnostics.cookieEvents);
 
         if (
           !logoutObserved ||
           postIdleMeStatus !== 401 ||
           rememberCookies.length > 0 ||
-          lateAdminSuccessResponses.length > 0
+          lateAdminSuccessResponses.length > 0 ||
+          lateAdminCookieResponses.length > 0
         ) {
           console.log(JSON.stringify({
             browser: browserName,
@@ -411,10 +428,11 @@ async function runBrowser(browserName, browserType) {
             logoutSetCookies: logoutResult.logoutSetCookies,
             logoutObserved,
             lateAdminSuccessResponses,
+            lateAdminCookieResponses,
             recentAuthCookieResponses: diagnostics.cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
           }));
           throw new Error(
-            `${browserName} cycle ${cycle}: UI logout was not durable after pending API responses (logoutObserved=${logoutObserved}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
+            `${browserName} cycle ${cycle}: UI logout was not durable after pending API responses (logoutObserved=${logoutObserved}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}, lateAdminCookieResponses=${lateAdminCookieResponses.length}).`,
           );
         }
 
