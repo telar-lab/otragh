@@ -40,14 +40,28 @@ describe('bootstrapSession', () => {
     assert.deepEqual(result, { status: 'authenticated', user: admin });
   });
 
-  it('preserves an explicit unauthenticated result without retrying', async () => {
+  it('re-confirms one initial 401 before declaring the session unauthenticated', async () => {
     let calls = 0;
+    const delays: number[] = [];
     const result = await bootstrapSession(async () => {
       calls += 1;
       return null;
-    }, async () => {});
+    }, async (milliseconds) => { delays.push(milliseconds); });
     assert.deepEqual(result, { status: 'unauthenticated' });
-    assert.equal(calls, 1);
+    assert.equal(calls, 2);
+    assert.deepEqual(delays, [300]);
+  });
+
+  it('recovers when the first session check is unauthenticated but the confirmation succeeds', async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const result = await bootstrapSession(async () => {
+      calls += 1;
+      return calls === 1 ? null : admin;
+    }, async (milliseconds) => { delays.push(milliseconds); });
+    assert.deepEqual(result, { status: 'authenticated', user: admin });
+    assert.equal(calls, 2);
+    assert.deepEqual(delays, [300]);
   });
 
   it('retries transient failures with bounded delays before returning unavailable', async () => {
