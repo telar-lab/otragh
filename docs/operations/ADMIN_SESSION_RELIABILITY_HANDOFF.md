@@ -1,3 +1,17 @@
+> **LATEST CHECKPOINT — 2026-12-06 (after PR #198)**  
+>
+> - Current Develop HEAD: `e99ddcf4f290f8c4f12dc47793cab676763136aa`.
+> - PR #198 (this handoff's status correction) is merged. Exact-head quality CI [#47645365709](https://github.com/telar-lab/otragh/actions/runs/47645365709) and post-merge Develop CI [#47645614540](https://github.com/telar-lab/otragh/actions/runs/47645614540) both completed **SUCCESS**.
+> - PR #196 remains the merged runtime fix (`bd2a84174ffdfba777d94234275f8999a88b0e72)); PR #197 remains the merged cross-agent documentation follow-up (`b75c68d9eccefbc553ff4468cd0272aa2be58489`).
+> - Current Staging manifest remains package `d2df8b106554f206f086fefc98bc570c5abc8954`, source `1ff748a288e23055334a16c0139675a5665cfde2`, build run `47576082332`. Current Develop is six commits ahead of that Staging source; the six commits include the Admin session recovery mitigation, SPA E2E, route-lock fix, and documentation/CI follow-ups.
+> - **Live runtime acceptance remains OPEN** until an approved new Staging package is built from the current Develop SHA, deployed through the existing cPanel/poller/preflight/private-approval process, and the manual live-origin Chromium + Firefox workflow passes against that deployed SHA.
+> - No Staging release, cPanel/Cron, DB, private environment, SMS, payment, or Production operation has been performed by this checkpoint. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+> - Owner-only release gate: pause only Staging poll/deploy Cron row 1; manually dispatch **Backend CI and cPanel release** on exact ref `develop`; verify the resulting `deploy/staging` package SHA and manifest; run the two read-only preflight checks (both must be zero); bind private Staging approval to the exact package SHA; restore only Staging poller row 1 to its original schedule; then verify runtime identity/health and QC. Never touch Staging Scheduler/Queue or any Production Cron.
+>
+> This checkpoint supersedes the earlier current-status header below. Historical investigation records remain for auditability.
+>
+> ---
+>
 > **CURRENT STATUS — 2026-12-06 (authoritative; supersedes historical sections below)**  
 > 
 > - Current Develop HEAD at this checkpoint: `b75c68d9eccefbc553ff4468cd0272aa2be58489`. The Develop push workflow run #851 ([#47638969280](https://github.com/telar-lab/otragh/actions/runs/47638969280)) completed **SUCCESS**.
