@@ -185,7 +185,11 @@ class AdminLoginTest extends ApiTestCase
         $this->assertNotNull($rememberCookie, 'Remember Me login must issue a persistent recaller cookie.');
         $this->assertNotNull($sessionCookie, 'Remember Me login must issue a session cookie.');
 
-        $recallerValue = Crypt::decryptString($rememberCookie->getValue());
+        // EncryptCookies prepends its cookie-name integrity prefix before encrypting the value.
+        $decryptedRecallerCookie = Crypt::decryptString($rememberCookie->getValue());
+        $prefixSeparator = strpos($decryptedRecallerCookie, '|');
+        $this->assertNotFalse($prefixSeparator, 'The encrypted recaller cookie must contain its integrity prefix.');
+        $recallerValue = substr($decryptedRecallerCookie, $prefixSeparator + 1);
         $recallerParts = explode('|', $recallerValue);
         $this->assertCount(3, $recallerParts, 'The recaller cookie must use Laravel SessionGuard format.');
 
