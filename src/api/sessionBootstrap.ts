@@ -91,10 +91,19 @@ export async function checkAdminSession(
  */
 export async function confirmAdminSession(
   fetchSession: () => Promise<User | null>,
+  wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds)),
 ): Promise<User> {
   let user: User | null;
   try {
     user = await fetchSession();
+    if (!user) {
+      // Login has just rotated and persisted the session. A first /me 401
+      // can still be a short-lived browser/session-store race; confirm once
+      // before rejecting valid credentials and leaving the user at sign-in.
+      await wait(300);
+      user = await fetchSession();
+    }
   } catch (error) {
     throw new ApiError(
       'ورود انجام شد، اما تأیید نشست مدیریت از سرور ممکن نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
