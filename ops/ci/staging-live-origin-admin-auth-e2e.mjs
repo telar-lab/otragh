@@ -194,9 +194,17 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
     .map((header) => safeCookieMetadata(header.value))
     .filter((cookie) => cookie.name.startsWith('remember_web_'));
 
-  if (result.csrfStatus !== 204 || result.logoutStatus !== 200 || result.meStatus !== 401) {
+  if (result.csrfStatus !== 204 || result.logoutStatus !== 200) {
+    console.log(JSON.stringify({
+      browser: browserName,
+      cycle,
+      event: 'logout_endpoint_failed',
+      csrfStatus: result.csrfStatus,
+      logoutStatus: result.logoutStatus,
+      immediateMeStatus: result.meStatus,
+    }));
     throw new Error(
-      `${browserName} cycle ${cycle}: logout roundtrip failed (csrf=${result.csrfStatus}, logout=${result.logoutStatus}, me=${result.meStatus}).`,
+      `${browserName} cycle ${cycle}: logout endpoint failed (csrf=${result.csrfStatus}, logout=${result.logoutStatus}).`,
     );
   }
 
@@ -225,7 +233,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
       secure: cookie.secure,
     }));
 
-  if (postIdleMeStatus !== 401 || rememberCookies.length > 0) {
+  if (result.meStatus !== 401 || postIdleMeStatus !== 401 || rememberCookies.length > 0) {
     console.log(JSON.stringify({
       browser: browserName,
       cycle,
@@ -237,7 +245,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
       recentRememberCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-20),
     }));
     throw new Error(
-      `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (me=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}).`,
+      `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (immediateMe=${result.meStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}).`,
     );
   }
 }
