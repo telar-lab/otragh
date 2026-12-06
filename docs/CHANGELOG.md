@@ -1,21 +1,27 @@
-## [Unreleased] - Customer club complete flow (referrals, reviews, assistant, automation) — 2026-12-06
+## [Unreleased] — باشگاه مشتریان با کیوآر: جریان کامل (رفرال، نظرات، دستیار منو، خودکارسازی) — ۲۰۲۶-۱۲-۰۶
 
-### Added
-- Schema for the QR customer club: settings, offers, QR codes, visits, personal vouchers, referrals and review requests, plus customer referral token and SMS-marketing consent columns; `club_vouchers.reminded_at` for one-shot expiry reminders.
-- Public API: `GET /club/config`, `GET /club/qr/{token}`, `POST /club/enroll` (idempotent welcome voucher), `GET /club/me`, consent and birth-date endpoints, one-time review endpoints and the rule-based menu assistant.
-- Admin API: club settings with optimistic locking, offers, QR codes, vouchers + revoke, referrals + qualify/reject, review feedback, and dashboard counters.
-- Personal club vouchers are private single-use coupons (`CLUB-…`) enforced by `CouponService`; redemption marks the voucher used inside order creation.
-- Referral qualification on the referee's first successful order (configurable `completed`/`paid`, minimum subtotal) issuing one reward per side; admin list, manual qualify and reject.
-- Review requests scheduled per completed order, delivered by consent-based SMS, with a public rating page and a Google review link available for every guest (no review gating).
-- Scheduled commands: `club:birthday-offers`, `club:remind-expiring-vouchers`, `club:send-review-requests`, `club:expire-vouchers`; all no-op while the club flag is off.
-- SMS webhook opt-out keyword (`لغو`, `11`, `stop`) records marketing opt-out so later club SMS is suppressed.
-- SPA: `/c/{token}` QR/referral landing, `/club` vouchers and referrals panel, `/r/{token}` review page, floating menu assistant, and a full admin `club` tab (dashboard, QR PNG download, offers, vouchers, referrals, feedback, settings).
+### افزوده شد
+- طرح دادهٔ باشگاه مشتریان با کیوآر: تنظیمات، آفرها، کیوآر کدها، بازدیدها، ووچرهای شخصی، رفرال‌ها و درخواست‌های نظر؛ به‌همراه ستون توکن معرفی مشتری و ستون‌های رضایت پیامک بازاریابی و `club_vouchers.reminded_at` برای یادآوری یک‌بارهٔ انقضا.
+- API عمومی: `GET /club/config`، `GET /club/qr/{token}`، `POST /club/enroll` (صدور idempotent ووچر خوش‌آمد)، `GET /club/me`، مسیرهای رضایت و تاریخ تولد، مسیرهای یک‌بارمصرف نظر و دستیار منوی قاعده‌محور.
+- API ادمین: تنظیمات باشگاه با قفل خوش‌بینانه، آفرها، کیوآر کدها، ووچرها و ابطال، رفرال‌ها و تأیید/رد، بازخورد نظرات و شمارنده‌های داشبورد.
+- ووچرهای شخصی باشگاه، کوپن خصوصی و یک‌بارمصرف (`CLUB-…`) هستند که از مسیر `CouponService` اعتبارسنجی می‌شوند؛ مصرف ووچر هنگام ساخت سفارش ثبت می‌شود.
+- صلاحیت‌سنجی رفرال روی اولین سفارش موفق دوست (قابل تنظیم روی `completed` یا `paid` و حداقل مبلغ سبد) با یک پاداش برای هر طرف؛ فهرست ادمین، تأیید و رد دستی.
+- درخواست نظر برای هر سفارش تکمیل‌شده زمان‌بندی می‌شود، با پیامک مبتنی بر رضایت ارسال می‌شود و صفحهٔ امتیاز عمومی دارد؛ لینک نظر گوگل برای همهٔ مشتریان در دسترس است (بدون Review Gating).
+- دستورات زمان‌بندی‌شده: `club:birthday-offers`، `club:remind-expiring-vouchers`، `club:send-review-requests`، `club:expire-vouchers`؛ همه تا وقتی فلگ باشگاه خاموش است هیچ کاری نمی‌کنند.
+- کلیدواژهٔ Opt-out در webhook پیامک (`لغو`، `11`، `stop`) رضایت بازاریابی را لغو می‌کند تا پیامک‌های بعدی باشگاه ارسال نشوند.
+- SPA: صفحهٔ ورود کیوآر/معرفی `/c/{token}`، پنل ووچر و رفرال `/club`، صفحهٔ نظر `/r/{token}`، دستیار منوی شناور و تب کامل `club` در ادمین (داشبورد، دانلود PNG کیوآر، آفرها، ووچرها، رفرال‌ها، بازخورد، تنظیمات).
 
-### Safety
-- Club is disabled by default (`club_settings.is_enabled = false`) and enrollment returns 422 while disabled; every endpoint and command is additive and the payment path is unchanged.
+### ایمنی
+- باشگاه به‌صورت پیش‌فرض خاموش است (`club_settings.is_enabled = false`) و تا خاموش باشد ثبت‌نام ۴۲۲ برمی‌گرداند؛ همهٔ مسیرها و دستورات افزودنی‌اند و مسیر پرداخت تغییر نکرده است.
 
-### Tests
-- 28 club feature tests cover default-off behaviour, QR landing, single welcome issuance, per-customer voucher ownership, minimum subtotal, referral creation/rewarding/rejection, admin-only access, optimistic locking, consent and opt-out, review idempotency and anti-gating, assistant filtering and all scheduled commands.
+### تست
+- ۲۸ تست فیچر باشگاه پوشش می‌دهد: رفتار خاموش‌بودن پیش‌فرض، ورود با کیوآر، صدور یک‌بارهٔ ووچر خوش‌آمد، مالکیت ووچر هر مشتری، حداقل مبلغ، ساخت/پاداش/رد رفرال، دسترسی فقط ادمین، قفل خوش‌بینانه، رضایت و Opt-out، idempotency و ضد‌گیتینگ نظرات، فیلتر دستیار و همهٔ دستورات زمان‌بندی‌شده.
+
+### انتشار
+- PR #205 با squash در `develop` ادغام شد: `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`. CI روی SHA `6c2888cb` (run `47667430123`) سبز بود.
+- بستهٔ Staging با workflow «Backend CI and cPanel release» (run `47668005154`) ساخته شد؛ SHA بستهٔ `deploy/staging` برابر `4ce8b7b1cd1efc6f842da7d0038a730494b43d82` است.
+- این بسته هنوز روی `dev.otragh3.ir` اعمال نشده است؛ `release.json` همان بستهٔ قبلی (`4607ff5e`، run `47656001133`) را گزارش می‌کند. اعمال آن به تأیید Preflight مالک برای همین SHA وابسته است.
+- Production دست‌نخورده و فریز است.
 
 ---
 

@@ -1,3 +1,22 @@
+# وضعیت فعلی مخزن و پروژه — ۲۰۲۶-۱۲-۰۶
+
+> بخش‌های انگلیسی پایین‌تر، آرشیو تاریخی همان روزها هستند و بازنویسی نمی‌شوند؛ **وضعیت معتبر، همین بخش فارسی بالاست.** از این پس همهٔ مستندات و گزارش‌های جدید فارسی نوشته می‌شوند (قانون در `AGENTS.md`).
+
+## وضعیت فعلی (به‌روزرسانی عصر ۲۰۲۶-۱۲-۰۶)
+
+- مخزن: `telar-lab/otragh`.
+- HEAD فعلی `develop`: `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d` — squash merge فیچر «باشگاه مشتریان با کیوآر» از PR #205.
+- CI روی SHA سرشاخهٔ PR (`6c2888cb`): run `47667430123` موفق؛ تست‌های باشگاه ۲۸ تست / ۱۱۵ assertion و کل بک‌اند ۳۸۲ تست / ۲۳۰۶ assertion، Pint و PHPStan پاک، فرانت ۱۴۶ تست و build موفق.
+- بستهٔ Staging با workflow «Backend CI and cPanel release» ساخته شد: run `47668005154` موفق، SHA بستهٔ `deploy/staging` = `4ce8b7b1cd1efc6f842da7d0038a730494b43d82`.
+- **این بسته روی Staging اعمال نشده است.** `dev.otragh3.ir/release.json` همچنان بستهٔ قبلی (`4607ff5e`، run `47656001133`) را گزارش می‌کند.
+- بلاکر فقط یک مورد است: تأیید Preflight مالک که به همان SHA بسته گره می‌خورد. پس از دو کوئری فقط‌خواندنی پرداخت با نتیجهٔ صفر، در `otragh-app/shared/.env` استیجینگ باید `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=4ce8b7b1cd1efc6f842da7d0038a730494b43d82` ثبت شود.
+- گزارش تفصیلی این انتشار: `docs/release/CUSTOMER_CLUB_STAGING_RELEASE_2026-12-06_FA.md`؛ گزارش فیچر: `docs/features/customer-club/REPORT_FA.md`.
+- باشگاه به‌صورت پیش‌فرض خاموش است (`club_settings.is_enabled = false`) و پس از اعمال بسته باید از تب ادمین استیجینگ روشن شود.
+- تصمیم‌های باز مالک: اقتصاد نهایی آفرها، لینک رسمی نظر گوگل‌مپ، متن تأییدشدهٔ پیامک‌ها، و انتخاب حالت `rules` یا `llm` برای دستیار منو.
+- **Production و `deploy/production` فریز مطلق هستند.** هیچ deploy، dispatch، promotion، migration یا تغییر env روی Production انجام نشده است.
+
+---
+
 # Current Repository & Admin Session Checkpoint — 2026-12-06
 
 > **This section is the current status.** Older release checkpoints below are historical snapshots; in particular, the old SHA `1ff748a288e23055334a16c0139675a5665cfde2` is the source recorded by the current Staging manifest, not the current Develop HEAD.
