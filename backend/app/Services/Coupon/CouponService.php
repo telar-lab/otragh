@@ -2,8 +2,10 @@
 
 namespace App\Services\Coupon;
 
+use App\Enums\ClubVoucherStatus;
 use App\Enums\CouponRedemptionStatus;
 use App\Enums\CouponType;
+use App\Models\ClubVoucher;
 use App\Models\Coupon;
 use App\Models\CouponRedemption;
 use App\Models\Customer;
@@ -20,6 +22,18 @@ final class CouponService
 
         if ($coupon === null || ! $coupon->isCurrentlyValid()) {
             return $this->reject('کد تخفیف معتبر نیست.');
+        }
+
+        // Club vouchers are personal: the code only works for its owner, once.
+        $voucher = ClubVoucher::query()->where('coupon_id', $coupon->id)->first();
+        if ($voucher !== null) {
+            if ($customer === null || (int) $voucher->customer_id !== (int) $customer->id) {
+                return $this->reject('این کد تخفیف مخصوص حساب دیگری است.');
+            }
+
+            if ($voucher->status !== ClubVoucherStatus::Issued) {
+                return $this->reject('این کد قبلاً استفاده، ابطال یا منقضی شده است.');
+            }
         }
 
         if ($coupon->minimum_subtotal !== null && $subtotal < $coupon->minimum_subtotal) {

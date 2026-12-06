@@ -1,3 +1,19 @@
+## [Unreleased] - Customer club foundation (QR enrollment and personal vouchers) — 2026-12-06
+
+### Added
+- Schema for the QR customer club: settings, offers, QR codes, visits, personal vouchers, referrals and review requests, plus customer referral token and SMS-marketing consent columns.
+- Public API: `GET /club/config`, `GET /club/qr/{token}`, `POST /club/enroll` (idempotent welcome voucher), `GET /club/me`, consent and birth-date endpoints.
+- Admin API: club settings with optimistic locking, offers, QR codes, vouchers, revoke, and dashboard counters.
+- Personal club vouchers are private single-use coupons (`CLUB-…`) enforced by `CouponService`; redemption marks the voucher used inside order creation.
+
+### Safety
+- Club is disabled by default (`club_settings.is_enabled = false`) and enrollment returns 422 while disabled; all endpoints are additive and do not change the payment path.
+
+### Tests
+- 13 feature tests cover default-off behaviour, QR landing, single welcome issuance, per-customer voucher ownership, minimum subtotal, referral creation, self-referral rejection, admin-only access, optimistic locking and consent.
+
+---
+
 ## [Unreleased] - Customer account state isolation on identity change — 2026-11-30
 
 ### Fixed

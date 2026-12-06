@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -27,6 +28,10 @@ use Illuminate\Support\Carbon;
  * @property int $total_spent
  * @property string|null $notes
  * @property string $customer_source
+ * @property string|null $referral_token
+ * @property Carbon|null $sms_marketing_consent_at
+ * @property Carbon|null $sms_marketing_opt_out_at
+ * @property string|null $sms_marketing_consent_source
  * @property int $version
  * @property Carbon|null $archived_at
  * @property-read User|null $user
@@ -53,6 +58,10 @@ class Customer extends Model
         'total_spent',
         'notes',
         'customer_source',
+        'referral_token',
+        'sms_marketing_consent_at',
+        'sms_marketing_opt_out_at',
+        'sms_marketing_consent_source',
         'version',
         'archived_at',
     ];
@@ -65,11 +74,22 @@ class Customer extends Model
             'customer_code_is_manual' => 'boolean',
             'created_by_admin' => 'boolean',
             'claimed_at' => 'datetime',
+            'sms_marketing_consent_at' => 'datetime',
+            'sms_marketing_opt_out_at' => 'datetime',
             'archived_at' => 'datetime',
             'total_orders' => 'integer',
             'total_spent' => 'integer',
             'version' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Customer $customer): void {
+            if ($customer->referral_token === null || $customer->referral_token === '') {
+                $customer->referral_token = Str::random(24);
+            }
+        });
     }
 
     public function user(): BelongsTo

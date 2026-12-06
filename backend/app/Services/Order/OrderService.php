@@ -2,6 +2,7 @@
 
 namespace App\Services\Order;
 
+use App\Enums\ClubVoucherStatus;
 use App\Enums\ConsentSource;
 use App\Enums\CouponRedemptionStatus;
 use App\Enums\InventoryMovementType;
@@ -10,6 +11,7 @@ use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\SalesUnit;
+use App\Models\ClubVoucher;
 use App\Models\CouponRedemption;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -144,6 +146,15 @@ final class OrderService
                     'idempotency_key' => (string) Str::uuid(),
                     'created_at' => now('UTC'),
                 ]);
+
+                ClubVoucher::query()
+                    ->where('coupon_id', $quote['coupon_id'])
+                    ->where('status', ClubVoucherStatus::Issued->value)
+                    ->update([
+                        'status' => ClubVoucherStatus::Used->value,
+                        'used_at' => now('UTC'),
+                        'used_order_id' => $order->id,
+                    ]);
             }
 
             CustomerConsent::query()->create([
