@@ -1,3 +1,18 @@
+> **CURRENT STATUS — 2026-12-06 (authoritative; supersedes historical sections below)**  
+> 
+> - Current Develop HEAD at this checkpoint: `b75c68d9eccefbc553ff4468cd0272aa2be58489`. The Develop push workflow run #851 ([#47638969280](https://github.com/telar-lab/otragh/actions/runs/47638969280)) completed **SUCCESS**.
+> - PR #196 is **merged**, not active. Merge commit: `bd2a84174ffdfba777d94234275f8999a88b0e72`. Its route-level session-lock fix is in Develop.
+> - PR #197 is also **merged**; it updated the cross-agent documentation. Do not follow the older PR #196 head, branch, or “not yet verified” instructions in the historical investigation sections as current work.
+> - Post-merge verification previously recorded: Backend quality run #47638649788 **SUCCESS**; workflow validation #47638649871 **SUCCESS** for syntax validation, with the live-origin job intentionally skipped until an approved Staging deployment.
+> - **Runtime acceptance remains OPEN.** The updated backend has not been deployed to Staging as part of this Admin-session work. Do not dispatch the live-origin test against an older deployed backend and do not infer acceptance from CI.
+> - The latest Staging release snapshot in `docs/payments/STAGING_RELEASE_HANDOFF.md` identifies deployed/source metadata from an earlier Develop SHA (`1ff748a288e23055334a16c0139675a5665cfde2`), not this Develop HEAD. Treat the Staging release snapshot as requiring refresh before any new release decision; previous package approval does not authorize a new package.
+> - Owner-controlled Staging release steps remain governed by `AGENTS.md`, `docs/payments/STAGING_RELEASE_HANDOFF.md`, and `docs/operations/OWNER_ACCESS_GUIDE_FA.md`. No agent may bypass the cPanel poller, preflight, exact-package approval, or private environment gate. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+> - Next engineering action: refresh the five canonical branch heads and current CI; compare Develop with the current Staging package/source; then prepare a release-readiness delta and a minimal owner action list only if the release gate genuinely requires owner operation. After an approved deployment, dispatch the manual live-origin Chromium/Firefox acceptance workflow and evaluate its exact deployed-SHA results.
+>
+> Historical sections below are retained for audit trail. Their “active PR”, “latest known head”, and “required next steps” statements are snapshots from earlier stages and are superseded by this checkpoint.
+>
+> ---
+>
 # Admin Session Reliability — Cross-Agent Handoff
 
 **Status date:** 2026-12-06  
