@@ -8,8 +8,8 @@
 - HEAD فعلی `develop`: `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d` — squash merge فیچر «باشگاه مشتریان با کیوآر» از PR #205.
 - CI روی SHA سرشاخهٔ PR (`6c2888cb`): run `47667430123` موفق؛ تست‌های باشگاه ۲۸ تست / ۱۱۵ assertion و کل بک‌اند ۳۸۲ تست / ۲۳۰۶ assertion، Pint و PHPStan پاک، فرانت ۱۴۶ تست و build موفق.
 - بستهٔ Staging با workflow «Backend CI and cPanel release» ساخته شد: run `47668005154` موفق، SHA بستهٔ `deploy/staging` = `4ce8b7b1cd1efc6f842da7d0038a730494b43d82`.
-- **این بسته روی Staging اعمال نشده است.** `dev.otragh3.ir/release.json` همچنان بستهٔ قبلی (`4607ff5e`، run `47656001133`) را گزارش می‌کند.
-- بلاکر فقط یک مورد است: تأیید Preflight مالک که به همان SHA بسته گره می‌خورد. پس از دو کوئری فقط‌خواندنی پرداخت با نتیجهٔ صفر، در `otragh-app/shared/.env` استیجینگ باید `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=4ce8b7b1cd1efc6f842da7d0038a730494b43d82` ثبت شود.
+- **این بسته روی Staging اعمال شده است (تأیید ۲۰۲۶-۱۲-۰۶، ۱۶:۰۵ UTC).** `dev.otragh3.ir/release.json` مقدار `source_commit e344c5c1…` و run `47668005154` را نشان می‌دهد؛ `GET /api/v1/club/config` با HTTP 200 پاسخ می‌دهد و دارایی SPA جدید (`assets/index-CMQ17tNW.js`) شامل `api/v1/club/*` است.
+- تنها اقدام باقی‌مانده: روشن‌کردن باشگاه از تب ادمین «باشگاه مشتریان» (`club_settings.is_enabled = true`) و ساخت یک کیوآر در همان تب؛ `config` فعلاً `enabled: false` است و `/club` پیام «باشگاه مشتریان فعلاً فعال نیست» نشان می‌دهد. این خاموشی عمدی است، نه شکست انتشار.
 - گزارش تفصیلی این انتشار: `docs/release/CUSTOMER_CLUB_STAGING_RELEASE_2026-12-06_FA.md`؛ گزارش فیچر: `docs/features/customer-club/REPORT_FA.md`.
 - باشگاه به‌صورت پیش‌فرض خاموش است (`club_settings.is_enabled = false`) و پس از اعمال بسته باید از تب ادمین استیجینگ روشن شود.
 - تصمیم‌های باز مالک: اقتصاد نهایی آفرها، لینک رسمی نظر گوگل‌مپ، متن تأییدشدهٔ پیامک‌ها، و انتخاب حالت `rules` یا `llm` برای دستیار منو.

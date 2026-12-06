@@ -318,7 +318,7 @@
 
 1. ✅ `feature/customer-club-qr` → PR #205 به `develop` با CI سبز (run `47667430123`) و squash merge روی `e344c5c1`.
 2. ✅ بسته‌سازی Staging از `develop` (run `47668005154`)؛ SHA بستهٔ `deploy/staging` = `4ce8b7b1cd1efc6f842da7d0038a730494b43d82`.
-3. ⏳ اعمال همین بسته روی Staging پس از دو کوئری فقط‌خواندنی صفر و ثبت `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=4ce8b7b1…` توسط مالک؛ سپس QC رفتاری روی `dev.otragh3.ir`.
+3. ✅ اعمال همین بسته روی Staging انجام شد: `release.json` مقدار `e344c5c1…` و run `47668005154` را نشان می‌دهد و `GET /api/v1/club/config` فعال است؛ روشن‌کردن باشگاه از تب ادمین و QC رفتاری باقی است.
 4. ⏸ Promotion دستی همان بسته به Production **فقط با تأیید صریح مالک**؛ Production فعلاً فریز است و هیچ اقدامی روی آن انجام نشده.
 5. پس از انتشار، باشگاه با Feature Flag خاموش می‌ماند و ماژول‌ها یکی‌یکی روشن می‌شوند.
 
@@ -344,10 +344,10 @@
 | SHA ادغام در `develop` | `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d` |
 | CI روی SHA سرشاخه | run `47667430123` — موفق |
 | بستهٔ Staging | run `47668005154` — موفق؛ SHA بسته `4ce8b7b1cd1efc6f842da7d0038a730494b43d82` |
-| وضعیت اعمال روی Staging | اعمال نشده؛ `release.json` هنوز بستهٔ قبلی (`4607ff5e`، run `47656001133`) را نشان می‌دهد |
-| بلاکر | تأیید Preflight مالک برای همان SHA بستهٔ Staging |
+| وضعیت اعمال روی Staging | **اعمال شد**؛ `release.json` = `source_commit e344c5c1…`، run `47668005154`، و `/api/v1/club/config` پاسخ ۲۰۰ می‌دهد |
+| بلاکر | ندارد؛ فقط روشن‌کردن باشگاه از تب ادمین (`is_enabled`) و ساخت کیوآر باقی است (`config.enabled = false` تا آن زمان) |
 | Production | فریز؛ هیچ deploy، dispatch، promotion، migration یا تغییر env انجام نشد |
 
-**گام بعدی مالک:** پس از اجرای دو کوئری فقط‌خواندنی پرداخت و صفر بودن هر دو، در `otragh-app/shared/.env` استیجینگ مقدارهای `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=4ce8b7b1cd1efc6f842da7d0038a730494b43d82` ثبت شود. پس از آن poller همان بسته را اعمال می‌کند و QC رفتاری انجام می‌شود.
+**گام بعدی مالک:** در پنل ادمین استیجینگ، تب «باشگاه مشتریان» را باز کنید و دکمهٔ وضعیت را از «باشگاه خاموش است» به «باشگاه فعال است» تغییر دهید؛ سپس در بخش «کیوآر کدها» یک کیوآر بسازید. بعد از آن QC رفتاری مسیرهای عمومی انجام می‌شود.
 
 **بازگشت:** باشگاه با `club_settings.is_enabled = false` خاموش است؛ هر دو migration تابع `down()` دارند و بازگشت شاخهٔ انتشار به commit قبلی `deploy/staging` بستهٔ پیشین را برمی‌گرداند.
