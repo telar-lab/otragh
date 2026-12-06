@@ -164,7 +164,7 @@ class AdminLoginTest extends ApiTestCase
         $this->assertEqualsWithDelta($expectedExpiry, $cookie->getExpiresTime(), 5);
     }
 
-    public function test_admin_logout_invalidates_persistent_remember_cookie(): void
+    public function test_admin_logout_rotates_remember_token_and_invalidates_the_session(): void
     {
         $this->seed(AdminUserSeeder::class);
 
@@ -176,55 +176,78 @@ class AdminLoginTest extends ApiTestCase
 
         $login->assertOk();
 
-        $rememberCookieName = Auth::guard('web')->getRecallerName();
-        $rememberCookie = collect($login->headers->getCookies())
-            ->first(fn ($cookie) => $cookie->getName() === $rememberCookieName);
         $sessionCookie = collect($login->headers->getCookies())
             ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
-
-        $this->assertNotNull($rememberCookie, 'Remember Me login must issue a persistent recaller cookie.');
         $this->assertNotNull($sessionCookie, 'Remember Me login must issue a session cookie.');
 
-        // EncryptCookies prepends its cookie-name integrity prefix before encrypting the value.
-        $decryptedRecallerCookie = Crypt::decryptString($rememberCookie->getValue());
-        $prefixSeparator = strpos($decryptedRecallerCookie, '|');
-        $this->assertNotFalse($prefixSeparator, 'The encrypted recaller cookie must contain its integrity prefix.');
-        $recallerValue = substr($decryptedRecallerCookie, $prefixSeparator + 1);
-        $recallerParts = explode('|', $recallerValue);
-        $this->assertCount(3, $recallerParts, 'The recaller cookie must use Laravel SessionGuard format.');
-
-        [$userId, $oldRememberToken] = $recallerParts;
-        $sessionId = Crypt::decryptString($sessionCookie->getValue());
+        $sessionCookieValue = Crypt::decryptString($sessionCookie->getValue());
+        $admin = User::query()->where('username', 'admin')->firstOrFail();
+        $oldRememberToken = $admin->getRememberToken();
+        $this->assertNotEmpty($oldRememberToken, 'Remember Me login must establish a remember token.');
 
         Auth::forgetGuards();
-        $logout = $this->withCookie(config('session.cookie'), $sessionId)
-            ->withCookie($rememberCookieName, $decryptedRecallerCookie)
+        $logout = $this->withCookie(config('session.cookie'), $sessionCookieValue)
             ->postJson('/api/v1/auth/logout');
 
         $logout->assertOk()->assertJsonPath('data.logged_out', true);
 
-        $clearedRecallerCookie = collect($logout->headers->getCookies())
-            ->first(fn ($cookie) => $cookie->getName() === $rememberCookieName);
-
-        $this->assertNotNull($clearedRecallerCookie, 'Logout must explicitly expire the persistent Admin recaller cookie.');
-        $this->assertTrue($clearedRecallerCookie->isCleared(), 'Logout must expire, not refresh, the Admin recaller cookie.');
         $this->assertNotSame(
             $oldRememberToken,
-            User::query()->findOrFail((int) $userId)->getRememberToken(),
-            'Logout must rotate the remember token so late in-flight cookie refreshes cannot restore the old session.',
+            User::query()->findOrFail($admin->id)->getRememberToken(),
+            'Logout must rotate the remember token so stale recaller cookies cannot authenticate.',
         );
 
         $logoutSessionCookie = collect($logout->headers->getCookies())
             ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
-        $logoutSessionId = $logoutSessionCookie
+        $logoutSessionCookieValue = $logoutSessionCookie
             ? Crypt::decryptString($logoutSessionCookie->getValue())
-            : $sessionId;
+            : $sessionCookieValue;
 
         Auth::forgetGuards();
-        $this->withCookie(config('session.cookie'), $logoutSessionId)
-            ->withCookie($rememberCookieName, $decryptedRecallerCookie)
+        $this->withCookie(config('session.cookie'), $logoutSessionCookieValue)
             ->getJson('/api/v1/me')
             ->assertUnauthorized();
+    }
+
+    public function test_admin_session_sensitive_routes_enable_session_blocking(): void
+    {
+        $observedLocks = [];
+
+        Event::listen(RouteMatched::class, function (RouteMatched $event) use (&$observedLocks): void {
+            $uri = $event->route->uri();
+            if (in_array($uri, [
+                'api/v1/me',
+                'api/v1/admin/dashboard',
+                'api/v1/auth/admin/login',
+                'api/v1/auth/logout',
+                'sanctum/csrf-cookie',
+            ], true)) {
+                $observedLocks[$uri] = [
+                    'lock' => $event->route->locksFor(),
+                    'wait' => $event->route->waitsFor(),
+                ];
+            }
+        });
+
+        $this->getJson('/api/v1/me')->assertUnauthorized();
+        $this->getJson('/api/v1/admin/dashboard')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/logout')->assertUnauthorized();
+        $this->get('/sanctum/csrf-cookie')->assertNoContent();
+
+        foreach ([
+            'api/v1/me',
+            'api/v1/admin/dashboard',
+            'api/v1/auth/logout',
+            'sanctum/csrf-cookie',
+        ] as $uri) {
+            $this->assertSame(
+                ['lock' => 30, 'wait' => 30],
+                $observedLocks[$uri] ?? null,
+                "Expected session blocking on {$uri}.",
+            );
+        }
+
+        $this->assertSame('database', config('session.block_store'));
     }
 
     public function test_customer_activity_does_not_receive_an_admin_remember_cookie(): void
