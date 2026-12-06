@@ -278,18 +278,20 @@ async function runBrowser(browserName, browserType) {
       }
     });
     page.on('response', async (response) => {
+      const receivedAt = Date.now();
+      const request = response.request();
+      const startedAt = requestStartedAt.get(request);
       const headers = await response.headersArray().catch(() => []);
       const cookies = headers
         .filter((header) => header.name.toLowerCase() === 'set-cookie')
         .map((header) => safeCookieMetadata(header.value))
         .filter((cookie) => cookie.name.startsWith('remember_web_') || cookie.name.toLowerCase().includes('session'));
       if (cookies.length > 0) {
-        const request = response.request();
         cookieEvents.push({
           path: new URL(response.url()).pathname,
           status: response.status(),
-          startedAt: requestStartedAt.get(request),
-          receivedAt: Date.now(),
+          startedAt,
+          receivedAt,
           cookies,
         });
       }
