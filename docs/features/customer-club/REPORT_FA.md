@@ -1,7 +1,7 @@
 # باشگاه مشتریان با کیوآر — گزارش نیازمندی، طراحی و نقشهٔ پیاده‌سازی
 
-- **وضعیت:** پیاده‌سازی کامل کد (فاز ۰ تا ۵) روی شاخهٔ فیچر؛ انتشار Staging در انتظار تأیید Preflight مالک و سبز شدن CI
-- **شاخه:** `feature/customer-club-qr`
+- **وضعیت:** پیاده‌سازی کامل (فاز ۰ تا ۵) و ادغام‌شده در `develop`؛ بستهٔ Staging ساخته شد و اعمال آن فقط در انتظار تأیید Preflight مالک برای همان SHA است. Production فریز است.
+- **شاخه:** `feature/customer-club-qr` (با squash در `develop` ادغام شد: `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`)
 - **تاریخ:** ۲۰۲۶-۱۲-۰۶
 - **مالک محصول:** مالک Otragh
 - **مرجع بیرونی:** ریل اینستاگرام `mitic.ai` — `https://www.instagram.com/reel/Dgke8S7hhih/`
@@ -316,10 +316,11 @@
 
 ## ۱۵) برنامهٔ انتشار
 
-1. `feature/customer-club-qr` → PR به `develop` با CI سبز.
-2. بسته‌سازی Staging از `develop` (پس از رفع بلاکر Preflight فعلی) و QC رفتاری روی `dev.otragh3.ir`.
-3. اصلاح بر اساس بازخورد، سپس promotion دستی همان بسته به Production **فقط با تأیید صریح مالک**.
-4. Production با Feature Flag خاموش منتشر می‌شود و پس از بررسی، ماژول‌ها یکی‌یکی روشن می‌شوند.
+1. ✅ `feature/customer-club-qr` → PR #205 به `develop` با CI سبز (run `47667430123`) و squash merge روی `e344c5c1`.
+2. ✅ بسته‌سازی Staging از `develop` (run `47668005154`)؛ SHA بستهٔ `deploy/staging` = `4ce8b7b1cd1efc6f842da7d0038a730494b43d82`.
+3. ⏳ اعمال همین بسته روی Staging پس از دو کوئری فقط‌خواندنی صفر و ثبت `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=4ce8b7b1…` توسط مالک؛ سپس QC رفتاری روی `dev.otragh3.ir`.
+4. ⏸ Promotion دستی همان بسته به Production **فقط با تأیید صریح مالک**؛ Production فعلاً فریز است و هیچ اقدامی روی آن انجام نشده.
+5. پس از انتشار، باشگاه با Feature Flag خاموش می‌ماند و ماژول‌ها یکی‌یکی روشن می‌شوند.
 
 ---
 
@@ -332,3 +333,21 @@
 - مدل هوش مصنوعی اختصاصی/آموزش مدل.
 
 این موارد در صورت نیاز، فاز جدا خواهند داشت.
+
+---
+
+## ۱۷) وضعیت نهایی انتشار (۲۰۲۶-۱۲-۰۶، عصر)
+
+| مورد | مقدار / وضعیت |
+|---|---|
+| PR | [#205](https://github.com/telar-lab/otragh/pull/205) — squash merge شد |
+| SHA ادغام در `develop` | `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d` |
+| CI روی SHA سرشاخه | run `47667430123` — موفق |
+| بستهٔ Staging | run `47668005154` — موفق؛ SHA بسته `4ce8b7b1cd1efc6f842da7d0038a730494b43d82` |
+| وضعیت اعمال روی Staging | اعمال نشده؛ `release.json` هنوز بستهٔ قبلی (`4607ff5e`، run `47656001133`) را نشان می‌دهد |
+| بلاکر | تأیید Preflight مالک برای همان SHA بستهٔ Staging |
+| Production | فریز؛ هیچ deploy، dispatch، promotion، migration یا تغییر env انجام نشد |
+
+**گام بعدی مالک:** پس از اجرای دو کوئری فقط‌خواندنی پرداخت و صفر بودن هر دو، در `otragh-app/shared/.env` استیجینگ مقدارهای `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=4ce8b7b1cd1efc6f842da7d0038a730494b43d82` ثبت شود. پس از آن poller همان بسته را اعمال می‌کند و QC رفتاری انجام می‌شود.
+
+**بازگشت:** باشگاه با `club_settings.is_enabled = false` خاموش است؛ هر دو migration تابع `down()` دارند و بازگشت شاخهٔ انتشار به commit قبلی `deploy/staging` بستهٔ پیشین را برمی‌گرداند.

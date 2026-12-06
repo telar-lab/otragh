@@ -1,77 +1,77 @@
-# Staging Release & Quality Checkpoint — 2026-12-06
+# چک‌پوینت انتشار و کیفیت Staging — ۲۰۲۶-۱۲-۰۶
 
-## Executive status
+## وضعیت اجرایی
 
-**Current Staging package identity and basic backend health: PASS by owner-supplied runtime evidence. Functional smoke: PARTIAL PASS. Payment settlement: NOT TESTED. Desktop QA: PENDING. Production: FROZEN / NO TOUCH.**
+**هویت بستهٔ فعلی Staging و سلامت پایهٔ بک‌اند: قبول بر اساس شاهد ارائه‌شده توسط مالک. اسموک عملکردی: قبول نسبی. تسویهٔ پرداخت: تست نشده. QC دسکتاپ: در انتظار. Production: فریز / بدون دست‌زدن.**
 
-## Exact repository and release evidence
+## شواهد دقیق مخزن و انتشار
 
-- Repository: `telar-lab/otragh`.
-- Current Develop HEAD at checkpoint: `1ff748a288e23055334a16c0139675a5665cfde2`.
-- Official Backend CI and cPanel release workflow #146 / run `47576082332`: **SUCCESS**, event `workflow_dispatch`, source ref `develop`, exact source SHA above.
-- Staging package branch HEAD: `d2df8b106554f206f086fefc98bc570c5abc8954`.
-- `public/release.json`: source commit `1ff748a288e23055334a16c0139675a5665cfde2`, source ref `develop`, build run `47576082332`, built at `2026-12-05T22:19:49Z`.
-- Owner reports both read-only Staging DB preflight counts were zero and private Staging environment approval was bound to this exact package SHA. No private environment values were requested or recorded.
-- Owner confirms Staging Cron Poller row 1 was restored to its original command and `* * * * *` schedule. Staging Scheduler/Queue rows were not changed. Production Cron was not touched.
-- Owner supplied `/release.json`, `/up` = `Application up`, and healthy `/api/v1/meta` output. Backend reports API version `1.0.0`, timezone `Asia/Tehran`, display money unit `toman`.
-- These are owner-supplied runtime responses. They do not independently prove the active cPanel release marker, the exact frontend asset hashes served to the browser, or full application behavior.
+- مخزن: `telar-lab/otragh`.
+- HEAD فعلی `develop` در این چک‌پوینت: `1ff748a288e23055334a16c0139675a5665cfde2`.
+- Workflow رسمی «Backend CI and cPanel release» شمارهٔ ۱۴۶ / run `47576082332`: **موفق**، رویداد `workflow_dispatch`، منبع `develop`، SHA دقیق بالا.
+- HEAD شاخهٔ بستهٔ Staging: `d2df8b106554f206f086fefc98bc570c5abc8954`.
+- `public/release.json`: source commit برابر `1ff748a288e23055334a16c0139675a5665cfde2`، source ref برابر `develop`، build run برابر `47576082332`، زمان ساخت `2025-12-05T22:19:49Z`.
+- مالک گزارش داد هر دو شمارش فقط‌خواندنی Preflight دیتابیس Staging صفر بوده و تأیید خصوصی محیط Staging به همین SHA بسته گره خورده است. هیچ مقدار خصوصی محیط درخواست یا ثبت نشد.
+- مالک تأیید کرد ردیف ۱ Cron Poller استیجینگ به دستور و زمان‌بندی اصلی `* * * * *` برگشته است. ردیف‌های Scheduler/Queue استیجینگ تغییر نکردند و Cron پروداکشن دست نخورد.
+- مالک خروجی‌های `/release.json`، `/up` با مقدار `Application up` و `/api/v1/meta` سالم را ارائه کرد. بک‌اند نسخهٔ API `1.0.0`، منطقهٔ زمانی `Asia/Tehran` و واحد پول نمایشی `toman` را گزارش می‌کند.
+- این‌ها پاسخ‌های زمان اجرای ارائه‌شده توسط مالک هستند. آن‌ها به‌تنهایی نشانگر فعال بودن دقیق بستهٔ cPanel، هش دارایی‌های فرانت‌اند که به مرورگر سرو می‌شود، یا رفتار کامل برنامه نیستند.
 
-## Owner-reported mobile Staging smoke — 2026-12-06
+## اسموک موبایل Staging به گزارش مالک — ۲۰۲۶-۱۲-۰۶
 
-Repeated iPhone/mobile-browser testing was reported across multiple attempts:
+تست مکرر روی iPhone و مرورگر موبایل در چند تلاش گزارش شد:
 
-| Scenario | Status | Evidence / qualification |
+| سناریو | وضعیت | شاهد / توضیح |
 |---|---|---|
-| Admin login, logout, re-login | PASS with one transient anomaly | Repeated cycles generally succeeded |
-| Admin data loading | PASS | Owner reports complete data load |
-| Create invoice | PASS | Owner completed flow |
-| Create customer | PASS | Owner completed flow |
-| Invoice SMS send | PASS as owner-reported | Provider delivery diagnostics not independently inspected |
-| Create payment gateway link | PASS | Link creation succeeded |
-| Open actual gateway payment page | PASS | Redirect/page opened successfully |
-| Complete payment and server-side verification | NOT TESTED | Owner explicitly did not pay; no settlement/callback/verify claim |
-| Create food categories and menu items | PASS | Owner completed flows |
-| Refresh invoice form after selecting customer/items | PASS | Selected data remained after refresh |
-| Customer login and storefront order creation | PASS | Owner completed order flow |
-| Customer account data synchronization | PASS | Owner reports current account data |
-| Transient `session is not valid` on login page | OBSERVED ONCE / UNREPRODUCED | Refresh + retry succeeded; did not recur in later repeated tests; cause unknown |
-| Desktop/laptop smoke | PENDING | Owner plans to test when laptop is available |
+| ورود، خروج و ورود مجدد ادمین | قبول با یک ناهنجاری گذرا | چرخه‌های تکراری عموماً موفق بودند |
+| بارگذاری دادهٔ ادمین | قبول | مالک بارگذاری کامل داده را گزارش کرد |
+| ساخت فاکتور | قبول | مالک جریان را کامل کرد |
+| ساخت مشتری | قبول | مالک جریان را کامل کرد |
+| ارسال پیامک فاکتور | قبول بر اساس گزارش مالک | تشخیص تحویل سرویس‌دهنده به‌طور مستقل بررسی نشد |
+| ساخت لینک درگاه پرداخت | قبول | ساخت لینک موفق بود |
+| باز شدن صفحهٔ واقعی پرداخت درگاه | قبول | تغییر مسیر و باز شدن صفحه موفق بود |
+| تکمیل پرداخت و تأیید سمت سرور | تست نشده | مالک صریحاً پرداخت نکرد؛ هیچ ادعایی دربارهٔ تسویه، callback یا verify نیست |
+| ساخت دستهٔ غذا و آیتم منو | قبول | مالک جریان‌ها را کامل کرد |
+| نوسازی فرم فاکتور پس از انتخاب مشتری/آیتم‌ها | قبول | دادهٔ انتخاب‌شده پس از نوسازی باقی ماند |
+| ورود مشتری و ساخت سفارش در فروشگاه | قبول | مالک جریان سفارش را کامل کرد |
+| همگام‌سازی دادهٔ حساب مشتری | قبول | مالک دادهٔ فعلی حساب را گزارش کرد |
+| پیام گذرای `session is not valid` در صفحهٔ ورود | یک‌بار مشاهده شد / بازتولید نشد | نوسازی و تلاش مجدد موفق بود و در تست‌های بعدی تکرار نشد؛ علت نامشخص است |
+| اسموک دسکتاپ/لپ‌تاپ | در انتظار | مالک در دسترس بودن لپ‌تاپ را اعلام کرده است |
 
-The session message is a one-off anomaly, not a confirmed defect and not proven fixed. Do not diagnose it by guess or change code without reproducible evidence. Prefer automated auth/session regression and the existing Staging Admin Auth smoke workflow.
+پیام نشست یک ناهنجاری یک‌باره است، نه نقص تأییدشده و نه اثبات‌شده که رفع شده. آن را با حدس تشخیص ندهید و بدون شاهد قابل بازتولید کد را تغییر ندهید. ترجیحاً از رگرسیون خودکار احراز هویت/نشست و workflow موجود اسموک احراز هویت ادمین Staging استفاده شود.
 
-## Automated quality and delivery policy — new mandatory rule
+## کیفیت خودکار و قانون اجباری تحویل
 
-The project policy is now being formalized: no feature, fix, refactor or configuration change may be merged into Develop or published to Staging without appropriate automated tests and successful CI on the exact SHA.
+سیاست پروژه اکنون رسمی می‌شود: هیچ فیچر، رفع باگ، بازآرایی یا تغییر پیکربندی بدون تست خودکار مناسب و CI سبز روی همان SHA نباید به `develop` ادغام یا روی Staging منتشر شود.
 
-- Test-first is mandatory: Bug = reproducing regression test first; Feature = acceptance tests before implementation.
-- CI must run for every Pull Request and every Push to `develop`, without path filters.
-- Staging publishing must run all quality gates before packaging/publishing; a failed test blocks the release.
-- No weakening/skipping/removing tests, assertions, secret scans, security gates or dependency audits to obtain a green result.
-- Each change must include tests at the appropriate layer (PHPUnit/API, frontend unit/component, browser E2E/Playwright, DB/MySQL integration, payment/SMS mocks/contracts).
-- CI success is not Staging runtime acceptance and does not authorize Production.
-- All AI agents must read root `AGENTS.md` and `docs/operations/QUALITY_GATE_POLICY_FA.md`, perform implementation and automated testing themselves, and document evidence.
-- No agent may routinely ask the owner to open F12 or inspect Console/Network/HAR/Cookies/Tokens. Agents must use CI, automated browser tests, API tests, safe Staging diagnostics and sanitized logs first.
-- Branch protection/rulesets must require the CI check before merge. Issue #39 remains the governance dependency until an authorized Owner/Admin enables and verifies required checks; until then CI runs, but GitHub does not technically block a merge with pending/failed checks.
+- تست‌اول اجباری است: باگ = ابتدا تست رگرسیون بازتولیدکننده؛ فیچر = ابتدا تست‌های پذیرش.
+- CI باید برای هر Pull Request و هر Push به `develop` و بدون فیلتر مسیر اجرا شود.
+- انتشار Staging باید پیش از بسته‌بندی/انتشار همهٔ گیت‌های کیفیت را اجرا کند؛ تست شکست‌خورده انتشار را متوقف می‌کند.
+- ضعیف‌کردن، skip کردن یا حذف تست‌ها، assertionها، اسکن Secret، گیت‌های امنیتی یا audit وابستگی‌ها برای گرفتن نتیجهٔ سبز ممنوع است.
+- هر تغییر باید در لایهٔ مناسب تست داشته باشد (PHPUnit/API، تست واحد/کامپوننت فرانت، E2E مرورگر/Playwright، یکپارچگی MySQL، mock/قرارداد پرداخت و پیامک).
+- موفقیت CI به معنی پذیرش زمان اجرای Staging نیست و مجوز Production نمی‌دهد.
+- همهٔ عامل‌های AI باید `AGENTS.md` ریشه و `docs/operations/QUALITY_GATE_POLICY_FA.md` را بخوانند، پیاده‌سازی و تست خودکار را خودشان انجام دهند و شاهد مستند کنند.
+- هیچ عاملی نباید به‌طور روتین از مالک بخواهد F12 یا Console/Network/HAR/Cookie/Token را باز کند. عامل‌ها باید اول از CI، تست‌های خودکار مرورگر، تست‌های API، تشخیص امن Staging و لاگ‌های پاک‌سازی‌شده استفاده کنند.
+- Branch Protection/Rulesets باید چک CI را پیش از ادغام الزامی کند. Issue #39 تا زمانی که Owner/Admin مجاز آن را فعال و تأیید نکند، وابستگی حاکمیتی باقی می‌ماند؛ تا آن زمان CI اجرا می‌شود ولی GitHub فنی مانع ادغام با چک در انتظار/ناموفق نمی‌شود.
 
-## Open acceptance and limits
+## پذیرش‌های باز و محدودیت‌ها
 
-- Mobile functional smoke is encouraging and owner-reported, but does not close all open Issues or replace issue-specific acceptance.
-- Payment-link creation and gateway redirect are accepted; actual payment, callback, server verification, settlement, retry/idempotency and reconciliation remain untested.
-- Desktop/laptop layout and browser smoke remain pending.
-- The one-off session anomaly remains monitor-only unless reproduced; automated session regression should be used.
-- Do not close Issues solely because CI or a generic smoke test passed; match each Issue's own acceptance criteria.
-- PR #32 Develop→Main remains **BLOCKED — DO NOT MERGE** until Main-only history is inventoried and reconciled.
-- Issue #39 branch protection / required CI checks remains an Owner/Admin action.
-- Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+- اسموک عملکردی موبایل امیدوارکننده و مبتنی بر گزارش مالک است، اما همهٔ Issueهای باز را نمی‌بندد و جای پذیرش اختصاصی هر Issue را نمی‌گیرد.
+- ساخت لینک پرداخت و تغییر مسیر درگاه پذیرفته شد؛ پرداخت واقعی، callback، تأیید سرور، تسویه، تلاش مجدد/idempotency و تطبیق هنوز تست نشده‌اند.
+- چیدمان و اسموک مرورگر دسکتاپ/لپ‌تاپ در انتظار است.
+- ناهنجاری یک‌بارهٔ نشست فقط تحت پایش است مگر بازتولید شود؛ باید از رگرسیون خودکار نشست استفاده شود.
+- Issueها را فقط به دلیل سبز شدن CI یا یک اسموک عمومی نبندید؛ معیار پذیرش همان Issue باید محقق شود.
+- PR #32 از Develop به Main همچنان **مسدود — ادغام نکنید** است تا تاریخچهٔ مخصوص Main فهرست و تطبیق شود.
+- Branch Protection / چک‌های CI الزامی مربوط به Issue #39 همچنان اقدام Owner/Admin است.
+- Production و `deploy/production` همچنان **فریز / بدون دست‌زدن** هستند.
 
-## Next actions
+## اقدامات بعدی
 
-1. Add mandatory all-PR/all-Develop CI triggers and the cross-agent quality policy to the repository; validate via PR CI and post-merge CI.
-2. Require the Backend quality check in GitHub branch protection/rulesets through an authorized Owner/Admin, tracked under Issue #39.
-3. Continue repository Issue/Branch audit only after refreshing live GitHub state; do not close behavior-dependent Issues without exact acceptance evidence.
-4. Complete desktop smoke when owner has laptop access; keep the request to simple user-visible behavior only, never DevTools.
-5. Test payment lifecycle with Zibal Sandbox/mocks and no real-money charge before claiming end-to-end payment acceptance.
+1. تریگرهای اجباری CI برای همهٔ PRها و همهٔ Pushهای `develop` و سیاست کیفیت بین‌عاملی را به مخزن اضافه کنید؛ با CI همان PR و CI پس از ادغام اعتبارسنجی شود.
+2. چک «Backend quality» را از طریق Owner/Admin مجاز در Branch Protection/Rulesets گیت‌هاب الزامی کنید؛ پیگیری در Issue #39.
+3. ممیزی Issue/Branch مخزن را فقط پس از تازه‌سازی وضعیت زندهٔ GitHub ادامه دهید؛ Issueهای وابسته به رفتار را بدون شاهد دقیق پذیرش نبندید.
+4. وقتی مالک به لپ‌تاپ دسترسی داشت اسموک دسکتاپ را کامل کنید؛ درخواست فقط رفتار سادهٔ قابل مشاهده برای کاربر باشد، هرگز DevTools.
+5. چرخهٔ پرداخت را با Zibal Sandbox/mock و بدون کسر پول واقعی تست کنید، پیش از ادعای پذیرش end-to-end پرداخت.
 
-## Safety boundary
+## مرز ایمنی
 
-No Production files, DB, Cron, secrets, release branch or deployment were changed. No real payment was made. No manual database writes/migrations were performed.
+هیچ فایل، دیتابیس، Cron، Secret، شاخهٔ انتشار یا استقرار Production تغییر نکرد. هیچ پرداخت واقعی انجام نشد. هیچ نوشتن دستی در دیتابیس یا migration دستی انجام نشد.
