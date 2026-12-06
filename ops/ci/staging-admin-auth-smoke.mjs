@@ -1,10 +1,12 @@
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 
 const baseUrlValue = process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir';
 const baseUrl = baseUrlValue.endsWith('/') ? baseUrlValue.slice(0, -1) : baseUrlValue;
 const usernameInput = process.env.STAGING_ADMIN_USERNAME;
 const passwordInput = process.env.STAGING_ADMIN_PASSWORD;
 const iterations = Number(process.env.STAGING_AUTH_SMOKE_ITERATIONS || 20);
+const browserName = process.env.STAGING_AUTH_BROWSER || 'chromium';
+const browserType = browserName === 'firefox' ? firefox : browserName === 'chromium' ? chromium : null;
 
 // Match the production AuthModal behavior: the visible admin phone/trigger is
 // resolved to the backend account username "admin" before the API request.
@@ -57,12 +59,16 @@ if (!username || !password) {
   console.error('Missing required GitHub Actions secrets: STAGING_ADMIN_USERNAME and STAGING_ADMIN_PASSWORD.');
   process.exit(2);
 }
+if (!browserType) {
+  console.error('STAGING_AUTH_BROWSER must be chromium or firefox.');
+  process.exit(2);
+}
 if (!Number.isInteger(iterations) || iterations < 1 || iterations > 30) {
   console.error('STAGING_AUTH_SMOKE_ITERATIONS must be an integer from 1 to 30.');
   process.exit(2);
 }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await browserType.launch({ headless: true });
 const failures = [];
 
 try {
@@ -244,4 +250,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`Staging Admin auth smoke passed: ${iterations} independent login/session/logout cycles.`);
+console.log(`Staging Admin auth smoke passed in ${browserName}: ${iterations} independent login/session/logout cycles.`);

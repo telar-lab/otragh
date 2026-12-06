@@ -11,12 +11,23 @@ export async function bootstrapSession(
   wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds)),
 ): Promise<SessionBootstrapResult> {
+  let unauthenticatedChecks = 0;
+
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const user = await fetchSession();
-      return user
-        ? { status: 'authenticated', user }
-        : { status: 'unauthenticated' };
+      if (user) {
+        return { status: 'authenticated', user };
+      }
+
+      // A single /me 401 can be caused by a transient cookie/session
+      // bootstrap race. Confirm it once before allowing the route guard
+      // to redirect the user or an Admin endpoint to trigger logout.
+      unauthenticatedChecks += 1;
+      if (unauthenticatedChecks >= 2 || attempt === 2) {
+        return { status: 'unauthenticated' };
+      }
+      await wait(300);
     } catch (error) {
       // Authorization and non-retryable client errors are not session expiry.
       // Keep them visible without repeatedly issuing the same forbidden request.
@@ -51,11 +62,23 @@ export type AdminSessionCheckResult =
  */
 export async function checkAdminSession(
   fetchSession: () => Promise<User | null>,
+  wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds)),
 ): Promise<AdminSessionCheckResult> {
   try {
     const user = await fetchSession();
-    return user?.role === 'admin'
-      ? { status: 'authenticated', user }
+    if (user?.role === 'admin') {
+      return { status: 'authenticated', user };
+    }
+    if (user) {
+      return { status: 'unauthenticated' };
+    }
+
+    // Do not turn one transient /me 401 into an Admin logout.
+    await wait(300);
+    const confirmation = await fetchSession();
+    return confirmation?.role === 'admin'
+      ? { status: 'authenticated', user: confirmation }
       : { status: 'unauthenticated' };
   } catch (error) {
     return { status: 'unavailable', error };
@@ -68,10 +91,19 @@ export async function checkAdminSession(
  */
 export async function confirmAdminSession(
   fetchSession: () => Promise<User | null>,
+  wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds)),
 ): Promise<User> {
   let user: User | null;
   try {
     user = await fetchSession();
+    if (!user) {
+      // Login has just rotated and persisted the session. A first /me 401
+      // can still be a short-lived browser/session-store race; confirm once
+      // before rejecting valid credentials and leaving the user at sign-in.
+      await wait(300);
+      user = await fetchSession();
+    }
   } catch (error) {
     throw new ApiError(
       'ورود انجام شد، اما تأیید نشست مدیریت از سرور ممکن نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
