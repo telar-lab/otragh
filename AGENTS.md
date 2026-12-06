@@ -178,3 +178,10 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 - اگر فقط دسترسی خصوصی مالک لازم است، یک اقدام مشخص و حداقلی درخواست کنید؛ مالک مسئول تحلیل فنی یا اجرای تست‌های فنی نیست.
 - Required status check در Branch protection/Ruleset باید از طریق Issue #39 توسط Owner/Admin اعمال شود. تا زمان تأیید آن، محدودیت Merge از نظر فنی تضمین نشده و باید صریحاً اعلام شود.
 - Definition of Done و حداقل تست‌ها در سند سیاست کیفیت آمده است. هیچ تسکی بدون تست/CI/مستندات/Handoff کامل نیست.
+
+
+## Current Admin session reliability investigation (2026-12-06)
+
+For any agent or chat continuing the intermittent Firefox/Admin false-logout investigation, read [docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md) first. It is the self-contained, cross-agent source of truth for the reported behavior, merged mitigations, current PR and CI run IDs, live-origin failure evidence, relevant code paths, unconfirmed hypotheses, safety boundaries, required regression tests, and Definition of Done.
+
+Do not ask the owner to collect browser DevTools, HAR, cookies, tokens, or routine diagnostics. Continue autonomously through implementation, regression testing, CI retries, and documentation updates. Do not weaken authentication/rate limits or change Production. Do not claim resolution until the documented Definition of Done is met.
