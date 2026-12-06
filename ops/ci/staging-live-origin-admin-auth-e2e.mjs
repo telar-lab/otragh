@@ -221,8 +221,20 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
     });
     return response.status;
   });
-  const rememberCookies = (await page.context().cookies(baseUrl))
+  const browserCookies = await page.context().cookies(baseUrl);
+  const rememberCookies = browserCookies
     .filter((cookie) => cookie.name.startsWith('remember_web_'))
+    .map((cookie) => ({
+      name: cookie.name,
+      expires: cookie.expires,
+      domain: cookie.domain,
+      path: cookie.path,
+      sameSite: cookie.sameSite,
+      httpOnly: cookie.httpOnly,
+      secure: cookie.secure,
+    }));
+  const sessionCookies = browserCookies
+    .filter((cookie) => cookie.name.toLowerCase().includes('session'))
     .map((cookie) => ({
       name: cookie.name,
       expires: cookie.expires,
@@ -241,8 +253,9 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
       immediateMeStatus: result.meStatus,
       postIdleMeStatus,
       rememberCookies,
+      sessionCookies,
       logoutSetCookies,
-      recentRememberCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-20),
+      recentAuthCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
     }));
     throw new Error(
       `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (immediateMe=${result.meStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}).`,
@@ -268,7 +281,7 @@ async function runBrowser(browserName, browserType) {
         const cookies = headers
           .filter((header) => header.name.toLowerCase() === 'set-cookie')
           .map((header) => safeCookieMetadata(header.value))
-          .filter((cookie) => cookie.name.startsWith('remember_web_'));
+          .filter((cookie) => cookie.name.startsWith('remember_web_') || cookie.name.toLowerCase().includes('session'));
         if (cookies.length > 0) {
           cookieEvents.push({
             path: new URL(response.url()).pathname,
