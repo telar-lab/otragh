@@ -787,3 +787,16 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 - Login rate limits are intentional security controls; respect `Retry-After`, never disable or weaken them.
 - No Production or `deploy/production` changes. Staging publication/deployment remains subject to existing owner-controlled cPanel/poller/preflight/approval procedures. CI is not runtime acceptance.
 - All agents must continue ordinary implementation/test/CI iterations without asking the owner for repeated “continue” confirmations. Do not request F12/HAR/cookies/tokens. Update the handoff, this context, AGENTS.md, GitHub issue/PR notes, and Notion continuity log as evidence changes.
+
+
+## 2026-12-06 later checkpoint — session concurrency fix implemented; CI green
+
+- Active PR #196: https://github.com/telar-lab/otragh/pull/196
+- Latest exact code head: `4eb8e5d3c7abede32eee8a35e89155fdfe9602ed`.
+- Real-origin evidence: an authenticated `/api/v1/admin/orders` response arrived after logout and reissued session + remember cookies; separate runs sometimes saw a later `/api/v1/me` 200 after an immediate 401. This supports a same-session concurrent response/write race.
+- Fix: `AppServiceProvider` marks Admin/auth/CSRF routes with Laravel route-level session blocking (`block(30,30)`); `session.block_store` defaults to database using the existing `cache_locks` table.
+- Test environment uses the array lock store for SQLite tests; the MySQL group explicitly tests the database lock store. The backend-quality workflow includes both the MySQL Admin session persistence and cache-lock tests.
+- Exact-head Backend quality run #47638114442 passed: frontend type-check/unit/build, backend quality, feature tests, MySQL idempotency, payment concurrency, Admin session persistence, MySQL session lock acquisition, and dependency audit.
+- Live-origin workflow #47638114435 passed syntax validation and correctly skipped the actual Staging job on PR. The live acceptance job is manual-only after approved Staging deployment, because the PR backend code is not yet deployed to Staging.
+- No deployment occurred. Production remains FROZEN / NO TOUCH. Do not claim final runtime resolution until post-deployment Chromium and Firefox live-origin tests pass.
+- Full cross-agent handoff: [ADMIN_SESSION_RELIABILITY_HANDOFF.md](operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md).
