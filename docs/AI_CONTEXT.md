@@ -1,31 +1,37 @@
 # وضعیت فعلی مخزن و پروژه — ۲۰۲۶-۱۲-۰۶
 
-> بخش‌های انگلیسی پایین‌تر، آرشیو تاریخی همان روزها هستند و بازنویسی نمی‌شوند؛ **وضعیت معتبر، همین بخش فارسی بالاست.** از این پس همهٔ مستندات و گزارش‌های جدید فارسی نوشته می‌شوند (قانون در `AGENTS.md`).
+> **این بخش وضعیت معتبر فعلی است.** چک‌پوینت‌های پایین‌تر صرفاً تاریخچه‌اند. مستندات جدید و گزارش‌های وضعیت به فارسی نگهداری می‌شوند.
 
-## وضعیت فعلی (به‌روزرسانی عصر ۲۰۲۶-۱۲-۰۶)
+## مخزن و نسخه‌ها
 
 - مخزن: `telar-lab/otragh`.
-- HEAD فعلی `develop`: `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d` — squash merge فیچر «باشگاه مشتریان با کیوآر» از PR #205.
-- CI روی SHA سرشاخهٔ PR (`6c2888cb`): run `47667430123` موفق؛ تست‌های باشگاه ۲۸ تست / ۱۱۵ assertion و کل بک‌اند ۳۸۲ تست / ۲۳۰۶ assertion، Pint و PHPStan پاک، فرانت ۱۴۶ تست و build موفق.
-- بستهٔ Staging با workflow «Backend CI and cPanel release» ساخته شد: run `47668005154` موفق، SHA بستهٔ `deploy/staging` = `4ce8b7b1cd1efc6f842da7d0038a730494b43d82`.
-- **این بسته روی Staging اعمال نشده است.** `dev.otragh3.ir/release.json` همچنان بستهٔ قبلی (`4607ff5e`، run `47656001133`) را گزارش می‌کند.
-- بلاکر فقط یک مورد است: تأیید Preflight مالک که به همان SHA بسته گره می‌خورد. پس از دو کوئری فقط‌خواندنی پرداخت با نتیجهٔ صفر، در `otragh-app/shared/.env` استیجینگ باید `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=4ce8b7b1cd1efc6f842da7d0038a730494b43d82` ثبت شود.
-- گزارش تفصیلی این انتشار: `docs/release/CUSTOMER_CLUB_STAGING_RELEASE_2026-12-06_FA.md`؛ گزارش فیچر: `docs/features/customer-club/REPORT_FA.md`.
-- باشگاه به‌صورت پیش‌فرض خاموش است (`club_settings.is_enabled = false`) و پس از اعمال بسته باید از تب ادمین استیجینگ روشن شود.
-- تصمیم‌های باز مالک: اقتصاد نهایی آفرها، لینک رسمی نظر گوگل‌مپ، متن تأییدشدهٔ پیامک‌ها، و انتخاب حالت `rules` یا `llm` برای دستیار منو.
-- **Production و `deploy/production` فریز مطلق هستند.** هیچ deploy، dispatch، promotion، migration یا تغییر env روی Production انجام نشده است.
+- HEAD فعلی `develop`: `12d0d9ecff71dc838fed18148380ce06a33e48ef`.
+- PR #206 با merge commit `70a7fe2221be88c9b15acb2df6ae9afd46992f46` ادغام شد و اصلاح هماهنگی درخواست‌های API/CSRF در Develop قرار دارد.
+- CI پس از ادغام روی HEAD فعلی: Backend quality run [#47671205410](https://github.com/telar-lab/otragh/actions/runs/47671205410) **SUCCESS**.
+- Live-Origin workflow پس از push ادغام [#47671196903](https://github.com/telar-lab/otragh/actions/runs/47671196903) برای syntax و response-order validation موفق شد؛ job واقعی `live-origin-auth` به‌علت رویداد push عمداً **SKIPPED** بود. این run پذیرش واقعی مرورگر روی Staging محسوب نمی‌شود.
 
+## وضعیت واقعی Staging
 
-## وضعیت باگ نشست مدیریت — PR #206
+- طبق یادداشت runtime [CUSTOMER_CLUB_STAGING_APPLIED_2026-12-06_FA.md](docs/release/CUSTOMER_CLUB_STAGING_APPLIED_2026-12-06_FA.md)، runtime فعلی `https://dev.otragh3.ir` منبع `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`، ref برابر `develop` و build run برابر `47668005154` را گزارش می‌کند.
+- شاخهٔ `deploy/staging` در این بسته SHA `4ce8b7b1cd1efc6f842da7d0038a730494b43d82` دارد.
+- این بسته فعال است و اصلاح route-level session locking از PR #196 را شامل می‌شود؛ اما قبل از merge شدن PR #206 ساخته شده و **اصلاح فرانت‌اند PR #206 را ندارد**.
+- باشگاه مشتریان در همین بسته عمداً با Feature Flag خاموش است (`club_settings.is_enabled = false`). این وضعیت مستقل از باگ نشست مدیریت است و در این کار نباید تغییر کند.
+- Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند.
 
-- اجرای Live-Origin شمارهٔ ۳۳ ([#47665797954](https://github.com/telar-lab/otragh/actions/runs/47665797954)) روی Staging قدیمی‌تر، در چرخهٔ سوم Chromium شکست خورد.
-- شواهد: درخواست خروج با ۲۰۰ تمام شد؛ درخواست فوری و درخواست پس از مکث به `/api/v1/me` هر دو ۴۰۱ گرفتند؛ اما پاسخ یک درخواست قبلی `GET /api/v1/admin/orders` بعد از پاسخ خروج رسید و کوکی نشست و Remember را دوباره نوشت.
-- این شواهد یک race در ترتیب رسیدن پاسخ HTTP و کوکی‌ها را نشان می‌دهد، نه احراز هویت مجدد سمت سرور پس از خروج. پاسخ قدیمی می‌تواند در صورت ورود مجدد سریع، کوکی نشست جدید را با مقدار قبلی جایگزین کند.
-- اصلاح قفل نشست سمت Laravel در PR #196 با SHA `bd2a84174ffdfba777d94234275f8999a88b0e72` ادغام شده و جدّ فعلی Develop است؛ بنابراین ادعای قبلی مبنی بر اینکه نسخهٔ Staging حتماً فاقد route lock بوده، صحیح نبود.
-- PR #206: [مشاهده در GitHub](https://github.com/telar-lab/otragh/pull/206)، شاخهٔ `fix/admin-auth-transition-request-drain`. هماهنگ‌کنندهٔ درخواست‌های API و CSRF اضافه شده است: درخواست‌های عادی از Web Locks اشتراکی و تغییرات ورود/خروج از قفل انحصاری استفاده می‌کنند تا پاسخ‌های قدیمی قبل از تغییر نشست تمام شوند؛ در نبود Web Locks، صف محلی همان تب فعال است. ورود/خروج مدیر و مشتری از این مسیر عبور می‌کنند و پنل مدیریت با شروع خروج فوراً از نمای محافظت‌شده خارج می‌شود.
-- تست Live-Origin دکمهٔ واقعی خروج پنل را کلیک می‌کند، صفحهٔ قبلی را باز نگه می‌دارد و بلافاصله در صفحهٔ جدیدِ همان Browser Context ورود بعدی را انجام می‌دهد؛ سپس پاسخ‌های دیررس درخواست‌های شروع‌شده پیش از logout و Set-Cookie دیررس را با زمان شروع و دریافت مقایسه می‌کند، بدون ثبت مقدار کوکی.
-- CI دقیق HEAD شاخه `4bda2f669013ceef7d5ab28a63deff5275c78960`: Backend quality run [#47670275638](https://github.com/telar-lab/otragh/actions/runs/47670275638) و Live-Origin validator [#47670275689](https://github.com/telar-lab/otragh/actions/runs/47670275689) هر دو موفق شدند؛ job واقعی Staging در PR طبق انتظار اجرا نشده است.
-- پذیرش نهایی هنوز باز است: پس از ادغام PR #206 باید بستهٔ تازه از SHA ادغام‌شده ساخته شود، Preflight و تأیید مالک برای همان SHA انجام شود، runtime فعال روی Staging تأیید شود و سپس ۲۰ چرخه در Chromium و ۲۰ چرخه در Firefox بدون پاسخ دیررس، با خروج پایدار و ورود مجدد موفق اجرا شوند.
+## باگ نشست مدیریت و اصلاح ادغام‌شده
+
+- Live-Origin run #33 ([#47665797954](https://github.com/telar-lab/otragh/actions/runs/47665797954)) روی runtime قبلی شکست خورد: logout با ۲۰۰ تمام شد، `/api/v1/me` بلافاصله و پس از مکث ۴۰۱ بود، اما پاسخ درخواست قبلی `GET /api/v1/admin/orders` پس از logout رسید و کوکی نشست و Remember را دوباره نوشت.
+- این شواهد race در ترتیب رسیدن پاسخ HTTP و کوکی را نشان می‌دهد، نه احراز هویت مجدد سمت سرور. اصلاح route lock در PR #196 از قبل در runtime `e344c5c1` وجود دارد؛ بنابراین نبودن route lock علت این run نبود.
+- PR #206 اکنون در Develop ادغام شده است. هماهنگ‌کنندهٔ درخواست‌های هم‌مبدأ API و CSRF، Web Locks اشتراکی برای ترافیک عادی و قفل انحصاری برای ورود/خروج (به‌همراه fallback محلی) را اضافه می‌کند. ورود/خروج مدیر و مشتری از آن عبور می‌کنند و پنل مدیریت با شروع logout فوراً از نمای محافظت‌شده خارج می‌شود.
+- Live-Origin E2E دکمهٔ واقعی خروج پنل را کلیک می‌کند، صفحهٔ قبلی را باز نگه می‌دارد و بلافاصله در صفحهٔ جدیدِ همان Browser Context ورود بعدی را انجام می‌دهد؛ سپس پاسخ‌های دیررس درخواست‌های شروع‌شده پیش از logout و Set-Cookie دیررس را با timestamp تشخیص می‌دهد، بدون ثبت مقدار کوکی.
+- CI دقیق پیش از ادغام: Backend quality #47670747163 و Live-Origin validator #47670747079 هر دو موفق بودند. CI پس از ادغام روی Develop نیز #47671205410 موفق شد.
+
+## گام بعدی — انتشار نسخهٔ اصلاح‌شده روی Staging
+
+- بستهٔ فعلی Staging از منبع `e344c5c1` است و PR #206 را ندارد. باید بستهٔ تازه از HEAD فعلی Develop یعنی `12d0d9ecff71dc838fed18148380ce06a33e48ef` ساخته و فعال شود.
+- انتشار فقط از مسیر مالک: توقف موقت **فقط** Cron poll/deploy ردیف ۱ استیجینگ؛ dispatch دستی workflow **Backend CI and cPanel release** روی ref دقیق `develop`؛ بررسی SHA و manifest بسته؛ اجرای دو Preflight فقط‌خواندنی (هر دو باید صفر باشند)؛ ثبت تأیید خصوصی برای همان SHA؛ بازگرداندن فقط poller ردیف ۱ به فرمان و زمان‌بندی اصلی؛ سپس تأیید runtime identity/health.
+- پس از تأیید اینکه `/release.json` دقیقاً SHA بستهٔ جدید را نشان می‌دهد، Live-Origin Admin auth E2E را دستی اجرا کنید. معیار پذیرش: ۲۰ چرخه در Chromium و ۲۰ چرخه در Firefox، logout پایدار، نبود پاسخ دیررس Admin با ۲۰۰ یا Set-Cookie، حذف Remember cookie، ورود بعدی موفق و بدون page error.
+- به Scheduler/Queue استیجینگ یا Cronهای Production دست نزنید. هیچ پرداخت واقعی یا SMS واقعی اجرا نشود.
 
 
 ---

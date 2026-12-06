@@ -1,15 +1,16 @@
-## ۲۰۲۶-۱۲-۰۶ — آخرین وضعیت بستهٔ Staging و اصلاح نشست مدیریت
+## ۲۰۲۶-۱۲-۰۶ — وضعیت فعال Staging و انتشار اصلاح نشست مدیریت
 
-- HEAD فعلی Develop: `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`.
-- اجرای رسمی ساخت بستهٔ Staging [#47668005154](https://github.com/telar-lab/otragh/actions/runs/47668005154) موفق بود. SHA شاخهٔ `deploy/staging` برابر `4ce8b7b1cd1efc6f842da7d0038a730494b43d82` و `public/release.json` آن منبع `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`، ref برابر `develop` و build run برابر `47668005154` را ثبت می‌کند.
-- طبق آخرین گزارش مالک در مستندات پروژه، این بسته هنوز روی `dev.otragh3.ir` اعمال نشده و runtime `/release.json` همچنان بستهٔ قبلی با منبع `4607ff5e` و run `47656001133` را نشان می‌دهد. بنابراین صرف ساخته‌شدن package به معنی فعال‌شدن آن نیست.
-- برای فعال‌سازی بستهٔ `4ce8b7b1...`، بلاکر ثبت Preflight مالک روی SHA دقیق بسته است: دو شمارش فقط‌خواندنی دیتابیس باید صفر باشند و تأیید خصوصی در فایل env استیجینگ به همان SHA بسته متصل شود. هیچ Secret نباید در GitHub، Notion یا چت ثبت شود.
-- اجرای Live-Origin شمارهٔ ۳۳ [#47665797954](https://github.com/telar-lab/otragh/actions/runs/47665797954) پیش از ساخت بستهٔ جدید انجام شد. logout موفق بود، `/api/v1/me` بلافاصله و پس از مکث ۴۰۱ بود، اما پاسخ دیررس `GET /api/v1/admin/orders` بعد از logout کوکی نشست و Remember را دوباره نوشت.
-- اصلاح قفل نشست Laravel در PR #196 با SHA `bd2a84174ffdfba777d94234275f8999a88b0e72` در جدّ فعلی Develop وجود دارد و در runtime قبلیِ گزارش‌شده نیز حاضر بود؛ بنابراین شکست run #33 دلیل نبودن route lock نیست. مسئلهٔ مشاهده‌شده ترتیب رسیدن پاسخ HTTP و Set-Cookie در مرورگر است.
-- PR #206 [لینک](https://github.com/telar-lab/otragh/pull/206) هماهنگی درخواست‌های API/CSRF را قبل از تغییر نشست انجام می‌دهد. Live-Origin دکمهٔ واقعی خروج را اجرا می‌کند، صفحهٔ قبلی را باز نگه می‌دارد و بلافاصله در صفحهٔ جدید همان Browser Context ورود بعدی را می‌آزماید. Backend quality run #47670275638 و Live-Origin validator #47670275689 روی HEAD `4bda2f669013ceef7d5ab28a63deff5275c78960` موفق‌اند؛ پذیرش runtime هنوز باز است.
-- پس از ادغام PR #206 باید بستهٔ جدیدی از SHA ادغام‌شده ساخته شود؛ بستهٔ `4ce8b7b1...` شامل PR #206 نیست. سپس فقط طبق فرایند مالک: توقف موقت poller ردیف ۱ استیجینگ، بررسی SHA و manifest، اجرای دو Preflight فقط‌خواندنی (هر دو صفر)، ثبت تأیید خصوصی برای همان SHA، بازگرداندن poller به فرمان و زمان‌بندی اصلی، و تأیید runtime identity/health انجام شود. به Scheduler/Queue استیجینگ یا Cronهای Production دست نزنید.
-- پس از تأیید runtime، Live-Origin دستی روی SHA دقیق مستقرشده اجرا شود. معیار پذیرش: ۲۰ چرخهٔ ورود/خروج در Chromium و ۲۰ چرخه در Firefox، ۴۰۱ پایدار پس از خروج، نبود پاسخ دیررس Admin با ۲۰۰، حذف کوکی Remember، موفقیت ورود بعدی و نبود page error.
-- هیچ پرداخت واقعی یا پیامک واقعی در این تست مجاز نیست. Production و `deploy/production` **FROZEN / NO TOUCH** هستند.
+- runtime فعال `https://dev.otragh3.ir` طبق یادداشت [CUSTOMER_CLUB_STAGING_APPLIED_2026-12-06_FA.md](../release/CUSTOMER_CLUB_STAGING_APPLIED_2026-12-06_FA.md) منبع `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`، ref برابر `develop` و build run برابر `47668005154` را گزارش می‌کند.
+- SHA بستهٔ فعال در شاخهٔ `deploy/staging`: `4ce8b7b1cd1efc6f842da7d0038a730494b43d82`.
+- این بسته فعال است و route-level session lock مربوط به PR #196 را دارد؛ اما قبل از ادغام PR #206 ساخته شده و هماهنگ‌کنندهٔ API/CSRF و تغییرات UI logout در PR #206 را شامل نمی‌شود.
+- PR #206 با merge commit `70a7fe2221be88c9b15acb2df6ae9afd46992f46` ادغام شده است. Develop فعلی `12d0d9ecff71dc838fed18148380ce06a33e48ef` است و Backend quality پس از ادغام [#47671205410](https://github.com/telar-lab/otragh/actions/runs/47671205410) موفق شده است.
+- Live-Origin push run [#47671196903](https://github.com/telar-lab/otragh/actions/runs/47671196903) فقط syntax و response-order validator را اجرا کرد؛ job واقعی مرورگرها به‌علت push skip شد. بنابراین هنوز هیچ پذیرش runtime برای PR #206 ثبت نشده است.
+- اجرای Live-Origin شمارهٔ ۳۳ [#47665797954](https://github.com/telar-lab/otragh/actions/runs/47665797954) روی runtime قبلی نشان داد logout موفق است و `/api/v1/me` بلافاصله و پس از مکث ۴۰۱ می‌دهد، اما یک پاسخ دیررس Admin orders پس از logout کوکی نشست و Remember را دوباره نوشت.
+- برای آزمودن اصلاح، بستهٔ تازه باید از SHA دقیق Develop یعنی `12d0d9ecff71dc838fed18148380ce06a33e48ef` ساخته شود. بستهٔ فعلی `4ce8b7b1...` شامل PR #206 نیست.
+- فرایند مالک برای انتشار: توقف موقت **فقط** Cron poll/deploy ردیف ۱ استیجینگ؛ dispatch دستی workflow **Backend CI and cPanel release** روی ref دقیق `develop`; بررسی SHA و manifest؛ اجرای دو Preflight فقط‌خواندنی دیتابیس (هر دو باید صفر باشند)؛ ثبت تأیید خصوصی در env استیجینگ برای همان SHA بسته؛ بازگرداندن فقط poller ردیف ۱ به فرمان و زمان‌بندی اصلی؛ سپس تأیید runtime identity/health.
+- پس از تأیید `/release.json` runtime روی SHA بستهٔ جدید، Live-Origin دستی اجرا شود. معیار پذیرش: ۲۰ چرخهٔ ورود/خروج در Chromium و ۲۰ چرخه در Firefox، ۴۰۱ پایدار پس از logout، نبود پاسخ دیررس Admin با ۲۰۰ یا Set-Cookie، حذف Remember cookie، موفقیت ورود بعدی و نبود page error.
+- باشگاه مشتریان در runtime فعلی عمداً خاموش است (`club_settings.is_enabled = false`). این موضوع مستقل است؛ در این انتشار آن را روشن نکنید.
+- هیچ پرداخت واقعی یا SMS واقعی در تست مجاز نیست. Production و `deploy/production` **FROZEN / NO TOUCH** هستند.
 
 
 ---
