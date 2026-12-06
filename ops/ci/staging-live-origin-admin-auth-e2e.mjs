@@ -173,8 +173,46 @@ async function logoutThroughSameOrigin(page, browserName, cycle) {
       `${browserName} cycle ${cycle}: logout roundtrip failed (csrf=${result.csrfStatus}, logout=${result.logoutStatus}, me=${result.meStatus}).`,
     );
   }
-}
 
+  // Authenticated Admin API responses can still be in flight when logout
+  // completes. Give those responses time to finish, then verify that neither
+  // a late remember-cookie refresh nor the recaller can restore the session.
+  await page.waitForTimeout(1200);
+  const postIdleMeStatus = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/me', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    return response.status;
+  });
+  const rememberCookies = (await page.context().cookies(baseUrl))
+    .filter((cookie) => cookie.name.startsWith('remember_web_'))
+    .map((cookie) => ({
+      name: cookie.name,
+      expires: cookie.expires,
+      domain: cookie.domain,
+      path: cookie.path,
+      sameSite: cookie.sameSite,
+      httpOnly: cookie.httpOnly,
+      secure: cookie.secure,
+    }));
+
+  if (postIdleMeStatus !== 401 || rememberCookies.length > 0) {
+    console.log(JSON.stringify({
+      browser: browserName,
+      cycle,
+      event: 'remember_cookie_survived_logout',
+      immediateMeStatus: result.meStatus,
+      postIdleMeStatus,
+      rememberCookies,
+    }));
+    throw new Error(
+      `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (me=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}).`,
+    );
+  }
+}
 async function runBrowser(browserName, browserType) {
   const browser = await browserType.launch({ headless: true });
   const context = await browser.newContext();
