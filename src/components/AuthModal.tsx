@@ -173,7 +173,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setOtpPurpose(purpose);
     setOtpPhone(normalized);
     setChallengeId(challenge.challenge_id);
-    setMaskedDestination(challenge.destination);
+    setMaskedDestination(challenge.destination ?? normalized);
     setTimer(120);
     setOtpStep(2);
     setUserOtpInput('');
@@ -199,7 +199,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         normalized,
         purpose,
         challenge,
-        'کد تأیید ارسال شد',
+        purpose === 'login' ? 'اگر شماره همراه واجد شرایط باشد، کد تأیید ارسال می‌شود.' : 'کد تأیید در صورت امکان ارسال می‌شود.',
       );
     } catch (err) {
       if (purpose === 'register' && err instanceof ApiError && err.status === 409) {
@@ -264,6 +264,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       adminLastAttemptedKeyRef.current = currentAttemptKey;
 
       if (err instanceof ApiError) {
+        if (err.code === 'ADMIN_SESSION_NOT_CONFIRMED') {
+          setError(err.message);
+          return;
+        }
+
         // If 429 (Too Many Requests) or 423 (Locked), immediately disable auto-login until page refresh:
         if (err.status === 429 || err.status === 423) {
           adminFailedAttemptsRef.current = AUTO_LOGIN_MAX_FAILED_ATTEMPTS;
@@ -480,11 +485,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const challenge = await requestAdminPasswordOtp({ username: adminResetUsername.trim() });
       setAdminResetChallengeId(challenge.challenge_id);
-      setMaskedDestination(challenge.destination);
+      setMaskedDestination('');
       setTimer(120);
       setOtpStep(2);
       setView('admin_forgot_verify');
-      setSuccess('اگر حساب واجد شرایط باشد، کد تأیید ارسال شد.');
+      setSuccess('اگر حساب واجد شرایط باشد، کد تأیید به شماره ثبت‌شده ارسال می‌شود.');
     } catch (err) {
       setError(mapApiError(err, 'درخواست بازیابی رمز ممکن نشد.'));
     } finally {
@@ -723,15 +728,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           ) : view === 'admin_forgot_verify' ? (
             <form onSubmit={handleAdminForgotReset} className="space-y-4">
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-1.5">
-                <div className="text-[11px] text-slate-500 font-medium">کد ۶ رقمی ارسال‌شده را وارد کنید:</div>
-                <div className="flex items-center justify-center">
-                  <span
-                    dir="ltr"
-                    className="text-xs sm:text-sm font-mono font-black text-slate-800 tracking-wider inline-block px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 shadow-2xs select-all"
-                    style={{ unicodeBidi: 'isolate' }}
-                  >
-                    {formatMaskedPhoneNumber(maskedDestination)}
-                  </span>
+                <div className="text-[11px] text-slate-500 font-medium">
+                  اگر حساب واجد شرایط باشد، کد تأیید به شماره ثبت‌شده ارسال می‌شود. در صورت دریافت کد، آن را وارد کنید.
                 </div>
               </div>
               <input

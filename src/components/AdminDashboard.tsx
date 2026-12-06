@@ -21,7 +21,7 @@ import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, aggregateSoldMenuItems, computePaymentGatewayShares, computeNextTabsAfterClose, type DashboardDateFilter, type DiscountMode } from '../utils';
+import { ADMIN_BROWSER_TAB_STRIP_CLASSES, formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, filterOrdersByDashboardRange, getDashboardOrdersForDisplay, aggregateSoldMenuItems, computePaymentGatewayShares, computeNextTabsAfterClose, type DashboardDateFilter, type DiscountMode } from '../utils';
 import { normalizePaymentStatus } from '../utils/paymentStatus';
 import {
   currencyLabel,
@@ -35,6 +35,10 @@ import {
   type MoneyUnit,
 } from '../utils/currency';
 import { ApiError } from '../api/client';
+import { fetchMe } from '../api/session';
+import { checkAdminSession } from '../api/sessionBootstrap';
+import { classifyAdminApiFailure } from '../adminAuthErrors';
+import { getInvoiceEditErrorMessage, validateInvoiceEditReason } from '../utils/adminOrderEdit';
 import {
   archiveCategory,
   archiveMenuItem,
@@ -59,6 +63,7 @@ import {
   createAdminOrder,
   fetchAdminOrder,
   fetchAdminOrders,
+  fetchAllAdminOrders,
   patchAdminOrder,
   sendAdminInvoiceSms,
   transitionAdminOrder,
@@ -267,6 +272,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   const [route] = useAppRoute();
   const isApiConnected = apiOnline || catalogFromApi;
+  const onLogoutRef = useRef(onLogout);
+  useEffect(() => {
+    onLogoutRef.current = onLogout;
+  }, [onLogout]);
   const [initialPosDraft] = useState(() => readAdminPosDraft(adminUserId));
   const [posDraftRestorePending, setPosDraftRestorePending] = useState(
     () => Boolean(initialPosDraft?.items.length),
@@ -275,6 +284,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>(route.adminTab || 'reports');
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
   const [dashboardApi, setDashboardApi] = useState<AdminDashboardData | null>(null);
+  const [dashboardApiFailed, setDashboardApiFailed] = useState(false);
 
   // Browser-style Multi-Tab Workspace state
   const [openTabs, setOpenTabs] = useState<AdminTab[]>(() => [route.adminTab || 'reports']);
@@ -568,6 +578,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [dashboardSingleDate, setDashboardSingleDate] = useState<string>(() => getTehranTodayDate());
   const [dashboardStartDate, setDashboardStartDate] = useState<string>(() => getTehranTodayDate());
   const [dashboardEndDate, setDashboardEndDate] = useState<string>(() => getTehranTodayDate());
+  const [appliedDashboardSingleDate, setAppliedDashboardSingleDate] = useState<string>(() => getTehranTodayDate());
+  const [appliedDashboardStartDate, setAppliedDashboardStartDate] = useState<string>(() => getTehranTodayDate());
+  const [appliedDashboardEndDate, setAppliedDashboardEndDate] = useState<string>(() => getTehranTodayDate());
   const [soldItemsViewMode, setSoldItemsViewMode] = useState<'all' | 'top5'>('all');
   const [soldItemsSortBy, setSoldItemsSortBy] = useState<'quantity' | 'revenue'>('quantity');
   const [customerFilter, setCustomerFilter] = useState<'all' | 'churn'>('all');
@@ -642,7 +655,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const catalogErrorMessage = (err: unknown, fallback: string): string => {
     if (err instanceof ApiError) {
       if (err.status === 409) return 'این رکورد توسط کاربر دیگری تغییر کرده است. لطفاً صفحه را تازه کنید.';
-      if (err.status === 401 || err.status === 403) return 'نشست مدیریت معتبر نیست. دوباره وارد شوید.';
+      const authFailure = classifyAdminApiFailure(err.status);
+      if (authFailure.message) return authFailure.message;
       if (err.status === 422 && err.errors?.phone?.[0]) return 'این شماره همراه قبلاً در سیستم ثبت شده است.';
       if (err.status === 422 && err.errors?.customer_code?.[0]) return err.errors.customer_code[0];
       if (err.message && err.message !== 'Request failed.') return err.message;
@@ -714,105 +728,97 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [serverOrdersMeta, setServerOrdersMeta] = useState<PageMeta | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersFetchFailed, setOrdersFetchFailed] = useState(false);
+  const ordersRefreshInFlightRef = useRef<Promise<void> | null>(null);
+  const ordersRefreshShowLoadingRef = useRef(false);
 
   const refreshAllOrders = useCallback(async (options?: { silent?: boolean }) => {
     if (!isApiConnected) return;
     const isSilent = Boolean(options?.silent);
+
+    // All entry points (initial load, manual refresh and polling) share one
+    // complete-history request. A visible caller can promote a silent request
+    // to the loading state without starting a competing pagination scan.
+    if (ordersRefreshInFlightRef.current) {
+      if (!isSilent) {
+        ordersRefreshShowLoadingRef.current = true;
+        setOrdersLoading(true);
+      }
+      return ordersRefreshInFlightRef.current;
+    }
+
+    ordersRefreshShowLoadingRef.current = !isSilent;
     if (!isSilent) {
       setOrdersLoading(true);
       setOrdersFetchFailed(false);
     }
-    try {
-      const orderRes = await fetchAdminOrders({ per_page: 100 });
-      const allFetchedMap = new Map<string, Order>();
-      // Deduplicate orders by id to avoid duplicates caused by shifting pagination
-      orderRes.orders.forEach(o => allFetchedMap.set(o.id, o));
 
-      const reportedLastPage = orderRes.meta.last_page || 1;
-      let hasError = false;
-
-      // Continue fetching while there are more pages.
-      // Even if reportedLastPage is 1, if page 1 returned 100 items (full page), keep fetching until an empty or partial page.
-      let p = 2;
-      while (true) {
-        if (reportedLastPage > 1 && p > reportedLastPage) break;
-        if (reportedLastPage <= 1 && orderRes.orders.length < 100) break;
-
+    const refreshPromise = (async () => {
+      try {
+        let history: Awaited<ReturnType<typeof fetchAllAdminOrders>>;
         try {
-          const nextRes = await fetchAdminOrders({ page: p, per_page: 100 });
-          if (!nextRes.orders || nextRes.orders.length === 0) {
-            break;
+          history = await fetchAllAdminOrders(100);
+        } catch (error) {
+          // A single endpoint 401 is not enough to discard an otherwise valid
+          // Admin session. Confirm /me first, then retry the history scan once.
+          if (!(error instanceof ApiError) || error.status !== 401) throw error;
+          const sessionCheck = await checkAdminSession(fetchMe);
+          if (sessionCheck.status === 'unauthenticated') {
+            setAdminToast({
+              message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
+              type: 'error',
+            });
+            onLogoutRef.current?.();
+            throw error;
           }
-          let newAdded = 0;
-          nextRes.orders.forEach(o => {
-            if (!allFetchedMap.has(o.id)) {
-              allFetchedMap.set(o.id, o);
-              newAdded++;
+          if (sessionCheck.status === 'unavailable') throw sessionCheck.error;
+          history = await fetchAllAdminOrders(100);
+        }
+
+        const allFetchedMap = new Map<string, Order>();
+        history.orders.forEach(order => allFetchedMap.set(order.id, order));
+
+        setServerOrdersMeta(history.meta);
+        setOrders(prev => {
+          const prevItemsMap = new Map<string, OrderItem[]>();
+          prev.forEach(order => {
+            if (order.items && order.items.length > 0) {
+              prevItemsMap.set(order.id, order.items);
+              if (order.orderNumber) prevItemsMap.set(order.orderNumber, order.items);
+              orderItemsCacheRef.current.set(order.id, order.items);
             }
           });
-          // If fewer items returned than 100 or no new items were added, we reached the end
-          if (nextRes.orders.length < 100 || newAdded === 0) {
-            break;
-          }
-          p++;
-          if (p > 100) {
-            if (allFetchedMap.size < (orderRes.meta.total || 0) || (reportedLastPage > 1 && p <= reportedLastPage)) {
-              hasError = true;
+          return Array.from(allFetchedMap.values()).map(order => {
+            if (!order.items || order.items.length === 0) {
+              const cached = orderItemsCacheRef.current.get(order.id)
+                || prevItemsMap.get(order.id)
+                || (order.orderNumber ? prevItemsMap.get(order.orderNumber) : undefined);
+              if (cached && cached.length > 0) return { ...order, items: cached };
+            } else {
+              orderItemsCacheRef.current.set(order.id, order.items);
             }
-            break; // Safety ceiling: up to 10,000 orders
-          }
-        } catch {
-          hasError = true;
-          break;
-        }
-      }
-
-      setServerOrdersMeta({
-        ...orderRes.meta,
-        total: Math.max(orderRes.meta.total, allFetchedMap.size),
-        last_page: Math.max(reportedLastPage, p - 1),
-      });
-
-      setOrders(prev => {
-        const prevItemsMap = new Map<string, OrderItem[]>();
-        prev.forEach(o => {
-          if (o.items && o.items.length > 0) {
-            prevItemsMap.set(o.id, o.items);
-            if (o.orderNumber) prevItemsMap.set(o.orderNumber, o.items);
-            orderItemsCacheRef.current.set(o.id, o.items);
-          }
+            return order;
+          });
         });
-        return Array.from(allFetchedMap.values()).map(o => {
-          if (!o.items || o.items.length === 0) {
-            const cached = orderItemsCacheRef.current.get(o.id) || prevItemsMap.get(o.id) || (o.orderNumber ? prevItemsMap.get(o.orderNumber) : undefined);
-            if (cached && cached.length > 0) {
-              return { ...o, items: cached };
-            }
-          } else {
-            orderItemsCacheRef.current.set(o.id, o.items);
-          }
-          return o;
-        });
-      });
 
-      // Record known IDs so initial load doesn't trigger spurious toasts
-      allFetchedMap.forEach((_, id) => knownOrderIdsRef.current.add(id));
-
-      if (hasError && allFetchedMap.size < (orderRes.meta.total || 0)) {
-        setOrdersFetchFailed(true);
-      } else {
+        allFetchedMap.forEach((_, id) => knownOrderIdsRef.current.add(id));
         setOrdersFetchFailed(false);
-      }
-    } catch {
-      if (!isSilent) {
+      } catch {
+        // Keep the last known complete list. Never replace it with a partial scan.
         setOrdersFetchFailed(true);
       }
+    })();
+
+    ordersRefreshInFlightRef.current = refreshPromise;
+    try {
+      await refreshPromise;
     } finally {
-      if (!isSilent) {
-        setOrdersLoading(false);
+      if (ordersRefreshInFlightRef.current === refreshPromise) {
+        ordersRefreshInFlightRef.current = null;
+        if (ordersRefreshShowLoadingRef.current) setOrdersLoading(false);
+        ordersRefreshShowLoadingRef.current = false;
       }
     }
-  }, [isApiConnected]);
+  }, [isApiConnected, setOrders]);
 
   // Automatic background polling for new incoming orders (Task C)
   useEffect(() => {
@@ -970,17 +976,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
       } catch (err: any) {
         if (isCancelled) return;
-        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-          setAdminToast({
-            message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
-            type: 'error',
-          });
-          if (onLogout) {
-            onLogout();
+        if (err instanceof ApiError) {
+          const authFailure = classifyAdminApiFailure(err.status);
+          if (authFailure.kind === 'unauthenticated') {
+            // Confirm the shared Sanctum session independently before logging
+            // out. A transient endpoint-level 401 must not destroy a valid UI
+            // session; only /me returning 401 is authoritative for logout.
+            const sessionCheck = await checkAdminSession(fetchMe);
+            if (sessionCheck.status === 'authenticated') {
+              currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
+              setAdminToast({
+                message: 'دریافت سفارش‌ها موقتاً ناموفق بود؛ نشست مدیر همچنان معتبر است و دوباره تلاش می‌کنیم.',
+                type: 'error',
+              });
+              return;
+            }
+            if (sessionCheck.status === 'unavailable') {
+              currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
+              return;
+            }
+
+            setAdminToast({
+              message: authFailure.message ?? 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
+              type: 'error',
+            });
+            onLogoutRef.current?.();
+            return;
           }
-          return; // Stop polling on 401/403 without retry loop
+
+          if (authFailure.kind === 'forbidden') {
+            setAdminToast({
+              message: authFailure.message ?? 'دسترسی به این بخش مجاز نیست.',
+              type: 'error',
+            });
+            currentInterval = ORDERS_POLL_MAX_BACKOFF_MS;
+            return; // A 403 is an authorization failure, not proof of an expired session.
+          }
         }
-        // Exponential backoff for other errors, silent
+        // Exponential backoff for 419-after-refresh, 429, 5xx and network errors.
         currentInterval = Math.min(ORDERS_POLL_MAX_BACKOFF_MS, currentInterval * 2);
       } finally {
         isPollingInProgress = false;
@@ -1022,7 +1055,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [isApiConnected, onLogout, refreshAllOrders]);
+  }, [isApiConnected, refreshAllOrders]);
 
   const refreshAllCustomers = useCallback(async (params?: { signal?: AbortSignal }) => {
     if (!isApiConnected) return;
@@ -1253,13 +1286,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     if (!isApiConnected || !isReportsViewActive) return;
-    if (dashboardDateFilter === 'all' || dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
+    if (dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
       setDashboardApi(null);
+      setDashboardApiFailed(false);
       return;
     }
     let cancelled = false;
     setDashboardApi(null);
-    const rangeMap: Record<'today' | 'yesterday' | 'last7' | 'last30', string> = {
+    setDashboardApiFailed(false);
+    const rangeMap: Record<'all' | 'today' | 'yesterday' | 'last7' | 'last30', string> = {
+      all: 'all',
       today: 'today',
       yesterday: 'yesterday',
       last7: '7d',
@@ -1271,7 +1307,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const data = await fetchAdminDashboard(rangeParam);
         if (!cancelled) setDashboardApi(data);
       } catch {
-        if (!cancelled) setDashboardApi(null);
+        if (!cancelled) {
+          setDashboardApi(null);
+          setDashboardApiFailed(true);
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -1802,7 +1841,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingOrderTax(order.tax || 0);
     const initialIsSnapp = Boolean(order.isSnappfood);
     setEditingOrderIsSnappfood(initialIsSnapp);
-    setEditingOrderPaymentMethod(CARD_TO_CARD_ENABLED && initialIsSnapp ? 'card_to_card' : order.paymentMethod);
+    setEditingOrderPaymentMethod(CARD_TO_CARD_ENABLED && initialIsSnapp && order.paymentMethod !== 'card_to_card' ? 'online' : order.paymentMethod);
     setEditingOrderStatus(order.status);
     setEditingOrderSearchItem('');
     setEditingOrderReason('');
@@ -1842,8 +1881,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           if (fullOrder.isSnappfood !== undefined) {
             const fullSnapp = Boolean(fullOrder.isSnappfood);
             setEditingOrderIsSnappfood(fullSnapp);
-            if (CARD_TO_CARD_ENABLED && fullSnapp) {
-              setEditingOrderPaymentMethod('card_to_card');
+            if (CARD_TO_CARD_ENABLED && fullSnapp && fullOrder.paymentMethod !== 'card_to_card') {
+              setEditingOrderPaymentMethod('online');
             } else if (fullOrder.paymentMethod) {
               setEditingOrderPaymentMethod(fullOrder.paymentMethod);
             }
@@ -1884,12 +1923,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
     const resolvedDeliveryFee = deliveryCheck.apiAmount;
+    const isLegacySnappfoodPayment = Boolean(editingOrder.isSnappfood && editingOrder.paymentMethod === 'card_to_card');
     const effectivePaymentMethod: Order['paymentMethod'] =
-      CARD_TO_CARD_ENABLED && editingOrderIsSnappfood
-        ? 'card_to_card'
+      CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && !isLegacySnappfoodPayment
+        ? 'online'
         : (editingOrderPaymentMethod === 'card_to_card' && !editingOrderIsSnappfood ? 'pos' : editingOrderPaymentMethod);
+    const shouldSendPaymentMethod =
+      effectivePaymentMethod !== editingOrder.paymentMethod
+      || (editingOrder.paymentReconciliationRequired && !isLegacySnappfoodPayment
+        && (effectivePaymentMethod === 'cash' || effectivePaymentMethod === 'pos'));
 
-    const reason = editingOrderReason.trim();
+    const reasonValidation = validateInvoiceEditReason(editingOrderReason);
+    const reason = reasonValidation.ok ? reasonValidation.value : '';
     const isSnappChanged = CARD_TO_CARD_ENABLED && editingOrderIsSnappfood !== Boolean(editingOrder.isSnappfood);
     const contentChanged =
       JSON.stringify(editingOrderItems.map((i) => ({ id: i.menuItemId, q: i.quantity, p: i.price })))
@@ -1912,8 +1957,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         );
         return;
       }
-      if (contentChanged && reason.length < 3) {
-        setEditingOrderError('برای ذخیره تغییرات مالی، دلیل ویرایش را به فارسی وارد کنید.');
+      if (contentChanged && reasonValidation.ok === false) {
+        setEditingOrderError(reasonValidation.message);
         return;
       }
       if (editingOrderItems.length === 0 && contentChanged) {
@@ -1930,8 +1975,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             reason,
             manual_discount: resolvedDiscount,
             delivery_fee: resolvedDeliveryFee,
-            payment_method: effectivePaymentMethod,
-            ...(CARD_TO_CARD_ENABLED ? { is_snappfood: editingOrderIsSnappfood } : {}),
+            ...(shouldSendPaymentMethod ? { payment_method: effectivePaymentMethod } : {}),
+            ...(CARD_TO_CARD_ENABLED && isSnappChanged ? { is_snappfood: editingOrderIsSnappfood } : {}),
             items: editingOrderItems.map((item) => ({
               menu_item_id: Number(item.menuItemId),
               quantity: item.quantity,
@@ -1964,7 +2009,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setEditingOrder(null);
         setAdminToast({ message: 'تغییرات فاکتور روی سرور ذخیره شد.', type: 'success' });
       } catch (err) {
-        setEditingOrderError(catalogErrorMessage(err, 'ذخیره تغییرات سفارش ناموفق بود.'));
+        const invoiceEditError = getInvoiceEditErrorMessage(err);
+        setEditingOrderError(invoiceEditError ?? catalogErrorMessage(err, 'ذخیره تغییرات سفارش ناموفق بود.'));
       }
       return;
     }
@@ -2042,31 +2088,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     lastEditingCustomerIdRef.current = currentId;
   }, [editingCustomer?.id]);
 
-  // Lock payment method to card_to_card when Snappfood is active in POS, and revert when unchecked
+  // Snappfood is paid by the platform at order time, so POS uses the Online classification.
   useEffect(() => {
     if (CARD_TO_CARD_ENABLED && posIsSnappfood) {
-      if (posPaymentMethod !== 'card_to_card') {
-        setPosPaymentMethod('card_to_card');
-      }
+      if (posPaymentMethod !== 'online') setPosPaymentMethod('online');
       return;
     }
-    if (!posIsSnappfood && posPaymentMethod === 'card_to_card') {
-      setPosPaymentMethod('pos');
-    }
+    if (!posIsSnappfood && posPaymentMethod === 'card_to_card') setPosPaymentMethod('pos');
   }, [posIsSnappfood, posPaymentMethod]);
 
-  // Lock payment method to card_to_card when Snappfood is active in Order Edit, and revert when unchecked
+  // Keep historical Snappfood Card-to-Card rows untouched; new/known Snappfood orders use Online.
   useEffect(() => {
-    if (CARD_TO_CARD_ENABLED && editingOrderIsSnappfood) {
-      if (editingOrderPaymentMethod !== 'card_to_card') {
-        setEditingOrderPaymentMethod('card_to_card');
-      }
+    const isLegacySnappfoodPayment = Boolean(editingOrder?.isSnappfood && editingOrder.paymentMethod === 'card_to_card');
+    if (CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && !isLegacySnappfoodPayment) {
+      if (editingOrderPaymentMethod !== 'online') setEditingOrderPaymentMethod('online');
       return;
     }
-    if (!editingOrderIsSnappfood && editingOrderPaymentMethod === 'card_to_card') {
-      setEditingOrderPaymentMethod('pos');
-    }
-  }, [editingOrderIsSnappfood, editingOrderPaymentMethod]);
+    if (!editingOrderIsSnappfood && editingOrderPaymentMethod === 'card_to_card') setEditingOrderPaymentMethod('pos');
+  }, [editingOrder, editingOrderIsSnappfood, editingOrderPaymentMethod]);
 
   const fetchSingleOrderItemsWithCache = useCallback(async (orderId: string): Promise<OrderItem[] | null> => {
     if (!orderId || !isApiConnected) return null;
@@ -2505,9 +2544,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- COMPUTED STATS ---
   const localStats = useMemo(() => {
     const filteredOrders = filterOrdersByDashboardRange<Order>(orders, dashboardDateFilter, {
-      singleDate: dashboardSingleDate,
-      startDate: dashboardStartDate,
-      endDate: dashboardEndDate,
+      singleDate: appliedDashboardSingleDate,
+      startDate: appliedDashboardStartDate,
+      endDate: appliedDashboardEndDate,
     });
 
     const validSaleOrders = filteredOrders.filter(isValidSale);
@@ -2533,7 +2572,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const totalOrdersCount = dashboardDateFilter === 'all' ? orders.length : filteredOrders.length;
     const completedOrdersCount = validSaleOrders.filter(o => o.status === 'completed').length;
-    const pendingOrdersCount = orders.filter(o => o.status === 'pending' || o.status === 'confirmed').length;
+    const pendingOrdersCount = filteredOrders.filter(o => o.status === 'pending' || o.status === 'confirmed').length;
     const totalCustomersCount = dashboardDateFilter === 'all' 
       ? customers.length 
       : customers.filter(c => validSaleOrders.some(o => o.customerId === c.id || o.customerPhone === c.phone)).length;
@@ -2562,23 +2601,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       topItems: sortedItems,
       filteredOrders
     };
-  }, [orders, customers, menuItems, dashboardDateFilter, dashboardSingleDate, dashboardStartDate, dashboardEndDate, soldItemsSortBy]);
+  }, [orders, customers, menuItems, dashboardDateFilter, appliedDashboardSingleDate, appliedDashboardStartDate, appliedDashboardEndDate, soldItemsSortBy]);
 
   const stats = useMemo(() => {
     if (!dashboardApi) return localStats;
 
-    if (dashboardDateFilter === 'all' || dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
-      // Build strictly from loaded orders for full-history or custom solar date filters
+    if (dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
       return localStats;
     }
 
-    const apiSales = dashboardApi.sales?.total_amount || 0;
-    const apiOrders = dashboardApi.sales?.orders_count || 0;
-    const effectiveSales = apiSales > 0 ? apiSales : localStats.totalSales;
-    const effectiveOrders = apiOrders > 0 ? apiOrders : localStats.totalOrdersCount;
-    const effectiveAvg = dashboardApi.sales?.average_ticket && dashboardApi.sales.average_ticket > 0
-      ? dashboardApi.sales.average_ticket
-      : (effectiveOrders > 0 ? Math.round(effectiveSales / effectiveOrders) : localStats.averageTicket);
+    const isAllTime = dashboardDateFilter === 'all';
+    const apiSales = dashboardApi.sales?.total_amount ?? 0;
+    const apiOrders = dashboardApi.sales?.orders_count ?? 0;
+    const effectiveSales = isAllTime ? apiSales : apiSales > 0 ? apiSales : localStats.totalSales;
+    const effectiveOrders = isAllTime ? apiOrders : apiOrders > 0 ? apiOrders : localStats.totalOrdersCount;
+    const effectiveAvg = isAllTime
+      ? (dashboardApi.sales?.average_ticket ?? 0)
+      : (dashboardApi.sales?.average_ticket && dashboardApi.sales.average_ticket > 0
+        ? dashboardApi.sales.average_ticket
+        : (effectiveOrders > 0 ? Math.round(effectiveSales / effectiveOrders) : localStats.averageTicket));
 
     const fallbackApiItems = (dashboardApi.top_items || []).map((t) => ({
       menuItemId: String(t.menu_item_id ?? t.name),
@@ -2596,29 +2637,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ...localStats,
       totalSales: effectiveSales,
       totalOrdersCount: effectiveOrders,
-      completedOrdersCount: effectiveOrders,
+      salesCash: isAllTime ? (dashboardApi.payments?.by_method?.cash ?? 0) : localStats.salesCash,
+      salesPOS: isAllTime ? (dashboardApi.payments?.by_method?.pos ?? 0) : localStats.salesPOS,
+      salesOnline: isAllTime ? (dashboardApi.payments?.by_method?.online ?? 0) : localStats.salesOnline,
+      salesCardToCard: isAllTime ? (dashboardApi.payments?.by_method?.card_to_card ?? 0) : localStats.salesCardToCard,
+      completedOrdersCount: isAllTime ? (dashboardApi.orders?.completed_count ?? 0) : localStats.completedOrdersCount,
+      pendingOrdersCount: isAllTime ? (dashboardApi.orders?.pending_count ?? 0) : localStats.pendingOrdersCount,
       averageTicket: effectiveAvg,
-      totalCustomersCount: dashboardApi.customers?.new_count || localStats.totalCustomersCount,
-      topItems: localStats.topItems.length > 0 ? localStats.topItems : fallbackApiItems,
+      totalCustomersCount: isAllTime
+        ? (dashboardApi.customers?.new_count ?? 0)
+        : (dashboardApi.customers?.new_count || localStats.totalCustomersCount),
+      topItems: isAllTime
+        ? fallbackApiItems
+        : (localStats.topItems.length > 0 ? localStats.topItems : fallbackApiItems),
     };
   }, [dashboardApi, localStats, dashboardDateFilter, soldItemsSortBy, customers.length, orders.length]);
 
-  // --- DASHBOARD ORDERS TO SHOW (ALL PENDING/CONFIRMED ORDERS + DATE FILTERED ORDERS) ---
-  const dashboardOrdersToShow = useMemo(() => {
-    // 1. Get all pending and confirmed orders in the entire system (kitchen orders)
-    const activeOrders = orders.filter(o => o.status === 'pending' || o.status === 'confirmed');
-    // 2. Get the date-filtered orders
-    const dateFilteredOrders = stats.filteredOrders.filter(isValidSale);
-
-    // 3. Combine them using Map to ensure unique records by ID
-    const combinedMap = new Map<string, Order>();
-    dateFilteredOrders.forEach(o => combinedMap.set(o.id, o));
-    activeOrders.forEach(o => combinedMap.set(o.id, o));
-
-    // 4. Return as list sorted descending by createdAt date
-    return Array.from(combinedMap.values())
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [orders, stats.filteredOrders]);
+  // --- DASHBOARD ORDERS TO SHOW: sales and active kitchen orders within the committed date window ---
+  const dashboardOrdersToShow = useMemo(() => getDashboardOrdersForDisplay<Order>(
+    orders,
+    dashboardDateFilter,
+    {
+      singleDate: appliedDashboardSingleDate,
+      startDate: appliedDashboardStartDate,
+      endDate: appliedDashboardEndDate,
+    },
+    isValidSale,
+  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [
+    orders,
+    dashboardDateFilter,
+    appliedDashboardSingleDate,
+    appliedDashboardStartDate,
+    appliedDashboardEndDate,
+  ]);
 
   const dashboardOrdersPageSize = 10;
   const totalDashboardOrdersPages = Math.ceil(dashboardOrdersToShow.length / dashboardOrdersPageSize);
@@ -2699,7 +2750,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Reset page states on filter changes
   useEffect(() => {
     setDashboardOrdersPage(1);
-  }, [dashboardDateFilter, dashboardSingleDate, dashboardStartDate, dashboardEndDate]);
+  }, [dashboardDateFilter, appliedDashboardSingleDate, appliedDashboardStartDate, appliedDashboardEndDate]);
 
   useEffect(() => {
     setHistoryOrdersPage(1);
@@ -3129,7 +3180,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const paymentMethod: 'cash' | 'pos' | 'online' | 'card_to_card' =
       CARD_TO_CARD_ENABLED && posIsSnappfood
-        ? 'card_to_card'
+        ? 'online'
         : (posPaymentMethod === 'cash' || posPaymentMethod === 'online' ? posPaymentMethod : 'pos');
 
     if (isApiConnected) {
@@ -4214,7 +4265,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                 <div className="text-right">
                   <h3 className="font-extrabold text-xs text-slate-900">فیلتر زمانی آمارهای داشبورد</h3>
-                  <p className="text-slate-400 text-[10px] mt-0.5">جهت به‌روزرسانی آنی درآمدهای تفکیکی، تراکنش‌ها و اقلام محبوب منو بازه زیر را انتخاب کنید</p>
+                  <p className="text-slate-400 text-[10px] mt-0.5">برای به‌روزرسانی آمار، بازه مورد نظر را انتخاب و سپس اعمال کنید</p>
                 </div>
                 <div className="flex bg-slate-100 p-1 rounded-xl gap-1 w-full lg:w-auto overflow-x-auto">
                   {[
@@ -4257,17 +4308,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setDashboardSingleDate(getTehranTodayDate())}
+                      onClick={() => {
+                        const today = getTehranTodayDate();
+                        setDashboardSingleDate(today);
+                        setAppliedDashboardSingleDate(today);
+                      }}
                       className="px-3 py-1.5 bg-white hover:bg-orange-50 text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold cursor-pointer"
                     >
                       امروز
                     </button>
                     <button
                       type="button"
-                      onClick={() => setDashboardSingleDate(getTehranTodayDate(new Date(Date.now() - 86400000)))}
+                      onClick={() => {
+                        const yesterday = getTehranTodayDate(new Date(Date.now() - 86400000));
+                        setDashboardSingleDate(yesterday);
+                        setAppliedDashboardSingleDate(yesterday);
+                      }}
                       className="px-3 py-1.5 bg-white hover:bg-orange-50 text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold cursor-pointer"
                     >
                       دیروز
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!normalizeSolarDate(dashboardSingleDate)}
+                      onClick={() => {
+                        const selected = normalizeSolarDate(dashboardSingleDate);
+                        if (selected) setAppliedDashboardSingleDate(selected);
+                      }}
+                      className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                    >
+                      اعمال فیلتر
                     </button>
                   </div>
                   {!normalizeSolarDate(dashboardSingleDate) && (
@@ -4303,22 +4373,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {(() => {
                     const s = normalizeSolarDate(dashboardStartDate);
                     const e = normalizeSolarDate(dashboardEndDate);
-                    if ((dashboardStartDate.trim() && !s) || (dashboardEndDate.trim() && !e)) {
-                      return <p className="text-[10px] text-rose-600 font-bold">فرمت تاریخ واردشده معتبر نیست.</p>;
+                    if (!s || !e) {
+                      return <p className="text-[10px] text-rose-600 font-bold">برای اعمال بازه، هر دو تاریخ شروع و پایان را وارد کنید.</p>;
                     }
-                    if (s && e && s > e) {
+                    if (s > e) {
                       return <p className="text-[10px] text-rose-600 font-bold">تاریخ شروع نمی‌تواند از تاریخ پایان بزرگ‌تر باشد.</p>;
                     }
                     return null;
                   })()}
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={!normalizeSolarDate(dashboardStartDate) || !normalizeSolarDate(dashboardEndDate) || normalizeSolarDate(dashboardStartDate)! > normalizeSolarDate(dashboardEndDate)!}
+                      onClick={() => {
+                        const start = normalizeSolarDate(dashboardStartDate);
+                        const end = normalizeSolarDate(dashboardEndDate);
+                        if (start && end && start <= end) {
+                          setAppliedDashboardStartDate(start);
+                          setAppliedDashboardEndDate(end);
+                        }
+                      }}
+                      className="px-4 py-2 bg-orange-600 hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                    >
+                      اعمال فیلتر
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
             
             {/* Notice banner for all-time incomplete or loading state */}
-            {dashboardDateFilter === 'all' && isApiConnected && isHistoryCoverageIncomplete && (
+            {dashboardDateFilter === 'all' && isApiConnected && dashboardApiFailed && (
               <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-center text-xs font-bold text-rose-800">
-                بارگذاری کامل سفارش‌ها انجام نشد. صفحه را دوباره بارگذاری کن.
+                دریافت آمار همه‌دوره از سرور ناموفق بود؛ اعداد محلی ممکن است کامل نباشند.
+              </div>
+            )}
+            {dashboardDateFilter === 'all' && isApiConnected && isHistoryCoverageIncomplete && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-center text-xs font-bold text-amber-800">
+                بارگذاری کامل جدول سفارش‌ها انجام نشد؛ آمار کل از سرور محاسبه می‌شود اما فهرست سفارش‌ها ممکن است ناقص باشد.
               </div>
             )}
             {dashboardDateFilter === 'all' && isApiConnected && ordersLoading && (
@@ -5664,7 +5756,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  {/* Snappfood toggle for invoice (Card to Card support) */}
+                  {/* Snappfood source classification; payment is recorded as Online / Snappfood. */}
                   {CARD_TO_CARD_ENABLED && (
                     <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
                       <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -5674,7 +5766,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           onChange={(e) => {
                             const next = e.target.checked;
                             setPosIsSnappfood(next);
-                            if (!next && posPaymentMethod === 'card_to_card') {
+                            if (!next && (posPaymentMethod === 'card_to_card' || posPaymentMethod === 'online')) {
                               setPosPaymentMethod('pos');
                             }
                           }}
@@ -5684,7 +5776,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </label>
                       {posIsSnappfood && (
                         <span className="text-[10px] text-orange-700 font-bold bg-orange-100/70 px-2 py-0.5 rounded-md">
-                          پرداخت قفل روی کارت به کارت
+                          پرداخت آنلاین ثبت‌شده در اسنپ‌فود
                         </span>
                       )}
                     </div>
@@ -5748,12 +5840,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div>
                       <span className="text-slate-600 block text-[11px] font-bold mb-1.5">روش پرداخت فاکتور:</span>
                       <select
-                        value={CARD_TO_CARD_ENABLED && posIsSnappfood ? 'card_to_card' : posPaymentMethod}
+                        value={CARD_TO_CARD_ENABLED && posIsSnappfood ? 'online' : posPaymentMethod}
                         onChange={(e) => setPosPaymentMethod(e.target.value as any)}
                         className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 text-xs font-bold outline-none cursor-pointer transition-all text-slate-800"
                       >
                         {CARD_TO_CARD_ENABLED && posIsSnappfood ? (
-                          <option value="card_to_card">کارت به کارت (از طریق اسنپ‌فود)</option>
+                          <option value="online">پرداخت آنلاین (از طریق اسنپ‌فود)</option>
                         ) : (
                           <>
                             <option value="pos">کارتخوان (POS)</option>
@@ -6378,7 +6470,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <option value="cash">نقدی / حضوری</option>
                     <option value="online">پرداخت آنلاین</option>
                     {(CARD_TO_CARD_ENABLED || orders.some(o => o.paymentMethod === 'card_to_card')) && (
-                      <option value="card_to_card">کارت به کارت (اسنپ‌فود)</option>
+                      <option value="card_to_card">کارت به کارت (رسید عمومی)</option>
                     )}
                   </select>
                 </div>
@@ -7669,11 +7761,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-5">
               {/* Browser-style Tab Strip */}
               <div className="no-print relative" ref={newTabPickerRef}>
-                <div className="flex items-end gap-1.5 bg-slate-200/80 border border-slate-300/80 rounded-t-2xl px-2 pt-2">
+                <div className={ADMIN_BROWSER_TAB_STRIP_CLASSES.container}>
                   <div
                     role="tablist"
                     aria-label="تب‌های باز پنل مدیریت"
-                    className="flex items-end gap-1 overflow-x-auto flex-1 min-w-0 select-none"
+                    className={ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist}
                   >
                     {openTabs.map((tabKey) => {
                       const isActive = tabKey === activeTab && !isNewTabScreen;
@@ -7716,9 +7808,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               closeAdminBrowserTab(tabKey);
                             }
                           }}
-                          className={`group relative flex items-center gap-2 px-3.5 py-2 rounded-t-xl text-xs transition-colors shrink-0 max-w-[230px] cursor-grab active:cursor-grabbing ${
+                          className={`group relative flex ${ADMIN_BROWSER_TAB_STRIP_CLASSES.tab} gap-2 px-3.5 py-2 rounded-t-xl text-xs transition-colors shrink-0 max-w-[230px] cursor-grab active:cursor-grabbing ${
                             isActive
-                              ? 'bg-slate-100 text-slate-900 font-extrabold border border-slate-300/80 border-b-slate-100 -mb-px z-10'
+                              ? 'bg-slate-100 text-slate-900 font-extrabold border border-slate-300/80 border-b-slate-100 z-10'
                               : 'bg-slate-200/40 text-slate-600 hover:bg-slate-100/75 hover:text-slate-900 font-semibold border border-transparent'
                           } ${isDragTarget ? 'ring-2 ring-orange-500/60' : ''}`}
                         >
@@ -7759,7 +7851,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* Browser New Tab (+) Button & Actions — outside overflow-x-auto so dropdown never clips */}
-                  <div className="pb-1.5 flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => setShowNewTabPicker(prev => !prev)}
@@ -9059,17 +9151,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                     </div>
 
-                    {/* Snappfood toggle for Order Edit (Card to Card support) */}
+                    {/* Snappfood source classification; payment is Online / Snappfood. */}
                     {CARD_TO_CARD_ENABLED && (
                       <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
                         <label className="flex items-center gap-2 cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={editingOrderIsSnappfood}
+                            disabled={true}
                             onChange={(e) => {
                               const next = e.target.checked;
                               setEditingOrderIsSnappfood(next);
-                              if (!next && editingOrderPaymentMethod === 'card_to_card') {
+                              if (!next && (editingOrderPaymentMethod === 'card_to_card' || editingOrderPaymentMethod === 'online')) {
                                 setEditingOrderPaymentMethod('pos');
                               }
                             }}
@@ -9079,7 +9172,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </label>
                         {editingOrderIsSnappfood && (
                           <span className="text-[10px] text-sky-700 font-bold bg-sky-100/70 px-2 py-0.5 rounded-md">
-                            پرداخت قفل روی کارت به کارت
+                            {editingOrder.paymentMethod === 'card_to_card' ? (editingOrder.paymentReconciliationRequired ? 'ثبت قدیمی؛ وضعیت مالی نامشخص' : 'رکورد قدیمی کارت‌به‌کارت') : 'پرداخت آنلاین ثبت‌شده در اسنپ‌فود'}
                           </span>
                         )}
                       </div>
@@ -9089,12 +9182,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div>
                         <label className="block text-[10px] font-bold text-slate-500 mb-1">روش پرداخت:</label>
                         <select
-                          value={CARD_TO_CARD_ENABLED && editingOrderIsSnappfood ? 'card_to_card' : editingOrderPaymentMethod}
+                          value={CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && editingOrder.paymentMethod !== 'card_to_card' ? 'online' : editingOrderPaymentMethod}
                           onChange={(e) => setEditingOrderPaymentMethod(e.target.value as any)}
+                          disabled={Boolean(editingOrder.paymentMethod === 'card_to_card' && editingOrderIsSnappfood)}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-2 text-xs font-bold outline-none focus:border-sky-500"
                         >
-                          {CARD_TO_CARD_ENABLED && editingOrderIsSnappfood ? (
-                            <option value="card_to_card">کارت به کارت (از طریق اسنپ‌فود)</option>
+                          {CARD_TO_CARD_ENABLED && editingOrderIsSnappfood && editingOrder.paymentMethod !== 'card_to_card' ? (
+                            <option value="online">پرداخت آنلاین (اسنپ‌فود)</option>
+                          ) : editingOrderIsSnappfood && editingOrder.paymentMethod === 'card_to_card' ? (
+                            <option value="card_to_card">ثبت قدیمی اسنپ‌فود (بدون دفتر پرداخت)</option>
                           ) : (
                             <>
                               <option value="pos">کارتخوان</option>

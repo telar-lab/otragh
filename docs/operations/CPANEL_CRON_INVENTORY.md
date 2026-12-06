@@ -1,0 +1,143 @@
+## 2026-12-06 — Latest Staging runtime and payment boundary
+
+- Develop source: `1ff748a288e23055334a16c0139675a5665cfde2`; official Backend CI and cPanel release workflow #146 / `47576082332`: SUCCESS.
+- Current `deploy/staging` package SHA: `d2df8b106554f206f086fefc98bc570c5abc8954`; public `release.json` source/ref/run: `1ff748a288e23055334a16c0139675a5665cfde2` / `develop` / `47576082332`.
+- Owner-supplied runtime checks: `/release.json` matches expected source/build; `/up` returns `Application up`; `/api/v1/meta` returns API 1.0.0, Asia/Tehran, toman. These are owner-provided outputs, not independent cPanel marker or served-asset verification.
+- Owner reports the two read-only Staging DB preflight counts were zero and private approval was bound to this exact package SHA. Staging poller row 1 was restored to its original command and `* * * * *`; do not touch Scheduler/Queue or Production Cron.
+- Mobile smoke: payment-link creation and opening the actual gateway page PASS. No amount was paid; callback, server-side verification, settlement, retry/idempotency and reconciliation remain NOT TESTED. Do not mark end-to-end payment as accepted.
+- Admin auth/data, invoice/customer creation, invoice SMS, category/menu creation, invoice selection persistence after refresh, customer login, storefront order creation and customer account data are owner-reported PASS on mobile.
+- One transient `session is not valid` message occurred once, then did not recur after refresh/retry and repeated tests. Cause unknown; do not claim fixed. Desktop/laptop QA remains pending.
+- No real payment or SMS test is authorized by this checkpoint. Use Zibal Sandbox/mocks for payment lifecycle; any real SMS requires separate explicit approval and an owner-controlled test destination.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+- Mandatory quality policy is documented in `docs/operations/QUALITY_GATE_POLICY_FA.md`; PR #191 adds all-PR/all-Develop CI triggers and the no-F12 automation-first rule. Issue #39 still needs Owner/Admin required-check configuration.
+
+---
+
+## Final pre-Staging checkpoint — 2026-12-05 (Develop CI #808 PASS; Cron inventory unchanged)
+
+- Current Develop HEAD: `e0b726f2729858d4ace47cd7737986e46003135f`; exact PR #189 CI #807 and post-merge Develop CI #808 both passed.
+- Current Staging package branch HEAD: `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; manifest source `8f674d3516abff9c72467b3eeb04faafa6cf9838`; build run `47531045346`. The package source is eight commits behind Develop. No new package, preflight, approval or deployment has occurred.
+- The six Cron commands and five-field schedules below remain the owner-supplied inventory captured 2026-12-04. No Cron change is reported. The only Staging poll/deploy job is row 1; Scheduler and Queue are separate rows. All Production rows remain FROZEN / NO TOUCH.
+- Do not request repeated Cron details or screenshots unless the live cPanel listing changed. At final release handoff, control only Staging row 1 and restore its exact original schedule; do not touch Scheduler, Queue or Production.
+- This is an inventory/reference update, not authorization to dispatch, deploy, run migrations, change private environment values or promote Production.
+
+---
+
+## Latest authoritative checkpoint — 2026-12-05 (Develop CI #806 PASS; Cron inventory unchanged)
+
+- Current Develop HEAD: `e12f0146c8167d1c00a9497d379c31a6d7ec8e83`; exact PR #188 CI #805 and post-merge Develop CI #806 both passed.
+- Current Staging package branch HEAD: `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; manifest source `8f674d3516abff9c72467b3eeb04faafa6cf9838`; build run `47531045346`. The package source is seven commits behind Develop. No new package, preflight, approval or deployment has occurred.
+- The six Cron commands and five-field schedules below remain the owner-supplied inventory captured 2026-12-04. No Cron change is reported. The only Staging poll/deploy job is row 1; Scheduler and Queue are separate rows. All Production rows remain FROZEN / NO TOUCH.
+- Do not request the owner to repeat Cron details or send a screenshot unless the live cPanel listing has changed. At final release handoff, control only Staging row 1 and restore its exact original schedule; do not touch Scheduler, Queue or any Production row.
+- This is an inventory/reference update, not authorization to dispatch, deploy, run migrations, change private environment values or promote Production.
+
+---
+
+## Latest authoritative checkpoint — 2026-12-05 (release artifact status refreshed; Cron inventory unchanged)
+
+- Current Develop HEAD: `89faa5b0cc8b28fde27f13fa03e4f7fc1618f227`; exact PR #187 CI #799 and post-merge Develop CI #800 both passed.
+- Current Staging package branch HEAD: `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; manifest source `8f674d3516abff9c72467b3eeb04faafa6cf9838`; build run `47531045346`. The package source is six commits behind Develop. No new package, preflight, approval or deployment has occurred.
+- The six Cron commands and five-field schedules below remain the owner-supplied inventory captured 2026-12-04. No Cron change is reported. The only Staging poll/deploy job is row 1; Scheduler and Queue are separate rows. All Production rows remain FROZEN / NO TOUCH.
+- Do not request the owner to repeat Cron details or send a screenshot unless the live cPanel listing has changed. At final release handoff, control only Staging row 1 and restore its exact original schedule; do not touch Scheduler, Queue or any Production row.
+- This is an inventory/reference update, not authorization to dispatch, deploy, run migrations, change private environment values or promote Production.
+
+---
+
+## Latest authoritative checkpoint — 2026-12-04 (Staging package #141 built; runtime verification pending)
+
+This checkpoint supersedes older release-status statements below wherever they conflict.
+
+- Develop source: `52530e744c7360a5ff82fb78b2c2497727dafe67`; exact Develop CI #730 / run `47339630108` passed.
+- Official Staging workflow #141 / run `47345985253` passed on that source SHA. `deploy/staging` package commit SHA is `cd594d7e7d84e72822129ee27a222b1806202248`.
+- Both package manifests identify source `52530e744c7360a5ff82fb78b2c2497727dafe67`, ref `develop`, build run `47345985253`. Do not confuse manifest `release_id` (source SHA) with the deploy-branch package SHA (`cd594d...`) used by the cPanel active release marker and exact-SHA DB preflight.
+- Owner reports both read-only Staging preflight counts were zero and the private shared `.env` contains approval bound to package SHA `cd594d7e7d84e72822129ee27a222b1806202248`.
+- Owner confirms Staging Poller Cron row 1 has been restored to the canonical combined poller/prune command at `* * * * *`. This is owner-reported; no independent cPanel inspection is claimed.
+- Live active release marker, `/release.json`, `/up`, `/api/v1/meta`, and behavioral QC are still **NOT VERIFIED**. The connected browser could not retrieve those Staging endpoints. Do not call Staging deployed/accepted until exact runtime identity and health are checked.
+- PRs #161/#164/#165/#167 and #163 are merged with passing CI; Issues #158/#159/#160/#109 and #162 remain open pending Staging runtime acceptance. Issue #31 (Snappfood) and #138 (/255 QR) also need Staging checks. Payment/POS/SMS/customer-account QC remains open under #26/#30/#31/#36/#37/#43/#56/#82/#83 and related issues.
+- Issue #39 remains open for branch/ruleset governance; five canonical branches report `protected=false`, and Rulesets API read was unavailable (403). PR #32 remains **BLOCKED — DO NOT MERGE** pending Main-only commit reconciliation.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No Staging CI/build/preflight result authorizes Production promotion. Production requires complete Staging PASS and a separate explicit owner approval for the exact Production SHA/action.
+
+---
+
+# cPanel Cron Inventory — Otragh Staging and Production
+
+**Source:** Owner-supplied current cPanel Cron Jobs listing, captured 2026-12-04.  
+**Purpose:** Canonical, reusable reference for all Otragh assistants and operators. Read this file before asking the owner to repeat Cron commands.
+
+This is a private infrastructure inventory. Do not copy it outside authorized Otragh project systems. It contains paths and operational commands but no credentials or secret values.
+
+## Staging
+
+Repository: `/home/ybvjnaiu/repositories/otragh-backend`
+
+### 1. Backend poll/deploy and release pruning
+
+**Schedule:** `* * * * *` — every minute.
+
+```bash
+/bin/bash /home/ybvjnaiu/repositories/otragh-backend/ops/cpanel/poll-and-deploy-backend.sh >> /home/ybvjnaiu/logs/otragh-backend-deploy.log 2>&1; /bin/bash /home/ybvjnaiu/repositories/otragh-backend/ops/cpanel/prune-backend-releases.sh >> /home/ybvjnaiu/logs/otragh-backend-prune.log 2>&1
+```
+
+This is the only identified Staging poll/deploy Cron. Release pruning runs after the poll/deploy script in the same Cron command.
+
+### 2. Scheduler
+
+**Schedule:** `* * * * *` — every minute.
+
+```bash
+flock -n /home/ybvjnaiu/tmp/otragh-backend-scheduler.lock /bin/bash /home/ybvjnaiu/repositories/otragh-backend/ops/cpanel/run-scheduler.sh >> /home/ybvjnaiu/logs/otragh-backend-scheduler.log 2>&1
+```
+
+### 3. Queue worker
+
+**Schedule:** `* * * * *` — every minute.
+
+```bash
+flock -n /home/ybvjnaiu/tmp/otragh-backend-queue.lock /bin/bash /home/ybvjnaiu/repositories/otragh-backend/ops/cpanel/run-queue-worker.sh >> /home/ybvjnaiu/logs/otragh-backend-queue.log 2>&1
+```
+
+## Production
+
+Repository: `/home/ybvjnaiu/repositories/otragh-production`
+
+### 4. Backend poll/deploy
+
+**Schedule:** `* * * * *` — every minute.
+
+```bash
+OTRAGH_BACKEND_CONFIG=/home/ybvjnaiu/.config/otragh/production-deploy.env /bin/bash /home/ybvjnaiu/repositories/otragh-production/ops/cpanel/poll-and-deploy-backend.sh >> /home/ybvjnaiu/logs/otragh-production-deploy.log 2>&1
+```
+
+### 5. Scheduler
+
+**Schedule:** `1 * * * *` — minute 1 of every hour.
+
+```bash
+OTRAGH_BACKEND_CONFIG=/home/ybvjnaiu/.config/otragh/production-deploy.env flock -n /home/ybvjnaiu/tmp/otragh-production-scheduler.lock /bin/bash /home/ybvjnaiu/repositories/otragh-production/ops/cpanel/run-scheduler.sh >> /home/ybvjnaiu/logs/otragh-production-scheduler.log 2>&1
+```
+
+### 6. Queue worker
+
+**Schedule:** `1 * * * *` — minute 1 of every hour.
+
+```bash
+OTRAGH_BACKEND_CONFIG=/home/ybvjnaiu/.config/otragh/production-deploy.env flock -n /home/ybvjnaiu/tmp/otragh-production-queue.lock /bin/bash /home/ybvjnaiu/repositories/otragh-production/ops/cpanel/run-queue-worker.sh >> /home/ybvjnaiu/logs/otragh-production-queue.log 2>&1
+```
+
+## Operational rules
+
+1. **Staging deploy control:** only Cron row 1 above is the Staging backend poll/deploy job. It is separate from Scheduler and Queue.
+2. **Do not stop or edit** Staging Scheduler or Queue when controlling the Staging deploy poller.
+3. **Production is out of scope** for Staging work. Never change the Production poller, Scheduler, or Queue as part of a Staging release.
+4. If a Staging release requires pausing the poller, record its original schedule, control only the identified Staging poller, and restore exactly the original schedule after the exact-package preflight approval.
+5. No Cron setting was changed when this inventory was recorded.
+6. These five-field expressions are transcribed from the owner-provided cPanel listing. If the live cPanel values later differ, the live listing is authoritative and this document must be updated.
+7. Do not request the owner to repeat these commands in future chats unless a configuration change is suspected or a newer cPanel listing is required.
+8. Do not record credentials, tokens, environment-file contents, or other secrets in this document.
+
+## Assistant handoff requirement
+
+Every Otragh assistant or developer agent must:
+- Read this inventory and `docs/AI_CONTEXT.md` before proposing deployment or Cron actions.
+- Treat the GitHub repository as the versioned technical source and the Otragh Notion Execution Control & Continuity Log as the shared operational continuity record.
+- Respect the private repository/workspace permissions. Access is available only to assistants and people whose connected accounts have authorized access.

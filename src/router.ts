@@ -15,6 +15,8 @@ export interface PaymentCallbackParams {
 export interface AppRoute {
   path: string;
   view: 'public' | 'admin' | 'pay' | 'club' | 'review';
+  returnTo: string | null;
+  notFound: boolean;
   adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'logs' | 'settings';
   showAuthModal: boolean;
   showAccountModal: boolean;
@@ -24,6 +26,73 @@ export interface AppRoute {
   paymentCallback: PaymentCallbackParams | null;
   clubToken?: string | null;
   reviewToken?: string | null;
+}
+
+
+type AuthRole = 'admin' | 'customer';
+const ADMIN_DESTINATION = /^\/admin(?:\/(reports|pos|customers|history|menu|sms|logs|settings))?$/;
+const CUSTOMER_DESTINATION = /^\/(account|profile|orders|my-orders|club|loyalty|addresses|payment\/result|payment\/callback)$/;
+const SENSITIVE_RETURN_PARAM = /(token|otp|password|secret|authorization|cookie|session|credential|verification|code)/i;
+
+export function getRequiredAuthRole(path: string): AuthRole | null {
+  if (!path || !path.startsWith('/') || path.startsWith('//') || path.includes('\\') || /[\u0000-\u001f\u007f]/.test(path)) {
+    return null;
+  }
+  let pathname: string;
+  try {
+    pathname = new URL(path, 'https://otragh.invalid').pathname;
+  } catch {
+    return null;
+  }
+  if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
+  const normalizedPath = pathname.toLowerCase();
+
+  // Access policy is inherited by path segment, independently from route registration.
+  // The route parser still decides whether a concrete page exists (404 for unregistered paths).
+  if (normalizedPath === '/admin' || normalizedPath.startsWith('/admin/')) return 'admin';
+  if (normalizedPath === '/account' || normalizedPath.startsWith('/account/')) return 'customer';
+
+  // Legacy customer pages remain protected until they are migrated under /account.
+  if (CUSTOMER_DESTINATION.test(normalizedPath)) return 'customer';
+  return null;
+}
+
+export function isCustomerProtectedRoute(path: string): boolean {
+  return getRequiredAuthRole(path) === 'customer';
+}
+
+function normalizeReturnDestination(destination: string | null | undefined): string | null {
+  if (!destination || destination.length > 2048 || !destination.startsWith('/') ||
+      destination.startsWith('//') || destination.includes('\\') || /[\u0000-\u001f\u007f]/.test(destination)) return null;
+  let url: URL;
+  try { url = new URL(destination, 'https://otragh.invalid'); } catch { return null; }
+  if (url.origin !== 'https://otragh.invalid' || url.username || url.password || url.hash) return null;
+  let pathname = url.pathname;
+  if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
+  if (!getRequiredAuthRole(pathname) || parseRoute(pathname + '?').notFound) return null;
+  const safeParams = new URLSearchParams();
+  let count = 0;
+  url.searchParams.forEach((value, key) => {
+    if (count >= 20 || SENSITIVE_RETURN_PARAM.test(key) || key.length > 64 || value.length > 200 ||
+        /[\u0000-\u001f\u007f]/.test(key + value) || key.toLowerCase() === 'returnto') return;
+    if (key.toLowerCase() === 'invoice' && !parseInvoiceNumber('invoice=' + encodeURIComponent(value))) return;
+    safeParams.append(key, value);
+    count += 1;
+  });
+  const search = safeParams.toString();
+  return pathname + (search ? '?' + search : '');
+}
+
+export function loginPathForDestination(destination: string): string {
+  const safeDestination = normalizeReturnDestination(destination);
+  return safeDestination ? '/login?returnTo=' + encodeURIComponent(safeDestination) : '/login';
+}
+
+export function resolvePostLoginDestination(destination: string | null | undefined, role: AuthRole): string | null {
+  const safeDestination = normalizeReturnDestination(destination);
+  if (!safeDestination) return null;
+  const pathname = safeDestination.split('?')[0];
+  return getRequiredAuthRole(pathname) === role ? safeDestination : null;
 }
 
 export function getCurrentPath(): string {
@@ -118,6 +187,8 @@ export function parseRoute(path: string): AppRoute {
 
   const clean = rawPath.toLowerCase();
   const invoiceNumber = parseInvoiceNumber(split.search);
+  const returnToRaw = new URLSearchParams(split.search.startsWith('?') ? split.search.slice(1) : split.search).get('returnTo');
+  const returnTo = resolvePostLoginDestination(returnToRaw, 'admin') ?? resolvePostLoginDestination(returnToRaw, 'customer');
   const paymentCallback = parsePaymentCallbackParams(split.search);
 
   // Public unauthenticated Payment Link route: /pay/:token
@@ -141,6 +212,8 @@ export function parseRoute(path: string): AppRoute {
         invoiceNumber: null,
         paymentLinkToken: token,
         paymentCallback,
+        returnTo: null,
+        notFound: false,
       };
     }
   }
@@ -167,6 +240,8 @@ export function parseRoute(path: string): AppRoute {
         paymentCallback: null,
         clubToken: decodedToken,
         reviewToken: null,
+        returnTo: null,
+        notFound: false,
       };
     }
   }
@@ -193,12 +268,15 @@ export function parseRoute(path: string): AppRoute {
         paymentCallback: null,
         clubToken: null,
         reviewToken: decodedToken,
+        returnTo: null,
+        notFound: false,
       };
     }
   }
 
-  // Admin routes
-  if (clean.startsWith('/admin')) {
+  // Admin routes (only known paths are valid).
+  if (clean === '/admin' || clean.startsWith('/admin/')) {
+    if (!ADMIN_DESTINATION.test(clean)) return { path: clean, view: 'public', adminTab: 'reports', showAuthModal: false, showAccountModal: false, accountTab: 'orders', invoiceNumber: null, paymentLinkToken: null, paymentCallback: null, returnTo: null, notFound: true };
     const parts = clean.split('/');
     const tabArg = parts[2] || 'reports';
     const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'logs', 'settings'];
@@ -216,6 +294,8 @@ export function parseRoute(path: string): AppRoute {
       invoiceNumber: null,
       paymentLinkToken: null,
       paymentCallback: null,
+      returnTo: null,
+      notFound: false,
     };
   }
 
@@ -231,6 +311,8 @@ export function parseRoute(path: string): AppRoute {
       invoiceNumber,
       paymentLinkToken: null,
       paymentCallback: null,
+      returnTo,
+      notFound: false,
     };
   }
 
@@ -246,6 +328,8 @@ export function parseRoute(path: string): AppRoute {
       invoiceNumber: null,
       paymentLinkToken: null,
       paymentCallback: null,
+      returnTo: null,
+      notFound: false,
     };
   }
 
@@ -260,6 +344,8 @@ export function parseRoute(path: string): AppRoute {
       invoiceNumber,
       paymentLinkToken: null,
       paymentCallback,
+      returnTo: null,
+      notFound: false,
     };
   }
 
@@ -274,6 +360,8 @@ export function parseRoute(path: string): AppRoute {
       invoiceNumber: null,
       paymentLinkToken: null,
       paymentCallback: null,
+      returnTo: null,
+      notFound: false,
     };
   }
 
@@ -288,10 +376,13 @@ export function parseRoute(path: string): AppRoute {
       invoiceNumber: null,
       paymentLinkToken: null,
       paymentCallback: null,
+      returnTo: null,
+      notFound: false,
     };
   }
 
-  // Default '/'
+  if (clean !== '/') return { path: clean, view: 'public', adminTab: 'reports', showAuthModal: false, showAccountModal: false, accountTab: 'orders', invoiceNumber: null, paymentLinkToken: null, paymentCallback, returnTo: null, notFound: true };
+
   return {
     path: '/',
     view: 'public',
@@ -302,6 +393,8 @@ export function parseRoute(path: string): AppRoute {
     invoiceNumber: null,
     paymentLinkToken: null,
     paymentCallback,
+    returnTo: null,
+    notFound: false,
   };
 }
 

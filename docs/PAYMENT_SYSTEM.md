@@ -141,8 +141,11 @@ payments (N) <──── payment_attempts (N)
 ## ۸. جریان کامل Online Checkout
 
 1. انتخاب محصول ← سبد خرید ← آدرس و نوع سفارش ← کوپن ← `POST /api/v1/checkout/quote` ← تایید قوانین ← `POST /api/v1/orders` (با `Idempotency-Key` یکتا).
-2. اگر روش پرداخت `online` باشد و `VITE_ONLINE_PAYMENT=true` فعال باشد، بلافاصله پس از ساخت سفارش در سرور، سبد خرید پاک و صرفاً شناسه سفارش (`{ orderId, orderNumber }` — **بدون توکن پرداخت یا `trackId`**) در `sessionStorage` ثبت می‌شود تا زدن دکمه Back یا رفرش صفحه باعث ساخت سفارش تکراری نشود. (در حالت پیش‌فرض `VITE_ONLINE_PAYMENT=false`، سبد خرید فقط هنگام هدایت `redirect` یا پاسخ `payment_required` پاک می‌شود و در خطای `startOrderPayment`، سفارش با همان سبد و پیام خطای قبلی متوقف می‌گردد.)
-3. `POST /api/v1/orders/{orderId}/payments` اجرا و کاربر به زیبال هدایت می‌شود. در صورت خطای شبکه پیش از انتقال، صفحه سفارش‌های مشتری (`/orders`) باز می‌شود تا کاربر بدون ساخت سفارش جدید، «پرداخت مجدد آنلاین» را بزند.
+   - این endpoint فقط سفارش را ایجاد می‌کند و پاسخ آن `data.payment=null` است؛ هیچ درخواست HTTP به درگاه و هیچ Payment جدیدی در این مرحله ساخته نمی‌شود.
+   - ایجاد سفارش و ذخیره پاسخ Idempotency در یک تراکنش دیتابیس اتمیک انجام می‌شوند. Quote فقط پس از Commit موفق مصرف و Cache کاتالوگ پاک‌سازی می‌شود. قفل توزیع‌شده بر مبنای Hash توکن Quote، استفاده هم‌زمان یا استفاده مجدد همان Quote با کلید متفاوت را سریالی می‌کند.
+   - تکرار همان درخواست با همان کلید، همان سفارش را Replay می‌کند. استفاده از Quote مصرف‌شده با کلید متفاوت، سفارش دوم ایجاد نمی‌کند.
+2. اگر روش پرداخت `online` باشد و `VITE_ONLINE_PAYMENT=true` فعال باشد، بلافاصله پس از دریافت سفارش، سبد خرید پاک و صرفاً شناسه سفارش (`{ orderId, orderNumber }` — **بدون توکن پرداخت یا `trackId`**) در `sessionStorage` ثبت می‌شود تا زدن دکمه Back یا رفرش صفحه باعث ساخت سفارش تکراری نشود. (در حالت پیش‌فرض `VITE_ONLINE_PAYMENT=false`، سبد خرید فقط هنگام هدایت `redirect` یا پاسخ `payment_required` پاک می‌شود و در خطای `startOrderPayment`، سفارش با همان سبد و پیام خطای قبلی متوقف می‌گردد.)
+3. Frontend سپس `POST /api/v1/orders/{orderId}/payments` را با **Idempotency-Key مستقل از کلید ایجاد سفارش** فراخوانی می‌کند و کاربر به زیبال هدایت می‌شود. این مرز مستقل است: Order Idempotency از Payment Idempotency جایگزین نمی‌شود؛ قفل رزرو Payment در `PaymentService` مانع ایجاد تلاش/نشست فعال تکراری می‌شود و درخواست HTTP به Provider خارج از تراکنش دیتابیس اجرا می‌شود. در صورت خطای شبکه پیش از انتقال، صفحه سفارش‌های مشتری (`/orders`) باز می‌شود تا کاربر بدون ساخت سفارش جدید، «پرداخت مجدد آنلاین» را بزند.
 4. در بازگشت از درگاه به `/orders?invoice=...&orderId=...&trackId=...`، کامپوننت `PublicView` صرفاً وضعیت تأییدشده را از `GET /api/v1/orders/{orderId}/payment-status` می‌گیرد و نمایش می‌دهد.
 
 ---
@@ -168,6 +171,7 @@ payments (N) <──── payment_attempts (N)
 | `/api/v1/coupons/validate` | `POST` | موجود | Customer | `X-XSRF-TOKEN` | تومان | خواندنی |
 | `/api/v1/checkout/quote` | `POST` | موجود | Customer | `X-XSRF-TOKEN` | تومان | تولید `quote_token` |
 | `/api/v1/orders` | `POST` | موجود | Customer | `X-XSRF-TOKEN`, `Idempotency-Key` | تومان | **بله (`Idempotency-Key`)** |
+| `/api/v1/orders/{orderId}/payments` | `POST` | موجود | Customer | `X-XSRF-TOKEN`, `Idempotency-Key` مستقل | تومان | **بله؛ مستقل از Order Idempotency و با رزرو فعال Payment** |
 | `/api/v1/orders/{id}` & `/status` | `GET` | موجود | Customer | Cookie Session | تومان | ذاتی (GET) |
 | `/api/v1/admin/orders/{id}/invoice-sms` | `POST` | موجود | Admin | `X-XSRF-TOKEN` | - | پیشنهاد `Idempotency-Key` |
 
@@ -748,12 +752,61 @@ No automatic SMS, automatic link creation, automatic Card-to-Card approval, hist
 ---
 
 
-## Snappfood POS card-to-card settlement — Issue #31 — 2026-11-30
+## Snappfood order classification and payment — owner decision 2026-12-02
 
-- A newly created POS order with `payment_method=card_to_card` and the explicit order snapshot `is_snappfood=true` is a manually confirmed POS tender. It creates exactly one Paid Payment ledger row for the exact order total in IRT, with `request_state=manual_settled`, server `paid_at`, and an operator audit event.
-- The same settlement helper is idempotent and is used by POS creation and an explicit admin re-selection of a manual tender on an editable invoice. Merely editing notes/items or viewing a historical invoice does not settle it.
-- Historical POS Snappfood card-to-card invoices without a Payment row remain `unknown`, with reconciliation required and null remaining amount. No backfill is performed from the payment-method label. An operator must explicitly re-confirm the method through the audited invoice-edit path.
-- This exception is strictly scoped to POS orders whose `is_snappfood` snapshot is true. Public customer Card-to-Card invoice links remain pending review until authorized receipt approval; no automatic public receipt approval is introduced.
-- Dashboard and sales-report payment totals use Paid Payment ledger rows and expose paid amounts grouped by the order's payment method. Order sales totals remain distinct from actually paid ledger totals.
+This owner decision supersedes the historical Snappfood POS card-to-card settlement paragraph that previously followed the public Card-to-Card invoice-link policy.
 
-No real payment, SMS, historical backfill, Staging deployment, or Production operation is part of this implementation.
+- Admin uses the existing Snappfood order flag/checkbox to identify the order source; it is an order-time snapshot and cannot be changed after POS order creation.
+- The order payment method is `online`, and the payment provider is `Snappfood`.
+- The customer pays Snappfood at order time. Once the Snappfood order/payment is recorded as paid, the invoice is Paid immediately; it must not wait for the platform's later merchant payout.
+- Snappfood's periodic payout to the business bank account is platform-to-merchant settlement, not a second customer-payment event and not a per-invoice Admin reconciliation action.
+- Do not use the POS `card_to_card` manual-review flow, the separate Admin confirmation endpoint, or a Reconcile PaymentAttempt for Snappfood orders.
+- The public customer Card-to-Card invoice-link flow remains separate: customer receipt submission stays `pending_review` until an authorized operator approves it.
+
+Implementation status (2026-12-02): the owner subsequently requested that this contract be implemented before release. The focused correction is being developed on branch `fix/snappfood-online-provider-payment`; the current Develop/Staging package still contains the legacy POS `card_to_card` mapping until the change is merged and a new exact-SHA Staging package is approved. Do not report this contract as implemented on Staging or mark its QC PASS yet.
+
+No database migration, historical backfill, real payment, or Production operation is included. Historical rows are not rewritten. Production remains FROZEN / NO TOUCH.
+
+
+---
+
+## قرارداد پرداخت POS اسنپ‌فود — تصمیم مالک 2026-12-02 / وضعیت پیاده‌سازی 2026-12-03
+
+این بخش برای جریان POS اسنپ‌فود بر متن‌ها و فرض‌های قدیمی‌تر این سند مقدم است:
+
+- سفارش با نشانگر منبع `is_snappfood` مشخص می‌شود؛ این مقدار Snapshot منبع در زمان ایجاد POS order است و پس از ایجاد سفارش قابل تغییر نیست.
+- روش پرداخت سفارش `payment_method=online` است.
+- Payment provider برابر `Snappfood` ثبت می‌شود.
+- مشتری مبلغ سفارش را هنگام ثبت در پلتفرم اسنپ‌فود پرداخت کرده است؛ بنابراین Payment ledger باید همان لحظه Paid باشد.
+- واریز دوره‌ای Snappfood به پذیرنده، settlement بین پلتفرم و کسب‌وکار است و نباید برای هر فاکتور به‌عنوان پرداخت دوم، تأیید دستی یا reconciliation ثبت شود.
+- هیچ backfill یا تغییر خودکار روی سفارش‌های تاریخی Snappfood با `card_to_card` مجاز نیست.
+
+### جریان‌های مستقل که نباید با Snappfood ادغام شوند
+
+| جریان | طبقه‌بندی |
+|---|---|
+| POS Snappfood | `online` / Provider=`Snappfood` / Paid هنگام ایجاد |
+| POS Cash | پرداخت نقدی طبق ثبت/تأیید POS و Ledger جاری |
+| POS Card Reader | پرداخت حضوری کارت‌خوان طبق تأیید POS و Ledger جاری |
+| Customer Online Checkout | فقط پس از Verify معتبر سمت سرور و تطبیق مبلغ Paid |
+| Zibal | Provider درگاه آنلاین؛ Redirect مرورگر به‌تنهایی اثبات پرداخت نیست |
+| Public Card-to-Card invoice link | رسید مشتری تا بررسی مجاز اپراتور `pending_review` می‌ماند |
+
+### وضعیت انتشار
+
+اصلاح در PR #139 روی Branch `fix/snappfood-online-provider-payment` در حال بررسی است و هنوز Merge نشده است. آخرین SHA ثبت‌شده `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8` است؛ نتیجه CI باید روی همین SHA بررسی شود. Package فعلی Staging این تغییر را ندارد. این سند قرارداد محصول را ثبت می‌کند و ادعای فعال بودن آن در Runtime نیست.
+
+
+## Current Snappfood POS payment contract — 2026-12-03
+
+PR #139 was merged into develop at merge commit 63b332c7951352935e8dabce42a968812a022fc0. The final PR head 3d27313447e66a4c6341d957efbd9f763d5c7f38 passed CI run [#47031543591](https://github.com/telar-lab/otragh/actions/runs/47031543591).
+
+For newly created Admin POS orders marked is_snappfood=true:
+- Persist payment_method=online.
+- Record provider Snappfood in the Payment ledger.
+- Create exactly one Paid payment record for the exact order total in IRT at order registration, with server-side paid_at and idempotent/auditable behavior.
+- The customer's payment to Snappfood is complete at order time. Later batch payout from Snappfood to the merchant is platform-to-merchant settlement, not a second customer payment and not a per-invoice manual confirmation.
+- The source marker is an order-time snapshot and is immutable after POS order creation.
+- Historical Snappfood card_to_card rows remain historical records; do not silently convert, backfill, or manually reconcile them.
+
+This implementation is merged into Develop but is **not yet verified on the live Staging runtime**. The currently recorded Staging package source is still 39b326690feca1e9cc8b03f81d476cf6f2890d34, which predates PR #139. Do not treat CI success as Staging acceptance. Cash, POS Card Reader operator attestation, Zibal server-side Verify, and public invoice-link Card-to-Card pending_review remain separate flows.

@@ -10,7 +10,7 @@ export interface OtpChallengeResponse {
   challenge_id: string;
   expires_at: string;
   resend_at: string;
-  destination: string;
+  destination?: string;
 }
 
 interface CustomerAuthResponse {

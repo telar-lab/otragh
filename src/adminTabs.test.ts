@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { computeNextTabsAfterClose } from './utils';
+import { ADMIN_BROWSER_TAB_STRIP_CLASSES, computeNextTabsAfterClose } from './utils';
 
 describe('computeNextTabsAfterClose', () => {
   it('focuses the next sibling tab when closing the active first or middle tab', () => {
@@ -65,5 +65,21 @@ describe('computeNextTabsAfterClose', () => {
       nextIsNewTabScreen: true,
       shouldNavigateToActive: false,
     });
+  });
+});
+
+describe('Admin browser tab strip layout contract', () => {
+  it('keeps a fixed-height, vertically centered strip while allowing horizontal scrolling', () => {
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.container, /h-12/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.container, /items-center/);
+    assert.doesNotMatch(ADMIN_BROWSER_TAB_STRIP_CLASSES.container, /items-end/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.container, /overflow-y-hidden/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /overflow-x-auto/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /overflow-y-hidden/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /items-center/);
+    assert.doesNotMatch(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /items-end/);
+    assert.doesNotMatch(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /overflow-y-(auto|scroll)/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tab, /h-9/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tab, /items-center/);
   });
 });

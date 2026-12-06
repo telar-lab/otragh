@@ -1,11 +1,13 @@
 # Backend CI/CD to cPanel (direct deploy)
 
+> **Active Staging topology (owner-confirmed, rechecked 2026-12-03):** this is the only confirmed cPanel Staging publisher. It builds the React/Vite SPA and packages it together with Laravel. No separate Frontend repository or Cron is active on the current host. Keep `deploy/frontend` in the five-branch inventory, but do not dispatch the standalone historical Frontend publisher for this host. See the latest release handoff and root `AGENTS.md`.
+
 Phase 1 uses a lock-protected direct deployment path that does **not** depend on cPanel UAPI or **Deploy HEAD Commit**.
 
 ## Flow
 
 1. Pull requests run `.github/workflows/backend-quality.yml` (frontend lint/build + backend Pint, PHPStan, env validation, migration fresh/rollback, Composer audit, PHPUnit).
-2. After the complete dependency chain is reviewed and merged into `develop`, manually run `.github/workflows/backend-cpanel.yml` using `workflow_dispatch` with `develop` selected. The job refuses any other source branch, publishes only to `deploy/staging`, and builds with the Staging payment-link, online-payment and card-to-card UI flags enabled.
+2. After the complete dependency chain is reviewed and merged into `develop`, manually run `.github/workflows/backend-cpanel.yml` using `workflow_dispatch` with `develop` selected. The job refuses any other source branch and publishes only to `deploy/staging`. Payment-link, online-payment and card-to-card UI flags must be explicitly enabled in the backend Staging build for owner-led Zibal Sandbox/card-to-card QC; this build packages the SPA. The standalone historical `deploy/frontend` workflow is not part of the confirmed Staging publisher and must remain unchanged/not dispatched. Production build behavior remains separate and unchanged. See the current release handoff.
 3. GitHub Actions installs Composer/npm dependencies, runs the same backend quality script, builds the React bundle, packages `vendor/` + Laravel app + compiled SPA, and fast-forwards `deploy/staging`. The deploy branch must contain top-level `vendor/` (Composer is never run on cPanel). Source branch `main` intentionally omits `backend/vendor/`.
 4. A cPanel Cron job runs every minute, pulls `deploy/staging` with fast-forward-only Git behavior, and invokes `ops/cpanel/deploy-backend.sh` when HEAD changes.
 5. The deploy script materializes an immutable release, links shared `.env`/`storage`, runs `php artisan otragh:validate-environment --deploy`, then `migrate --force`, warms caches, publishes `public/`, and checks `/up`.
@@ -109,13 +111,20 @@ flock -n /home/CPANEL_USER/tmp/otragh-backend-queue.lock /bin/bash /home/CPANEL_
 
 Set in `$HOME/otragh-app/shared/.env`:
 
+- `QUEUE_CONNECTION=database` — required for encrypted asynchronous Admin OTP delivery and the configured cPanel database worker.
+- `CACHE_STORE=database` — required for shared OTP request locks (`cache_locks`); deploy validation enforces both settings.
 - `APP_KEY` (from `php artisan key:generate --show`)
 - `APP_ENV`, `APP_DEBUG=false`, `APP_URL`
 - `DB_*` credentials
-- `SESSION_SECURE_COOKIE=true`, `SESSION_DOMAIN`, `SANCTUM_STATEFUL_DOMAINS`
+- `SESSION_DRIVER=database` (the `sessions` table must exist; do not use `file` or `array` on cPanel), `SESSION_COOKIE=otragh-session` (canonical across Otragh environments; deploy validation rejects a drifted name such as `laravel-session`), `SESSION_LIFETIME=120`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax`, and `SESSION_HTTP_ONLY=true`.
+- `CACHE_STORE=database` with the `cache` and `cache_locks` tables present. OTP locks, payment reservations, and Admin login failure counters must be shared across backend workers/instances; do not use `file` or `array` on cPanel.
+- Admin login protection defaults: 10 requests/minute per IP; 5 failed attempts per normalized identifier+IP per 15 minutes; 10 failed attempts per normalized identifier across IPs per 60 minutes. Temporary blocks return 429 `ADMIN_LOGIN_RATE_LIMITED` with `Retry-After`; invalid credentials remain 422. These limits can be adjusted with `ADMIN_LOGIN_ACCOUNT_MAX_ATTEMPTS`, `ADMIN_LOGIN_ACCOUNT_DECAY_SECONDS`, `ADMIN_LOGIN_ACCOUNT_IP_MAX_ATTEMPTS`, and `ADMIN_LOGIN_ACCOUNT_IP_DECAY_SECONDS`.
+- `SESSION_DOMAIN` must exactly match the `APP_URL` host: `dev.otragh3.ir` on Staging and `otragh3.ir` on Production. Do not use `.otragh3.ir` or another shared parent-domain cookie scope; Staging and Production sessions must remain isolated.
+- `SANCTUM_STATEFUL_DOMAINS` must include the exact `APP_URL` host. Production must not include `localhost`, `127.0.0.1`, or the Staging host.
+- Admin persistent login uses a 14-day remember cookie renewed on authenticated Admin API activity; customer session lifetime and remember behavior are not extended by this policy.
 - `OTRAGH_ADMIN_PASSWORD` before first `db:seed`
 - `OTRAGH_MONITORING_TOKEN` or `OTRAGH_MONITORING_ALLOWED_IPS` for `/api/v1/health/ready`
-- `OTRAGH_SMS_DRIVER=fake` until SMS.ir credentials are approved (`SMSIR_API_KEY`, `SMSIR_OTP_TEMPLATE_ID`)
+- `OTRAGH_SMS_DRIVER=fake` is the safe default for a new/unconfigured environment. On the existing Staging environment, preserve the already-working approved SMS.ir driver/configuration; do not switch Staging to `fake`, disable SMS, or overwrite private `SMSIR_*` credentials/template IDs during release/QC. Production SMS configuration remains independent and requires its own explicit approval.
 - Invoice SMS uses SMS.ir **Verify** (`POST /v1/send/verify`) with `SMSIR_INVOICE_TEMPLATE_ID` (separate from `SMSIR_OTP_TEMPLATE_ID`). Campaign SMS still uses **bulk** (`/v1/send/bulk`) and needs `SMSIR_LINE_NUMBER`. After changing shared `.env`, redeploy or run `php artisan config:cache`.
 - Payment-link SMS uses the separate `SMSIR_PAYMENT_LINK_TEMPLATE_ID` setting. Use the approved Staging template ID in the Staging server environment only; do not copy its value into repository files or commits. Default placeholders are `NAME`, `CODE` (order number), `PRICE` (formatted amount), `DOMAIN` (current environment host), and `LINK` (payment token). SMS.ir parameter names must exactly match the placeholders configured in the template; if template 548987 uses different names, set `SMSIR_PAYMENT_LINK_NAME_PARAM`, `SMSIR_PAYMENT_LINK_ORDER_PARAM`, `SMSIR_PAYMENT_LINK_AMOUNT_PARAM`, `SMSIR_PAYMENT_LINK_DOMAIN_PARAM`, and `SMSIR_PAYMENT_LINK_TOKEN_PARAM` to the exact names. Each Verify parameter value is limited to 25 characters; the service clips display values and preserves the 24-character payment token. Verify the exact placeholder names in the SMS.ir panel before the first real SMS. The SMS is sent only after an operator explicitly clicks send.
 - Invoice SMS Verify parameters include `PRICE` (invoice number) and `DOMAIN` (`APP_URL` host). SMS.ir parameter values are limited to 25 characters ([status 114](https://sms.ir/rest-api/)), so the live template must contain `جزئیات فاکتور در سایت` then `https://#DOMAIN#/orders?invoice=#PRICE#` (no extra host-only line). After login, that path opens Account → Orders for that invoice only.

@@ -1,0 +1,70 @@
+name: Staging Live-Origin Admin Auth E2E
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - ops/ci/staging-live-origin-admin-auth-e2e.mjs
+      - ops/ci/admin-auth-response-order.mjs
+      - ops/ci/admin-auth-response-order.test.mjs
+      - .github/workflows/staging-live-origin-admin-auth-e2e.yml
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - ops/ci/staging-live-origin-admin-auth-e2e.mjs
+      - .github/workflows/staging-live-origin-admin-auth-e2e.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-live-origin-admin-auth
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate live-origin auth test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check test script syntax
+        run: node --check ops/ci/staging-live-origin-admin-auth-e2e.mjs
+      - name: Test live-origin response-order assertions
+        run: node --test ops/ci/admin-auth-response-order.test.mjs
+
+  # This tests the currently deployed Staging backend, not PR backend code.
+  # Run it only after an approved Staging deployment via workflow_dispatch.
+  live-origin-auth:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install isolated Playwright runtime
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium firefox
+      - name: Run real-origin Admin auth cycles against Staging
+        env:
+          STAGING_BASE_URL: https://dev.otragh3.ir
+          STAGING_ADMIN_USERNAME: ${{ secrets.STAGING_ADMIN_USERNAME }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+          STAGING_AUTH_CYCLES: '20'
+        run: node ops/ci/staging-live-origin-admin-auth-e2e.mjs

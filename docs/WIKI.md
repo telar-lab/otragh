@@ -1,3 +1,7 @@
+> **وضعیت و اعتبار سند:** این WIKI دانشنامه قابلیت‌ها و ساختار تاریخی/عمومی محصول است، نه منبع وضعیت لحظه‌ای Release. برای Branch، SHA، PR، CI، اولویت توسعه و وضعیت Staging به [گزارش وضعیت توسعه 2026-12-03](operations/DEVELOPMENT_STATUS_2026-12-03_FA.md) مراجعه کنید. قرارداد پرداخت جاری در [PAYMENT_SYSTEM.md](PAYMENT_SYSTEM.md)، سیاست محصول در [PRODUCT_OPERATING_MODEL_FA.md](operations/PRODUCT_OPERATING_MODEL_FA.md) و قرارداد API در [OpenAPI](backend/openapi.yaml) نگهداری می‌شود. هیچ قابلیت توصیف‌شده در بخش‌های قدیمی WIKI بدون تطبیق با کد، تست و QC همان SHA، Runtime فعال تلقی نمی‌شود.
+
+---
+
 # مستندات کامل پروژه (مرغ بریان اتراق) - WIKI
 
 خوش‌آمدید به دانشنامه فنی و کاربری سامانه مدیریت و منوی آنلاین **مرغ بریان اتراق**. این سند به تشریح کامل ساختار پروژه، ویژگی‌ها، نحوه کارکرد، راهنمای توسعه و سناریوهای عملیاتی سیستم می‌پردازد.
@@ -100,6 +104,7 @@
 ### ساختار پوشه‌بندی و کامپوننت‌های پروژه (Components Directory):
 - `/src/App.tsx`: کامپوننت ریشه، بارگذاری تنبل `AdminDashboard` (`React.lazy` و `AdminChunkErrorBoundary`)، پاکسازی کش غیر-دمو در بوت و مدیریت روتینگ و نشست.
 - `/src/router.ts`: روتر سبک کلاینت‌ساید و اعتبارسنجی لینک عمیق فاکتور (`parseInvoiceNumber`، `invoiceReturnPath`، `loginPathForInvoice`).
+- **بازگشت امن پس از ورود و Deep Link (Issue #111):** تمام مسیرهای محافظت‌شده فعلی مشتری (`/account`، `/profile`، `/orders`، `/my-orders`، `/club`، `/loyalty`، `/addresses`، `/payment/result` و `/payment/callback`) و مسیرهای معتبر پنل مدیریت پیش از ورود به‌صورت `returnTo` نگهداری می‌شوند؛ نقش مجاز در ورود و پس از آن کنترل می‌شود و نقش اشتباه پاسخ 403 می‌گیرد. مسیرهای عمومی خانه، ورود و پرداخت لینک عمومی باقی می‌مانند. مقصد خارجی، protocol-relative، مسیر ناشناخته، حلقهٔ ورود و پارامترهای حساس احراز هویت از URL بازگشت حذف یا رد می‌شوند. مسیرهای ناشناخته و تب‌های نامعتبر Admin به 404 صریح می‌رسند. توابع اصلی: `getRequiredAuthRole`، `isCustomerProtectedRoute`، `loginPathForDestination` و `resolvePostLoginDestination`؛ تست‌ها در `src/router.test.ts`.
 - `/src/config/features.ts`: متغیرهای کنترل قابلیت (`Feature Flags`) و دسترسی پویای اعتبارنامه حالت دمو.
 - `/src/api/*`: لایه ارتباطی با REST API سرور شامل:
   - `client.ts`: کلاینت درخواست‌های HTTP با پشتیبانی از CSRF (`/sanctum/csrf-cookie` و تلاش مجدد در خطای 419) و خطاهای `ApiError`.

@@ -93,13 +93,13 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 |---|---|---|
 | `GET /admin/dashboard` | `range=today|yesterday|7d|30d|custom`, optional `from`, `to` | Sales/payment/order/customer/top-item summaries |
 | `GET /admin/orders` | `search`, `status`, `order_type=immediate|preorder`, `delivery_date`, `delivery_slot_id`, `payment_method`, `sales_channel`, `customer_id`, `from`, `to`, pagination (`per_page` 1–100, default 25), `sort` in `created_at\|total_amount\|status` (default `created_at`), `direction` asc/desc (default desc) | Paginated order summaries (includes nested `customer` `{id,name,phone}` when loaded) and aggregate `meta.orders_count` / `meta.total_amount_sum`; version 1 channels are `storefront` and `pos` |
-| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method=online\|pos\|cash\|card_to_card`, optional `is_snappfood`, `delivery_fee`, `notes`; `card_to_card` and `is_snappfood=true` must be sent together; idempotent; server assigns the `pos` sales channel | Transactionally created order and printable invoice payload including `is_snappfood` (does **not** send SMS) |
+| `POST /admin/orders` | POS: `customer_id`, `items[]`, `discount`, `payment_method=online\|pos\|cash`, optional `is_snappfood`, `delivery_fee`, `notes`; `is_snappfood=true` requires `payment_method=online`; POS `card_to_card` is rejected; idempotent; server assigns the `pos` sales channel | Transactionally created order and printable invoice payload including `is_snappfood` (does **not** send SMS); Snappfood creates one Paid Payment ledger row with provider `Snappfood` and request_state `snappfood_paid` at order creation |
 | `GET /admin/orders/{order}` | Order ID | Full order (`items.options`, `status_history`, `customer`, `sales_channel`, void fields); payments/audit references deferred |
-| `PATCH /admin/orders/{order}` | `version` required; optional `items[]`, `manual_discount`, `delivery_fee`, `payment_method`, `notes`; `reason` required for financial edits. Allowed on `pending`/`confirmed` only | Repriced order, inventory adjustments, new version |
+| `PATCH /admin/orders/{order}` | `version` required; optional `items[]`, `manual_discount`, `delivery_fee`, `payment_method`, `notes`; `reason` required for financial edits. Allowed on pending/confirmed and completed-but-unpaid invoices only; Paid invoices are locked | Repriced order, inventory adjustments, new version |
 | `POST /admin/orders/{order}/transitions` | `to_status` in `confirmed\|completed\|cancelled`; optional `reason`, `estimated_ready_at`. Allowed: `pending→confirmed\|cancelled`, `confirmed→completed\|cancelled` | `{ order }` (updated); cancel path reverses inventory/coupon |
 | `POST /admin/orders/{order}/void` | `reason` required; optional `refund_method` in `cash\|pos\|online\|none` | `{ order, reversal: { inventory: true, refund_method } }`; rejects already cancelled/voided |
 | `GET /admin/orders/{order}/invoice` | Optional `format=json\|pdf` (JSON default) | Printable invoice JSON or PDF stream |
-| `POST /admin/orders/{order}/invoice-sms` | `Idempotency-Key` required; no body | Sends one invoice SMS via SMS.ir **Verify** (`SMSIR_INVOICE_TEMPLATE_ID`) in the request; already-sent returns the same record; failed rows may be retried. Cash/POS only. Parameters: `NAME` (customer name), `PRICE` (invoice number), `CODE` (total), `TOKEN` (`customer_code` / Admin «کد اشتراک»), `DOMAIN` (`APP_URL` host, max 25 chars). Stored body matches the approved invoice copy: intro line «جزئیات فاکتور در سایت» then `https://{host}/orders?invoice={order_number}` (no extra host-only line). SMS.ir panel template must contain that URL as `https://#DOMAIN#/orders?invoice=#PRICE#` because Verify parameter values cannot exceed 25 characters ([status 114](https://sms.ir/rest-api/)). Unauthenticated visits replace to `/login?invoice={order_number}` and return to Account → Orders after login; the return path is only a validated invoice id (no open redirect). Missing template id or unpaid (online) returns `422`. No bulk fallback. |
+| `POST /admin/orders/{order}/invoice-sms` | `Idempotency-Key` required; no body | Sends one invoice SMS via SMS.ir **Verify** (`SMSIR_INVOICE_TEMPLATE_ID`) in the request; already-sent returns the same record; failed rows may be retried. Allowed for non-cancelled/non-voided orders, including Snappfood POS orders classified as online; sending is operator-initiated and no bulk fallback exists. Parameters: `NAME` (customer name), `PRICE` (invoice number), `CODE` (total), `TOKEN` (`customer_code` / Admin «کد اشتراک»), `DOMAIN` (`APP_URL` host, max 25 chars). Stored body matches the approved invoice copy: intro line «جزئیات فاکتور در سایت» then `https://{host}/orders?invoice={order_number}` (no extra host-only line). SMS.ir panel template must contain that URL as `https://#DOMAIN#/orders?invoice=#PRICE#` because Verify parameter values cannot exceed 25 characters ([status 114](https://sms.ir/rest-api/)). Unauthenticated visits replace to `/login?invoice={order_number}` and return to Account → Orders after login; the return path is only a validated invoice id (no open redirect). Missing template id returns `422`. No bulk fallback. |
 
 ## Admin customers
 
@@ -208,9 +208,11 @@ These routes are not implemented, exposed, or required by version 1. Version 1 P
 
 ## POS manual tender settlement semantics (Issue #82)
 
-On successful POST /api/v1/admin/orders, payment_method cash or pos creates a single manual Payment ledger entry inside the same database transaction as order creation. Payment is Paid for the exact order total in IRT, request_state manual_settled and paid_at set by the server. An audit event records the acting administrator. Idempotency replay must not duplicate the Payment row.
+On successful POST /api/v1/admin/orders, POS `payment_method=cash` or `pos` creates a single operator-confirmed Payment ledger entry inside the same database transaction as order creation. Payment is Paid for the exact order total in IRT, request_state `manual_settled` and `paid_at` set by the server. An audit event records the acting administrator. Idempotency replay must not duplicate the Payment row.
 
-Public/customer Card-to-Card invoice links do not auto-settle; receipt submissions remain pending review until authorized review approval. Exception: a POS order with the explicit `is_snappfood=true` snapshot and `payment_method=card_to_card` is a manually confirmed POS tender and creates one Paid ledger row at order creation. An editable historical POS Snappfood card-to-card order without a ledger row remains unknown until an operator explicitly re-selects/confirms the method through the audited admin edit path. `payment_method=online` remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from a method label.
+Owner-confirmed Snappfood exception: a new POS order with `is_snappfood=true` must use `payment_method=online`; it creates exactly one Paid Payment ledger row with provider `Snappfood`, exact IRT amount, request_state `snappfood_paid` and server-side `paid_at` at order creation. The customer paid Snappfood at order time; later periodic platform-to-merchant payout is not a per-invoice payment or reconciliation event. The source flag is immutable after POS order creation.
+
+Public/customer Card-to-Card invoice links remain a separate flow: receipt submissions stay `pending_review` until authorized review approval. New POS Card-to-Card tender creation is rejected. Historical Snappfood POS `card_to_card` rows remain unchanged; no automatic backfill or manual per-invoice reconciliation is supported. Customer Online Checkout remains pending/redirected until exact-amount server-side provider Verify. API payment_status is derived from the ledger and must not infer Paid merely from a method label.
 
 
 
@@ -228,8 +230,9 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 
 - `GET /admin/dashboard` exposes `payments.paid_amount` and `payments.by_method`, calculated only from Paid Payment rows grouped by the related order's `payment_method`.
 - `GET /admin/reports/sales` keeps `totals.total_amount` as sales/order value and separately exposes `totals.paid_amount` plus `totals.paid_by_method` from Paid ledger rows. The selected order date range and optional payment-method/status filters apply to this ledger aggregate.
-- POS cash/card-reader behavior remains manually settled as before. Snappfood POS card-to-card uses the same auditable manual settlement semantics. Public customer Card-to-Card receipt approval remains a separate flow.
-- Historical POS Snappfood card-to-card invoices with no Payment row remain unknown until explicit operator re-confirmation. No silent migration or backfill is allowed.
+- POS cash/card-reader behavior remains manually settled as before. New Snappfood POS orders use `online` with Provider `Snappfood` and are Paid at order creation because the customer paid the platform.
+- The Snappfood source marker is immutable after POS order creation. Historical POS Snappfood `card_to_card` invoices without a Payment row remain unknown and immutable in payment classification; no operator re-confirmation, manual reconciliation, migration or backfill is supported.
+- Public customer Card-to-Card receipt approval remains a separate `pending_review` flow.
 
 
 ## Customer payment attempt history (Issue #83)
@@ -265,3 +268,29 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - Logout must revoke the current server-side session. If the same browser subsequently authenticates as another customer, order lists and payment status must resolve only for the new authenticated customer.
 - The frontend clears account-scoped order, address, financial-summary and payment-verification state when the customer identity changes.
 - No bearer tokens, OTP values or authentication secrets are persisted in Web Storage; no session remember-window policy is introduced by this regression.
+
+
+## OTP request and verification protection — 2026-11-30
+
+### Request limits
+
+- Customer OTP request: `POST /api/v1/auth/customer/otp/request`.
+- Admin password recovery request: `POST /api/v1/auth/admin/password/otp/request`.
+- OTP verification/reset: `POST /api/v1/auth/customer/otp/verify` and `POST /api/v1/auth/admin/password/reset`.
+- Default request limits: 5 per normalized phone/hour, 20 per IP/hour, 10 per normalized phone/24-hour window and 100 per IP/24-hour window. All limits and lock durations are configurable under `otragh.otp` / `OTRAGH_OTP_*`.
+- A single 60-second resend cooldown applies across OTP purposes for the same normalized phone. Phone/IP request locks serialize concurrent issue attempts; cache keys contain SHA-256 hashes, not raw phone/IP values.
+- 429 responses for rate limit, resend cooldown, lock contention and exhausted verification attempts include `Retry-After`.
+- The default cache store is database. Staging must use a shared lock-capable store (database/Redis) for cross-worker enforcement; a per-process cache is insufficient for multi-node deployments.
+
+### Generic account responses
+
+- Unknown customer login requests return the same accepted challenge response shape as eligible customer login, but no OTP is dispatched for an unknown phone.
+- Admin password recovery returns the same HTTP status and JSON key shape whether an eligible admin exists or not. `destination` is omitted from this response. Both known and unknown/ineligible requests enqueue the same encrypted `SendAdminPasswordOtpJob`; unknown/ineligible requests create a non-verifiable dummy challenge (`user_id=null`), and the job exits without invoking an OTP delivery channel.
+- Admin recovery still requires a valid delivered OTP challenge tied to an eligible admin user before password reset.
+
+### Verification safety and remaining work
+
+- Invalid OTP attempts are incremented conditionally; challenge consumption is protected by a database row lock so concurrent valid verification requests cannot consume the same challenge twice.
+- Admin OTP provider delivery is no longer synchronous on the HTTP request path. Both known and unknown/ineligible requests enqueue the same Laravel `ShouldBeEncrypted` job; the job revalidates challenge state, admin role, verified phone and normalized destination before delivery. The job uses one attempt to avoid duplicate SMS after ambiguous provider timeouts; terminal failure removes the unconsumed challenge and logs sanitized metadata.
+- Deploy validation requires `QUEUE_CONNECTION=database` and `CACHE_STORE=database` for the cPanel database worker and shared OTP request locks (`cache_locks`). Actual Staging private env values, worker execution, and repeated response-time samples remain runtime acceptance gates. Keep Issue #23 open until those Staging checks pass.
+- No real SMS was sent as part of these changes.

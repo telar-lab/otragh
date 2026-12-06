@@ -1,10 +1,461 @@
+## 2026-12-06 — Latest Staging runtime and payment boundary
+
+- Develop source: `1ff748a288e23055334a16c0139675a5665cfde2`; official Backend CI and cPanel release workflow #146 / `47576082332`: SUCCESS.
+- Current `deploy/staging` package SHA: `d2df8b106554f206f086fefc98bc570c5abc8954`; public `release.json` source/ref/run: `1ff748a288e23055334a16c0139675a5665cfde2` / `develop` / `47576082332`.
+- Owner-supplied runtime checks: `/release.json` matches expected source/build; `/up` returns `Application up`; `/api/v1/meta` returns API 1.0.0, Asia/Tehran, toman. These are owner-provided outputs, not independent cPanel marker or served-asset verification.
+- Owner reports the two read-only Staging DB preflight counts were zero and private approval was bound to this exact package SHA. Staging poller row 1 was restored to its original command and `* * * * *`; do not touch Scheduler/Queue or Production Cron.
+- Mobile smoke: payment-link creation and opening the actual gateway page PASS. No amount was paid; callback, server-side verification, settlement, retry/idempotency and reconciliation remain NOT TESTED. Do not mark end-to-end payment as accepted.
+- Admin auth/data, invoice/customer creation, invoice SMS, category/menu creation, invoice selection persistence after refresh, customer login, storefront order creation and customer account data are owner-reported PASS on mobile.
+- One transient `session is not valid` message occurred once, then did not recur after refresh/retry and repeated tests. Cause unknown; do not claim fixed. Desktop/laptop QA remains pending.
+- No real payment or SMS test is authorized by this checkpoint. Use Zibal Sandbox/mocks for payment lifecycle; any real SMS requires separate explicit approval and an owner-controlled test destination.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+- Mandatory quality policy is documented in `docs/operations/QUALITY_GATE_POLICY_FA.md`; PR #191 adds all-PR/all-Develop CI triggers and the no-F12 automation-first rule. Issue #39 still needs Owner/Admin required-check configuration.
+
+---
+
+## Final pre-Staging checkpoint — 2026-12-05 (Develop CI #808 PASS)
+
+This checkpoint supersedes earlier release-state entries below wherever they conflict.
+
+- Current Develop HEAD: `e0b726f2729858d4ace47cd7737986e46003135f`; PR #189 exact-head CI #807 / `47564324728` and post-merge Develop CI #808 / `47564625493` both completed **SUCCESS**.
+- Dependency parity updates `source-map-js@1.3.0`, `symfony/http-foundation@8.1.13` and `symfony/http-kernel@8.1.13` are integrated. Develop's prior Symfony 8.1.12 was already patched for earlier advisories; no vulnerability in 8.1.12 is asserted.
+- Current Staging artifact: `deploy/staging` package SHA `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; source SHA `8f674d3516abff9c72467b3eeb04faafa6cf9838`; build Run `47531045346`. The source is eight commits behind Develop and does not include PR #186/#187/#188/#189. Do not treat it as the release candidate or assume it is active on cPanel.
+- No new Staging package dispatch, read-only payment DB preflight for a new package, exact-SHA owner approval, deployment, migration or behavioral QC has occurred.
+- Develop vs Main remains diverged 651 ahead / 13 behind. PR #32 remains **BLOCKED — DO NOT MERGE**; do not merge source/artifact histories or import legacy Zarinpal files.
+- Branch inventory: 129 refs (5 canonical + 124 working); 122 PR records (89 merged, 32 closed without merge, 1 open #32); three orphan refs. All five canonical branches report `protected=false`; Issue #39 remains owner/Admin configuration work.
+- All 35 in-scope Issues remain evidence-gated. CI success confirms source/test gates only; it does not prove live Staging deployment or behavioral acceptance. Retain the Admin tab-strip/cache/session, checkout, payment, POS, SMS, customer-account, dashboard, routing, QR and framework-runtime QC gates.
+- Final owner actions only after this checkpoint PR and its exact-head CI pass: pause only Staging poller row 1 (not Scheduler/Queue/Production Cron), dispatch the official backend release from `develop`, verify the exact package SHA and `public/release.json`, run the two read-only Staging DB checks (both zero), set approval bound to the exact package SHA in private `.env`, restore only the poller to its original schedule, then verify runtime identity/health and complete the QC matrix.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment, real SMS, Production DB or deploy action is authorized.
+
+---
+
+## Latest authoritative checkpoint — 2026-12-05 (PR #188 merged; Develop CI #806 PASS; dependency parity follow-up)
+
+This checkpoint supersedes earlier release-state entries below wherever they conflict.
+
+- Current Develop HEAD: `e12f0146c8167d1c00a9497d379c31a6d7ec8e83`; PR #188 exact-head CI #805 / `47563590095` and post-merge Develop CI #806 / `47563871279` both completed **SUCCESS**.
+- PR #189 is a lock-only patch parity update for Symfony `http-foundation` and `http-kernel` 8.1.13. The previous 8.1.12 was already patched for earlier advisories; no vulnerability in 8.1.12 is asserted. Wait for exact-head CI before merge.
+- Current Staging artifact: `deploy/staging` package SHA `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; source SHA `8f674d3516abff9c72467b3eeb04faafa6cf9838`; build Run `47531045346`. The source is seven commits behind Develop and does not include PR #186, #187, #188 or #189. Do not treat it as the release candidate or assume it is active on cPanel.
+- No new Staging package dispatch, read-only payment DB preflight for a new package, exact-SHA owner approval, deployment, migration or behavioral QC has occurred.
+- Current Develop vs Main: 650 ahead / 13 behind; merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains **BLOCKED — DO NOT MERGE**; its base SHA metadata is stale relative to Main. Do not merge source/artifact histories or import legacy Zarinpal files.
+- Branch inventory: 128 refs (5 canonical + 123 working); 121 PR records (88 merged, 32 closed without merge, 1 open #32); three orphan refs. All five canonical branches report `protected=false`; Issue #39 remains owner/Admin configuration work.
+- All 35 in-scope Issues remain evidence-gated. CI success confirms source/test gates only; it does not prove live Staging deployment or behavioral acceptance. Retain the Admin tab-strip/cache/session, checkout, payment, POS, SMS, customer-account, dashboard, routing, QR and framework-runtime QC gates.
+- Final owner actions only after repository-side implementation/integration and CI are complete: pause only the identified Staging poller row 1 (not Scheduler/Queue/Production Cron), dispatch the official backend release from `develop`, verify the exact package SHA and `public/release.json`, run the two read-only Staging DB checks (both zero), set approval bound to the exact package SHA in private `.env`, restore only the poller to its original schedule, then verify runtime identity/health and complete the QC matrix.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment, real SMS, Production DB or deploy action is authorized.
+
+---
+
+## Latest authoritative checkpoint — 2026-12-05 (Develop CI #800 PASS; no new Staging release)
+
+This checkpoint supersedes earlier release-state entries below wherever they conflict.
+
+- Current Develop HEAD: `89faa5b0cc8b28fde27f13fa03e4f7fc1618f227`. PR #187 exact-head Backend quality Run #799 / `47562508539` and post-merge Develop Run #800 / `47562705006` both completed **SUCCESS**.
+- PR #187 updates `source-map-js` to 1.3.0. CVE-2026-93749 is fixed in 1.2.2; previous 1.2.4 was not affected. This was a dependency parity/current-release update.
+- Current Staging artifact: `deploy/staging` package SHA `8f731feaa9a9f43638ed6c11025dd21f68286cbb`; source SHA `8f674d3516abff9c72467b3eeb04faafa6cf9838`; package build Run `47531045346`. It is behind Develop and does not include PR #186/#187. Do not treat this artifact as the current release candidate or assume it is active on cPanel.
+- No new Staging package dispatch, read-only payment DB preflight for a new package, exact-SHA owner approval, deployment, migration or behavioral QC has occurred.
+- Current Develop vs Main: 649 ahead / 13 behind; merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains **BLOCKED — DO NOT MERGE**; its base SHA metadata is stale relative to Main. Do not merge source/artifact histories or import the legacy Zarinpal files.
+- Branch inventory: 127 refs (5 canonical + 122 working); 120 PR records (87 merged, 32 closed without merge, 1 open #32); three orphan refs. All five canonical branches report `protected=false`; Issue #39 remains owner/Admin configuration work.
+- All 35 in-scope Issues remain evidence-gated. CI success confirms code/test gates only; it does not prove live Staging deployment or behavioral acceptance. In particular, retain the Admin tab-strip/cache/session, checkout, payment, POS, SMS, customer-account, dashboard, routing, QR and framework-runtime QC gates.
+- Final owner actions must be requested only after repository-side implementation, integration and CI are complete: manual official GitHub Actions `workflow_dispatch` from `develop`, exact package SHA/manifests, two read-only Staging DB checks (both zero), approval bound to the exact package SHA, and restoration of only the identified Staging poller to its original schedule. Scheduler/Queue and every Production Cron remain untouched.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment, real SMS, Production DB or deploy action is authorized.
+
+---
+
+## Latest authoritative checkpoint — 2026-12-04 (Staging runtime verified; four owner-reported defects persist)
+
+This checkpoint supersedes earlier statements in this document that live Staging identity/health had not yet been verified.
+
+- Owner supplied the live `https://dev.otragh3.ir/release.json` response: source `52530e744c7360a5ff82fb78b2c2497727dafe67`, ref `develop`, build run `47345985253`, built at `2026-12-04T13:41:09Z`.
+- Owner supplied `/up` response: `Application up`.
+- Owner supplied `/api/v1/meta`: API `1.0.0`, minimum frontend `0.0.0`, timezone `Asia/Tehran`, display money unit `toman`.
+- These owner-supplied responses confirm Staging API health and backend source/build identity. The exact cPanel active `.otragh-release` marker and exact HTML/JS bundle actually served to the browser have not been independently inspected.
+- Owner then retested the four previously reported defects on this Staging environment and confirms **all four still reproduce**: #158 custom/specific-date report filtering; #159 unavailable menu item disappears from Admin after setting unavailable; #160 unwanted vertical scrolling in opened Admin menu/section/tab windows; #109 customer-account storefront order creation fails.
+- Therefore behavioral QC for #158/#159/#160/#109 is **FAIL / NOT ACCEPTED**. Do not close these issues, do not claim the fixes successful, and do not proceed to Production.
+- Read-only artifact inspection of `deploy/staging` found the compiled AdminDashboard chunk includes the Persian labels `تاریخ مشخص`, `بازه دلخواه`, `اعمال فیلتر`, and the `h-12` layout marker; the main bundle includes the Admin catalog endpoint `/api/v1/admin/menu/items?per_page=100`. This proves these markers are present in the published Git artifact, not that the browser necessarily served/ran those exact files or that runtime behavior is correct.
+- For #109, PR #167 added migration `2026_12_04_000001_seed_required_sales_channels.php` and a test using a claimed customer factory. Actual Staging migration-table status and the customer's exact failing request/validation response are not yet captured. Do not assume missing sales-channel rows are the only cause.
+- Next work is root-cause diagnosis against the exact browser-served assets and real customer-account flow. Capture sanitized request path, HTTP status, response field names/messages, and whether failure occurs at quote creation or order creation. Never collect cookies, CSRF/session tokens, OTPs, credentials, phone numbers, names, addresses, or payment secrets.
+- Develop CI #730 and Staging workflow #141 remain green; these are not behavioral acceptance.
+- Documentation PR #169 has CI #731 passed on its prior head. This updated checkpoint will trigger a new CI run before merge.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No Production action is authorized.
+
+---
+
+## Latest authoritative checkpoint — 2026-12-04 (Staging package #141 built; runtime verification pending)
+
+This checkpoint supersedes older release-status statements below wherever they conflict.
+
+- Develop source: `52530e744c7360a5ff82fb78b2c2497727dafe67`; exact Develop CI #730 / run `47339630108` passed.
+- Official Staging workflow #141 / run `47345985253` passed on that source SHA. `deploy/staging` package commit SHA is `cd594d7e7d84e72822129ee27a222b1806202248`.
+- Both package manifests identify source `52530e744c7360a5ff82fb78b2c2497727dafe67`, ref `develop`, build run `47345985253`. Do not confuse manifest `release_id` (source SHA) with the deploy-branch package SHA (`cd594d...`) used by the cPanel active release marker and exact-SHA DB preflight.
+- Owner reports both read-only Staging preflight counts were zero and the private shared `.env` contains approval bound to package SHA `cd594d7e7d84e72822129ee27a222b1806202248`.
+- Owner confirms Staging Poller Cron row 1 has been restored to the canonical combined poller/prune command at `* * * * *`. This is owner-reported; no independent cPanel inspection is claimed.
+- Live active release marker, `/release.json`, `/up`, `/api/v1/meta`, and behavioral QC are still **NOT VERIFIED**. The connected browser could not retrieve those Staging endpoints. Do not call Staging deployed/accepted until exact runtime identity and health are checked.
+- PRs #161/#164/#165/#167 and #163 are merged with passing CI; Issues #158/#159/#160/#109 and #162 remain open pending Staging runtime acceptance. Issue #31 (Snappfood) and #138 (/255 QR) also need Staging checks. Payment/POS/SMS/customer-account QC remains open under #26/#30/#31/#36/#37/#43/#56/#82/#83 and related issues.
+- Issue #39 remains open for branch/ruleset governance; five canonical branches report `protected=false`, and Rulesets API read was unavailable (403). PR #32 remains **BLOCKED — DO NOT MERGE** pending Main-only commit reconciliation.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No Staging CI/build/preflight result authorizes Production promotion. Production requires complete Staging PASS and a separate explicit owner approval for the exact Production SHA/action.
+
+---
+
+## Latest authoritative checkpoint — 2026-12-04 (owner Cron inventory recorded; docs PR follow-up)
+
+This checkpoint supersedes older status statements below wherever they conflict.
+
+- Develop HEAD: `b03ebcc17c4a9619518f1cee8cc2ffa2c0b22b19`. PR #167 is merged; exact post-merge Develop CI #725 / run `47334472810` completed **SUCCESS** on this SHA.
+- PR #168 is the documentation continuity PR. Its previous head `4a1c1d7d9ec7550102dde5c23c4b3d8e6b10060c` passed CI #726 / run `47335049052`. This Cron inventory update is being added to PR #168 and will trigger a new CI run; do not treat the new head as verified until that run passes.
+- **Canonical Cron inventory:** `docs/operations/CPANEL_CRON_INVENTORY.md`. This records all six owner-supplied cPanel Cron commands, their five-field schedules, Staging/Production separation, locks, logs and operational boundaries. Read it before asking the owner to repeat Cron details.
+- Owner-supplied Staging poll/deploy Cron is row 1 only: `/bin/bash /home/ybvjnaiu/repositories/otragh-backend/ops/cpanel/poll-and-deploy-backend.sh >> /home/ybvjnaiu/logs/otragh-backend-deploy.log 2>&1; /bin/bash /home/ybvjnaiu/repositories/otragh-backend/ops/cpanel/prune-backend-releases.sh >> /home/ybvjnaiu/logs/otragh-backend-prune.log 2>&1`, schedule `* * * * *`. Staging Scheduler and Queue are separate Cron rows and must not be stopped or edited as part of release control.
+- Production has three separate Cron rows using `/home/ybvjnaiu/repositories/otragh-production` and the private config path `/home/ybvjnaiu/.config/otragh/production-deploy.env`. They are **FROZEN / NO TOUCH** for all Staging work.
+- No Cron was changed by this inventory capture. The owner-supplied five-field expressions are authoritative as of 2026-12-04; re-check only if a configuration change is suspected.
+- Live Staging remains historical package SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Build Run #140. No new package, preflight, exact-SHA approval, deployment, live DB operation, payment/SMS test or runtime retest has occurred.
+- Issue #109 and #158/#159/#160 remain open pending Staging runtime QC. Issue #162 remains open pending Laravel v13.45.0 Staging verification. Issue #33 remains the release gate; PR #32 remains BLOCKED — DO NOT MERGE. Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+---
+
+---
+
+## Latest verified checkpoint — 2026-12-04 (PR #167 CI #722 PASS)
+
+This checkpoint supersedes older PR #167 / Issue #109 status statements below wherever they conflict.
+
+- PR #167 remains **OPEN / DRAFT / NOT MERGED**, targeting `develop` at baseline `5332fa6959fc83d982041f03144bdd7dec540014`. Current reviewed head before this documentation refresh: `b5cf6d8e539f1511cababc7b945da7eff0f5d69b`.
+- Exact PR-head Backend quality workflow Run #722 (`47332568066`) completed **SUCCESS** on `b5cf6d8e539f1511cababc7b945da7eff0f5d69b` (workflow `.github/workflows/backend-quality.yml`). The single job completed every step successfully: secret scan; PHP/Node setup; backend/frontend dependency installation; frontend type-check, unit tests and production build; backend quality gates; MySQL/InnoDB idempotency/replay; MySQL/InnoDB payment reservation concurrency; and production frontend dependency audit.
+- PR #167 implementation adds migration `2026_12_04_000001_seed_required_sales_channels.php` with idempotent insert-ignore reference rows for `storefront` and `pos`; it preserves existing channel names and active/inactive states. Rollback intentionally retains these system reference rows because existing orders may reference them.
+- Dedicated regression tests cover both required channel rows, customer storefront order creation with `online`, `pos`, and `cash`, and migration idempotency/preservation of an existing customized inactive channel. CI PASS is code/test evidence, not Staging runtime acceptance.
+- GitHub PR review and inline-comment collections were empty at this checkpoint. The PR still requires final human/code review and explicit transition out of Draft before any merge.
+- Four owner-reported Staging defects remain #158, #159, #160 and #109. PRs #161/#164/#165 are merged and CI-green; all four Issues remain open until verified on a new exact-SHA Staging package. Issue #43 is the separate online-payment lifecycle (start/status/retry/ownership/idempotency), related but distinct from #109.
+- Laravel v13.45.0 is integrated through PR #163; Issue #162 remains open pending Staging package/runtime verification.
+- Live Staging remains historical `deploy/staging` package SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Build Run #140. No new package, preflight, exact-SHA owner approval, deployment, live DB operation, Cron/cPanel change, real payment/SMS, or runtime retest has occurred.
+- Before any Staging release, obtain a fresh owner screenshot identifying the exact Staging backend poll/deploy Cron command and original schedule. Do not edit unidentified Cron jobs or dispatch the manual release workflow before the documented release gates. Issue #33 remains the release gate.
+- PR #32 remains **BLOCKED — DO NOT MERGE** pending reconciliation of Main-only commits. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+---
+
+> ## Latest checkpoint — 2026-12-04 (Issue #109 regression isolated; migration candidate under CI)
+>
+> - Current Develop baseline remains `5332fa6959fc83d982041f03144bdd7dec540014`; PR #167 is a Draft targeting Develop from this baseline.
+> - Four owner-reported Staging defects: #158 dashboard date filters, #159 unavailable Admin menu items, #160 Admin tab-strip overflow, and #109 pre-payment storefront order creation failure. PRs #161/#164/#165 are merged and CI-green; all three still require owner Staging retest.
+> - Issue mapping correction: #109 is the storefront order-creation/validation defect. GitHub Issue #43 is the separate online-checkout payment lifecycle (start/status/retry/ownership/idempotency) and remains related but distinct.
+> - CI #720 on PR #167's dedicated clean-database test completed with 347 passed / 1 failed. The only failure proved that migrations leave `sales_channels` empty and omit `storefront`.
+> - PR #167 adds idempotent insert-ignore migration rows for `storefront` and `pos`, preserving existing names and active/inactive state. Tests cover all three storefront payment methods and migration idempotency. Current head `8345d33fc45b0f601d7beeaff8ef8130f520af4d`; CI #721 is in progress, not yet passed.
+> - Laravel v13.45.0 is merged and CI-verified in Develop via PR #163; Issue #162 remains open until Staging verification.
+> - Live Staging package remains `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, Run #140. No new package, preflight, owner approval, deployment, DB operation, or runtime retest has occurred.
+> - Issue #33 remains the release gate. Do not dispatch the manual backend release workflow until the owner has provided a fresh screenshot identifying the exact Staging backend poll/deploy Cron command and original schedule. Do not edit unidentified Cron jobs.
+> - Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+>
+> ---
+>
+> ## Latest authoritative checkpoint — 2026-12-04 (Laravel dependency security fixed; Develop CI #716 passed)
+>
+> - Current `develop` HEAD: `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; exact post-merge Backend quality Run #716 (`47315279301`) completed **SUCCESS** on this SHA.
+> - Laravel Composer audit blocker: previous lockfile v13.43.0 was affected by GHSA-c25c-x5r7-2v5m / CVE-2026-142610. Security PR #163 upgraded `backend/composer.lock` to Laravel v13.45.0 and merged at `760ecfc39d9c71fac2ff55af33dad5bbcd4d699f`. Exact PR-head Run #708 (`47311224195`) passed. Develop Run #716 confirms backend dependency installation with v13.45.0, backend quality including Composer audit, frontend type-check/tests/build, both MySQL/InnoDB gates and frontend dependency audit all passed. No audit bypass.
+> - PR #161 / #164 / #165 are merged; Issues #158/#159/#160 have CI-green code fixes and remain open for owner Staging retest. Issue #43 storefront order creation failure for online/POS/cash remains open and unverified; suspected missing `sales_channels.storefront` seed is not confirmed.
+> - Five canonical branch HEADs (GitHub refreshed 2026-12-04): `develop` = `36b7410fcd4574a56b777c3fe7c934c1d56393a4`; `main` = `66e4bf1152ea36b46746a607532ce29e835c5ddd`; `deploy/frontend` = `970bd6b177375ca8bc548126e2073ac0c69e7460`; `deploy/staging` = `0c18ff550776fd5c8476d0eb74c71f86e223773b`; `deploy/production` = `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`. GitHub currently reports branch protection false for all five; no protection setting was changed.
+> - Current live Staging remains the previously verified package SHA `0c18ff550776fd5c8476d0eb74c71f86e223773b`, source `dcb67153fc3b966c141bfa31a6d843d9ee7e47d2`, build Run #140. It does **not** contain the fixes in PRs #161/#164/#165 or the Laravel v13.45.0 security update. No new package, Cron change, migration, DB mutation, deployment or new package-SHA owner approval has occurred.
+> - Release sequence remains unchanged: refresh Cron and release workflow, control only the identified Staging poller if required, build from exact Develop SHA, verify artifact and package SHA, run read-only DB preflight, obtain owner approval bound to the exact package SHA, restore the poller, then runtime/QC. Never reuse approval from the old package.
+> - Production and `deploy/production` remain **FROZEN / NO TOUCH**. No Production Cron, config, DB, files or release branch may be changed without separate explicit approval for that specific operation/deployment. PR #32 remains **BLOCKED — DO NOT MERGE**.
+>
+> ---
+
+> ## Latest authoritative checkpoint — 2026-12-03 (PR #156 merged; post-merge CI #703 passed)
+>
+> - Current `develop` HEAD: `d10cd4b9c0d0d12d3223d58bbbd2fec060d9e3bc`. PR #156 merged to this SHA; its exact PR-head Backend quality Run #702 (`47150976919`) passed. Exact post-merge Develop Run #703 (`47151614182`) also completed **SUCCESS** on this exact SHA.
+> - Five canonical refs: `develop` = `d10cd4b9c0d0d12d3223d58bbbd2fec060d9e3bc`; `main` = `66e4bf1152ea36b46746a607532ce29e835c5ddd`; `deploy/frontend` = `970bd6b177375ca8bc548126e2073ac0c69e7460`; `deploy/staging` = `f5229d19c58882a444b51ea32b587bbda7f8af09`; `deploy/production` = `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`.
+> - Current Develop vs Staging: diverged **751 ahead / 114 behind**, merge base `7a2563019adff4fb4be4410c81bada949dad3f71`; Develop vs Main: diverged **626 ahead / 12 behind**, merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains **BLOCKED — DO NOT MERGE**. Do not merge artifact histories.
+> - Existing `deploy/staging` package is historical: HEAD `f5229d19c58882a444b51ea32b587bbda7f8af09`, manifest source `39b326690feca1e9cc8b03f81d476cf6f2890d34`, build Run #46676382191. It is not the current Develop candidate.
+> - Active owner-confirmed cPanel Staging topology is one Backend repository and one Backend poll/deploy Cron. The Backend workflow builds and bundles the SPA inside the Laravel package. No separate Frontend cPanel repository/Cron is confirmed; `deploy/frontend` remains in the five-branch inventory but its standalone publisher is inactive for this host.
+> - No new Staging package, preflight, exact-package owner approval, Cron change, deployment, migration, runtime identity verification, or behavioral QC has occurred. Before release dispatch, the owner must provide a fresh Cron Jobs screenshot showing the exact Staging backend poll/deploy command and original schedule. Do not edit any Cron before it is positively identified; Scheduler, Queue and all Production Cron jobs remain untouched.
+> - The owner must personally test Staging and explicitly confirm correctness before Production is considered. Production and `deploy/production` remain **FROZEN / NO TOUCH**; every Production deployment requires a separate explicit owner approval for that specific action and release SHA.
+>
+> ---
+
+> ## Latest verified checkpoint — 2026-12-03 (PR #154 post-merge CI)
+>
+> - PR #154 (documentation-only continuity update) is merged. Merge commit and exact current Develop candidate: `0dd7f1dbdc45ab216c893436a5e7bb3dbf605ef1`.
+> - Exact post-merge push workflow Run #47109711963 (Backend quality gates, run 697) completed **SUCCESS** on that exact SHA. All steps passed: secret scan; PHP/Node setup; backend/frontend dependency installation; frontend type-check, unit tests and production build; backend quality gates; MySQL/InnoDB idempotency storage/replay; MySQL/InnoDB payment reservation concurrency; production frontend dependency audit; cleanup.
+> - This verifies CI only. It does **not** establish a Staging package, deployment, runtime identity, migration, or behavioral QC.
+> - Canonical branches remain: `develop`, `main`, `deploy/frontend`, `deploy/staging`, `deploy/production`. Preserve all five in every inventory and governance record.
+> - No cPanel Cron/Poller change, release workflow dispatch, package publication, Staging SQL preflight, exact-package owner approval, deployment, migration, Runtime QC, real payment/SMS, or Production operation has occurred.
+> - **Next owner gate:** inspect cPanel Cron Jobs and identify only the Staging backend poll/deploy job by its exact command `poll-and-deploy-backend.sh`. Record the complete command and original schedule. Do not edit or disable anything until the job is unambiguously identified and its schedule/command are recorded. Do not stop Scheduler, Queue, any Production Cron, or any unidentified job.
+> - Once identified, pause/control only that Staging Poller as instructed, then manually dispatch the official Backend CI and cPanel release workflow from `develop`. Verify Source SHA, Package/Release SHA, manifest, Build Run ID, and package identity at `deploy/staging`; then run the two read-only Staging SQL preflight checks (both counts must be zero), obtain approval bound to the exact package SHA, restore the Poller, and perform runtime identity and QC.
+> - PR #32 remains blocked; `main` reconciliation remains separate. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+>
+> ---
+
+
+> ## Latest verified checkpoint — 2026-12-03 (PR #152 post-merge CI)
+>
+> - PR #152 (documentation-only) is merged. Its merge commit / post-merge Develop candidate is `923f5148abfe43f96f019102aac88442847bc395`.
+> - Exact post-merge Push CI Run #`47102912630` completed **SUCCESS** on that exact SHA. Verified job `Format, analyse, migrate, test`; all steps passed, including frontend type-check/unit tests/build, backend quality gates, MySQL/InnoDB idempotency/replay and payment-reservation concurrency gates, and production frontend dependency audit.
+> - This closes the CI verification gate for this SHA only. It does **not** establish a new Staging package, deployment, runtime identity, or behavioral QC.
+> - Canonical branches remain exactly: `develop`, `main`, `deploy/frontend`, `deploy/staging`, `deploy/production`. Frontend must remain in every branch inventory and governance record.
+> - No cPanel Cron/Poller change, release workflow dispatch, new package publication, Staging SQL preflight, exact-package owner approval, deployment, migration, Runtime QC, real payment/SMS, or Production operation has occurred in this checkpoint.
+> - Next gate: owner reviews and records the original schedule/command for **only** the Staging backend poll/deploy Cron in cPanel and temporarily controls that Cron if required. Do not stop Scheduler, Queue, or any Production Cron. Do not dispatch the release workflow before this gate is confirmed.
+> - PR #32 remains blocked; `main` reconciliation remains separate. All five canonical branches still require Owner/Admin branch-protection configuration and verification. Production remains **FROZEN / NO TOUCH**.
+>
+> ---
+
+> ## Current authoritative snapshot — 2026-12-03 (supersedes older status blocks below)
+>
+> Fresh GitHub verification after PR #151 merge:
+>
+> ### Five canonical branches
+> | Branch | HEAD SHA | GitHub protection |
+> |---|---|---|
+> | `develop` | `2dc1dccb3a03f28abcf0ebeb1e9f85601a3bff9f` | `false` |
+> | `main` | `66e4bf1152ea36b46746a607532ce29e835c5ddd` | `false` |
+> | `deploy/frontend` | `970bd6b177375ca8bc548126e2073ac0c69e7460` | `false` |
+> | `deploy/staging` | `f5229d19c58882a444b51ea32b587bbda7f8af09` | `false` |
+> | `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | `false` |
+>
+> These are the only five canonical long-lived branches. Keep Frontend in every branch inventory and governance policy.
+>
+> ### Exact CI evidence
+> - Current Develop HEAD: `2dc1dccb3a03f28abcf0ebeb1e9f85601a3bff9f`.
+> - Exact post-merge Push CI Run #`47100612176`: **SUCCESS** on that exact SHA.
+> - PR #151 was documentation-only and merged; its exact PR-head CI Run #`47100178203` also succeeded.
+> - CI PASS proves checks on this SHA only. It does not prove a new Staging package, deployment, runtime identity or behavioral QC.
+>
+> ### Current divergence
+> - Develop vs Main: diverged, **603 ahead / 12 behind**, merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains **BLOCKED — DO NOT MERGE**.
+> - Develop vs deploy/staging: diverged, **728 ahead / 114 behind**, merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+> - Develop vs deploy/production: diverged, **728 ahead / 103 behind**, same merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+> - Never merge artifact branch history into Develop or push Develop directly to an artifact branch. Use the official artifact workflow.
+>
+> ### Staging package provenance
+> - Current `deploy/staging` HEAD: `f5229d19c58882a444b51ea32b587bbda7f8af09`.
+> - Its `release-manifest.json` identifies release/source `39b326690feca1e9cc8b03f81d476cf6f2890d34`, build Run #`46676382191`, built `2026-12-01T15:14:01Z`.
+> - This is a historical package, not the current Develop candidate.
+> - No new Staging workflow dispatch, package publication, poller change, DB preflight, owner approval for a new package, deployment, migration, Runtime QC, real payment/SMS or Production operation has occurred.
+>
+> ### Release workflow and mandatory order
+> - `.github/workflows/backend-cpanel.yml` is manual (`workflow_dispatch`) and its job runs only when the selected ref is `develop`.
+> - It builds/tests the Frontend SPA and Backend, creates the release manifest, then publishes an artifact commit to `deploy/staging`; this is not a history merge.
+> - The cPanel Staging backend poll/deploy Cron can fetch the new branch and start deployment. The repository script runs the release-scoped environment validator, then `php artisan migrate --force`, and only afterwards switches application code/assets. Therefore do not dispatch until the owner has safely controlled the Staging backend poll/deploy Cron.
+> - Owner must pause/control **only the Staging backend poll/deploy Cron** if required, recording its original schedule/command and restoration plan. Do not stop Scheduler, Queue, or any Production Cron.
+> - After package publication, read the exact `deploy/staging` package HEAD and manifest. Do not substitute Develop source SHA for package SHA.
+> - Run the two read-only SQL checks in `OWNER_ACCESS_GUIDE_FA.md` against Staging only. Both counts must equal zero. If either is nonzero, stop; no manual data edits.
+> - Only after both results are zero, owner sets `OTRAGH_DB_PREFLIGHT_APPROVED=true` and `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=<exact 40-character deploy/staging package SHA>` in the private Staging environment. Any new package SHA invalidates the approval. Never put secrets, raw DB output, or customer data in GitHub/Notion/chat.
+> - Restore/enable the Staging backend poll/deploy Cron only after the exact-SHA approval is in place; then verify `release.json`, `/up`, `/api/v1/meta`, and exact runtime identity before running the QC matrix.
+>
+> ### Inventory and governance
+> - GitHub currently lists **97 branch refs**: five canonical plus 92 non-canonical. No non-canonical branch was deleted.
+> - Only open PR: #32 (Develop → Main), blocked. Its 12 Main-only commits require a separate inventory/reconciliation; no merge or force-push.
+> - Open Issues: 32 including deferred #6; **31** remain in current scope when #6 is excluded. Issue #33 is the release authority; #39 is branch governance.
+> - All five canonical branches currently report `protected=false`; Owner/Admin must configure and verify rulesets/required checks.
+> - Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+>
+> ### Handoff rule
+> Every assistant must refresh GitHub state before acting, preserve historical snapshots, and keep the status report, release handoff, AI Context, QC runbook/matrix, Owner guide, Changelog and Notion continuity log aligned. Do not claim a gate passed without exact evidence.
+>
+> ---
+>
+> ## آخرین Snapshot معتبر — 2026-12-03 15:18 +03:30
+>
+> این Snapshot جایگزین مقادیر جاری قدیمی‌تر در ادامه سند است. هر دستیار باید پیش از اقدام، SHAها و وضعیت CI را دوباره از GitHub بخواند.
+>
+> ### پنج شاخه اصلی و وضعیت حفاظت
+> | شاخه | HEAD | GitHub branch protection |
+> |---|---|---|
+> | `develop` | `4099ccaa205e41dd4b79883435d209e2096cfb97` | غیرفعال |
+> | `main` | `66e4bf1152ea36b46746a607532ce29e835c5ddd` | غیرفعال |
+> | `deploy/frontend` | `970bd6b177375ca8bc548126e2073ac0c69e7460` | غیرفعال |
+> | `deploy/staging` | `f5229d19c58882a444b51ea32b587bbda7f8af09` | غیرفعال |
+> | `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | غیرفعال |
+>
+> این پنج شاخه تنها شاخه‌های Canonical و بلندمدت هستند؛ هیچ‌یک از پنج شاخه نباید از اسناد یا سیاست حفاظت حذف شود.
+>
+> ### Develop و CI
+> - Develop candidate: `4099ccaa205e41dd4b79883435d209e2096cfb97`.
+> - اجرای Push CI شماره `47095263239` روی همین SHA دقیقاً `SUCCESS` است.
+> - گیت‌های ثبت‌شده در این Run شامل Secret Scan، Frontend type-check، 110 تست Frontend، Build، Backend quality، هر دو MySQL/InnoDB gate و Production npm audit هستند.
+> - این نتیجه فقط CI همان SHA را ثابت می‌کند؛ Staging deployment، runtime identity و behavioral QC هنوز PASS نیستند.
+>
+> ### مقایسه شاخه‌ها
+> - `develop` در برابر `main`: Diverged؛ 602 جلو / 12 عقب؛ merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 همچنان **BLOCKED — DO NOT MERGE** است.
+> - `develop` در برابر `deploy/staging`: Diverged؛ 727 جلو / 114 عقب؛ merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+> - `develop` در برابر `deploy/production`: Diverged؛ 727 جلو / 103 عقب؛ merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+> - تاریخچه شاخه‌های Artifact را با Develop ادغام نکنید؛ انتشار Backend فقط از Workflow رسمی انجام می‌شود.
+>
+> ### وضعیت بسته Staging
+> - `deploy/staging` HEAD: `f5229d19c58882a444b51ea32b587bbda7f8af09`.
+> - فایل `release-manifest.json` در همین شاخه تأیید می‌کند: release/source `39b326690feca1e9cc8b03f81d476cf6f2890d34`، build run `46676382191`، زمان build `2026-12-01T15:14:01Z`.
+> - بسته فعلی شامل Develop candidate `4099ccaa205e41dd4b79883435d209e2096cfb97` نیست و باید بسته جدید از مسیر رسمی ساخته شود.
+> - Workflow `.github/workflows/backend-cpanel.yml` فقط `workflow_dispatch` دارد و فقط وقتی Ref برابر `develop` است کار می‌کند؛ سپس artifact را در `deploy/staging` منتشر می‌کند.
+> - cPanel poller شاخه `deploy/staging` را fetch و fast-forward می‌کند و در صورت نیاز deploy را اجرا می‌کند؛ انتشار Branch می‌تواند عملاً deployment را آغاز کند.
+>
+> ### گیت‌های اجباری و وضعیت انجام
+> - [ ] کنترل و در صورت نیاز توقف موقت Poller مربوط به deploy در cPanel، با حفظ زمان‌بندی و امکان فعال‌سازی مجدد.
+> - [ ] اجرای Workflow رسمی از Ref برابر `develop` و ثبت دقیق source SHA، package/release SHA، manifest و Run ID.
+> - [ ] اجرای دو Query فقط‌خواندنی Preflight روی دیتابیس Staging و تأیید صفر بودن هر دو شمارش؛ هیچ داده‌ای را دستی تغییر ندهید.
+> - [ ] ثبت تأیید مالک برای همان SHA دقیق بسته در تنظیم خصوصی Staging؛ تأیید SHA دیگر معتبر نیست.
+> - [ ] فعال‌سازی Poller فقط پس از تکمیل Preflight و تأیید دقیق SHA.
+> - [ ] تأیید Runtime identity با release manifest و endpointهای Staging، سپس اجرای ماتریس QC و ثبت شواهد.
+>
+> در این Snapshot هیچ Workflow dispatch، بسته جدید، تغییر Poller، Preflight، deployment، migration، Runtime QC، پرداخت واقعی، SMS واقعی یا عملیات Production انجام نشده است.
+>
+> ### صف و محدودیت‌ها
+> - تنها PR باز #32 است و ادغام آن ممنوع است تا 12 Commit منحصربه‌فرد Main بررسی و reconcile شوند.
+> - 31 Issue باز (با احتساب Issue #6) وجود دارد؛ 30 مورد از Scope جاری باقی می‌ماند و #6 همچنان Deferred است. Issue #33 مرجع Staging و #39 مرجع Branch protection است.
+> - 96 شاخه در GitHub دیده می‌شود: 5 شاخه Canonical و 91 شاخه غیراصلی برای ممیزی/پاک‌سازی. در این مرحله هیچ شاخه‌ای حذف نشده است.
+> - Branch protection برای هر پنج شاخه غیرفعال گزارش شده؛ پیکربندی آن نیازمند Owner/Admin است و از طریق اتصال فعلی قابل اعمال نیست.
+> - Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند.
+>
+> ### اقدام بعدی
+> پس از تکمیل مستندات، از مالک فقط اطلاعات و اقدام‌های UI لازم برای کنترل Poller و سپس اجرای کنترل‌شده Workflow/Preflight/تأیید SHA درخواست شود. هیچ‌گاه از مالک Terminal/SSH یا افشای Secret درخواست نشود.
+>
+> ---
+>
+> ## وضعیت مرجع و قواعد تداوم — Snapshot تأییدشده 2026-12-03
+>
+> این بخش بر هر Snapshot یا وضعیت جاری قدیمی‌تر در ادامه سند مقدم است. وضعیت واقعی باید در هر اجرای بعدی دوباره از GitHub خوانده شود.
+>
+> ### وضعیت مخزن و شاخه‌ها
+> - مخزن: `telar-lab/otragh`
+> - `develop`: `a370bb1fa38a078367f86fb5c0ceee969ed9128c`
+> - `main`: `694403f866bbee0032293e263c086481c1d423c3`
+> - `deploy/staging`: `f5229d19c58882a444b51ea32b587bbda7f8af09`
+> - `deploy/production`: `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`
+> - مقایسه GitHub: Develop نسبت به Main برابر 594 جلو / 11 عقب؛ نسبت به deploy/staging برابر 719 جلو / 114 عقب؛ نسبت به deploy/production برابر 719 جلو / 103 عقب. هر سه تاریخچه Diverged هستند؛ Merge مستقیم ممنوع است.
+> - Branch protection در بررسی GitHub برای develop، main، deploy/staging و deploy/production فعال نبود و Required Checks ثبت نشده بود. موضوع باید در Issue #39 با اقدام مالک/ادمین تعیین تکلیف شود؛ این بررسی هیچ تنظیمی را تغییر نداده است.
+>
+> ### PR و CI
+> - PR #139 ادغام شده است: Merge commit `63b332c7951352935e8dabce42a968812a022fc0`. آخرین CI روی PR head `3d27313447e66a4c6341d957efbd9f763d5c7f38` در Run #47031543591 موفق بود؛ 110 تست Frontend، 346 تست Backend / 2,122 assertion، Pint، PHPStan، Type-check، Build و دو گیت MySQL/InnoDB همگی موفق شدند.
+> - PR #141 برای همسان‌سازی مستندات باز است؛ Head جاری را از GitHub بخوان؛ SHA خودارجاعی در Handoff ثبت نمی‌شود، شامل 8 فایل مستندات و بدون Application Code است. به علت Path Filter فعلی، CI خودکار برای این PR ایجاد نشده؛ CI سبز ادعا نمی‌شود.
+> - PR #140 هنوز Open و غیرقابل Merge گزارش شده است (`mergeable=false`, `mergeable_state=dirty`). Head آن `9de6bb22bc855038405dbdc47d00f2476e7b9b9e` و CI خودش در Run #47032844222 موفق است؛ با این حال Branch آن با Develop فعلی Diverged است و محتوای آن در وضعیت فعلی قابل Merge مستقیم نیست. CI سبز، جایگزین تطبیق تاریخچه و Review نیست.
+> - PR #32 همچنان **BLOCKED — DO NOT MERGE** است. 11 Commit منحصربه‌فرد Main باید جداگانه بررسی و با Develop reconciled شوند. Main و Production در مسیر Staging release قرار ندارند.
+>
+> ### Staging و Production
+> - آخرین `deploy/staging` HEAD ثبت‌شده: `f5229d19c58882a444b51ea32b587bbda7f8af09`; manifest source ثبت‌شده: `39b326690feca1e9cc8b03f81d476cf6f2890d34`; build run #46676382191. این بسته شامل PR #139 نیست.
+> - هیچ Staging workflow dispatch، package build جدید، Preflight جدید، deployment جدید یا Runtime QC جدید در این Snapshot انجام نشده است. Runtime PASS تاریخی به بسته جدید قابل تعمیم نیست.
+> - Workflow رسمی `Backend CI and cPanel release` فقط با `workflow_dispatch` از `develop` اجرا می‌شود؛ بسته می‌سازد و آن را در `deploy/staging` منتشر می‌کند. cPanel poller می‌تواند Branch را دریافت و deploy را آغاز کند؛ بنابراین پیش از dispatch باید وضعیت poll/deploy schedule و امکان اجرای زودهنگام بررسی شود.
+> - اسکریپت deploy پیش از Migration، `otragh:validate-environment --deploy --release-sha=<exact deploy/staging SHA>` را اجرا می‌کند. Validator وجود `OTRAGH_DB_PREFLIGHT_APPROVED=true` و تطبیق دقیق `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` با SHA همان Release را الزامی می‌کند؛ پس از موفقیت Validator، اسکریپت `php artisan migrate --force` اجرا می‌کند. بنابراین هرگونه آماده‌سازی/انتشار باید با Preflight فقط‌خواندنی، SHA دقیق، کنترل poller و تأیید مالک هماهنگ شود.
+> - ما به Cron خصوصی، فایل env خصوصی، دیتابیس Staging یا Runtime میزبان دسترسی تأییدشده نداریم؛ هیچ‌یک را حدس نمی‌زنیم.
+> - Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند. هیچ پرداخت واقعی، SMS واقعی، Migration عملیاتی، تغییر Secret یا تغییر داده مالی تاریخی مجاز نیست.
+>
+> ### قانون تداوم و مستندسازی
+> - GitHub منبع حقیقت کد، Branch، Commit، PR، Issue و CI است؛ مستندات مخزن منبع حقیقت دانش فنی و تحویل بین گفت‌وگوها هستند.
+> - هیچ وضعیت، تصمیم، تسک، Prompt یا TODO نباید فقط در یک گفت‌وگو باقی بماند.
+> - پایان هر تسک/توسعه/اصلاح/Prompt باید اسناد مرتبط، Changelog، گزارش وضعیت، AI Context و معیار پذیرش/اقدام بعدی را در صورت اثرگذاری به‌روزرسانی کند.
+> - هر Snapshot باید تاریخ، Branch، SHA، Run ID، شواهد، وضعیت Staging/Runtime، موانع و اقدام بعدی را ثبت کند. Snapshotهای قدیمی حذف نشوند؛ صریحاً Historical علامت‌گذاری شوند.
+> - در هر گفت‌وگوی جدید، ابتدا GitHub و مستندات مخزن را دوباره بخوان؛ به تاریخچه چت قبلی وابسته نباش.
+>
+> ---
+>
+# تحویل انتشار Staging — مرجع اجرایی
+
+> Snapshotهای پایین سند سوابق تاریخی هستند. برای وضعیت جاری فقط بخش مرجع بالای سند و آخرین شواهد GitHub ملاک است.
+
+## وضعیت اجرایی تازه — 2026-12-03 (مقدم بر Snapshotهای پایین)
+
+مرجع جامع وضعیت: [گزارش توسعه 2026-12-03](../operations/DEVELOPMENT_STATUS_2026-12-03_FA.md).
+
+### PR #139 و CI
+- PR #139 با عنوان `[PAYMENTS] Record Snappfood POS orders as Online / Snappfood and Paid` روی `fix/snappfood-online-provider-payment` باز و Merge نشده است.
+- SHA کد اصلاحی پس از رفع ایراد PHPStan: `f2c48bb3d70a1c9cba5310d12606e0f44c4d84f8`.
+- CI روی SHA قبلی `813394d15e25fec19a30f8f64cf050a7ee198ef4` در Pint موفق شد و سپس PHPStan به علت شرط زائد `|| $sourceChanged` شکست خورد. این شرط در SHA کد جاری حذف شده؛ نتیجه CI روی SHA جاری هنوز باید مستقلاً تأیید شود.
+- اجرای کامل بعدی روی SHA `aaded9aa...` (Run #47030135798): Type-check، 110 تست Frontend، Build، Pint و PHPStan موفق؛ 345 تست Backend موفق و یک fixture قدیمی InvoiceSmsTest با Snappfood `card_to_card` شکست خورد. Fixture در Commit `f778e28...` به Online اصلاح شده است؛ CI مجدد روی HEAD نهایی لازم است و MySQL/InnoDB gates هنوز باید PASS شوند.
+- اجرای نهایی روی SHA `52c4bd621755d61de7c637cfc59cf441d4430b8b` با Run #47030871993 کاملاً PASS شد: Frontend 110 tests؛ Backend 346 tests / 2122 assertions؛ Pint، PHPStan، Type-check، Build؛ MySQL/InnoDB idempotency 4 tests / 22 assertions و payment reservation concurrency 1 test / 9 assertions. PR هنوز Merge نشده؛ Staging package/Preflight/owner approval/Runtime QC همچنان انجام نشده‌اند.
+- روی SHA قبلی، Frontend Type-check، 110 تست Frontend، Frontend Build و Pint موفق بودند. دو گیت MySQL/InnoDB به علت توقف Job پیش از رسیدن به آن‌ها اجرا نشدند.
+- تا CI کامل و Review موفق، PR Merge نشود.
+
+### وضعیت دقیق Release
+- Source فعلی Package ثبت‌شده Staging: `39b326690feca1e9cc8b03f81d476cf6f2890d34`؛ شامل اصلاح PR #139 نیست.
+- هیچ Workflow dispatch، Package build جدید، Preflight جدید یا Deployment جدید در این مرحله انجام نشده است.
+- Runtime PASS مورخ 2026-12-01 به این Package یا SHAهای جدید قابل تعمیم نیست.
+- پس از Merge باید از Workflow رسمی Backend Staging publisher بسته ساخته شود؛ سپس Package SHA، Source SHA و Manifest ثبت، Preflight فقط‌خواندنی اجرا و تأیید مالک برای همان SHA اخذ شود. هر تغییر SHA این گیت را باطل می‌کند.
+- PR #32 به Main مسدود باقی می‌ماند تا Divergence و Commitهای منحصربه‌فرد Main تعیین تکلیف شوند. Issue #138 برای حفظ مسیر QR `/255` در Develop باز است؛ `/256` نباید بازگردد.
+
+### محدودیت‌ها
+هیچ پرداخت واقعی، ارسال Bulk SMS، تغییر Secret/Cron/DB، Migration یا اقدام روی Production مجاز نیست. `deploy/production` و دامنه Production همچنان **FROZEN / NO TOUCH** هستند.
+
+---
+
+## وضعیت جاری Release و سیاست Payment/SMS QC — 2026-12-02
+
+این بخش بر تمام Snapshotهای تاریخی پایین سند مقدم است. وضعیت Branch/Package/Runtime باید پیش از هر اقدام Release دوباره از GitHub و Runtime Refresh شود.
+
+### تصمیم قطعی مالک
+
+- رابط پرداخت در Staging باید فعال بماند تا تمام مسیرهای پرداخت در QC قابل بررسی باشند.
+- `VITE_PAYMENT_LINKS=true`، `VITE_ONLINE_PAYMENT=true` و `VITE_CARD_TO_CARD=true` فقط در build مربوط به Backend Staging فعال می‌شوند؛ همین build، SPA را نیز بسته‌بندی می‌کند. Workflow مستقل و تاریخی Frontend (`deploy/frontend`) خارج از مسیر تأییدشدهٔ Staging است و نباید تغییر کند یا اجرا شود.
+- Zibal فقط با Sandbox/Mock در QC آزمایش می‌شود. هیچ پرداخت واقعی، برداشت، Capture، Refund یا تسویه مالی مجاز نیست.
+- سرویس SMS فعلی Staging فعال و عملیاتی است و باید همان‌طور باقی بماند. هیچ Agent یا Release نباید Driver را به `fake` برگرداند، قابلیت SMS را خاموش کند یا مقادیر خصوصی SMS.ir را بازنویسی کند.
+- QC پیامک محدود به جریان‌های تراکنشی و operator-initiated مانند OTP، Invoice SMS و Payment-link SMS است و فقط به شماره‌های تست تحت کنترل مالک ارسال می‌شود. ارسال ناخواسته به مشتریان و کمپین/Bulk SMS جزو این بسته QC نیست؛ ارسال واقعی ممکن است هزینه Provider داشته باشد.
+- تنظیمات SMS و Secrets خصوصی Staging خارج از Git هستند؛ هیچ مقدار کلید، Token، Template ID خصوصی یا شماره مشتری در GitHub/Notion ثبت نشود.
+- Production همچنان FROZEN / NO TOUCH است. این تصمیم هیچ مجوزی برای تغییر Flag، Secret، DB، Cron، Release یا ارسال SMS در Production ایجاد نمی‌کند.
+
+### وضعیت Git و Release در شروع این مرحله
+
+- `develop` candidate: `9b26ae4a754ed49ae8e3647803a7b2f0313e07e8` (پس از ادغام PRهای #129، #134 و #135).
+- `deploy/staging` package HEAD ثبت‌شده در آخرین Refresh: `f5229d19c58882a444b51ea32b587bbda7f8af09`; manifest source: `39b326690feca1e9cc8b03f81d476cf6f2890d34`; build run `46676382191`.
+- مقایسه دقیق Source بسته `39b326690feca1e9cc8b03f81d476cf6f2890d34` با Develop فعلی نشان می‌دهد Develop تعداد 57 Commit جلوتر است؛ این Package نسخه فعلی candidate را شامل نمی‌شود.
+- Runtime verification ثبت‌شده در 2026-12-01 برای Package قدیمی‌تر با Source `879680b7b3038b572d2ea131486b32ca5673ade6` PASS شد؛ این نتیجه به Package فعلی `39b326...` منتقل نمی‌شود. هویت Runtime برای Package فعلی هنوز دوباره تأیید نشده است.
+- PR #129 در `develop` ادغام شده است (merge commit `39ed8a9e9dbec5e008027fb6ea80090fbd7bd89c`)؛ CI روی PR head `ff63de6e3db161129b999e627f8b6d57e822dc4c` با Run #46921411021 موفق شد. ادغام، workflow dispatch یا انتشار جدید انجام نداده است.
+
+### گیت انتشار و محدودیت‌ها
+
+- PR #129 هیچ Workflow dispatch یا Deployment انجام نداده است.
+- Issue #33 همچنان مرجع Release است: Package جدید باید از Develop فعلی ساخته شود؛ سپس SHA دقیق Package، دو Query فقط‌خواندنی Preflight با نتیجه صفر، تأیید مالک مقید به همان SHA، و بررسی مجدد Runtime و QC واقعی لازم است. تأییدهای قبلی برای SHAهای متفاوت معتبر نیستند.
+- برای هر Package جدید، تأیید Preflight قبلی خودکار معتبر نیست؛ SHA جدید باید جداگانه بررسی و تأیید شود.
+- هیچ Terminal/SSH از مالک درخواست نشود؛ اقدامات مالک فقط از UIهای cPanel و GitHub Actions انجام می‌شوند.
+- پس از QC، Issueهای مربوط فقط با شواهد واقعی Staging بسته می‌شوند. CI سبز به‌تنهایی Staging verified نیست.
+
+### مراجع Runtime QC تاريخي
+
+- [STAGING_RUNTIME_VERIFICATION_2026-12-01.md](../operations/STAGING_RUNTIME_VERIFICATION_2026-12-01.md) — نتیجه اولیه mismatch و بررسی health برای Package مورخ 2026-12-01.
+- [STAGING_RUNTIME_VERIFICATION_FOLLOWUP_2026-12-01.md](../operations/STAGING_RUNTIME_VERIFICATION_FOLLOWUP_2026-12-01.md) — تأیید نهایی cache-busting و health برای Source `879680b7...`؛ صرفاً تاریخی و غیرقابل تعمیم به Package جدید.
+
+### Rollback
+
+در صورت بروز مشکل UI در Staging، Revert همین PR، بازگشت Flagهای build به وضعیت قبلی و انتشار فقط از مسیر مجاز Issue #33 انجام می‌شود. SMS driver/config فعلی Staging نباید به‌عنوان بخشی از Rollback پرداخت تغییر کند. Production بدون تغییر باقی می‌ماند.
+
+---
+
 # Otragh — Payment Release & Staging Handoff
 
-**آخرین بازبینی:** 2026-11-29  
+## وضعیت زنده — ۲۰۲۶-۱۲-۰۱ (این بخش بر تمام بخش‌های پایین مقدم است؛ وضعیت‌ها پیش از اقدام دوباره Refresh شوند)
+
+> **حادثهٔ انتشار خودکار main روی Staging:** ادغام PRهای خط main باعث شد workflow نسخهٔ main با تریگر push یک بستهٔ main را روی deploy/staging منتشر کند و Poller آن را deploy کند. ریشه با PR #104 اصلاح شد؛ Workflow نسخهٔ main اکنون فقط workflow_dispatch دارد و Job آن به refs/heads/develop محدود است. جزئیات: [INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md](../operations/INCIDENT_2026-12-01_MAIN_PUSH_PUBLISHED_STAGING_FA.md).
+
+| مورد | مقدار | منبع |
+|---|---|---|
+| develop application-code baseline | 713545ed597be6c83337c0557203370d625449c7 | آخرین baseline پیش از docs-only PR #106؛ PR #106 در 699d189c8e5f577324887f767606a5044c56730e ادغام شد و فقط docs را تغییر داد |
+| main HEAD | 35d9b0b19f2083ac5b1b1dbd19360c1db34c5001 | ادغام PR #104 |
+| بستهٔ deploy/staging | f5229d19c58882a444b51ea32b587bbda7f8af09 (source 39b326690feca1e9cc8b03f81d476cf6f2890d34) | run 46676382191 — success |
+| Runtime فعلی dev.otragh3.ir پس از Package با source 39b326… | هویت Runtime پس از آخرین Package هنوز تأیید نشده؛ release.json باید دوباره بررسی شود |
+| deploy/production | 68ca2ec99a337a714b353e9ebd362bf2b5e5963c — بدون تغییر | GitHub refs |
+| Runtime Production طبق آخرین شاهد ثبت‌شده | source e35f414e… | release.json؛ پیش از ادعای زنده Refresh شود |
+
+- بستهٔ Staging از HEAD فعلی develop قدیمی‌تر است؛ source بسته 39b32669… و HEAD فعلی 713545ed… است. پیش از بسته‌بندی جدید، اختلاف commitها را مشخص کنید؛ اگر فقط docs تغییر کرده‌اند، صرفاً برای همگام‌سازی docs انتشار لازم نیست.
+- **سیاست Flagهای پرداخت:** تا زمانی که QC کامل Zibal Sandbox و چرخه پرداخت در Staging با شواهد مالک انجام نشده، `VITE_PAYMENT_LINKS`، `VITE_ONLINE_PAYMENT` و `VITE_CARD_TO_CARD` باید در build استیجینگ خاموش باشند. خاموش بودن UI به معنی حذف APIهای Backend نیست. این سیاست بر Snapshotهای تاریخی پایین سند مقدم است.
+- **Preflight:** مالک باید دو Query فقط‌خواندنی سازگاری پرداخت را طبق [OWNER_ACCESS_GUIDE_FA.md](../operations/OWNER_ACCESS_GUIDE_FA.md) روی دیتابیس Staging اجرا کند؛ هر دو count باید صفر باشند. سپس در File Manager مقدارهای تأیید را فقط برای SHA دقیق deploy/staging ثبت و QUEUE_CONNECTION=database / CACHE_STORE=database را بررسی کند. SHA بستهٔ فعلی f5229d19c58882a444b51ea32b587bbda7f8af09 است. هیچ مقدار .env یا خروجی خام DB در چت/GitHub/Notion ثبت نشود.
+- **منطق فنی گیت:** EnvironmentValidator مقدار تأیید را فقط وقتی می‌پذیرد که OTRAGH_DB_PREFLIGHT_RELEASE_SHA دقیقاً با SHA همان Release برابر باشد. تأیید برای SHA متفاوت معتبر نیست. Deploy ابتدا config را پاک‌سازی و validate می‌کند، سپس Migrationها را اجرا می‌کند و تنها پس از موفقیت Migration، کد و Assetها را publish می‌کند. Rollback سلامت HTTP، symlink کد را به Release قبلی برمی‌گرداند؛ Migrationهای additive را خودکار rollback نمی‌کند.
+- Production Freeze مطلق است؛ هیچ Merge/Deploy/Promotion/Workflow/DB/Env/فایل روی Production بدون مجوز صریح و موردی مالک مجاز نیست.
+
+---
+
+**آخرین بازبینی:** 2026-12-01  
 **وضعیت جاری:** PR #78 و تغییرات پرداخت/پیامک/گزارش مرتبط در `develop` ادغام شده‌اند؛ Release manifest استیجینگ به Source Commit برابر `29e74cef3fafa7098c308b119e90d4ad46bf8213` اشاره می‌کند، اما QC رفتاری کامل Staging و تأیید مالک برای گیت Preflight هنوز باید جداگانه ثبت شوند.  
 **مخاطب:** تمام AI Agentها، توسعه‌دهندگان و مسئولان انتشار Otragh.
 
+> بخش «وضعیت زنده — ۲۰۲۶-۱۲-۰۱» بالاتر از این مقدمه است و بر کل سند تقدم دارد.
+
 > این سند مرجع وضعیت فعلی پرداخت و انتشار Staging است. هر Snapshot قدیمی‌تر درباره Payment Link، Zarinpal، PRهای قبلی، SHA شاخه‌ها یا وضعیت Deploy با این سند جایگزین می‌شود. قبل از هر اقدام، SHAها و Workflowها را دوباره از GitHub بخوانید.
+
+## 0. وضعیت زنده — بازخوانی‌شده در 2026-12-01
+
+| مورد | مقدار | منبع |
+|---|---|---|
+| بستهٔ زندهٔ Staging (`release.json`) | `5c75e019fca8cd140b1c0fc1ef1cf520d700e78c` (`source_ref: develop`) | `https://dev.otragh3.ir/release.json` — HTTP 200 |
+| Build Run استیجینگ | `46421014372` — `success`، `built_at 2026-11-30T12:42:13Z` | GitHub Actions |
+| HEAD شاخهٔ `deploy/staging` | `c2f9afcac46ff8c8e9194f7971ded76a73032b05` | GitHub refs |
+| بستهٔ زندهٔ Production | `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`، `built_at 2026-11-19T13:59:44Z`، run `44538795233` | `https://otragh3.ir/release.json` |
+| HEAD شاخهٔ `develop` | `05b367ca527d0f8198e0977f94a85f3192f06b9b` | GitHub refs |
+| HEAD شاخهٔ `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | GitHub refs |
+
+- بستهٔ زندهٔ Staging شامل اصلاح idempotency سوئیچ POS است: کامیت `f0ca2c9d` («make POS idempotency atomic and prefix-safe») و migration `2026_11_29_000001_widen_idempotency_keys_key_column.php` (عرض ۱۲۸، rollback ایمن).
+- **QC رفتاری این اصلاح روی `dev.otragh3.ir` انجام نشده است (NOT TESTED)**: ثبت فاکتور جدید در پنل و بازگشت پرداخت باید توسط مالک کلیک شود. CI سبز و SHA بسته، جای تست Runtime را نمی‌گیرد.
+- کامیت مستقیم ناخواسته روی `main` (`e47592e`) به هیچ بستهٔ Staging/Production نرسیده است؛ جزئیات و شواهد در [`docs/operations/INCIDENT_2026-11-30_MAIN_DIRECT_COMMIT_FA.md`](../operations/INCIDENT_2026-11-30_MAIN_DIRECT_COMMIT_FA.md).
 
 ## 1. وضعیت قطعی GitHub
 
@@ -306,3 +757,188 @@ The owner-provided Cron inventory has Staging backend poll/deploy, scheduler and
 - مقایسه Source Commit فعلی Staging (`29e74cef...`) با `develop` نشان داد دقیقاً شش Commit مستنداتی جلوتر هستیم؛ Application Code تغییر نکرده است. بنابراین تا زمان تغییر کد/ساخت Release جدید، اجرای مجدد Workflow فقط برای همگام‌کردن docs با Runtime لازم نیست.
 - Runbook جامع تست پذیرش: [STAGING_QC_RUNBOOK_FA.md](STAGING_QC_RUNBOOK_FA.md). این سند سناریوهای Health/Auth/Privacy/Storefront/POS/Orders/SMS/Zibal/Card-to-card/Reconciliation/Reports و گیت خروج از Staging را مشخص می‌کند.
 - Issue #33 باید باز بماند تا اجرای واقعی QC توسط مالک/تست‌کننده و ثبت PASS/FAIL برای سناریوهای لازم تکمیل شود.
+
+
+## 2026-12-02 — Snappfood payment classification correction (supersedes earlier Issue #31 snapshots)
+
+Owner-confirmed target: Admin POS source flag `is_snappfood=true`, order `payment_method=online`, Payment provider `Snappfood`, and a Paid ledger row at order registration because the customer pays Snappfood at order time. Periodic platform-to-merchant payouts are not per-invoice customer-payment events.
+
+A read-only code audit found the existing Develop/Staging implementation still forces Snappfood to `card_to_card` and creates a `manual_settled` payment row. Issue #31 has therefore been reopened and the correction is in progress on `fix/snappfood-online-provider-payment`, branched from Develop `0dc325f4667f216baafd54f49d9c7e502149ab84`.
+
+The change must preserve POS Cash/Card Reader manual tender behavior, ordinary Online/Zibal verification, and the public Card-to-Card invoice-link `pending_review` workflow. Historical Snappfood Card-to-Card rows must remain unchanged and must not be manually reconciled or backfilled by this work.
+
+Current Staging package source `39b326690feca1e9cc8b03f81d476cf6f2890d34` does not contain this correction. Do not mark Snappfood Staging QC PASS or promote the behavior until the PR is merged, a new package is built from its exact merged SHA, exact-SHA preflight/owner approval is completed, and runtime identity is verified. Production remains FROZEN / NO TOUCH.
+
+## Current release handoff — 2026-12-03 (after PR #139)
+
+**Develop candidate:** 63b332c7951352935e8dabce42a968812a022fc0 (merge commit for PR #139).  
+**PR #139 final head:** 3d27313447e66a4c6341d957efbd9f763d5c7f38.  
+**CI:** PASS, Run [#47031543591](https://github.com/telar-lab/otragh/actions/runs/47031543591).  
+**Current recorded Staging package source:** 39b326690feca1e9cc8b03f81d476cf6f2890d34 — does not include PR #139.
+
+Develop is currently diverged from deploy/staging (705 ahead / 114 behind in the recorded GitHub comparison). Do not push or merge branch refs directly as a shortcut. Use the approved backend Staging workflow from Develop, verify the generated package/manifest/source SHA, perform exact-release read-only preflight, and obtain owner approval bound to the exact 40-character release SHA before any poller-driven publication.
+
+No new package, Staging deployment, live migration, or runtime verification has occurred as part of this handoff update. A previous Runtime PASS is not transferable to the new candidate. Snappfood QC remains blocked until the runtime reports a release containing the exact merged Develop commit. Production remains FROZEN / NO TOUCH.
+
+
+### Release workflow implementation note — read-only audit 2026-12-03
+
+The approved backend workflow is explicitly manual (workflow_dispatch) and runs only when the selected ref is develop. It runs secret scan, frontend type-check/tests/build, backend quality gates, creates a release manifest with the source commit/ref/run ID and lockfile hashes, then invokes the publisher. The publisher creates or resets a separate worktree from the current origin/deploy/staging branch, overlays the packaged release, commits the artifact and pushes that commit to deploy/staging. This is an artifact publication flow, not a merge of Develop history into the deploy branch. Therefore the source/deploy branch divergence must not be resolved with a manual merge or direct push; use the workflow and verify its generated manifests. No workflow_dispatch was run during this audit.
+
+
+## مرجع رسمی پنج شاخه اصلی و نهایی Otragh
+
+از این پس ساختار شاخه‌های اصلی پروژه دقیقاً شامل **پنج شاخه** زیر است؛ هر پنج شاخه باید در همه گزارش‌های وضعیت، Handoffها، Release checklistها و مستندات معماری/عملیاتی ذکر شوند. حذف یا نادیده‌گرفتن شاخه Frontend از گزارش‌ها مجاز نیست:
+
+| شاخه اصلی | دامنه و مسئولیت |
+|---|---|
+| `develop` | شاخه یکپارچه‌سازی و توسعه اصلی؛ مبنای توسعه بک‌اند و تغییرات یکپارچه، با CI و بازبینی PR. |
+| `main` | شاخه اصلی کد/مرجع ادغام نهایی؛ ادغام فقط پس از ممیزی کامل Divergence و تأیید مالک. |
+| `deploy/frontend` | شاخه انتشار Frontend؛ باید مستقل از مسیر انتشار Backend ردیابی، CI، بسته‌بندی و Runtime/QC خودش را داشته باشد. |
+| `deploy/staging` | شاخه بسته/انتشار Backend Staging؛ فقط از مسیر رسمی artifact-based و با Source SHA و Package SHA دقیق، Preflight، تأیید مالک و QC کنترل‌شده. |
+| `deploy/production` | شاخه انتشار Backend Production؛ همواره FROZEN / NO TOUCH تا مجوز صریح و گیت مستقل Production. |
+
+**قواعد گزارش‌دهی و انتشار:**
+- در هر پایش، هر پنج HEAD و SHA کامل، آخرین Commit، CI دقیق همان SHA، اختلاف با شاخه‌های مرتبط، PRها و وضعیت Runtime مربوطه جداگانه بررسی و ثبت شوند. اگر شاخه‌ای قابل‌خواندن یا CI آن قابل‌تأیید نبود، «نامشخص/بررسی‌نشده» درج شود؛ مقدار حدسی ممنوع است.
+- Frontend یک مسیر انتشار مستقل و الزامی است؛ موفقیت CI یا QC بک‌اند، وضعیت Frontend را اثبات نمی‌کند و برعکس. هیچ‌یک از دو مسیر را با دیگری یکی نگیرید.
+- پیش از هر Release نهایی Staging، هر دو مسیر Frontend و Backend باید با Source SHA/Artifact یا Package SHA مشخص، Preflightهای مربوط، تأیید مالک و تست‌های Runtime/QC متناسب بررسی شوند. وابستگی‌ها و سازگاری نسخه‌های Frontend/API باید ثبت شوند.
+- پس از تکمیل Staging و PASS مستند و تأیید مالک، آماده‌سازی Production صرفاً به‌عنوان مرحله‌ای جداگانه انجام می‌شود؛ انتشار واقعی Production بدون مجوز صریح جدید ممنوع است.
+- PR #32 تا پایان ممیزی Divergence و حل تمام commitهای اختصاصی Main همچنان **BLOCKED — DO NOT MERGE** است. هیچ Merge مستقیم بین شاخه‌های Diverged انجام نشود.
+
+این جدول تعریف ساختاری پنج شاخه اصلی است، نه ادعای سلامت یا آمادگی انتشار آن‌ها. SHA و وضعیت هر شاخه باید در هر اجرای پایش از GitHub دوباره خوانده شود.
+
+
+### تفکیک مسیرهای واقعی CI و انتشار پنج شاخه — بازبینی 2026-12-03
+
+- **Frontend:** `main` → `.github/workflows/frontend-cpanel.yml` (روی push به main یا اجرای دستی) → build/test/package → fast-forward انتشار Artifact به `deploy/frontend`. آخرین HEAD خوانده‌شده `deploy/frontend`: `bf0df69ced065935a4b543178c9c3fbc9203d709`. پیام همان Commit منبع `bd49d08f684c8b85ccf8e7e1bf730adad09098b9` را ذکر می‌کند. در این پایش برای SHA منبع، Workflow Run یا Check سبز قابل بازیابی نشد؛ بنابراین CI Frontend را PASS اعلام نکنید. Compare بین `main` و `deploy/frontend` پاسخ «No common ancestor» داد؛ این شاخه را به‌عنوان شاخه Artifact انتشار در نظر بگیرید و Merge تاریخچه‌ای با main انجام ندهید.
+- **Backend Staging:** `develop` → `.github/workflows/backend-cpanel.yml` با `workflow_dispatch` فقط روی ref `develop` → بسته‌سازی Backend و انتشار Artifact به `deploy/staging`. اجرای آن بدون بررسی Cron/poller، Preflight، Source SHA و Package SHA دقیق، و تأیید مالک ممنوع است.
+- **Production:** `deploy/staging` → `.github/workflows/promote-production.yml` با `workflow_dispatch` و ورودی اجباری SHA کامل ۴۰ کاراکتری از Commit بسته‌بندی‌شده روی `deploy/staging` → fast-forward به `deploy/production`. این مسیر فقط پس از PASS کامل Staging QC و مجوز صریح و جداگانه مالک قابل استفاده است؛ تا آن زمان Production FROZEN / NO TOUCH باقی می‌ماند.
+
+در نتیجه، «پنج شاخه اصلی» شامل سه شاخه کد/یکپارچه‌سازی (`develop` و `main`) و سه شاخه انتشار (`deploy/frontend`، `deploy/staging`، `deploy/production`) است؛ این در واقع **دو شاخه کد + سه شاخه انتشار = پنج شاخه**. Frontend و Backend مسیرهای build، CI، artifact و QC مستقل دارند؛ موفقیت یکی جایگزین دیگری نیست.
+
+
+## Current integration checkpoint — 2026-12-03 10:44 UTC
+
+This section supersedes earlier snapshots in this file where they conflict. It records GitHub state after the owner-approved merge of PRs #141, #142 and #143. It does not authorize deployment.
+
+### Develop integration and exact-SHA CI
+
+- Current `develop` HEAD: `b87f802e38b3e810347175eda225c35c4cb26826`.
+- PR #141 (five-branch continuity/release documentation) merged at `885af86279bf81088e3911a35bc877864679a26f`.
+- PR #142 (approved QR `/255` page/assets, release package inclusion and package smoke test; explicitly rejects retired `/256`) merged at `81770d0025c41f6608e1a3ee3b9f58e732e0d105`. Exact PR-head CI Run #47082780636 passed.
+- PR #143 (non-deploying quality gate on relevant pushes to Develop) merged at `b87f802e38b3e810347175eda225c35c4cb26826`. Exact PR-head CI Run #47084345828 passed.
+- The resulting Develop push triggered Run #47088578652 on exact HEAD `b87f802e38b3e810347175eda225c35c4cb26826`; final conclusion **SUCCESS**. Secret scan, PHP/Node setup, dependency installs, frontend type-check, 110 frontend tests, frontend production build, backend quality gates, MySQL/InnoDB idempotency/replay and payment-reservation concurrency gates all passed.
+- PR #140 (stale documentation branch) was closed without merge as superseded. PR #32 remains the only open PR and is **BLOCKED — DO NOT MERGE** pending separate Main divergence reconciliation.
+
+### Five canonical branch HEADs
+
+| Branch | HEAD SHA | Current role/status |
+|---|---|---|
+| `develop` | `b87f802e38b3e810347175eda225c35c4cb26826` | Integrated code baseline; exact-SHA CI PASS |
+| `main` | `694403f866bbee0032293e263c086481c1d423c3` | Main integration target; Frontend release CI currently fails audit |
+| `deploy/frontend` | `bf0df69ced065935a4b543178c9c3fbc9203d709` | Historical Frontend artifact; not current Main |
+| `deploy/staging` | `f5229d19c58882a444b51ea32b587bbda7f8af09` | Historical Backend Staging artifact; source `39b326690feca1e9cc8b03f81d476cf6f2890d34` |
+| `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | Historical Production artifact; **FROZEN / NO TOUCH** |
+
+### Divergence and release evidence
+
+- Develop vs Main: diverged; Develop is 597 commits ahead and Main is 11 commits ahead; merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 remains blocked. Do not merge or force-update Main.
+- Develop vs deploy/staging: diverged; Develop is 722 commits ahead and deploy/staging is 114 commits ahead; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. Do not merge histories or push directly; use the approved artifact workflow only.
+- Develop vs deploy/production: diverged; Develop is 722 commits ahead and deploy/production is 103 commits ahead; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. Production remains frozen.
+- Main vs deploy/frontend has no common ancestor; treat deploy/frontend as an artifact branch, never history-merge it with Main.
+- Staging manifest/run #46676382191 identifies historical source `39b326690feca1e9cc8b03f81d476cf6f2890d34`; it does not contain the current Develop integrations.
+- Production manifest/run #44538795233 identifies historical source `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`; this is provenance only, not authorization.
+- Current Main Frontend Run #46857761521 failed `npm audit --omit=dev` with 4 high and 1 critical findings; no newer Frontend artifact was published. Issue #144 tracks remediation.
+
+### Remaining issue acceptance
+
+The open issue inventory contains 32 issues including deferred #6. Excluding #6, 31 issues remain open; the code-vs-runtime split is:
+
+- **Primarily Staging/runtime acceptance after implementation/CI:** #20–#23, #26–#31, #36–#37, #41–#43, #49–#51, #56, #79, #82–#83, #97, #109, #111, #114–#115, and #138. These are not to be reimplemented without a newly demonstrated code defect. Verify them on the exact new Staging runtime and close only with recorded evidence.
+- **Release authority / full QC:** #33. It remains open until exact package provenance, read-only preflight, owner approval, deployment, runtime identity and the acceptance matrix are complete.
+- **Repository governance:** #39. All five canonical branches currently report `protected=false`; an authorized repository owner/admin must configure and verify rulesets/required checks. CI PASS alone does not enforce protection.
+- **Frontend release blocker:** #144. Resolve the 4 high / 1 critical production dependency findings, rerun Frontend CI on exact Main candidate and publish only through its separate approved pipeline.
+- **Deferred:** #6 is excluded from this release by owner decision; no campaign/bulk SMS work or sending is part of this release.
+
+### Non-core branch inventory
+
+At this checkpoint GitHub lists 85 branch refs beyond the five canonical branches: 51 are heads of merged PRs (cleanup candidates), 32 are associated with closed-but-unmerged PRs (each needs supersession/unique-commit review), and 2 have no PR association (`fix/issue-109-checkout-validation-rebased-2026-12-01`, `review/zibal-core-f6d35e2`). The closed #140 branch is included among closed/unmerged refs. No non-core branch has been deleted in this checkpoint. Preserve all five canonical branches. Do not delete the 32 closed-unmerged or 2 unassociated refs until their unique work and references are audited.
+
+### Release safety
+
+No Staging workflow dispatch, package publication, cPanel poller deployment, read-only DB preflight, Runtime QC, migration, real payment, real SMS or Production operation occurred. The owner-provided cPanel inventory records an automatic Backend poller for `deploy/staging`; publication can trigger deployment. Prior approval for a different package SHA is not reusable. Build a new package from the exact current Develop SHA, verify manifests and package SHA, complete read-only preflight, and obtain owner approval bound to that exact package before any publication that can reach Staging. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+
+
+## Current integration checkpoint — 2026-12-03 11:09 UTC
+
+This checkpoint supersedes earlier dated snapshots above where they conflict. It records GitHub state after PR #147 merged and the post-merge Develop quality run completed. It does not authorize Staging or Production deployment.
+
+### Five canonical branch HEADs
+
+| Branch | HEAD SHA | Verified state |
+|---|---|---|
+| `develop` | `e03ee05f1a07203ec04409bc493a942cbefbb619` | Current Backend integration baseline; exact push CI Run #47092679795 SUCCESS |
+| `main` | `66e4bf1152ea36b46746a607532ce29e835c5ddd` | Frontend dependency security fix merged; Frontend release run #47091869113 SUCCESS |
+| `deploy/frontend` | `970bd6b177375ca8bc548126e2073ac0c69e7460` | New Frontend artifact; manifest source `66e4bf1152ea36b46746a607532ce29e835c5ddd`, run #47091869113 |
+| `deploy/staging` | `f5229d19c58882a444b51ea32b587bbda7f8af09` | Historical Backend Staging artifact; source `39b326690feca1e9cc8b03f81d476cf6f2890d34`; does not include current Develop candidate |
+| `deploy/production` | `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` | Historical Production artifact; source `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`; **FROZEN / NO TOUCH** |
+
+All five canonical branches were checked and report `protected=false`. Issue #39 remains open for an authorized repository owner/admin to configure and verify rulesets and required checks. No protection settings were changed.
+
+### Exact-SHA CI and dependency security
+
+- PR #141 merged to Develop: five-branch continuity/release documentation.
+- PR #142 merged to Develop: approved QR `/255` page/assets, release package inclusion and package smoke test; exact PR-head Run #47082780636 PASS. Retired `/256` remains excluded.
+- PR #143 merged to Develop: non-deploying push-to-Develop quality gate; exact PR-head Run #47084345828 PASS.
+- PR #145 merged to Develop: current release-readiness/issue matrix documentation snapshot.
+- PR #146 merged to Main: production dependency remediation. Main Frontend Run #47091869113 SUCCESS on exact source SHA `66e4bf1152ea36b46746a607532ce29e835c5ddd`; type-check, build, cPanel packaging tests, production npm audit, package and publish all passed. Issue #144 is CLOSED.
+- PR #147 merged to Develop: `ws@8.23.1` and production npm audit gate. Exact PR-head Run #47092170241 PASS; post-merge Develop push Run #47092679795 also **SUCCESS** on exact HEAD `e03ee05f1a07203ec04409bc493a942cbefbb619`. This includes frontend type-check/tests/build, backend quality, both MySQL/InnoDB gates and production npm audit.
+- Main's patched production dependencies: `proxy-addr@2.0.8`, `body-parser@1.20.9`, `source-map-js@1.3.0`, `vite@6.4.6`, `ws@8.23.1`. Develop's outstanding `ws` advisory is now patched to `8.23.1`.
+
+### PR and divergence status
+
+- PR #32 is the only open PR: `develop` → `main`; **BLOCKED — DO NOT MERGE**. Current comparison: Develop 599 commits ahead, Main 12 commits ahead; merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. The 12 Main-only commits require dedicated reconciliation. Backend Staging can be prepared from Develop independently of PR #32.
+- PR #140 is closed without merge as a stale documentation branch, superseded by PRs #141 and #145.
+- Develop vs `deploy/staging`: Develop 724 commits ahead; Staging artifact branch 114 ahead; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+- Develop vs `deploy/production`: Develop 724 commits ahead; Production artifact branch 103 ahead; same merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+- Main vs `deploy/frontend`: no common ancestor. Treat Frontend branch as artifact-only; never history-merge it with Main.
+
+### Remaining open issue inventory
+
+There are 31 open issues in total; excluding deferred Issue #6, **30 issues remain**:
+
+- **Staging/runtime acceptance after implementation and CI:** #20–#23, #26–#31, #36–#37, #41–#43, #49–#51, #56, #79, #82–#83, #97, #109, #111, #114–#115, #138. These require evidence from the exact Staging runtime and must not be closed based on CI alone.
+- **Release gate:** #33 remains open until the exact Backend package/manifest, poller control, read-only preflight, owner approval, runtime identity and complete QC matrix are satisfied.
+- **Repository governance:** #39 remains open; all five canonical branches are currently unprotected.
+- **Frontend security:** #144 is closed after the Main Frontend artifact release. It does not imply cPanel runtime deployment.
+- **Deferred:** #6 remains excluded by owner decision; no bulk/campaign SMS work is in this release.
+
+### Non-core branch cleanup inventory
+
+GitHub currently lists 88 refs beyond the five canonical branches:
+- 54 heads belong to merged PRs and are cleanup candidates after retention/reference checks. Merged PR numbers: #40, #44, #46, #64, #77, #78, #80, #81, #84–#96, #100–#107, #110, #112, #117–#127, #129, #134–#137, #139, #141–#143, #145–#147.
+- 32 refs belong to closed-but-unmerged PRs and require unique-work/supersession review before deletion: #45, #47, #48, #52, #54, #55, #57, #59–#63, #65–#76, #98, #99, #108, #113, #116, #131, #133, #140.
+- 2 orphan refs have no PR: `fix/issue-109-checkout-validation-rebased-2026-12-01` and `review/zibal-core-f6d35e2`.
+- No non-core branch was deleted in this checkpoint. Preserve all five canonical branches. Do not delete the 32 closed-unmerged or 2 orphan refs until their work and references are audited.
+
+### Staging release boundary
+
+No Backend Staging workflow dispatch, package publication, cPanel poller action, read-only database preflight, Runtime QC, migration, real payment, real SMS or Production operation occurred. The owner-provided cPanel inventory records an automatic Backend poller for `deploy/staging`; publication can trigger deployment. Prior approval for a different package SHA is not reusable.
+
+Next release candidate must be built from exact Develop SHA `e03ee05f1a07203ec04409bc493a942cbefbb619`. Verify its source/package identity in the generated manifests, confirm/temporarily control the poller, run the approved read-only preflight, and obtain owner approval bound to the exact package SHA before any publication. Then deploy to Staging, verify runtime identity and execute the full Issue #33 QC matrix. Production and `deploy/production` remain **FROZEN / NO TOUCH** until Staging PASS and a separate explicit Production approval.
+
+
+## Final exact Develop source checkpoint — 2026-12-03 11:18 UTC
+
+This correction supersedes the earlier Develop HEAD in the 11:09 UTC checkpoint above. PR #149 has now merged and the post-merge exact-SHA workflow completed successfully.
+
+- Current `develop` HEAD and verified Backend Staging source candidate: `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`.
+- Exact push CI Run #47094059125: **SUCCESS** on that exact SHA. Secret scan, frontend type-check, 110 frontend tests, frontend build, backend quality, both MySQL/InnoDB gates and production npm audit all passed.
+- PR #149 merged at `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`; `docs/**` now triggers the same non-deploying quality gate so future documentation changes are checked on exact SHAs.
+- Main remains `66e4bf1152ea36b46746a607532ce29e835c5ddd`; Frontend artifact remains `970bd6b177375ca8bc548126e2073ac0c69e7460`, source-bound to Main and Run #47091869113.
+- Staging remains historical at `f5229d19c58882a444b51ea32b587bbda7f8af09`, source `39b326690feca1e9cc8b03f81d476cf6f2890d34`; it does not contain this candidate.
+- Production remains historical at `68ca2ec99a337a714b353e9ebd362bf2b5e5963c`, source `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`; **FROZEN / NO TOUCH**.
+- Open issues: 31 total including deferred #6; 30 remain when #6 is excluded. Open PR: #32 only, still BLOCKED — DO NOT MERGE. Issue #144 is closed; #33 and #39 remain open.
+- Non-core branch inventory at this checkpoint: 90 refs (56 heads of merged PRs, 32 heads of closed-unmerged PRs, 2 orphan refs). No non-core ref has been deleted.
+
+No Backend Staging workflow dispatch, artifact publication, cPanel poller operation, read-only preflight, runtime QC, migration, real payment/SMS or Production operation occurred. Before Staging publication, verify the package manifest and package SHA for source `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`, control the automatic cPanel poller, run the approved read-only preflight, and obtain owner approval bound to the exact package SHA. Then execute Issue #33's Staging runtime identity and QC matrix. Production remains FROZEN / NO TOUCH.

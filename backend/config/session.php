@@ -104,6 +104,18 @@ return [
     'store' => env('SESSION_STORE'),
 
     /*
+    |----------------------------------------------------------------------
+    | Session Blocking Lock Store
+    |----------------------------------------------------------------------
+    |
+    | Session-sensitive Admin routes use Laravel's route-level session
+    | blocking. Keep the lock store shared across web workers.
+    |
+    */
+
+    'block_store' => env('SESSION_BLOCK_STORE', 'database'),
+
+    /*
     |--------------------------------------------------------------------------
     | Session Sweeping Lottery
     |--------------------------------------------------------------------------

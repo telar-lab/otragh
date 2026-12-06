@@ -1,0 +1,62 @@
+name: Staging Admin Auth Runtime Smoke
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - ops/ci/staging-admin-auth-smoke.mjs
+      - .github/workflows/staging-admin-auth-smoke.yml
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: Number of independent login/session/logout cycles (1-30)
+        required: false
+        default: "20"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-admin-auth-runtime-smoke
+  cancel-in-progress: false
+
+jobs:
+  staging-admin-auth:
+    name: Verify real Staging session lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/develop' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Check out Develop
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install isolated Playwright runtime
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium firefox
+
+      - name: Run Staging Admin auth smoke in Chromium
+        env:
+          STAGING_BASE_URL: https://dev.otragh3.ir
+          STAGING_ADMIN_USERNAME: ${{ secrets.STAGING_ADMIN_USERNAME }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+          STAGING_AUTH_SMOKE_ITERATIONS: ${{ inputs.iterations || '20' }}
+          STAGING_AUTH_BROWSER: chromium
+        run: node ops/ci/staging-admin-auth-smoke.mjs
+
+      - name: Run Staging Admin auth smoke in Firefox
+        env:
+          STAGING_BASE_URL: https://dev.otragh3.ir
+          STAGING_ADMIN_USERNAME: ${{ secrets.STAGING_ADMIN_USERNAME }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+          STAGING_AUTH_SMOKE_ITERATIONS: ${{ inputs.iterations || '20' }}
+          STAGING_AUTH_BROWSER: firefox
+        run: node ops/ci/staging-admin-auth-smoke.mjs

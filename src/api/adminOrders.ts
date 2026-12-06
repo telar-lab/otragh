@@ -2,6 +2,7 @@ import { ApiError, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie }
 import type { Order, OrderItem } from '../types';
 import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 import { CARD_TO_CARD_ENABLED } from '../config/features';
+import { collectCursorPages } from './orderPagination';
 
 export interface ApiAdminOrder {
   id: number;
@@ -10,6 +11,7 @@ export interface ApiAdminOrder {
   order_type?: string;
   payment_method: string;
   payment_status?: string;
+  payment_reconciliation_required?: boolean;
   invoice_editable?: boolean;
   subtotal: number;
   discount_amount: number;
@@ -56,6 +58,9 @@ export interface PageMeta {
   per_page: number;
   total: number;
   last_page: number;
+  has_more?: boolean;
+  next_cursor?: string | null;
+  snapshot_max_id?: number;
 }
 
 function mapPaymentMethod(method: string): Order['paymentMethod'] {
@@ -101,6 +106,7 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     status: mapStatus(o.status),
     paymentMethod: mapPaymentMethod(o.payment_method),
     paymentStatus: o.payment_status,
+    paymentReconciliationRequired: o.payment_reconciliation_required,
     paidAmount: o.paid_amount,
     remainingAmount: o.remaining_amount,
     paymentLinksCount: o.payment_links_count,
@@ -136,6 +142,9 @@ export async function fetchAdminOrders(params?: {
   to?: string;
   page?: number;
   per_page?: number;
+  cursor_mode?: boolean;
+  cursor?: string;
+  snapshot_max_id?: number;
   invoice_sms?: 'sent' | 'unsent';
 }): Promise<{ orders: Order[]; meta: PageMeta }> {
   await ensureCsrfCookie();
@@ -149,6 +158,9 @@ export async function fetchAdminOrders(params?: {
       to: params?.to,
       page: params?.page,
       per_page: requestedPerPage,
+      cursor_mode: params?.cursor_mode ? 1 : undefined,
+      cursor: params?.cursor,
+      snapshot_max_id: params?.snapshot_max_id,
       invoice_sms: params?.invoice_sms,
     })}`,
   );
@@ -172,6 +184,51 @@ export async function fetchAdminOrders(params?: {
       per_page: reportedPerPage,
       total: reportedTotal,
       last_page: Math.max(1, computedLastPage),
+      has_more: typeof meta.has_more === 'boolean' ? meta.has_more : undefined,
+      next_cursor: typeof meta.next_cursor === 'string' ? meta.next_cursor : null,
+      snapshot_max_id: Number.isFinite(Number(meta.snapshot_max_id))
+        ? Number(meta.snapshot_max_id)
+        : undefined,
+    },
+  };
+}
+
+/**
+ * Loads the complete order history using keyset pagination. Unlike offset
+ * pages, the cursor remains stable when new orders arrive during the scan.
+ * Partial collections are rejected and never replace the visible order list.
+ */
+export async function fetchAllAdminOrders(perPage = 100): Promise<{ orders: Order[]; meta: PageMeta }> {
+  const collection = await collectCursorPages<Order>(
+    async (cursor, snapshot) => {
+      const response = await fetchAdminOrders({
+        per_page: perPage,
+        cursor_mode: true,
+        cursor,
+        snapshot_max_id: snapshot === undefined ? undefined : Number(snapshot),
+      });
+      return {
+        items: response.orders,
+        total: response.meta.total,
+        hasMore: response.meta.has_more === true,
+        nextCursor: response.meta.next_cursor ?? null,
+        snapshot: response.meta.snapshot_max_id === undefined
+          ? undefined
+          : String(response.meta.snapshot_max_id),
+      };
+    },
+    (order) => order.id,
+  );
+
+  return {
+    orders: collection.items,
+    meta: {
+      page: 1,
+      per_page: perPage,
+      total: collection.total,
+      last_page: Math.max(1, Math.ceil(collection.total / perPage)),
+      has_more: false,
+      next_cursor: null,
     },
   };
 }

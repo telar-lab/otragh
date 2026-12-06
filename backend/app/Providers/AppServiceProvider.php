@@ -28,9 +28,12 @@ use App\Policies\PaymentPolicy;
 use App\Policies\SmsCampaignPolicy;
 use App\Policies\StoreSettingPolicy;
 use App\Policies\UserPolicy;
+use App\Support\ApiResponse;
 use App\Support\LocalViteSessions;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Events\RouteMatched;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -45,6 +48,25 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         LocalViteSessions::apply();
+
+        // Admin SPA requests share one database-backed session and are issued
+        // concurrently. Serialize only session-sensitive Admin/auth routes so
+        // an in-flight response cannot overwrite a logout/session rotation.
+        Event::listen(RouteMatched::class, static function (RouteMatched $event): void {
+            $uri = $event->route->uri();
+
+            $requiresSessionLock = str_starts_with($uri, 'api/v1/admin/')
+                || in_array($uri, [
+                    'api/v1/me',
+                    'api/v1/auth/admin/login',
+                    'api/v1/auth/logout',
+                    'sanctum/csrf-cookie',
+                ], true);
+
+            if ($requiresSessionLock) {
+                $event->route->block(30, 30);
+            }
+        });
 
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Customer::class, CustomerPolicy::class);
@@ -65,7 +87,16 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(10)->by($request->ip());
+            return Limit::perMinute(10)
+                ->by('admin-login:ip:'.hash('sha256', (string) $request->ip()))
+                ->response(function (Request $request, array $headers) {
+                    return ApiResponse::error(
+                        'تعداد درخواست‌های ورود از این IP بیش از حد مجاز است. لطفاً بعداً دوباره تلاش کنید.',
+                        'ADMIN_LOGIN_RATE_LIMITED',
+                        429,
+                        headers: $headers,
+                    );
+                });
         });
 
         RateLimiter::for('otp', function (Request $request) {

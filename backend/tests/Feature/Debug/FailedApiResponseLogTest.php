@@ -30,7 +30,7 @@ class FailedApiResponseLogTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'X-Request-Id' => 'req-422-test',
         ])->postJson('/api/v1/auth/customer/otp/request', [
-            'phone' => '09123334444',
+            'phone' => '',
             'purpose' => 'login',
         ]);
 
@@ -112,7 +112,7 @@ class FailedApiResponseLogTest extends ApiTestCase
         $this->app['env'] = 'production';
 
         $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
-            'phone' => '09123334444',
+            'phone' => '',
             'purpose' => 'login',
         ])->assertStatus(422);
 

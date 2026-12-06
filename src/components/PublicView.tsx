@@ -62,6 +62,8 @@ import { MenuAssistantWidget } from './club/MenuAssistantWidget';
 import { ONLINE_PAYMENT_ENABLED } from '../config/features';
 import { applyOrderPaymentStatus, getCustomerPaymentActions } from '../utils/orderPaymentActions';
 import { useAsyncAction } from './AsyncAction';
+import { buildOrderPayloadFromQuote, formatCheckoutApiError } from '../utils/checkoutSubmission';
+import { resolveCustomerOrdersViewState } from '../customerOrdersViewState';
 
 interface PublicViewProps {
   menuItems: MenuItem[];
@@ -209,6 +211,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [orderDetailsError, setOrderDetailsError] = useState<Record<string, string>>({});
   const [invoiceLinkError, setInvoiceLinkError] = useState<string | null>(null);
   const [accountOrders, setAccountOrders] = useState<Order[]>([]);
+  const [accountOrdersLoaded, setAccountOrdersLoaded] = useState(false);
+  const [accountOrdersError, setAccountOrdersError] = useState<string | null>(null);
+  const [accountOrdersReloadKey, setAccountOrdersReloadKey] = useState(0);
   const [accountFinancialSummary, setAccountFinancialSummary] = useState<Customer['financialSummary'] | null>(null);
   const [accountAddresses, setAccountAddresses] = useState<ApiCustomerAddress[]>([]);
   const [orderTerms, setOrderTerms] = useState<LegalDocument | null>(null);
@@ -230,6 +235,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
       // Clear all customer-scoped state before loading data for a different identity.
       setAccountFinancialSummary(null);
       setAccountOrders([]);
+      setAccountOrdersLoaded(false);
+      setAccountOrdersError(null);
       setAccountAddresses([]);
       setPaymentVerificationMap({});
       setActiveGatewayReturnOrderId(null);
@@ -273,8 +280,6 @@ export const PublicView: React.FC<PublicViewProps> = ({
     if (route.showAccountModal) {
       setShowMyAccountModal(true);
       if (route.accountTab) {
-        setMyAccountActiveTab(route.accountTab);
-      } else if (route.accountTab) {
         setMyAccountActiveTab(route.accountTab);
       }
     } else {
@@ -592,6 +597,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
     setNewAddressInput('');
     setShowDeleteAccountConfirm(false);
 
+    if (!apiOnline || currentUser.role !== 'customer') {
+      setAccountOrdersLoaded(true);
+      setAccountOrdersError(null);
+    } else {
+      setAccountOrdersLoaded(false);
+      setAccountOrdersError(null);
+    }
+
     if (myAccountActiveTab === 'loyalty') {
       setMyAccountActiveTab('orders');
     }
@@ -605,46 +618,64 @@ export const PublicView: React.FC<PublicViewProps> = ({
       if (userLocalOrders.length > 0) {
         setAccountOrders(userLocalOrders);
       }
+      setAccountOrdersLoaded(true);
       return;
     }
 
     let cancelled = false;
     (async () => {
-      // Load addresses independently so an orders/profile failure cannot wipe a saved address.
       let addresses: Awaited<ReturnType<typeof fetchCustomerAddresses>> = [];
-      try {
-        addresses = await fetchCustomerAddresses();
-        if (cancelled) return;
-        setAccountAddresses(addresses);
-        const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
-        setProfileAddress(defaultAddr?.address_line || '');
-        setProfileAddresses(addresses.filter((a) => a.id !== defaultAddr?.id).map((a) => a.address_line));
-        if (defaultAddr?.address_line) {
-          setDeliveryAddress((prev) => prev.trim() ? prev : defaultAddr.address_line);
+
+      // Start secondary account requests independently; neither should hold up the orders list.
+      void fetchCustomerAddresses()
+        .then((loadedAddresses) => {
+          if (cancelled) return;
+          addresses = loadedAddresses;
+          setAccountAddresses(addresses);
+          const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
+          setProfileAddress(defaultAddr?.address_line || '');
+          setProfileAddresses(addresses.filter((a) => a.id !== defaultAddr?.id).map((a) => a.address_line));
+          if (defaultAddr?.address_line) {
+            setDeliveryAddress((prev) => prev.trim() ? prev : defaultAddr.address_line);
+            setCurrentUser((prev) => prev ? {
+              ...prev,
+              address: defaultAddr.address_line,
+              addresses: addresses.map((a) => a.address_line),
+            } : prev);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            console.warn(err instanceof ApiError ? err.message : 'بارگذاری آدرس‌های حساب ممکن نشد.');
+          }
+        });
+
+      void fetchCustomerProfile()
+        .then((profile) => {
+          if (cancelled) return;
+          setProfileVersion(profile.version ?? null);
+          setAccountFinancialSummary(profile.financialSummary ?? null);
+          setProfileName(profile.name || currentUser.name || '');
+          setProfilePhone(profile.phone || currentUser.phone || '');
+          setProfileBirthDate(profile.birthDate || '');
           setCurrentUser((prev) => prev ? {
             ...prev,
-            address: defaultAddr.address_line,
-            addresses: addresses.map((a) => a.address_line),
+            name: profile.name || prev.name,
+            phone: profile.phone || prev.phone,
+            birthDate: profile.birthDate || prev.birthDate,
+            membershipCode: profile.membershipCode || prev.membershipCode,
+            customerCode: profile.customerCode || prev.customerCode,
           } : prev);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          console.warn(err instanceof ApiError ? err.message : 'بارگذاری آدرس‌های حساب ممکن نشد.');
-        }
-      }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            console.warn(err instanceof ApiError ? err.message : 'بارگذاری اطلاعات پروفایل حساب ممکن نشد.');
+          }
+        });
 
       try {
-        const [profile, apiOrders] = await Promise.all([
-          fetchCustomerProfile(),
-          fetchOrders({ per_page: 50 }),
-        ]);
+        const apiOrders = await fetchOrders({ per_page: 50 });
         if (cancelled) return;
-        setProfileVersion(profile.version ?? null);
-        setAccountFinancialSummary(profile.financialSummary ?? null);
-        setProfileName(profile.name || currentUser.name || '');
-        setProfilePhone(profile.phone || currentUser.phone || '');
-        setProfileBirthDate(profile.birthDate || '');
-        const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
         const prevMap = new Map<string, Order>(accountOrders.map((o) => [o.id, o]));
         orders.forEach((o) => {
           if (o.items && o.items.length > 0) prevMap.set(o.id, o);
@@ -669,20 +700,27 @@ export const PublicView: React.FC<PublicViewProps> = ({
           setMyAccountActiveTab('orders');
           let match = mapped.find((o) => formatNumericIdentifier(o.orderNumber) === formatNumericIdentifier(invoice));
           if (!match) {
-            const extra = await fetchOrders({ order_number: invoice, per_page: 1 });
-            if (cancelled) return;
-            if (extra[0]) {
-              const extraMapped = mapApiOrderSummary(extra[0], currentUser);
-              const cached = prevMap.get(extraMapped.id);
-              const merged = cached && cached.items.length > 0
-                ? { ...extraMapped, items: cached.items, customerAddress: cached.customerAddress || extraMapped.customerAddress }
-                : extraMapped;
-              mapped = [merged, ...mapped.filter((o) => o.id !== merged.id)];
-              match = merged;
+            try {
+              const extra = await fetchOrders({ order_number: invoice, per_page: 1 });
+              if (cancelled) return;
+              if (extra[0]) {
+                const extraMapped = mapApiOrderSummary(extra[0], currentUser);
+                const cached = prevMap.get(extraMapped.id);
+                const merged = cached && cached.items.length > 0
+                  ? { ...extraMapped, items: cached.items, customerAddress: cached.customerAddress || extraMapped.customerAddress }
+                  : extraMapped;
+                mapped = [merged, ...mapped.filter((o) => o.id !== merged.id)];
+                match = merged;
+              }
+            } catch (err) {
+              if (!cancelled) {
+                console.warn(err instanceof ApiError ? err.message : 'بررسی فاکتور ناموفق بود.');
+                setInvoiceLinkError('در حال حاضر امکان بررسی این فاکتور وجود ندارد.');
+              }
             }
           }
           if (!match) {
-            setInvoiceLinkError('این فاکتور در حساب شما یافت نشد.');
+            setInvoiceLinkError((currentError) => currentError || 'این فاکتور در حساب شما یافت نشد.');
           } else {
             setInvoiceLinkError(null);
             setExpandedOrderId(match.id);
@@ -700,20 +738,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
           }
         }
         setAccountOrders(mapped);
-        setCurrentUser((prev) => prev ? {
-          ...prev,
-          name: profile.name || prev.name,
-          phone: profile.phone || prev.phone,
-          birthDate: profile.birthDate || prev.birthDate,
-          membershipCode: profile.membershipCode || prev.membershipCode,
-          customerCode: profile.customerCode || prev.customerCode,
-          address: defaultAddr?.address_line || prev.address,
-          addresses: addresses.length > 0 ? addresses.map((a) => a.address_line) : prev.addresses,
-        } : prev);
+        setAccountOrdersLoaded(true);
+        setAccountOrdersError(null);
       } catch (err) {
         if (!cancelled) {
-          const msg = err instanceof ApiError ? err.message : 'بارگذاری اطلاعات حساب ممکن نشد.';
+          const msg = err instanceof ApiError ? err.message : 'بارگذاری سفارش‌های حساب ممکن نشد.';
           console.warn(msg);
+          setAccountOrdersLoaded(true);
+          setAccountOrdersError('بارگذاری سفارش‌های شما ناموفق بود. لطفاً دوباره تلاش کنید.');
         }
       }
     })();
@@ -721,7 +753,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [currentUser?.id, showMyAccountModal, apiOnline, orders, route.invoiceNumber]);
+  }, [currentUser?.id, showMyAccountModal, apiOnline, orders, route.invoiceNumber, accountOrdersReloadKey]);
 
   // Load full order details (items, delivery address, notes, breakdown)
   const loadOrderDetails = useCallback(async (orderId: string, force = false) => {
@@ -1310,8 +1342,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
         payment_method: paymentMethod,
       });
 
-      const created = await createOrder({
-        quote_token: quote.quote_token,
+      const created = await createOrder(buildOrderPayloadFromQuote(quote, {
         ...(matchedAddress
           ? { address_id: matchedAddress.id }
           : {
@@ -1323,10 +1354,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
               },
             }),
         payment_method: paymentMethod,
-        accepted_terms_version: termsDoc.version,
         notes: orderNotes.trim() || undefined,
         idempotencyKey: idemKey,
-      });
+      }));
 
       const mappedOrder = mapCreatedOrder(created.order, {
         currentUser,
@@ -1445,10 +1475,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setIsCartOpen(false);
       setCheckoutIdempotencyKey(newIdempotencyKey());
     } catch (err) {
-      const msg = err instanceof ApiError
-        ? err.message
-        : 'ثبت سفارش ممکن نشد. لطفاً دوباره تلاش کنید.';
-      alert(msg);
+      alert(formatCheckoutApiError(err));
     }
   });
 
@@ -3494,6 +3521,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
               <div className="p-5 overflow-y-auto flex-1 flex flex-col">
                 {myAccountActiveTab === 'orders' && (() => {
                   const userOrders = accountOrders;
+                  const ordersViewState = resolveCustomerOrdersViewState({
+                    loading: apiOnline && currentUser?.role === 'customer' && !accountOrdersLoaded && !accountOrdersError,
+                    error: accountOrdersError,
+                    orderCount: userOrders.length,
+                  });
                   const orderCount = accountFinancialSummary?.orderCount ?? userOrders.length;
                   const orderValue = accountFinancialSummary?.orderValue
                     ?? userOrders.filter(isValidSale).reduce((sum, o) => sum + o.totalAmount, 0);
@@ -3625,7 +3657,27 @@ export const PublicView: React.FC<PublicViewProps> = ({
                       })()}
 
                       {/* Orders list */}
-                      {userOrders.length === 0 ? (
+                      {ordersViewState === 'loading' ? (
+                        <div role="status" className="text-center py-16 space-y-3 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+                          <Loader2 className="w-7 h-7 animate-spin text-brand-primary mx-auto" />
+                          <p className="text-slate-600 font-bold text-xs">در حال دریافت فهرست سفارش‌های شما...</p>
+                        </div>
+                      ) : ordersViewState === 'error' ? (
+                        <div role="alert" className="text-center py-10 px-4 space-y-3 bg-amber-50 rounded-2xl border border-amber-200">
+                          <p className="text-amber-900 font-bold text-xs">{accountOrdersError}</p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAccountOrdersError(null);
+                              setAccountOrdersLoaded(false);
+                              setAccountOrdersReloadKey((value) => value + 1);
+                            }}
+                            className="px-4 py-2 bg-brand-primary hover:bg-brand-primary/95 text-white rounded-xl text-xs font-bold border-none cursor-pointer"
+                          >
+                            تلاش مجدد برای دریافت سفارش‌ها
+                          </button>
+                        </div>
+                      ) : ordersViewState === 'empty' ? (
                         <div className="text-center py-16 space-y-3 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
                           <span className="text-4xl block">🧾</span>
                           <p className="text-slate-500 font-bold text-xs">تاکنون سفارشی از سمت شما ثبت نشده است.</p>

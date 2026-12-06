@@ -8,12 +8,14 @@ import { MenuItem, Customer, Order, StoreSettings, User, Category, CATEGORY_COLO
 import { INITIAL_MENU_ITEMS, INITIAL_SETTINGS, INITIAL_CATEGORIES, INITIAL_CUSTOMERS, INITIAL_ORDERS } from './data/initialData';
 import { DEMO_MODE_ENABLED, PAYMENT_LINKS_ENABLED } from './config/features';
 import { fetchStorefrontSnapshot } from './api/storefront';
+import { fetchAdminMenuItems } from './api/admin';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
+import { bootstrapSession } from './api/sessionBootstrap';
 import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
 import { ClubLandingPage } from './components/club/ClubLandingPage';
 import { ClubReviewPage } from './components/club/ClubReviewPage';
-import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from './router';
+import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolvePostLoginDestination } from './router';
 import { installFormErrorLogging } from './utils';
 import { clearAdminPosDraft } from './utils/posDraftStorage';
 
@@ -169,6 +171,7 @@ export default function App() {
   }, [categories]);
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [adminMenuItems, setAdminMenuItems] = useState<MenuItem[]>([]);
   const [customers, setCustomers] = useState<Customer[]>(() => {
     if (!DEMO_MODE_ENABLED) return [];
     try {
@@ -218,6 +221,7 @@ export default function App() {
   const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const previousAdminUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -245,9 +249,44 @@ export default function App() {
 
   const [apiOnline, setApiOnline] = useState(false);
   const [apiLoadError, setApiLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!sessionReady) return;
+
+    if (currentUser?.role !== 'admin') {
+      setAdminMenuItems([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetchAdminMenuItems()
+      .then((items) => {
+        if (cancelled) return;
+        setAdminMenuItems(items);
+        // A successful Admin API resource proves the server is reachable even
+        // when the independent public storefront snapshot failed.
+        setApiOnline(true);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        // Preserve the last known catalog and do not mark the entire API
+        // offline because one independent Admin resource failed.
+        setApiLoadError(error instanceof Error ? error.message : 'دریافت فهرست کامل منوی مدیریت ناموفق بود.');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.role, sessionReady]);
+
   const hasBootstrappedRef = useRef(false);
   const isDisabledPayRoute =
     !PAYMENT_LINKS_ENABLED && route.view === 'pay' && Boolean(route.paymentLinkToken);
+  const isAccessDenied =
+    !route.notFound && (
+      (route.view === 'admin' && currentUser?.role === 'customer') ||
+      (isCustomerProtectedRoute(route.path) && currentUser?.role === 'admin')
+    );
 
   const mergeCategoryColors = useCallback((serverCats: Category[]) => {
     try {
@@ -268,18 +307,50 @@ export default function App() {
   }, []);
 
   const refreshCatalogFromApi = useCallback(async () => {
-    try {
-      const snapshot = await fetchStorefrontSnapshot();
+    const [snapshotResult, adminCatalogResult] = await Promise.all([
+      fetchStorefrontSnapshot().then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason: unknown) => ({ status: 'rejected' as const, reason }),
+      ),
+      currentUser?.role === 'admin'
+        ? fetchAdminMenuItems().then(
+            (value) => ({ status: 'fulfilled' as const, value }),
+            (reason: unknown) => ({ status: 'rejected' as const, reason }),
+          )
+        : Promise.resolve({ status: 'skipped' as const }),
+    ]);
+
+    // Apply each successful resource independently. A failed Admin catalog
+    // request must not discard a valid storefront snapshot, and vice versa.
+    const errors: string[] = [];
+    if (snapshotResult.status === 'fulfilled') {
+      const snapshot = snapshotResult.value;
       setCategories(mergeCategoryColors(snapshot.categories));
       setMenuItems(snapshot.menuItems);
       setSettings(snapshot.settings);
-      setApiOnline(true);
-      setApiLoadError(null);
-    } catch (err) {
-      setApiOnline(false);
-      setApiLoadError(err instanceof Error ? err.message : 'ارتباط با سرور برقرار نشد.');
+    } else {
+      errors.push(
+        snapshotResult.reason instanceof Error
+          ? snapshotResult.reason.message
+          : 'دریافت اطلاعات فروشگاه از سرور ناموفق بود.',
+      );
     }
-  }, [mergeCategoryColors]);
+
+    if (adminCatalogResult.status === 'fulfilled') {
+      setAdminMenuItems(adminCatalogResult.value);
+    } else if (adminCatalogResult.status === 'rejected') {
+      errors.push(
+        adminCatalogResult.reason instanceof Error
+          ? adminCatalogResult.reason.message
+          : 'دریافت کاتالوگ مدیریت از سرور ناموفق بود.',
+      );
+    }
+
+    setApiOnline(
+      snapshotResult.status === 'fulfilled' || adminCatalogResult.status === 'fulfilled',
+    );
+    setApiLoadError(errors.length > 0 ? errors.join('؛ ') : null);
+  }, [mergeCategoryColors, currentUser?.role]);
 
   useEffect(() => {
     if (route.view === 'club' && route.clubToken) {
@@ -301,25 +372,37 @@ export default function App() {
       if (currentUser?.role === 'admin') {
         setCurrentView('admin');
         setShowAuthModal(false);
-      } else if (sessionReady) {
+      } else if (sessionReady && currentUser?.role === 'customer') {
         setCurrentView('public');
+        setShowAuthModal(false);
+      } else if (sessionReady && !sessionUnavailable) {
+        const requestedPath = getCurrentPath();
+        const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
+        setCurrentView('public');
+        navigate(loginPathForDestination(destination), { replace: true });
         setShowAuthModal(true);
       }
     } else {
       setCurrentView('public');
-      const waitingOnInvoiceLogin =
+      const waitingOnCustomerLogin =
+        !route.notFound &&
         sessionReady &&
         !currentUser &&
-        Boolean(invoiceReturnPath(route.invoiceNumber)) &&
-        (route.path === '/orders' || route.path === '/my-orders');
-      if (waitingOnInvoiceLogin) {
-        navigate(loginPathForInvoice(route.invoiceNumber), { replace: true });
+        isCustomerProtectedRoute(route.path);
+      if (waitingOnCustomerLogin) {
+        const requestedPath = getCurrentPath();
+        const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
+        navigate(loginPathForDestination(destination), { replace: true });
         setShowAuthModal(true);
+        return;
+      }
+      if (!route.notFound && sessionReady && isCustomerProtectedRoute(route.path) && currentUser?.role !== 'customer') {
+        setShowAuthModal(false);
         return;
       }
       setShowAuthModal(route.showAuthModal || Boolean(route.invoiceNumber && !currentUser));
     }
-  }, [route, currentUser, sessionReady]);
+  }, [route, currentUser, sessionReady, sessionUnavailable]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || currentView !== 'pay') return;
@@ -370,21 +453,32 @@ export default function App() {
     let cancelled = false;
 
     (async () => {
-      try {
-        const [snapshot, me] = await Promise.all([
-          fetchStorefrontSnapshot(),
-          fetchMe().catch(() => null),
-        ]);
-        if (cancelled) return;
+      const [snapshotResult, sessionResult] = await Promise.all([
+        fetchStorefrontSnapshot().then(
+          (value) => ({ status: 'fulfilled' as const, value }),
+          (reason: unknown) => ({ status: 'rejected' as const, reason }),
+        ),
+        bootstrapSession(fetchMe),
+      ]);
+      if (cancelled) return;
+
+      if (snapshotResult.status === 'fulfilled') {
+        const snapshot = snapshotResult.value;
         setCategories(mergeCategoryColors(snapshot.categories));
         setMenuItems(snapshot.menuItems);
         setSettings(snapshot.settings);
-        setCurrentUser(me);
         setApiOnline(true);
         setApiLoadError(null);
-      } catch (error) {
-        if (cancelled) return;
-        setApiOnline(false);
+      } else {
+        // A confirmed authenticated session is enough to allow independent
+        // Admin data requests to proceed. Storefront failure must not disable
+        // the entire Admin API surface.
+        setApiOnline(sessionResult.status === 'authenticated');
+        setApiLoadError(
+          snapshotResult.reason instanceof Error
+            ? snapshotResult.reason.message
+            : 'دریافت اطلاعات فروشگاه از سرور ناموفق بود.',
+        );
         if (DEMO_MODE_ENABLED) {
           setCategories(INITIAL_CATEGORIES);
           setMenuItems(INITIAL_MENU_ITEMS);
@@ -392,15 +486,25 @@ export default function App() {
           setCategories([]);
           setMenuItems([]);
         }
-        try {
-          const me = await fetchMe();
-          if (!cancelled) setCurrentUser(me);
-        } catch {
-          if (!cancelled) setCurrentUser(null);
-        }
-      } finally {
-        if (!cancelled) setSessionReady(true);
       }
+
+      if (sessionResult.status === 'authenticated') {
+        setCurrentUser(sessionResult.user);
+        setSessionUnavailable(false);
+      } else if (sessionResult.status === 'unauthenticated') {
+        setCurrentUser(null);
+        setSessionUnavailable(false);
+      } else {
+        // Keep the requested admin route intact. A temporary /me failure is
+        // not evidence that the user is logged out.
+        setSessionUnavailable(true);
+        setApiLoadError(
+          sessionResult.error instanceof Error
+            ? sessionResult.error.message
+            : 'بررسی نشست مدیریت موقتاً ممکن نیست.',
+        );
+      }
+      setSessionReady(true);
     })();
 
     return () => {
@@ -409,11 +513,15 @@ export default function App() {
         hasBootstrappedRef.current = false;
       }
     };
-  }, [isDisabledPayRoute]);
+  }, [isDisabledPayRoute, mergeCategoryColors]);
 
   const handleAuthSuccess = (user: User) => {
     setCurrentUser(user);
+    // The login flow has already confirmed the server session; a failed
+    // storefront snapshot must not keep the Admin API in an offline state.
+    setApiOnline(true);
     setShowAuthModal(false);
+    const roleSafeDestination = resolvePostLoginDestination(route.returnTo, user.role);
     const invoicePath = invoiceReturnPath(route.invoiceNumber);
 
     let pendingClubToken: string | null = null;
@@ -424,14 +532,16 @@ export default function App() {
       pendingClubToken = null;
     }
 
-    if (user.role === 'admin') {
-      navigate('/admin');
+    if (roleSafeDestination) {
+      navigate(roleSafeDestination, { replace: true });
+    } else if (user.role === 'admin') {
+      navigate('/admin', { replace: true });
     } else if (invoicePath) {
-      navigate(invoicePath);
+      navigate(invoicePath, { replace: true });
     } else if (pendingClubToken) {
       navigate(`/c/${encodeURIComponent(pendingClubToken)}`);
     } else if (route.path === '/login' || route.path === '/auth') {
-      navigate('/');
+      navigate('/', { replace: true });
     }
   };
 
@@ -454,6 +564,26 @@ export default function App() {
     }
   };
 
+  if (sessionReady && sessionUnavailable && route.view === 'admin' && !isDisabledPayRoute) {
+    return (
+      <div className="font-sans min-h-screen flex items-center justify-center bg-slate-50 p-6" style={{ direction: 'rtl' }}>
+        <div className="max-w-md w-full rounded-2xl border border-amber-200 bg-white p-6 text-center space-y-4 shadow-sm">
+          <h1 className="text-base font-black text-slate-900">بررسی نشست مدیریت موقتاً ناموفق بود</h1>
+          <p className="text-sm leading-7 text-slate-600">
+            ارتباط با سرویس نشست برقرار نشد یا سرور پاسخ قابل تأییدی نداد. نشست شما نامعتبر فرض نشده و از حساب خارج نشده‌اید.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white"
+          >
+            تلاش مجدد برای اتصال
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!sessionReady && !isDisabledPayRoute) {
     return (
       <div className="font-sans min-h-screen flex items-center justify-center text-slate-500 text-sm">
@@ -464,7 +594,7 @@ export default function App() {
 
   return (
     <div className="font-sans min-h-screen text-slate-800 selection:bg-orange-500 selection:text-white">
-      {apiLoadError && !apiOnline && !isDisabledPayRoute && (
+      {apiLoadError && currentView !== 'admin' && !isDisabledPayRoute && (
         <div className="bg-amber-50 text-amber-900 text-xs text-center py-1.5 px-3 border-b border-amber-200" role="status">
           ارتباط با سرور برقرار نشد. منو ممکن است ناقص باشد.
         </div>
@@ -475,7 +605,29 @@ export default function App() {
         </div>
       )}
 
-      {currentView === 'pay' && route.paymentLinkToken ? (
+      {isAccessDenied ? (
+        <div className="min-h-[70vh] flex items-center justify-center p-6" style={{ direction: 'rtl' }}>
+          <div className="max-w-md w-full text-center space-y-4">
+            <p className="text-5xl font-black text-amber-300">403</p>
+            <h1 className="text-lg font-black text-slate-900">اجازه دسترسی به این صفحه را ندارید</h1>
+            <p className="text-sm text-slate-500">این بخش برای نقش کاربری دیگری در نظر گرفته شده است.</p>
+            <button type="button" onClick={() => navigate('/')} className="px-5 py-3 rounded-xl bg-slate-900 text-white text-sm font-bold cursor-pointer">
+              بازگشت به صفحه اصلی
+            </button>
+          </div>
+        </div>
+      ) : route.notFound ? (
+        <div className="min-h-[70vh] flex items-center justify-center p-6" style={{ direction: 'rtl' }}>
+          <div className="max-w-md w-full text-center space-y-4">
+            <p className="text-5xl font-black text-slate-300">404</p>
+            <h1 className="text-lg font-black text-slate-900">صفحه موردنظر پیدا نشد</h1>
+            <p className="text-sm text-slate-500">نشانی واردشده معتبر نیست یا این صفحه وجود ندارد.</p>
+            <button type="button" onClick={() => navigate('/')} className="px-5 py-3 rounded-xl bg-slate-900 text-white text-sm font-bold cursor-pointer">
+              بازگشت به صفحه اصلی
+            </button>
+          </div>
+        </div>
+      ) : currentView === 'pay' && route.paymentLinkToken ? (
         PAYMENT_LINKS_ENABLED && LazyPublicPaymentPage ? (
           <React.Suspense
             fallback={
@@ -551,8 +703,8 @@ export default function App() {
             <AdminDashboard
               key={currentUser?.id ?? 'anonymous'}
               adminUserId={currentUser?.role === 'admin' ? currentUser.id : ''}
-              menuItems={menuItems}
-              setMenuItems={setMenuItems}
+              menuItems={adminMenuItems}
+              setMenuItems={setAdminMenuItems}
               categories={categories}
               setCategories={setCategories}
               customers={customers}

@@ -129,6 +129,29 @@
 | UI-03 | Refresh روی Route داخلی | صفحه 404 نمی‌شود و همان View باز می‌شود |
 | UI-04 | Loading/Empty/Error | هر سه حالت قابل فهم و قابل بازیابی‌اند |
 
+## H. پنل Admin — تب‌های باز، Cache و ماندگاری نشست
+
+این بخش برای پذیرش تغییرات اخیر Admin و Release Cache الزامی است؛ Hard Reload به‌تنهایی PASS محسوب نمی‌شود.
+
+| ID | تست | نتیجه مورد انتظار | مدرک هنگام Fail |
+|---|---|---|---|
+| ADM-01 | پنل Admin را با ۱ تب باز کن | ارتفاع و تراز عمودی ثابت، بدون برش یا اسکرول عمودی ناخواسته | Screenshot |
+| ADM-02 | تب‌های ۵، ۶، ۷ و ۸ را باز کن | همه تب‌ها هم‌تراز و خوانا؛ ارتفاع ثابت؛ بدون Wrap/Clip | Screenshot |
+| ADM-03 | حداقل ۱۰ تب باز کن | تراز عمودی حفظ شود؛ فقط نوار تب در محور افقی حرکت کند؛ صفحه اسکرول عمودی اضافه نداشته باشد | Screenshot |
+| ADM-04 | بین تب‌ها جابه‌جا شو، تب فعال و غیرفعال را ببند و دوباره باز کن | ترتیب، انتخاب فعال و تعامل‌ها بدون پرش یا خرابی حفظ شوند | ویدیو فقط هنگام Fail |
+| ADM-05 | ADM-01 تا ADM-04 را در Desktop و عرض باریک پشتیبانی‌شده تکرار کن | صفحه افقی overflow نداشته باشد و نوار تب قابل استفاده بماند | Screenshot |
+| CACHE-01 | پس از Release با Reload معمولی صفحه را تازه کن؛ از Hard Reload استفاده نکن | نسخه جدید SPA بدون محتوای stale بارگذاری شود | Network response headers |
+| CACHE-02 | Headerهای `index.html` و `release.json` را بررسی کن | `Cache-Control: no-store, no-cache, must-revalidate` | Header فقط |
+| CACHE-03 | یک asset fingerprinted را بررسی کن | Cache بلندمدت و immutable فقط برای assetهای fingerprinted | Header فقط |
+| AUTH-09 | Admin Login → `/api/v1/me` → Dashboard → Refresh → Logout | نشست معتبر در Refresh حفظ و پس از Logout باطل شود | Status/path بدون Cookie یا Token |
+| AUTH-10 | نشست Admin را پس از ۲۴ ساعت عدم فعالیت بررسی کن | رفتار با تنظیم مؤثر Staging و سیاست remember-session سازگار باشد؛ خطای موقت API با Logout اشتباه نشود | زمان و Status فقط |
+| AUTH-11 | پس از Restart/Deploy کنترل‌شده Staging، نشست را بررسی کن | Session storage و APP_KEY پایدار باشند؛ هیچ Cookie/Token در گزارش ثبت نشود | Status/path فقط |
+
+- تمام موارد این بخش فقط روی Staging اجرا می‌شوند.
+- برای آزمون ۲۴ ساعته، زمان شروع و پایان را ثبت کن؛ نتیجه را از روی مقدار پیش‌فرض کد حدس نزن و تنظیم مؤثر خصوصی را افشا نکن.
+- برای CACHE-01، Hard Reload فقط ابزار تشخیص است و جایگزین Reload معمولی نیست.
+- هیچ‌گاه Cookie، Session ID، CSRF Token، OTP، API Key یا مقدار خصوصی `.env` را در Screenshot/Network/Issue ثبت نکن.
+
 ## گزارش پایان اجرای QC
 
 ```text
@@ -145,12 +168,35 @@ Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 ```
 
 
-## PAY-04 — Snappfood POS card-to-card manual tender
+## PAY-04 — Snappfood POS Online / provider settlement
+
+**Gate:** فقط پس از Merge شدن PR #139، ساخت Package از SHA ادغام‌شده، Preflight، تأیید مالک، انتشار مجاز و تأیید Runtime identity اجرا شود. تا پیش از آن وضعیت **BLOCKED / NOT RUN** است.
 
 | ID | تست | نتیجه مورد انتظار | محدودیت |
 |---|---|---|---|
-| PAY-04A | سفارش POS جدید با `card_to_card` و `is_snappfood=true` | دقیقاً یک Payment با وضعیت Paid، مبلغ دقیق، `manual_settled` و Audit اپراتور | داده تستی |
-| PAY-04B | Dashboard و Sales Report | مجموع Paid و تفکیک روش پرداخت با Ledger برابر باشد؛ فروش از مبلغ تسویه‌شده جدا بماند | داده تستی |
-| PAY-04C | سفارش تاریخی بدون Payment | وضعیت unknown و نیازمند تطبیق؛ بدون backfill خودکار | فقط fixture کنترل‌شده |
-| PAY-04D | تأیید مجدد صریح روش پرداخت توسط اپراتور | یک Payment و یک Audit؛ بدون رکورد تکراری | Staging با تأیید مالک |
-| PAY-04E | لینک عمومی Card-to-Card مشتری | رسید تا تأیید مجاز اپراتور pending_review بماند | Sandbox/fixture |
+| PAY-04A | سفارش POS جدید با `is_snappfood=true` و `payment_method=online` | دقیقاً یک Payment با provider=`Snappfood`، status=`paid`، مبلغ دقیق، currency=`IRT`، request_state=`snappfood_paid` و `paid_at` سمت سرور؛ فاکتور Paid | فقط Staging و داده مصنوعی |
+| PAY-04B | Dashboard و Sales Report | مبلغ Paid در Ledger با گزارش برابر باشد؛ روش پرداخت `online` و نشانگر منبع Snappfood جداگانه قابل شناسایی باشد | داده تستی |
+| PAY-04C | سفارش تاریخی Snappfood با `card_to_card` و بدون Payment | وضعیت unknown باقی بماند؛ روش پرداخت و نشانگر منبع تغییر نکند؛ Payment جدید ایجاد نشود | فقط fixture کنترل‌شده؛ بدون backfill یا reconcile |
+| PAY-04D | لینک عمومی Card-to-Card مشتری | رسید تا تأیید مجاز اپراتور `pending_review` بماند و با Snappfood POS اشتباه نشود | Sandbox/fixture |
+| PAY-04E | POS Cash و Card Reader | رفتار دستی تأییدشده، Payment Paid و گزارش قبلی بدون Regression باقی بماند | داده مصنوعی Staging |
+
+انتظارهای مشترک:
+- Replay همان Idempotency-Key نباید Payment تکراری بسازد.
+- نشانگر منبع Snappfood پس از ایجاد POS order قابل تغییر نیست.
+- هیچ تأیید دستی برای تسویه دوره‌ای Snappfood انجام نمی‌شود؛ payout پلتفرم رویداد پرداخت دوم فاکتور نیست.
+- هیچ پرداخت واقعی، تغییر داده تاریخی یا عملیات Production مجاز نیست.
+- Zibal فقط با Sandbox/Mock بررسی می‌شود؛ SMS واقعی فقط با تأیید جداگانه و شماره تست تحت کنترل مالک.
+
+## امنیت OTP و محدودیت درخواست‌ها — Issue #23
+
+- [ ] مقدار مؤثر `CACHE_STORE` و `QUEUE_CONNECTION` در Staging را بدون افشای secrets بررسی کن؛ برای cPanel هر دو باید `database` باشند و جدول `cache_locks` و Cron worker فعال باشند.
+- [ ] سقف‌های پیش‌فرض را با تنظیمات مؤثر تطبیق بده: ۵ درخواست در ساعت و ۱۰ درخواست در بازه ۲۴ساعته برای هر شماره نرمال‌شده؛ ۲۰ درخواست در ساعت و ۱۰۰ درخواست در بازه ۲۴ساعته برای هر IP.
+- [ ] فاصله ۶۰ ثانیه‌ای درخواست مجدد را برای قالب‌های معادل شماره (0912، 912، +98912 و 0098912) بررسی کن.
+- [ ] پاسخ 429 در محدودیت ساعتی/روزانه، cooldown، قفل هم‌زمان و اتمام تلاش‌های OTP باید `Retry-After` معتبر داشته باشد.
+- [ ] ورود مشتری با شماره ناشناخته باید همان status و ساختار پاسخ شماره واجد شرایط را بدهد، اما پیامکی ارسال نکند.
+- [ ] بازیابی رمز مدیر با username/phone معتبر و ناشناخته باید status و کلیدهای JSON یکسان داشته باشد و شماره مقصد را در پاسخ افشا نکند.
+- [ ] تلاش ناموفق OTP تا سقف ۵ بار ثبت شود؛ تلاش بعدی 429 شود و challenge مصرف‌شده/منقضی قابل استفاده مجدد نباشد.
+- [ ] درخواست‌های هم‌زمان برای یک شماره/IP نباید cooldown یا سقف‌ها را دور بزنند؛ فقط با تست کنترل‌شده و بدون ارسال SMS واقعی.
+- [ ] در این مرحله هیچ OTP واقعی ارسال نکن؛ ابتدا fake/dry-run یا mock. تست SMS واقعی فقط با شماره تحت کنترل مالک و تأیید صریح همان ارسال.
+- [ ] درخواست recovery برای حساب موجود و ناموجود باید همان encrypted queue job را enqueue کند؛ job برای challenge ساختگی (`user_id=null`) نباید هیچ channel/provider را صدا بزند.
+- [ ] پس از تأیید queue/cache/worker، چند نمونه زمان پاسخ recovery حساب موجود/ناموجود را روی Staging مقایسه کن؛ همسان بودن مسیر enqueue به‌تنهایی اثبات timing equivalence نیست. تا ثبت شواهد، این مورد NOT TESTED/BLOCKED بماند.

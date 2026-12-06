@@ -17,6 +17,8 @@ use App\Services\Pdf\PdfRenderer;
 use App\Services\Sms\InvoiceSmsService;
 use App\Support\ApiResponse;
 use App\Support\Quantity;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -28,10 +30,132 @@ final class OrderController extends Controller
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Order::class);
-        $request->validate(['invoice_sms' => ['sometimes', 'string', Rule::in(['sent', 'unsent'])]]);
 
         $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
-        $query = Order::query()->with(['customer', 'salesChannel', 'payments']);
+        $baseQuery = $this->filteredOrdersQuery($request);
+
+        if ($request->boolean('cursor_mode')) {
+            // Freeze the result set at the first page's maximum ID. This
+            // keeps both the total and all subsequent cursor pages consistent
+            // even if new orders are inserted while the scan is in progress.
+            $snapshotMaxId = $request->query('snapshot_max_id') !== null
+                ? (int) $request->query('snapshot_max_id')
+                : (int) ((clone $baseQuery)->max('id') ?? 0);
+            $snapshotQuery = (clone $baseQuery)->where('id', '<=', $snapshotMaxId);
+            $snapshotTotal = (clone $snapshotQuery)->count();
+
+            // A deterministic (created_at, id) cursor prevents offset-page shifts.
+            $cursorQuery = (clone $snapshotQuery)
+                ->with(['items.options', 'customer', 'salesChannel', 'payments'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id');
+            $paginator = $cursorQuery->cursorPaginate(
+                $perPage,
+                ['*'],
+                'cursor',
+                $request->query('cursor'),
+            );
+            $aggregate = (clone $snapshotQuery)->reorder()->getQuery()->selectRaw(
+                'count(*) as orders_count, coalesce(sum(total_amount), 0) as total_amount_sum',
+            )->first();
+
+            return ApiResponse::success(
+                AdminOrderResource::collection($paginator->items())->resolve(),
+                [
+                    'per_page' => $paginator->perPage(),
+                    'total' => $snapshotTotal,
+                    'snapshot_max_id' => $snapshotMaxId,
+                    'has_more' => $paginator->hasMorePages(),
+                    'next_cursor' => $paginator->nextCursor()?->encode(),
+                    'orders_count' => (int) ($aggregate->orders_count ?? 0),
+                    'total_amount_sum' => (int) ($aggregate->total_amount_sum ?? 0),
+                ],
+            );
+        }
+
+        $query = (clone $baseQuery)->with(['items.options', 'customer', 'salesChannel', 'payments']);
+        $sort = in_array($request->query('sort'), ['created_at', 'total_amount', 'status'], true)
+            ? $request->query('sort')
+            : 'created_at';
+        $direction = $request->query('direction') === 'asc' ? 'asc' : 'desc';
+        $query->orderBy($sort, $direction)->orderByDesc('id');
+
+        $paginator = $query->paginate($perPage);
+
+        $aggregate = (clone $query)->reorder()->getQuery()->selectRaw(
+            'count(*) as orders_count, coalesce(sum(total_amount), 0) as total_amount_sum',
+        )->first();
+
+        return ApiResponse::success(
+            AdminOrderResource::collection($paginator->items())->resolve(),
+            [
+                'page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'orders_count' => (int) ($aggregate->orders_count ?? 0),
+                'total_amount_sum' => (int) ($aggregate->total_amount_sum ?? 0),
+            ],
+        );
+    }
+
+    /**
+     * Summary uses the exact same supported filters as the list endpoint.
+     * count includes every matching order; monetary totals exclude cancelled and voided orders.
+     */
+    public function summary(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Order::class);
+
+        $query = $this->filteredOrdersQuery($request);
+        $count = (clone $query)->count();
+        $billable = (clone $query)->whereNotIn('status', [
+            OrderStatus::Cancelled->value,
+            OrderStatus::Voided->value,
+        ]);
+
+        $totalAmount = (int) (clone $billable)->sum('total_amount');
+        $totalsByPaymentMethod = (clone $billable)
+            ->selectRaw('payment_method, COALESCE(SUM(total_amount), 0) as total_amount')
+            ->groupBy('payment_method')
+            ->pluck('total_amount', 'payment_method')
+            ->map(static fn ($amount): int => (int) $amount)
+            ->all();
+
+        return ApiResponse::success([
+            'count' => $count,
+            'total_amount' => $totalAmount,
+            'totals_by_payment_method' => $totalsByPaymentMethod,
+        ]);
+    }
+
+    /**
+     * @return Builder<Order>
+     */
+    private function filteredOrdersQuery(Request $request): Builder
+    {
+        $request->validate([
+            'search' => ['sometimes', 'string', 'max:100'],
+            'status' => ['sometimes', 'string', Rule::in(array_map(static fn (OrderStatus $status): string => $status->value, OrderStatus::cases()))],
+            'order_type' => ['sometimes', 'string', Rule::in(['immediate', 'preorder'])],
+            'delivery_date' => ['sometimes', 'date_format:Y-m-d'],
+            'delivery_slot_id' => ['sometimes', 'string', 'max:64'],
+            'payment_method' => ['sometimes', 'string', Rule::in(['online', 'pos', 'cash', 'card_to_card'])],
+            'sales_channel' => ['sometimes', 'string', 'max:64'],
+            'invoice_sms' => ['sometimes', 'string', Rule::in(['sent', 'unsent'])],
+            'customer_id' => ['sometimes', 'integer', 'min:1'],
+            'from' => ['sometimes', 'date'],
+            'to' => ['sometimes', 'date', 'after_or_equal:from'],
+            'sort' => ['sometimes', 'string', Rule::in(['created_at', 'total_amount', 'status'])],
+            'direction' => ['sometimes', 'string', Rule::in(['asc', 'desc'])],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor_mode' => ['sometimes', 'boolean'],
+            'cursor' => ['sometimes', 'nullable', 'string', 'max:2048'],
+            'snapshot_max_id' => ['sometimes', 'integer', 'min:0'],
+        ]);
+
+        $query = Order::query();
 
         if ($request->filled('search')) {
             $search = '%'.$request->query('search').'%';
@@ -44,24 +168,14 @@ final class OrderController extends Controller
             });
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->query('status'));
-        }
-
-        if ($request->filled('order_type')) {
-            $query->where('order_type', $request->query('order_type'));
+        foreach (['status', 'order_type', 'delivery_slot_id', 'payment_method'] as $filter) {
+            if ($request->filled($filter)) {
+                $query->where($filter, $request->query($filter));
+            }
         }
 
         if ($request->filled('delivery_date')) {
             $query->whereDate('delivery_date', $request->query('delivery_date'));
-        }
-
-        if ($request->filled('delivery_slot_id')) {
-            $query->where('delivery_slot_id', $request->query('delivery_slot_id'));
-        }
-
-        if ($request->filled('payment_method')) {
-            $query->where('payment_method', $request->query('payment_method'));
         }
 
         if ($request->filled('sales_channel')) {
@@ -80,37 +194,40 @@ final class OrderController extends Controller
             $query->where('customer_id', (int) $request->query('customer_id'));
         }
 
+        $timezone = (string) config('otragh.timezone', 'Asia/Tehran');
         if ($request->filled('from')) {
-            $query->where('created_at', '>=', $request->query('from'));
+            [$operator, $boundary] = $this->dateBoundary((string) $request->query('from'), false, $timezone);
+            $query->where('created_at', $operator, $boundary);
         }
 
         if ($request->filled('to')) {
-            $query->where('created_at', '<=', $request->query('to'));
+            [$operator, $boundary] = $this->dateBoundary((string) $request->query('to'), true, $timezone);
+            $query->where('created_at', $operator, $boundary);
         }
 
-        $sort = in_array($request->query('sort'), ['created_at', 'total_amount', 'status'], true)
-            ? $request->query('sort')
-            : 'created_at';
-        $direction = $request->query('direction') === 'asc' ? 'asc' : 'desc';
-        $query->orderBy($sort, $direction);
+        return $query;
+    }
 
-        $paginator = $query->paginate($perPage);
+    /**
+     * Date-only values represent inclusive Asia/Tehran calendar days.
+     * Date-time values remain exact instants for backward compatibility.
+     *
+     * @return array{0: string, 1: CarbonImmutable}
+     */
+    private function dateBoundary(string $value, bool $end, string $timezone): array
+    {
+        $dateOnly = preg_match('/^\\d{4}-\\d{2}-\\d{2}$/D', $value) === 1;
+        $date = CarbonImmutable::parse($value, $timezone);
 
-        $aggregate = (clone $query)->getQuery()->reorder()->selectRaw(
-            'count(*) as orders_count, coalesce(sum(total_amount), 0) as total_amount_sum',
-        )->first();
+        if ($dateOnly) {
+            $start = $date->startOfDay();
 
-        return ApiResponse::success(
-            AdminOrderResource::collection($paginator->items())->resolve(),
-            [
-                'page' => $paginator->currentPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-                'last_page' => $paginator->lastPage(),
-                'orders_count' => (int) ($aggregate->orders_count ?? 0),
-                'total_amount_sum' => (int) ($aggregate->total_amount_sum ?? 0),
-            ],
-        );
+            return $end
+                ? ['<', $start->addDay()->utc()]
+                : ['>=', $start->utc()];
+        }
+
+        return [$end ? '<=' : '>=', $date->utc()];
     }
 
     public function show(Order $order): JsonResponse

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Auth\OtpChannelFanOut;
 use App\Services\Customer\AdminCustomerService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Tests\ApiTestCase;
 
 class CustomerOtpTest extends ApiTestCase
@@ -157,8 +158,145 @@ class CustomerOtpTest extends ApiTestCase
             'purpose' => 'login',
         ]);
 
-        $response->assertStatus(422)
-            ->assertJsonPath('code', 'VALIDATION_FAILED');
+        $response->assertOk()
+            ->assertJsonPath('data.accepted', true);
+
+        $challengeId = (string) $response->json('data.challenge_id');
+        $this->assertDatabaseHas('otp_challenges', [
+            'id' => $challengeId,
+            'normalized_phone' => '09123334444',
+            'purpose' => 'login',
+            'user_id' => null,
+        ]);
+        $this->assertFalse(cache()->has('otp:test:'.$challengeId));
+    }
+
+    public function test_otp_phone_daily_limit_returns_429_with_retry_after(): void
+    {
+        config([
+            'otragh.otp.request_limit_per_phone' => 10,
+            'otragh.otp.request_limit_per_ip' => 20,
+            'otragh.otp.request_limit_per_phone_per_day' => 2,
+            'otragh.otp.request_limit_per_ip_per_day' => 100,
+            'otragh.otp.request_daily_decay_seconds' => 86400,
+        ]);
+
+        $phone = '09126667777';
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $phone,
+            'purpose' => 'register',
+        ])->assertOk();
+
+        $this->travel(61)->seconds();
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $phone,
+            'purpose' => 'register',
+        ])->assertOk();
+
+        $this->travel(61)->seconds();
+        $blocked = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $phone,
+            'purpose' => 'register',
+        ]);
+
+        $blocked->assertStatus(429);
+        $this->assertGreaterThan(0, (int) $blocked->headers->get('Retry-After'));
+    }
+
+    public function test_otp_ip_daily_limit_applies_across_different_phone_numbers(): void
+    {
+        config([
+            'otragh.otp.request_limit_per_phone' => 10,
+            'otragh.otp.request_limit_per_ip' => 20,
+            'otragh.otp.request_limit_per_phone_per_day' => 10,
+            'otragh.otp.request_limit_per_ip_per_day' => 2,
+            'otragh.otp.request_daily_decay_seconds' => 86400,
+        ]);
+
+        foreach (['09126667771', '09126667772'] as $phone) {
+            $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+                'phone' => $phone,
+                'purpose' => 'register',
+            ])->assertOk();
+            $this->travel(61)->seconds();
+        }
+
+        $blocked = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => '09126667773',
+            'purpose' => 'register',
+        ]);
+
+        $blocked->assertStatus(429);
+        $this->assertGreaterThan(0, (int) $blocked->headers->get('Retry-After'));
+    }
+
+    public function test_otp_phone_request_lock_prevents_parallel_cooldown_bypass(): void
+    {
+        config(['otragh.otp.request_lock_wait_seconds' => 0]);
+
+        $phone = '09127778888';
+        $lock = Cache::lock('otragh:otp-request:phone:'.hash('sha256', $phone), 120);
+        $this->assertTrue($lock->get());
+
+        try {
+            $blocked = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+                'phone' => $phone,
+                'purpose' => 'register',
+            ]);
+
+            $blocked->assertStatus(429);
+            $this->assertGreaterThan(0, (int) $blocked->headers->get('Retry-After'));
+            $this->assertDatabaseMissing('otp_challenges', [
+                'normalized_phone' => $phone,
+                'purpose' => 'register',
+            ]);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function test_otp_resend_cooldown_is_normalized_and_returns_retry_after(): void
+    {
+        $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => '09120001234',
+            'purpose' => 'register',
+        ])->assertOk();
+
+        $blocked = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => '+989120001234',
+            'purpose' => 'register',
+        ]);
+
+        $blocked->assertStatus(429);
+        $this->assertGreaterThan(0, (int) $blocked->headers->get('Retry-After'));
+    }
+
+    public function test_otp_verify_attempt_limit_returns_429_with_retry_after(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $request = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $customer->normalized_phone,
+            'purpose' => 'login',
+        ])->assertOk();
+
+        $challengeId = (string) $request->json('data.challenge_id');
+        $validCode = $this->otpCodeFor($challengeId);
+        $invalidCode = $validCode === '000000' ? '000001' : '000000';
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/verify', [
+                'challenge_id' => $challengeId,
+                'code' => $invalidCode,
+            ])->assertStatus(422);
+        }
+
+        $blocked = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/verify', [
+            'challenge_id' => $challengeId,
+            'code' => $invalidCode,
+        ]);
+
+        $blocked->assertStatus(429);
+        $this->assertGreaterThan(0, (int) $blocked->headers->get('Retry-After'));
     }
 
     public function test_failed_delivery_does_not_leave_cooldown_challenge(): void

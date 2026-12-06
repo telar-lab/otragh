@@ -63,15 +63,20 @@ grep -Fq 'DEPLOY_BRANCH: deploy/staging' "$workflow" || {
 }
 for flag in VITE_PAYMENT_LINKS VITE_ONLINE_PAYMENT VITE_CARD_TO_CARD; do
   grep -Fq "$flag: 'true'" "$workflow" || {
-    echo "Staging build must enable $flag." >&2
+    echo "Staging build must explicitly enable $flag for owner-approved sandbox QC." >&2
     exit 1
   }
 done
+frontend_workflow="$project_root/.github/workflows/frontend-cpanel.yml"
+grep -Fq "VITE_CARD_TO_CARD: 'false'" "$frontend_workflow" || {
+  echo "Standalone frontend release pipeline must remain unchanged and keep card-to-card disabled; Staging uses the backend-bundled SPA." >&2
+  exit 1
+}
 if grep -A3 -F 'branches:' "$workflow" | grep -Fq '      - main'; then
   echo "Backend staging release must not publish from main." >&2
   exit 1
 fi
-echo "Backend develop-to-staging trigger and payment feature flags passed"
+echo "Backend develop-to-staging trigger and owner-approved Staging payment feature flags passed"
 
 deploy_script="$project_root/ops/cpanel/deploy-backend.sh"
 poll_script="$project_root/ops/cpanel/poll-and-deploy-backend.sh"
@@ -99,6 +104,27 @@ grep -Fq 'application code was rolled back' "$deploy_script" || {
 
 echo "Backend deploy safety ordering passed"
 
+# Preserve the owner-approved /255 printed QR landing page and its relative image.
+qr_landing_page="$backend_dir/public/255/index.html"
+qr_landing_image="$backend_dir/public/255/Top.jpg"
+[[ -s "$qr_landing_page" ]] || {
+  echo "Required /255 QR landing page is missing." >&2
+  exit 1
+}
+[[ -s "$qr_landing_image" ]] || {
+  echo "Required /255 QR landing image is missing." >&2
+  exit 1
+}
+grep -Fq 'src="Top.jpg"' "$qr_landing_page" || {
+  echo "The /255 QR landing page must reference its colocated Top.jpg asset." >&2
+  exit 1
+}
+[[ ! -e "$backend_dir/public/256/index.html" ]] || {
+  echo "The retired /256 QR landing page must not be restored." >&2
+  exit 1
+}
+echo "Approved /255 QR landing page source checks passed"
+
 (
   cd "$backend_dir"
 
@@ -115,6 +141,7 @@ echo "Backend deploy safety ordering passed"
   bash -n "$project_root/ops/ci/secret-scan.sh"
   bash -n "$project_root/ops/ci/test-secret-scan.sh"
   bash -n "$project_root/ops/ci/test-backend-quality.sh"
+  bash -n "$project_root/ops/ci/test-release-cache-policy.sh"
 
   echo "Validating environment (local/testing defaults)"
   php artisan otragh:validate-environment
@@ -146,5 +173,32 @@ echo "Backend deploy safety ordering passed"
   echo "Running PHPUnit"
   php artisan test --exclude-group=mysql
 )
+
+echo "Running backend release package smoke test"
+package_smoke_dir="$(mktemp -d "${TMPDIR:-/tmp}/otragh-package-smoke.XXXXXX")"
+cleanup_package_smoke() {
+  rm -rf -- "$package_smoke_dir"
+}
+trap cleanup_package_smoke EXIT
+RELEASE_SOURCE_COMMIT="ci-package-smoke" \
+RELEASE_SOURCE_REF="ci-smoke" \
+RELEASE_RUN_ID="ci-smoke" \
+  bash "$project_root/ops/ci/package-backend-release.sh" "$project_root/dist" "$package_smoke_dir/release"
+
+bash "$project_root/ops/ci/test-release-cache-policy.sh" \
+  "$package_smoke_dir/release/public/.htaccess" \
+  "$backend_dir/public/.htaccess"
+
+for qr_path in "255/index.html" "255/Top.jpg"; do
+  [[ -s "$package_smoke_dir/release/public/$qr_path" ]] || {
+    echo "Package smoke test is missing QR asset: $qr_path" >&2
+    exit 1
+  }
+done
+[[ ! -e "$package_smoke_dir/release/public/256/index.html" ]] || {
+  echo "Package smoke test unexpectedly included retired /256 page." >&2
+  exit 1
+}
+echo "Backend release package smoke test passed"
 
 echo "Backend quality checks passed"

@@ -101,7 +101,7 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 
 ## ۱۱) مرجع جاری پرداخت و انتشار Staging
 
-برای هر کار مرتبط با درگاه پرداخت، Payment Link، کارت‌به‌کارت، SMS لینک پرداخت یا انتشار بک‌اند، پیش از اقدام باید آخرین وضعیت و گام بعدی را از [`docs/payments/STAGING_RELEASE_HANDOFF.md`](docs/payments/STAGING_RELEASE_HANDOFF.md) بخوانید. این سند وضعیت PR #64، SHAهای فعلی، Workflow انتشار، گیت Preflight مبتنی بر تأیید مالک و SHA دقیق Release، کنترل‌های خواندنی DB و وضعیت واقعی Staging/QC را ثبت می‌کند. فیلدهای مبهم Q1–Q6 حذف شده‌اند؛ مقادیر سرور/DB/.env را حدس نزنید. این سند بر Snapshotهای قدیمی‌تر پرداخت در Notion یا گفتگوها تقدم دارد؛ وضعیت GitHub را پیش از اقدام Refresh کنید.
+برای هر کار مرتبط با درگاه پرداخت، Payment Link، کارت‌به‌کارت، SMS لینک پرداخت یا انتشار بک‌اند، پیش از اقدام باید آخرین وضعیت و گام بعدی را از [`docs/payments/STAGING_RELEASE_HANDOFF.md`](docs/payments/STAGING_RELEASE_HANDOFF.md) و راهنمای عملیات مالک در [`docs/operations/OWNER_ACCESS_GUIDE_FA.md`](docs/operations/OWNER_ACCESS_GUIDE_FA.md) بخوانید. PR #64 و SHAهای قدیمی داخل بخش‌های پایین‌تر اسناد، تاریخچه‌اند و وضعیت جاری محسوب نمی‌شوند؛ بخش «وضعیت زنده» بالای سند تخصصی فقط پس از Refresh از GitHub معتبر است. گیت فعلی Preflight شامل دو Query فقط‌خواندنی سازگاری پرداخت و تأیید مالک مقید به SHA دقیق `deploy/staging` است؛ `QUEUE_CONNECTION=database` و `CACHE_STORE=database` نیز برای deploy لازم‌اند. مقادیر سرور/DB/.env را حدس نزنید و هیچ Secret یا خروجی خام دیتابیس را ثبت نکنید. پیش از هر اقدام، Branch/Workflow/Package و وضعیت Runtime را از منبع مربوطه Refresh کنید.
 
 
 ## ۱۲) پروتکل اجباری مستندسازی و تحویل بین Agentها
@@ -109,3 +109,89 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 تمام Agentها و دستیارها موظف‌اند در ابتدای هر Prompt، سند [docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md](docs/operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md) را مطالعه و در انتهای هر Prompt/مرحله چک‌لیست آن را اجرا کنند. این سند ترتیب مطالعه منابع، Test-first، ثبت شواهد، به‌روزرسانی docs، گزارش محدودیت‌ها، ثبت Notion و تولید Handoff/Prompt آماده برای دستیار بعدی را تعریف می‌کند.
 
 **پایان کار بدون Handoff کامل مجاز نیست:** مستندات مرتبط Repository، Issue/PR و کامنت انگلیسی، گزارش تاریخ‌دار در Notion و یک گام بعدی دقیق باید ثبت شوند؛ اگر دسترسی یا ابزار مانع شد، کار انجام‌نشده و دلیل آن صریحاً گزارش شود. Notion مرجع هماهنگی است و جایگزین GitHub یا docs نیست.
+
+
+## ۱۲) تداوم مستقل از گفت‌وگو و مستندسازی پایان هر تسک — الزام دائمی
+
+- هیچ تصمیم، وضعیت، TODO، Prompt، گزارش یا اقدام بعدی نباید فقط در یک گفت‌وگوی ChatGPT باقی بماند. گفت‌وگوها قابل حذف یا محدود شدن هستند و مرجع تداوم نیستند.
+- GitHub مرجع حقیقت کد، Branch، Commit، Issue، PR و CI است؛ مستندات مخزن مرجع دانش پایدار، تصمیم‌ها، معماری، Release و handoff هستند.
+- در شروع هر گفت‌وگوی جدید، وضعیت زنده GitHub و مستندات جاری را دوباره بخوانید؛ SHA یا وضعیت را از چت قبلی حدس نزنید.
+- Definition of Done برای هر تسک، توسعه، Bug Fix، TODO یا تغییر Prompt شامل به‌روزرسانی تمام اسناد متأثر است: حداقل Changelog و در صورت ارتباط AI_CONTEXT، گزارش وضعیت، Roadmap، ADR، API/OpenAPI، QC/Runbook و Release Handoff.
+- هر گزارش باید Branch و SHA دقیق، PR/Issue، CI Run و نتیجه واقعی، تست‌ها، فایل‌های تغییرکرده، ریسک‌ها، rollback، موانع و اقدام بعدی با معیار پذیرش را ثبت کند.
+- وضعیت‌های تاریخی را حذف نکنید؛ آن‌ها را با تاریخ Snapshot و مرجع جدید supersede کنید. CI سبز را با Merge، Package، Deployment، Runtime verification یا QC یکی ندانید.
+- پایان کار بدون به‌روزرسانی مستندات و handoff کامل محسوب نمی‌شود؛ اگر به‌روزرسانی ممکن نیست، تسک باید صریحاً blocked بماند.
+- هیچ Automation یا گزارش روزانه‌ای که به یک گفت‌وگوی مشخص وابسته است، جایگزین این پروتکل نیست.
+
+
+## مرجع رسمی پنج شاخه اصلی و نهایی Otragh
+
+از این پس ساختار شاخه‌های اصلی پروژه دقیقاً شامل **پنج شاخه** زیر است؛ هر پنج شاخه باید در همه گزارش‌های وضعیت، Handoffها، Release checklistها و مستندات معماری/عملیاتی ذکر شوند. حذف یا نادیده‌گرفتن شاخه Frontend از گزارش‌ها مجاز نیست:
+
+| شاخه اصلی | دامنه و مسئولیت |
+|---|---|
+| `develop` | شاخه یکپارچه‌سازی و توسعه اصلی؛ مبنای توسعه بک‌اند و تغییرات یکپارچه، با CI و بازبینی PR. |
+| `main` | شاخه اصلی کد/مرجع ادغام نهایی؛ ادغام فقط پس از ممیزی کامل Divergence و تأیید مالک. |
+| `deploy/frontend` | شاخه Artifact/انتشار Frontend که در موجودی Canonical حفظ و از نظر CI و منشأ Artifact ردیابی می‌شود؛ در توپولوژی فعلی cPanel، Runtime/Cron جداگانه‌ای برای آن تأیید نشده و انتشار Staging از بسته یکپارچه Backend انجام می‌شود. |
+| `deploy/staging` | شاخه بسته/انتشار Backend Staging؛ فقط از مسیر رسمی artifact-based و با Source SHA و Package SHA دقیق، Preflight، تأیید مالک و QC کنترل‌شده. |
+| `deploy/production` | شاخه انتشار Backend Production؛ همواره FROZEN / NO TOUCH تا مجوز صریح و گیت مستقل Production. |
+
+**قواعد گزارش‌دهی و انتشار:**
+- در هر پایش، هر پنج HEAD و SHA کامل، آخرین Commit، CI دقیق همان SHA، اختلاف با شاخه‌های مرتبط، PRها و وضعیت Runtime مربوطه جداگانه بررسی و ثبت شوند. اگر شاخه‌ای قابل‌خواندن یا CI آن قابل‌تأیید نبود، «نامشخص/بررسی‌نشده» درج شود؛ مقدار حدسی ممنوع است.
+- کیفیت Frontend باید مستقل از منطق Backend با lint، unit test و build کنترل شود؛ اما در توپولوژی فعلی Staging، خروجی SPA داخل بسته Backend قرار می‌گیرد و Runtime جداگانه‌ای برای Frontend روی cPanel وجود ندارد. بنابراین QC Staging باید هم SPA و هم API را در همان Release یکپارچه بررسی کند؛ Workflow مستقل `deploy/frontend` برای این هاست اجرا نمی‌شود.
+- پیش از هر Release نهایی Staging، Source SHA و Package SHA بسته یکپارچه Backend باید مشخص و به هم متصل باشند؛ تست‌های Frontend و Backend در CI و سپس رفتار SPA/API روی Runtime واحد Staging بررسی شوند. Preflight و تأیید مالک به Package SHA دقیق مقید است. اگر در آینده Frontend روی هاست/Runtime جداگانه مستقر شد، آن مسیر فقط پس از ADR و تأیید صریح مالک به Release Gate مستقل تبدیل می‌شود.
+- پس از تکمیل Staging و PASS مستند و تأیید مالک، آماده‌سازی Production صرفاً به‌عنوان مرحله‌ای جداگانه انجام می‌شود؛ انتشار واقعی Production بدون مجوز صریح جدید ممنوع است.
+- PR #32 تا پایان ممیزی Divergence و حل تمام commitهای اختصاصی Main همچنان **BLOCKED — DO NOT MERGE** است. هیچ Merge مستقیم بین شاخه‌های Diverged انجام نشود.
+
+این جدول تعریف ساختاری پنج شاخه اصلی است، نه ادعای سلامت یا آمادگی انتشار آن‌ها. SHA و وضعیت هر شاخه باید در هر اجرای پایش از GitHub دوباره خوانده شود.
+
+
+### Snapshot تاریخی مسیرهای CI و انتشار — superseded by the current Staging topology section below
+
+- **Frontend:** `main` → `.github/workflows/frontend-cpanel.yml` (روی push به main یا اجرای دستی) → build/test/package → fast-forward انتشار Artifact به `deploy/frontend`. آخرین HEAD خوانده‌شده `deploy/frontend`: `bf0df69ced065935a4b543178c9c3fbc9203d709`. پیام همان Commit منبع `bd49d08f684c8b85ccf8e7e1bf730adad09098b9` را ذکر می‌کند. در این پایش برای SHA منبع، Workflow Run یا Check سبز قابل بازیابی نشد؛ بنابراین CI Frontend را PASS اعلام نکنید. Compare بین `main` و `deploy/frontend` پاسخ «No common ancestor» داد؛ این شاخه را به‌عنوان شاخه Artifact انتشار در نظر بگیرید و Merge تاریخچه‌ای با main انجام ندهید.
+- **Backend Staging:** `develop` → `.github/workflows/backend-cpanel.yml` با `workflow_dispatch` فقط روی ref `develop` → بسته‌سازی Backend و انتشار Artifact به `deploy/staging`. اجرای آن بدون بررسی Cron/poller، Preflight، Source SHA و Package SHA دقیق، و تأیید مالک ممنوع است.
+- **Production:** `deploy/staging` → `.github/workflows/promote-production.yml` با `workflow_dispatch` و ورودی اجباری SHA کامل ۴۰ کاراکتری از Commit بسته‌بندی‌شده روی `deploy/staging` → fast-forward به `deploy/production`. این مسیر فقط پس از PASS کامل Staging QC و مجوز صریح و جداگانه مالک قابل استفاده است؛ تا آن زمان Production FROZEN / NO TOUCH باقی می‌ماند.
+
+در نتیجه، پنج شاخه Canonical شامل دو شاخه کد (`develop` و `main`) و سه شاخه Artifact/انتشار (`deploy/frontend`، `deploy/staging`، `deploy/production`) هستند. این دسته‌بندی به معنی وجود سه Runtime مجزا نیست: در توپولوژی تأییدشده cPanel، `deploy/frontend` یک Artifact lane جداگانه و فعلاً غیرفعال برای Runtime این هاست است؛ بسته Staging از Workflow Backend ساخته می‌شود و SPA را همراه Laravel منتشر می‌کند.
+
+
+## توپولوژی اجرایی جاری Staging — بازبینی 2026-12-03
+
+- مرجع توپولوژی Runtime، موجودی تأییدشده مالک در `docs/deployment/CPANEL_BACKEND.md` است: فقط یک cPanel repository برای Backend روی `deploy/staging` و یک poll/deploy Cron بک‌اند به‌همراه Scheduler و Queue ثبت شده‌اند؛ Repository یا Cron جداگانه‌ای برای Frontend در هاست فعلی تأیید نشده است.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` از `develop`، SPA را build می‌کند و فایل‌های خروجی را داخل بسته Backend/Laravel قرار می‌دهد؛ همین بسته به `deploy/staging` منتشر و توسط Poller بک‌اند مستقر می‌شود.
+- `deploy/frontend` همچنان یکی از پنج شاخه Canonical است و باید در موجودی و گزارش‌ها ردیابی شود، اما در توپولوژی فعلی، شاخه Artifact تاریخی/مستقل است و نباید به‌عنوان Runtime فعال Staging یا Cron مجزا فرض شود. Workflow مستقل Frontend را برای هاست فعلی dispatch نکنید.
+- QC نهایی Staging باید Frontend و Backend را به‌عنوان دو لایه از یک Release یکپارچه بررسی کند: Source SHA، Package SHA، manifest، SPA assets، API، cookie/session، پرداخت Sandbox، POS، سفارش، گزارش‌ها و عملیات. موفقیت CI به‌تنهایی Runtime/QC را ثابت نمی‌کند.
+- هر تغییر آینده که بخواهد Frontend را به هاست یا Runtime جداگانه منتقل کند، نیازمند ADR، بررسی مسیر rollback، تأیید توپولوژی توسط مالک و اصلاح Runbook پیش از اجراست.
+- این سیاست، انتشار Production را مجاز نمی‌کند. `deploy/production` همچنان FROZEN / NO TOUCH است و هر انتشار Production به مجوز صریح و جداگانه مالک نیاز دارد.
+
+
+## 13) قانون قطعی کیفیت، CI و تست خودکار — برای تمام Agentها و چت‌ها
+
+مرجع تفصیلی و الزام‌آور: [سیاست اجباری کیفیت، تست خودکار و انتشار](docs/operations/QUALITY_GATE_POLICY_FA.md).
+
+- **هیچ قابلیت، اصلاح، Refactor یا تغییر پیکربندی بدون تست خودکار متناسب و CI سبز روی SHA دقیق PR اجازه Merge به `develop` یا انتشار روی Staging ندارد.**
+- Test-first اجباری است: برای Bug ابتدا تست بازتولیدکننده؛ برای Feature ابتدا Acceptance Tests و سناریوهای منفی/مرزی/امنیتی.
+- CI باید برای تمام Pull Requestها و تمام Pushهای `develop` اجرا شود و Path Filter نباید تغییرات را مستثنا کند.
+- Workflow انتشار Staging باید همه Quality Gateها را پیش از Package/Publish پاس کند. شکست هر تست یعنی توقف Release.
+- هیچ تست/Assertion، Secret Scan، Dependency Audit یا گارد امنیتی را برای سبزکردن CI حذف، Skip یا تضعیف نکنید.
+- همه Agentها باید تست‌های مرتبط را خودشان ایجاد و اجرا کنند و Run URL، SHA و نتیجه را ثبت کنند.
+- **واگذاری F12، Console، Network، HAR، Cookies، Storage، Headers یا Tokens به مالک برای عیب‌یابی معمول ممنوع است.** ابتدا از CI، Unit/Feature/Integration، Playwright، API tests، Debug API مجاز Staging و لاگ‌های sanitized استفاده کنید.
+- اگر فقط دسترسی خصوصی مالک لازم است، یک اقدام مشخص و حداقلی درخواست کنید؛ مالک مسئول تحلیل فنی یا اجرای تست‌های فنی نیست.
+- Required status check در Branch protection/Ruleset باید از طریق Issue #39 توسط Owner/Admin اعمال شود. تا زمان تأیید آن، محدودیت Merge از نظر فنی تضمین نشده و باید صریحاً اعلام شود.
+- Definition of Done و حداقل تست‌ها در سند سیاست کیفیت آمده است. هیچ تسکی بدون تست/CI/مستندات/Handoff کامل نیست.
+
+
+## Current Admin session reliability investigation (2026-12-06)
+
+For any agent or chat continuing the intermittent Firefox/Admin false-logout investigation, read [docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md) first. It is the self-contained, cross-agent source of truth for the reported behavior, merged mitigations, current PR and CI run IDs, live-origin failure evidence, relevant code paths, unconfirmed hypotheses, safety boundaries, required regression tests, and Definition of Done.
+
+Do not ask the owner to collect browser DevTools, HAR, cookies, tokens, or routine diagnostics. Continue autonomously through implementation, regression testing, CI retries, and documentation updates. Do not weaken authentication/rate limits or change Production. Do not claim resolution until the documented Definition of Done is met.
+
+
+## Admin session investigation — current checkpoint (2026-12-06)
+
+The current fix and exact-head CI evidence are recorded in [docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md). PR #196 adds Laravel route-level session blocking for Admin/auth routes to prevent concurrent authenticated responses from overwriting logout/session state. Exact-head CI #47638114442 passed. The real-origin acceptance workflow is manual-only after approved Staging deployment; no deployment has occurred and Production remains frozen. Future agents must preserve this distinction: CI green is not post-deployment runtime acceptance.
+
+
+## Admin session fix — merged checkpoint (2026-12-06)
+
+PR #196 is merged to `develop` at `bd2a84174ffdfba777d94234275f8999a88b0e72`. Post-merge CI #47638649788 passed all gates, including the MySQL session lock test. Live-origin workflow #47638649871 passed syntax validation and skipped the deployed-Staging test by design; dispatch it only after the approved Staging deployment. The code-level fix is merged but runtime acceptance is still pending. Read the full [Admin session reliability handoff](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md). Production remains frozen.

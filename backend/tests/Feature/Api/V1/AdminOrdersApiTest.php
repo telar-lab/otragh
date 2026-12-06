@@ -1,0 +1,297 @@
+<?php
+
+namespace Tests\Feature\Api\V1;
+
+use App\Enums\OrderStatus;
+use App\Models\Customer;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\SalesChannel;
+use App\Models\StoreSetting;
+use App\Models\User;
+use Database\Seeders\LegalDocumentsSeeder;
+use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\ApiTestCase;
+
+class AdminOrdersApiTest extends ApiTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        StoreSetting::factory()->create();
+        $this->seed(SalesChannelSeeder::class);
+        $this->seed(LegalDocumentsSeeder::class);
+    }
+
+    public function test_admin_orders_list_includes_items_and_uses_id_as_stable_tie_breaker(): void
+    {
+        $first = $this->createCustomerOrder('cash', 42000);
+        $second = $this->createCustomerOrder('online', 51000);
+        $timestamp = '2026-12-01 10:00:00';
+
+        DB::table('orders')->whereIn('id', [$first->id, $second->id])->update([
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $response = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders?per_page=10');
+
+        $response->assertOk()
+            ->assertJsonPath('data.0.id', $second->id)
+            ->assertJsonPath('data.0.items.0.name', $second->items()->value('name'))
+            ->assertJsonPath('data.1.id', $first->id)
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.last_page', 1);
+    }
+
+    public function test_admin_orders_date_filters_use_inclusive_tehran_calendar_day_boundaries(): void
+    {
+        $previousTehranDay = $this->createCustomerOrder('cash', 42000);
+        $targetTehranDay = $this->createCustomerOrder('cash', 51000);
+
+        DB::table('orders')->where('id', $previousTehranDay->id)->update([
+            'created_at' => '2026-12-01 20:15:00',
+        ]);
+        DB::table('orders')->where('id', $targetTehranDay->id)->update([
+            'created_at' => '2026-12-01 20:45:00',
+        ]);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $response = $this->withHeaders($this->sessionHeaders())->getJson(
+            '/api/v1/admin/orders?from=2026-12-02&to=2026-12-02',
+        );
+
+        $response->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $targetTehranDay->id);
+    }
+
+    public function test_admin_orders_summary_excludes_cancelled_and_voided_amounts_and_groups_by_payment_method(): void
+    {
+        $this->createCustomerOrder('cash', 42000);
+        $this->createCustomerOrder('online', 51000);
+        $cancelled = $this->createCustomerOrder('cash', 23000);
+        $voided = $this->createCustomerOrder('online', 17000);
+
+        $cancelled->forceFill(['status' => OrderStatus::Cancelled])->save();
+        $voided->forceFill(['status' => OrderStatus::Voided])->save();
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $response = $this->withHeaders($this->sessionHeaders())->getJson('/api/v1/admin/orders/summary');
+
+        $response->assertOk()
+            ->assertJsonPath('data.count', 4)
+            ->assertJsonPath('data.total_amount', 93000)
+            ->assertJsonPath('data.totals_by_payment_method.cash', 42000)
+            ->assertJsonPath('data.totals_by_payment_method.online', 51000);
+    }
+
+    public function test_admin_orders_list_includes_items_for_a_filtered_customer(): void
+    {
+        $order = $this->createCustomerOrder('cash', 12000);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?customer_id='.$order->customer_id)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.items.0.name', $order->items->first()->name)
+            ->assertJsonPath('data.0.items.0.options', []);
+    }
+
+    public function test_admin_orders_summary_uses_the_same_customer_filter_and_ignores_unknown_parameters(): void
+    {
+        $matching = $this->createCustomerOrder('cash', 18000);
+        $this->createCustomerOrder('online', 29000);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders/summary?customer_id='.$matching->customer_id.'&unknown_filter=ignored')
+            ->assertOk()
+            ->assertJsonPath('data.count', 1)
+            ->assertJsonPath('data.total_amount', 18000)
+            ->assertJsonPath('data.totals_by_payment_method.cash', 18000);
+    }
+
+    public function test_admin_orders_reject_invalid_calendar_dates_and_per_page_over_limit(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $headers = $this->sessionHeaders();
+
+        $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/orders?from=not-a-date')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['from']);
+
+        $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/orders?per_page=101')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['per_page']);
+    }
+
+    public function test_admin_order_detail_response_shape_remains_stable(): void
+    {
+        $order = $this->createCustomerOrder('cash', 42000);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $response = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders/'.$order->id);
+
+        $response->assertOk()->assertJsonStructure([
+            'data' => [
+                'id',
+                'order_number',
+                'customer_id',
+                'customer' => ['id', 'name', 'phone'],
+                'sales_channel' => ['id', 'code', 'name'],
+                'status',
+                'order_type',
+                'payment_method',
+                'payment_status',
+                'paid_amount',
+                'remaining_amount',
+                'payment_reconciliation_required',
+                'can_retry_payment',
+                'invoice_editable',
+                'subtotal',
+                'discount_amount',
+                'tax_amount',
+                'delivery_fee',
+                'total_amount',
+                'coupon_code',
+                'delivery_address',
+                'delivery_date',
+                'delivery_slot_id',
+                'notes',
+                'accepted_terms_version',
+                'feedback_rating',
+                'feedback_comment',
+                'feedback_at',
+                'cancelled_at',
+                'cancel_reason',
+                'voided_at',
+                'void_reason',
+                'refund_method',
+                'estimated_ready_at',
+                'version',
+                'created_at',
+                'updated_at',
+                'items' => [[
+                    'id',
+                    'menu_item_id',
+                    'name',
+                    'unit',
+                    'unit_price',
+                    'quantity',
+                    'line_subtotal',
+                    'options',
+                ]],
+                'status_history' => [],
+                'invoice_sms_status',
+                'invoice_sms_sent_at',
+                'invoice_sms_count',
+                'is_snappfood',
+            ],
+        ]);
+    }
+
+    public function test_admin_order_cursor_pagination_is_stable_when_new_orders_arrive_between_pages(): void
+    {
+        $oldest = $this->createCustomerOrder('cash', 12000);
+        $middle = $this->createCustomerOrder('cash', 13000);
+        $newest = $this->createCustomerOrder('cash', 14000);
+        $timestamp = '2026-12-01 10:00:00';
+
+        DB::table('orders')->whereIn('id', [$oldest->id, $middle->id, $newest->id])->update([
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $firstPage = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?cursor_mode=1&per_page=2');
+
+        $firstPage->assertOk()
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.snapshot_max_id', $newest->id)
+            ->assertJsonPath('meta.has_more', true);
+        $this->assertNotEmpty($firstPage->json('meta.next_cursor'));
+
+        // A newly created order sorts ahead of the cursor. It must not shift
+        // the remaining older records or cause a duplicate/missing page item.
+        $insertedAfterPageOne = $this->createCustomerOrder('cash', 15000);
+        DB::table('orders')->where('id', $insertedAfterPageOne->id)->update([
+            'created_at' => '2026-12-02 10:00:00',
+            'updated_at' => '2026-12-02 10:00:00',
+        ]);
+
+        $cursor = $firstPage->json('meta.next_cursor');
+        $snapshotMaxId = $firstPage->json('meta.snapshot_max_id');
+        $secondPage = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders?cursor_mode=1&per_page=2&cursor='.urlencode($cursor).'&snapshot_max_id='.$snapshotMaxId);
+
+        $secondPage->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $oldest->id)
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.snapshot_max_id', $snapshotMaxId)
+            ->assertJsonPath('meta.has_more', false)
+            ->assertJsonPath('meta.next_cursor', null);
+    }
+
+    private function createCustomerOrder(string $paymentMethod, int $itemPrice): Order
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $channel = SalesChannel::query()->where('code', 'storefront')->firstOrFail();
+        $item = MenuItem::factory()->create(['price' => $itemPrice]);
+
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Confirmed,
+            'order_type' => 'immediate',
+            'payment_method' => $paymentMethod,
+            'subtotal' => $itemPrice,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => $itemPrice,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'issue-27-test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'menu_item_id' => $item->id,
+            'name' => $item->name,
+            'unit' => $item->unit->value,
+            'unit_price' => $itemPrice,
+            'quantity' => '1.000',
+            'line_subtotal' => $itemPrice,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'sort_order' => 0,
+        ]);
+
+        return $order->load(['items.options']);
+    }
+}

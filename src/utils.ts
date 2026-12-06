@@ -763,6 +763,30 @@ export function filterOrdersByDashboardRange<T extends { createdAt?: string | nu
   });
 }
 
+/**
+ * Returns the dashboard order rows for the committed date filter.
+ * Completed/paid sales and active kitchen orders are both visible, but every
+ * row must belong to the same selected business-date window.
+ */
+export function getDashboardOrdersForDisplay<T extends {
+  createdAt?: string | null;
+  status?: string;
+}>(
+  orders: readonly T[],
+  filter: DashboardDateFilter,
+  options: {
+    todayDate?: string;
+    singleDate?: string;
+    startDate?: string;
+    endDate?: string;
+  } | undefined,
+  isSale: (order: T) => boolean,
+): T[] {
+  return filterOrdersByDashboardRange(orders, filter, options).filter((order) =>
+    isSale(order) || order.status === 'pending' || order.status === 'confirmed',
+  );
+}
+
 export interface SoldItemAggregate {
   menuItemId: string;
   name: string;
@@ -834,6 +858,12 @@ export function computePaymentGatewayShares(
     percent: total > 0 ? Math.round((d.value / total) * 1000) / 10 : 0,
   }));
 }
+
+export const ADMIN_BROWSER_TAB_STRIP_CLASSES = {
+  container: 'flex h-12 min-h-12 max-h-12 items-center gap-1.5 overflow-y-hidden bg-slate-200/80 border border-slate-300/80 rounded-t-2xl px-2',
+  tablist: 'flex h-full min-h-0 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain flex-1 min-w-0 select-none',
+  tab: 'h-9 min-h-9 max-h-9 items-center',
+} as const;
 
 export interface CloseTabResult<T extends string> {
   changed: boolean;
