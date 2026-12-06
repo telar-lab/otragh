@@ -6,6 +6,8 @@ on:
       - develop
     paths:
       - ops/ci/staging-live-origin-admin-auth-e2e.mjs
+      - ops/ci/admin-auth-response-order.mjs
+      - ops/ci/admin-auth-response-order.test.mjs
       - .github/workflows/staging-live-origin-admin-auth-e2e.yml
   pull_request:
     branches:
