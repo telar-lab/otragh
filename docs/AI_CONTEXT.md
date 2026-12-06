@@ -800,3 +800,12 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 - Live-origin workflow #47638114435 passed syntax validation and correctly skipped the actual Staging job on PR. The live acceptance job is manual-only after approved Staging deployment, because the PR backend code is not yet deployed to Staging.
 - No deployment occurred. Production remains FROZEN / NO TOUCH. Do not claim final runtime resolution until post-deployment Chromium and Firefox live-origin tests pass.
 - Full cross-agent handoff: [ADMIN_SESSION_RELIABILITY_HANDOFF.md](operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md).
+
+
+## 2026-12-06 — post-merge status
+
+- PR #196 merged to `develop` at `bd2a84174ffdfba777d94234275f8999a88b0e72`.
+- Post-merge Backend quality CI #47638649788: SUCCESS, including MySQL session persistence and database cache-lock tests.
+- Post-merge live-origin workflow #47638649871: syntax validation SUCCESS; deployed-Staging acceptance skipped because it is manual-only after approved Staging deployment.
+- The Admin session concurrency fix is merged and CI-verified. It is not yet runtime-verified on the new Staging backend. No Staging deployment occurred; Production remains FROZEN / NO TOUCH.
+- Cross-agent handoff and full history: [ADMIN_SESSION_RELIABILITY_HANDOFF.md](operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md).
