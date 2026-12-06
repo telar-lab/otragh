@@ -50,3 +50,31 @@ test('reports when the logout response was not observed', () => {
   assert.equal(result.logoutObserved, false);
   assert.deepEqual(result.lateAdminSuccessResponses, []);
 });
+
+
+test('flags only pre-logout Admin requests whose responses arrive after logout', () => {
+  const events = [
+    { path: '/api/v1/auth/logout', method: 'POST', status: 200, startedAt: 20, receivedAt: 25 },
+    { path: '/api/v1/admin/orders', method: 'GET', status: 200, startedAt: 10, receivedAt: 30 },
+    { path: '/api/v1/admin/dashboard', method: 'GET', status: 200, startedAt: 26, receivedAt: 40 },
+  ];
+
+  const result = getLateAdminSuccessResponses(events);
+
+  assert.equal(result.logoutObserved, true);
+  assert.deepEqual(result.lateAdminSuccessResponses, [events[1]]);
+});
+
+test('detects late Admin Set-Cookie responses even when the response is not successful', () => {
+  const responseEvents = [
+    { path: '/api/v1/auth/logout', method: 'POST', status: 200, startedAt: 20, receivedAt: 25 },
+  ];
+  const cookieEvents = [
+    { path: '/api/v1/admin/orders', status: 401, startedAt: 10, receivedAt: 30, cookies: [{ name: 'otragh-session' }] },
+    { path: '/api/v1/admin/dashboard', status: 200, startedAt: 26, receivedAt: 40, cookies: [{ name: 'otragh-session' }] },
+  ];
+
+  const result = getLateAdminSuccessResponses(responseEvents, cookieEvents);
+
+  assert.deepEqual(result.lateAdminCookieResponses, [cookieEvents[0]]);
+});
