@@ -1,6 +1,12 @@
 name: Staging Admin SPA Auth E2E
 
 on:
+  push:
+    branches:
+      - develop
+    paths:
+      - ops/ci/staging-admin-spa-auth-e2e.mjs
+      - .github/workflows/staging-admin-spa-auth-e2e.yml
   pull_request:
     branches:
       - develop
