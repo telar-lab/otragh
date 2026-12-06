@@ -1,3 +1,27 @@
+# Current Repository & Admin Session Checkpoint — 2026-12-06
+
+> **This section is the current status.** Older release checkpoints below are historical snapshots; in particular, the old SHA `1ff748a288e23055334a16c0139675a5665cfde2` is the source recorded by the current Staging manifest, not the current Develop HEAD.
+
+## Current repository and Admin session status
+
+- Repository: `telar-lab/otragh`.
+- Current Develop HEAD at this checkpoint: `7a35d0e726eae942a66c81ca1c7fd62fefe73d29`.
+- Admin session race fix PR #196 is merged at `bd2a84174ffdfba777d94234275f8999a88b0e72`. It serializes session-sensitive Admin/auth routes using Laravel route-level session blocking backed by the shared database cache lock store.
+- PRs #197, #198 and #199 are merged documentation/continuity updates.
+- PR #200 is merged at `7a35d0e726eae942a66c81ca1c7fd62fefe73d29`. The live-origin acceptance harness now records all Admin API responses relative to logout, even if a response does not set cookies. Four focused Node tests passed locally. Exact-head Backend quality CI [#47646575776](https://github.com/telar-lab/otragh/actions/runs/47646575776) passed; live-origin validator [#47646575763](https://github.com/telar-lab/otragh/actions/runs/47646575763) passed syntax and unit tests. Post-merge Develop CI [#47646853819](https://github.com/telar-lab/otragh/actions/runs/47646853819) completed **SUCCESS**. Post-merge live-origin workflow [#47646853848](https://github.com/telar-lab/otragh/actions/runs/47646853848) completed **SUCCESS** for syntax and response-order unit validation; the actual live-origin job correctly **SKIPPED** until approved Staging deployment.
+- Current Staging manifest source: `1ff748a288e23055334a16c0139675a5665cfde2`; package SHA: `d2df8b106554f206f086fefc98bc570c5abc8954`; build run: `47576082332`. Current Develop is 8 commits ahead of this Staging source. The currently identified Staging package predates the Admin route-lock fix.
+- Live Staging acceptance of the Admin session fix is **PENDING**. Do not claim runtime resolution from CI alone.
+
+## Next release gate
+
+After exact-head and post-merge CI are green, the only owner-controlled work is the approved Staging release: pause only Staging Cron poll/deploy row 1, manually dispatch `Backend CI and cPanel release` on ref `develop`, verify the package SHA/manifest, run the two read-only DB preflight counts (both must be zero), bind the private Staging approval to that exact package SHA, restore only Staging row 1 to `* * * * *`, and verify runtime identity/health and QC. Do not touch Staging Scheduler/Queue or any Production Cron.
+
+Then manually dispatch the live-origin Admin auth E2E workflow against the exact deployed SHA. Acceptance requires 20 login/logout cycles each in Chromium and Firefox, logout durability, no late Admin 200 responses after logout, no surviving Remember cookie, and no uncaught page errors.
+
+**Production and `deploy/production` remain FROZEN / NO TOUCH.** No Production deployment or mutation is authorized by this checkpoint.
+
+---
+
 # Staging Release & Quality Checkpoint — 2026-12-06
 
 ## Executive status
