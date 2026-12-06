@@ -19,12 +19,38 @@ describe('checkAdminSession', () => {
     assert.deepEqual(result, { status: 'authenticated', user: admin });
   });
 
-  it('treats an explicit missing or non-Admin identity as unauthenticated', async () => {
-    assert.deepEqual(await checkAdminSession(async () => null), { status: 'unauthenticated' });
-    assert.deepEqual(
-      await checkAdminSession(async () => ({ ...admin, role: 'customer' })),
-      { status: 'unauthenticated' },
-    );
+  it('confirms an initial missing identity once before declaring the Admin session unauthenticated', async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const result = await checkAdminSession(async () => {
+      calls += 1;
+      return null;
+    }, async (milliseconds) => { delays.push(milliseconds); });
+    assert.deepEqual(result, { status: 'unauthenticated' });
+    assert.equal(calls, 2);
+    assert.deepEqual(delays, [300]);
+  });
+
+  it('recovers an Admin session when the first /me check returns 401 but confirmation succeeds', async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const result = await checkAdminSession(async () => {
+      calls += 1;
+      return calls === 1 ? null : admin;
+    }, async (milliseconds) => { delays.push(milliseconds); });
+    assert.deepEqual(result, { status: 'authenticated', user: admin });
+    assert.equal(calls, 2);
+    assert.deepEqual(delays, [300]);
+  });
+
+  it('does not retry a confirmed non-Admin identity', async () => {
+    let calls = 0;
+    const result = await checkAdminSession(async () => {
+      calls += 1;
+      return { ...admin, role: 'customer' };
+    }, async () => {});
+    assert.deepEqual(result, { status: 'unauthenticated' });
+    assert.equal(calls, 1);
   });
 
   it('preserves transient session-check failures as unavailable, not logout', async () => {
