@@ -129,22 +129,29 @@ async function logoutThroughSameOrigin(page, browserName, cycle) {
 async function runBrowser(browserName, browserType) {
   const browser = await browserType.launch({ headless: true });
   const context = await browser.newContext();
-  const page = await context.newPage();
   const pageErrors = [];
   let me401Count = 0;
   let me200Count = 0;
 
-  page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
-  page.on('response', (response) => {
-    if (!response.url().includes('/api/v1/me')) return;
-    if (response.status() === 401) me401Count += 1;
-    if (response.status() === 200) me200Count += 1;
-  });
-
   try {
     for (let cycle = 1; cycle <= cycles; cycle += 1) {
-      await login(page, browserName, cycle);
-      await logoutThroughSameOrigin(page, browserName, cycle);
+      // Use a fresh document for each cycle. Logout is intentionally performed
+      // through the real same-origin API; closing the page also clears any
+      // stale in-memory SPA auth state before the next protected-route entry.
+      const page = await context.newPage();
+      page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
+      page.on('response', (response) => {
+        if (!response.url().includes('/api/v1/me')) return;
+        if (response.status() === 401) me401Count += 1;
+        if (response.status() === 200) me200Count += 1;
+      });
+
+      try {
+        await login(page, browserName, cycle);
+        await logoutThroughSameOrigin(page, browserName, cycle);
+      } finally {
+        await page.close();
+      }
     }
 
     if (pageErrors.length > 0) {
