@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ApiError } from './api/client';
-import { bootstrapSession, checkAdminSession } from './api/sessionBootstrap';
+import { bootstrapSession, checkAdminSession, confirmAdminSession } from './api/sessionBootstrap';
 import type { User } from './types';
 
 const admin: User = {
@@ -57,6 +57,36 @@ describe('checkAdminSession', () => {
     const error = new ApiError('Service unavailable', 503, 'HTTP_ERROR', undefined, 'req-503');
     const result = await checkAdminSession(async () => { throw error; });
     assert.deepEqual(result, { status: 'unavailable', error });
+  });
+});
+
+describe('confirmAdminSession', () => {
+  it('re-confirms a successful login when the first /me request returns 401', async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const result = await confirmAdminSession(async () => {
+      calls += 1;
+      return calls === 1 ? null : admin;
+    }, async (milliseconds) => { delays.push(milliseconds); });
+    assert.deepEqual(result, admin);
+    assert.equal(calls, 2);
+    assert.deepEqual(delays, [300]);
+  });
+
+  it('rejects login when both bounded session confirmations are unauthenticated', async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    await assert.rejects(
+      () => confirmAdminSession(async () => {
+        calls += 1;
+        return null;
+      }, async (milliseconds) => { delays.push(milliseconds); }),
+      (error: unknown) => error instanceof ApiError
+        && error.status === 401
+        && error.code === 'ADMIN_SESSION_NOT_CONFIRMED',
+    );
+    assert.equal(calls, 2);
+    assert.deepEqual(delays, [300]);
   });
 });
 
