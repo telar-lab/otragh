@@ -37,15 +37,13 @@ jobs:
         run: node --check ops/ci/staging-live-origin-admin-auth-e2e.mjs
 
   live-origin-auth:
-    name: Verify real Staging cookies in Chromium and Firefox
-    if: github.event_name != 'pull_request'
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
