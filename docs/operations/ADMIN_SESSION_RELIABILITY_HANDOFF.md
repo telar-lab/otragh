@@ -1,15 +1,16 @@
-> **LATEST ADMIN SESSION CHECKPOINT — 2026-12-06 (after PR #200)**  
+> **آخرین چک‌پوینت نشست مدیریت — ۲۰۲۶-۱۲-۰۶ (PR #206؛ CI کد موفق، پذیرش Staging باز)**
 >
-> - Current Develop HEAD at this checkpoint: `7a35d0e726eae942a66c81ca1c7fd62fefe73d29`.
-> - Runtime fix PR #196 is merged at `bd2a84174ffdfba777d94234275f8999a88b0e72`; PRs #197, #198 and #199 are merged documentation/continuity follow-ups.
-> - PR #200 is merged at `7a35d0e726eae942a66c81ca1c7fd62fefe73d29`. It closes a false-negative in the live-origin test harness: all Admin API response completions are now tracked relative to logout, even without Set-Cookie. Four focused Node tests passed locally; exact-head Backend quality CI [#47646575776](https://github.com/telar-lab/otragh/actions/runs/47646575776) passed; live-origin validator [#47646575763](https://github.com/telar-lab/otragh/actions/runs/47646575763) passed its syntax/unit validation and correctly skipped live Staging execution on the PR.
-> - Post-merge Develop CI [#47646853819](https://github.com/telar-lab/otragh/actions/runs/47646853819): **SUCCESS**. Post-merge live-origin workflow [#47646853848](https://github.com/telar-lab/otragh/actions/runs/47646853848): syntax and response-order unit validation **SUCCESS**; actual live-origin job correctly **SKIPPED** until approved Staging deployment.
-> - Staging still identifies package `d2df8b106554f206f086fefc98bc570c5abc8954`, source `1ff748a288e23055334a16c0139675a5665cfde2`, build run `47576082332`. Current Develop is **8 commits ahead** of that source. This package does not include the route-lock fix.
-> - **Runtime acceptance remains OPEN.** The new Develop backend has not been deployed to Staging in this work. After CI is green, only the owner may operate the approved release path: pause only Staging poll/deploy Cron row 1; manually dispatch `Backend CI and cPanel release` from exact ref `develop`; verify package SHA and manifest; run the two read-only preflight counts (both zero); bind private Staging approval to the exact package SHA; restore only Staging row 1 to `* * * * *`; verify runtime identity/health and QC.
-> - After approved deployment, manually dispatch the live-origin Admin auth E2E workflow on the deployed SHA. It runs 20 login/logout cycles in Chromium and Firefox, checks durable 401 after logout, no surviving Remember cookie, no late Admin 200 response after logout, and no uncaught page errors.
-> - Never edit Staging Scheduler/Queue or Production Cron. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+> - HEAD فعلی Develop: `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`.
+> - اصلاح قفل نشست Laravel در PR #196 با SHA `bd2a84174ffdfba777d94234275f8999a88b0e72` ادغام شده و جدّ فعلی Develop است. نتیجهٔ اجرای ۳۳ را به نبودن این اصلاح نسبت ندهید.
+> - اجرای Live-Origin شمارهٔ ۳۳ [#47665797954](https://github.com/telar-lab/otragh/actions/runs/47665797954) در چرخهٔ سوم Chromium شکست خورد: logout با ۲۰۰ تمام شد، `/api/v1/me` بلافاصله و پس از مکث ۴۰۱ بود، اما پاسخ دیررس `GET /api/v1/admin/orders` پس از logout رسید و کوکی نشست و Remember را دوباره نوشت. این شواهد race در ترتیب پاسخ/کوکی است، نه احراز هویت مجدد سمت سرور؛ با این حال می‌تواند کوکی نشست ورود بعدی را بازنویسی کند.
+> - بستهٔ منتشرشدهٔ Staging: شاخهٔ `deploy/staging` با SHA `4ce8b7b1cd1efc6f842da7d0038a730494b43d82`، منبع `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d` و run ساخت `47668005154`. طبق آخرین گزارش ثبت‌شده، این بسته هنوز روی `dev.otragh3.ir` اعمال نشده و `release.json` runtime همچنان بستهٔ قبلی با منبع `4607ff5e` را نشان می‌دهد؛ بلاکر، Preflight مالک برای SHA دقیق بسته است.
+> - PR #206: [لینک](https://github.com/telar-lab/otragh/pull/206)، شاخهٔ `fix/admin-auth-transition-request-drain`. هماهنگ‌کنندهٔ درخواست‌های API/CSRF، قفل اشتراکی برای ترافیک عادی و قفل انحصاری برای ورود/خروج (با پشتیبانی بین تب‌ها از طریق Web Locks و fallback محلی) را اضافه می‌کند. ورود/خروج مدیر و مشتری هماهنگ شده و پنل مدیریت با شروع logout فوراً از نمای محافظت‌شده خارج می‌شود.
+> - Live-Origin E2E دکمهٔ واقعی خروج پنل را کلیک می‌کند، صفحهٔ قبلی را باز نگه می‌دارد و بلافاصله در صفحهٔ جدید همان Browser Context ورود بعدی را انجام می‌دهد؛ پاسخ‌های دیررس و Set-Cookie با timestamp بررسی می‌شوند و مقدار کوکی ثبت نمی‌شود.
+> - Backend quality run [#47670275638](https://github.com/telar-lab/otragh/actions/runs/47670275638) روی HEAD `4bda2f669013ceef7d5ab28a63deff5275c78960` موفق بود؛ Live-Origin validator [#47670275689](https://github.com/telar-lab/otragh/actions/runs/47670275689) نیز موفق بود و job واقعی Staging در PR عمداً اجرا نشد.
+> - **پذیرش runtime باز است.** پس از ادغام PR #206 باید بستهٔ جدید از SHA ادغام‌شده ساخته شود، Preflight فقط‌خواندنی (هر دو شمارش صفر) و تأیید خصوصی مالک برای همان SHA ثبت شود، poller فقط از مسیر مجاز فعال گردد، runtime identity تأیید شود و سپس Live-Origin با ۲۰ چرخه در Chromium و ۲۰ چرخه در Firefox اجرا شود.
+> - Cron مربوط به Scheduler/Queue استیجینگ و تمام Cronهای Production نباید تغییر کنند. Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند.
 >
-> This checkpoint supersedes earlier Admin-session current-status snapshots below. Earlier investigation and release snapshots are retained as historical audit records.
+> این چک‌پوینت جایگزین تمام وضعیت‌های فعلی قبلی در ادامهٔ این سند است؛ بخش‌های پایین‌تر فقط سابقهٔ تاریخی‌اند.
 >
 > ---
 >

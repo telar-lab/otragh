@@ -1,4 +1,4 @@
-import { ApiError } from './client';
+import { ApiError, apiFetch } from './client';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
@@ -46,7 +46,7 @@ export async function fetchDebugLogs(input: {
     headers['X-XSRF-TOKEN'] = xsrf;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await apiFetch(`${API_BASE}${path}`, {
     method: 'GET',
     credentials: 'same-origin',
     headers,

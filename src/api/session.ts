@@ -1,4 +1,4 @@
-import { apiGet, apiPost, ensureCsrfCookie, ApiError } from './client';
+import { apiGet, apiPost, ensureCsrfCookie, ApiError, withSessionTransition } from './client';
 import type { ApiCustomer, ApiCustomerAddress, ApiUser } from './types';
 import type { User } from '../types';
 import { formatNumericIdentifier } from '../utils';
@@ -76,10 +76,10 @@ function clearCachedAdminMarker(): void {
  * means there is no authenticated session; authorization and transient errors
  * must remain distinguishable to callers.
  */
-export async function fetchMe(): Promise<User | null> {
-  await ensureCsrfCookie();
+export async function fetchMe(allowDuringTransition = false): Promise<User | null> {
+  await ensureCsrfCookie(false, allowDuringTransition);
   try {
-    const data = await apiGet<MeResponse>('/api/v1/me');
+    const data = await apiGet<MeResponse>('/api/v1/me', undefined, allowDuringTransition);
     return hydrateCustomerAddresses(mapMeToUser(data));
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
@@ -98,15 +98,18 @@ export async function logout(): Promise<void> {
       // ignore
     }
   }
-  await ensureCsrfCookie();
-  try {
-    await apiPost('/api/v1/auth/logout');
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) {
-      return;
+
+  await withSessionTransition(async () => {
+    await ensureCsrfCookie(false, true);
+    try {
+      await apiPost('/api/v1/auth/logout', undefined, undefined, true);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        return;
+      }
+      throw err;
     }
-    throw err;
-  }
+  });
 }
 
 export const LEGACY_STORAGE_KEYS = [
