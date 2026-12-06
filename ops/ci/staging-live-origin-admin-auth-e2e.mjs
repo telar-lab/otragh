@@ -121,12 +121,52 @@ async function login(page, browserName, cycle) {
     );
   }
 
-  await page.waitForResponse(
-    (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
-    { timeout: 30000 },
-  );
-  await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
-  await usernameField.waitFor({ state: 'detached', timeout: 15000 });
+  const loginSetCookies = (await loginResponse.headersArray())
+    .filter((header) => header.name.toLowerCase() === 'set-cookie')
+    .map((header) => safeCookieMetadata(header.value))
+    .filter((cookie) => cookie.name.toLowerCase().includes('session') || cookie.name.startsWith('remember_web_'));
+
+  try {
+    await page.waitForResponse(
+      (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
+      { timeout: 30000 },
+    );
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
+    await usernameField.waitFor({ state: 'detached', timeout: 15000 });
+  } catch (error) {
+    const browserCookies = await page.context().cookies(baseUrl);
+    const safeBrowserCookies = browserCookies
+      .filter((cookie) => cookie.name.toLowerCase().includes('session') || cookie.name.startsWith('remember_web_'))
+      .map((cookie) => ({
+        name: cookie.name,
+        domain: cookie.domain,
+        path: cookie.path,
+        sameSite: cookie.sameSite,
+        secure: cookie.secure,
+        httpOnly: cookie.httpOnly,
+        expires: cookie.expires,
+      }));
+    const visibleAuthMessages = await page.locator('[role="alert"], [role="status"]')
+      .evaluateAll((nodes) => nodes
+        .map((node) => (node.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 180))
+        .filter(Boolean))
+      .catch(() => []);
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      cycle,
+      event: 'admin_session_confirmation_failed_after_successful_login',
+      loginStatus: loginResponse.status(),
+      navigationStatus,
+      observedResponses,
+      loginSetCookies,
+      browserCookies: safeBrowserCookies,
+      visibleAuthMessages,
+    }));
+    throw new Error(
+      `${browserName} cycle ${cycle}: successful login response was not followed by a confirmed Admin session. ${error instanceof Error ? error.message : 'Session confirmation timed out.'}`,
+    );
+  }
 }
 function safeCookieMetadata(headerValue) {
   const [cookiePair, ...attributes] = headerValue.split(';');
