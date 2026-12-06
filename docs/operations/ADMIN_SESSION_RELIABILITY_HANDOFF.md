@@ -198,3 +198,12 @@ Latest code head at this checkpoint: `4eb8e5d3c7abede32eee8a35e89155fdfe9602ed`.
 - The code has not been deployed to Staging, so the real-origin acceptance test has not yet verified the new backend behavior. The live-origin job is manual-only and must be dispatched after the approved Staging deployment.
 - No Staging deployment or environment mutation occurred in this work. Production and `deploy/production` remain FROZEN / NO TOUCH.
 - Do not claim final live resolution until post-deployment Chromium and Firefox live-origin cycles pass, including logout, delayed in-flight Admin responses, and a fresh unauthenticated `/api/v1/me`.
+
+
+## 10. Post-merge checkpoint — 2026-12-06
+
+- PR #196 was squash-merged to `develop`: `bd2a84174ffdfba777d94234275f8999a88b0e72`.
+- Post-merge Develop backend-quality run [#47638649788](https://github.com/telar-lab/otragh/actions/runs/47638649788): **SUCCESS**. This includes frontend type-check/unit/build, backend quality and feature tests, MySQL/InnoDB idempotency, payment reservation concurrency, MySQL-backed Admin session persistence, MySQL-backed route-lock acquisition, and dependency audit.
+- Post-merge Staging workflow validation [#47638649871](https://github.com/telar-lab/otragh/actions/runs/47638649871): syntax validation **SUCCESS**; live-origin acceptance job **SKIPPED** by design because it must run after an approved Staging deployment.
+- Develop now points to the merge SHA above. No Staging deployment or environment mutation occurred. Production remains FROZEN / NO TOUCH.
+- Status: code-level fix is merged and post-merge CI is green. Do not report the issue as fully runtime-resolved until the new backend is deployed to Staging through the approved release path and the live-origin Chromium + Firefox tests pass on that deployed SHA.
