@@ -164,6 +164,65 @@ class AdminLoginTest extends ApiTestCase
         $this->assertEqualsWithDelta($expectedExpiry, $cookie->getExpiresTime(), 5);
     }
 
+    public function test_admin_logout_invalidates_persistent_remember_cookie(): void
+    {
+        $this->seed(AdminUserSeeder::class);
+
+        $login = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/admin/login', [
+            'username' => 'admin',
+            'password' => 'change-me-now',
+            'remember' => true,
+        ]);
+
+        $login->assertOk();
+
+        $rememberCookieName = Auth::guard('web')->getRecallerName();
+        $rememberCookie = collect($login->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === $rememberCookieName);
+        $sessionCookie = collect($login->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
+
+        $this->assertNotNull($rememberCookie, 'Remember Me login must issue a persistent recaller cookie.');
+        $this->assertNotNull($sessionCookie, 'Remember Me login must issue a session cookie.');
+
+        $recallerValue = Crypt::decryptString($rememberCookie->getValue());
+        $recallerParts = explode('|', $recallerValue);
+        $this->assertCount(3, $recallerParts, 'The recaller cookie must use Laravel SessionGuard format.');
+
+        [$userId, $oldRememberToken] = $recallerParts;
+        $sessionId = Crypt::decryptString($sessionCookie->getValue());
+
+        Auth::forgetGuards();
+        $logout = $this->withCookie(config('session.cookie'), $sessionId)
+            ->withCookie($rememberCookieName, $recallerValue)
+            ->postJson('/api/v1/auth/logout');
+
+        $logout->assertOk()->assertJsonPath('data.logged_out', true);
+
+        $clearedRecallerCookie = collect($logout->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === $rememberCookieName);
+
+        $this->assertNotNull($clearedRecallerCookie, 'Logout must explicitly expire the persistent Admin recaller cookie.');
+        $this->assertTrue($clearedRecallerCookie->isCleared(), 'Logout must expire, not refresh, the Admin recaller cookie.');
+        $this->assertNotSame(
+            $oldRememberToken,
+            User::query()->findOrFail((int) $userId)->getRememberToken(),
+            'Logout must rotate the remember token so late in-flight cookie refreshes cannot restore the old session.',
+        );
+
+        $logoutSessionCookie = collect($logout->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
+        $logoutSessionId = $logoutSessionCookie
+            ? Crypt::decryptString($logoutSessionCookie->getValue())
+            : $sessionId;
+
+        Auth::forgetGuards();
+        $this->withCookie(config('session.cookie'), $logoutSessionId)
+            ->withCookie($rememberCookieName, $recallerValue)
+            ->getJson('/api/v1/me')
+            ->assertUnauthorized();
+    }
+
     public function test_customer_activity_does_not_receive_an_admin_remember_cookie(): void
     {
         $customer = User::factory()->customer()->create();
