@@ -127,7 +127,27 @@ async function login(page, browserName, cycle) {
   await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
   await usernameField.waitFor({ state: 'detached', timeout: 15000 });
 }
-async function logoutThroughSameOrigin(page, browserName, cycle) {
+function safeCookieMetadata(headerValue) {
+  const [cookiePair, ...attributes] = headerValue.split(';');
+  const metadata = { name: cookiePair.split('=')[0] };
+  for (const attribute of attributes) {
+    const [rawName, ...rawValue] = attribute.trim().split('=');
+    const name = rawName.toLowerCase();
+    const value = rawValue.join('=');
+    if (['domain', 'path', 'expires', 'max-age', 'samesite'].includes(name)) {
+      metadata[name] = value || true;
+    } else if (name === 'secure' || name === 'httponly') {
+      metadata[name] = true;
+    }
+  }
+  return metadata;
+}
+
+async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents) {
+  const logoutResponsePromise = page.waitForResponse(
+    (response) => response.url().includes('/api/v1/auth/logout') && response.request().method() === 'POST',
+    { timeout: 30000 },
+  );
   const result = await page.evaluate(async () => {
     const csrfResponse = await fetch('/sanctum/csrf-cookie', {
       method: 'GET',
@@ -168,6 +188,12 @@ async function logoutThroughSameOrigin(page, browserName, cycle) {
     };
   });
 
+  const logoutResponse = await logoutResponsePromise;
+  const logoutSetCookies = (await logoutResponse.headersArray())
+    .filter((header) => header.name.toLowerCase() === 'set-cookie')
+    .map((header) => safeCookieMetadata(header.value))
+    .filter((cookie) => cookie.name.startsWith('remember_web_'));
+
   if (result.csrfStatus !== 204 || result.logoutStatus !== 200 || result.meStatus !== 401) {
     throw new Error(
       `${browserName} cycle ${cycle}: logout roundtrip failed (csrf=${result.csrfStatus}, logout=${result.logoutStatus}, me=${result.meStatus}).`,
@@ -207,6 +233,8 @@ async function logoutThroughSameOrigin(page, browserName, cycle) {
       immediateMeStatus: result.meStatus,
       postIdleMeStatus,
       rememberCookies,
+      logoutSetCookies,
+      recentRememberCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-20),
     }));
     throw new Error(
       `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (me=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}).`,
@@ -226,6 +254,21 @@ async function runBrowser(browserName, browserType) {
       // through the real same-origin API; closing the page also clears any
       // stale in-memory SPA auth state before the next protected-route entry.
       const page = await context.newPage();
+      const cookieEvents = [];
+      page.on('response', async (response) => {
+        const headers = await response.headersArray().catch(() => []);
+        const cookies = headers
+          .filter((header) => header.name.toLowerCase() === 'set-cookie')
+          .map((header) => safeCookieMetadata(header.value))
+          .filter((cookie) => cookie.name.startsWith('remember_web_'));
+        if (cookies.length > 0) {
+          cookieEvents.push({
+            path: new URL(response.url()).pathname,
+            status: response.status(),
+            cookies,
+          });
+        }
+      });
       page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
       page.on('response', (response) => {
         if (!response.url().includes('/api/v1/me')) return;
@@ -235,7 +278,7 @@ async function runBrowser(browserName, browserType) {
 
       try {
         await login(page, browserName, cycle);
-        await logoutThroughSameOrigin(page, browserName, cycle);
+        await logoutThroughSameOrigin(page, browserName, cycle, cookieEvents);
       } finally {
         await page.close();
       }
