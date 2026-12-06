@@ -191,7 +191,10 @@ function safeCookieMetadata(headerValue) {
   return metadata;
 }
 
-async function logoutThroughAdminUi(page, browserName, cycle, cookieEvents, responseEvents) {
+async function logoutThroughAdminUi(page, browserName, cycle) {
+  const logoutButton = page.getByRole('button', { name: 'خروج از پنل مدیریت' });
+  await logoutButton.waitFor({ state: 'visible', timeout: 15000 });
+
   const logoutResponsePromise = page.waitForResponse(
     (response) => response.url().includes('/api/v1/auth/logout') && response.request().method() === 'POST',
     { timeout: 30000 },
@@ -199,8 +202,6 @@ async function logoutThroughAdminUi(page, browserName, cycle, cookieEvents, resp
 
   // Exercise the real Admin UI logout path. The frontend must drain pending
   // same-origin API responses before sending this request.
-  const logoutButton = page.getByRole('button', { name: 'خروج از پنل مدیریت' });
-  await logoutButton.waitFor({ state: 'visible', timeout: 15000 });
   await logoutButton.click();
 
   const logoutResponse = await logoutResponsePromise;
@@ -231,69 +232,22 @@ async function logoutThroughAdminUi(page, browserName, cycle, cookieEvents, resp
     return response.status;
   });
 
-  // Let any response that escaped the client-side request barrier become
-  // observable before the next cycle attempts a fresh login in this context.
-  await page.waitForTimeout(1200);
-  const postIdleMeStatus = await page.evaluate(async () => {
-    const response = await fetch('/api/v1/me', {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    });
-    return response.status;
-  });
-
-  const browserCookies = await page.context().cookies(baseUrl);
-  const rememberCookies = browserCookies
-    .filter((cookie) => cookie.name.startsWith('remember_web_'))
-    .map((cookie) => ({
-      name: cookie.name,
-      expires: cookie.expires,
-      domain: cookie.domain,
-      path: cookie.path,
-      sameSite: cookie.sameSite,
-      httpOnly: cookie.httpOnly,
-      secure: cookie.secure,
-    }));
-  const sessionCookies = browserCookies
-    .filter((cookie) => cookie.name.toLowerCase().includes('session'))
-    .map((cookie) => ({
-      name: cookie.name,
-      expires: cookie.expires,
-      domain: cookie.domain,
-      path: cookie.path,
-      sameSite: cookie.sameSite,
-      httpOnly: cookie.httpOnly,
-      secure: cookie.secure,
-    }));
-  const { logoutObserved, lateAdminSuccessResponses } = getLateAdminSuccessResponses(responseEvents);
-
-  if (
-    !logoutObserved ||
-    immediateMeStatus !== 401 ||
-    postIdleMeStatus !== 401 ||
-    rememberCookies.length > 0 ||
-    lateAdminSuccessResponses.length > 0
-  ) {
+  if (immediateMeStatus !== 401) {
     console.log(JSON.stringify({
       browser: browserName,
       cycle,
-      event: 'admin_session_not_durable_after_ui_logout',
+      event: 'immediate_logout_confirmation_failed',
       immediateMeStatus,
-      postIdleMeStatus,
-      rememberCookies,
-      sessionCookies,
       logoutSetCookies,
-      logoutObserved,
-      lateAdminSuccessResponses,
-      recentAuthCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
     }));
     throw new Error(
-      `${browserName} cycle ${cycle}: UI logout was not durable after pending API responses (logoutObserved=${logoutObserved}, immediateMe=${immediateMeStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
+      `${browserName} cycle ${cycle}: /api/v1/me returned ${immediateMeStatus} immediately after UI logout.`,
     );
   }
+
+  return { immediateMeStatus, logoutSetCookies };
 }
+
 async function runBrowser(browserName, browserType) {
   const browser = await browserType.launch({ headless: true });
   const context = await browser.newContext();
@@ -301,46 +255,169 @@ async function runBrowser(browserName, browserType) {
   let me401Count = 0;
   let me200Count = 0;
 
-  try {
-    for (let cycle = 1; cycle <= cycles; cycle += 1) {
-      // Reuse the browser context across cycles so cookie state persists.
-      // Each cycle exercises the real Admin UI logout and the next cycle's
-      // fresh protected-route login in that same browser context.
-      const page = await context.newPage();
-      const cookieEvents = [];
-      const responseEvents = [];
-      page.on('response', (response) => {
-        const path = new URL(response.url()).pathname;
-        const method = response.request().method();
-        if (path.startsWith('/api/v1/admin/') || (path === '/api/v1/auth/logout' && method === 'POST')) {
-          responseEvents.push({ path, method, status: response.status() });
-        }
-      });
-      page.on('response', async (response) => {
-        const headers = await response.headersArray().catch(() => []);
-        const cookies = headers
-          .filter((header) => header.name.toLowerCase() === 'set-cookie')
-          .map((header) => safeCookieMetadata(header.value))
-          .filter((cookie) => cookie.name.startsWith('remember_web_') || cookie.name.toLowerCase().includes('session'));
-        if (cookies.length > 0) {
-          cookieEvents.push({
-            path: new URL(response.url()).pathname,
-            status: response.status(),
-            cookies,
-          });
-        }
-      });
-      page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
-      page.on('response', (response) => {
-        if (!response.url().includes('/api/v1/me')) return;
-        if (response.status() === 401) me401Count += 1;
-        if (response.status() === 200) me200Count += 1;
-      });
+  const attachDiagnostics = (page) => {
+    const cookieEvents = [];
+    const responseEvents = [];
 
-      try {
-        await login(page, browserName, cycle);
-        await logoutThroughAdminUi(page, browserName, cycle, cookieEvents, responseEvents);
-      } finally {
+    page.on('response', (response) => {
+      const path = new URL(response.url()).pathname;
+      const method = response.request().method();
+      if (path.startsWith('/api/v1/admin/') || (path === '/api/v1/auth/logout' && method === 'POST')) {
+        responseEvents.push({ path, method, status: response.status() });
+      }
+    });
+    page.on('response', async (response) => {
+      const headers = await response.headersArray().catch(() => []);
+      const cookies = headers
+        .filter((header) => header.name.toLowerCase() === 'set-cookie')
+        .map((header) => safeCookieMetadata(header.value))
+        .filter((cookie) => cookie.name.startsWith('remember_web_') || cookie.name.toLowerCase().includes('session'));
+      if (cookies.length > 0) {
+        cookieEvents.push({
+          path: new URL(response.url()).pathname,
+          status: response.status(),
+          cookies,
+        });
+      }
+    });
+    page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
+    page.on('response', (response) => {
+      if (!response.url().includes('/api/v1/me')) return;
+      if (response.status() === 401) me401Count += 1;
+      if (response.status() === 200) me200Count += 1;
+    });
+
+    return { cookieEvents, responseEvents };
+  };
+
+  try {
+    let page = await context.newPage();
+    let diagnostics = attachDiagnostics(page);
+    await login(page, browserName, 1);
+
+    for (let cycle = 1; cycle <= cycles; cycle += 1) {
+      const logoutResult = await logoutThroughAdminUi(page, browserName, cycle);
+
+      if (cycle < cycles) {
+        // Keep the just-logged-out page alive while the next page logs in.
+        // This lets any late response from the old document race against the
+        // new session cookie instead of being hidden by closing the page.
+        const nextPage = await context.newPage();
+        const nextDiagnostics = attachDiagnostics(nextPage);
+        await login(nextPage, browserName, cycle + 1);
+
+        await page.waitForTimeout(1200);
+        const { logoutObserved, lateAdminSuccessResponses } =
+          getLateAdminSuccessResponses(diagnostics.responseEvents);
+        const postLoginMeStatus = await nextPage.evaluate(async () => {
+          const response = await fetch('/api/v1/me', {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          return response.status;
+        });
+
+        if (
+          !logoutObserved ||
+          lateAdminSuccessResponses.length > 0 ||
+          postLoginMeStatus !== 200
+        ) {
+          const browserCookies = await context.cookies(baseUrl);
+          const sessionCookies = browserCookies
+            .filter((cookie) => cookie.name.toLowerCase().includes('session'))
+            .map((cookie) => ({
+              name: cookie.name,
+              expires: cookie.expires,
+              domain: cookie.domain,
+              path: cookie.path,
+              sameSite: cookie.sameSite,
+              httpOnly: cookie.httpOnly,
+              secure: cookie.secure,
+            }));
+          console.log(JSON.stringify({
+            browser: browserName,
+            cycle,
+            event: 'subsequent_login_not_stable_after_ui_logout',
+            immediateMeStatus: logoutResult.immediateMeStatus,
+            postLoginMeStatus,
+            logoutSetCookies: logoutResult.logoutSetCookies,
+            sessionCookies,
+            logoutObserved,
+            lateAdminSuccessResponses,
+            recentAuthCookieResponses: diagnostics.cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
+          }));
+          throw new Error(
+            `${browserName} cycle ${cycle}: subsequent login was not stable after UI logout (logoutObserved=${logoutObserved}, postLoginMe=${postLoginMeStatus}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
+          );
+        }
+
+        await page.close();
+        page = nextPage;
+        diagnostics = nextDiagnostics;
+      } else {
+        await page.waitForTimeout(1200);
+        const postIdleMeStatus = await page.evaluate(async () => {
+          const response = await fetch('/api/v1/me', {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          return response.status;
+        });
+
+        const browserCookies = await context.cookies(baseUrl);
+        const rememberCookies = browserCookies
+          .filter((cookie) => cookie.name.startsWith('remember_web_'))
+          .map((cookie) => ({
+            name: cookie.name,
+            expires: cookie.expires,
+            domain: cookie.domain,
+            path: cookie.path,
+            sameSite: cookie.sameSite,
+            httpOnly: cookie.httpOnly,
+            secure: cookie.secure,
+          }));
+        const sessionCookies = browserCookies
+          .filter((cookie) => cookie.name.toLowerCase().includes('session'))
+          .map((cookie) => ({
+            name: cookie.name,
+            expires: cookie.expires,
+            domain: cookie.domain,
+            path: cookie.path,
+            sameSite: cookie.sameSite,
+            httpOnly: cookie.httpOnly,
+            secure: cookie.secure,
+          }));
+        const { logoutObserved, lateAdminSuccessResponses } =
+          getLateAdminSuccessResponses(diagnostics.responseEvents);
+
+        if (
+          !logoutObserved ||
+          postIdleMeStatus !== 401 ||
+          rememberCookies.length > 0 ||
+          lateAdminSuccessResponses.length > 0
+        ) {
+          console.log(JSON.stringify({
+            browser: browserName,
+            cycle,
+            event: 'admin_session_not_durable_after_ui_logout',
+            immediateMeStatus: logoutResult.immediateMeStatus,
+            postIdleMeStatus,
+            rememberCookies,
+            sessionCookies,
+            logoutSetCookies: logoutResult.logoutSetCookies,
+            logoutObserved,
+            lateAdminSuccessResponses,
+            recentAuthCookieResponses: diagnostics.cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
+          }));
+          throw new Error(
+            `${browserName} cycle ${cycle}: UI logout was not durable after pending API responses (logoutObserved=${logoutObserved}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
+          );
+        }
+
         await page.close();
       }
     }
