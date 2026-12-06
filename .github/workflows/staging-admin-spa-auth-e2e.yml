@@ -1,6 +1,12 @@
 name: Staging Admin SPA Auth E2E
 
 on:
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - ops/ci/staging-admin-spa-auth-e2e.mjs
+      - .github/workflows/staging-admin-spa-auth-e2e.yml
   workflow_dispatch:
 
 permissions:
@@ -17,10 +23,10 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - name: Check out Develop
+      - name: Check out proposed SPA and E2E changes
         uses: actions/checkout@v4
         with:
-          ref: develop
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -36,7 +42,7 @@ jobs:
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium firefox
 
-      - name: Start current Develop SPA with Staging API proxy
+      - name: Start proposed SPA with Staging API proxy
         env:
           VITE_DEV_API_PROXY: https://dev.otragh3.ir
         run: |
