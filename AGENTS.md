@@ -185,3 +185,8 @@ develop  →  CI سبز  →  deploy/staging  →  تأیید روی dev.otragh3
 For any agent or chat continuing the intermittent Firefox/Admin false-logout investigation, read [docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md) first. It is the self-contained, cross-agent source of truth for the reported behavior, merged mitigations, current PR and CI run IDs, live-origin failure evidence, relevant code paths, unconfirmed hypotheses, safety boundaries, required regression tests, and Definition of Done.
 
 Do not ask the owner to collect browser DevTools, HAR, cookies, tokens, or routine diagnostics. Continue autonomously through implementation, regression testing, CI retries, and documentation updates. Do not weaken authentication/rate limits or change Production. Do not claim resolution until the documented Definition of Done is met.
+
+
+## Admin session investigation — current checkpoint (2026-12-06)
+
+The current fix and exact-head CI evidence are recorded in [docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md). PR #196 adds Laravel route-level session blocking for Admin/auth routes to prevent concurrent authenticated responses from overwriting logout/session state. Exact-head CI #47638114442 passed. The real-origin acceptance workflow is manual-only after approved Staging deployment; no deployment has occurred and Production remains frozen. Future agents must preserve this distinction: CI green is not post-deployment runtime acceptance.
