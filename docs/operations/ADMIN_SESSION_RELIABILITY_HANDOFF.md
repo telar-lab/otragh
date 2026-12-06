@@ -157,3 +157,44 @@ Every continuation must state:
 - links to the updated Notion continuity record and this handoff.
 
 **Do not ask the project owner to say “continue” between normal engineering iterations.** Continue autonomously until the Definition of Done is met or a genuinely owner-controlled operation is reached.
+
+
+## 9. Later checkpoint — 2026-12-06, route-level session-lock fix and exact-head CI
+
+This section supersedes the earlier "latest known head" and "not yet verified" status above.
+
+### Reproduced race evidence
+
+- Live-origin run [#47637281180](https://github.com/telar-lab/otragh/actions/runs/47637281180) showed an authenticated `/api/v1/admin/orders` response completing after the logout response and reissuing both `otragh-session` and `remember_web_*` cookies.
+- Other real-origin runs observed immediate `/api/v1/me` 401 followed by a later independent 200.
+- Logout itself emitted the expired recaller cookie with expected attributes. Backend regression coverage confirmed the SessionGuard rotates the remember token on logout.
+- This supports a concurrent same-session request/write race: a response from an authenticated Admin request can arrive after logout and overwrite browser session state. The fix is designed to serialize these routes so logout waits for prior same-session work.
+
+### Fix implemented in PR #196
+
+Latest code head at this checkpoint: `4eb8e5d3c7abede32eee8a35e89155fdfe9602ed`.
+
+- `backend/app/Providers/AppServiceProvider.php` listens for `RouteMatched` and applies Laravel route-level `block(30, 30)` to:
+  - `api/v1/admin/*`
+  - `api/v1/me`
+  - `api/v1/auth/admin/login`
+  - `api/v1/auth/logout`
+  - `sanctum/csrf-cookie`
+- `backend/config/session.php` sets `SESSION_BLOCK_STORE` default to `database`, so locks are shared between web workers using the existing `cache_locks` table.
+- `backend/phpunit.xml` uses `SESSION_BLOCK_STORE=array` for normal SQLite tests, avoiding a dependency on a MySQL cache-lock table in that isolated environment.
+- `AdminLoginTest` verifies Remember Me token rotation/session invalidation, route lock assignment, and a dedicated MySQL database lock-store request.
+- `.github/workflows/backend-quality.yml` runs the MySQL session persistence test and MySQL cache-lock test together.
+- The live-origin script now records safe session/remember cookie metadata and asserts no authenticated Admin success response completes after logout.
+
+### Exact-head verification
+
+- Backend quality run [#47638114442](https://github.com/telar-lab/otragh/actions/runs/47638114442): **SUCCESS** on the exact code head `4eb8e5d3c7abede32eee8a35e89155fdfe9602ed`.
+- Passed: frontend type-check, unit tests, production build, backend quality gates, all feature tests, MySQL/InnoDB idempotency, payment reservation concurrency, MySQL-backed Admin session persistence, MySQL-backed session-lock acquisition, and dependency audit.
+- Live-origin workflow [#47638114435](https://github.com/telar-lab/otragh/actions/runs/47638114435): syntax validation **SUCCESS**; live Staging acceptance job correctly **SKIPPED** on PR because it tests the currently deployed backend rather than un-deployed PR code.
+
+### Remaining release/acceptance boundary
+
+- PR #196 is ready for merge after its exact-head CI success.
+- The code has not been deployed to Staging, so the real-origin acceptance test has not yet verified the new backend behavior. The live-origin job is manual-only and must be dispatched after the approved Staging deployment.
+- No Staging deployment or environment mutation occurred in this work. Production and `deploy/production` remain FROZEN / NO TOUCH.
+- Do not claim final live resolution until post-deployment Chromium and Firefox live-origin cycles pass, including logout, delayed in-flight Admin responses, and a fresh unauthenticated `/api/v1/me`.
