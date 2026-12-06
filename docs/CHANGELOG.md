@@ -12,6 +12,8 @@
 - Backend quality run #47670275638 روی HEAD `4bda2f669013ceef7d5ab28a63deff5275c78960` موفق شد؛ Live-Origin validator run #47670275689 نیز syntax و response-order validation را با موفقیت گذراند.
 
 ### وضعیت پذیرش
+- PR #206 با SHA ادغام `70a7fe2221be88c9b15acb2df6ae9afd46992f46` وارد Develop شده و Backend quality run #47671205410 روی HEAD فعلی موفق است.
+- runtime فعلی Staging هنوز منبع `e344c5c1` را دارد و PR #206 را شامل نمی‌شود؛ پذیرش واقعی پس از بستهٔ جدید و ۲۰ چرخه در هر مرورگر انجام می‌شود.
 - گیت‌های سورس و CI: موفق.
 - پذیرش واقعی روی Staging: باز؛ نیازمند ادغام PR #206، ساخت بسته از SHA ادغام‌شده، تأیید Preflight و فعال‌سازی همان بسته توسط مالک، بررسی runtime identity و اجرای ۲۰ چرخه در هر مرورگر.
 - هیچ تغییر Production، migration، پرداخت واقعی یا SMS واقعی در این اصلاح وجود ندارد.
