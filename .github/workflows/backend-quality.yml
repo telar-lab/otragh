@@ -135,7 +135,7 @@ jobs:
           SESSION_DRIVER: database
           SESSION_COOKIE: otragh-session
           QUEUE_CONNECTION: sync
-        run: php artisan test tests/Feature/Auth/AdminLoginTest.php --filter=test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions
+        run: php artisan test tests/Feature/Auth/AdminLoginTest.php --filter='(test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions|test_admin_session_route_lock_uses_mysql_cache_locks)'
 
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
