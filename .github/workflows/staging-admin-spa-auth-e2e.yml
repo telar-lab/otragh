@@ -1,0 +1,67 @@
+name: Staging Admin SPA Auth E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-admin-spa-auth-e2e
+  cancel-in-progress: false
+
+jobs:
+  admin-spa-auth:
+    name: Verify Admin SPA auth in Chromium and Firefox
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out Develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Install isolated Playwright runtime
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium firefox
+
+      - name: Start current Develop SPA with Staging API proxy
+        env:
+          VITE_DEV_API_PROXY: https://dev.otragh3.ir
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/otragh-vite.log 2>&1 &
+          echo $! > /tmp/otragh-vite.pid
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/otragh-vite.log
+          exit 1
+
+      - name: Run real Admin SPA auth flow in Chromium and Firefox
+        env:
+          SPA_E2E_BASE_URL: http://127.0.0.1:3000
+          STAGING_BASE_URL: https://dev.otragh3.ir
+          STAGING_ADMIN_USERNAME: ${{ secrets.STAGING_ADMIN_USERNAME }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+        run: node ops/ci/staging-admin-spa-auth-e2e.mjs
+
+      - name: Stop local SPA server
+        if: always()
+        run: |
+          if [ -f /tmp/otragh-vite.pid ]; then
+            kill "$(cat /tmp/otragh-vite.pid)" || true
+          fi
