@@ -1,15 +1,16 @@
-## 2026-12-06 — Latest Staging runtime and payment boundary
+## ۲۰۲۶-۱۲-۰۶ — آخرین وضعیت بستهٔ Staging و اصلاح نشست مدیریت
 
-- Develop source: `1ff748a288e23055334a16c0139675a5665cfde2`; official Backend CI and cPanel release workflow #146 / `47576082332`: SUCCESS.
-- Current `deploy/staging` package SHA: `d2df8b106554f206f086fefc98bc570c5abc8954`; public `release.json` source/ref/run: `1ff748a288e23055334a16c0139675a5665cfde2` / `develop` / `47576082332`.
-- Owner-supplied runtime checks: `/release.json` matches expected source/build; `/up` returns `Application up`; `/api/v1/meta` returns API 1.0.0, Asia/Tehran, toman. These are owner-provided outputs, not independent cPanel marker or served-asset verification.
-- Owner reports the two read-only Staging DB preflight counts were zero and private approval was bound to this exact package SHA. Staging poller row 1 was restored to its original command and `* * * * *`; do not touch Scheduler/Queue or Production Cron.
-- Mobile smoke: payment-link creation and opening the actual gateway page PASS. No amount was paid; callback, server-side verification, settlement, retry/idempotency and reconciliation remain NOT TESTED. Do not mark end-to-end payment as accepted.
-- Admin auth/data, invoice/customer creation, invoice SMS, category/menu creation, invoice selection persistence after refresh, customer login, storefront order creation and customer account data are owner-reported PASS on mobile.
-- One transient `session is not valid` message occurred once, then did not recur after refresh/retry and repeated tests. Cause unknown; do not claim fixed. Desktop/laptop QA remains pending.
-- No real payment or SMS test is authorized by this checkpoint. Use Zibal Sandbox/mocks for payment lifecycle; any real SMS requires separate explicit approval and an owner-controlled test destination.
-- Production and `deploy/production` remain **FROZEN / NO TOUCH**.
-- Mandatory quality policy is documented in `docs/operations/QUALITY_GATE_POLICY_FA.md`; PR #191 adds all-PR/all-Develop CI triggers and the no-F12 automation-first rule. Issue #39 still needs Owner/Admin required-check configuration.
+- HEAD فعلی Develop: `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`.
+- اجرای رسمی ساخت بستهٔ Staging [#47668005154](https://github.com/telar-lab/otragh/actions/runs/47668005154) موفق بود. SHA شاخهٔ `deploy/staging` برابر `4ce8b7b1cd1efc6f842da7d0038a730494b43d82` و `public/release.json` آن منبع `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`، ref برابر `develop` و build run برابر `47668005154` را ثبت می‌کند.
+- طبق آخرین گزارش مالک در مستندات پروژه، این بسته هنوز روی `dev.otragh3.ir` اعمال نشده و runtime `/release.json` همچنان بستهٔ قبلی با منبع `4607ff5e` و run `47656001133` را نشان می‌دهد. بنابراین صرف ساخته‌شدن package به معنی فعال‌شدن آن نیست.
+- برای فعال‌سازی بستهٔ `4ce8b7b1...`، بلاکر ثبت Preflight مالک روی SHA دقیق بسته است: دو شمارش فقط‌خواندنی دیتابیس باید صفر باشند و تأیید خصوصی در فایل env استیجینگ به همان SHA بسته متصل شود. هیچ Secret نباید در GitHub، Notion یا چت ثبت شود.
+- اجرای Live-Origin شمارهٔ ۳۳ [#47665797954](https://github.com/telar-lab/otragh/actions/runs/47665797954) پیش از ساخت بستهٔ جدید انجام شد. logout موفق بود، `/api/v1/me` بلافاصله و پس از مکث ۴۰۱ بود، اما پاسخ دیررس `GET /api/v1/admin/orders` بعد از logout کوکی نشست و Remember را دوباره نوشت.
+- اصلاح قفل نشست Laravel در PR #196 با SHA `bd2a84174ffdfba777d94234275f8999a88b0e72` در جدّ فعلی Develop وجود دارد و در runtime قبلیِ گزارش‌شده نیز حاضر بود؛ بنابراین شکست run #33 دلیل نبودن route lock نیست. مسئلهٔ مشاهده‌شده ترتیب رسیدن پاسخ HTTP و Set-Cookie در مرورگر است.
+- PR #206 [لینک](https://github.com/telar-lab/otragh/pull/206) هماهنگی درخواست‌های API/CSRF را قبل از تغییر نشست انجام می‌دهد و Live-Origin را به استفاده از دکمهٔ واقعی خروج پنل تغییر داده است. گیت‌های کد روی commit پیاده‌سازی قبلی موفق‌اند؛ پذیرش runtime هنوز باز است.
+- پس از ادغام PR #206 باید بستهٔ جدیدی از SHA ادغام‌شده ساخته شود؛ بستهٔ `4ce8b7b1...` شامل PR #206 نیست. سپس فقط طبق فرایند مالک: توقف موقت poller ردیف ۱ استیجینگ، بررسی SHA و manifest، اجرای دو Preflight فقط‌خواندنی (هر دو صفر)، ثبت تأیید خصوصی برای همان SHA، بازگرداندن poller به فرمان و زمان‌بندی اصلی، و تأیید runtime identity/health انجام شود. به Scheduler/Queue استیجینگ یا Cronهای Production دست نزنید.
+- پس از تأیید runtime، Live-Origin دستی روی SHA دقیق مستقرشده اجرا شود. معیار پذیرش: ۲۰ چرخهٔ ورود/خروج در Chromium و ۲۰ چرخه در Firefox، ۴۰۱ پایدار پس از خروج، نبود پاسخ دیررس Admin با ۲۰۰، حذف کوکی Remember، موفقیت ورود بعدی و نبود page error.
+- هیچ پرداخت واقعی یا پیامک واقعی در این تست مجاز نیست. Production و `deploy/production` **FROZEN / NO TOUCH** هستند.
+
 
 ---
 

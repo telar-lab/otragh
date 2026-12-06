@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie, withSessionTransition } from './client';
 import type { ApiCustomer, ApiCustomerAddress, ApiUser } from './types';
 import type { Customer, User } from '../types';
 import { formatNumericIdentifier, convertPersianDigitsToEnglish } from '../utils';
@@ -89,12 +89,14 @@ export async function verifyCustomerOtp(input: {
   name?: string;
   address?: string;
 }): Promise<User> {
-  await ensureCsrfCookie();
-  const data = await apiPost<CustomerAuthResponse>('/api/v1/auth/customer/otp/verify', {
-    ...input,
-    code: convertPersianDigitsToEnglish(input.code).replace(/\D/g, ''),
+  return withSessionTransition(async () => {
+    await ensureCsrfCookie(false, true);
+    const data = await apiPost<CustomerAuthResponse>('/api/v1/auth/customer/otp/verify', {
+      ...input,
+      code: convertPersianDigitsToEnglish(input.code).replace(/\D/g, ''),
+    }, undefined, true);
+    return mapCustomerUser(data);
   });
-  return mapCustomerUser(data);
 }
 
 export async function fetchCustomerProfile(): Promise<Customer> {

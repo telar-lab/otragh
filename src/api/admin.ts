@@ -1,5 +1,5 @@
 import { DEMO_MODE_ENABLED, getDemoAdminCredentials } from '../config/features';
-import { ApiError, apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
+import { ApiError, apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie, withSessionTransition } from './client';
 import { fetchMe } from './session';
 import { confirmAdminSession } from './sessionBootstrap';
 import { mapApiCategory, mapApiMenuItem, mapApiStoreSettings } from './mappers';
@@ -49,38 +49,38 @@ export async function offlineAdminLogin(username: string, password: string): Pro
 }
 
 export async function adminLogin(username: string, password: string, remember = true): Promise<User> {
-  await ensureCsrfCookie();
+  return withSessionTransition(async () => {
+    await ensureCsrfCookie(false, true);
 
-  try {
-    await apiPost<AdminLoginResponse>('/api/v1/auth/admin/login', {
-      username,
-      password,
-      remember,
-    });
-  } catch (err) {
-    if (DEMO_MODE_ENABLED) {
-      return offlineAdminLogin(username, password);
-    }
-    throw err;
-  }
-
-  // A successful login response is not enough: confirm that the browser
-  // actually retained the session cookie before entering the Admin panel.
-  const confirmedUser = await confirmAdminSession(fetchMe);
-
-  if (typeof window !== 'undefined') {
     try {
-      // This marker is display metadata only, never proof of authentication.
-      localStorage.setItem(
-        'otragh_admin_session',
-        JSON.stringify({ name: confirmedUser.name, role: confirmedUser.role }),
-      );
-    } catch {
-      // ignore
+      await apiPost<AdminLoginResponse>('/api/v1/auth/admin/login', {
+        username,
+        password,
+        remember,
+      }, undefined, true);
+    } catch (err) {
+      if (DEMO_MODE_ENABLED) {
+        return offlineAdminLogin(username, password);
+      }
+      throw err;
     }
-  }
 
-  return confirmedUser;
+    // Confirm the newly-issued cookie before allowing ordinary API traffic again.
+    const confirmedUser = await confirmAdminSession(() => fetchMe(true));
+
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(
+          'otragh_admin_session',
+          JSON.stringify({ name: confirmedUser.name, role: confirmedUser.role }),
+        );
+      } catch {
+        // ignore
+      }
+    }
+
+    return confirmedUser;
+  });
 }
 
 export async function adminLogout(): Promise<void> {
@@ -91,12 +91,15 @@ export async function adminLogout(): Promise<void> {
       // ignore
     }
   }
-  await ensureCsrfCookie();
-  try {
-    await apiPost('/api/v1/auth/logout');
-  } catch {
-    // ignore
-  }
+
+  await withSessionTransition(async () => {
+    await ensureCsrfCookie(false, true);
+    try {
+      await apiPost('/api/v1/auth/logout', undefined, undefined, true);
+    } catch {
+      // ignore
+    }
+  });
 }
 
 export async function createCategory(input: {

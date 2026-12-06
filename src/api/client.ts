@@ -1,4 +1,5 @@
 import type { ApiSuccess } from './types';
+import { sessionRequestCoordinator } from './sessionRequestCoordinator';
 
 const API_BASE = (import.meta.env?.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
@@ -51,25 +52,26 @@ async function requestCsrfCookie(): Promise<void> {
 }
 
 /**
- * Concurrent initial Admin requests must share one CSRF-cookie handshake.
- * Issuing several parallel Sanctum cookie requests can race cookie updates
- * while the dashboard is bootstrapping its independent data resources.
+ * Concurrent initial requests share one CSRF handshake. The complete
+ * handshake is coordinated with login/logout so its Set-Cookie response
+ * cannot arrive after a newer session cookie has been issued.
  */
-export function ensureCsrfCookie(forceRefresh = false): Promise<void> {
-  // Join an active handshake first, including a forced refresh after 419.
-  if (csrfCookiePromise) return csrfCookiePromise;
+export function ensureCsrfCookie(
+  forceRefresh = false,
+  allowDuringTransition = false,
+): Promise<void> {
+  return sessionRequestCoordinator.request(async () => {
+    if (csrfCookiePromise) return csrfCookiePromise;
 
-  // Sanctum's XSRF cookie is readable by the browser and remains valid until
-  // expiry. Avoid issuing a fresh cookie request for every parallel GET or
-  // mutation; a real 419 response explicitly forces a refresh below.
-  if (!forceRefresh && typeof document !== 'undefined' && readCookie('XSRF-TOKEN')) {
-    return Promise.resolve();
-  }
+    if (!forceRefresh && typeof document !== 'undefined' && readCookie('XSRF-TOKEN')) {
+      return;
+    }
 
-  csrfCookiePromise = requestCsrfCookie().finally(() => {
-    csrfCookiePromise = null;
-  });
-  return csrfCookiePromise;
+    csrfCookiePromise = requestCsrfCookie().finally(() => {
+      csrfCookiePromise = null;
+    });
+    return csrfCookiePromise;
+  }, allowDuringTransition);
 }
 
 async function parseJson(response: Response): Promise<unknown> {
@@ -80,8 +82,8 @@ async function parseJson(response: Response): Promise<unknown> {
   }
 }
 
-export function refreshCsrfShared(): Promise<void> {
-  return ensureCsrfCookie(true);
+export function refreshCsrfShared(allowDuringTransition = false): Promise<void> {
+  return ensureCsrfCookie(true, allowDuringTransition);
 }
 
 async function apiRequest<T>(
@@ -90,68 +92,76 @@ async function apiRequest<T>(
   body?: unknown,
   init?: RequestInit,
   isRetry = false,
+  allowDuringTransition = false,
 ): Promise<T> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    ...(init?.headers as Record<string, string> | undefined),
-  };
-
-  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-  if (body !== undefined && !isFormData) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const xsrf = readCookie('XSRF-TOKEN');
-  if (xsrf) {
-    headers['X-XSRF-TOKEN'] = xsrf;
-  }
-
-  const response = await fetch(`${API_BASE}${path}`, {
-    credentials: 'same-origin',
-    ...init,
-    method,
-    headers,
-    body: body === undefined
-      ? undefined
-      : isFormData
-        ? (body as FormData)
-        : JSON.stringify(body),
-  });
-
-  // If 419 (CSRF token expired / mismatch), refresh token once and retry
-  if (response.status === 419 && !isRetry) {
-    await refreshCsrfShared();
-    return apiRequest<T>(method, path, body, init, true);
-  }
-
-  const payload = await parseJson(response);
-
-  if (!response.ok) {
-    const errorBody = (payload ?? {}) as {
-      message?: string;
-      code?: string;
-      errors?: Record<string, string[]>;
-      request_id?: string;
+  return sessionRequestCoordinator.request(async () => {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...(init?.headers as Record<string, string> | undefined),
     };
-    throw new ApiError(
-      errorBody.message || 'Request failed.',
-      response.status,
-      errorBody.code || 'HTTP_ERROR',
-      errorBody.errors,
-      errorBody.request_id,
-    );
-  }
 
-  if (payload === null || payload === undefined) {
-    return undefined as T;
-  }
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+    if (body !== undefined && !isFormData) {
+      headers['Content-Type'] = 'application/json';
+    }
 
-  const success = payload as ApiSuccess<T>;
-  return success.data;
+    const xsrf = readCookie('XSRF-TOKEN');
+    if (xsrf) {
+      headers['X-XSRF-TOKEN'] = xsrf;
+    }
+
+    const response = await fetch(`${API_BASE}${path}`, {
+      credentials: 'same-origin',
+      ...init,
+      method,
+      headers,
+      body: body === undefined
+        ? undefined
+        : isFormData
+          ? (body as FormData)
+          : JSON.stringify(body),
+    });
+
+    // Keep the entire 419 refresh-and-retry sequence inside the request
+    // lifecycle so an auth transition cannot overtake its Set-Cookie response.
+    if (response.status === 419 && !isRetry) {
+      await refreshCsrfShared(true);
+      return apiRequest<T>(method, path, body, init, true, true);
+    }
+
+    const payload = await parseJson(response);
+
+    if (!response.ok) {
+      const errorBody = (payload ?? {}) as {
+        message?: string;
+        code?: string;
+        errors?: Record<string, string[]>;
+        request_id?: string;
+      };
+      throw new ApiError(
+        errorBody.message || 'Request failed.',
+        response.status,
+        errorBody.code || 'HTTP_ERROR',
+        errorBody.errors,
+        errorBody.request_id,
+      );
+    }
+
+    if (payload === null || payload === undefined) {
+      return undefined as T;
+    }
+
+    const success = payload as ApiSuccess<T>;
+    return success.data;
+  }, allowDuringTransition);
 }
 
-export function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
-  return apiRequest<T>('GET', path, undefined, init);
+export function apiGet<T>(
+  path: string,
+  init?: RequestInit,
+  allowDuringTransition = false,
+): Promise<T> {
+  return apiRequest<T>('GET', path, undefined, init, false, allowDuringTransition);
 }
 
 /** Like apiGet but also returns envelope meta (pagination, aggregates). */
@@ -159,62 +169,98 @@ export async function apiGetWithMeta<T>(
   path: string,
   init?: RequestInit,
   isRetry = false,
+  allowDuringTransition = false,
 ): Promise<{ data: T; meta: Record<string, unknown> }> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    ...(init?.headers as Record<string, string> | undefined),
-  };
-  const xsrf = readCookie('XSRF-TOKEN');
-  if (xsrf) {
-    headers['X-XSRF-TOKEN'] = xsrf;
-  }
-
-  const response = await fetch(`${API_BASE}${path}`, {
-    credentials: 'same-origin',
-    ...init,
-    method: 'GET',
-    headers,
-  });
-
-  // If 419 (CSRF token expired / mismatch), refresh token once and retry
-  if (response.status === 419 && !isRetry) {
-    await refreshCsrfShared();
-    return apiGetWithMeta<T>(path, init, true);
-  }
-
-  const payload = await parseJson(response);
-  if (!response.ok) {
-    const errorBody = (payload ?? {}) as {
-      message?: string;
-      code?: string;
-      errors?: Record<string, string[]>;
-      request_id?: string;
+  return sessionRequestCoordinator.request(async () => {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...(init?.headers as Record<string, string> | undefined),
     };
-    throw new ApiError(
-      errorBody.message || 'Request failed.',
-      response.status,
-      errorBody.code || 'HTTP_ERROR',
-      errorBody.errors,
-      errorBody.request_id,
-    );
-  }
+    const xsrf = readCookie('XSRF-TOKEN');
+    if (xsrf) {
+      headers['X-XSRF-TOKEN'] = xsrf;
+    }
 
-  const success = (payload ?? {}) as ApiSuccess<T>;
-  return { data: success.data, meta: success.meta ?? {} };
+    const response = await fetch(`${API_BASE}${path}`, {
+      credentials: 'same-origin',
+      ...init,
+      method: 'GET',
+      headers,
+    });
+
+    if (response.status === 419 && !isRetry) {
+      await refreshCsrfShared(true);
+      return apiGetWithMeta<T>(path, init, true, true);
+    }
+
+    const payload = await parseJson(response);
+    if (!response.ok) {
+      const errorBody = (payload ?? {}) as {
+        message?: string;
+        code?: string;
+        errors?: Record<string, string[]>;
+        request_id?: string;
+      };
+      throw new ApiError(
+        errorBody.message || 'Request failed.',
+        response.status,
+        errorBody.code || 'HTTP_ERROR',
+        errorBody.errors,
+        errorBody.request_id,
+      );
+    }
+
+    const success = (payload ?? {}) as ApiSuccess<T>;
+    return { data: success.data, meta: success.meta ?? {} };
+  }, allowDuringTransition);
 }
 
-export function apiPost<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
-  return apiRequest<T>('POST', path, body, init);
+export function apiPost<T>(
+  path: string,
+  body?: unknown,
+  init?: RequestInit,
+  allowDuringTransition = false,
+): Promise<T> {
+  return apiRequest<T>('POST', path, body, init, false, allowDuringTransition);
 }
 
-export function apiPatch<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
-  return apiRequest<T>('PATCH', path, body, init);
+export function apiPatch<T>(
+  path: string,
+  body?: unknown,
+  init?: RequestInit,
+  allowDuringTransition = false,
+): Promise<T> {
+  return apiRequest<T>('PATCH', path, body, init, false, allowDuringTransition);
 }
 
-export function apiPut<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
-  return apiRequest<T>('PUT', path, body, init);
+export function apiPut<T>(
+  path: string,
+  body?: unknown,
+  init?: RequestInit,
+  allowDuringTransition = false,
+): Promise<T> {
+  return apiRequest<T>('PUT', path, body, init, false, allowDuringTransition);
 }
 
-export function apiDelete<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
-  return apiRequest<T>('DELETE', path, body, init);
+export function apiDelete<T>(
+  path: string,
+  body?: unknown,
+  init?: RequestInit,
+  allowDuringTransition = false,
+): Promise<T> {
+  return apiRequest<T>('DELETE', path, body, init, false, allowDuringTransition);
+}
+
+/** Use for exceptional same-origin API endpoints with custom response handling. */
+export function apiFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  allowDuringTransition = false,
+): Promise<Response> {
+  return sessionRequestCoordinator.request(() => fetch(input, init), allowDuringTransition);
+}
+
+/** Run a login/logout operation after all earlier API responses have settled. */
+export function withSessionTransition<T>(operation: () => Promise<T>): Promise<T> {
+  return sessionRequestCoordinator.transition(operation);
 }

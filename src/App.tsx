@@ -546,14 +546,19 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    // Start the request barrier synchronously, then unmount the Admin UI so
+    // its polling/effects cannot enqueue more protected requests during logout.
+    const logoutRequest = logout();
+    setCurrentUser(null);
+    setCurrentView('public');
+    setCustomers([]);
+    setOrders([]);
+
     try {
-      await logout();
+      await logoutRequest;
     } catch {
       // Session may already be gone.
     }
-    setCurrentUser(null);
-    setCustomers([]);
-    setOrders([]);
   };
 
   const handleEnterAdminClick = () => {

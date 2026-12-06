@@ -191,50 +191,17 @@ function safeCookieMetadata(headerValue) {
   return metadata;
 }
 
-async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, responseEvents) {
+async function logoutThroughAdminUi(page, browserName, cycle, cookieEvents, responseEvents) {
   const logoutResponsePromise = page.waitForResponse(
     (response) => response.url().includes('/api/v1/auth/logout') && response.request().method() === 'POST',
     { timeout: 30000 },
   );
-  const result = await page.evaluate(async () => {
-    const csrfResponse = await fetch('/sanctum/csrf-cookie', {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-    });
-    if (!csrfResponse.ok) {
-      return { csrfStatus: csrfResponse.status, logoutStatus: null, meStatus: null };
-    }
 
-    const xsrfCookie = document.cookie
-      .split('; ')
-      .find((row) => row.startsWith('XSRF-TOKEN='));
-    if (!xsrfCookie) {
-      return { csrfStatus: csrfResponse.status, logoutStatus: null, meStatus: null };
-    }
-
-    const xsrf = decodeURIComponent(xsrfCookie.slice('XSRF-TOKEN='.length));
-    const logoutResponse = await fetch('/api/v1/auth/logout', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        Accept: 'application/json',
-        'X-XSRF-TOKEN': xsrf,
-      },
-    });
-
-    const meResponse = await fetch('/api/v1/me', {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-    });
-
-    return {
-      csrfStatus: csrfResponse.status,
-      logoutStatus: logoutResponse.status,
-      meStatus: meResponse.status,
-    };
-  });
+  // Exercise the real Admin UI logout path. The frontend must drain pending
+  // same-origin API responses before sending this request.
+  const logoutButton = page.getByRole('button', { name: 'خروج از پنل مدیریت' });
+  await logoutButton.waitFor({ state: 'visible', timeout: 15000 });
+  await logoutButton.click();
 
   const logoutResponse = await logoutResponsePromise;
   const logoutSetCookies = (await logoutResponse.headersArray())
@@ -242,23 +209,30 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, r
     .map((header) => safeCookieMetadata(header.value))
     .filter((cookie) => cookie.name.startsWith('remember_web_'));
 
-  if (result.csrfStatus !== 204 || result.logoutStatus !== 200) {
+  if (logoutResponse.status() !== 200) {
     console.log(JSON.stringify({
       browser: browserName,
       cycle,
       event: 'logout_endpoint_failed',
-      csrfStatus: result.csrfStatus,
-      logoutStatus: result.logoutStatus,
-      immediateMeStatus: result.meStatus,
+      logoutStatus: logoutResponse.status(),
     }));
     throw new Error(
-      `${browserName} cycle ${cycle}: logout endpoint failed (csrf=${result.csrfStatus}, logout=${result.logoutStatus}).`,
+      `${browserName} cycle ${cycle}: UI logout returned HTTP ${logoutResponse.status()}.`,
     );
   }
 
-  // Authenticated Admin API responses can still be in flight when logout
-  // completes. Give those responses time to finish, then verify that neither
-  // a late Admin success, remember-cookie refresh, or recaller can restore the session.
+  const immediateMeStatus = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/me', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    return response.status;
+  });
+
+  // Let any response that escaped the client-side request barrier become
+  // observable before the next cycle attempts a fresh login in this context.
   await page.waitForTimeout(1200);
   const postIdleMeStatus = await page.evaluate(async () => {
     const response = await fetch('/api/v1/me', {
@@ -269,6 +243,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, r
     });
     return response.status;
   });
+
   const browserCookies = await page.context().cookies(baseUrl);
   const rememberCookies = browserCookies
     .filter((cookie) => cookie.name.startsWith('remember_web_'))
@@ -296,7 +271,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, r
 
   if (
     !logoutObserved ||
-    result.meStatus !== 401 ||
+    immediateMeStatus !== 401 ||
     postIdleMeStatus !== 401 ||
     rememberCookies.length > 0 ||
     lateAdminSuccessResponses.length > 0
@@ -304,8 +279,8 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, r
     console.log(JSON.stringify({
       browser: browserName,
       cycle,
-      event: 'admin_session_not_durable_after_logout',
-      immediateMeStatus: result.meStatus,
+      event: 'admin_session_not_durable_after_ui_logout',
+      immediateMeStatus,
       postIdleMeStatus,
       rememberCookies,
       sessionCookies,
@@ -315,7 +290,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, r
       recentAuthCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
     }));
     throw new Error(
-      `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (logoutObserved=${logoutObserved}, immediateMe=${result.meStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
+      `${browserName} cycle ${cycle}: UI logout was not durable after pending API responses (logoutObserved=${logoutObserved}, immediateMe=${immediateMeStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
     );
   }
 }
@@ -328,9 +303,9 @@ async function runBrowser(browserName, browserType) {
 
   try {
     for (let cycle = 1; cycle <= cycles; cycle += 1) {
-      // Use a fresh document for each cycle. Logout is intentionally performed
-      // through the real same-origin API; closing the page also clears any
-      // stale in-memory SPA auth state before the next protected-route entry.
+      // Reuse the browser context across cycles so cookie state persists.
+      // Each cycle exercises the real Admin UI logout and the next cycle's
+      // fresh protected-route login in that same browser context.
       const page = await context.newPage();
       const cookieEvents = [];
       const responseEvents = [];
@@ -364,7 +339,7 @@ async function runBrowser(browserName, browserType) {
 
       try {
         await login(page, browserName, cycle);
-        await logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, responseEvents);
+        await logoutThroughAdminUi(page, browserName, cycle, cookieEvents, responseEvents);
       } finally {
         await page.close();
       }
