@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property bool $tracks_daily_stock
  * @property bool $is_available
  * @property Carbon|null $archived_at
+ * @property-read MenuCategory|null $category
  * @property-read DailyInventory|null $todayInventory
  * @property-read Collection<int, MenuItemOption> $options
  */

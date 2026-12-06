@@ -6,14 +6,19 @@ use App\Enums\ClubVoucherStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ClubOffer;
 use App\Models\ClubQrCode;
+use App\Models\ClubReferral;
+use App\Models\ClubReviewRequest;
 use App\Models\ClubSetting;
 use App\Models\ClubVoucher;
 use App\Models\Customer;
 use App\Models\User;
 use App\Services\Club\ClubEnrollmentService;
+use App\Services\Club\ClubMenuAssistantService;
+use App\Services\Club\ClubReviewService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 final class ClubPublicController extends Controller
 {
@@ -93,10 +98,22 @@ final class ClubPublicController extends Controller
             ->limit(20)
             ->get();
 
+        $referralCounts = ClubReferral::query()
+            ->where('referrer_customer_id', $customer->id)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         return ApiResponse::success([
             'enabled' => $settings->is_enabled,
             'referral_token' => $referralToken,
             'referral_url' => url('/c/'.$referralToken),
+            'referrals' => [
+                'pending' => (int) ($referralCounts['pending'] ?? 0),
+                'qualified' => (int) ($referralCounts['qualified'] ?? 0),
+                'rewarded' => (int) ($referralCounts['rewarded'] ?? 0),
+                'total' => (int) $referralCounts->sum(),
+            ],
             'birth_date' => $customer->birth_date?->toDateString(),
             'sms_marketing' => [
                 'consent_at' => $customer->sms_marketing_consent_at?->toIso8601String(),
@@ -147,6 +164,81 @@ final class ClubPublicController extends Controller
         $customer->forceFill(['birth_date' => $validated['birth_date']])->save();
 
         return ApiResponse::success(['birth_date' => $customer->birth_date?->toDateString()]);
+    }
+
+    public function review(string $token, ClubReviewService $reviews): JsonResponse
+    {
+        $settings = ClubSetting::current();
+        if (! $settings->is_enabled || ! $settings->review_request_enabled) {
+            abort(404);
+        }
+
+        /** @var ClubReviewRequest|null $review */
+        $review = ClubReviewRequest::query()->where('token', $token)->first();
+        if ($review === null) {
+            abort(404);
+        }
+
+        return ApiResponse::success($reviews->publicPayload($review));
+    }
+
+    public function submitReview(Request $request, string $token, ClubReviewService $reviews): JsonResponse
+    {
+        $validated = $request->validate([
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'comment' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $result = $reviews->submit(
+            $token,
+            (int) $validated['rating'],
+            isset($validated['comment']) ? trim((string) $validated['comment']) : null,
+        );
+
+        return ApiResponse::success([
+            'status' => $result['request']->status,
+            'rating' => $result['request']->rating,
+            'google_review_url' => $result['google_review_url'],
+            'redirect_recommended' => $result['redirect_recommended'],
+        ]);
+    }
+
+    public function reviewGoogleRedirect(string $token, ClubReviewService $reviews): JsonResponse
+    {
+        $settings = ClubSetting::current();
+        if (! $settings->is_enabled) {
+            abort(404);
+        }
+
+        /** @var ClubReviewRequest|null $review */
+        $review = ClubReviewRequest::query()->where('token', $token)->first();
+        if ($review === null) {
+            abort(404);
+        }
+
+        $reviews->markGoogleRedirect($review);
+
+        return ApiResponse::success(['url' => $settings->google_review_url]);
+    }
+
+    public function menuAssistant(Request $request, ClubMenuAssistantService $assistant): JsonResponse
+    {
+        $settings = ClubSetting::current();
+        if (! $settings->is_enabled || ! $settings->menu_assistant_enabled) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'budget' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'preference' => ['nullable', Rule::in(['popular', 'cheap', 'chef', 'vegetarian'])],
+            'query' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        return ApiResponse::success($assistant->suggest([
+            'budget' => $validated['budget'] ?? null,
+            'preference' => $validated['preference'] ?? null,
+            'query' => $validated['query'] ?? null,
+        ]));
     }
 
     /**

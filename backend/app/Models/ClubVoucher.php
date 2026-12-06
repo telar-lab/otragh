@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
+ * @property-read Customer|null $customer
  * @property int $id
  * @property string $public_code
  * @property int $customer_id
@@ -19,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $expires_at
  * @property Carbon|null $used_at
  * @property int|null $used_order_id
+ * @property Carbon|null $reminded_at
  * @property string|null $issued_reason
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -35,6 +37,7 @@ class ClubVoucher extends Model
         'expires_at',
         'used_at',
         'used_order_id',
+        'reminded_at',
         'issued_reason',
     ];
 
@@ -45,6 +48,7 @@ class ClubVoucher extends Model
             'status' => ClubVoucherStatus::class,
             'expires_at' => 'datetime',
             'used_at' => 'datetime',
+            'reminded_at' => 'datetime',
         ];
     }
 

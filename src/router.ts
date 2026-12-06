@@ -14,14 +14,16 @@ export interface PaymentCallbackParams {
 
 export interface AppRoute {
   path: string;
-  view: 'public' | 'admin' | 'pay';
-  adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'logs' | 'settings';
+  view: 'public' | 'admin' | 'pay' | 'club' | 'review';
+  adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'logs' | 'settings';
   showAuthModal: boolean;
   showAccountModal: boolean;
   accountTab: 'orders' | 'loyalty' | 'addresses' | 'profile';
   invoiceNumber: string | null;
   paymentLinkToken: string | null;
   paymentCallback: PaymentCallbackParams | null;
+  clubToken?: string | null;
+  reviewToken?: string | null;
 }
 
 export function getCurrentPath(): string {
@@ -143,11 +145,63 @@ export function parseRoute(path: string): AppRoute {
     }
   }
 
+  // Customer club landing: /c/{qr_or_referral_token}
+  if (clean.startsWith('/c/')) {
+    const rawToken = rawPath.slice('/c/'.length).split('/')[0] ?? '';
+    let decodedToken = rawToken;
+    try {
+      decodedToken = decodeURIComponent(rawToken);
+    } catch {
+      decodedToken = rawToken;
+    }
+    if (/^[A-Za-z0-9]{8,40}$/.test(decodedToken)) {
+      return {
+        path: `/c/${decodedToken}`,
+        view: 'club',
+        adminTab: 'reports',
+        showAuthModal: false,
+        showAccountModal: false,
+        accountTab: 'orders',
+        invoiceNumber: null,
+        paymentLinkToken: null,
+        paymentCallback: null,
+        clubToken: decodedToken,
+        reviewToken: null,
+      };
+    }
+  }
+
+  // Review request page: /r/{token}
+  if (clean.startsWith('/r/')) {
+    const rawToken = rawPath.slice('/r/'.length).split('/')[0] ?? '';
+    let decodedToken = rawToken;
+    try {
+      decodedToken = decodeURIComponent(rawToken);
+    } catch {
+      decodedToken = rawToken;
+    }
+    if (/^[A-Za-z0-9]{16,40}$/.test(decodedToken)) {
+      return {
+        path: `/r/${decodedToken}`,
+        view: 'review',
+        adminTab: 'reports',
+        showAuthModal: false,
+        showAccountModal: false,
+        accountTab: 'orders',
+        invoiceNumber: null,
+        paymentLinkToken: null,
+        paymentCallback: null,
+        clubToken: null,
+        reviewToken: decodedToken,
+      };
+    }
+  }
+
   // Admin routes
   if (clean.startsWith('/admin')) {
     const parts = clean.split('/');
     const tabArg = parts[2] || 'reports';
-    const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'logs', 'settings'];
+    const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'logs', 'settings'];
     const adminTab = validTabs.includes(tabArg)
       ? (tabArg as AppRoute['adminTab'])
       : 'reports';

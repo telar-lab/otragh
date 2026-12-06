@@ -109,6 +109,12 @@ class Customer extends Model
         return $this->hasMany(Order::class);
     }
 
+    /** @return HasMany<ClubVoucher, $this> */
+    public function clubVouchers(): HasMany
+    {
+        return $this->hasMany(ClubVoucher::class);
+    }
+
     public function isClaimed(): bool
     {
         return $this->claimed_at !== null && $this->user_id !== null;

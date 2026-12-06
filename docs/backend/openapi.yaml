@@ -71,6 +71,88 @@ paths:
           description: Stored birth date
         '422':
           description: Invalid or already set birth date
+  /club/reviews/{token}:
+    get:
+      summary: Public single-use review request (rating page)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Review state, rating, comment and the Google review link
+        '404':
+          description: Club disabled, review requests disabled or unknown token
+    post:
+      summary: Submit a rating and optional comment
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+                  maxLength: 2000
+      responses:
+        '200':
+          description: Recorded rating plus the Google link (never gated by rating)
+        '404':
+          description: Unknown token or disabled club
+        '422':
+          description: Invalid payload or already answered
+  /club/reviews/{token}/google-redirect:
+    post:
+      summary: Record that the guest opened the Google review page
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Configured Google review URL
+        '404':
+          description: Unknown token or disabled club
+  /club/menu-assistant:
+    post:
+      summary: Rule-based menu assistant suggestions for available items
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                budget:
+                  type: integer
+                  minimum: 0
+                preference:
+                  type: string
+                  enum: [popular, cheap, chef, vegetarian]
+                query:
+                  type: string
+                  maxLength: 120
+      responses:
+        '200':
+          description: Persian reply plus up to four real menu items
+        '404':
+          description: Club or menu assistant disabled
   /admin/club/settings:
     get:
       summary: Read club settings
@@ -149,6 +231,42 @@ paths:
           description: Revoked voucher
         '422':
           description: Voucher is not revocable
+  /admin/club/referrals:
+    get:
+      summary: List referral relationships
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Paginated referrals with optional status filter
+  /admin/club/referrals/{referral}/qualify:
+    post:
+      summary: Manually qualify a referral and issue both rewards
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Rewarded referral with both voucher ids
+        '422':
+          description: Referral was rejected
+  /admin/club/referrals/{referral}/reject:
+    post:
+      summary: Reject a referral with a reason
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Rejected referral
+        '422':
+          description: Rewarded referrals cannot be rejected
+  /admin/club/review-requests:
+    get:
+      summary: List review requests and private feedback
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Paginated review requests with optional status and max_rating filters
   /admin/club/stats:
     get:
       summary: Club dashboard counters

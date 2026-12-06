@@ -80,6 +80,10 @@ Route::prefix('v1')->group(function (): void {
     Route::prefix('club')->group(function (): void {
         Route::get('/config', [ClubPublicController::class, 'config']);
         Route::get('/qr/{token}', [ClubPublicController::class, 'qr'])->middleware('throttle:60,1');
+        Route::get('/reviews/{token}', [ClubPublicController::class, 'review'])->middleware('throttle:60,1');
+        Route::post('/reviews/{token}', [ClubPublicController::class, 'submitReview'])->middleware('throttle:20,1');
+        Route::post('/reviews/{token}/google-redirect', [ClubPublicController::class, 'reviewGoogleRedirect'])->middleware('throttle:20,1');
+        Route::post('/menu-assistant', [ClubPublicController::class, 'menuAssistant'])->middleware('throttle:20,1');
     });
 
     Route::get('/payments/zibal/callback', ZibalCallbackController::class);
@@ -155,6 +159,10 @@ Route::prefix('v1')->group(function (): void {
                 Route::patch('/qr-codes/{qrCode}', [AdminClubController::class, 'updateQrCode']);
                 Route::get('/vouchers', [AdminClubController::class, 'vouchers']);
                 Route::post('/vouchers/{voucher}/revoke', [AdminClubController::class, 'revokeVoucher']);
+                Route::get('/referrals', [AdminClubController::class, 'referrals']);
+                Route::post('/referrals/{referral}/qualify', [AdminClubController::class, 'qualifyReferral']);
+                Route::post('/referrals/{referral}/reject', [AdminClubController::class, 'rejectReferral']);
+                Route::get('/review-requests', [AdminClubController::class, 'reviewRequests']);
                 Route::get('/stats', [AdminClubController::class, 'stats']);
             });
             Route::post('/operations/prelaunch-reset', [AdminPrelaunchResetController::class, 'store']);

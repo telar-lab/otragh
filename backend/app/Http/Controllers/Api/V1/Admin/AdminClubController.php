@@ -12,11 +12,13 @@ use App\Models\ClubSetting;
 use App\Models\ClubVoucher;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Club\ClubReferralService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class AdminClubController extends Controller
 {
@@ -318,6 +320,131 @@ final class AdminClubController extends Controller
                 'google_redirects' => ClubReviewRequest::query()->whereNotNull('redirected_to_google_at')->count(),
             ],
         ]);
+    }
+
+    public function referrals(Request $request): JsonResponse
+    {
+        $this->guardAdmin($request);
+
+        $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
+        $query = ClubReferral::query()
+            ->with([
+                'referrer:id,name,normalized_phone',
+                'referee:id,name,normalized_phone',
+            ])
+            ->orderByDesc('id');
+
+        if ($request->filled('status')) {
+            $query->where('status', (string) $request->query('status'));
+        }
+
+        $paginator = $query->paginate($perPage);
+
+        return ApiResponse::success(
+            collect($paginator->items())->map(fn (ClubReferral $referral): array => [
+                'id' => $referral->id,
+                'status' => $referral->status->value,
+                'referrer' => $referral->referrer?->only(['id', 'name', 'normalized_phone']),
+                'referee' => $referral->referee?->only(['id', 'name', 'normalized_phone']),
+                'qualified_at' => $referral->qualified_at?->toIso8601String(),
+                'rejected_reason' => $referral->rejected_reason,
+                'referrer_voucher_id' => $referral->referrer_voucher_id,
+                'referee_voucher_id' => $referral->referee_voucher_id,
+                'created_at' => $referral->created_at?->toIso8601String(),
+            ])->all(),
+            [
+                'page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ],
+        );
+    }
+
+    public function qualifyReferral(Request $request, ClubReferral $referral, ClubReferralService $service): JsonResponse
+    {
+        $this->guardAdmin($request);
+
+        if ($referral->status->value === 'rejected') {
+            return ApiResponse::error('A rejected referral cannot be qualified.', 'referral_rejected', 422);
+        }
+
+        if ($referral->status->value === 'pending') {
+            $referral->forceFill([
+                'status' => 'qualified',
+                'qualified_at' => now('UTC'),
+            ])->save();
+        }
+
+        $rewarded = $service->reward($referral, $request->user());
+
+        return ApiResponse::success([
+            'id' => $rewarded->id,
+            'status' => $rewarded->status->value,
+            'referrer_voucher_id' => $rewarded->referrer_voucher_id,
+            'referee_voucher_id' => $rewarded->referee_voucher_id,
+        ]);
+    }
+
+    public function rejectReferral(Request $request, ClubReferral $referral, ClubReferralService $service): JsonResponse
+    {
+        $this->guardAdmin($request);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        try {
+            $rejected = $service->reject($referral, (string) $validated['reason'], $request->user());
+        } catch (ValidationException $exception) {
+            return ApiResponse::error('A rewarded referral cannot be rejected.', 'referral_rewarded', 422);
+        }
+
+        return ApiResponse::success([
+            'id' => $rejected->id,
+            'status' => $rejected->status->value,
+            'rejected_reason' => $rejected->rejected_reason,
+        ]);
+    }
+
+    public function reviewRequests(Request $request): JsonResponse
+    {
+        $this->guardAdmin($request);
+
+        $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
+        $query = ClubReviewRequest::query()
+            ->with(['order:id,order_number', 'customer:id,name'])
+            ->orderByDesc('id');
+
+        if ($request->filled('status')) {
+            $query->where('status', (string) $request->query('status'));
+        }
+
+        if ($request->filled('max_rating')) {
+            $query->whereNotNull('rating')->where('rating', '<=', (int) $request->query('max_rating'));
+        }
+
+        $paginator = $query->paginate($perPage);
+
+        return ApiResponse::success(
+            collect($paginator->items())->map(fn (ClubReviewRequest $review): array => [
+                'id' => $review->id,
+                'order_number' => $review->order?->order_number,
+                'customer_name' => $review->customer?->name,
+                'status' => $review->status,
+                'rating' => $review->rating,
+                'comment' => $review->comment,
+                'sent_at' => $review->sent_at?->toIso8601String(),
+                'answered_at' => $review->answered_at?->toIso8601String(),
+                'redirected_to_google_at' => $review->redirected_to_google_at?->toIso8601String(),
+            ])->all(),
+            [
+                'page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ],
+        );
     }
 
     /**

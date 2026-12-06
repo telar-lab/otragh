@@ -11,6 +11,8 @@ import { fetchStorefrontSnapshot } from './api/storefront';
 import { fetchMe, logout, purgeLegacyLocalStorage } from './api/session';
 import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
+import { ClubLandingPage } from './components/club/ClubLandingPage';
+import { ClubReviewPage } from './components/club/ClubReviewPage';
 import { useAppRoute, navigate, invoiceReturnPath, loginPathForInvoice } from './router';
 import { installFormErrorLogging } from './utils';
 import { clearAdminPosDraft } from './utils/posDraftStorage';
@@ -230,8 +232,14 @@ export default function App() {
   }, [currentUser]);
 
   const [route] = useAppRoute();
-  const [currentView, setCurrentView] = useState<'public' | 'admin' | 'pay'>(() =>
-    route.view === 'pay' && route.paymentLinkToken ? 'pay' : 'public',
+  const [currentView, setCurrentView] = useState<'public' | 'admin' | 'pay' | 'club' | 'review'>(() =>
+    route.view === 'pay' && route.paymentLinkToken
+      ? 'pay'
+      : route.view === 'club' && route.clubToken
+        ? 'club'
+        : route.view === 'review' && route.reviewToken
+          ? 'review'
+          : 'public',
   );
   const [showAuthModal, setShowAuthModal] = useState(false);
 
@@ -274,6 +282,16 @@ export default function App() {
   }, [mergeCategoryColors]);
 
   useEffect(() => {
+    if (route.view === 'club' && route.clubToken) {
+      setCurrentView('club');
+      setShowAuthModal(false);
+      return;
+    }
+    if (route.view === 'review' && route.reviewToken) {
+      setCurrentView('review');
+      setShowAuthModal(false);
+      return;
+    }
     if (route.view === 'pay' && route.paymentLinkToken) {
       setCurrentView('pay');
       setShowAuthModal(false);
@@ -397,10 +415,21 @@ export default function App() {
     setCurrentUser(user);
     setShowAuthModal(false);
     const invoicePath = invoiceReturnPath(route.invoiceNumber);
+
+    let pendingClubToken: string | null = null;
+    try {
+      pendingClubToken = sessionStorage.getItem('club_pending_token');
+      if (pendingClubToken) sessionStorage.removeItem('club_pending_token');
+    } catch {
+      pendingClubToken = null;
+    }
+
     if (user.role === 'admin') {
       navigate('/admin');
     } else if (invoicePath) {
       navigate(invoicePath);
+    } else if (pendingClubToken) {
+      navigate(`/c/${encodeURIComponent(pendingClubToken)}`);
     } else if (route.path === '/login' || route.path === '/auth') {
       navigate('/');
     }
@@ -476,6 +505,23 @@ export default function App() {
             </div>
           </div>
         )
+      ) : currentView === 'club' && route.clubToken ? (
+        <ClubLandingPage
+          token={route.clubToken}
+          currentUser={currentUser}
+          onLogin={() => {
+            try {
+              sessionStorage.setItem('club_pending_token', route.clubToken ?? '');
+            } catch {
+              // ignore storage errors
+            }
+            navigate('/login');
+            setShowAuthModal(true);
+          }}
+          onGoMenu={() => navigate('/')}
+        />
+      ) : currentView === 'review' && route.reviewToken ? (
+        <ClubReviewPage token={route.reviewToken} onGoMenu={() => navigate('/')} />
       ) : currentView === 'public' ? (
         <PublicView
           menuItems={menuItems}

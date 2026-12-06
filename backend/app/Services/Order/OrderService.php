@@ -28,6 +28,8 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CatalogCache;
 use App\Services\Checkout\CheckoutQuoteService;
+use App\Services\Club\ClubReferralService;
+use App\Services\Club\ClubReviewService;
 use App\Services\Payment\PaymentService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
@@ -45,6 +47,8 @@ final class OrderService
         private readonly AuditLogger $auditLogger,
         private readonly CatalogCache $catalogCache,
         private readonly PaymentService $payments,
+        private readonly ClubReferralService $clubReferrals,
+        private readonly ClubReviewService $clubReviews,
     ) {}
 
     /**
@@ -227,7 +231,7 @@ final class OrderService
         $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
         $paymentMethod = PaymentMethod::from($input['payment_method']);
 
-        return DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
+        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
             $lines = [];
             $subtotal = 0;
             foreach ($input['items'] as $index => $row) {
@@ -324,6 +328,11 @@ final class OrderService
 
             return $order->load(['items.options', 'customer', 'salesChannel']);
         });
+
+        // A paid POS sale is a successful order: qualify any pending friend referral.
+        $this->clubReferrals->qualifyForOrder($order, $admin);
+
+        return $order;
     }
 
     public function cancel(Order $order, string $reason, User $actor): Order
@@ -389,7 +398,7 @@ final class OrderService
             ]);
         }
 
-        return DB::transaction(function () use ($order, $toStatus, $reason, $estimatedReadyAt, $actor, $from): Order {
+        $updated = DB::transaction(function () use ($order, $toStatus, $reason, $estimatedReadyAt, $actor, $from): Order {
             if ($toStatus === OrderStatus::Cancelled) {
                 $this->reverseInventoryAndCoupon($order, $reason ?? 'admin_transition', $actor);
                 $order->forceFill([
@@ -427,6 +436,13 @@ final class OrderService
 
             return $order->fresh(['items.options', 'statusHistory', 'redemption']);
         });
+
+        if ($toStatus === OrderStatus::Completed) {
+            $this->clubReferrals->qualifyForOrder($updated, $actor);
+            $this->clubReviews->scheduleForOrder($updated);
+        }
+
+        return $updated;
     }
 
     /**

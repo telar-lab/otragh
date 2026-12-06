@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\SmsMessageStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\SmsMessage;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -42,6 +43,24 @@ final class SmsIrWebhookController extends Controller
                             : $message->failure_reason,
                     ])->save();
                 }
+            }
+        }
+
+        $incomingText = trim((string) ($request->input('message') ?? $request->input('text') ?? $request->input('body') ?? ''));
+        $incomingPhone = (string) ($request->input('mobile') ?? $request->input('phone') ?? $request->input('number') ?? '');
+        $optOutKeywords = ['لغو', 'لغو11', '11', 'stop', 'unsubscribe'];
+
+        if ($incomingPhone !== '' && in_array(mb_strtolower($incomingText), $optOutKeywords, true)) {
+            $normalized = preg_replace('/\D+/', '', $incomingPhone);
+            if (is_string($normalized) && $normalized !== '') {
+                Customer::query()
+                    ->where('normalized_phone', $normalized)
+                    ->whereNull('archived_at')
+                    ->update([
+                        'sms_marketing_opt_out_at' => now('UTC'),
+                        'sms_marketing_consent_source' => 'sms_keyword',
+                        'updated_at' => now('UTC'),
+                    ]);
             }
         }
 

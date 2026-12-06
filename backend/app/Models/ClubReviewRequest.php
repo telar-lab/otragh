@@ -8,6 +8,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
+ * @property-read Customer|null $customer
+ * @property-read Order|null $order
  * @property int $id
  * @property int $order_id
  * @property int $customer_id
