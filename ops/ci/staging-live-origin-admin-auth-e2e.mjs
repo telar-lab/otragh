@@ -78,6 +78,7 @@ async function login(page, browserName, cycle) {
   await passwordField.waitFor({ state: 'visible', timeout: 10000 });
   const signInForm = page.locator('form').filter({ has: usernameField });
 
+  let successfulLoginResponse = null;
   for (let attempt = 0; attempt <= maxRateLimitRetries; attempt += 1) {
     await usernameField.fill(username);
     await passwordField.fill(password);
@@ -89,7 +90,10 @@ async function login(page, browserName, cycle) {
     await signInForm.locator('button[type="submit"]').click();
     const loginResponse = await loginResponsePromise;
 
-    if (loginResponse.status() === 200) break;
+    if (loginResponse.status() === 200) {
+      successfulLoginResponse = loginResponse;
+      break;
+    }
 
     if (loginResponse.status() === 429 && attempt < maxRateLimitRetries) {
       const retryAfterHeader = await loginResponse.headerValue('retry-after');
@@ -121,7 +125,10 @@ async function login(page, browserName, cycle) {
     );
   }
 
-  const loginSetCookies = (await loginResponse.headersArray())
+  if (!successfulLoginResponse) {
+    throw new Error(`${browserName} cycle ${cycle}: login did not produce a successful response.`);
+  }
+  const loginSetCookies = (await successfulLoginResponse.headersArray())
     .filter((header) => header.name.toLowerCase() === 'set-cookie')
     .map((header) => safeCookieMetadata(header.value))
     .filter((cookie) => cookie.name.toLowerCase().includes('session') || cookie.name.startsWith('remember_web_'));
@@ -156,7 +163,7 @@ async function login(page, browserName, cycle) {
       browser: browserName,
       cycle,
       event: 'admin_session_confirmation_failed_after_successful_login',
-      loginStatus: loginResponse.status(),
+      loginStatus: successfulLoginResponse.status(),
       navigationStatus,
       observedResponses,
       loginSetCookies,
