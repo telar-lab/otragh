@@ -190,3 +190,8 @@ Do not ask the owner to collect browser DevTools, HAR, cookies, tokens, or routi
 ## Admin session investigation — current checkpoint (2026-12-06)
 
 The current fix and exact-head CI evidence are recorded in [docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md). PR #196 adds Laravel route-level session blocking for Admin/auth routes to prevent concurrent authenticated responses from overwriting logout/session state. Exact-head CI #47638114442 passed. The real-origin acceptance workflow is manual-only after approved Staging deployment; no deployment has occurred and Production remains frozen. Future agents must preserve this distinction: CI green is not post-deployment runtime acceptance.
+
+
+## Admin session fix — merged checkpoint (2026-12-06)
+
+PR #196 is merged to `develop` at `bd2a84174ffdfba777d94234275f8999a88b0e72`. Post-merge CI #47638649788 passed all gates, including the MySQL session lock test. Live-origin workflow #47638649871 passed syntax validation and skipped the deployed-Staging test by design; dispatch it only after the approved Staging deployment. The code-level fix is merged but runtime acceptance is still pending. Read the full [Admin session reliability handoff](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md). Production remains frozen.
