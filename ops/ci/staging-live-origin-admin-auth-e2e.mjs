@@ -211,7 +211,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, r
 
   // Authenticated Admin API responses can still be in flight when logout
   // completes. Give those responses time to finish, then verify that neither
-  // a late remember-cookie refresh nor the recaller can restore the session.
+  // a late Admin success, remember-cookie refresh, or recaller can restore the session.
   await page.waitForTimeout(1200);
   const postIdleMeStatus = await page.evaluate(async () => {
     const response = await fetch('/api/v1/me', {
@@ -257,7 +257,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, r
     console.log(JSON.stringify({
       browser: browserName,
       cycle,
-      event: 'remember_cookie_survived_logout',
+      event: 'admin_session_not_durable_after_logout',
       immediateMeStatus: result.meStatus,
       postIdleMeStatus,
       rememberCookies,
@@ -268,7 +268,7 @@ async function logoutThroughSameOrigin(page, browserName, cycle, cookieEvents, r
       recentAuthCookieResponses: cookieEvents.filter((event) => event.cookies.length > 0).slice(-30),
     }));
     throw new Error(
-      `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (immediateMe=${result.meStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
+      `${browserName} cycle ${cycle}: logout was not durable after in-flight Admin responses (logoutObserved=${logoutObserved}, immediateMe=${result.meStatus}, postIdleMe=${postIdleMeStatus}, rememberCookies=${rememberCookies.length}, lateAdminSuccesses=${lateAdminSuccessResponses.length}).`,
     );
   }
 }
