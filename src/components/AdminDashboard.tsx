@@ -16,6 +16,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { SalesQtyStepper } from './SalesQtyStepper';
 import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
+import { AdminClubPanel } from './AdminClubPanel';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
@@ -142,7 +143,7 @@ interface AdminDashboardProps {
   onCatalogRefresh?: () => Promise<void>;
 }
 
-type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'logs' | 'settings';
+type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'logs' | 'settings';
 
 export const convertPersianDigitsToEnglish = (str: string | number | undefined | null): string => {
   if (str === null || str === undefined) return '';
@@ -300,6 +301,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     history: 'سوابق و فیلتر فروش',
     menu: 'مدیریت منوی غذاها',
     sms: 'پنل پیامک تبلیغاتی',
+    club: 'باشگاه مشتریان',
     logs: 'لاگ‌های دیباگ',
     settings: 'تنظیمات فروشگاه',
   };
@@ -312,6 +314,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       case 'history': return <Calendar className={className} />;
       case 'menu': return <ShoppingBag className={className} />;
       case 'sms': return <Smartphone className={className} />;
+      case 'club': return <Award className={className} />;
       case 'logs': return <ScrollText className={className} />;
       case 'settings': return <Settings className={className} />;
     }
@@ -4202,6 +4205,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {activeTab === 'history' && 'سوابق کل فروش و فیلتر زمانی'}
                     {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
                     {activeTab === 'sms' && 'ارسال پیامک انبوه و کمپین‌ها'}
+                    {activeTab === 'club' && 'باشگاه مشتریان، کیوآر و پیشنهادهای ویژه'}
                     {activeTab === 'logs' && 'لاگ‌های دیباگ سرور (staging)'}
                     {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
                   </>
@@ -4251,6 +4255,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ) : (() => {
           const renderAdminTabSection = (currentTab: AdminTab) => (
             <>
+              {currentTab === 'club' && <AdminClubPanel />}
               {/* Tab 1: Reports & Analytics */}
         {currentTab === 'reports' && (
           <div className="space-y-6 no-print">

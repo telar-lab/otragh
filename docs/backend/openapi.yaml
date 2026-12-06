@@ -13,6 +13,268 @@ paths:
       responses:
         '200':
           description: Server metadata
+  /club/config:
+    get:
+      summary: Public customer club configuration (flags and offer copy only)
+      responses:
+        '200':
+          description: Club flags, welcome and birthday offer copy
+  /club/qr/{token}:
+    get:
+      summary: QR landing metadata for an active club QR code
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Label, kind, table number and welcome offer
+        '404':
+          description: Club disabled or QR code inactive
+  /club/enroll:
+    post:
+      summary: Enroll the authenticated customer and issue the welcome voucher once
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Enrollment result with optional voucher and referral status
+        '422':
+          description: Club disabled or invalid token
+  /club/me:
+    get:
+      summary: Customer club profile, vouchers and referral link
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Vouchers, referral URL, consent state and birth date
+        '403':
+          description: No customer profile for the session
+  /club/me/consent:
+    post:
+      summary: Grant or revoke SMS marketing consent
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated consent timestamps
+  /club/me/birth-date:
+    post:
+      summary: Set the birth date once for birthday vouchers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Stored birth date
+        '422':
+          description: Invalid or already set birth date
+  /club/reviews/{token}:
+    get:
+      summary: Public single-use review request (rating page)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Review state, rating, comment and the Google review link
+        '404':
+          description: Club disabled, review requests disabled or unknown token
+    post:
+      summary: Submit a rating and optional comment
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+                  maxLength: 2000
+      responses:
+        '200':
+          description: Recorded rating plus the Google link (never gated by rating)
+        '404':
+          description: Unknown token or disabled club
+        '422':
+          description: Invalid payload or already answered
+  /club/reviews/{token}/google-redirect:
+    post:
+      summary: Record that the guest opened the Google review page
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Configured Google review URL
+        '404':
+          description: Unknown token or disabled club
+  /club/menu-assistant:
+    post:
+      summary: Rule-based menu assistant suggestions for available items
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                budget:
+                  type: integer
+                  minimum: 0
+                preference:
+                  type: string
+                  enum: [popular, cheap, chef, vegetarian]
+                query:
+                  type: string
+                  maxLength: 120
+      responses:
+        '200':
+          description: Persian reply plus up to four real menu items
+        '404':
+          description: Club or menu assistant disabled
+  /admin/club/settings:
+    get:
+      summary: Read club settings
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Club settings with version
+    patch:
+      summary: Update club settings with optimistic lock
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated settings
+        '409':
+          description: Version conflict
+  /admin/club/offers:
+    get:
+      summary: List club offers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Club offers
+  /admin/club/offers/{offer}:
+    patch:
+      summary: Update one club offer
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated offer
+        '409':
+          description: Version conflict
+  /admin/club/qr-codes:
+    get:
+      summary: List club QR codes
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: QR codes with landing URLs
+    post:
+      summary: Create a club QR code
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Created QR code
+  /admin/club/qr-codes/{qrCode}:
+    patch:
+      summary: Rename, re-table or deactivate a QR code
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated QR code
+        '409':
+          description: Version conflict
+  /admin/club/vouchers:
+    get:
+      summary: List issued club vouchers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Paginated vouchers
+  /admin/club/vouchers/{voucher}/revoke:
+    post:
+      summary: Revoke an issued voucher
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Revoked voucher
+        '422':
+          description: Voucher is not revocable
+  /admin/club/referrals:
+    get:
+      summary: List referral relationships
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Paginated referrals with optional status filter
+  /admin/club/referrals/{referral}/qualify:
+    post:
+      summary: Manually qualify a referral and issue both rewards
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Rewarded referral with both voucher ids
+        '422':
+          description: Referral was rejected
+  /admin/club/referrals/{referral}/reject:
+    post:
+      summary: Reject a referral with a reason
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Rejected referral
+        '422':
+          description: Rewarded referrals cannot be rejected
+  /admin/club/review-requests:
+    get:
+      summary: List review requests and private feedback
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Paginated review requests with optional status and max_rating filters
+  /admin/club/stats:
+    get:
+      summary: Club dashboard counters
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Scans, enrollments, vouchers, referrals and review metrics
   /health/ready:
     get:
       summary: Readiness probe

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Debug\TempDebugController;
 use App\Http\Controllers\Api\V1\Admin\AccountController as AdminAccountController;
+use App\Http\Controllers\Api\V1\Admin\AdminClubController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController as AdminAuditLogController;
 use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentController;
 use App\Http\Controllers\Api\V1\Admin\CouponController as AdminCouponController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Api\V1\Auth\AdminPasswordOtpController;
 use App\Http\Controllers\Api\V1\Auth\CustomerOtpController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\CheckoutController;
+use App\Http\Controllers\Api\V1\ClubPublicController;
 use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\Customer\CustomerAddressController;
 use App\Http\Controllers\Api\V1\Customer\CustomerProfileController;
@@ -76,6 +78,15 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/legal/documents/{type}/current', [LegalDocumentController::class, 'current']);
     Route::post('/coupons/validate', [CouponController::class, 'validate']);
 
+    Route::prefix('club')->group(function (): void {
+        Route::get('/config', [ClubPublicController::class, 'config']);
+        Route::get('/qr/{token}', [ClubPublicController::class, 'qr'])->middleware('throttle:60,1');
+        Route::get('/reviews/{token}', [ClubPublicController::class, 'review'])->middleware('throttle:60,1');
+        Route::post('/reviews/{token}', [ClubPublicController::class, 'submitReview'])->middleware('throttle:20,1');
+        Route::post('/reviews/{token}/google-redirect', [ClubPublicController::class, 'reviewGoogleRedirect'])->middleware('throttle:20,1');
+        Route::post('/menu-assistant', [ClubPublicController::class, 'menuAssistant'])->middleware('throttle:20,1');
+    });
+
     Route::get('/payments/zibal/callback', ZibalCallbackController::class);
     Route::get('/payment-links/{token}', [PaymentLinkController::class, 'showPublic'])->middleware('throttle:60,1');
     Route::post('/payment-links/{token}/payments', [PaymentLinkController::class, 'startPublic'])->middleware('throttle:10,1');
@@ -98,6 +109,11 @@ Route::prefix('v1')->group(function (): void {
                 Route::patch('/addresses/{address}', [CustomerAddressController::class, 'update']);
                 Route::delete('/addresses/{address}', [CustomerAddressController::class, 'destroy']);
             });
+
+            Route::post('/club/enroll', [ClubPublicController::class, 'enroll'])->middleware('throttle:20,1');
+            Route::get('/club/me', [ClubPublicController::class, 'me']);
+            Route::post('/club/me/consent', [ClubPublicController::class, 'consent']);
+            Route::post('/club/me/birth-date', [ClubPublicController::class, 'birthDate']);
 
             Route::post('/checkout/quote', [CheckoutController::class, 'quote']);
             Route::post('/orders', [OrderController::class, 'store']);
@@ -133,6 +149,23 @@ Route::prefix('v1')->group(function (): void {
 
             Route::get('/settings', [AdminStoreSettingController::class, 'show']);
             Route::patch('/settings', [AdminStoreSettingController::class, 'update']);
+
+            Route::prefix('club')->group(function (): void {
+                Route::get('/settings', [AdminClubController::class, 'settings']);
+                Route::patch('/settings', [AdminClubController::class, 'updateSettings']);
+                Route::get('/offers', [AdminClubController::class, 'offers']);
+                Route::patch('/offers/{offer}', [AdminClubController::class, 'updateOffer']);
+                Route::get('/qr-codes', [AdminClubController::class, 'qrCodes']);
+                Route::post('/qr-codes', [AdminClubController::class, 'storeQrCode']);
+                Route::patch('/qr-codes/{qrCode}', [AdminClubController::class, 'updateQrCode']);
+                Route::get('/vouchers', [AdminClubController::class, 'vouchers']);
+                Route::post('/vouchers/{voucher}/revoke', [AdminClubController::class, 'revokeVoucher']);
+                Route::get('/referrals', [AdminClubController::class, 'referrals']);
+                Route::post('/referrals/{referral}/qualify', [AdminClubController::class, 'qualifyReferral']);
+                Route::post('/referrals/{referral}/reject', [AdminClubController::class, 'rejectReferral']);
+                Route::get('/review-requests', [AdminClubController::class, 'reviewRequests']);
+                Route::get('/stats', [AdminClubController::class, 'stats']);
+            });
             Route::post('/operations/prelaunch-reset', [AdminPrelaunchResetController::class, 'store']);
 
             Route::get('/coupons', [AdminCouponController::class, 'index']);

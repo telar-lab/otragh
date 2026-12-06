@@ -57,6 +57,8 @@ import { currencyLabel, formatMoney, formatMoneyValue, resolveDisplayMoneyUnit }
 import { ThermalInvoice } from './ThermalInvoice';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { CustomerPaymentHistory } from './CustomerPaymentHistory';
+import { ClubLoyaltyPanel } from './club/ClubLoyaltyPanel';
+import { MenuAssistantWidget } from './club/MenuAssistantWidget';
 import { ONLINE_PAYMENT_ENABLED } from '../config/features';
 import { applyOrderPaymentStatus, getCustomerPaymentActions } from '../utils/orderPaymentActions';
 import { useAsyncAction } from './AsyncAction';
@@ -4124,6 +4126,12 @@ export const PublicView: React.FC<PublicViewProps> = ({
                   );
                 })()}
 
+                {myAccountActiveTab === 'loyalty' && (
+                  <div className="flex flex-col flex-1 min-h-0">
+                    <ClubLoyaltyPanel />
+                  </div>
+                )}
+
                 {false && myAccountActiveTab === 'loyalty' && (() => {
                   const userOrders = accountOrders;
                   const currentPoints = currentUser.loyaltyPoints || 0;
@@ -4764,6 +4772,14 @@ export const PublicView: React.FC<PublicViewProps> = ({
           </div>
         )}
       </AnimatePresence>
+
+      <MenuAssistantWidget
+        displayUnit={displayUnit}
+        onAddItem={(menuItemId) => {
+          const target = menuItems.find((item) => item.id === menuItemId || item.id === catalogMenuItemId(menuItemId));
+          if (target) addToCart(target);
+        }}
+      />
     </div>
   );
 };

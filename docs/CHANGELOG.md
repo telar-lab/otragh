@@ -1,3 +1,24 @@
+## [Unreleased] - Customer club complete flow (referrals, reviews, assistant, automation) — 2026-12-06
+
+### Added
+- Schema for the QR customer club: settings, offers, QR codes, visits, personal vouchers, referrals and review requests, plus customer referral token and SMS-marketing consent columns; `club_vouchers.reminded_at` for one-shot expiry reminders.
+- Public API: `GET /club/config`, `GET /club/qr/{token}`, `POST /club/enroll` (idempotent welcome voucher), `GET /club/me`, consent and birth-date endpoints, one-time review endpoints and the rule-based menu assistant.
+- Admin API: club settings with optimistic locking, offers, QR codes, vouchers + revoke, referrals + qualify/reject, review feedback, and dashboard counters.
+- Personal club vouchers are private single-use coupons (`CLUB-…`) enforced by `CouponService`; redemption marks the voucher used inside order creation.
+- Referral qualification on the referee's first successful order (configurable `completed`/`paid`, minimum subtotal) issuing one reward per side; admin list, manual qualify and reject.
+- Review requests scheduled per completed order, delivered by consent-based SMS, with a public rating page and a Google review link available for every guest (no review gating).
+- Scheduled commands: `club:birthday-offers`, `club:remind-expiring-vouchers`, `club:send-review-requests`, `club:expire-vouchers`; all no-op while the club flag is off.
+- SMS webhook opt-out keyword (`لغو`, `11`, `stop`) records marketing opt-out so later club SMS is suppressed.
+- SPA: `/c/{token}` QR/referral landing, `/club` vouchers and referrals panel, `/r/{token}` review page, floating menu assistant, and a full admin `club` tab (dashboard, QR PNG download, offers, vouchers, referrals, feedback, settings).
+
+### Safety
+- Club is disabled by default (`club_settings.is_enabled = false`) and enrollment returns 422 while disabled; every endpoint and command is additive and the payment path is unchanged.
+
+### Tests
+- 28 club feature tests cover default-off behaviour, QR landing, single welcome issuance, per-customer voucher ownership, minimum subtotal, referral creation/rewarding/rejection, admin-only access, optimistic locking, consent and opt-out, review idempotency and anti-gating, assistant filtering and all scheduled commands.
+
+---
+
 ## 2026-12-06 — Mandatory CI, automated testing and agent QA policy
 
 - Formalized a repository-wide quality policy: no feature, bug fix, refactor or configuration change may be merged into Develop or published to Staging without appropriate automated tests and green CI on the exact SHA.
