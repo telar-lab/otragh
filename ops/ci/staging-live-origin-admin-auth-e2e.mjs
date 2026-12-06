@@ -20,6 +20,9 @@ async function login(page, browserName, cycle) {
 
   const usernameField = page.locator('input[name="username"]');
   await usernameField.waitFor({ state: 'visible', timeout: 20000 });
+  // Entering the configured Admin identifier switches the shared auth modal
+  // from customer OTP mode to the Admin password form.
+  await usernameField.fill(username);
   const passwordField = page.locator('input[name="password"]');
   await passwordField.waitFor({ state: 'visible', timeout: 10000 });
   const signInForm = page.locator('form').filter({ has: usernameField });
