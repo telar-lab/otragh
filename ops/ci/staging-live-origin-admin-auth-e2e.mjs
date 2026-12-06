@@ -1,9 +1,10 @@
 import { chromium, firefox } from 'playwright';
 
-const baseUrl = (process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir').replace(/\/$/, '');
+const baseUrl = (process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir').replace(/\\/$/, '');
 const username = process.env.STAGING_ADMIN_USERNAME;
 const password = process.env.STAGING_ADMIN_PASSWORD;
 const cycles = Math.max(1, Math.min(Number(process.env.STAGING_AUTH_CYCLES || 20), 50));
+const maxRateLimitRetries = 3;
 
 if (!username || !password) {
   throw new Error('Missing required Staging Admin credentials.');
@@ -19,22 +20,51 @@ async function login(page, browserName, cycle) {
 
   const usernameField = page.locator('input[name="username"]');
   await usernameField.waitFor({ state: 'visible', timeout: 20000 });
-  await usernameField.fill(username);
-
   const passwordField = page.locator('input[name="password"]');
   await passwordField.waitFor({ state: 'visible', timeout: 10000 });
-  await passwordField.fill(password);
-
   const signInForm = page.locator('form').filter({ has: usernameField });
-  const loginResponsePromise = page.waitForResponse(
-    (response) => response.url().includes('/api/v1/auth/admin/login'),
-    { timeout: 30000 },
-  );
-  await signInForm.locator('button[type="submit"]').click();
-  const loginResponse = await loginResponsePromise;
 
-  if (loginResponse.status() !== 200) {
-    throw new Error(`${browserName} cycle ${cycle}: login returned HTTP ${loginResponse.status()}.`);
+  for (let attempt = 0; attempt <= maxRateLimitRetries; attempt += 1) {
+    await usernameField.fill(username);
+    await passwordField.fill(password);
+
+    const loginResponsePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/auth/admin/login'),
+      { timeout: 30000 },
+    );
+    await signInForm.locator('button[type="submit"]').click();
+    const loginResponse = await loginResponsePromise;
+
+    if (loginResponse.status() === 200) break;
+
+    if (loginResponse.status() === 429 && attempt < maxRateLimitRetries) {
+      const retryAfterHeader = await loginResponse.headerValue('retry-after');
+      const retryAfterSeconds = Number.parseInt(retryAfterHeader || '', 10);
+      if (!Number.isFinite(retryAfterSeconds) || retryAfterSeconds < 1) {
+        throw new Error(`${browserName} cycle ${cycle}: login was rate limited without a valid Retry-After header.`);
+      }
+
+      // Respect the server's security limit instead of weakening or bypassing it in the test.
+      console.log(JSON.stringify({
+        browser: browserName,
+        cycle,
+        event: 'login_rate_limited_wait',
+        retryAfterSeconds,
+      }));
+      await page.waitForTimeout((retryAfterSeconds + 1) * 1000);
+      continue;
+    }
+
+    const responseBody = await loginResponse.text().catch(() => '');
+    let responseCode = 'unavailable';
+    try {
+      responseCode = JSON.parse(responseBody)?.code || responseCode;
+    } catch {
+      // Do not emit response bodies: they may contain sensitive server details.
+    }
+    throw new Error(
+      `${browserName} cycle ${cycle}: login returned HTTP ${loginResponse.status()} (code=${responseCode}).`,
+    );
   }
 
   await page.waitForResponse(
