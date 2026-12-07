@@ -1570,3 +1570,18 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - اصلاح جدید lane رزروشده برای اسکرول‌بار افقی باریک در زیر تب‌ها را اضافه می‌کند؛ ارتفاع ۳۶px تب‌ها و ردیف محتوایی ۴۸px ثابت می‌ماند و scrollbar دیگر روی تب‌ها نمی‌افتد.
 - این تغییر فقط SPA/CSS و تست قرارداد layout را در بر می‌گیرد؛ routing، lifecycle تب‌ها، API و backend تغییر نمی‌کنند.
 - وضعیت پذیرش Staging تا انتشار بستهٔ جدید و بررسی بصری ۱/۵/۶/۷/۸/۱۰+ تب، drag/reorder، close و keyboard focus باز است.
+
+
+## ممیزی نهایی پس از بازشدن PR #218 — 2026-12-07
+
+Snapshot به‌روز GitHub پس از ایجاد PR #218:
+- Issues: ۶۶ واقعی؛ ۳۸ باز و ۲۸ بسته. همهٔ ۳۸ Issue باز با عنوان، بدنه، برچسب‌ها و آخرین کامنت‌های مرتبط مرور شدند؛ هیچ Issue بدون پذیرش اختصاصی بسته نشد.
+- Pull Requests: ۱۵۰؛ ۱۱۲ merged، ۳۵ closed-unmerged و ۳ open: #218 (اصلاح نوار تب‌ها به Develop)، #202 (checkpoint مستنداتی قدیمی به Develop) و #32 (ادغام Develop به Main).
+- Branch refs: ۱۵۶؛ ۵ canonical، ۱۱۲ شاخهٔ head مربوط به PRهای merged، ۳۴ شاخهٔ head مربوط به PRهای closed-unmerged، ۲ شاخهٔ head مربوط به PRهای باز (#202 و #218)، و ۳ شاخهٔ orphan بدون PR فعال.
+- PR #208 یک PR بستهٔ بدون merge است که head branch آن دیگر در refs وجود ندارد؛ ۳ orphan موجود عبارت‌اند از `fix/issue-43-storefront-order-creation-2026-12-04`, `fix/issue-109-checkout-validation-rebased-2026-12-01`, `review/zibal-core-f6d35e2`.
+- هیچ branch حذف، rename یا force-updated نشده است. هیچ PR تاریخی بسته‌ای دوباره باز یا merge نشده است.
+- PR #202: base آن Develop قدیمی است و در مقایسه با Develop فعلی ۳ commit جلو و ۱۴ commit عقب است؛ محتوای یکتای payment handoff باید قبل از هر تصمیم حفظ/تطبیق داده شود. فعلاً merge نشود.
+- PR #32: Develop نسبت به Main برابر ۶۷۵ ahead و ۱۴ behind است، merge base `fe48031cdb4fdd158759512e991655fcd14b2368`; همچنان BLOCKED — DO NOT MERGE.
+- Develop نسبت به Staging artifact branch برابر ۸۰۰ ahead و ۱۲۸ behind است، merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. manifestهای Staging source `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21` و build run `47888102570` را ثبت می‌کنند؛ PR #218 هنوز روی Staging منتشر نشده است.
+- CI PR #218 هنوز نتیجهٔ GitHub Actions ندارد؛ check suiteهای خارجی queued هستند. queued به معنی PASS نیست؛ merge تا دریافت CI واقعی ممنوع است.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH.
