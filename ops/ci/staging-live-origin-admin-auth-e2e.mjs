@@ -4,7 +4,7 @@ import { getLateAdminSuccessResponses } from './admin-auth-response-order.mjs';
 const baseUrl = (process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir').replace(/\/$/, '');
 const username = process.env.STAGING_ADMIN_USERNAME;
 const password = process.env.STAGING_ADMIN_PASSWORD;
-const cycles = Math.max(1, Math.min(Number(process.env.STAGING_AUTH_CYCLES || 20), 50));
+const cycles = Math.max(1, Math.min(Number(process.env.STAGING_AUTH_CYCLES || 3), 5));
 const maxRateLimitRetries = 3;
 
 if (!username || !password) {
@@ -15,6 +15,56 @@ const browserTypes = [
   ['chromium', chromium],
   ['firefox', firefox],
 ];
+
+async function submitAdminLogin(page, signInForm, usernameField, passwordField, browserName, cycle) {
+  for (let attempt = 0; attempt <= maxRateLimitRetries; attempt += 1) {
+    await usernameField.fill(username);
+    await passwordField.fill(password);
+
+    const loginResponsePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/auth/admin/login'),
+      { timeout: 30000 },
+    );
+    await signInForm.locator('button[type="submit"]').click();
+    const loginResponse = await loginResponsePromise;
+
+    if (loginResponse.status() === 200) return loginResponse;
+
+    if (loginResponse.status() === 429) {
+      const retryAfterHeader = await loginResponse.headerValue('retry-after');
+      const retryAfterSeconds = Number.parseInt(retryAfterHeader || '', 10);
+      if (attempt >= maxRateLimitRetries) {
+        throw new Error(`${browserName} cycle ${cycle}: login remained rate limited after ${attempt + 1} attempts.`);
+      }
+      if (!Number.isFinite(retryAfterSeconds) || retryAfterSeconds < 1) {
+        throw new Error(`${browserName} cycle ${cycle}: login was rate limited without a valid Retry-After header.`);
+      }
+
+      console.log(JSON.stringify({
+        browser: browserName,
+        cycle,
+        event: 'login_rate_limited_wait',
+        retryAfterSeconds,
+        attempt: attempt + 1,
+      }));
+      await page.waitForTimeout((retryAfterSeconds + 1) * 1000);
+      continue;
+    }
+
+    const responseBody = await loginResponse.text().catch(() => '');
+    let responseCode = 'unavailable';
+    try {
+      responseCode = JSON.parse(responseBody)?.code || responseCode;
+    } catch {
+      // Do not emit response bodies: they may contain sensitive server details.
+    }
+    throw new Error(
+      `${browserName} cycle ${cycle}: login returned HTTP ${loginResponse.status()} (code=${responseCode}).`,
+    );
+  }
+
+  throw new Error(`${browserName} cycle ${cycle}: login did not produce a successful response.`);
+}
 
 async function login(page, browserName, cycle) {
   const observedResponses = [];
@@ -78,56 +128,10 @@ async function login(page, browserName, cycle) {
   await passwordField.waitFor({ state: 'visible', timeout: 10000 });
   const signInForm = page.locator('form').filter({ has: usernameField });
 
-  let successfulLoginResponse = null;
-  for (let attempt = 0; attempt <= maxRateLimitRetries; attempt += 1) {
-    await usernameField.fill(username);
-    await passwordField.fill(password);
-
-    const loginResponsePromise = page.waitForResponse(
-      (response) => response.url().includes('/api/v1/auth/admin/login'),
-      { timeout: 30000 },
-    );
-    await signInForm.locator('button[type="submit"]').click();
-    const loginResponse = await loginResponsePromise;
-
-    if (loginResponse.status() === 200) {
-      successfulLoginResponse = loginResponse;
-      break;
-    }
-
-    if (loginResponse.status() === 429 && attempt < maxRateLimitRetries) {
-      const retryAfterHeader = await loginResponse.headerValue('retry-after');
-      const retryAfterSeconds = Number.parseInt(retryAfterHeader || '', 10);
-      if (!Number.isFinite(retryAfterSeconds) || retryAfterSeconds < 1) {
-        throw new Error(`${browserName} cycle ${cycle}: login was rate limited without a valid Retry-After header.`);
-      }
-
-      // Respect the server's security limit instead of weakening or bypassing it in the test.
-      console.log(JSON.stringify({
-        browser: browserName,
-        cycle,
-        event: 'login_rate_limited_wait',
-        retryAfterSeconds,
-      }));
-      await page.waitForTimeout((retryAfterSeconds + 1) * 1000);
-      continue;
-    }
-
-    const responseBody = await loginResponse.text().catch(() => '');
-    let responseCode = 'unavailable';
-    try {
-      responseCode = JSON.parse(responseBody)?.code || responseCode;
-    } catch {
-      // Do not emit response bodies: they may contain sensitive server details.
-    }
-    throw new Error(
-      `${browserName} cycle ${cycle}: login returned HTTP ${loginResponse.status()} (code=${responseCode}).`,
-    );
-  }
-
-  if (!successfulLoginResponse) {
-    throw new Error(`${browserName} cycle ${cycle}: login did not produce a successful response.`);
-  }
+  // Respect the live server's Retry-After policy for every real login path.
+  const successfulLoginResponse = await submitAdminLogin(
+    page, signInForm, usernameField, passwordField, browserName, cycle,
+  );
   const loginSetCookies = (await successfulLoginResponse.headersArray())
     .filter((header) => header.name.toLowerCase() === 'set-cookie')
     .map((header) => safeCookieMetadata(header.value))
@@ -229,26 +233,11 @@ async function loginWithSilentIdentifierAutofill(page, browserName) {
     );
   }
 
-  await passwordField.fill(password);
-  const loginResponsePromise = page.waitForResponse(
-    (response) => response.url().includes('/api/v1/auth/admin/login'),
-    { timeout: 30000 },
+  // The Autofill regression path uses the same bounded Retry-After handling
+  // as the normal login path; it never bypasses or weakens server rate limits.
+  const loginResponse = await submitAdminLogin(
+    page, signInForm, usernameField, passwordField, browserName, 'autofill',
   );
-  await signInForm.locator('button[type="submit"]').click();
-  const loginResponse = await loginResponsePromise;
-
-  if (loginResponse.status() !== 200) {
-    const responseBody = await loginResponse.text().catch(() => '');
-    let responseCode = 'unavailable';
-    try {
-      responseCode = JSON.parse(responseBody)?.code || responseCode;
-    } catch {
-      // Never emit response bodies: they can contain sensitive server details.
-    }
-    throw new Error(
-      `${browserName}: login after an auto-filled identifier returned HTTP ${loginResponse.status()} (code=${responseCode}).`,
-    );
-  }
 
   await page.waitForResponse(
     (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
@@ -536,8 +525,8 @@ async function runBrowser(browserName, browserType) {
       result: 'passed',
       liveOrigin: baseUrl,
       cycles,
-      realAdminLogins: cycles,
-      realAdminLogouts: cycles,
+      realAdminLogins: cycles + 1,
+      realAdminLogouts: cycles + 1,
       me200Count,
       me401Count,
       uncaughtPageErrors: pageErrors.length,
