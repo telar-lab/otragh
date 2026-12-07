@@ -871,3 +871,14 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 - Post-merge live-origin workflow #47638649871: syntax validation SUCCESS; deployed-Staging acceptance skipped because it is manual-only after approved Staging deployment.
 - The Admin session concurrency fix is merged and CI-verified. It is not yet runtime-verified on the new Staging backend. No Staging deployment occurred; Production remains FROZEN / NO TOUCH.
 - Cross-agent handoff and full history: [ADMIN_SESSION_RELIABILITY_HANDOFF.md](operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md).
+
+
+## وضعیت جاری نوار تب‌های Admin و ممیزی مخزن — 2026-12-07
+
+- مشکل discoverability: در نسخهٔ فعلی Develop، tablist کلاس `scrollbar-none` داشت و اسکرول‌بار افقی را کاملاً پنهان می‌کرد. این تصمیم برای جلوگیری از تغییر ارتفاع تب‌ها گرفته شده بود، اما وجود تب‌های خارج از محدوده را برای کاربر نامشهود می‌کرد.
+- اصلاح پیشنهادی/در حال بررسی در شاخهٔ `fix/admin-tab-strip-visible-scrollbar`: lane رزروشدهٔ اسکرول افقی در زیر ردیف تب‌ها، scrollbar باریک و قابل مشاهده، ارتفاع ثابت تب‌ها و حذف `scrollbar-none`. هیچ رفتار routing یا lifecycle تب‌ها تغییر نمی‌کند.
+- PRهای قبلی مرتبط: #165 (رفع overflow عمودی، ادغام‌شده) و #186 (تراز ثابت تب‌ها، ادغام‌شده). Issueهای #160 و #185 تا تأیید بصری روی Staging باز می‌مانند.
+- Baseline ممیزی: Develop `a85fd1422633f1ccd47cee6598a9ff4a116bc759`; Staging artifact branch `deploy/staging` = `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e` و آخرین source ثبت‌شدهٔ بستهٔ Staging همچنان `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21` است. این تغییر UI هنوز روی Staging منتشر نشده است.
+- ممیزی GitHub: ۶۶ Issue واقعی (۳۸ باز، ۲۸ بسته)، ۱۴۹ PR (۱۱۲ merged، ۳۵ closed-unmerged، ۲ open در لحظهٔ ممیزی)، و ۱۵۶ branch ref (۵ شاخهٔ canonical). شاخه‌های اضافی صرفاً به‌دلیل قدیمی‌بودن حذف نشوند؛ ۳۴ شاخه به PR بستهٔ بدون merge و ۴ شاخه در آن لحظه orphan/بدون PR بودند.
+- PR #202 یک PR مستنداتی باز به Develop است؛ PR #32 از Develop به Main باز و مسدود است و نباید merge شود تا اختلاف تاریخچه بررسی شود.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH. انتشار Staging فقط از workflow رسمی، با manifest، preflight و تأیید مالک مقید به SHA بسته مجاز است.
