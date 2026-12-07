@@ -1,3 +1,13 @@
+> **LATEST CHECKPOINT — 2026-12-07 (ورود ادمین در Firefox: auto-fill بی‌رویداد)**  
+>
+> - نشانهٔ تعیین‌کننده: پروفایل **عادی** Firefox همهٔ تلاش‌های ورود ادمین را رد می‌کرد، اما همان حساب در تب Private همان مرورگر، در Chromium و در موبایل وارد می‌شد؛ Staging بستهٔ `0e55a92d` را سرو می‌کرد و Live-Origin E2E در اجرای دوم (`47683431525`) با ۲۰ چرخه Chromium + ۲۰ چرخه Firefox سبز بود (اجرای اول `47683025570` وسط deploy شکست خورد، نه به‌خاطر کد).
+> - ریشه: مدیر رمز عبور Firefox فقط در پروفایل عادی auto-fill می‌کند (در Private هرگز، طبق مستند Mozilla) و رویداد `input`/`change` هم ارسال نمی‌کند؛ پس state ری‌اکت خالی/قدیمی می‌ماند، فیلد رمز ادمین باز نمی‌شد و فرم مقدار نادرست می‌فرستاد.
+> - فرضیه‌های کوکی رد شد: با curl روی Staging، کوکی نشست/XSRF خراب و `remember_web_*` خراب همه `401/422` عادی می‌دهند (نه ۵۰۰ یا حلقهٔ ۴۱۹)؛ `EncryptCookies` لاراول آن‌ها را ترمیم می‌کند.
+> - اصلاح در یک PR: `resolveLoginSubmission` + خواندن مقدار زندهٔ DOM در `AuthModal`، `autoComplete="off"` برای رمز ادمین، و `Cache-Control: no-store` برای پوستهٔ SPA در `backend/routes/web.php`؛ تست رگرسیون auto-fill هم به Live-Origin E2E اضافه شد.
+> - پذیرش runtime همچنان باز است: پس از بستهٔ Staging از SHA همین تغییر و اجرای دستی Live-Origin E2E، ورود از پروفایل عادی Firefox باید تأیید شود. هیچ deploy/Cron/env/Production در این کار تغییر نکرد. گزارش کامل: [`FIREFOX_ADMIN_LOGIN_AUTOFILL_FIX_FA.md`](FIREFOX_ADMIN_LOGIN_AUTOFILL_FIX_FA.md).
+>
+> ---
+>
 > **آخرین چک‌پوینت نشست مدیریت — ۲۰۲۶-۱۲-۰۶ (PR #206 ادغام شد؛ پذیرش runtime باز است)**
 >
 > - HEAD فعلی Develop: `12d0d9ecff71dc838fed18148380ce06a33e48ef`.
