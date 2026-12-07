@@ -12,6 +12,7 @@
 - `backend/tests/Feature/Auth/SessionCookieStabilityTest.php`: ۸ تست رگرسیون — نبود کوکی در `401`، مسیر عمومی، شناسهٔ نشست ناشناخته و پوستهٔ SPA؛ حفظ کوکی در پاسخ احرازشده و پوستهٔ احرازشده؛ کوکی چرخیده در خروج؛ و کوکی `sanctum/csrf-cookie`.
 - `php artisan test --exclude-group=mysql` = ۳۹۱ تست سبز / ۲۳۴۴ assertion؛ `pint --test` و `phpstan` روی فایل‌های تغییر یافته سبز.
 - ادغام: PR #214 با squash در `develop` ادغام شد؛ merge SHA برابر `b16439368363571158700a8422efbbbf65ec50d9` و Post-merge CI run `47863723987` سبز. PR #213 به‌دلیل تداخل مستندات بسته شد و #214 نسخهٔ rebase‌شده روی `b1e68c21` است.
+- بستهٔ Staging: Source SHA `b5a4ac3a7452a64f2a97be30351246bd604711a7` (run‌های `47868230866` و `47870355191` سبز) و Package SHA `deploy/staging` = `b7170a0f417d4e76196f6c0c69f0b6f43a2cf8e5`. `release.json` زنده هنوز بستهٔ قبلی (`b1e68c21`، run `47827345538`) است؛ فعال‌سازی نیازمند Preflight صفر و تأیید مقید به `b7170a0f…` است.
 - رفتار روی Staging بررسی نشده است؛ هیچ deploy، Cron، `.env`، دیتابیس یا Production تغییر نکرد. گزارش کامل: [`ADMIN_SESSION_ROOT_FIX_2026-12-07_FA.md`](release/ADMIN_SESSION_ROOT_FIX_2026-12-07_FA.md).
 
 ---
