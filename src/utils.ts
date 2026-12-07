@@ -860,8 +860,10 @@ export function computePaymentGatewayShares(
 }
 
 export const ADMIN_BROWSER_TAB_STRIP_CLASSES = {
-  container: 'flex h-12 min-h-12 max-h-12 items-center gap-1.5 overflow-y-hidden bg-slate-200/80 border border-slate-300/80 rounded-t-2xl px-2',
-  tablist: 'flex h-full min-h-0 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none flex-1 min-w-0 select-none',
+  // Reserve a dedicated 6px scrollbar lane below the 48px tab content so the
+  // native horizontal scrollbar never changes tab height or vertical alignment.
+  container: 'flex h-14 min-h-14 max-h-14 items-start gap-1.5 overflow-y-hidden bg-slate-200/80 border border-slate-300/80 rounded-t-2xl px-2',
+  tablist: 'flex h-full min-h-0 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain admin-tab-scrollbar flex-1 min-w-0 select-none',
   tab: 'h-9 min-h-9 max-h-9 items-center',
 } as const;
 
