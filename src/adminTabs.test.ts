@@ -82,4 +82,13 @@ describe('Admin browser tab strip layout contract', () => {
     assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tab, /h-9/);
     assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tab, /items-center/);
   });
+
+  it('hides the horizontal scrollbar so six or more tabs keep the same height and single-row layout', () => {
+    // Regression: an overflowing tablist rendered a native horizontal scrollbar
+    // inside the fixed-height strip, which pushed rows up and broke the tab
+    // layout after the fifth tab. The strip must scroll without drawing a bar.
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /scrollbar-none/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /overflow-x-auto/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /overflow-y-hidden/);
+  });
 });

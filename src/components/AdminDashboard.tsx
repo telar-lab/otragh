@@ -4016,7 +4016,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           mobileMenuOpen ? 'right-0' : '-right-60 md:right-0'
         }`}
       >
-        <div className="p-6 space-y-6">
+        <div className="p-6 space-y-6 min-h-0 overflow-y-auto">
           {/* Logo Brand / Heading */}
           <div className="flex items-center gap-3 border-b border-white/10 pb-5">
             <img 
@@ -4117,6 +4117,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex items-center gap-3">
                 <Smartphone className="w-4 h-4" />
                 <span>پنل پیامک تبلیغاتی</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => handleTabChange('club')}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
+                activeTab === 'club' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Award className="w-4 h-4" />
+                <span>باشگاه مشتریان</span>
               </div>
             </button>
 

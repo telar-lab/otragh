@@ -4,6 +4,7 @@ use App\Http\Middleware\AdaptSessionCookiesForLocalVite;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\LogFailedApiResponse;
+use App\Http\Middleware\SuppressUnauthenticatedSessionCookie;
 use App\Http\Middleware\VerifyMonitoringToken;
 use App\Support\ApiResponse;
 use Illuminate\Auth\AuthenticationException;
@@ -24,6 +25,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+
+        // Runs outside the group stack, so it sees the final response after
+        // StartSession has attached its cookie. Unauthenticated API traffic
+        // must never replace an authenticated browser session cookie.
+        $middleware->append(SuppressUnauthenticatedSessionCookie::class);
+
         $middleware->prependToGroup('web', AdaptSessionCookiesForLocalVite::class);
         $middleware->prependToGroup('api', AdaptSessionCookiesForLocalVite::class);
         $middleware->appendToGroup('api', [

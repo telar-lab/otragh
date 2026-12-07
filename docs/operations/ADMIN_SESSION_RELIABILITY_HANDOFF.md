@@ -1,3 +1,20 @@
+> **LATEST CHECKPOINT — 2026-12-07 (رفع ریشه‌ای نشست مدیریت: کوکی در پاسخ‌های احرازنشده) — supersedes all below**  
+>
+> - ریشهٔ نهایی: `StartSession` لاراول به هر پاسخ (از جمله `401`، مسیرهای عمومی API، تصاویر `/storage/*` و پوستهٔ SPA) یک کوکی نشست تازه می‌چسباند. پاسخ دیررسِ احرازنشده/عمومی می‌توانست کوکی نشست معتبری را که ورود تازه ساخته بود با شناسهٔ خالی بازنویسی کند و کاربر «خارج‌شده» دیده شود؛ پاک‌کردن کوکی‌ها همان وضعیت ناسازگار را حذف می‌کرد و موقتاً درست به نظر می‌رسید.
+> - اصلاح: میدل‌ور سراسری `SuppressUnauthenticatedSessionCookie` (ثبت در `backend/bootstrap/app.php`) در پاسخ‌های بدون کاربر احرازشده کوکی‌های `SESSION_COOKIE` و `XSRF-TOKEN` را حذف می‌کند؛ فقط `api/v1/auth/*` و `sanctum/csrf-cookie` (نشست‌ساز) و پاسخ‌های احرازشده کوکی خود را نگه می‌دارند. چرخش `remember_token` در خروج و قفل مسیر `session:{id}` حفظ شده‌اند.
+> - شواهد: `SessionCookieStabilityTest` ۸ تست قرمز→سبز؛ `php artisan test --exclude-group=mysql` = ۳۹۱ سبز؛ Pint و PHPStan سبز. گزارش کامل: [`ADMIN_SESSION_ROOT_FIX_2026-12-07_FA.md`](../release/ADMIN_SESSION_ROOT_FIX_2026-12-07_FA.md).
+> - پذیرش runtime پس از انتشار بستهٔ Staging باز است (۲۰ چرخه Chromium + ۲۰ چرخه Firefox). هیچ deploy، Cron، `.env` یا Production در این کار تغییر نکرد. `deploy/production` همچنان **FROZEN / NO TOUCH** است.
+>
+> ---
+>
+> **پیش‌ازاین چک‌پوینت — 2026-12-07 (اصلاح UX خروج/تب‌ها/سایدبار — ریشهٔ نشست پس از چک‌پوینت بالا بسته شد)**  
+>
+> - سه اصلاح SPA در یک تغییر جدا: (۱) حذف فلش صفحهٔ ورود پس از «خروج از پنل مدیریت» با گارد `shouldRedirectAdminRouteToLogin` و وضعیت `isLoggingOut`؛ (۲) تعریف واقعی `.scrollbar-none` و اتصال آن به نوار تب‌ها تا با بیش از پنج تب، اسکرول‌بار بومی چیدمان را به‌هم نریزد؛ (۳) دکمهٔ ثابت «باشگاه مشتریان» در سایدبار بین پیامک و لاگ‌های دیباگ.
+> - این تغییر **ریشهٔ ناپایداری نشست را رفع نمی‌کند**. صدور `Set-Cookie` نشست تازه در هر پاسخ `401` و ماندن قفل مسیر روی شناسهٔ قدیمی بعد از `session()->regenerate()` همچنان باز است و رفع قطعی آن به PR جداگانهٔ دو لایه (عدم صدور نشست در پاسخ احرازنشده + retry/confirm در `adminLogin`) نیاز دارد.
+> - شواهد: `npm test` = ۱۶۳ تست سبز، `npm run lint` و `npm run build` سبز. رفتار runtime روی Staging پس از انتشار بررسی نشده است. هیچ deploy، Cron، `.env` یا Production تغییر نکرد. گزارش کامل: [`ADMIN_LOGOUT_FLASH_TABS_CLUB_2026-12-07_FA.md`](../release/ADMIN_LOGOUT_FLASH_TABS_CLUB_2026-12-07_FA.md).
+>
+> ---
+>
 > **LATEST CHECKPOINT — 2026-12-07 (ورود ادمین در Firefox: auto-fill بی‌رویداد)**  
 >
 > - نشانهٔ تعیین‌کننده: پروفایل **عادی** Firefox همهٔ تلاش‌های ورود ادمین را رد می‌کرد، اما همان حساب در تب Private همان مرورگر، در Chromium و در موبایل وارد می‌شد؛ Staging بستهٔ `0e55a92d` را سرو می‌کرد و Live-Origin E2E در اجرای دوم (`47683431525`) با ۲۰ چرخه Chromium + ۲۰ چرخه Firefox سبز بود (اجرای اول `47683025570` وسط deploy شکست خورد، نه به‌خاطر کد).
