@@ -86,7 +86,8 @@ describe('Admin browser tab strip layout contract', () => {
   it('reserves a stable scrollbar lane below the tabs and keeps horizontal overflow discoverable', () => {
     assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.container, /h-14/);
     assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.container, /items-start/);
-    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /h-14/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /h-full/);
+    assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /min-h-0/);
     assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /overflow-x-auto/);
     assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /overflow-y-hidden/);
     assert.match(ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist, /admin-tab-scrollbar/);
