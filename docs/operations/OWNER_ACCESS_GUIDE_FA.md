@@ -1,3 +1,24 @@
+## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸
+
+- آخرین HEAD تأییدشده Develop: 12ab38260ea8d5ae67aec5cb1d75c4fda12a0c45.
+- PR #220 (اصلاح نوار تب‌های Admin) و PR #219 (مستندات دروازه‌های انتشار) ادغام شده‌اند.
+- PR #218 به‌دلیل دامنه ترکیبی و مستندات قدیمی بدون ادغام بسته شد؛ آن را merge نکنید.
+- Post-merge CI Run #47908526963 روی SHA دقیق بالا SUCCESS است؛ گام‌های Backend/Frontend، تست‌های MySQL/InnoDB و dependency audit همگی موفق شدند.
+- بسته فعلی deploy/staging هنوز package SHA برابر fc90e5a3af63ba0727033e7d77c6f180dcb6c66e و source SHA برابر 73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21 از build run 47888102570 را معرفی می‌کند؛ این بسته تغییرات #220/#219 را ندارد.
+- هنوز بسته جدید Staging ساخته/فعال نشده و Runtime یا QC رفتاری نسخه جدید تأیید نشده است. CI سبز به‌تنهایی به معنی deploy یا پذیرش Staging نیست.
+- Production و deploy/production همچنان FROZEN / NO TOUCH هستند. حتی پس از PASS کامل Staging، اقدام Production فقط با دستور جداگانه و صریح کاربر مجاز است.
+- پرداخت واقعی، refund، settlement، پیامک انبوه یا پیام واقعی مشتری انجام نشود؛ تست پرداخت فقط Sandbox/Mock است.
+## اقدام مالک برای Staging
+1. فقط Cron ردیف ۱ مربوط به Staging Backend Poller را طبق رویه کنترل کنید و command/schedule اصلی را ثبت کنید.
+2. workflow رسمی Backend CI and cPanel release را دستی از GitHub Actions روی ref دقیق develop اجرا کنید.
+3. source SHA، package SHA، هر دو manifest و build run را تطبیق دهید.
+4. دو query فقط‌خواندنی preflight مالی Staging باید هر دو صفر باشند؛ هیچ write یا migration دستی انجام ندهید.
+5. approval خصوصی را فقط به package SHA دقیق ۴۰کاراکتری همان بسته مقید کنید.
+6. poller ردیف ۱ را با command و schedule اصلی بازگردانید؛ Scheduler/Queue را تغییر ندهید.
+7. release marker، /release.json، /up، /api/v1/meta، cache headers، assetهای SPA و سپس QC کامل را بررسی کنید.
+
+---
+
 ## 2026-12-06 — Latest Staging runtime and payment boundary
 
 - Develop source: `1ff748a288e23055334a16c0139675a5665cfde2`; official Backend CI and cPanel release workflow #146 / `47576082332`: SUCCESS.

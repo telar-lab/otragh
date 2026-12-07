@@ -1,3 +1,22 @@
+## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸
+
+- آخرین HEAD تأییدشده Develop: 12ab38260ea8d5ae67aec5cb1d75c4fda12a0c45.
+- PR #220 (اصلاح نوار تب‌های Admin) و PR #219 (مستندات دروازه‌های انتشار) ادغام شده‌اند.
+- PR #218 به‌دلیل دامنه ترکیبی و مستندات قدیمی بدون ادغام بسته شد؛ آن را merge نکنید.
+- Post-merge CI Run #47908526963 روی SHA دقیق بالا SUCCESS است؛ گام‌های Backend/Frontend، تست‌های MySQL/InnoDB و dependency audit همگی موفق شدند.
+- بسته فعلی deploy/staging هنوز package SHA برابر fc90e5a3af63ba0727033e7d77c6f180dcb6c66e و source SHA برابر 73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21 از build run 47888102570 را معرفی می‌کند؛ این بسته تغییرات #220/#219 را ندارد.
+- هنوز بسته جدید Staging ساخته/فعال نشده و Runtime یا QC رفتاری نسخه جدید تأیید نشده است. CI سبز به‌تنهایی به معنی deploy یا پذیرش Staging نیست.
+- Production و deploy/production همچنان FROZEN / NO TOUCH هستند. حتی پس از PASS کامل Staging، اقدام Production فقط با دستور جداگانه و صریح کاربر مجاز است.
+- پرداخت واقعی، refund، settlement، پیامک انبوه یا پیام واقعی مشتری انجام نشود؛ تست پرداخت فقط Sandbox/Mock است.
+## تحویل به مالک
+- workflow رسمی release فقط دستی و روی ref develop اجرا شود؛ ابتدا poller ردیف ۱ Staging کنترل شود.
+- پس از build، package SHA و source SHA در manifestها تطبیق داده شوند؛ دو DB preflight فقط‌خواندنی هر دو باید صفر باشند.
+- approval خصوصی فقط به SHA دقیق بسته تازه متصل شود؛ سپس poller با command و schedule اصلی بازگردد.
+- Runtime release marker، /release.json، /up، /api/v1/meta، cache headers و assetهای SPA بررسی شوند.
+- تست پرداخت فقط Sandbox/Mock است؛ charge، refund، settlement یا SMS واقعی در این handoff مجاز نیست.
+
+---
+
 ## ۲۰۲۶-۱۲-۰۶ — وضعیت فعال Staging و انتشار اصلاح نشست مدیریت
 
 - runtime فعال `https://dev.otragh3.ir` طبق یادداشت [CUSTOMER_CLUB_STAGING_APPLIED_2026-12-06_FA.md](../release/CUSTOMER_CLUB_STAGING_APPLIED_2026-12-06_FA.md) منبع `e344c5c1dd0bf668ac92e7794bcce298f3b00d5d`، ref برابر `develop` و build run برابر `47668005154` را گزارش می‌کند.
