@@ -3,6 +3,7 @@
 > - ریشهٔ نهایی: `StartSession` لاراول به هر پاسخ (از جمله `401`، مسیرهای عمومی API، تصاویر `/storage/*` و پوستهٔ SPA) یک کوکی نشست تازه می‌چسباند. پاسخ دیررسِ احرازنشده/عمومی می‌توانست کوکی نشست معتبری را که ورود تازه ساخته بود با شناسهٔ خالی بازنویسی کند و کاربر «خارج‌شده» دیده شود؛ پاک‌کردن کوکی‌ها همان وضعیت ناسازگار را حذف می‌کرد و موقتاً درست به نظر می‌رسید.
 > - اصلاح: میدل‌ور سراسری `SuppressUnauthenticatedSessionCookie` (ثبت در `backend/bootstrap/app.php`) در پاسخ‌های بدون کاربر احرازشده کوکی‌های `SESSION_COOKIE` و `XSRF-TOKEN` را حذف می‌کند؛ فقط `api/v1/auth/*` و `sanctum/csrf-cookie` (نشست‌ساز) و پاسخ‌های احرازشده کوکی خود را نگه می‌دارند. چرخش `remember_token` در خروج و قفل مسیر `session:{id}` حفظ شده‌اند.
 > - شواهد: `SessionCookieStabilityTest` ۸ تست قرمز→سبز؛ `php artisan test --exclude-group=mysql` = ۳۹۱ سبز؛ Pint و PHPStan سبز. گزارش کامل: [`ADMIN_SESSION_ROOT_FIX_2026-12-07_FA.md`](../release/ADMIN_SESSION_ROOT_FIX_2026-12-07_FA.md).
+> - ادغام: PR #214 (نسخهٔ rebase‌شدهٔ #213) با squash در `develop` ادغام شد؛ merge SHA برابر `b16439368363571158700a8422efbbbf65ec50d9`؛ Post-merge push CI run `47863723987` **SUCCESS** روی همان SHA. PR #213 بسته شد.
 > - پذیرش runtime پس از انتشار بستهٔ Staging باز است (۲۰ چرخه Chromium + ۲۰ چرخه Firefox). هیچ deploy، Cron، `.env` یا Production در این کار تغییر نکرد. `deploy/production` همچنان **FROZEN / NO TOUCH** است.
 >
 > ---

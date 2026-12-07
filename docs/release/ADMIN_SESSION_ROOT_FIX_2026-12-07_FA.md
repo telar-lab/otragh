@@ -69,3 +69,22 @@ SPA چند درخواست هم‌زمان دارد. اگر پاسخ ورود (ک
 ## ۶) Rollback
 
 برگشت این تغییر فقط حذف ثبت میدل‌ور در `backend/bootstrap/app.php` و فایل میدل‌ور/تست است؛ هیچ داده، migration یا تنظیم سروری تغییر نکرده است. با rollback، رفتار قبلی (نوشتن کوکی روی هر پاسخ) عود می‌کند و مشکل نشست دوباره ممکن می‌شود.
+
+## ۷) ادغام و گام‌های انتشار Staging
+
+- PR #214 (نسخهٔ rebase‌شده و بدون تداخل روی `develop` فعلی) با squash ادغام شد؛ merge SHA برابر `b16439368363571158700a8422efbbbf65ec50d9`.
+- Exact-head CI روی `1359cb67fbba26246fff6a262e76762c543a2fb1`: run `47862391380` — **SUCCESS**.
+- Post-merge Develop CI روی `b16439368363571158700a8422efbbbf65ec50d9`: run `47863723987` — **SUCCESS**.
+- PR #213 (نسخهٔ اولیه، مبتنی بر پیش از squash PR #212) به‌دلیل تداخل مستندات بسته شد؛ هیچ کامیتی از آن دور ریخته نشد و محتوای هر دو کامیت در #214 حفظ شده است.
+
+### گام‌های باقی‌مانده که فقط مالک می‌تواند انجام دهد
+
+1. در cPanel → Cron Jobs فقط ردیف Poll/deploy استیجینگ (row 1) را موقتاً متوقف کنید؛ Cronهای Scheduler/Queue و تمام Cronهای Production دست‌نخورده بمانند.
+2. GitHub → Actions → «Backend CI and cPanel release» → Run workflow روی ref دقیق `develop`.
+3. Package SHA و manifest خروجی را ثبت کنید (Source SHA باید `b16439368363571158700a8422efbbbf65ec50d9` باشد).
+4. دو Query فقط‌خواندنی Preflight را در phpMyAdmin اجرا کنید؛ هر دو باید صفر باشند.
+5. تأیید خصوصی Staging را به **Package SHA دقیق** مقید کنید (فایل/تنظیم خصوصی سرور، بدون ارسال مقدار در چت).
+6. فقط ردیف Poll/deploy را به زمان‌بندی قبلی برگردانید؛ سپس `https://dev.otragh3.ir/release.json` را بررسی کنید که همان بسته را نشان دهد.
+7. پس از فعال‌سازی، Workflow دستی «Staging Live-Origin Admin Auth E2E» را روی همان SHA اجرا کنید (۲۰ چرخه Chromium + ۲۰ چرخه Firefox) و نتیجه را ثبت کنید.
+
+تا پیش از این مراحل، هیچ پذیرش runtime ادعا نمی‌شود و Production همچنان FROZEN / NO TOUCH است.
