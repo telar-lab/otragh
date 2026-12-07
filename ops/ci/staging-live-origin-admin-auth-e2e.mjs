@@ -191,6 +191,80 @@ function safeCookieMetadata(headerValue) {
   return metadata;
 }
 
+/**
+ * Regression for the main-Firefox-profile failure: a saved login is auto-filled
+ * into the identifier field without any input event, so the React state stayed
+ * empty while the field looked filled and the Admin password step never opened.
+ * The form must trust the visible field value instead of component state.
+ */
+async function loginWithSilentIdentifierAutofill(page, browserName) {
+  const navigationResponse = await page.goto(`${baseUrl}/admin`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 30000,
+  });
+
+  const usernameField = page.locator('input[name="username"]');
+  await usernameField.waitFor({ state: 'visible', timeout: 45000 });
+
+  // Same effect as a password-manager fill: the DOM node changes, no events fire.
+  await usernameField.evaluate((node, value) => {
+    node.value = value;
+  }, username);
+
+  const signInForm = page.locator('form').filter({ has: usernameField });
+  await signInForm.locator('button[type="submit"]').click();
+
+  const passwordField = page.locator('input[name="password"]');
+  try {
+    await passwordField.waitFor({ state: 'visible', timeout: 15000 });
+  } catch {
+    console.log(JSON.stringify({
+      browser: browserName,
+      event: 'autofilled_identifier_did_not_open_admin_password_step',
+      navigationStatus: navigationResponse?.status() ?? null,
+      path: await page.evaluate(() => window.location.pathname).catch(() => null),
+    }));
+    throw new Error(
+      `${browserName}: an auto-filled Admin identifier did not open the Admin password step.`,
+    );
+  }
+
+  await passwordField.fill(password);
+  const loginResponsePromise = page.waitForResponse(
+    (response) => response.url().includes('/api/v1/auth/admin/login'),
+    { timeout: 30000 },
+  );
+  await signInForm.locator('button[type="submit"]').click();
+  const loginResponse = await loginResponsePromise;
+
+  if (loginResponse.status() !== 200) {
+    const responseBody = await loginResponse.text().catch(() => '');
+    let responseCode = 'unavailable';
+    try {
+      responseCode = JSON.parse(responseBody)?.code || responseCode;
+    } catch {
+      // Never emit response bodies: they can contain sensitive server details.
+    }
+    throw new Error(
+      `${browserName}: login after an auto-filled identifier returned HTTP ${loginResponse.status()} (code=${responseCode}).`,
+    );
+  }
+
+  await page.waitForResponse(
+    (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
+    { timeout: 30000 },
+  );
+  await usernameField.waitFor({ state: 'detached', timeout: 15000 });
+
+  console.log(JSON.stringify({
+    browser: browserName,
+    event: 'autofilled_identifier_login_passed',
+    loginStatus: loginResponse.status(),
+  }));
+
+  await logoutThroughAdminUi(page, browserName, 'autofill');
+}
+
 async function logoutThroughAdminUi(page, browserName, cycle) {
   const logoutButton = page.getByRole('button', { name: 'خروج از پنل مدیریت' });
   await logoutButton.waitFor({ state: 'visible', timeout: 15000 });
@@ -439,6 +513,17 @@ async function runBrowser(browserName, browserType) {
         }
 
         await page.close();
+      }
+
+      // One extra cycle per browser: the Admin identifier arrives through the
+      // DOM only, exactly like a Firefox main-profile password-manager fill.
+      if (cycle === cycles) {
+        const autofillPage = await context.newPage();
+        try {
+          await loginWithSilentIdentifierAutofill(autofillPage, browserName);
+        } finally {
+          await autofillPage.close();
+        }
       }
     }
 
