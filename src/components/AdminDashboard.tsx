@@ -7863,7 +7863,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* Browser New Tab (+) Button & Actions — outside overflow-x-auto so dropdown never clips */}
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="h-12 flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => setShowNewTabPicker(prev => !prev)}
