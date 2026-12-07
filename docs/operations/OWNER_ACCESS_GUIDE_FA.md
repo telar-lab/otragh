@@ -309,10 +309,10 @@ WHERE active.status IN ('pending', 'redirected')
 ## Release execution checkpoint — 2026-12-07 19:50 UTC
 
 ### Current repository and CI state
-- User requested completion of the Staging release, final QC, then Production promotion. Treat this as explicit intent to proceed only after every release gate passes; it does not waive exact-SHA validation, private cPanel approval, database preflight, or Staging acceptance.
-- Develop at checkpoint: `a85fd1422633f1ccd47cee6598a9ff4a116bc759`.
-- Admin visible-scrollbar PR #218 remains OPEN. Latest head: `d4bc7261f21d66e5412608a3ccdf630d45d34162`.
-- Backend quality run [47903421334](https://github.com/telar-lab/otragh/actions/runs/47903421334) on previous PR head `b1a6b0a8ebc8b4e7243078bc22fe7850f36f3c86` failed in frontend unit tests: 162/163 passed; the sole failure was a stale assertion expecting the tab-strip container to use `items-center`/48px. The design intentionally uses a 56px `items-start` outer container to reserve the scrollbar lane, while the inner tablist remains vertically centered. The assertion was corrected in the latest head. **No Backend quality Actions run has yet been observed for the new head; queued third-party check suites are not a CI PASS.** Do not merge until exact-head Backend quality succeeds.
+- User explicitly clarified on 2026-12-07: Production may be deployed only after final Staging testing and QC, and only after a separate, explicit instruction from the user. No earlier request is authorization to deploy Production. Production remains FROZEN / NO TOUCH.
+- Develop at latest verified checkpoint: `b5ff7dc208e99c29c63ac8ff354c016964d6e560` (Backend quality run #47905011196 SUCCESS).
+- Original mixed-scope PR #218 is superseded for the code change and must not be merged. Clean code-only PR #220 is OPEN at head `3096d1df56058a333fc5019be3cdffd089850b65`; its exact-head CI result is pending. PR #219 contains the release-gate documentation updates.
+- The previous mixed-scope PR #218 had a corrected exact-head Backend quality run #47904699811 SUCCESS, but it included stale/overlapping documentation changes and was not merged. The same four code/test files were isolated into clean PR #220; its exact-head CI must pass before merge. The old failure #47903421334 applies only to its earlier head.
 - Current Staging artifact branch: `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e`; manifest source `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21`; build run `47888102570`. It does not contain PR #218 or subsequent Develop changes.
 - Production artifact branch remains `68ca2ec99a337a714b353e9ebd362bf2b5e5963c` (published source recorded in commit message: `e35f414e28cd2dc01d9d5fb68fc13e8926908ca6`). No Production branch, cPanel configuration, database, or runtime action has been performed.
 
@@ -326,7 +326,7 @@ WHERE active.status IN ('pending', 'redirected')
 
 ### Production promotion gates
 - `.github/workflows/promote-production.yml` is manual and requires the exact 40-character `deploy/staging` package SHA. `ops/ci/promote-backend-production.sh` rejects a SHA not reachable from `deploy/staging`, a missing manifest, or a non-fast-forward promotion.
-- User has now explicitly requested Production release after Staging and final QC. This does not authorize bypassing failed/unknown CI, unresolved Staging acceptance, DB preflight, exact-package private approval, or Production deployment safety checks. Bind the final promotion to the exact package SHA after all Staging gates pass.
+- Production deployment is NOT authorized by the current instruction. Even after Staging QC passes, do not promote or deploy Production until the user gives a separate, explicit go-ahead for Production.
 - After promotion, the Production cPanel deploy process is separate and uses `ops/cpanel/production-deploy.env` (private owner-managed configuration). Verify Production release identity and health, smoke-test only approved non-destructive flows, and monitor. Do not copy Staging secrets or edit Production Cron without identifying the exact deployment gate and preserving the original configuration.
 
 ### Current disposition
