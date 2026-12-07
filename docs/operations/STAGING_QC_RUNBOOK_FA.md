@@ -857,3 +857,20 @@ This correction supersedes the earlier Develop HEAD in the 11:09 UTC checkpoint 
 - Non-core branch inventory at this checkpoint: 90 refs (56 heads of merged PRs, 32 heads of closed-unmerged PRs, 2 orphan refs). No non-core ref has been deleted.
 
 No Backend Staging workflow dispatch, artifact publication, cPanel poller operation, read-only preflight, runtime QC, migration, real payment/SMS or Production operation occurred. Before Staging publication, verify the package manifest and package SHA for source `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`, control the automatic cPanel poller, run the approved read-only preflight, and obtain owner approval bound to the exact package SHA. Then execute Issue #33's Staging runtime identity and QC matrix. Production remains FROZEN / NO TOUCH.
+
+
+## 2026-12-07 — پذیرش بصری نوار تب‌های Admin (Issue #160 و #185)
+
+### رفتار مورد انتظار
+- نوار تب‌ها یک ردیف ثابت با تب‌های ۳۶px و ارتفاع ردیف محتوایی ۴۸px دارد.
+- در صورت overflow افقی، scrollbar باریک و قابل مشاهده در lane رزروشدهٔ زیر تب‌ها ظاهر می‌شود؛ ظاهر، ارتفاع و baseline تب‌ها تغییر نمی‌کند.
+- هیچ overflow عمودی یا page-level horizontal overflow ایجاد نمی‌شود.
+- دکمهٔ + و عملیات نوار خارج از scrollport تب‌ها باقی می‌مانند.
+
+### سناریوی پذیرش
+- با ۱، ۵، ۶، ۷، ۸ و حداقل ۱۰ بخش متمایز، ارتفاع/تراز/متن/آیکن/دکمهٔ بستن را مقایسه کنید.
+- وجود scrollbar افقی و امکان رسیدن به تب‌های انتهایی را با mouse، trackpad و touch بررسی کنید.
+- تب فعال، بستن تب اول/میانی/آخر، بازکردن مجدد، drag/reorder و keyboard focus را بررسی کنید.
+- دسکتاپ و viewport باریک پشتیبانی‌شده را پوشش دهید.
+- این موارد فقط پس از تطبیق runtime با SHA دقیق بستهٔ Staging قابل PASS هستند؛ CI و Develop به‌تنهایی پذیرش runtime محسوب نمی‌شوند.
+- Production همچنان FROZEN / NO TOUCH است.
