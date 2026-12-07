@@ -944,3 +944,15 @@ This correction supersedes the earlier Develop HEAD in the 11:09 UTC checkpoint 
 - Non-core branch inventory at this checkpoint: 90 refs (56 heads of merged PRs, 32 heads of closed-unmerged PRs, 2 orphan refs). No non-core ref has been deleted.
 
 No Backend Staging workflow dispatch, artifact publication, cPanel poller operation, read-only preflight, runtime QC, migration, real payment/SMS or Production operation occurred. Before Staging publication, verify the package manifest and package SHA for source `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`, control the automatic cPanel poller, run the approved read-only preflight, and obtain owner approval bound to the exact package SHA. Then execute Issue #33's Staging runtime identity and QC matrix. Production remains FROZEN / NO TOUCH.
+
+
+## 2026-12-07 — اصلاح تکمیلی نوار تب‌ها و وضعیت ممیزی جاری
+
+- PR #218 روی شاخهٔ `fix/admin-tab-strip-visible-scrollbar` باز است؛ head `55c8cf96a31423f1b2c6d78f438d214dd93d5447` و base Develop `a85fd1422633f1ccd47cee6598a9ff4a116bc759`.
+- اصلاح قبلی `scrollbar-none` را از tablist حذف می‌کند و scrollbar افقی باریک را در lane رزروشدهٔ زیر تب‌ها نمایش می‌دهد؛ ارتفاع تب‌ها ثابت می‌ماند و overflow عمودی ممنوع است.
+- PR #218 با #160 و #185 مرتبط است؛ هر دو issue تا پذیرش بصری روی SHA دقیق Staging باز می‌مانند.
+- CI PR هنوز در وضعیت queued است و هیچ نتیجهٔ سبز ثبت نشده؛ تا دریافت نتیجه، merge ممنوع است.
+- Develop: `a85fd1422633f1ccd47cee6598a9ff4a116bc759`. بستهٔ فعلی Staging: branch `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e`، source `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21`، build run `47888102570`. PR #218 روی Staging منتشر نشده است.
+- مقایسهٔ Develop با Staging: ۸۰۰ ahead / ۱۲۸ behind؛ مقایسهٔ Develop با Main: ۶۷۵ ahead / ۱۴ behind. هر دو diverged هستند؛ branch historyها را merge نکنید.
+- PR #32 همچنان BLOCKED — DO NOT MERGE؛ PR #202 نیز به‌دلیل base قدیمی و divergence باید پیش از هر merge با checkpoint جدید تطبیق داده شود.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH.
