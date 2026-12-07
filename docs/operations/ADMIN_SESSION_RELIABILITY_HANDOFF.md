@@ -4,7 +4,8 @@
 > - اصلاح: میدل‌ور سراسری `SuppressUnauthenticatedSessionCookie` (ثبت در `backend/bootstrap/app.php`) در پاسخ‌های بدون کاربر احرازشده کوکی‌های `SESSION_COOKIE` و `XSRF-TOKEN` را حذف می‌کند؛ فقط `api/v1/auth/*` و `sanctum/csrf-cookie` (نشست‌ساز) و پاسخ‌های احرازشده کوکی خود را نگه می‌دارند. چرخش `remember_token` در خروج و قفل مسیر `session:{id}` حفظ شده‌اند.
 > - شواهد: `SessionCookieStabilityTest` ۸ تست قرمز→سبز؛ `php artisan test --exclude-group=mysql` = ۳۹۱ سبز؛ Pint و PHPStan سبز. گزارش کامل: [`ADMIN_SESSION_ROOT_FIX_2026-12-07_FA.md`](../release/ADMIN_SESSION_ROOT_FIX_2026-12-07_FA.md).
 > - ادغام: PR #214 (نسخهٔ rebase‌شدهٔ #213) با squash در `develop` ادغام شد؛ merge SHA برابر `b16439368363571158700a8422efbbbf65ec50d9`؛ Post-merge push CI run `47863723987` **SUCCESS** روی همان SHA. PR #213 بسته شد.
-> - پذیرش runtime پس از انتشار بستهٔ Staging باز است (۲۰ چرخه Chromium + ۲۰ چرخه Firefox). هیچ deploy، Cron، `.env` یا Production در این کار تغییر نکرد. `deploy/production` همچنان **FROZEN / NO TOUCH** است.
+> - بستهٔ Staging منتشر شد: Source `b5a4ac3a7452a64f2a97be30351246bd604711a7` (run‌های `47868230866` / `47870355191` سبز)، Package SHA `deploy/staging` = `b7170a0f417d4e76196f6c0c69f0b6f43a2cf8e5`. `release.json` زنده هنوز `b1e68c21` (run `47827345538`) است؛ تأیید Preflight باید به Package SHA `b7170a0f…` مقید شود، نه Source SHA.
+> - پذیرش runtime پس از فعال‌سازی بستهٔ Staging باز است (۲۰ چرخه Chromium + ۲۰ چرخه Firefox). هیچ Cron، `.env` یا Production در این کار تغییر نکرد. `deploy/production` همچنان **FROZEN / NO TOUCH** است.
 >
 > ---
 >

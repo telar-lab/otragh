@@ -77,11 +77,25 @@ SPA چند درخواست هم‌زمان دارد. اگر پاسخ ورود (ک
 - Post-merge Develop CI روی `b16439368363571158700a8422efbbbf65ec50d9`: run `47863723987` — **SUCCESS**.
 - PR #213 (نسخهٔ اولیه، مبتنی بر پیش از squash PR #212) به‌دلیل تداخل مستندات بسته شد؛ هیچ کامیتی از آن دور ریخته نشد و محتوای هر دو کامیت در #214 حفظ شده است.
 
+### وضعیت بستهٔ منتشرشده — ۲۰۲۶-۱۲-۰۷ ۱۶:۴۶ UTC
+
+سه SHA متفاوت را با هم اشتباه نگیرید:
+
+| نقش | مقدار |
+|---|---|
+| Merge SHA کامیت کد در `develop` | `b16439368363571158700a8422efbbbf65ec50d9` |
+| Source SHA بسته (HEAD توسعه در زمان dispatch، شامل همین merge و مستندات) | `b5a4ac3a7452a64f2a97be30351246bd604711a7` |
+| **Package SHA (`deploy/staging` HEAD) — مبنای تأیید Preflight** | `b7170a0f417d4e76196f6c0c69f0b6f43a2cf8e5` |
+
+- Workflow «Backend CI and cPanel release»: run `47868230866` و run `47870355191` هر دو **SUCCESS** روی source `b5a4ac3a`.
+- Runtime زنده هنوز بستهٔ قبلی است: `release.json` = source `b1e68c21164f380e9e334ead3c7db8dd539dc9dd`، build run `47827345538`، `built_at` = `2026-12-07T13:10:19Z`؛ `/up` = 200 و `/api/v1/meta` سالم. یعنی بستهٔ جدید **منتشر شده اما فعال نشده** تا Preflight و تأیید مقید به Package SHA ثبت شود.
+- مقدار تأیید خصوصی: `OTRAGH_DB_PREFLIGHT_RELEASE_SHA=b7170a0f417d4e76196f6c0c69f0b6f43a2cf8e5` (همراه `OTRAGH_DB_PREFLIGHT_APPROVED=true`)، فقط در `~/otragh-app/shared/.env`.
+
 ### گام‌های باقی‌مانده که فقط مالک می‌تواند انجام دهد
 
 1. در cPanel → Cron Jobs فقط ردیف Poll/deploy استیجینگ (row 1) را موقتاً متوقف کنید؛ Cronهای Scheduler/Queue و تمام Cronهای Production دست‌نخورده بمانند.
 2. GitHub → Actions → «Backend CI and cPanel release» → Run workflow روی ref دقیق `develop`.
-3. Package SHA و manifest خروجی را ثبت کنید (Source SHA باید `b16439368363571158700a8422efbbbf65ec50d9` باشد).
+3. Source SHA و Package SHA را از GitHub بخوانید و ثبت کنید؛ **Source SHA جایگزین Package SHA نیست**. تأیید Preflight فقط به Package SHA (HEAD شاخهٔ `deploy/staging`) مقید می‌شود.
 4. دو Query فقط‌خواندنی Preflight را در phpMyAdmin اجرا کنید؛ هر دو باید صفر باشند.
 5. تأیید خصوصی Staging را به **Package SHA دقیق** مقید کنید (فایل/تنظیم خصوصی سرور، بدون ارسال مقدار در چت).
 6. فقط ردیف Poll/deploy را به زمان‌بندی قبلی برگردانید؛ سپس `https://dev.otragh3.ir/release.json` را بررسی کنید که همان بسته را نشان دهد.
