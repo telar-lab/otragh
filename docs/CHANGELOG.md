@@ -20,6 +20,25 @@
 
 ---
 
+## [Unreleased] — رفع ورود ادمین در پروفایل اصلی Firefox (auto-fill بی‌رویداد) — ۲۰۲۶-۱۲-۰۷
+
+### ریشه
+- مدیر رمز عبور Firefox فقط در پنجرهٔ عادی (و نه Private) لاگین ذخیره‌شده را auto-fill می‌کند و هنگام auto-fill رویدادهای `input`/`change` را که React به آن‌ها گوش می‌دهد ارسال نمی‌کند؛ در نتیجه فیلد «شماره همراه» پر بود اما state ری‌اکت خالی می‌ماند، فیلد رمز ادمین باز نمی‌شد و فرم مقدارهای خالی/قدیمی را می‌فرستاد. بررسی زندهٔ Staging نشان داد کوکی کهنه، `XSRF-TOKEN` خراب و `remember_web_*` خراب همه توسط لاراول ترمیم می‌شوند و علت نیستند.
+
+### اصلاح
+- `resolveLoginSubmission`/`preferLiveFieldValue` در `src/auth/adminLoginInput.ts`: مقدار واقعی فیلد بر state اولویت دارد.
+- `AuthModal`: ارجاع به فیلدها و خواندن مقدار زنده در submit (دستی و auto-login)؛ باز کردن فیلد رمز ادمین بر اساس مقدار واقعی فیلد؛ `autoComplete="off"` روی رمز ادمین تا رمز ذخیره‌شدهٔ قدیمی تزریق نشود.
+- `backend/routes/web.php`: پوستهٔ SPA با `Cache-Control: no-store, no-cache, must-revalidate` سرو می‌شود (پیش‌تر `response()->file()` هدر `public` می‌داد و پروفایل‌ها می‌توانستند بستهٔ قدیمی را اجرا کنند).
+- `ops/ci/staging-live-origin-admin-auth-e2e.mjs`: چرخهٔ رگرسیون auto-fill که شناسه را فقط در DOM می‌گذارد و ورود کامل را انتظار دارد.
+
+### تست
+- `npm run lint` و ۱۵۲ تست فرانت (شامل ۵ تست جدید) سبز؛ `SpaShellCacheTest` بک‌اند سبز (۱۶ assertion)؛ syntax و تست‌های `admin-auth-response-order` سبز. تست‌های MySQL-only در CI با MySQL اجرا می‌شوند.
+
+### انتشار
+- هیچ deploy، migration، Cron یا تغییر Production در این تغییر انجام نشده است؛ پذیرش runtime پس از بستهٔ بعدی Staging و اجرای دستی Live-Origin E2E روی همان SHA انجام می‌شود. گزارش کامل: `docs/operations/FIREFOX_ADMIN_LOGIN_AUTOFILL_FIX_FA.md`.
+
+---
+
 ## [Unreleased] — باشگاه مشتریان با کیوآر: جریان کامل (رفرال، نظرات، دستیار منو، خودکارسازی) — ۲۰۲۶-۱۲-۰۶
 
 ### افزوده شد

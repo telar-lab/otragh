@@ -18,6 +18,7 @@ import {
   isAdminLoginTrigger,
   normalizeLoginIdentifierInput,
   resolveAdminLoginUsername,
+  resolveLoginSubmission,
 } from '../auth/adminLoginInput';
 
 interface AuthModalProps {
@@ -71,6 +72,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const verifyInFlight = useRef(false);
   const inFlightRef = useRef(false);
   const autoSubmittedKey = useRef<string | null>(null);
+  // The DOM node is the only reliable source for values a password manager filled:
+  // Firefox auto-fills saved logins in the main profile without firing input events.
+  const usernameInputRef = useRef<HTMLInputElement | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
 
   // Task 8: Refs for admin auto-login
   const adminAutoLoginTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -151,6 +156,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     resetForm();
     onClose();
   };
+
+  /** Read what is actually in the fields, falling back to component state. */
+  const readLiveLoginSubmission = () =>
+    resolveLoginSubmission({
+      stateIdentifier: username,
+      statePassword: password,
+      stateAdminMode: adminMode,
+      domIdentifier: usernameInputRef.current?.value,
+      domPassword: passwordInputRef.current?.value,
+    });
 
   const mapApiError = (err: unknown, fallback: string): string => {
     if (err instanceof ApiError) {
@@ -233,26 +248,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (inFlightRef.current || busy) return;
     if (!adminMode || view !== 'signin') return;
 
-    if (!isManual) {
-      if (!isAdminLoginTrigger(username) || !password.trim()) return;
+    const submission = readLiveLoginSubmission();
+    const identifier = submission.identifier;
+    const passwordValue = submission.password.trim();
 
-      const currentAttemptKey = `${username.trim()}:${password.trim()}`;
+    if (!isManual) {
+      if (!submission.isAdmin || !passwordValue) return;
+
+      const currentAttemptKey = `${identifier.trim()}:${passwordValue}`;
       if (adminLastAttemptedKeyRef.current === currentAttemptKey) return;
       if (adminFailedAttemptsRef.current >= AUTO_LOGIN_MAX_FAILED_ATTEMPTS) return;
     } else {
-      if (!password) {
+      if (!passwordValue) {
         setError('لطفاً رمز عبور مدیریت را وارد کنید.');
         return;
       }
     }
 
-    const currentAttemptKey = `${username.trim()}:${password.trim()}`;
+    const currentAttemptKey = `${identifier.trim()}:${passwordValue}`;
     inFlightRef.current = true;
     setBusy(true);
     setError('');
     setSuccess('');
     try {
-      const adminUser = await adminLogin(resolveAdminLoginUsername(username), password.trim());
+      const adminUser = await adminLogin(resolveAdminLoginUsername(identifier), passwordValue);
       adminFailedAttemptsRef.current = 0;
       adminLastAttemptedKeyRef.current = '';
       setSuccess(`خوش آمدید، جناب ${adminUser.name}!`);
@@ -318,18 +337,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError('');
     setSuccess('');
 
-    if (!adminMode) {
-      const cleanPhone = convertPersianDigitsToEnglish(username).trim();
-      if (!cleanPhone) {
-        setError('لطفاً شماره همراه را وارد کنید.');
+    const submission = readLiveLoginSubmission();
+
+    // A saved login can be auto-filled into the identifier field without React
+    // seeing it. Mirror that value into state so the form matches the field and
+    // the admin password step can open.
+    if (submission.identifier !== username) {
+      setUsername(normalizeLoginIdentifierInput(submission.identifier));
+    }
+
+    if (submission.isAdmin) {
+      if (!adminMode) {
+        setAdminMode(true);
+        setPassword('');
         return;
       }
 
-      await startCustomerOtp(cleanPhone, 'login');
+      await executeAdminLogin(true);
       return;
     }
 
-    await executeAdminLogin(true);
+    const cleanPhone = convertPersianDigitsToEnglish(submission.identifier).trim();
+    if (!cleanPhone) {
+      setError('لطفاً شماره همراه را وارد کنید.');
+      return;
+    }
+
+    await startCustomerOtp(cleanPhone, 'login');
   };
 
   useEffect(() => {
@@ -774,6 +808,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <span>شماره همراه:</span>
                 </label>
                 <input
+                  ref={usernameInputRef}
                   type="text"
                   inputMode="text"
                   required
@@ -826,9 +861,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
 
                   <div className="relative">
+                    {/* Firefox can auto-fill a saved admin password here without firing
+                        change events, which used to submit stale/empty state while the field
+                        looked filled. The operator types the admin password instead. */}
                     <input
+                      ref={passwordInputRef}
                       type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
+                      autoComplete="off"
                       name="password"
                       value={password}
                       onPaste={() => {

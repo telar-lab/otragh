@@ -37,6 +37,49 @@ export function normalizeLoginIdentifierInput(raw: string): string {
   return convertPersianDigitsToEnglish(raw);
 }
 
+/**
+ * Prefer the value that is actually visible in the field over React state.
+ * Password managers fill the DOM node directly and Firefox dispatches no input
+ * event for those fills, so `useState` can stay empty (or stale) while the field
+ * shows the typed/saved value.
+ */
+export function preferLiveFieldValue(stateValue: string, domValue?: string | null): string {
+  return typeof domValue === 'string' && domValue.trim() !== '' ? domValue : stateValue;
+}
+
+export interface LoginSubmission {
+  identifier: string;
+  password: string;
+  isAdmin: boolean;
+}
+
+/**
+ * Resolve the credentials the operator actually submitted.
+ *
+ * Regression: in the main Firefox profile a saved login is auto-filled into the
+ * sign-in fields, but Firefox does not fire the events React binds to. The form
+ * then looked correctly filled while the component state was empty, so every
+ * admin sign-in was rejected on the sign-in screen itself. Firefox never
+ * auto-fills saved logins in private windows, which is why the same account
+ * worked there. The DOM value is the source of truth because it is exactly what
+ * the operator sees and what the browser would submit natively.
+ */
+export function resolveLoginSubmission(input: {
+  stateIdentifier: string;
+  statePassword: string;
+  stateAdminMode: boolean;
+  domIdentifier?: string | null;
+  domPassword?: string | null;
+}): LoginSubmission {
+  const identifier = preferLiveFieldValue(input.stateIdentifier, input.domIdentifier);
+  const password = preferLiveFieldValue(input.statePassword, input.domPassword);
+  const isAdmin =
+    isAdminLoginTrigger(identifier) ||
+    (input.stateAdminMode && isAdminLoginTrigger(input.stateIdentifier));
+
+  return { identifier, password, isAdmin };
+}
+
 /** Resolve any accepted admin trigger (including the admin phone) to the real admin username. */
 export function resolveAdminLoginUsername(raw: string): string {
   if (isAdminLoginTrigger(raw)) {
