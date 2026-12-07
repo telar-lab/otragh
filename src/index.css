@@ -75,9 +75,34 @@
   }
 }
 
-/* Scrollable areas that must not draw a native scrollbar (e.g. the Admin tab
-   strip): a horizontal bar inside a fixed-height strip steals vertical space
-   and pushes the tabs out of line once enough tabs are open. */
+/* Admin browser tab strip: keep the native horizontal scrollbar visible
+   in its reserved lane below the fixed-height tabs. This makes overflow
+   discoverable without changing tab dimensions or vertical alignment. */
+.admin-tab-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #e2e8f0;
+}
+
+.admin-tab-scrollbar::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+  height: 6px;
+}
+
+.admin-tab-scrollbar::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 9999px;
+}
+
+.admin-tab-scrollbar::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border: 1px solid #e2e8f0;
+  border-radius: 9999px;
+}
+
+.admin-tab-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
 .scrollbar-none {
   scrollbar-width: none;
   -ms-overflow-style: none;
