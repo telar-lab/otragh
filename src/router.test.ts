@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { getRequiredAuthRole, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination } from './router';
+import { getRequiredAuthRole, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
 
 describe('invoice deep link', () => {
   it('accepts a numeric invoice id and rejects open-redirect shaped values', () => {
@@ -177,5 +177,42 @@ describe('hierarchical route access policy', () => {
     assert.equal(loginPathForDestination('/account/settings'), '/login');
     assert.equal(resolvePostLoginDestination('/account/settings', 'admin'), null);
     assert.equal(resolvePostLoginDestination('/admin/new-module', 'customer'), null);
+  });
+});
+
+describe('admin route guard during logout', () => {
+  const base = {
+    routeView: 'admin' as const,
+    currentUserRole: null,
+    sessionReady: true,
+    sessionUnavailable: false,
+  };
+
+  it('redirects an unauthenticated visitor on /admin to the login screen', () => {
+    assert.equal(shouldRedirectAdminRouteToLogin({ ...base, isLoggingOut: false }), true);
+  });
+
+  it('never redirects to login while an Admin logout is still in flight', () => {
+    // Regression: after clearing currentUser the /admin route stayed mounted for
+    // one render and the guard pushed /login, so the login screen flashed before
+    // the logout finished and the public site replaced it.
+    assert.equal(shouldRedirectAdminRouteToLogin({ ...base, isLoggingOut: true }), false);
+  });
+
+  it('does not redirect when the session is not ready, is unavailable, or the route is not /admin', () => {
+    assert.equal(shouldRedirectAdminRouteToLogin({ ...base, sessionReady: false, isLoggingOut: false }), false);
+    assert.equal(shouldRedirectAdminRouteToLogin({ ...base, sessionUnavailable: true, isLoggingOut: false }), false);
+    assert.equal(
+      shouldRedirectAdminRouteToLogin({ ...base, routeView: 'public', isLoggingOut: false }),
+      false,
+    );
+    assert.equal(
+      shouldRedirectAdminRouteToLogin({ ...base, currentUserRole: 'admin', isLoggingOut: false }),
+      false,
+    );
+    assert.equal(
+      shouldRedirectAdminRouteToLogin({ ...base, currentUserRole: 'customer', isLoggingOut: false }),
+      false,
+    );
   });
 });

@@ -398,6 +398,25 @@ export function parseRoute(path: string): AppRoute {
   };
 }
 
+/**
+ * Decides whether an unauthenticated visitor on the /admin route must be sent
+ * to the login screen. A logout in flight must never trigger it: /admin stays
+ * mounted for one render after currentUser is cleared, and redirecting then
+ * pushed /login, so the login screen flashed before the public site replaced it.
+ */
+export function shouldRedirectAdminRouteToLogin(params: {
+  routeView: AppRoute['view'];
+  currentUserRole: 'admin' | 'customer' | null;
+  sessionReady: boolean;
+  sessionUnavailable: boolean;
+  isLoggingOut: boolean;
+}): boolean {
+  if (params.isLoggingOut) return false;
+  if (!params.sessionReady || params.sessionUnavailable) return false;
+  if (params.routeView !== 'admin') return false;
+  return params.currentUserRole !== 'admin' && params.currentUserRole !== 'customer';
+}
+
 export function navigate(targetPath: string, options?: { replace?: boolean }) {
   if (typeof window === 'undefined') return;
 

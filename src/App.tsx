@@ -15,7 +15,7 @@ import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
 import { ClubLandingPage } from './components/club/ClubLandingPage';
 import { ClubReviewPage } from './components/club/ClubReviewPage';
-import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolvePostLoginDestination } from './router';
+import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
 import { installFormErrorLogging } from './utils';
 import { clearAdminPosDraft } from './utils/posDraftStorage';
 
@@ -222,6 +222,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const previousAdminUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -375,7 +376,15 @@ export default function App() {
       } else if (sessionReady && currentUser?.role === 'customer') {
         setCurrentView('public');
         setShowAuthModal(false);
-      } else if (sessionReady && !sessionUnavailable) {
+      } else if (
+        shouldRedirectAdminRouteToLogin({
+          routeView: route.view,
+          currentUserRole: currentUser?.role ?? null,
+          sessionReady,
+          sessionUnavailable,
+          isLoggingOut,
+        })
+      ) {
         const requestedPath = getCurrentPath();
         const destination = requestedPath.includes('?') ? requestedPath : requestedPath + window.location.search;
         setCurrentView('public');
@@ -402,7 +411,7 @@ export default function App() {
       }
       setShowAuthModal(route.showAuthModal || Boolean(route.invoiceNumber && !currentUser));
     }
-  }, [route, currentUser, sessionReady, sessionUnavailable]);
+  }, [route, currentUser, sessionReady, sessionUnavailable, isLoggingOut]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || currentView !== 'pay') return;
@@ -548,9 +557,11 @@ export default function App() {
   const handleLogout = async () => {
     // Start the request barrier synchronously, then unmount the Admin UI so
     // its polling/effects cannot enqueue more protected requests during logout.
+    setIsLoggingOut(true);
     const logoutRequest = logout();
     setCurrentUser(null);
     setCurrentView('public');
+    setShowAuthModal(false);
     setCustomers([]);
     setOrders([]);
 
@@ -558,6 +569,8 @@ export default function App() {
       await logoutRequest;
     } catch {
       // Session may already be gone.
+    } finally {
+      setIsLoggingOut(false);
     }
   };
 
