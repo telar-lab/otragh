@@ -1562,3 +1562,11 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Vertically centered the adjacent new-tab/actions controls.
 - No routing, tab lifecycle, API, database, or deployment behavior changed.
 - Staging visual verification is still required with 1, 5, 6, 7, 8, and at least 10 open tabs at desktop and narrower supported viewport sizes. This changelog entry records the code change, not a Staging PASS.
+
+
+## 2026-12-07 — بهبود discoverability اسکرول نوار تب‌های Admin
+
+- پس از اصلاحات ثابت‌سازی ارتفاع و تراز (#165 و #186)، اسکرول افقی نوار تب‌ها به‌کمک `scrollbar-none` کاملاً مخفی بود؛ این موضوع وجود تب‌های خارج از محدوده را برای کاربر روشن نمی‌کرد.
+- اصلاح جدید lane رزروشده برای اسکرول‌بار افقی باریک در زیر تب‌ها را اضافه می‌کند؛ ارتفاع ۳۶px تب‌ها و ردیف محتوایی ۴۸px ثابت می‌ماند و scrollbar دیگر روی تب‌ها نمی‌افتد.
+- این تغییر فقط SPA/CSS و تست قرارداد layout را در بر می‌گیرد؛ routing، lifecycle تب‌ها، API و backend تغییر نمی‌کنند.
+- وضعیت پذیرش Staging تا انتشار بستهٔ جدید و بررسی بصری ۱/۵/۶/۷/۸/۱۰+ تب، drag/reorder، close و keyboard focus باز است.
