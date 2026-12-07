@@ -486,3 +486,14 @@ This correction supersedes the earlier Develop HEAD in the 11:09 UTC checkpoint 
 - Non-core branch inventory at this checkpoint: 90 refs (56 heads of merged PRs, 32 heads of closed-unmerged PRs, 2 orphan refs). No non-core ref has been deleted.
 
 No Backend Staging workflow dispatch, artifact publication, cPanel poller operation, read-only preflight, runtime QC, migration, real payment/SMS or Production operation occurred. Before Staging publication, verify the package manifest and package SHA for source `aef7c74ba313b76fe3b15e57e1c16307fb5f16e7`, control the automatic cPanel poller, run the approved read-only preflight, and obtain owner approval bound to the exact package SHA. Then execute Issue #33's Staging runtime identity and QC matrix. Production remains FROZEN / NO TOUCH.
+
+
+## 2026-12-07 — به‌روزرسانی وضعیت نوار تب‌های Admin و ممیزی مخزن
+
+- Issue #160: اصلاح overflow عمودی در PR #165 ادغام شد؛ تغییر تراز و جلوگیری از جابه‌جایی تب‌ها در PR #186 نیز ادغام شد. پذیرش بصری نهایی روی Staging هنوز pending است.
+- Issue #185: PR #186 اصلاح ارتفاع/تراز ثابت را ادغام کرده است. پذیرش ۱/۵/۶/۷/۸/۱۰+ تب، scroll affordance قابل مشاهده، close/reopen، drag/reorder و viewportهای دسکتاپ/باریک همچنان لازم است.
+- تغییر تکمیلی discoverability در شاخهٔ `fix/admin-tab-strip-visible-scrollbar` در حال آماده‌سازی است: scrollbar افقی باریک در lane رزروشده زیر تب‌ها؛ بدون تغییر routing یا lifecycle.
+- آخرین baseline پیش از این تغییر: Develop `a85fd1422633f1ccd47cee6598a9ff4a116bc759`; `deploy/staging` `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e`; source بستهٔ Staging ثبت‌شده `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21`. این UI change هنوز روی Staging نیست.
+- ممیزی لحظه‌ای GitHub: ۶۶ Issue واقعی (۳۸ باز/۲۸ بسته)، ۱۴۹ PR (۱۱۲ merged/۳۵ closed-unmerged/۲ open) و ۱۵۶ branch ref (۵ canonical). PR #202 مستنداتی و PR #32 مسیر Develop→Main باز هستند؛ #32 مسدود است و نباید merge شود.
+- شاخه‌های غیرcanonical بدون بررسی unique commits، PR association و ارجاع مستندات حذف نشوند. هیچ branch cleanup در این ممیزی انجام نشده است.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH.
