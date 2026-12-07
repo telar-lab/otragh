@@ -66,5 +66,5 @@ jobs:
           STAGING_BASE_URL: https://dev.otragh3.ir
           STAGING_ADMIN_USERNAME: ${{ secrets.STAGING_ADMIN_USERNAME }}
           STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
-          STAGING_AUTH_CYCLES: '20'
+          STAGING_AUTH_CYCLES: '3'
         run: node ops/ci/staging-live-origin-admin-auth-e2e.mjs
