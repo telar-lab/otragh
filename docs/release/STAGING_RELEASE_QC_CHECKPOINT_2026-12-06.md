@@ -79,7 +79,7 @@
 
 ## 2026-12-07 — اصلاح تکمیلی نوار تب‌ها و وضعیت ممیزی جاری
 
-- PR #218 روی شاخهٔ `fix/admin-tab-strip-visible-scrollbar` باز است؛ کد UI و CSS این اصلاح در commit `7c65549eee10119d07a803054df8d6efc1b3019b` ثبت شده است و base Develop `a85fd1422633f1ccd47cee6598a9ff4a116bc759`.
+- PR #218 روی شاخهٔ `fix/admin-tab-strip-visible-scrollbar` باز است؛ کد و تست این اصلاح در PR #218 ثبت شده است و base Develop `a85fd1422633f1ccd47cee6598a9ff4a116bc759`.
 - اصلاح قبلی `scrollbar-none` را از tablist حذف می‌کند و scrollbar افقی باریک را در lane رزروشدهٔ زیر تب‌ها نمایش می‌دهد؛ ارتفاع تب‌ها ثابت می‌ماند و overflow عمودی ممنوع است.
 - PR #218 با #160 و #185 مرتبط است؛ هر دو issue تا پذیرش بصری روی SHA دقیق Staging باز می‌مانند.
 - CI PR هنوز در وضعیت queued است و هیچ نتیجهٔ سبز ثبت نشده؛ تا دریافت نتیجه، merge ممنوع است.
