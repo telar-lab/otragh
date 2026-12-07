@@ -948,7 +948,7 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ## 2026-12-07 — اصلاح تکمیلی نوار تب‌ها و وضعیت ممیزی جاری
 
-- PR #218 روی شاخهٔ `fix/admin-tab-strip-visible-scrollbar` باز است؛ head `55c8cf96a31423f1b2c6d78f438d214dd93d5447` و base Develop `a85fd1422633f1ccd47cee6598a9ff4a116bc759`.
+- PR #218 روی شاخهٔ `fix/admin-tab-strip-visible-scrollbar` باز است؛ head `660b04fc5d0e686d4959120fc5a5f34f3f1b7a37` و base Develop `a85fd1422633f1ccd47cee6598a9ff4a116bc759`.
 - اصلاح قبلی `scrollbar-none` را از tablist حذف می‌کند و scrollbar افقی باریک را در lane رزروشدهٔ زیر تب‌ها نمایش می‌دهد؛ ارتفاع تب‌ها ثابت می‌ماند و overflow عمودی ممنوع است.
 - PR #218 با #160 و #185 مرتبط است؛ هر دو issue تا پذیرش بصری روی SHA دقیق Staging باز می‌مانند.
 - CI PR هنوز در وضعیت queued است و هیچ نتیجهٔ سبز ثبت نشده؛ تا دریافت نتیجه، merge ممنوع است.
