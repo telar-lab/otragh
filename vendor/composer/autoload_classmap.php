@@ -94,6 +94,7 @@ return array(
     'App\\Http\\Middleware\\EnsureUserRole' => $baseDir . '/app/Http/Middleware/EnsureUserRole.php',
     'App\\Http\\Middleware\\LogFailedApiResponse' => $baseDir . '/app/Http/Middleware/LogFailedApiResponse.php',
     'App\\Http\\Middleware\\RefreshAdminRememberCookie' => $baseDir . '/app/Http/Middleware/RefreshAdminRememberCookie.php',
+    'App\\Http\\Middleware\\SuppressUnauthenticatedSessionCookie' => $baseDir . '/app/Http/Middleware/SuppressUnauthenticatedSessionCookie.php',
     'App\\Http\\Middleware\\VerifyMonitoringToken' => $baseDir . '/app/Http/Middleware/VerifyMonitoringToken.php',
     'App\\Http\\Requests\\Admin\\AdjustInventoryRequest' => $baseDir . '/app/Http/Requests/Admin/AdjustInventoryRequest.php',
     'App\\Http\\Requests\\Admin\\ArchiveCouponRequest' => $baseDir . '/app/Http/Requests/Admin/ArchiveCouponRequest.php',

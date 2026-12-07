@@ -684,6 +684,7 @@ class ComposerStaticInit0680aa25fa445e9bd6af001b2ae294e3
         'App\\Http\\Middleware\\EnsureUserRole' => __DIR__ . '/../..' . '/app/Http/Middleware/EnsureUserRole.php',
         'App\\Http\\Middleware\\LogFailedApiResponse' => __DIR__ . '/../..' . '/app/Http/Middleware/LogFailedApiResponse.php',
         'App\\Http\\Middleware\\RefreshAdminRememberCookie' => __DIR__ . '/../..' . '/app/Http/Middleware/RefreshAdminRememberCookie.php',
+        'App\\Http\\Middleware\\SuppressUnauthenticatedSessionCookie' => __DIR__ . '/../..' . '/app/Http/Middleware/SuppressUnauthenticatedSessionCookie.php',
         'App\\Http\\Middleware\\VerifyMonitoringToken' => __DIR__ . '/../..' . '/app/Http/Middleware/VerifyMonitoringToken.php',
         'App\\Http\\Requests\\Admin\\AdjustInventoryRequest' => __DIR__ . '/../..' . '/app/Http/Requests/Admin/AdjustInventoryRequest.php',
         'App\\Http\\Requests\\Admin\\ArchiveCouponRequest' => __DIR__ . '/../..' . '/app/Http/Requests/Admin/ArchiveCouponRequest.php',
