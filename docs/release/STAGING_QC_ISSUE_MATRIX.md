@@ -1,3 +1,25 @@
+## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸
+
+- آخرین HEAD تأییدشده Develop: 12ab38260ea8d5ae67aec5cb1d75c4fda12a0c45.
+- PR #220 (اصلاح نوار تب‌های Admin) و PR #219 (مستندات دروازه‌های انتشار) ادغام شده‌اند.
+- PR #218 به‌دلیل دامنه ترکیبی و مستندات قدیمی بدون ادغام بسته شد؛ آن را merge نکنید.
+- Post-merge CI Run #47908526963 روی SHA دقیق بالا SUCCESS است؛ گام‌های Backend/Frontend، تست‌های MySQL/InnoDB و dependency audit همگی موفق شدند.
+- بسته فعلی deploy/staging هنوز package SHA برابر fc90e5a3af63ba0727033e7d77c6f180dcb6c66e و source SHA برابر 73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21 از build run 47888102570 را معرفی می‌کند؛ این بسته تغییرات #220/#219 را ندارد.
+- هنوز بسته جدید Staging ساخته/فعال نشده و Runtime یا QC رفتاری نسخه جدید تأیید نشده است. CI سبز به‌تنهایی به معنی deploy یا پذیرش Staging نیست.
+- Production و deploy/production همچنان FROZEN / NO TOUCH هستند. حتی پس از PASS کامل Staging، اقدام Production فقط با دستور جداگانه و صریح کاربر مجاز است.
+- پرداخت واقعی، refund، settlement، پیامک انبوه یا پیام واقعی مشتری انجام نشود؛ تست پرداخت فقط Sandbox/Mock است.
+## دروازه‌های اجباری Staging
+1. بسته تازه فقط از workflow رسمی manual روی ref دقیق develop ساخته شود.
+2. source SHA، package SHA، build run و manifestها تطبیق داده شوند.
+3. دو DB preflight فقط‌خواندنی اجرا شوند و هر دو count صفر باشند.
+4. approval خصوصی به همان package SHA متصل و poller Staging به command/schedule اصلی بازگردانده شود.
+5. Runtime release marker، /release.json، /up، /api/v1/meta، Cache-Control و assetهای واقعی SPA بررسی شوند.
+6. تمام جریان‌های کاربردی و Issueهای باز بر اساس معیار پذیرش اختصاصی، با شواهد ثبت شوند.
+
+مواردی که بدون شاهد نباید PASS شوند: Desktop/laptop QA؛ پرداخت end-to-end شامل callback/server verification/settlement/reconciliation؛ anomaly نشست مشاهده‌شده؛ Issueهای باز checkout، SMS، Snappfood، POS، customer-account، filters/cache/reload و responsive Admin tabs.
+
+---
+
 ## Latest authoritative checkpoint — 2026-12-06 (Staging #146 runtime identity and mobile smoke)
 
 This section supersedes earlier release/runtime status statements below wherever they conflict.
