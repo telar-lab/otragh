@@ -77,3 +77,15 @@
 1. تأیید مالک برای commit/push این تغییر و سپس ساخت PR فارسی به `develop`.
 2. اجرای CI روی SHA دقیق، سپس بستهٔ Staging از مسیر رسمی و بررسی رفتاری روی `dev.otragh3.ir` (خروج، ۶ تب باز، سایدبار باشگاه).
 3. تصمیم جداگانه دربارهٔ PR رفع ریشهٔ نشست (بند ۶) پیش از هر انتشار Production.
+
+
+## 2026-12-07 — اصلاح تکمیلی نوار تب‌ها و وضعیت ممیزی جاری
+
+- PR #218 روی شاخهٔ `fix/admin-tab-strip-visible-scrollbar` باز است؛ head `55c8cf96a31423f1b2c6d78f438d214dd93d5447` و base Develop `a85fd1422633f1ccd47cee6598a9ff4a116bc759`.
+- اصلاح قبلی `scrollbar-none` را از tablist حذف می‌کند و scrollbar افقی باریک را در lane رزروشدهٔ زیر تب‌ها نمایش می‌دهد؛ ارتفاع تب‌ها ثابت می‌ماند و overflow عمودی ممنوع است.
+- PR #218 با #160 و #185 مرتبط است؛ هر دو issue تا پذیرش بصری روی SHA دقیق Staging باز می‌مانند.
+- CI PR هنوز در وضعیت queued است و هیچ نتیجهٔ سبز ثبت نشده؛ تا دریافت نتیجه، merge ممنوع است.
+- Develop: `a85fd1422633f1ccd47cee6598a9ff4a116bc759`. بستهٔ فعلی Staging: branch `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e`، source `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21`، build run `47888102570`. PR #218 روی Staging منتشر نشده است.
+- مقایسهٔ Develop با Staging: ۸۰۰ ahead / ۱۲۸ behind؛ مقایسهٔ Develop با Main: ۶۷۵ ahead / ۱۴ behind. هر دو diverged هستند؛ branch historyها را merge نکنید.
+- PR #32 همچنان BLOCKED — DO NOT MERGE؛ PR #202 نیز به‌دلیل base قدیمی و divergence باید پیش از هر merge با checkpoint جدید تطبیق داده شود.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH.
