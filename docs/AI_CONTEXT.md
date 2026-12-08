@@ -1,18 +1,16 @@
-## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸
-
-- آخرین HEAD تأییدشده Develop: 12ab38260ea8d5ae67aec5cb1d75c4fda12a0c45.
-- PR #220 (اصلاح نوار تب‌های Admin) و PR #219 (مستندات دروازه‌های انتشار) ادغام شده‌اند.
-- PR #218 به‌دلیل دامنه ترکیبی و مستندات قدیمی بدون ادغام بسته شد؛ آن را merge نکنید.
-- Post-merge CI Run #47908526963 روی SHA دقیق بالا SUCCESS است؛ گام‌های Backend/Frontend، تست‌های MySQL/InnoDB و dependency audit همگی موفق شدند.
-- بسته فعلی deploy/staging هنوز package SHA برابر fc90e5a3af63ba0727033e7d77c6f180dcb6c66e و source SHA برابر 73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21 از build run 47888102570 را معرفی می‌کند؛ این بسته تغییرات #220/#219 را ندارد.
-- هنوز بسته جدید Staging ساخته/فعال نشده و Runtime یا QC رفتاری نسخه جدید تأیید نشده است. CI سبز به‌تنهایی به معنی deploy یا پذیرش Staging نیست.
-- Production و deploy/production همچنان FROZEN / NO TOUCH هستند. حتی پس از PASS کامل Staging، اقدام Production فقط با دستور جداگانه و صریح کاربر مجاز است.
+- آخرین HEAD تأییدشده شاخه `develop`: `6be8338641a86253c84318755342ffbef8d0e604`.
+- PR #220 (اصلاح نوار تب‌های Admin)، PR #219 (دروازه‌های انتشار) و PR #221 (به‌روزرسانی چک‌پوینت) ادغام شده‌اند؛ PR #218 به‌دلیل دامنه ترکیبی و مستندات قدیمی بدون ادغام بسته شد و نباید merge شود.
+- Post-merge Backend quality run [#47944965632](https://github.com/telar-lab/otragh/actions/runs/47944965632) روی همین SHA دقیق **SUCCESS** است؛ هر ۱۹ مرحله، شامل type-check، تست‌های Frontend، build، کنترل‌های Backend، تست‌های MySQL/InnoDB و dependency audit موفق شدند.
+- بسته فعلی `deploy/staging` همچنان package/source SHA برابر `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e` / `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21` و build run `47888102570` را دارد؛ manifest شاخه و `public/release.json` با یکدیگر منطبق‌اند. این بسته PRهای #220، #219 و #221 را شامل نمی‌شود.
+- هنوز Release Candidate جدید Staging ساخته یا فعال نشده و Runtime یا QC رفتاری نسخه جدید تأیید نشده است. CI سبز به‌تنهایی به معنی deploy یا پذیرش Staging نیست.
+- اجرای workflow رسمی Staging دستی است و از ابزار GitHub متصل امکان dispatch ندارم؛ مالک باید پس از کنترل فقط Staging Backend Poller طبق Runbook آن را از Actions روی ref دقیق `develop` اجرا کند. سپس تطبیق manifest/SHA، دو preflight فقط‌خواندنی با نتیجه صفر، approval خصوصی مقید به package SHA دقیق، بازگرداندن poller، Runtime verification و QC کامل الزامی است.
+- Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند. حتی پس از PASS کامل Staging، هیچ promotion یا deploy تولیدی بدون دستور جداگانه و صریح کاربر مجاز نیست.
 - پرداخت واقعی، refund، settlement، پیامک انبوه یا پیام واقعی مشتری انجام نشود؛ تست پرداخت فقط Sandbox/Mock است.
-## گام بعدی
-1. تکمیل و ادغام این به‌روزرسانی مستندات پس از CI دقیق PR.
-2. سپس مالک Staging طبق Runbook، workflow رسمی دستی را روی develop اجرا می‌کند.
-3. تطبیق source/package SHA و manifest، دو preflight فقط‌خواندنی با نتیجه صفر، approval خصوصی مقید به همان package SHA، بازگرداندن poller، بررسی Runtime و QC کامل الزامی است.
 
+## گام بعدی
+1. مالک Staging طبق Runbook، workflow رسمی دستی را روی `develop` اجرا می‌کند؛ منبع باید دقیقاً SHA بالا باشد.
+2. پس از ساخت بسته، manifestها و package SHA بررسی می‌شوند؛ دو preflight فقط‌خواندنی باید صفر باشند و approval خصوصی به همان SHA مقید شود.
+3. پس از تأیید Runtime، اجرای QC کامل انجام می‌شود؛ Production همچنان خارج از محدوده است.
 ---
 
 # وضعیت فعلی مخزن و پروژه — ۲۰۲۶-۱۲-۰۶
