@@ -27,6 +27,7 @@
 ### حفاظت داده و Production
 - ممیزی Migrationهای فعلی، مسیرهای `up()` را در حد افزودن ستون/جدول/ایندکس و Backfillهای کنترل‌شده ارزیابی کرده است؛ دستور حذف رکوردهای کسب‌وکار یا Reset در مسیر انتشار مشاهده نشده است. اسکریپت Deploy از `migrate --force` استفاده می‌کند و Seeder/Prelaunch Reset اجرا نمی‌کند.
 - راهنمای کامل Backup، Baseline، دو Query preflight، مقایسهٔ پس از انتشار و Rollback فقط در سطح برنامه در `docs/release/PRODUCTION_DATA_PRESERVATION_RUNBOOK_FA.md` ثبت شده است.
+- کنترل نمایش تاریخچه: فهرست مشتریان به‌صورت پیش‌فرض مشتریان آرشیوشده/ناشناس‌سازی‌شده را مخفی می‌کند و UI فعلی برای بارگذاری مشتریان سقف ۱۰٬۰۰۰ رکورد دارد؛ گردآوری سفارش‌ها نیز در سقف ۱۰٬۰۰۰ رکورد خطای مجموعهٔ ناقص می‌دهد. Baseline Production باید این سقف‌ها را بررسی کند؛ اگر تعداد بیشتر بود، اصلاح صفحه‌بندی پیش از Promotion الزامی است.
 - پیش از هر Promotion باید Backup واقعی و Baseline فقط‌خواندنی از Production تهیه شود؛ دو Query preflight روی دیتابیس Production نیز باید جداگانه صفر باشند و approval به Package SHA نهایی متصل شود.
 - Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند. هیچ Promotion یا Deploy بدون دستور صریح مالک انجام نشود.
 - در Workflow ساخت بسته، `VITE_PAYMENT_LINKS=true` و `VITE_ONLINE_PAYMENT=true` هستند و Promotion همان Artifact Staging را به Production می‌برد؛ تصمیم مالک دربارهٔ فعال‌ماندن این دو قابلیت در Production هنوز لازم است.
