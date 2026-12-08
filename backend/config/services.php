@@ -43,7 +43,7 @@ return [
         'payment_link_template_id' => env('SMSIR_PAYMENT_LINK_TEMPLATE_ID'),
         'payment_link_parameters' => [
             'name' => env('SMSIR_PAYMENT_LINK_NAME_PARAM', 'NAME'),
-            'order_number' => env('SMSIR_PAYMENT_LINK_ORDER_PARAM', 'CODE'),
+            'order_number' => env('SMSIR_PAYMENT_LINK_ORDER_PARAM', 'ORDER'),
             'amount' => env('SMSIR_PAYMENT_LINK_AMOUNT_PARAM', 'PRICE'),
             'domain' => env('SMSIR_PAYMENT_LINK_DOMAIN_PARAM', 'DOMAIN'),
             'link' => env('SMSIR_PAYMENT_LINK_TOKEN_PARAM', 'LINK'),
