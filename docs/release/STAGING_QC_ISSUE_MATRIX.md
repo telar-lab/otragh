@@ -1,3 +1,19 @@
+## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۸ (پس از PR #222)
+
+این بخش مرجع وضعیت فعلی است و هر وضعیت قدیمی‌تر در ادامهٔ سند را در صورت تعارض supersede می‌کند.
+
+- HEAD فعلی `develop`: `8025a7d904180577fa7e545ceb69c9bbb9432c94`؛ PR #222 ادغام شده است.
+- اجرای پس از ادغام Backend quality، Run [#48066040126](https://github.com/telar-lab/otragh/actions/runs/48066040126)، روی همین SHA دقیق **SUCCESS** است.
+- بستهٔ فعلی `deploy/staging` در زمان بررسی: package SHA `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e`؛ `public/release.json` source SHA `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21` و build run `47888102570`. این بسته PRهای #219 تا #222 را شامل نمی‌شود.
+- `develop` و `deploy/staging` diverged هستند؛ هرگز history merge یا push مستقیم انجام نشود. انتشار فقط از Workflow رسمی `Backend CI and cPanel release` با `workflow_dispatch` روی ref دقیق `develop` انجام می‌شود.
+- ابزار GitHub متصل امکان dispatch این Workflow را ندارد؛ هیچ package build، publication یا deployment جدیدی در این checkpoint اجرا نشده است. مالک باید آن را از GitHub Actions UI اجرا کند، پس از کنترل فقط Staging Backend Poller ردیف ۱ طبق Runbook.
+- پس از build: source/package SHA، manifestها و build run تطبیق داده شوند؛ دو DB preflight فقط‌خواندنی هر دو صفر باشند؛ approval خصوصی به SHA دقیق بسته متصل شود؛ سپس poller با command/schedule اصلی بازگردد.
+- پس از انتشار: active release marker، `/release.json`، `/up`، `/api/v1/meta`، cache headers، فایل‌های SPA سرو‌شده و QC کامل رفتاری/واکنش‌گرا بررسی شوند. CI PASS معادل Runtime PASS نیست.
+- پرداخت فقط Sandbox/Mock؛ هیچ charge/refund/settlement واقعی یا SMS انبوه/پیام واقعی مشتری انجام نشود.
+- دامنهٔ این برنامه **Staging בלבד** است. Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند.
+
+---
+
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸
 
 - آخرین HEAD تأییدشده شاخه `develop`: `6be8338641a86253c84318755342ffbef8d0e604`.
