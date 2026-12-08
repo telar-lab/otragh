@@ -81,7 +81,7 @@ final class EnvironmentValidator
 
             $parameterDefaults = [
                 'SMSIR_PAYMENT_LINK_NAME_PARAM' => 'NAME',
-                'SMSIR_PAYMENT_LINK_ORDER_PARAM' => 'CODE',
+                'SMSIR_PAYMENT_LINK_ORDER_PARAM' => 'order',
                 'SMSIR_PAYMENT_LINK_AMOUNT_PARAM' => 'PRICE',
                 'SMSIR_PAYMENT_LINK_DOMAIN_PARAM' => 'DOMAIN',
                 'SMSIR_PAYMENT_LINK_TOKEN_PARAM' => 'LINK',
