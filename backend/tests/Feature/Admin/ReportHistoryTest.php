@@ -1,0 +1,84 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\Customer;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
+use App\Models\User;
+use App\Services\Report\ReportService;
+use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Tests\ApiTestCase;
+
+class ReportHistoryTest extends ApiTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(SalesChannelSeeder::class);
+    }
+
+    public function test_unfiltered_reports_include_records_from_the_first_business_day(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 80000]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => 'report-history-'.Str::uuid(),
+            ])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertCreated();
+        $order = Order::query()->findOrFail($response->json('data.order.id'));
+        $historyDate = Carbon::now('UTC')->subMonths(6)->startOfDay();
+
+        Customer::query()->whereKey($customer->id)->update([
+            'created_at' => $historyDate,
+            'updated_at' => $historyDate,
+        ]);
+        Order::query()->whereKey($order->id)->update([
+            'created_at' => $historyDate,
+            'updated_at' => $historyDate,
+        ]);
+        OrderItem::query()->where('order_id', $order->id)->update([
+            'created_at' => $historyDate,
+            'updated_at' => $historyDate,
+        ]);
+        Payment::query()->where('order_id', $order->id)->update([
+            'paid_at' => $historyDate,
+            'created_at' => $historyDate,
+            'updated_at' => $historyDate,
+        ]);
+
+        $reports = app(ReportService::class);
+
+        $sales = $reports->sales([]);
+        $this->assertSame(1, $sales['totals']['orders_count']);
+        $this->assertSame((int) $order->total_amount, $sales['totals']['total_amount']);
+        $this->assertSame($historyDate->timestamp, Carbon::parse($sales['from'])->timestamp);
+
+        $items = $reports->items([]);
+        $this->assertSame(1, $items['meta']['total']);
+        $this->assertSame(2.0, (float) $items['items'][0]['quantity']);
+
+        $customers = $reports->customers([]);
+        $this->assertSame(1, $customers['acquisition']);
+        $this->assertSame((int) $order->total_amount, $customers['spend']);
+
+        $today = Carbon::now('Asia/Tehran')->toDateString();
+        $todayOnly = $reports->sales(['from' => $today, 'to' => $today]);
+        $this->assertSame(0, $todayOnly['totals']['orders_count']);
+    }
+}
