@@ -205,8 +205,31 @@ final class ReportService
     private function bounds(array $filters): array
     {
         $tz = config('otragh.timezone', 'Asia/Tehran');
-        $from = Carbon::parse($filters['from'] ?? now($tz)->toDateString(), $tz)->startOfDay()->utc();
-        $to = Carbon::parse($filters['to'] ?? now($tz)->toDateString(), $tz)->endOfDay()->utc();
+        $now = Carbon::now($tz);
+
+        if (empty($filters['from'])) {
+            // Unfiltered reports must cover the complete retained business history,
+            // not silently fall back to today's records.
+            $timestamps = [
+                Order::query()->min('created_at'),
+                Customer::query()->min('created_at'),
+                Payment::query()->min('paid_at'),
+            ];
+            $timestamps = array_values(array_filter(
+                $timestamps,
+                static fn ($value): bool => is_string($value) && $value !== '',
+            ));
+            $earliest = $timestamps === [] ? null : min($timestamps);
+            $from = $earliest === null
+                ? $now->copy()->startOfDay()->utc()
+                : Carbon::parse($earliest, 'UTC')->utc();
+        } else {
+            $from = Carbon::parse($filters['from'], $tz)->startOfDay()->utc();
+        }
+
+        $to = empty($filters['to'])
+            ? $now->copy()->endOfDay()->utc()
+            : Carbon::parse($filters['to'], $tz)->endOfDay()->utc();
 
         return [$from, $to];
     }
