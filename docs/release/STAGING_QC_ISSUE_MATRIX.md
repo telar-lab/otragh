@@ -1,16 +1,44 @@
-## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۸ (پس از PR #222)
+## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۸ (پس از PRهای #224 و #225)
 
 این بخش مرجع وضعیت فعلی است و هر وضعیت قدیمی‌تر در ادامهٔ سند را در صورت تعارض supersede می‌کند.
 
-- HEAD فعلی `develop`: `8025a7d904180577fa7e545ceb69c9bbb9432c94`؛ PR #222 ادغام شده است.
-- اجرای پس از ادغام Backend quality، Run [#48066040126](https://github.com/telar-lab/otragh/actions/runs/48066040126)، روی همین SHA دقیق **SUCCESS** است.
-- بستهٔ فعلی `deploy/staging` در زمان بررسی: package SHA `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e`؛ `public/release.json` source SHA `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21` و build run `47888102570`. این بسته PRهای #219 تا #222 را شامل نمی‌شود.
-- `develop` و `deploy/staging` diverged هستند؛ هرگز history merge یا push مستقیم انجام نشود. انتشار فقط از Workflow رسمی `Backend CI and cPanel release` با `workflow_dispatch` روی ref دقیق `develop` انجام می‌شود.
-- ابزار GitHub متصل امکان dispatch این Workflow را ندارد؛ هیچ package build، publication یا deployment جدیدی در این checkpoint اجرا نشده است. مالک باید آن را از GitHub Actions UI اجرا کند، پس از کنترل فقط Staging Backend Poller ردیف ۱ طبق Runbook.
-- پس از build: source/package SHA، manifestها و build run تطبیق داده شوند؛ دو DB preflight فقط‌خواندنی هر دو صفر باشند؛ approval خصوصی به SHA دقیق بسته متصل شود؛ سپس poller با command/schedule اصلی بازگردد.
-- پس از انتشار: active release marker، `/release.json`، `/up`، `/api/v1/meta`، cache headers، فایل‌های SPA سرو‌شده و QC کامل رفتاری/واکنش‌گرا بررسی شوند. CI PASS معادل Runtime PASS نیست.
-- پرداخت فقط Sandbox/Mock؛ هیچ charge/refund/settlement واقعی یا SMS انبوه/پیام واقعی مشتری انجام نشود.
-- دامنهٔ این برنامه **Staging בלבד** است. Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند.
+### Develop و CI
+- HEAD فعلی `develop`: `1ed46a0ffcf49431985268dc0294955724b8480b`.
+- PR #224 ادغام شده است: placeholder شماره فاکتور پیامک لینک پرداخت اکنون `order` است تا با `#order#` قالب SMS.ir مطابقت داشته باشد؛ CI دقیق PR موفق بود.
+- PR #225 ادغام شده است: گزارش‌های فروش، کالا و مشتریان در نبود فیلتر تاریخ از قدیمی‌ترین رکورد مرتبط تا امروز محاسبه می‌شوند؛ CI دقیق PR موفق بود.
+- Post-merge CI روی Develop، Run [#48087701565](https://github.com/telar-lab/otragh/actions/runs/48087701565)، در حال اجراست؛ تا نتیجهٔ نهایی SUCCESS، Develop سبز نهایی اعلام نشود.
+- PR #226 فقط مستندات حفاظت دادهٔ Production و این چک‌پوینت را به‌روزرسانی می‌کند؛ CI Run [#48087857812](https://github.com/telar-lab/otragh/actions/runs/48087857812) در حال اجراست.
+
+### Staging فعلی
+- بستهٔ فعلی `deploy/staging`: package SHA `f52a3ed88b152391555fb4f51ed82d9468a17ffc`.
+- `public/release.json`: source SHA `8025a7d904180577fa7e545ceb69c9bbb9432c94`، source ref `develop`، build run `48067863424`.
+- مالک سه پاسخ Runtime این بسته را تأیید کرده است: `/release.json` با Manifest مورد انتظار، `/up` با پاسخ Application up و `/api/v1/meta` با API v1.0.0، Asia/Tehran و تومان.
+- مالک اعلام کرده تست‌های نسخهٔ فعلی Staging موفق بوده‌اند؛ با این حال بستهٔ فعلی شامل PRهای #224 و #225 نیست. پس از ساخت بستهٔ جدید باید پیامک لینک پرداخت و گزارش‌های تمام‌دوره دوباره روی همان نسخه تست شوند.
+- Poller ردیف اول Staging اکنون طبق گزارش مالک به command و schedule اصلی بازگشته است. پیش از ساخت بستهٔ بعدی باید فقط همین Poller موقتاً متوقف شود؛ Scheduler، Queue و تمام Cronهای Production دست‌نخورده بمانند.
+
+### گام‌های اجباری بستهٔ جدید Staging
+1. پس از سبزشدن Post-merge CI، مالک از GitHub Actions UI، Workflow دستی `Backend CI and cPanel release` را روی ref دقیق `develop` اجرا کند.
+2. Source SHA، Package SHA، build run و `public/release.json` تطبیق داده شوند.
+3. دو Query preflight فقط‌خواندنی دیتابیس Staging دوباره اجرا شوند؛ هر دو باید صفر باشند.
+4. در فایل خصوصی `.env` Staging، `OTRAGH_DB_PREFLIGHT_APPROVED=true` و `OTRAGH_DB_PREFLIGHT_RELEASE_SHA` به Package SHA جدید متصل شوند.
+5. اگر `SMSIR_PAYMENT_LINK_ORDER_PARAM` در فایل خصوصی Staging صریحاً روی `CODE` است، آن را به `order` تغییر دهید. هیچ Secret یا محتوای فایل `.env` به اشتراک گذاشته نشود.
+6. Poller Staging به command و schedule اصلی بازگردد؛ سپس هویت Runtime، سلامت API، فایل‌های واقعی SPA، پیامک آزمایشی تحت کنترل مالک و گزارش‌های تمام‌دوره دوباره بررسی شوند.
+
+### حفاظت داده و Production
+- ممیزی Migrationهای فعلی، مسیرهای `up()` را در حد افزودن ستون/جدول/ایندکس و Backfillهای کنترل‌شده ارزیابی کرده است؛ دستور حذف رکوردهای کسب‌وکار یا Reset در مسیر انتشار مشاهده نشده است. اسکریپت Deploy از `migrate --force` استفاده می‌کند و Seeder/Prelaunch Reset اجرا نمی‌کند.
+- راهنمای کامل Backup، Baseline، دو Query preflight، مقایسهٔ پس از انتشار و Rollback فقط در سطح برنامه در `docs/release/PRODUCTION_DATA_PRESERVATION_RUNBOOK_FA.md` ثبت شده است.
+- پیش از هر Promotion باید Backup واقعی و Baseline فقط‌خواندنی از Production تهیه شود؛ دو Query preflight روی دیتابیس Production نیز باید جداگانه صفر باشند و approval به Package SHA نهایی متصل شود.
+- Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند. هیچ Promotion یا Deploy بدون دستور صریح مالک انجام نشود.
+- در Workflow ساخت بسته، `VITE_PAYMENT_LINKS=true` و `VITE_ONLINE_PAYMENT=true` هستند و Promotion همان Artifact Staging را به Production می‌برد؛ تصمیم مالک دربارهٔ فعال‌ماندن این دو قابلیت در Production هنوز لازم است.
+
+### PRها، Branchها و موارد Deferred
+- PR #202 به‌عنوان checkpoint مستنداتی قدیمی و superseded بسته شد؛ PRهای #224 و #225 ادغام شده‌اند؛ PR #226 در انتظار CI است.
+- PR #32 از `develop` به `main` همچنان **BLOCKED — DO NOT MERGE** است. HEAD فعلی Main برابر `94bfdebc9966c99af99c36c67932b9b44c134d2c` و HEAD فعلی Develop برابر `1ed46a0ffcf49431985268dc0294955724b8480b` است؛ مقایسهٔ فعلی ۶۸۴ کامیت جلوتر برای Develop و ۱۴ کامیت اختصاصی Main را نشان می‌دهد. تفاوت Zarinpal در Main و Zibal در Develop مانع Merge کورکورانه است.
+- پنج شاخهٔ اصلی: `main`، `develop`، `deploy/frontend`، `deploy/staging` و `deploy/production`. تعداد شاخه‌های فهرست‌شده ۱۶۳ است و فیلد `protected` برای شاخه‌های اصلی `false` گزارش شده؛ Branch Governance در Issue #39 باز می‌ماند.
+- موارد صریحاً Deferred این Release: Issue #6 و Issue #174. Issueهای دیگر فقط پس از تطبیق معیار پذیرش اختصاصی و ثبت شواهد بسته شوند.
+- هیچ Branch قدیمی بدون بررسی ancestry، وضعیت PR و اطمینان از نبود کار باز حذف نشود؛ ابزار اتصال فعلی حذف Git Ref را پشتیبانی نمی‌کند.
+
+---
 
 ---
 
