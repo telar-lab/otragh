@@ -47,7 +47,7 @@ class PaymentLinkSmsTest extends ApiTestCase
             return $phone === $order->customer->normalized_phone
                 && $templateId === 9876
                 && ($values['LINK'] ?? null) === $token
-                && ($values['ORDER'] ?? null) === $order->order_number
+                && ($values['order'] ?? null) === $order->order_number
                 && ($values['PRICE'] ?? null) === '۲۵,۰۰۰'
                 && ($values['DOMAIN'] ?? null) === 'dev.otragh3.ir';
         })->andReturn(['provider_message_id' => 'payment-link-sms-1', 'cost' => 1.25]);
