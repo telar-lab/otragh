@@ -1,3 +1,19 @@
+## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۸ (پس از PR #222)
+
+این بخش مرجع وضعیت فعلی است و هر SHA یا وضعیت قدیمی‌تر در ادامهٔ این سند را در صورت تعارض supersede می‌کند.
+
+- HEAD فعلی `develop`: `8025a7d904180577fa7e545ceb69c9bbb9432c94`؛ PR #222 ادغام شده است.
+- اجرای پس از ادغام Backend quality، Run [#48066040126](https://github.com/telar-lab/otragh/actions/runs/48066040126)، روی همین SHA دقیق **SUCCESS** است. تمام Job اصلی و gateهای آن، از جمله Backend quality، تست‌های MySQL/InnoDB و audit، تکمیل شده‌اند.
+- HEAD فعلی بستهٔ Staging در زمان این بررسی `deploy/staging`: `fc90e5a3af63ba0727033e7d77c6f180dcb6c66e`. فایل `public/release.json` هنوز source `73ca39f0bfbdfd44f46b1c13d4d644b3267c7f21` و build run `47888102570` را نشان می‌دهد. بنابراین بستهٔ موجود تغییرات PRهای #219 تا #222 را ندارد و Release Candidate جدید هنوز ساخته نشده است.
+- مقایسهٔ `develop` با `deploy/staging` وضعیت `diverged` دارد؛ هیچ merge یا push مستقیم بین این شاخه‌ها مجاز نیست. فقط Workflow رسمی بستهٔ Staging را از روی `develop` تولید و fast-forward می‌کند.
+- Workflow رسمی `Backend CI and cPanel release` در `.github/workflows/backend-cpanel.yml` فقط `workflow_dispatch` است و شرط اجرای آن ref برابر `develop` است. در اتصال GitHub فعلی ابزار dispatch در دسترس نیست؛ بنابراین این بررسی هیچ workflow، package publication یا deployment جدیدی اجرا نکرده است. اجرای آن باید از GitHub Actions UI انجام شود.
+- گام بعدی: مالک فقط Staging Backend Poller ردیف ۱ را طبق دستورالعمل همین اسناد کنترل کند؛ سپس Workflow رسمی را روی ref دقیق `develop` اجرا کند. پس از ساخت بسته، source SHA، package SHA، build run و manifestها تطبیق داده شوند؛ دو DB preflight فقط‌خواندنی هر دو باید صفر باشند؛ approval خصوصی باید به package SHA دقیق جدید متصل شود؛ سپس فقط همان poller به command/schedule اصلی بازگردد.
+- بعد از فعال‌شدن بسته، Runtime identity/health، `/release.json`، `/up`، `/api/v1/meta`، cache headers، assetهای واقعی SPA و QC رفتاری/واکنش‌گرا باید بررسی شوند. CI سبز به‌تنهایی اثبات انتشار یا پذیرش Staging نیست.
+- پرداخت فقط Sandbox/Mock است؛ پرداخت واقعی، refund، settlement، پیامک انبوه و پیام واقعی مشتری در این روند مجاز نیست.
+- این مسیر صرفاً برای انتشار نهایی روی **Staging** است. `deploy/production` و Production همچنان **FROZEN / NO TOUCH** می‌مانند.
+
+---
+
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸
 
 - آخرین HEAD تأییدشده شاخه `develop`: `6be8338641a86253c84318755342ffbef8d0e604`.
