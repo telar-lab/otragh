@@ -9,6 +9,7 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Report\ReportService;
+use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
@@ -18,7 +19,7 @@ class ReportHistoryTest extends ApiTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(\Database\Seeders\SalesChannelSeeder::class);
+        $this->seed(SalesChannelSeeder::class);
     }
 
     public function test_unfiltered_reports_include_records_from_the_first_business_day(): void
