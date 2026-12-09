@@ -1,3 +1,14 @@
+## وضعیت مرجع پس از ادغام — 2026-12-10 (بر هر اشارهٔ قدیمی‌تر به PR #237 اولویت دارد)
+
+- PR مستنداتی #237 ادغام شده است: merge commit `89fa7bcab44ef2af9e591ce5681059fa4fcded99`; CI #48398225940 موفق.
+- مستندات Release، handoff نشست، inventory کرون و AI Context اکنون در `develop` قرار دارند.
+- Release فعال روی سرور: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`.
+- Production runtime/browser acceptance بر اساس شواهد مالک PASS است؛ Firefox پس از پاک‌کردن Cookies و Site Data به حالت عادی برگشت؛ علت ریشه‌ای دقیق نامشخص است و Issue #192 پیگیری E2E پروفایل گرم را دارد.
+- تنها Gate باز این Release: post-deploy aggregate DB baseline comparison. Baseline pre-deploy row counts/min IDs/max IDs در مستندات فعلی موجود نیست؛ اگر مالک آن را ذخیره نکرده باشد، مقایسهٔ تاریخی ممکن نیست و Snapshot فعلی فقط اولین baseline مستند خواهد بود.
+- Production NO TOUCH: هیچ write، migration، تغییر Cron/Scheduler/Queue یا private env بدون مجوز مستقل.
+
+---
+
 ## آخرین Snapshot معتبر — 2026-12-09، Production مستقر و مرورگرها بررسی شدند
 
 - Develop Source SHA: `f4f0c9c19be380e145de57523004a31ec090b365`.
