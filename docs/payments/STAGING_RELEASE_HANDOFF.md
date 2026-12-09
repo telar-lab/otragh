@@ -6,7 +6,7 @@
 
 - مخزن: `telar-lab/otragh`؛ شاخه هدف: `develop`.
 - PR #231 با عنوان «Prevent Otragh payment links for Snappfood invoices» با روش squash ادغام شد؛ merge commit: `ad21784a85c9d5ba604fa02bf4aae05859e31e28`.
-- PR #232 با عنوان «Return JSON 401 for unauthenticated API requests» با روش squash ادغام شد؛ merge commit و HEAD مورد انتظار فعلی: `34387025445f2b94e35dde49ca8224ff5dd5473e`.
+- PR #232 با عنوان «Return JSON 401 for unauthenticated API requests» با روش squash ادغام شد؛ merge commit و کد پایهٔ پس از ادغام اصلاحات: `34387025445f2b94e35dde49ca8224ff5dd5473e`. برای Build نهایی، SHA زندهٔ `develop` را پس از ادغام PR مستندات #233 از GitHub دوباره بخوانید؛ این SHA مرجع Release Candidate خواهد بود.
 - CI دقیق PR #231: [Run #48357869828](https://github.com/telar-lab/otragh/actions/runs/48357869828) — **SUCCESS**.
 - CI دقیق PR #232: [Run #48359864079](https://github.com/telar-lab/otragh/actions/runs/48359864079) — **SUCCESS**؛ تست‌های Frontend، Build، Backend، MySQL/InnoDB و نشست Admin در MySQL همگی تکمیل شدند.
 - Post-merge run مربوط به commit اول (#231)، یعنی [Run #48361242982](https://github.com/telar-lab/otragh/actions/runs/48361242982)، با ورود push بعدی لغو شد؛ این لغو به معنی شکست تست نیست.
