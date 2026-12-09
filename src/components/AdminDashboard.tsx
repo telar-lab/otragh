@@ -10755,7 +10755,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* ADMIN PAYMENT LINK MANAGEMENT MODAL */}
-      {PAYMENT_LINKS_ENABLED && LazyAdminPaymentLinkModal && paymentLinkOrder && !paymentLinkOrder.isSnappfood && (
+      {PAYMENT_LINKS_ENABLED && LazyAdminPaymentLinkModal && paymentLinkOrder && (
         <React.Suspense fallback={null}>
           <LazyAdminPaymentLinkModal
             order={paymentLinkOrder}
