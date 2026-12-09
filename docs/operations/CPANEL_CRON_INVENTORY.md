@@ -1,3 +1,19 @@
+## 2026-12-09 — پس از انتشار Production: Runtime و مرورگر بررسی شد
+
+این یادداشت وضعیت Runtime را نسبت به checkpoint قبلی تکمیل می‌کند؛ هیچ Cron یا زمان‌بندی در این بررسی تغییر نکرد.
+
+- Package فعال مورد انتظار و مستقرشده: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`؛ Source: `f4f0c9c19be380e145de57523004a31ec090b365`.
+- لاگ ارسالی مالک: Deploy موفق در `19:00:57Z` و Poll بعدی `already deployed` در `19:01:04Z`.
+- مالک خروجی‌های `/up`، `/release.json` و `/api/v1/meta` را برای هر دو دامنه ارسال کرد؛ Release identity یکسان است.
+- فایل JS fingerprinted با نام `index-CJKYvL-O.js` از هر دو دامنه قابل بازشدن گزارش شد.
+- Chrome درست بود؛ Firefox پس از پاک‌کردن Cookies و Site Data نیز درست شد. این صرفاً بازیابی مشاهده‌شده است؛ علت دقیق پاک‌سازی‌شده بین Cookie/Storage/Cache تفکیک نشده است.
+- Production package دارای SPA shell no-store در `routes/web.php`، سیاست no-store برای `index.html` و `release.json` و immutable caching برای Assetهای fingerprinted در `public/.htaccess` است؛ میدل‌ور جلوگیری از بازنویسی کوکی نشست احرازنشده نیز در package وجود دارد.
+- هیچ تغییری در Cron command یا schedule انجام نشد. Command اصلی Production از مالک تأیید شده، اما schedule در این checkpoint مستقلاً تأیید نشده است. Scheduler و Queue دست‌نخورده‌اند.
+- Server deployment، Release identity و Browser/HTTP acceptance بر اساس شواهد مالک PASS هستند. مقایسهٔ Baseline دیتابیس پس از Deploy هنوز PENDING است؛ فقط Queryهای read-only مصوب Runbook در phpMyAdmin مجازند.
+- SMS کمپینی همچنان به `SMSIR_LINE_NUMBER` نیاز دارد و جداگانه تأیید نشده؛ Invoice Verify از آن نیاز مستقل دارد.
+
+---
+
 ## 2026-12-09 — Production poller restored and deployment completed (owner-provided log)
 
 This checkpoint supersedes the earlier 2026-12-09 statement that Production deploy Cron was disabled. The owner supplied the restored command and the subsequent execution log.
