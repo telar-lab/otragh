@@ -61,12 +61,16 @@ grep -Fq 'DEPLOY_BRANCH: deploy/staging' "$workflow" || {
   echo "Backend release workflow must publish only to deploy/staging." >&2
   exit 1
 }
-for flag in VITE_PAYMENT_LINKS VITE_ONLINE_PAYMENT VITE_CARD_TO_CARD; do
+for flag in VITE_PAYMENT_LINKS VITE_ONLINE_PAYMENT VITE_SNAPFOOD_POS; do
   grep -Fq "$flag: 'true'" "$workflow" || {
-    echo "Staging build must explicitly enable $flag for owner-approved sandbox QC." >&2
+    echo "Staging release must explicitly enable $flag." >&2
     exit 1
   }
 done
+grep -Fq "VITE_CARD_TO_CARD: 'false'" "$workflow" || {
+  echo "Staging release must keep Card-to-Card disabled while preserving Snappfood POS." >&2
+  exit 1
+}
 frontend_workflow="$project_root/.github/workflows/frontend-cpanel.yml"
 grep -Fq "VITE_CARD_TO_CARD: 'false'" "$frontend_workflow" || {
   echo "Standalone frontend release pipeline must remain unchanged and keep card-to-card disabled; Staging uses the backend-bundled SPA." >&2
@@ -76,7 +80,7 @@ if grep -A3 -F 'branches:' "$workflow" | grep -Fq '      - main'; then
   echo "Backend staging release must not publish from main." >&2
   exit 1
 fi
-echo "Backend develop-to-staging trigger and owner-approved Staging payment feature flags passed"
+echo "Backend develop-to-staging trigger and independent payment feature flags passed"
 
 deploy_script="$project_root/ops/cpanel/deploy-backend.sh"
 poll_script="$project_root/ops/cpanel/poll-and-deploy-backend.sh"
