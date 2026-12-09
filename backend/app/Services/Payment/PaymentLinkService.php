@@ -134,6 +134,7 @@ final class PaymentLinkService
         $paymentStatus = $this->paymentStatus($order);
 
         $canCreate = in_array($order->payment_method, [PaymentMethod::Online, PaymentMethod::CardToCard], true)
+            && ! $order->is_snappfood
             && ! in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
             && $remaining > 0
             && $paymentStatus !== 'paid';
@@ -334,6 +335,12 @@ final class PaymentLinkService
 
     private function assertOrderPayable(Order $order): void
     {
+        if ($order->is_snappfood) {
+            throw ValidationException::withMessages([
+                'order' => ['برای فاکتورهای اسنپ‌فود امکان ایجاد یا ارسال لینک پرداخت اتراق وجود ندارد. پرداخت از طریق سامانه اسنپ‌فود انجام شده است.'],
+            ]);
+        }
+
         if (! in_array($order->payment_method, [PaymentMethod::Online, PaymentMethod::CardToCard], true)) {
             throw ValidationException::withMessages([
                 'order' => ['لینک پرداخت فقط برای فاکتورهای آنلاین یا کارت‌به‌کارت قابل ایجاد است.'],
@@ -369,7 +376,8 @@ final class PaymentLinkService
 
             $nextStatus = null;
             if (
-                in_array($lockedOrder->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+                $lockedOrder->is_snappfood
+                || in_array($lockedOrder->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
                 || ! in_array($lockedOrder->payment_method, [PaymentMethod::Online, PaymentMethod::CardToCard], true)
             ) {
                 $nextStatus = 'cancelled';
@@ -431,6 +439,9 @@ final class PaymentLinkService
 
     private function cannotCreateReason(Order $order, int $remaining, string $paymentStatus): string
     {
+        if ($order->is_snappfood) {
+            return 'این فاکتور متعلق به اسنپ‌فود است؛ پرداخت در سامانه اسنپ‌فود انجام می‌شود و لینک پرداخت اتراق برای آن مجاز نیست.';
+        }
         if ($paymentStatus === 'paid') {
             return 'فاکتور پرداخت شده است.';
         }
