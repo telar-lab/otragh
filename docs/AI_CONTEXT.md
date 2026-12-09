@@ -1,3 +1,17 @@
+## وضعیت معتبر — ۲۰۲۶-۱۲-۰۹، همه اصلاحات کد ادغام شده‌اند
+
+- PR #231 (Snappfood payment-link restrictions): merged SHA `ad21784a85c9d5ba604fa02bf4aae05859e31e28`; exact PR CI #48357869828 SUCCESS.
+- PR #232 (JSON 401 for unauthenticated API requests): merged SHA `34387025445f2b94e35dde49ca8224ff5dd5473e`; exact PR CI #48359864079 SUCCESS.
+- PR #233 (Release Handoff / AI Context / Owner Guide / Changelog / OpenAPI): merged SHA `fa45580e30565511dcfccfe68c8bbfb83b867f60`; exact PR CI #48362604123 SUCCESS؛ post-merge #48363163179 SUCCESS.
+- PR #235 (customer session confirmation after OTP): merged SHA `10829fb3981762b20437e9534bc2f00c3d0164bd`; exact PR CI #48363755717 SUCCESS؛ post-merge #48364449968 SUCCESS. تمام ۱۹ مرحله از جمله Frontend, Backend, MySQL idempotency, payment concurrency, Admin session persistence و dependency audit سبز شدند.
+- Customer OTP اکنون قبل از اعلام ورود موفق، `/api/v1/me` را می‌خواند و نقش customer و شناسه همان کاربر را تأیید می‌کند؛ یک retry کوتاه برای پاسخ اولیه null دارد؛ role/ID اشتباه را رد می‌کند. `fetchMe(true)` و address hydration داخل session transition مجازند.
+- PR #232 guest API را به JSON 401 اصلاح می‌کند، اما `auth:sanctum` را حفظ می‌کند. PR #231 ساخت/ارسال Otragh Payment Link برای Snappfood را مسدود و POS را از Card-to-Card مستقل می‌کند.
+- آخرین بسته ثبت‌شده Staging هنوز package SHA `82249a83177fbea5917a1f33d876e40b087c867d` و source SHA `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df` / build run `48346757068` است؛ هیچ‌یک از اصلاحات جدید روی Runtime Staging نیستند.
+- Workflow `.github/workflows/backend-cpanel.yml` فقط `workflow_dispatch` روی ref دقیق develop است. ابزار dispatch و دسترسی cPanel Cron/File Manager در اتصال فعلی وجود ندارد؛ مالک باید فقط Staging Backend Poller ردیف ۱ را طبق Runbook کنترل و workflow را دستی اجرا کند.
+- پس از Build، package/source/build run و manifestها تطبیق داده شوند؛ دو DB preflight فقط‌خواندنی Staging باید صفر باشند؛ approval خصوصی برای package SHA دقیق تنظیم و همان poller به command/schedule اصلی بازگردانده شود.
+- Staging QC: OTP → /me 200 با همان user ID → refresh → quote → order → Zibal Sandbox؛ سپس Snappfood POS، Payment Link، Card-to-Card و رگرسیون‌های Storefront/Admin.
+- Production و `deploy/production` FROZEN هستند. Candidate قدیمی SHA `3e14a4392517576991f0b1ac05da0ded0c52fe02` برای release جدید معتبر نیست؛ backupهای قبلی تأیید شده‌اند و تکرار نمی‌خواهند. Production فقط پس از Staging PASS و Preflight دقیق package SHA با تأیید صریح مالک مجاز است.
+
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۹، Customer OTP Session
 
 - PR #235 در حال اصلاح تفاوت مهم Customer OTP و Admin login است: OTP مشتری قبلاً بدون تأیید مستقل `/api/v1/me` در UI موفق تلقی می‌شد؛ Admin login این تأیید را داشت.

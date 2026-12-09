@@ -1,3 +1,16 @@
+## چک‌پوینت مالک — کد و CI کامل؛ آماده اقدام دستی Staging — ۲۰۲۶-۱۲-۰۹
+
+- PRهای #231، #232، #233 و #235 ادغام شده‌اند. CI دقیق PR #235 [Run #48363755717](https://github.com/telar-lab/otragh/actions/runs/48363755717) و Post-merge CI [Run #48364449968](https://github.com/telar-lab/otragh/actions/runs/48364449968) هر دو SUCCESS هستند.
+- ورود مشتری پس از OTP فقط وقتی در UI موفق تلقی می‌شود که `/api/v1/me` همان customer ID و role را تأیید کند. اگر نشست معتبر نباشد، UI دیگر ورود کاذب را نشان نمی‌دهد.
+- بسته Staging هنوز قدیمی است: package SHA `82249a83177fbea5917a1f33d876e40b087c867d`, source SHA `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df`, build run `48346757068`. PRهای جدید هنوز روی Runtime فعال نیستند.
+- GitHub Actions workflow `Backend CI and cPanel release` فقط دستی است؛ روی ref دقیق develop اجرا شود. Merge به develop deploy نمی‌کند.
+- مالک باید فقط Staging Backend Poller ردیف ۱ را طبق Runbook موقتاً متوقف و پس از Build/approval به command و schedule اصلی بازگرداند. Staging Scheduler/Queue و تمام Cronهای Production دست‌نخورده بمانند.
+- بعد از Build، source/package/build run و هر دو manifest تطبیق داده شوند؛ دو Query فقط‌خواندنی DB preflight Staging باید صفر باشند؛ approval خصوصی در shared Staging `.env` فقط به package SHA دقیق جدید مقید شود؛ Secret یا محتوای `.env` در چت ارسال نشود.
+- پس از فعال‌سازی، `/release.json`, `/up`, `/api/v1/meta`, readiness مجاز بررسی شوند؛ سپس OTP → `/api/v1/me` 200 با شناسه یکسان → refresh → quote → ثبت سفارش → Zibal Sandbox. اگر /me شکست خورد، sanitized sessions/session-trace استفاده شود.
+- Production و `deploy/production` FROZEN هستند؛ Backup کامل و SQL export قبلی توسط مالک تأیید شده‌اند و تکرار نمی‌خواهند. Candidate قدیمی Production برای این Release معتبر نیست.
+
+مرجع کامل: [STAGING_RELEASE_HANDOFF.md](../payments/STAGING_RELEASE_HANDOFF.md).
+
 ## چک‌پوینت عملیاتی — تأیید نشست مشتری پس از OTP — ۲۰۲۶-۱۲-۰۹
 
 - نقص فرانت‌اند پیدا شد: Customer OTP login پاسخ OTP را به‌تنهایی برای واردشده نشان دادن کاربر کافی می‌دانست؛ برخلاف Admin login، `/api/v1/me` را تأیید نمی‌کرد.

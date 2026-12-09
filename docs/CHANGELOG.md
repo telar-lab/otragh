@@ -1,3 +1,12 @@
+## [Unreleased] — وضعیت نهایی اصلاحات ورود مشتری و آماده‌سازی Staging — ۲۰۲۶-۱۲-۰۹
+
+- PR #235 با merge SHA `10829fb3981762b20437e9534bc2f00c3d0164bd` ادغام شد.
+- Exact PR CI [#48363755717](https://github.com/telar-lab/otragh/actions/runs/48363755717) و post-merge CI [#48364449968](https://github.com/telar-lab/otragh/actions/runs/48364449968) هر دو SUCCESS شدند.
+- Customer OTP پس از پاسخ ورود، `/api/v1/me` را تأیید می‌کند؛ role باید customer و ID باید با پاسخ OTP مطابقت داشته باشد؛ یک retry برای پاسخ اولیه null انجام می‌شود و نشست اشتباه رد می‌شود.
+- `allowDuringTransition` به hydration آدرس‌ها منتقل شد تا session coordinator deadlock نکند.
+- Test-first Red در Run #48363302604 و سپس CI سبز نهایی PR ثبت شده است.
+- اصلاحات #231/#232/#235 هنوز روی Staging فعال نیستند؛ بسته جدید Staging باید از آخرین SHA develop ساخته و QC شود.
+
 ## [Unreleased] — تأیید نشست مشتری پس از ورود OTP — ۲۰۲۶-۱۲-۰۹
 
 ### اصلاح شد
