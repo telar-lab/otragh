@@ -713,6 +713,8 @@ paths:
       responses:
         '201':
           description: Created order
+        '401':
+          description: Unauthenticated customer session
         '409':
           description: Conflict or insufficient stock
   /orders/{order}:

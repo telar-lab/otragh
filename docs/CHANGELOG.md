@@ -1,3 +1,16 @@
+## [Unreleased] — اصلاح اسنپ‌فود و پاسخ API مهمان — ۲۰۲۶-۱۲-۰۹
+
+### اصلاح شد
+- PR #231: مسیر POS اسنپ‌فود از فلگ Card-to-Card مستقل شد؛ ساخت لینک پرداخت اتراق و SMS لینک برای فاکتورهای Snappfood در Backend رد می‌شود و لینک فعال قدیمی لغو می‌شود. پیامک عادی فاکتور حفظ شده است.
+- PR #232: درخواست‌های مهمان به API، حتی با `Accept: text/html`، به‌جای خطای 500 ناشی از `Route [login] not defined` پاسخ JSON 401 با کد `UNAUTHENTICATED` می‌گیرند. `auth:sanctum` برای `/api/v1/me` و `/api/v1/orders` حفظ شده است.
+
+### تست و انتشار
+- CI دقیق PR #231، Run [48357869828](https://github.com/telar-lab/otragh/actions/runs/48357869828): SUCCESS.
+- CI دقیق PR #232، Run [48359864079](https://github.com/telar-lab/otragh/actions/runs/48359864079): SUCCESS.
+- PR #231 با merge SHA `ad21784a85c9d5ba604fa02bf4aae05859e31e28` و PR #232 با merge SHA `34387025445f2b94e35dde49ca8224ff5dd5473e` وارد develop شدند.
+- Post-merge CI روی SHA نهایی [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138) با **SUCCESS** پایان یافت؛ بسته جدید Staging هنوز ساخته/منتشر نشده است.
+- اصلاح 401 فقط خطای 500 را رفع می‌کند؛ علت واقعی عدم شناسایی نشست مشتری در Checkout تا اجرای QC روی Staging نامشخص است.
+
 ## [Unreleased] — چک‌پوینت ادغام و دروازه‌های انتشار — ۲۰۲۶-۱۲-۰۸
 
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸

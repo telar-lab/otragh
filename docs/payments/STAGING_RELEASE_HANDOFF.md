@@ -1,3 +1,80 @@
+## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۹، پس از ادغام PRهای #231 و #232
+
+این بخش وضعیت جاری را ثبت می‌کند و Snapshotهای قدیمی‌تر همین سند را در موارد متعارض supersede می‌کند.
+
+### وضعیت کد و CI
+
+- مخزن: `telar-lab/otragh`؛ شاخه هدف: `develop`.
+- PR #231 با عنوان «Prevent Otragh payment links for Snappfood invoices» با روش squash ادغام شد؛ merge commit: `ad21784a85c9d5ba604fa02bf4aae05859e31e28`.
+- PR #232 با عنوان «Return JSON 401 for unauthenticated API requests» با روش squash ادغام شد؛ merge commit و کد پایهٔ پس از ادغام اصلاحات: `34387025445f2b94e35dde49ca8224ff5dd5473e`. برای Build نهایی، SHA زندهٔ `develop` را پس از ادغام PR مستندات #233 از GitHub دوباره بخوانید؛ این SHA مرجع Release Candidate خواهد بود.
+- CI دقیق PR #231: [Run #48357869828](https://github.com/telar-lab/otragh/actions/runs/48357869828) — **SUCCESS**.
+- CI دقیق PR #232: [Run #48359864079](https://github.com/telar-lab/otragh/actions/runs/48359864079) — **SUCCESS**؛ تست‌های Frontend، Build، Backend، MySQL/InnoDB و نشست Admin در MySQL همگی تکمیل شدند.
+- Post-merge run مربوط به commit اول (#231)، یعنی [Run #48361242982](https://github.com/telar-lab/otragh/actions/runs/48361242982)، با ورود push بعدی لغو شد؛ این لغو به معنی شکست تست نیست.
+- Post-merge run روی commit نهایی فعلی (#232)، [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138)، در تاریخ ۲۰۲۶-۱۲-۰۹ با **SUCCESS** پایان یافت. تمام ۱۹ مرحله از جمله type-check، Frontend tests/build، Backend quality، MySQL idempotency، payment concurrency، Admin session persistence و dependency audit موفق شدند.
+- هیچ‌یک از PRها Review یا Review Thread حل‌نشده نداشتند؛ هر دو ادغام شده‌اند.
+
+### تغییرات ادغام‌شده
+
+**PR #231 — رفتار سفارش‌های اسنپ‌فود**
+- تشخیص Snappfood POS از فلگ Card-to-Card مستقل شد؛ تنظیم جاری Build همچنان `VITE_CARD_TO_CARD=false` و `VITE_SNAPFOOD_POS=true` است.
+- نقاط ورود ساخت لینک پرداخت اتراق برای فاکتور Snappfood در UI ادمین پنهان شد.
+- Backend ساخت لینک و ارسال SMS لینک پرداخت اتراق برای سفارش Snappfood را رد می‌کند و لینک فعال قدیمی همان سفارش را لغو می‌کند.
+- پیامک عادی فاکتور همچنان مجاز است.
+- پرداخت سفارش در سامانه Snappfood انجام می‌شود و در گزارش مالی اتراق به‌عنوان روش پرداخت «پرداخت آنلاین (از طریق اسنپ‌فود)» ثبت می‌شود؛ این جریان به Zibal/درگاه اتراق متصل نیست.
+
+**PR #232 — پاسخ API برای مهمان**
+- در درخواست API بدون نشست معتبر، حتی اگر مرورگر `Accept: text/html` بفرستد، API باید JSON 401 با کد `UNAUTHENTICATED` بدهد و به مسیر login تعریف‌نشده Redirect نکند.
+- `auth:sanctum` روی `/api/v1/me` و `/api/v1/orders` حفظ شده است؛ هیچ مسیر سفارش عمومی یا bypass احراز هویت ایجاد نشده.
+- تست‌های رگرسیون برای GET `/api/v1/me` و POST `/api/v1/orders` اضافه شده‌اند.
+- این اصلاح علت 500 ناشی از `Route [login] not defined` را رفع می‌کند؛ **علت اصلی اینکه نشست مشتری واردشده در Checkout شناسایی نمی‌شود هنوز اثبات نشده و نباید این باگ را حل‌شده اعلام کرد.**
+
+### وضعیت بسته و Runtime استیجینگ
+
+- آخرین بسته ثبت‌شده در `deploy/staging` همچنان package SHA برابر `82249a83177fbea5917a1f33d876e40b087c867d` است.
+- `public/release.json` در همان شاخه source SHA برابر `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df`، ref برابر `develop` و build run برابر `48346757068` را گزارش می‌کند؛ `release-manifest.json` نیز همین Source/Run را تأیید می‌کند.
+- بنابراین بسته فعلی شامل PRهای #231 و #232 نیست. **هیچ‌یک از این دو اصلاح هنوز روی Staging منتشر نشده‌اند.**
+- Staging در آخرین بررسی قبلی `/up` را با `Application up` و `/api/v1/meta` را سالم پاسخ داده بود؛ اما درخواست مستقیم مرورگری به `/api/v1/me` با خطای 500 روبه‌رو شد و Stack Trace، `Route [login] not defined` را نشان داد. این شواهد علت خطای 500 را مشخص می‌کند، نه علت گم‌شدن نشست مشتری.
+- پرداخت و SMS واقعی در QC ممنوع است؛ پرداخت درگاه فقط Sandbox/Mock.
+
+### مسیر کنترل‌شده ساخت و فعال‌سازی Staging
+
+1. ابتدا Post-merge Backend quality روی HEAD نهایی `develop` باید **SUCCESS** شود.
+2. فقط Cron مربوط به **Staging Backend Poller ردیف ۱** طبق Runbook و با حفظ command/schedule اصلی، موقتاً متوقف شود؛ Scheduler، Queue و تمام Cronهای Production دست‌نخورده بمانند.
+3. از GitHub Actions، Workflow `Backend CI and cPanel release` در فایل `.github/workflows/backend-cpanel.yml` به‌صورت دستی (`workflow_dispatch`) روی ref دقیق `develop` اجرا شود. Workflow شرط می‌کند ref برابر `develop` باشد؛ Push/merge به develop به‌تنهایی بسته Staging را منتشر نمی‌کند.
+4. پس از Build، package SHA شاخه `deploy/staging`، source SHA، build run، `release-manifest.json` و `public/release.json` با هم تطبیق داده شوند. تأیید قبلی برای package SHA قدیمی معتبر نیست.
+5. دو Query فقط‌خواندنی سازگاری پرداخت روی دیتابیس **Staging** از همین Runbook اجرا شوند و هر دو باید صفر باشند. هیچ SQL write یا Migration دستی انجام نشود.
+6. مالک از طریق File Manager، در فایل private مشترک Staging، approval را فقط به package SHA دقیق جدید مقید کند؛ مقدار secret یا محتوای کامل `.env` نباید در چت/GitHub/Notion ارسال شود.
+7. فقط Staging Backend Poller ردیف ۱ به command و schedule اصلی خود بازگردد. Scheduler/Queue/Production Cron تغییر نکنند.
+8. پس از فعال‌شدن، runtime marker و `/release.json` باید دقیقاً با package/source/run مورد انتظار منطبق باشند؛ سپس `/up`، `/api/v1/meta` و در صورت دسترسی مجاز `/api/v1/health/ready` بررسی شوند.
+
+### QC رفتاری اجباری پس از فعال‌سازی
+
+- ورود مشتری با OTP در همان مرورگر؛ سپس `GET /api/v1/me` باید 200 و پروفایل همان مشتری را برگرداند.
+- پس از refresh و جابه‌جایی بین صفحات، `/api/v1/me` همچنان 200 بماند؛ کوکی نشست/XSRF در درخواست‌ها حفظ شود.
+- ساخت Quote و سپس `POST /api/v1/orders` با نشست معتبر باید سفارش را یک‌بار بسازد؛ پاسخ 401 یا خطای Unauthenticated قابل قبول نیست.
+- ادامه مسیر Checkout تا Redirect به Zibal Sandbox و بازگشت/تأیید callback در محیط آزمایشی؛ بدون تراکنش واقعی.
+- اگر `/api/v1/me` پس از OTP همچنان 401 باشد، علت نشست با شواهد sanitized از Staging Debug API (`sessions` و `session-trace`) بررسی شود؛ Cookie، OTP، Token، شماره تلفن یا داده مشتری در چت ثبت نشود.
+- یک سفارش Snappfood POS: نشانگر Snappfood و روش پرداخت درست در گزارش مالی ثبت شود؛ هیچ لینک Zibal/Payment Link اتراق در UI/API/SMS ساخته یا ارسال نشود؛ SMS عادی فاکتور همچنان مجاز باشد.
+- Card-to-Card در UI خاموش و Snappfood POS مستقل و فعال باشد.
+- چک‌های پایه Storefront/Admin، refresh، assetها، cache headers، گزارش‌ها و رگرسیون‌های مرتبط نیز اجرا شوند.
+
+### مرز Production
+
+- Production و `deploy/production` همچنان **FROZEN / NO TOUCH** هستند؛ هیچ Migration یا Deploy تولیدی انجام نشده است.
+- بکاپ کامل cPanel و Export SQL قبلاً توسط مالک تأیید شده‌اند؛ از مالک درخواست تکرار بکاپ نکنید.
+- DB preflight و داده‌های مبنا قبلاً برای Release Candidate قدیمی انجام شده‌اند، اما به‌دلیل تغییر کد/بسته، نتیجه تأیید SHA قدیمی مجوز Release جدید نیست. پس از Staging PASS فقط بررسی‌های متأثر از package SHA دقیق جدید باید به‌روزرسانی و تأیید شوند؛ از تکرار بی‌دلیل مراحل کامل‌شده پرهیز کنید.
+- Candidate قبلی Production با package SHA `3e14a4392517576991f0b1ac05da0ded0c52fe02` مربوط به نسخه قبلی است و نباید برای این Release جدید استفاده شود.
+- Production deploy Cron همچنان غیرفعال است؛ Queue Cron و سایر Cronهای Production تغییر نکنند.
+- Promotion فقط از همان package SHA که روی Staging کامل QC شده، با Workflow دستی رسمی و پس از Preflight دقیق و تأیید صریح مالک برای SHA دقیق مجاز است.
+
+### وضعیت جاری و گام بعدی
+
+- Post-merge CI run `48361266138` روی `develop` اکنون **SUCCESS** است. گام فعلی: CI مربوط به PR مستندات #233 باید **SUCCESS** شود؛ سپس PR مستندات ادغام و CI پس از ادغام آن نیز بررسی شود.
+- پس از آن بسته Staging از HEAD نهایی و مستندشده ساخته شود. دستیار متصل در این مرحله ابزار Dispatch دستی GitHub Actions و دسترسی cPanel Cron/File Manager ندارد؛ بنابراین اجرای دستی Workflow، توقف/بازگرداندن Cron Staging و ثبت approval خصوصی اقدام مالک است. هیچ‌کدام از Cronها یا Production را دستیار تغییر نداده است.
+- پایان Staging فقط پس از تطبیق Release SHA، Preflight، فعال‌سازی، Runtime verification و QC رفتاری فوق مجاز است.
+
+---
+
 ## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۸ (پس از PR #222)
 
 این بخش مرجع وضعیت فعلی است و هر SHA یا وضعیت قدیمی‌تر در ادامهٔ این سند را در صورت تعارض supersede می‌کند.
