@@ -1,7 +1,7 @@
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۹، Otragh Release
 
 - PR #231 (Snappfood payment-link restriction) و PR #232 (JSON 401 for unauthenticated API requests) در `develop` ادغام شده‌اند؛ merge SHAs: `ad21784a85c9d5ba604fa02bf4aae05859e31e28` و `34387025445f2b94e35dde49ca8224ff5dd5473e`.
-- Exact PR CI: #231 Run `48357869828` SUCCESS؛ #232 Run `48359864079` SUCCESS. Post-merge Develop CI run `48361266138` روی SHA نهایی در زمان این Snapshot هنوز IN_PROGRESS است.
+- Exact PR CI: #231 Run `48357869828` SUCCESS؛ #232 Run `48359864079` SUCCESS. Post-merge Develop CI run `48361266138` روی SHA نهایی **SUCCESS** است؛ تمام گیت‌های ۱۹مرحله‌ای تکمیل شدند.
 - Staging package branch هنوز SHA `82249a83177fbea5917a1f33d876e40b087c867d` با source `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df` و build run `48346757068` را دارد؛ بنابراین PR #231/#232 روی Staging فعال نیستند.
 - PR #232 فقط رفتار API guest را از خطای 500 ناشی از نبود route `login` به JSON 401 اصلاح می‌کند. نشست مشتری که بعد از OTP در Checkout شناسایی نمی‌شود هنوز root-cause حل‌شده محسوب نمی‌شود.
 - Workflow `.github/workflows/backend-cpanel.yml` فقط `workflow_dispatch` دارد و ref باید دقیقاً `develop` باشد. Backend quality روی Pull Request و Push به develop اجرا می‌شود. Merge به develop باعث انتشار Staging یا Production نمی‌شود.
@@ -11,7 +11,7 @@
 - مرجع جزئیات و گام بعد: `docs/payments/STAGING_RELEASE_HANDOFF.md` و Notion Execution Control & Continuity Log.
 
 ## گام بعدی
-1. Post-merge CI run `48361266138` را تا SUCCESS پایش کن.
+1. CI مربوط به PR مستندات #233 را تا SUCCESS پایش کن.
 2. PR مستندات جاری را با CI سبز ادغام کن و CI پس از ادغام را نیز بررسی کن.
 3. بسته Staging را از SHA نهایی develop بساز و منتظر اقدام دستی مالک برای poller/dispatch/preflight/approval بمان.
 4. پس از فعال‌شدن Staging، Checkout نشست مشتری را از ابتدا تا انتهای Sandbox تست کن.
