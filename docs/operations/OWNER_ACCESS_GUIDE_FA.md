@@ -1,6 +1,6 @@
 ## چک‌پوینت عملیاتی معتبر — ۲۰۲۶-۱۲-۰۹
 
-- PR #231 و #232 ادغام شده‌اند؛ CI دقیق هر دو PR سبز است. Post-merge Develop CI روی SHA نهایی `34387025445f2b94e35dde49ca8224ff5dd5473e` در زمان این ثبت هنوز در حال اجراست: [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138).
+- PR #231 و #232 ادغام شده‌اند؛ CI دقیق هر دو PR سبز است. Post-merge Develop CI روی SHA نهایی `34387025445f2b94e35dde49ca8224ff5dd5473e` با SUCCESS پایان یافته است: [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138).
 - آخرین بسته Staging هنوز package SHA `82249a83177fbea5917a1f33d876e40b087c867d` و source SHA `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df` را گزارش می‌کند؛ PR #231/#232 هنوز در runtime نیستند.
 - Workflow `Backend CI and cPanel release` در `.github/workflows/backend-cpanel.yml` فقط دستی است؛ در GitHub Actions روی ref دقیق `develop` اجرا شود. Merge به develop deploy ایجاد نمی‌کند.
 - از Cron Jobs فقط Staging Backend Poller ردیف ۱ موقتاً متوقف/بعداً به command و schedule اصلی بازگردانده شود. Staging Scheduler/Queue و تمام Cronهای Production را دست نزنید.
