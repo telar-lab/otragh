@@ -1,3 +1,56 @@
+## آخرین وضعیت اجرایی — 2026-12-09، پس از استقرار و بررسی مرورگر
+
+> این بخش مرجع جاری است و هر وضعیت قدیمی‌تر در ادامهٔ این سند را که با آن تعارض دارد، supersede می‌کند.
+
+**وضعیت:** بستهٔ Production با موفقیت روی سرور مستقر شده است. بررسی‌های HTTP/Release و دسترسی Assetها موفق‌اند. مالک تأیید کرده رابط در Chrome درست کار می‌کند و Firefox نیز پس از پاک‌کردن Cookies و Site Data دوباره درست شده است. مقایسهٔ پس از انتشارِ Baseline دیتابیس هنوز ثبت نشده؛ بنابراین پذیرش حفاظت از داده در سطح DB کامل اعلام نمی‌شود.
+
+### هویت Release
+
+| مورد | مقدار | نتیجه |
+|---|---|---|
+| Source SHA در `develop` | `f4f0c9c19be380e145de57523004a31ec090b365` | تأییدشده |
+| Package SHA در `deploy/staging` و `deploy/production` | `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` | دو شاخه دقیقاً یکسان |
+| Backend CI / Build | [Run 48371115257](https://github.com/telar-lab/otragh/actions/runs/48371115257) | SUCCESS |
+| Promotion | [Run 48378607199](https://github.com/telar-lab/otragh/actions/runs/48378607199) | SUCCESS؛ fast-forward دقیق |
+| cPanel deploy | لاگ ارسالی مالک، `2026-12-09T19:00:57Z` | PASS؛ Package SHA دقیق |
+| Poll بعدی | `2026-12-09T19:01:04Z` | همان Release از قبل مستقر بود |
+
+### شواهد Runtime و مرورگر
+
+- مالک خروجی‌های `/up`، `/release.json` و `/api/v1/meta` را برای هر دو دامنه `dev.otragh3.ir` و `otragh3.ir` ارسال کرد؛ هر دو `Application up` و metadata یکسان گزارش کردند.
+- هر دو `release.json`، Source SHA برابر `f4f0c9c19be380e145de57523004a31ec090b365`، ref برابر `develop` و Build Run برابر `48371115257` را گزارش کردند.
+- در GitHub، `public/index.html`، `public/release.json` و `release-manifest.json` در دو شاخهٔ بسته یکسان‌اند. `public/index.html` به `/assets/index-CJKYvL-O.js` و `/assets/index-C5fQdItV.css` اشاره می‌کند؛ مالک تأیید کرد URL فایل JS در هر دو دامنه باز می‌شود.
+- مالک گزارش کرد Chrome بدون مشکل کار می‌کند. Firefox ابتدا رفتار قدیمی/نامطلوب داشت؛ پس از پاک‌کردن Cookies و Site Data، Firefox نیز درست شد.
+- این بازیابی، **اثبات علت ریشه‌ای نیست**؛ چون Cookies و Site Data هم‌زمان پاک شدند، نمی‌توان مشخص کرد عامل دقیق Cookie، Storage یا Cache بوده است.
+- بررسی کد بستهٔ Production نشان می‌دهد `routes/web.php` پوستهٔ SPA را با `Cache-Control: no-store, no-cache, must-revalidate` و `Pragma: no-cache` می‌فرستد؛ `public/.htaccess` همین سیاست را برای `index.html` و `release.json` حفظ می‌کند و فقط Assetهای fingerprinted را immutable cache می‌کند.
+- میدل‌ور `SuppressUnauthenticatedSessionCookie` نیز در بستهٔ Production وجود دارد و Cookie نشست/XSRF را از پاسخ‌های فاقد کاربر احرازشده حذف می‌کند. تست‌های متناظر در سورس شامل `SpaShellCacheTest` و `SessionCookieStabilityTest` هستند و CI دقیق Source سبز بوده است.
+- در درخت فعلی Repository فایل پیاده‌سازی Service Worker پیدا نشد؛ این مشاهده به‌تنهایی وضعیت ثبت‌شده در پروفایل مرورگر را اثبات نمی‌کند.
+
+### وضعیت Gateها
+
+| Gate | وضعیت |
+|---|---|
+| Source CI، Package و manifest | PASS |
+| Promotion به `deploy/production` | PASS |
+| استقرار واقعی cPanel روی Package SHA | PASS |
+| `/up`، `/release.json` و `/api/v1/meta` در هر دو دامنه | PASS — خروجی مالک |
+| دسترسی Asset JS در هر دو دامنه | PASS — تأیید مالک |
+| نمایش/رفتار مرورگر Chrome | PASS — گزارش مالک |
+| نمایش/رفتار Firefox پس از پاک‌سازی Site Data | PASS — گزارش مالک |
+| آزمون تکرارپذیر Firefox روی پروفایل گرم قبل/بعد Deploy | FOLLOW-UP — Issue #192 |
+| مقایسهٔ read-only Baseline دیتابیس پس از Deploy با Baseline پیش از Deploy | PENDING — نیازمند phpMyAdmin مالک |
+
+### مرزهای عملیاتی و اقدام بعدی
+
+- هیچ Migration جدید، SQL write، Restore، تغییر Cron، Scheduler، Queue، private `.env` یا تست واقعی پرداخت/پیامک در این بررسی انجام نشد.
+- Cron اصلی Production طبق دستور ارسالی مالک و لاگ Deploy تأیید شده است؛ Schedule آن در این checkpoint مستقلاً تأیید نشده است. Scheduler و Queue دست‌نخورده باقی می‌مانند.
+- `rsync` روی هاست موجود نبود و اسکریپت از fallback اعتبارسنجی‌شدهٔ `cp` استفاده کرد.
+- پیام `SMSIR_LINE_NUMBER is required for campaign SMS` فقط نیازمندی SMS کمپینی/انبوه است؛ Invoice Verify SMS به آن خط نیاز ندارد. SMS کمپینی هنوز جداگانه تست/تأیید نشده است.
+- اقدام باقی‌مانده برای بستن کامل Data-Preservation Gate: اجرای همان Queryهای aggregate فقط‌خواندنیِ Baseline در Runbook روی دیتابیس Production و مقایسه با مقادیر پیش از Deploy. هیچ دادهٔ شخصی یا خروجی حساس در چت/GitHub/Notion ثبت نشود.
+- در صورت تکرار مشکل Firefox، آن را با Issue #192 و تست E2E پروفایل گرم پیگیری کنید؛ پاک‌سازی Site Data راهکار دائمی/قابل تحویل به کاربران محسوب نمی‌شود.
+
+---
+
 # گزارش نقطهٔ کنترل انتشار Production — Otragh
 تاریخ: 2026-12-09
 
