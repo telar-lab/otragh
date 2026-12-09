@@ -1,3 +1,22 @@
+## 2026-12-09 — Production poller restored and deployment completed (owner-provided log)
+
+This checkpoint supersedes the earlier 2026-12-09 statement that Production deploy Cron was disabled. The owner supplied the restored command and the subsequent execution log.
+
+- Production deploy Cron command was confirmed by the owner as:
+  ```bash
+  OTRAGH_BACKEND_CONFIG=/home/ybvjnaiu/.config/otragh/production-deploy.env /bin/bash /home/ybvjnaiu/repositories/otragh-production/ops/cpanel/poll-and-deploy-backend.sh >> /home/ybvjnaiu/logs/otragh-production-deploy.log 2>&1
+  ```
+- This is the Production poller, not the Staging poller. Its configured path, private config-file path and dedicated Production log match the historical Production inventory below.
+- The owner-provided log records successful deployment of Package SHA `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` at `2026-12-09T19:00:57Z`; the subsequent poll at `19:01:04Z` reports the same Release is already deployed.
+- The deploy script used the validated `cp` fallback because `rsync` is not installed on the host.
+- Earlier attempts logged validation failures for required `CACHE_STORE=database` and `SESSION_DRIVER=database` deploy rules; a later attempt logged `Environment validation passed (deploy rules)`. Do not infer the exact private configuration change or record environment-file contents.
+- The log's SMS.ir notice distinguishes campaign/bulk SMS line configuration from invoice Verify SMS. Campaign SMS remains unverified even though deployment validation passed.
+- Repeated `Another backend pull is active` messages indicate competing poll attempts during an active pull/deploy window. Do not delete lock files or manually run the poller to resolve this message.
+- Production Scheduler and Queue were not changed as part of this deployment and must remain separate from the deploy poller.
+- Server-side deployment is **PASS** for this Package SHA. Active runtime marker, HTTP health endpoints, functional smoke tests and post-deploy data baseline remain **NOT TESTED** until separately verified.
+
+---
+
 ## 2026-12-09 — Production release preflight checkpoint (authoritative)
 
 This entry supersedes older Production deploy-Cron instructions below wherever they conflict.
