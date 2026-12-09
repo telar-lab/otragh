@@ -1,7 +1,7 @@
 import { ApiError, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import type { Order, OrderItem } from '../types';
 import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
-import { CARD_TO_CARD_ENABLED } from '../config/features';
+import { SNAPFOOD_POS_ENABLED } from '../config/features';
 import { collectCursorPages } from './orderPagination';
 
 export interface ApiAdminOrder {
@@ -245,7 +245,7 @@ export async function createAdminOrder(input: {
 }): Promise<{ order: Order }> {
   await ensureCsrfCookie();
   const { idempotencyKey, ...body } = input;
-  if (!CARD_TO_CARD_ENABLED) {
+  if (!SNAPFOOD_POS_ENABLED) {
     delete (body as any).is_snappfood;
   }
   const data = await apiPost<{ order: ApiAdminOrder; invoice?: unknown }>(
