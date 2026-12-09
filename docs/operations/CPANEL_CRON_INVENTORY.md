@@ -1,3 +1,55 @@
+## 2026-12-09 — پس از انتشار Production: Runtime و مرورگر بررسی شد
+
+این یادداشت وضعیت Runtime را نسبت به checkpoint قبلی تکمیل می‌کند؛ هیچ Cron یا زمان‌بندی در این بررسی تغییر نکرد.
+
+- Package فعال مورد انتظار و مستقرشده: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`؛ Source: `f4f0c9c19be380e145de57523004a31ec090b365`.
+- لاگ ارسالی مالک: Deploy موفق در `19:00:57Z` و Poll بعدی `already deployed` در `19:01:04Z`.
+- مالک خروجی‌های `/up`، `/release.json` و `/api/v1/meta` را برای هر دو دامنه ارسال کرد؛ Release identity یکسان است.
+- فایل JS fingerprinted با نام `index-CJKYvL-O.js` از هر دو دامنه قابل بازشدن گزارش شد.
+- Chrome درست بود؛ Firefox پس از پاک‌کردن Cookies و Site Data نیز درست شد. این صرفاً بازیابی مشاهده‌شده است؛ علت دقیق پاک‌سازی‌شده بین Cookie/Storage/Cache تفکیک نشده است.
+- Production package دارای SPA shell no-store در `routes/web.php`، سیاست no-store برای `index.html` و `release.json` و immutable caching برای Assetهای fingerprinted در `public/.htaccess` است؛ میدل‌ور جلوگیری از بازنویسی کوکی نشست احرازنشده نیز در package وجود دارد.
+- هیچ تغییری در Cron command یا schedule انجام نشد. Command اصلی Production از مالک تأیید شده، اما schedule در این checkpoint مستقلاً تأیید نشده است. Scheduler و Queue دست‌نخورده‌اند.
+- Server deployment، Release identity و Browser/HTTP acceptance بر اساس شواهد مالک PASS هستند. مقایسهٔ Baseline دیتابیس پس از Deploy هنوز PENDING است؛ فقط Queryهای read-only مصوب Runbook در phpMyAdmin مجازند.
+- SMS کمپینی همچنان به `SMSIR_LINE_NUMBER` نیاز دارد و جداگانه تأیید نشده؛ Invoice Verify از آن نیاز مستقل دارد.
+
+---
+
+## 2026-12-09 — Production poller restored and deployment completed (owner-provided log)
+
+This checkpoint supersedes the earlier 2026-12-09 statement that Production deploy Cron was disabled. The owner supplied the restored command and the subsequent execution log.
+
+- Production deploy Cron command was confirmed by the owner as:
+  ```bash
+  OTRAGH_BACKEND_CONFIG=/home/ybvjnaiu/.config/otragh/production-deploy.env /bin/bash /home/ybvjnaiu/repositories/otragh-production/ops/cpanel/poll-and-deploy-backend.sh >> /home/ybvjnaiu/logs/otragh-production-deploy.log 2>&1
+  ```
+- This is the Production poller, not the Staging poller. Its configured path, private config-file path and dedicated Production log match the historical Production inventory below.
+- The owner-provided log records successful deployment of Package SHA `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` at `2026-12-09T19:00:57Z`; the subsequent poll at `19:01:04Z` reports the same Release is already deployed.
+- The deploy script used the validated `cp` fallback because `rsync` is not installed on the host.
+- Earlier attempts logged validation failures for required `CACHE_STORE=database` and `SESSION_DRIVER=database` deploy rules; a later attempt logged `Environment validation passed (deploy rules)`. Do not infer the exact private configuration change or record environment-file contents.
+- The log's SMS.ir notice distinguishes campaign/bulk SMS line configuration from invoice Verify SMS. Campaign SMS remains unverified even though deployment validation passed.
+- Repeated `Another backend pull is active` messages indicate competing poll attempts during an active pull/deploy window. Do not delete lock files or manually run the poller to resolve this message.
+- Production Scheduler and Queue were not changed as part of this deployment and must remain separate from the deploy poller.
+- Server-side deployment is **PASS** for this Package SHA. Active runtime marker, HTTP health endpoints, functional smoke tests and post-deploy data baseline remain **NOT TESTED** until separately verified.
+
+---
+
+## 2026-12-09 — Production release preflight checkpoint (authoritative)
+
+This entry supersedes older Production deploy-Cron instructions below wherever they conflict.
+
+- Source SHA: `f4f0c9c19be380e145de57523004a31ec090b365`.
+- Staging package SHA: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`.
+- Backend CI/build run `48371115257`: SUCCESS.
+- `release-manifest.json` and `public/release.json` were checked and match for source SHA, source ref `develop`, build run and build timestamp.
+- Owner reports Staging QC complete and all checks OK.
+- Owner executed both read-only Production payment preflight queries. `duplicate_active_order_groups = 0` and `paid_with_active_order_groups = 0`. Both checks PASS for this checkpoint.
+- Production backup and SQL export were previously confirmed by the owner; do not ask for them again unless there is evidence the backup is missing, stale or unusable.
+- Production promotion has **NOT RUN**. The `deploy/production` branch was previously observed on the older package; do not assume it has moved.
+- Private Production `.env` approval bound to this exact Package SHA has not yet been confirmed in this checkpoint. Never request or record the contents of `.env`; ask only for a yes/no confirmation that both approval keys are set to this exact package SHA.
+- The owner must manually run the official `Promote staging release to production` workflow from GitHub Actions UI using the full Package SHA after all remaining gates pass. No automatic dispatch has been performed by the assistant.
+- **Production deploy Cron is intentionally disabled** (the deploy row was set to `/bin/true`). This is the current operational state and supersedes the older active Production poller command in the historical inventory below. Do not enable, replace or run it as part of this release unless a separately reviewed deployment plan and explicit owner approval authorize that exact change.
+- Production Scheduler and Queue must remain untouched. Do not manually execute `ops/cpanel/poll-and-deploy-backend.sh`; do not remove locks. If a log reports `Another backend pull is active`, stop and investigate without altering the lock.
+- Staging Cron inventory below is historical reference; change only the Staging poller when a release-specific step explicitly requires it, then restore its exact pre-change command and schedule. Never alter Staging Scheduler/Queue.
 ## 2026-12-06 — Latest Staging runtime and payment boundary
 
 - Develop source: `1ff748a288e23055334a16c0139675a5665cfde2`; official Backend CI and cPanel release workflow #146 / `47576082332`: SUCCESS.
