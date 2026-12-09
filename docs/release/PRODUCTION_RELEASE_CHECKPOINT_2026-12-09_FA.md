@@ -1,14 +1,53 @@
-## ثبت نهایی ادغام مستندات — 2026-12-10
+## ثبت نهایی Release — 2026-12-10
 
-- PR مستنداتی #237 با موفقیت CI کامل شد و با روش Squash در `develop` ادغام شد.
-- Merge commit: `89fa7bcab44ef2af9e591ce5681059fa4fcded99`.
-- شاخه `develop` پس از ادغام روی همین SHA قرار دارد.
-- PR #237 بسته و merged است؛ دیگر در انتظار review یا merge نیست.
-- تنها Gate عملیاتی باز این Release، مقایسهٔ Aggregate Baseline دیتابیس Production پس از Deploy با Baseline پیش از Deploy است. Queryهای فقط‌خواندنی در بخش ۳ و ۷ همین Runbook تعریف شده‌اند. در این checkpoint هنوز مقادیر pre-deploy row-count/min-id/max-id در دسترس مستندات نیست؛ بنابراین مقایسهٔ واقعی را تا دریافت Baseline قبلی نمی‌توان ادعا کرد.
-- اگر Baseline پیش از انتشار ذخیره نشده باشد، نتیجهٔ دقیق تغییرات تاریخی قابل اثبات نیست. در آن حالت، Snapshot فعلی باید به‌عنوان اولین Baseline ثبت‌شده پس از انتشار شناخته شود و هرگونه ادعای تطبیق pre/post ممنوع است.
-- هیچ اقدام write روی Production لازم یا مجاز نیست.
+**نتیجه: RELEASE COMPLETED — با محدودیت تاریخی Data-Preservation که صریحاً ثبت شده است.**
+
+### ادغام مستندات و وضعیت شاخه
+- PR #237: CI موفق و Merge شد.
+- PR #238: CI موفق و Merge شد؛ handoff و وضعیت نهایی ثبت شدند.
+- PR #239: Snapshot دیتابیس Production را ثبت کرد؛ CI Run [48422235139](https://github.com/telar-lab/otragh/actions/runs/48422235139) با نتیجه SUCCESS و PR با روش Squash ادغام شد.
+- Merge commit نهایی PR #239 و HEAD شاخه `develop`: `c5d1c85e468e258d49509c7852e9046c03faaf0e`.
+- PR #239: [مشاهده در GitHub](https://github.com/telar-lab/otragh/pull/239).
+
+### هویت Release مستقر
+| مورد | مقدار | نتیجه |
+|---|---|---|
+| Source SHA | `f4f0c9c19be380e145de57523004a31ec090b365` | تأییدشده |
+| Package SHA | `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` | تأییدشده |
+| Backend CI / Build | [Run 48371115257](https://github.com/telar-lab/otragh/actions/runs/48371115257) | SUCCESS |
+| Production promotion | [Run 48378607199](https://github.com/telar-lab/otragh/actions/runs/48378607199) | SUCCESS |
+| cPanel deployment | لاگ ارسالی مالک در 2026-12-09 | PASS |
+| Runtime / release markers / browser checks | گزارش و خروجی‌های مالک | PASS با محدودیت‌های شرح‌داده‌شده در ادامه |
+
+### Snapshot دیتابیس پس از انتشار — 2026-12-10
+| جدول | تعداد | Min ID | Max ID | قدیمی‌ترین رکورد | جدیدترین رکورد |
+|---|---:|---:|---:|---|---|
+| customers | 255 | 4 | 282 | 2026-10-28 14:21:11 | 2026-12-09 19:32:20 |
+| orders | 502 | 1 | 507 | 2026-10-28 14:21:50 | 2026-12-09 20:27:56 |
+| order_items | 1163 | 2 | 1434 | 2026-10-28 14:37:32 | 2026-12-09 20:27:56 |
+| payments | 4 | 1 | 4 | 2026-12-09 19:35:44 | 2026-12-09 20:27:56 |
+| sms_messages | 388 | 1 | 388 | 2026-10-28 14:21:56 | 2026-12-09 19:37:56 |
+
+وضعیت‌های مشاهده‌شده: orders: completed=471 و voided=31؛ payments: paid=4؛ sms_messages: sent=388؛ customers: active=254 و archived=1. جمع وضعیت‌ها با تعداد ردیف هر جدول سازگار است.
+
+### تعیین تکلیف Gate حفاظت داده
+- Read-only post-release snapshot: **RECORDED**.
+- Historical pre/post aggregate comparison: **NOT VERIFIABLE**؛ مقادیر pre-deploy row-count/min-id/max-id در شواهد/اسناد در دسترس نبود.
+- بنابراین هیچ ادعایی مبنی بر PASS شدن مقایسهٔ تاریخی یا اثبات عدم کاهش داده‌ها مطرح نمی‌شود. Snapshot فعلی اولین Baseline مستند پس از انتشار است.
+- این محدودیت به‌عنوان محدودیت شواهد ثبت شده و برای بستن مستندات Release با نتیجهٔ شفاف حفظ می‌شود؛ نباید به‌صورت تأیید سلامت تاریخی DB بازنویسی شود.
+
+### وضعیت نهایی و مرزهای عملیاتی
+- Release مستقر و بررسی‌های ثبت‌شده تکمیل شده‌اند؛ PRهای مستنداتی مربوط به handoff، snapshot و وضعیت نهایی همگی Merge شده‌اند.
+- Production از این پس **NO TOUCH** باقی می‌ماند؛ هیچ SQL write، Migration، Restore، تغییر env، Cron، Scheduler یا Queue بدون مجوز مستقل انجام نشود.
+- Firefox پس از پاک‌سازی Cookies و Site Data درست شد، اما Root Cause قطعی نیست؛ Issue #192 برای E2E پروفایل گرم دنبال شود.
+- SMS کمپینی/انبوه هنوز نیازمند بررسی پیکربندی خط SMS.ir و تست جداگانه است؛ این مورد در Release حاضر تأیید نشده است.
+- Schedule دقیق Cron در این بررسی مستقلاً تأیید نشده؛ از تغییر آن خودداری شود.
+
+جزئیات Snapshot: `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md`.
 
 ---
+
+
 
 ## آخرین وضعیت اجرایی — 2026-12-09، پس از استقرار و بررسی مرورگر
 
