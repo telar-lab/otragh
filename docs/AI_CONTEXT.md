@@ -1,3 +1,21 @@
+## وضعیت معتبر — ۲۰۲۶-۱۲-۰۹ پس از ادغام PRهای #231 و #232
+
+- مخزن: `telar-lab/otragh`. HEAD توسعه در این checkpoint برابر merge commit PR #232 است: `34387025445f2b94e35dde49ca8224ff5dd5473e`. PR #231 نیز با merge commit `ad21784a85c9d5ba604fa02bf4aae05859e31e28` در Develop ادغام شده است.
+- CI دقیق PR #231: [Run #48357869828](https://github.com/telar-lab/otragh/actions/runs/48357869828) SUCCESS. CI دقیق PR #232: [Run #48359864079](https://github.com/telar-lab/otragh/actions/runs/48359864079) SUCCESS. Post-merge Develop CI: [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138) SUCCESS روی SHA بالا.
+- PR #231 رفتار اسنپ‌فود را تثبیت می‌کند: POS اسنپ‌فود مستقل از Card-to-Card؛ لینک پرداخت Otragh/Zibal برای سفارش اسنپ‌فود ساخته/ارسال نمی‌شود؛ پیامک عادی فاکتور مجاز می‌ماند.
+- PR #232 رفتار API مهمان را اصلاح می‌کند: درخواست API بدون Accept JSON به‌جای redirect به route ناموجود login، JSON 401 / `UNAUTHENTICATED` می‌گیرد. `auth:sanctum` روی `/api/v1/me` و `/api/v1/orders` حفظ شده است.
+- **Checkout customer-session root cause هنوز نامشخص و باز است.** خطای `Route [login] not defined` علت 500 ثانویه بود، نه اثبات علت عدم ارسال/پذیرش Session cookie. پس از ورود مشتری باید `/api/v1/me` از همان مرورگر 200 بدهد؛ سپس POST ثبت سفارش و گردش Zibal به‌صورت Sandbox/Mock بررسی شود. هیچ Auth middleware حذف نشود.
+- آخرین artifact شناخته‌شده Staging پیش از این ادغام‌ها: package SHA `82249a83177fbea5917a1f33d876e40b087c867d`، manifest source `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df`، build run `48346757068`. این artifact شامل PR #231/#232 نیست و باید به‌عنوان بسته قدیمی تلقی شود، نه release candidate جدید.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` با نام `Backend CI and cPanel release` فقط `workflow_dispatch` دارد و شرط آن ref دقیق `develop` است. این workflow package را روی `deploy/staging` منتشر می‌کند؛ آن شاخه را مستقیم merge/push نکنید.
+- انتشار Staging طبق `docs/payments/STAGING_RELEASE_HANDOFF.md` و `docs/operations/CPANEL_CRON_INVENTORY.md`: کنترل فقط Cron ردیف ۱ Staging Backend Poller؛ اجرای دستی Workflow روی develop؛ تطبیق source/package SHA و manifest؛ دو preflight فقط‌خواندنی مالی با نتیجه صفر؛ approval خصوصی مقید به package SHA دقیق؛ بازگرداندن همان poller به schedule اصلی؛ سپس runtime identity و QC. Scheduler/Queue و تمام Cronهای Production دست‌نخورده بمانند.
+- cPanel این پروژه Terminal/SSH قابل استفاده ندارد. از مالک هرگز اجرای shell، Terminal، F12/DevTools یا ارسال cookie/token درخواست نشود. از رابط گرافیکی cPanel و GitHub Actions UI استفاده شود.
+- Production و `deploy/production` FROZEN / NO TOUCH هستند؛ هیچ migration/deploy/تغییر Cron/Env در Production بدون تأیید صریح جداگانه مالک برای SHA دقیق مجاز نیست.
+
+## گام بعدی واحد
+ساخت Release Artifact جدید از Develop پس از تکمیل PR مستندات این checkpoint، سپس طی‌کردن Staging poller → workflow dispatch → package/manifest verification → دو preflight صفر → approval exact package SHA → restore poller → runtime/QC. پذیرش Checkout و Zibal فقط با تست واقعی Staging sandbox/mock اعلام شود.
+
+---
+
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸
 
 - آخرین HEAD تأییدشده شاخه `develop`: `6be8338641a86253c84318755342ffbef8d0e604`.
