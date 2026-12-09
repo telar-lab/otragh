@@ -91,3 +91,45 @@ WHERE active.status IN ('pending', 'redirected')
 - فقط ورودی‌هایی که دستیار به آن‌ها دسترسی ندارد از مالک خواسته شوند: تأیید Backup خصوصی در صورت نیاز، اجرای Query در phpMyAdmin، تأیید تنظیمات خصوصی `.env` و اجرای Workflow دستی UI.
 - هر Gate دقیقاً PASS، FAIL، NOT TESTED یا BLOCKED باشد. نبود دسترسی به معنی PASS نیست.
 - برای هر Release گزارش مستقل بسازید؛ گزارش‌های قدیمی را بازنویسی نکنید.
+
+
+---
+
+## Post-deploy checkpoint — 2026-12-09 19:01 UTC (Production deployment completed; runtime QC pending)
+
+This checkpoint supersedes the earlier pre-promotion status above for the same Release.
+
+### Exact release identity
+- Source SHA (`develop`): `f4f0c9c19be380e145de57523004a31ec090b365`.
+- Package SHA promoted to `deploy/production` and deployed by cPanel: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`.
+- Backend CI/build run: [48371115257](https://github.com/telar-lab/otragh/actions/runs/48371115257) — PASS.
+- Official Production promotion workflow run: [48378607199](https://github.com/telar-lab/otragh/actions/runs/48378607199) — PASS; `deploy/production` fast-forwarded to the exact Package SHA.
+- Owner-provided Production deploy log reports `Backend deployment complete` for the exact Package SHA at `2026-12-09T19:00:57Z`; the next poll at `19:01:04Z` reports `Release ... is already deployed`.
+
+### Deployment execution evidence
+- Poller fetched `deploy/production` and fast-forwarded from the previous package to `bcf21678...`.
+- Deployment validation eventually passed: `Environment validation passed (deploy rules)`.
+- The log records successful execution of the pending migrations, configuration/routes/Blade cache generation, publication of public assets to `/home/ybvjnaiu/public_html`, and pruning of one old release while retaining up to four.
+- Final deploy log: `Backend deployment complete: bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`.
+- This is evidence of successful server-side deployment, not yet independent proof that every live HTTP endpoint and user flow is healthy.
+
+### Warnings and retry history — retain for future diagnosis
+- Earlier attempts reported environment validation failure because `CACHE_STORE` and `SESSION_DRIVER` did not meet the cPanel deploy rules. A later attempt reported validation passed. The log alone does not establish exactly what configuration change resolved the earlier failure; do not infer or document secret values.
+- The log prints that `SMSIR_LINE_NUMBER` is required for SMS.ir campaign/bulk SMS and that invoice Verify SMS does not require that line. Although deploy validation subsequently passed, campaign SMS configuration/operation is not thereby verified.
+- `rsync` is unavailable; the deployment script used its validated `cp` fallback.
+- Repeated `Another backend pull is active` messages occurred while poll attempts overlapped the deployment/lock window. Do not remove or alter lock files in response; the final run completed successfully.
+- The earlier stale package SHA `3e14a4392517576991f0b1ac05da0ded0c52fe02` was present before the poller fetched the newly promoted package. The final deployed identity is the newer exact SHA `bcf21678...`, not the stale SHA.
+
+### Current gate status
+| Gate | Status | Evidence / next action |
+|---|---|---|
+| Source CI and manifests | PASS | Run `48371115257`; matching manifests checked |
+| Production preflight queries | PASS | Both owner-reported counts were 0 before promotion |
+| Private exact-SHA approval | PASS — owner-confirmed | Exact Package SHA was approved in private Production environment |
+| GitHub Production promotion | PASS | Workflow run `48378607199`; deploy branch fast-forwarded to exact SHA |
+| cPanel server deployment | PASS — owner-provided log | Deployment complete at `19:00:57Z`; next poll confirms already deployed |
+| Live release identity / HTTP health | NOT TESTED | Verify active release marker, `/release.json`, `/up`, and `/api/v1/meta` |
+| Functional Production smoke | NOT TESTED | Verify login/session, Admin, storefront, order creation, invoice and approved payment paths; no real payment/SMS without separate approval |
+| Post-deploy DB baseline comparison | NOT TESTED | Run approved read-only aggregate/row-count checks and compare with pre-deploy baseline; never expose personal data |
+
+**Current release state: DEPLOYED TO SERVER — POST-DEPLOY RUNTIME ACCEPTANCE PENDING.** Do not label the release fully accepted until the remaining runtime, functional and data-preservation checks pass.
