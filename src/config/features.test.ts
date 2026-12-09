@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { isSnappfoodPosEnabled } from './config/features';
+import { isSnappfoodPosEnabled } from './features';
 
 describe('Snappfood POS feature switch', () => {
   it('enables Snappfood POS only when explicitly true', () => {
