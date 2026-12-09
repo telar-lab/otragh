@@ -1,3 +1,7 @@
+> **مرجع به‌روز زیرساخت و مسیرها:** پیش از اقدام سروری، `docs/operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md` را بخوانید. مسیرهای cPanel، فایل‌های env، cloneها، لاگ‌ها، Lockها، دیتابیس و Cronهای شناخته‌شده آنجا ثبت شده‌اند. این سند Owner Guide برای دستورالعمل UI باقی می‌ماند؛ وضعیت Release جاری را از `docs/AI_CONTEXT.md` Refresh کنید.
+
+> **وضعیت Release:** Production Release در 2026-12-10 مستنداً بسته شده است. چک‌پوینت‌های پایین‌تر این فایل Snapshotهای تاریخی هستند و نباید به‌عنوان دستور اقدام جاری تلقی شوند.
+
 ## چک‌پوینت مالک — کد و CI کامل؛ آماده اقدام دستی Staging — ۲۰۲۶-۱۲-۰۹
 
 - PRهای #231، #232، #233 و #235 ادغام شده‌اند. CI دقیق PR #235 [Run #48363755717](https://github.com/telar-lab/otragh/actions/runs/48363755717) و Post-merge CI [Run #48364449968](https://github.com/telar-lab/otragh/actions/runs/48364449968) هر دو SUCCESS هستند.
