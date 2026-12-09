@@ -431,9 +431,7 @@ class PaymentLinkTest extends ApiTestCase
             'active_order_id' => null,
         ]);
 
-        $this->getJson('/api/v1/payment-links/'.$token)
-            ->assertOk()
-            ->assertJsonPath('data.link_status', 'cancelled');
+        $this->getJson('/api/v1/payment-links/'.$token)->assertNotFound();
     }
 
     private function createUnpaidOrder(PaymentMethod $paymentMethod = PaymentMethod::Online): Order
