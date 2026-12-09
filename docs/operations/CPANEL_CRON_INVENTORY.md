@@ -1,3 +1,20 @@
+## 2026-12-09 — Production release preflight checkpoint (authoritative)
+
+This entry supersedes older Production deploy-Cron instructions below wherever they conflict.
+
+- Source SHA: `f4f0c9c19be380e145de57523004a31ec090b365`.
+- Staging package SHA: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`.
+- Backend CI/build run `48371115257`: SUCCESS.
+- `release-manifest.json` and `public/release.json` were checked and match for source SHA, source ref `develop`, build run and build timestamp.
+- Owner reports Staging QC complete and all checks OK.
+- Owner executed both read-only Production payment preflight queries. `duplicate_active_order_groups = 0` and `paid_with_active_order_groups = 0`. Both checks PASS for this checkpoint.
+- Production backup and SQL export were previously confirmed by the owner; do not ask for them again unless there is evidence the backup is missing, stale or unusable.
+- Production promotion has **NOT RUN**. The `deploy/production` branch was previously observed on the older package; do not assume it has moved.
+- Private Production `.env` approval bound to this exact Package SHA has not yet been confirmed in this checkpoint. Never request or record the contents of `.env`; ask only for a yes/no confirmation that both approval keys are set to this exact package SHA.
+- The owner must manually run the official `Promote staging release to production` workflow from GitHub Actions UI using the full Package SHA after all remaining gates pass. No automatic dispatch has been performed by the assistant.
+- **Production deploy Cron is intentionally disabled** (the deploy row was set to `/bin/true`). This is the current operational state and supersedes the older active Production poller command in the historical inventory below. Do not enable, replace or run it as part of this release unless a separately reviewed deployment plan and explicit owner approval authorize that exact change.
+- Production Scheduler and Queue must remain untouched. Do not manually execute `ops/cpanel/poll-and-deploy-backend.sh`; do not remove locks. If a log reports `Another backend pull is active`, stop and investigate without altering the lock.
+- Staging Cron inventory below is historical reference; change only the Staging poller when a release-specific step explicitly requires it, then restore its exact pre-change command and schedule. Never alter Staging Scheduler/Queue.
 ## 2026-12-06 — Latest Staging runtime and payment boundary
 
 - Develop source: `1ff748a288e23055334a16c0139675a5665cfde2`; official Backend CI and cPanel release workflow #146 / `47576082332`: SUCCESS.
