@@ -1,3 +1,15 @@
+> **LATEST CHECKPOINT — 2026-12-09 (Production Release و بررسی مجدد Firefox) — supersedes older current-status claims below**
+>
+> - Production Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365` مستقر شد؛ CI #48371115257 و Promotion #48378607199 موفق‌اند؛ لاگ مالک تکمیل Deploy را در `2026-12-09T19:00:57Z` ثبت می‌کند.
+> - خروجی مالک برای هر دو دامنه Staging و Production، `/up`، `/release.json` و `/api/v1/meta` را سالم و با Release identity یکسان نشان می‌دهد. URL Asset JS یکسان در هر دو دامنه نیز از نظر مالک باز شده است.
+> - Chrome درست کار می‌کرد. Firefox پس از پاک‌کردن Cookies و Site Data نیز درست شد. چون چند نوع داده هم‌زمان پاک شده‌اند، علت دقیق این رخداد جدید مشخص نیست؛ آن را به‌عنوان recovery مشاهده‌شده ثبت کنید، نه root cause قطعی.
+> - کد Production شامل `Cache-Control: no-store, no-cache, must-revalidate` برای SPA shell، سیاست no-store برای `index.html` و `release.json` در `public/.htaccess` و میدل‌ور `SuppressUnauthenticatedSessionCookie` است. تست‌های موجود `SpaShellCacheTest` و `SessionCookieStabilityTest` در سورس Release وجود دارند. فایل Service Worker در درخت Repository یافت نشد.
+> - اقدام مهندسی بعدی: Issue #192 را برای E2E روی پروفایل مرورگر warm/دارای Site Data قبلی گسترش دهید؛ پیش از Deploy و پس از Deploy، shell/asset identity و session recovery را با Playwright بررسی کنید، بدون ذخیره Cookie/Token/HAR.
+> - پذیرش HTTP/Asset/Browser بر اساس شواهد موجود PASS است؛ مقایسهٔ Baseline فقط‌خواندنی دیتابیس پس از Deploy هنوز انجام/گزارش نشده و باید جداگانه در phpMyAdmin توسط مالک تکمیل شود. تا آن زمان Data-Preservation Gate را کامل اعلام نکنید.
+> - هیچ تغییر Production، Migration، SQL write، Cron/Scheduler/Queue، private env یا تست واقعی پرداخت/SMS در این بررسی جدید انجام نشد. Production پس از این Release دوباره NO TOUCH است مگر مجوز مستقل مالک.
+>
+> ---
+>
 > **LATEST CHECKPOINT — 2026-12-07 (رفع ریشه‌ای نشست مدیریت: کوکی در پاسخ‌های احرازنشده) — supersedes all below**  
 >
 > - ریشهٔ نهایی: `StartSession` لاراول به هر پاسخ (از جمله `401`، مسیرهای عمومی API، تصاویر `/storage/*` و پوستهٔ SPA) یک کوکی نشست تازه می‌چسباند. پاسخ دیررسِ احرازنشده/عمومی می‌توانست کوکی نشست معتبری را که ورود تازه ساخته بود با شناسهٔ خالی بازنویسی کند و کاربر «خارج‌شده» دیده شود؛ پاک‌کردن کوکی‌ها همان وضعیت ناسازگار را حذف می‌کرد و موقتاً درست به نظر می‌رسید.
