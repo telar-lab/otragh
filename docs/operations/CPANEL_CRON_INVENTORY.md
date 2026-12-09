@@ -1,3 +1,7 @@
+> **مرجع مسیرها و اطلاعات سرور:** برای APP_ROOT، document root، shared env/storage، deploy config، repository clone، log/lock paths، دیتابیس، endpointها و قوانین دسترسی به `docs/operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md` مراجعه کنید. مسیرهای شناخته‌شده را دوباره از مالک نخواهید؛ فقط در صورت شواهد تغییر یا نیاز به تأیید زنده cPanel، درخواست محدود مطرح کنید.
+>
+> **Snapshot زمانی:** موجودی کامل شش Cron از cPanel مالک در 2026-12-04 ثبت شده؛ Production poller command در 2026-12-09 با لاگ Deploy مجدداً تأیید شده است. زمان‌بندی‌ها آخرین مقادیر مستند هستند، نه مشاهده مستقیم زنده cPanel در 2026-12-10. هیچ Cron در مرحله Release نهایی تغییر داده نشده است.
+
 ## 2026-12-09 — پس از انتشار Production: Runtime و مرورگر بررسی شد
 
 این یادداشت وضعیت Runtime را نسبت به checkpoint قبلی تکمیل می‌کند؛ هیچ Cron یا زمان‌بندی در این بررسی تغییر نکرد.
