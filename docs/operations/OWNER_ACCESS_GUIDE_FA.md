@@ -1,3 +1,17 @@
+## چک‌پوینت عملیاتی معتبر — ۲۰۲۶-۱۲-۰۹
+
+- PR #231 و #232 ادغام شده‌اند؛ CI دقیق هر دو PR سبز است. Post-merge Develop CI روی SHA نهایی `34387025445f2b94e35dde49ca8224ff5dd5473e` در زمان این ثبت هنوز در حال اجراست: [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138).
+- آخرین بسته Staging هنوز package SHA `82249a83177fbea5917a1f33d876e40b087c867d` و source SHA `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df` را گزارش می‌کند؛ PR #231/#232 هنوز در runtime نیستند.
+- Workflow `Backend CI and cPanel release` در `.github/workflows/backend-cpanel.yml` فقط دستی است؛ در GitHub Actions روی ref دقیق `develop` اجرا شود. Merge به develop deploy ایجاد نمی‌کند.
+- از Cron Jobs فقط Staging Backend Poller ردیف ۱ موقتاً متوقف/بعداً به command و schedule اصلی بازگردانده شود. Staging Scheduler/Queue و تمام Cronهای Production را دست نزنید.
+- پس از Build، source SHA، package SHA، build run و هر دو manifest را تطبیق دهید؛ دو Query فقط‌خواندنی preflight پرداخت روی دیتابیس Staging باید صفر باشند؛ approval خصوصی در shared Staging `.env` فقط برای package SHA دقیق جدید تنظیم شود. هیچ Secret یا محتوای `.env` را در چت ارسال نکنید.
+- پس از فعال‌سازی، `/release.json`، `/up`، `/api/v1/meta` و readiness مجاز را بررسی کنید. سپس سناریوی مشتری OTP → `/api/v1/me` 200 → quote → ثبت سفارش → Zibal Sandbox را اجرا کنید. اگر `/me` بعد از ورود 401 شد، sanitized Staging Debug API sessions/session-trace برای تشخیص cookie/session استفاده شود؛ token/cookie/OTP را منتشر نکنید.
+- PR #231 رفتار Snappfood را اصلاح می‌کند: POS مستقل از Card-to-Card، بدون لینک پرداخت اتراق یا SMS لینک برای Snappfood، با حفظ SMS عادی فاکتور.
+- PR #232 فقط guest response را به JSON 401 اصلاح می‌کند؛ علت واقعی از دست‌رفتن نشست مشتری هنوز حل‌شده نیست.
+- Production و deploy/production فریز است. Backup کامل و SQL export قبلی توسط مالک تأیید شده؛ تکرار نخواهید. Candidate قدیمی Production دیگر package این Release نیست و پس از Staging PASS باید فقط Preflightهای متأثر از SHA جدید refresh شوند.
+
+مرجع کامل: [STAGING_RELEASE_HANDOFF.md](../payments/STAGING_RELEASE_HANDOFF.md).
+
 ## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۸ (پس از PR #222)
 
 این بخش مرجع وضعیت فعلی است و هر SHA یا وضعیت قدیمی‌تر در ادامهٔ این سند را در صورت تعارض supersede می‌کند.
