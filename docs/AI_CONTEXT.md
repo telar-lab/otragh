@@ -1,13 +1,20 @@
-## وضعیت مرجع پس از ادغام — 2026-12-10 (بر هر اشارهٔ قدیمی‌تر به PR #237 اولویت دارد)
+## وضعیت مرجع نهایی Release Production — 2026-12-10
 
-- PR مستنداتی #237 ادغام شده است: merge commit `89fa7bcab44ef2af9e591ce5681059fa4fcded99`; CI #48398225940 موفق.
-- مستندات Release، handoff نشست، inventory کرون و AI Context اکنون در `develop` قرار دارند.
-- Release فعال روی سرور: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`.
-- Production runtime/browser acceptance بر اساس شواهد مالک PASS است؛ Firefox پس از پاک‌کردن Cookies و Site Data به حالت عادی برگشت؛ علت ریشه‌ای دقیق نامشخص است و Issue #192 پیگیری E2E پروفایل گرم را دارد.
-- تنها Gate باز این Release: post-deploy aggregate DB baseline comparison. Baseline pre-deploy row counts/min IDs/max IDs در مستندات فعلی موجود نیست؛ اگر مالک آن را ذخیره نکرده باشد، مقایسهٔ تاریخی ممکن نیست و Snapshot فعلی فقط اولین baseline مستند خواهد بود.
-- Production NO TOUCH: هیچ write، migration، تغییر Cron/Scheduler/Queue یا private env بدون مجوز مستقل.
+**وضعیت Release: تکمیل‌شده با یک محدودیت تاریخی صریح.** بستهٔ تأییدشده روی Production مستقر و Runtime/مرورگر طبق شواهد مالک بررسی شده است؛ Snapshot فقط‌خواندنی دیتابیس پس از انتشار نیز ثبت و در PR #239 ادغام شده است. این جمع‌بندی به معنی اثبات مقایسهٔ تاریخی pre/post دیتابیس نیست.
 
----
+- PR #237، #238 و #239 همگی در `develop` ادغام شده‌اند. PR #239 با CI Run [48422235139](https://github.com/telar-lab/otragh/actions/runs/48422235139) با نتیجه SUCCESS و Merge commit `c5d1c85e468e258d49509c7852e9046c03faaf0e` بسته شد.
+- آخرین `develop` در زمان این ثبت: `c5d1c85e468e258d49509c7852e9046c03faaf0e`.
+- Release فعال Production: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
+- لاگ cPanel مالک استقرار Package دقیق را تأیید می‌کند. خروجی‌های `/up`، `/release.json` و `/api/v1/meta` و دسترسی Assetها در هر دو دامنه گزارش شده‌اند؛ Chrome و Firefox پس از پاک‌سازی Site Data در Firefox درست گزارش شده‌اند. علت ریشه‌ای مشکل Firefox قطعی نیست.
+- Snapshot دیتابیس Production در تاریخ 2026-12-10 با Queryهای فقط‌خواندنی ثبت شده است: customers=255، orders=502، order_items=1163، payments=4، sms_messages=388. وضعیت‌های مشاهده‌شده: orders completed=471/voided=31؛ payments paid=4؛ sms sent=388؛ customers active=254/archived=1.
+- **محدودیت مهم:** اعداد pre-deploy row-count/min/max در اسناد/شواهد در دسترس نبودند؛ بنابراین مقایسهٔ تاریخی pre/post و اثبات عدم کاهش/حفظ داده‌ها قابل انجام یا ادعا نیست. Snapshot فعلی فقط اولین Baseline مستند پس از انتشار است. این محدودیت به‌عنوان NOT VERIFIABLE ثبت شده، نه PASS.
+- هیچ اقدام write، Migration، تغییر private env، Cron، Scheduler یا Queue برای تکمیل این ثبت انجام نشده است. Production همچنان NO TOUCH است مگر مجوز مستقل مالک.
+- Follow-upهای غیرمسدودکننده: E2E پروفایل گرم Firefox در Issue #192 و بررسی/تست مستقل SMS کمپینی. Schedule دقیق Cron در این بررسی مستقلاً تأیید نشده است.
+
+مرجع جزئیات Snapshot: `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md`.
+مرجع گزارش اجرایی: `docs/release/PRODUCTION_RELEASE_CHECKPOINT_2026-12-09_FA.md`.
+
+
 
 ## آخرین Snapshot معتبر — 2026-12-09، Production مستقر و مرورگرها بررسی شدند
 
