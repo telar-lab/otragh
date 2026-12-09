@@ -26,6 +26,14 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
 
+        // The application is an API-backed SPA and does not define a named
+        // "login" route. API guests must reach the AuthenticationException
+        // JSON renderer (401), never Laravel's default route('login') redirect.
+        // Browser navigation outside the API falls back to the SPA entry point.
+        $middleware->redirectGuestsTo(
+            fn (Request $request): ?string => $request->is('api/*') ? null : '/',
+        );
+
         // Runs outside the group stack, so it sees the final response after
         // StartSession has attached its cookie. Unauthenticated API traffic
         // must never replace an authenticated browser session cookie.
