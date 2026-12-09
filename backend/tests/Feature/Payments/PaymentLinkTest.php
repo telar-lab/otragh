@@ -393,6 +393,49 @@ class PaymentLinkTest extends ApiTestCase
             ->assertJsonPath('data.can_create_link', false);
     }
 
+    public function test_snappfood_invoice_cannot_create_or_keep_an_active_otragh_payment_link(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $order->forceFill(['is_snappfood' => true])->save();
+
+        $this->actingAs($admin)->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$order->id}/payment-links")
+            ->assertOk()
+            ->assertJsonPath('data.can_create_link', false)
+            ->assertJsonPath('data.cannot_create_reason', 'این فاکتور متعلق به اسنپ‌فود است؛ پرداخت در سامانه اسنپ‌فود انجام می‌شود و لینک پرداخت اتراق برای آن مجاز نیست.');
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson("/api/v1/admin/orders/{$order->id}/payment-links", [
+            'expires_in_hours' => 24,
+            'send_sms' => true,
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('payment_links', ['order_id' => $order->id]);
+
+        // A legacy active link must be cancelled when the admin or public
+        // payment-link view next observes that the invoice is Snappfood.
+        $token = 'LegacySnappfoodLinkToken123';
+        $this->createActiveLink($order, $token, $admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$order->id}/payment-links")
+            ->assertOk()
+            ->assertJsonPath('data.can_create_link', false);
+
+        $this->assertDatabaseHas('payment_links', [
+            'order_id' => $order->id,
+            'status' => 'cancelled',
+            'active_order_id' => null,
+        ]);
+
+        $this->getJson('/api/v1/payment-links/'.$token)
+            ->assertOk()
+            ->assertJsonPath('data.link_status', 'cancelled');
+    }
+
     private function createUnpaidOrder(PaymentMethod $paymentMethod = PaymentMethod::Online): Order
     {
         $customer = Customer::factory()->create();
