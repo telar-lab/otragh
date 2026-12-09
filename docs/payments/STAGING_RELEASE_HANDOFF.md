@@ -10,7 +10,7 @@
 - CI دقیق PR #231: [Run #48357869828](https://github.com/telar-lab/otragh/actions/runs/48357869828) — **SUCCESS**.
 - CI دقیق PR #232: [Run #48359864079](https://github.com/telar-lab/otragh/actions/runs/48359864079) — **SUCCESS**؛ تست‌های Frontend، Build، Backend، MySQL/InnoDB و نشست Admin در MySQL همگی تکمیل شدند.
 - Post-merge run مربوط به commit اول (#231)، یعنی [Run #48361242982](https://github.com/telar-lab/otragh/actions/runs/48361242982)، با ورود push بعدی لغو شد؛ این لغو به معنی شکست تست نیست.
-- Post-merge run روی commit نهایی فعلی (#232)، [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138)، در زمان ثبت این Snapshot هنوز **IN_PROGRESS** است. تا پایان موفق این اجرا، وضعیت پس از ادغام را سبز اعلام نکنید.
+- Post-merge run روی commit نهایی فعلی (#232)، [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138)، در تاریخ ۲۰۲۶-۱۲-۰۹ با **SUCCESS** پایان یافت. تمام ۱۹ مرحله از جمله type-check، Frontend tests/build، Backend quality، MySQL idempotency، payment concurrency، Admin session persistence و dependency audit موفق شدند.
 - هیچ‌یک از PRها Review یا Review Thread حل‌نشده نداشتند؛ هر دو ادغام شده‌اند.
 
 ### تغییرات ادغام‌شده
@@ -69,7 +69,7 @@
 
 ### وضعیت جاری و گام بعدی
 
-- گام فعلی: منتظر **SUCCESS** شدن Post-merge CI run `48361266138` روی `develop`؛ سپس PR مستندات این Snapshot نیز باید CI سبز بگیرد و ادغام شود.
+- Post-merge CI run `48361266138` روی `develop` اکنون **SUCCESS** است. گام فعلی: CI مربوط به PR مستندات #233 باید **SUCCESS** شود؛ سپس PR مستندات ادغام و CI پس از ادغام آن نیز بررسی شود.
 - پس از آن بسته Staging از HEAD نهایی و مستندشده ساخته شود. دستیار متصل در این مرحله ابزار Dispatch دستی GitHub Actions و دسترسی cPanel Cron/File Manager ندارد؛ بنابراین اجرای دستی Workflow، توقف/بازگرداندن Cron Staging و ثبت approval خصوصی اقدام مالک است. هیچ‌کدام از Cronها یا Production را دستیار تغییر نداده است.
 - پایان Staging فقط پس از تطبیق Release SHA، Preflight، فعال‌سازی، Runtime verification و QC رفتاری فوق مجاز است.
 
