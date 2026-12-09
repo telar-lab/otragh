@@ -1,20 +1,48 @@
-## وضعیت مرجع نهایی Release Production — 2026-12-10
+# وضعیت جاری و Handoff مرجع — Snapshot مورخ 2026-12-10
 
-**وضعیت Release: تکمیل‌شده با یک محدودیت تاریخی صریح.** بستهٔ تأییدشده روی Production مستقر و Runtime/مرورگر طبق شواهد مالک بررسی شده است؛ Snapshot فقط‌خواندنی دیتابیس پس از انتشار نیز ثبت و در PR #239 ادغام شده است. این جمع‌بندی به معنی اثبات مقایسهٔ تاریخی pre/post دیتابیس نیست.
+> این بخش مرجع جاری است و بر تمام Snapshotهای تاریخی پایین‌تر اولویت دارد. SHAها و وضعیت‌ها باید در هر نشست جدید از GitHub Refresh شوند.
 
-- PR #237، #238 و #239 همگی در `develop` ادغام شده‌اند. PR #239 با CI Run [48422235139](https://github.com/telar-lab/otragh/actions/runs/48422235139) با نتیجه SUCCESS و Merge commit `c5d1c85e468e258d49509c7852e9046c03faaf0e` بسته شد.
-- آخرین `develop` در زمان این ثبت: `c5d1c85e468e258d49509c7852e9046c03faaf0e`.
-- Release فعال Production: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
-- لاگ cPanel مالک استقرار Package دقیق را تأیید می‌کند. خروجی‌های `/up`، `/release.json` و `/api/v1/meta` و دسترسی Assetها در هر دو دامنه گزارش شده‌اند؛ Chrome و Firefox پس از پاک‌سازی Site Data در Firefox درست گزارش شده‌اند. علت ریشه‌ای مشکل Firefox قطعی نیست.
-- Snapshot دیتابیس Production در تاریخ 2026-12-10 با Queryهای فقط‌خواندنی ثبت شده است: customers=255، orders=502، order_items=1163، payments=4، sms_messages=388. وضعیت‌های مشاهده‌شده: orders completed=471/voided=31؛ payments paid=4؛ sms sent=388؛ customers active=254/archived=1.
-- **محدودیت مهم:** اعداد pre-deploy row-count/min/max در اسناد/شواهد در دسترس نبودند؛ بنابراین مقایسهٔ تاریخی pre/post و اثبات عدم کاهش/حفظ داده‌ها قابل انجام یا ادعا نیست. Snapshot فعلی فقط اولین Baseline مستند پس از انتشار است. این محدودیت به‌عنوان NOT VERIFIABLE ثبت شده، نه PASS.
-- هیچ اقدام write، Migration، تغییر private env، Cron، Scheduler یا Queue برای تکمیل این ثبت انجام نشده است. Production همچنان NO TOUCH است مگر مجوز مستقل مالک.
-- Follow-upهای غیرمسدودکننده: E2E پروفایل گرم Firefox در Issue #192 و بررسی/تست مستقل SMS کمپینی. Schedule دقیق Cron در این بررسی مستقلاً تأیید نشده است.
+## Release Production
 
-مرجع جزئیات Snapshot: `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md`.
-مرجع گزارش اجرایی: `docs/release/PRODUCTION_RELEASE_CHECKPOINT_2026-12-09_FA.md`.
+- Release فعال طبق شواهد مالک مستقر و Runtime/Browser بررسی شده است؛ PRهای مستنداتی #237، #238، #239 و #240 همگی ادغام شده‌اند.
+- PR #240: https://github.com/telar-lab/otragh/pull/240 — Merge commit: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`.
+- آخرین HEAD شاخه `develop`: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`. این SHA شامل مستندات نهایی است و با Source SHA بسته Production یکی نیست.
+- Package مستقر: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
+- مالک خروجی‌های `/up`، `/release.json`، `/api/v1/meta` و Assetها را برای هر دو دامنه گزارش کرده؛ Chrome و Firefox پس از پاک‌سازی Site Data در Firefox درست گزارش شدند. Root cause دقیق Firefox اثبات نشده است.
+- DB snapshot فقط‌خواندنی 2026-12-10 ثبت شده؛ مقایسه pre/post و اثبات عدم کاهش داده‌ها به علت نبود Baseline پیش از Deploy **NOT VERIFIABLE** است.
+- Follow-upها: Issue #192 برای Firefox warm-profile E2E و بررسی مستقل SMS کمپینی/SMS.ir line. این موارد مانع بستن مستندات Release نیستند، اما وضعیت عملیاتی‌شان نباید PASS فرض شود.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH؛ هیچ Deploy، Migration، DB write، Cron یا env تغییر نکند مگر مجوز مستقل مالک.
 
+## وضعیت GitHub و توسعه
 
+Snapshot Branch API:
+- `develop`: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`
+- `main`: `4384f04ef1d15c49d7907fb74c78710365d78b42`
+- `deploy/frontend`: `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`
+- `deploy/staging`: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`
+- `deploy/production`: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`
+
+- `main` و `develop` diverged هستند: Develop با 695 commit جلو و 16 commit عقب؛ merge-base برابر `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 **BLOCKED — DO NOT MERGE**؛ هیچ merge مستقیم یا force-update انجام نشود.
+- PRهای باز در Snapshot: #234 (handoff مستندات Staging) و #32 (ادغام شاخه‌ها، Blocked). پیش از هر تصمیم درباره #234، head/diff/CI آن را Refresh کنید.
+- Issue #39 برای Branch protection/Required Checks باز است؛ در Branch API هر پنج شاخه `protected=false` دیده شدند.
+- Combined commit status برای develop HEAD در زمان Snapshot `pending` بود، با وجود یک Check Run موفق؛ بنابراین CI کلی را PASS اعلام نکنید تا تمام Status contexts بررسی شوند.
+
+## سرور و cPanel
+
+مرجع مسیرها، فایل‌های private، ساختار runtime، DB، Cron، لاگ‌ها، Lockها، endpointها و قوانین دسترسی:
+`docs/operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md`.
+
+- cPanel home: `/home/ybvjnaiu`; دسترسی Terminal/SSH برای مالک وجود ندارد.
+- رابط‌های مجاز: File Manager، Git Version Control، Cron Jobs، phpMyAdmin فقط read-only و GitHub Actions UI.
+- مسیرها و دستورات Cron شناخته‌شده در رجیستری و `docs/operations/CPANEL_CRON_INVENTORY.md` ثبت شده‌اند؛ از مالک نخواهید اطلاعات تکراری بدهد، مگر شواهد تغییر یا عملیات جدید وجود داشته باشد.
+- مقادیر Secret هرگز در GitHub/Notion/chat ثبت یا از مالک درخواست نشوند؛ فقط نام متغیر و مسیر فایل مستند است.
+- Staging publisher رسمی، Backend workflow است که SPA را همراه Laravel package می‌کند؛ Frontend clone/Cron جداگانه در هاست فعلی تأیید نشده است.
+
+## نقطه شروع بعدی
+
+Release Production بسته شده است. کار بعدی، انتخاب یک Issue/feature مشخص از Backlog و شروع آن با پروتکل Test-first و Staging-only است. تا زمانی که Scope و Acceptance Criteria از Issue/مالک روشن نشده، کدنویسی یا انتشار جدید را حدس نزنید.
+
+---
 
 ## آخرین Snapshot معتبر — 2026-12-09، Production مستقر و مرورگرها بررسی شدند
 
