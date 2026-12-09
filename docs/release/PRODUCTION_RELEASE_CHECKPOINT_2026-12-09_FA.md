@@ -1,3 +1,15 @@
+# اصلاحیه وضعیت نهایی Release — 2026-12-10 (مرجع مقدم بر Snapshotهای تاریخی پایین سند)
+
+- PR #237، #238، #239 و #240 همگی در `develop` ادغام شده‌اند. PR #240: https://github.com/telar-lab/otragh/pull/240.
+- HEAD فعلی `develop` پس از PR #240: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`. مقدار `c5d1c85e...` که در بخش تاریخی پایین‌تر دیده می‌شود، HEAD پس از PR #239 بوده و دیگر HEAD جاری نیست.
+- Release فعال: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
+- Runtime/Browser/endpointهای هر دو دامنه طبق شواهد مالک بررسی شده‌اند. علت ریشه‌ای مشکل Firefox قطعی نیست.
+- Snapshot دیتابیس Production در 2026-12-10 ثبت شده است. مقایسه تاریخی pre/post و اثبات عدم کاهش داده‌ها **NOT VERIFIABLE** است؛ Baseline پیش از Deploy موجود نیست.
+- Production همچنان FROZEN / NO TOUCH؛ هیچ تغییر Production بدون مجوز مستقل انجام نشود.
+- رجیستری کامل مسیرهای سرور و cPanel در `docs/operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md` قرار دارد.
+
+---
+
 ## ثبت نهایی Release — 2026-12-10
 
 **نتیجه: RELEASE COMPLETED — با محدودیت تاریخی Data-Preservation که صریحاً ثبت شده است.**
