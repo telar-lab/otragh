@@ -111,11 +111,23 @@ export const AdminPaymentLinkModal: React.FC<AdminPaymentLinkModalProps> = ({
 
   if (!order) return null;
 
+  if (order.isSnappfood) {
+    return (
+      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-[60] no-print" style={{ direction: 'rtl' }}>
+        <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4">
+          <h4 className="font-extrabold text-base text-slate-900">پرداخت فاکتور اسنپ‌فود</h4>
+          <p className="text-sm leading-7 text-slate-600">پرداخت این فاکتور در سامانه اسنپ‌فود انجام می‌شود. ایجاد، ارسال یا مدیریت لینک پرداخت اتراق برای این فاکتور امکان‌پذیر نیست.</p>
+          <button type="button" onClick={onClose} className="w-full bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-4 py-2.5 text-sm font-bold">بستن</button>
+        </div>
+      </div>
+    );
+  }
+
   const invoiceTotal = data?.invoice_total ?? order.totalAmount;
   const paidAmount = data?.paid_amount ?? (order.paymentStatus === 'paid' ? order.totalAmount : (order.paidAmount ?? 0));
   const remainingAmount = data?.remaining_amount ?? Math.max(0, invoiceTotal - paidAmount);
   const effectivePaymentStatus = data?.payment_status ?? (order.paymentStatus || 'unpaid');
-  const canCreateLink = apiOnline && (data ? data.can_create_link : (
+  const canCreateLink = !order.isSnappfood && apiOnline && (data ? data.can_create_link : (
     order.status !== 'cancelled' && order.status !== 'voided' && remainingAmount > 0 && effectivePaymentStatus !== 'paid'
   ));
 

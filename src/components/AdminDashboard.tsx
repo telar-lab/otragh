@@ -4844,7 +4844,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span>فاکتور</span>
                             </button>
 
-                            {PAYMENT_LINKS_ENABLED && order.status !== 'cancelled' && order.status !== 'voided' && (
+                            {PAYMENT_LINKS_ENABLED && !order.isSnappfood && order.status !== 'cancelled' && order.status !== 'voided' && (
                               <button
                                 type="button"
                                 onClick={() => setPaymentLinkOrder(order)}
@@ -6807,7 +6807,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span>فاکتور</span>
                             </button>
 
-                            {PAYMENT_LINKS_ENABLED && order.status !== 'cancelled' && order.status !== 'voided' && (
+                            {PAYMENT_LINKS_ENABLED && !order.isSnappfood && order.status !== 'cancelled' && order.status !== 'voided' && (
                               <button
                                 type="button"
                                 onClick={() => setPaymentLinkOrder(order)}
@@ -8371,7 +8371,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </div>
 
                                 <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2.5">
-                                  {PAYMENT_LINKS_ENABLED && order.status !== 'cancelled' && order.status !== 'voided' && (
+                                  {PAYMENT_LINKS_ENABLED && !order.isSnappfood && order.status !== 'cancelled' && order.status !== 'voided' && (
                                     <button
                                       type="button"
                                       onClick={() => setPaymentLinkOrder(order)}
@@ -8982,7 +8982,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         order={selectedInvoiceOrder}
         settings={settings}
         onClose={() => setSelectedInvoiceOrder(null)}
-        onCreatePaymentLink={PAYMENT_LINKS_ENABLED && selectedInvoiceOrder ? () => {
+        onCreatePaymentLink={PAYMENT_LINKS_ENABLED && selectedInvoiceOrder && !selectedInvoiceOrder.isSnappfood ? () => {
           const target = selectedInvoiceOrder;
           setSelectedInvoiceOrder(null);
           setPaymentLinkOrder(target);
@@ -9379,7 +9379,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Footer: Fixed */}
             <div className="p-4 bg-white border-t border-slate-150 flex justify-between items-center gap-2 shrink-0">
               <div>
-                {PAYMENT_LINKS_ENABLED && editingOrder.status !== 'cancelled' && editingOrder.status !== 'voided' && (
+                {PAYMENT_LINKS_ENABLED && !editingOrder.isSnappfood && editingOrder.status !== 'cancelled' && editingOrder.status !== 'voided' && (
                   <button
                     type="button"
                     onClick={() => {

@@ -185,6 +185,28 @@ class PaymentLinkSmsTest extends ApiTestCase
         $this->assertDatabaseMissing('payment_links', ['token_encrypted' => $token]);
     }
 
+    public function test_payment_link_sms_is_rejected_for_snappfood_invoice_even_if_a_legacy_link_exists(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $link = app(PaymentLinkService::class)->create($order, $admin, 24)['link'];
+        $order->forceFill(['is_snappfood' => true])->save();
+
+        $provider = Mockery::mock(SmsProvider::class);
+        $provider->shouldReceive('sendVerify')->never();
+        $this->app->instance(SmsProvider::class, $provider);
+
+        try {
+            app(PaymentLinkSmsService::class)->send($link, $admin);
+            $this->fail('A payment-link SMS must never be sent for a Snappfood invoice.');
+        } catch (ValidationException) {
+            // Expected: Snappfood payments are handled by Snappfood, not Otragh.
+        }
+
+        $this->assertSame(0, PaymentLinkSmsMessage::query()->where('payment_link_id', $link->id)->count());
+        $this->assertDatabaseHas('payment_links', ['id' => $link->id, 'sms_count' => 0]);
+    }
+
     private function createUnpaidOrder(): Order
     {
         $customer = Customer::factory()->create([
