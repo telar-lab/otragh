@@ -14,12 +14,23 @@ export const SNAPFOOD_CUSTOMER_FIELDS_ENABLED: boolean =
 
 /**
  * Feature Safety Switch for Task 4:
- * Controls the "مشتری اسنپ‌فود" order snapshot checkbox and "کارت به کارت" payment method.
+ * Controls Card-to-Card payment capability only. Snappfood POS has its own independent switch.
  *
  * Read from env variable VITE_CARD_TO_CARD (default: false).
  */
 export const CARD_TO_CARD_ENABLED: boolean =
   import.meta.env?.VITE_CARD_TO_CARD === 'true';
+
+/**
+ * Independent switch for Snappfood POS source classification and its Online/Snappfood contract.
+ * This must remain enabled when Card-to-Card is disabled.
+ */
+export function isSnappfoodPosEnabled(value: string | undefined): boolean {
+  return value === 'true';
+}
+
+export const SNAPFOOD_POS_ENABLED: boolean =
+  isSnappfoodPosEnabled(import.meta.env?.VITE_SNAPFOOD_POS);
 
 /**
  * Feature Safety Switch for Task R (Payment Links):
