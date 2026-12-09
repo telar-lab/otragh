@@ -1,3 +1,50 @@
+## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۹ (PR #231/#232 ادغام و Post-merge CI سبز)
+
+این بخش وضعیت جاری را تعیین می‌کند و Snapshotهای قدیمی‌تر پایین سند صرفاً تاریخچه‌اند.
+
+### وضعیت سورس و CI
+- Develop HEAD در این checkpoint: `34387025445f2b94e35dde49ca8224ff5dd5473e`.
+- PR #231، merge commit `ad21784a85c9d5ba604fa02bf4aae05859e31e28`: [exact-head CI #48357869828](https://github.com/telar-lab/otragh/actions/runs/48357869828) SUCCESS.
+- PR #232، merge commit `34387025445f2b94e35dde49ca8224ff5dd5473e`: [exact-head CI #48359864079](https://github.com/telar-lab/otragh/actions/runs/48359864079) SUCCESS.
+- Post-merge Develop CI [#48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138) SUCCESS؛ ۱۹ مرحلهٔ اصلی از جمله frontend type-check/tests/build، backend quality، MySQL idempotency/payment concurrency، Admin session cookie persistence و dependency audit تکمیل شدند.
+
+### رفتارهای کد ادغام‌شده
+- Snappfood POS از Card-to-Card flag مستقل است؛ سفارش Snappfood نباید Payment Link متعلق به Otragh/Zibal دریافت کند. پیامک عادی فاکتور مجاز است و ثبت پرداخت به‌عنوان پرداخت‌شده از طریق Snappfood حفظ می‌شود.
+- API مهمان برای `Accept: text/html` به‌جای تلاش برای redirect به route ناموجود `login`، JSON 401 با `UNAUTHENTICATED` برمی‌گرداند. `auth:sanctum` روی `/api/v1/me` و `/api/v1/orders` همچنان برقرار است.
+
+### وضعیت Artifact و Runtime
+- Artifact فعلی شناخته‌شده در `deploy/staging` هنوز package SHA `82249a83177fbea5917a1f33d876e40b087c867d` با source SHA `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df` و build run `48346757068` است.
+- بنابراین PRهای #231/#232 هنوز در artifact یا Runtime Staging تأیید نشده‌اند. این package SHA قدیمی است و هیچ approval قبلی برای آن، بستهٔ جدید را مجاز نمی‌کند.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` با نام `Backend CI and cPanel release` فقط `workflow_dispatch` دارد و job فقط وقتی اجرا می‌شود که ref برابر `refs/heads/develop` باشد. این workflow پس از Build، branch `deploy/staging` را fast-forward publish می‌کند؛ branch deployment را دستی تغییر ندهید.
+
+### گام‌های مالک برای ساخت و فعال‌سازی بستهٔ تازه
+1. در cPanel > Cron Jobs فقط Staging Backend Poller ردیف ۱ را موقتاً کنترل/متوقف کنید؛ command و schedule اصلی `* * * * *` را دقیقاً حفظ کنید. به Staging Scheduler ردیف ۲، Queue ردیف ۳ و هیچ Cron مربوط به Production دست نزنید.
+2. در GitHub > Actions، Workflow **Backend CI and cPanel release** را انتخاب کنید؛ روی **Run workflow**، branch/ref دقیق `develop` را انتخاب و اجرا کنید. ابتدا بررسی کنید Develop HEAD همان SHA نهایی تأییدشده باشد. این Workflow فقط artifact را می‌سازد و روی `deploy/staging` منتشر می‌کند؛ خودش Runtime را deploy نمی‌کند.
+3. پس از موفقیت Workflow، package SHA جدید `deploy/staging`، فایل‌های `release-manifest.json` و `public/release.json` و source SHA/build run را بخوانید و با هم تطبیق دهید. package SHA (commit شاخه deploy) با source SHA (commit develop) متفاوت است؛ این دو را اشتباه نگیرید.
+4. دو query فقط‌خواندنی preflight مالی Staging را از همین Runbook اجرا کنید؛ هر دو باید صفر باشند. هیچ SQL write یا Migration دستی در phpMyAdmin انجام نشود.
+5. در private Staging shared `.env` فقط approval release را به package SHA دقیق جدید مقید کنید؛ secretها یا محتوای فایل را در چت نفرستید.
+6. فقط پس از تکمیل مراحل فوق، Cron ردیف ۱ Staging را با command و schedule اصلی `* * * * *` بازگردانید. Scheduler/Queue و تمام Cronهای Production بدون تغییر بمانند.
+7. پس از اجرای poller، از Runtime این موارد را بررسی کنید: `/release.json` دقیقاً source/build جدید را نشان دهد؛ `/up` پاسخ `Application up` بدهد؛ `/api/v1/meta` پاسخ سالم دهد؛ readiness probe طبق راهنمای monitoring؛ و در صورت دسترسی، marker `.otragh-release` با package SHA دقیق مطابقت کند.
+
+### QC الزامی پس از استقرار Staging
+- [ ] Runtime identity: package/source SHA و build run دقیقاً با artifact تأییدشده برابر باشد.
+- [ ] Health: `/up` و `/api/v1/meta` سالم؛ readiness مطابق دستورالعمل monitoring.
+- [ ] Customer session: ورود مشتری با OTP؛ سپس `GET /api/v1/me` از همان browser session باید 200 و هویت مشتری صحیح بدهد.
+- [ ] Guest handling: در مرورگر مهمان، `GET /api/v1/me` باید JSON 401 / `UNAUTHENTICATED` بدهد، نه 500/redirect.
+- [ ] Checkout: مشتری واردشده بتواند quote/checkout و `POST /api/v1/orders` را بدون 401 انجام دهد؛ سفارش و فاکتور دقیقاً یک‌بار ثبت شوند.
+- [ ] Zibal: پرداخت فقط در Sandbox/Mock؛ redirect، callback، server-side verification، idempotency و ثبت وضعیت نهایی بررسی شود. هیچ پرداخت واقعی انجام نشود.
+- [ ] Snappfood: سفارش Snappfood در POS و گزارش مالی به‌عنوان پرداخت‌شده از طریق Snappfood ثبت شود؛ لینک Otragh/Zibal ساخته/ارسال نشود؛ SMS عادی فاکتور همچنان مجاز باشد.
+- [ ] Card-to-Card: گزینه/مسیر Card-to-Card در این Release غیرفعال بماند.
+- [ ] Regression: ورود/خروج Admin، مشتری، سفارش، فاکتور، SMS dry-run و asset/cache/SPA smoke مطابق QC ماتریس جاری.
+
+### محدودیت‌ها و وضعیت Production
+- این workflow تنها package branch را منتشر می‌کند؛ فعال‌سازی cPanel از طریق poller و exact-package approval انجام می‌شود.
+- cPanel Terminal/SSH ندارد؛ از مالک shell/CLI یا F12/DevTools درخواست نشود. فقط File Manager، Cron Jobs، phpMyAdmin read-only و GitHub Actions UI.
+- پرداخت واقعی، SMS واقعی، refund، settlement یا تغییر دادهٔ Production ممنوع است.
+- Production و `deploy/production` **FROZEN / NO TOUCH** هستند. پس از Staging QC موفق، Production فقط با preflight مخصوص SHA نهایی و تأیید صریح جداگانه مالک قابل بررسی است.
+
+---
+
 ## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۸ (پس از PR #222)
 
 این بخش مرجع وضعیت فعلی است و هر SHA یا وضعیت قدیمی‌تر در ادامهٔ این سند را در صورت تعارض supersede می‌کند.
