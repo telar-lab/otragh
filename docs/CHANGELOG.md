@@ -1,3 +1,26 @@
+## [Unreleased] — اصلاح پاسخ API مهمان، جلوگیری از لینک پرداخت اسنپ‌فود و وضعیت QC — ۲۰۲۶-۱۲-۰۹
+
+### تغییرات ادغام‌شده
+- PR #231: سفارش‌های اسنپ‌فود مستقل از Feature Flag کارت‌به‌کارت باقی می‌مانند؛ ساخت لینک پرداخت Otragh/Zibal و ارسال پیامک لینک پرداخت برای فاکتور اسنپ‌فود در UI و Backend مسدود است. پیامک عادی فاکتور همچنان مجاز است و سفارش اسنپ‌فود باید به‌عنوان پرداخت‌شده از طریق اسنپ‌فود در گزارش مالی ثبت شود.
+- PR #232: درخواست‌های مهمان به API حتی وقتی مرورگر `Accept: text/html` می‌فرستد، به‌جای ریدایرکت به route تعریف‌نشده `login` پاسخ JSON 401 با کد `UNAUTHENTICATED` می‌گیرند. محافظت `auth:sanctum` روی `/api/v1/me` و `/api/v1/orders` حفظ شده است؛ هیچ مسیر ثبت سفارش عمومی نشده است.
+
+### علت و مرز مشکل Checkout
+- خطای `Route [login] not defined` علت تبدیل پاسخ مهمان از 401 به 500 بود؛ PR #232 این خطای ثانویه را اصلاح می‌کند.
+- این اصلاح به‌تنهایی علت ناشناختهٔ شناسایی‌نشدن نشست مشتری در Checkout را حل‌شده اثبات نمی‌کند. اعتبار Session/کوکی پس از ورود مشتری باید روی Staging و در همان مرورگر بررسی شود.
+- موفقیت CI یا Merge به‌تنهایی اثبات ثبت سفارش، هدایت به زیبال، callback یا پرداخت موفق نیست.
+
+### اعتبارسنجی
+- PR #231 exact-head CI: [Run 48357869828](https://github.com/telar-lab/otragh/actions/runs/48357869828) — SUCCESS؛ merge commit `ad21784a85c9d5ba604fa02bf4aae05859e31e28`.
+- PR #232 exact-head CI: [Run 48359864079](https://github.com/telar-lab/otragh/actions/runs/48359864079) — SUCCESS؛ merge commit `34387025445f2b94e35dde49ca8224ff5dd5473e`.
+- Post-merge Develop Backend quality: [Run 48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138) روی merge commit #232 — SUCCESS، شامل type-check، Frontend tests/build، Backend quality، MySQL idempotency/payment concurrency، Admin session persistence و dependency audit.
+- Staging هنوز روی artifact قبلی است؛ نسخهٔ شامل PRهای #231/#232 هنوز ساخته و فعال نشده است. Functional QC و Checkout/Zibal end-to-end همچنان PENDING.
+
+### مرز انتشار
+- Workflow بستهٔ Staging فقط با `workflow_dispatch` روی ref `develop` اجرا می‌شود. انتشار فقط با workflow رسمی و poller موجود Staging انجام شود؛ شاخه‌های `deploy/staging` و `deploy/production` دستی merge یا push نشوند.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH هستند. هیچ migration یا deploy تولیدی با این تغییرات مجاز نشده است.
+
+---
+
 ## [Unreleased] — چک‌پوینت ادغام و دروازه‌های انتشار — ۲۰۲۶-۱۲-۰۸
 
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۸
