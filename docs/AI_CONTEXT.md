@@ -1,3 +1,20 @@
+## آخرین Snapshot معتبر — 2026-12-09، Production مستقر و مرورگرها بررسی شدند
+
+- Develop Source SHA: `f4f0c9c19be380e145de57523004a31ec090b365`.
+- Package SHA مشترک `deploy/staging` و `deploy/production`: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`. GitHub compare دو branch را identical نشان داد.
+- Backend CI/Build #48371115257: SUCCESS. Promotion workflow #48378607199: SUCCESS؛ `deploy/production` fast-forward شد.
+- لاگ ارسالی مالک Deploy موفق روی سرور را در `2026-12-09T19:00:57Z` ثبت می‌کند؛ Poll بعدی Release را already deployed دیده است.
+- مالک خروجی‌های `/up`، `/release.json` و `/api/v1/meta` را برای هر دو دامنه ارسال کرد؛ هر دو Source SHA، ref، Build Run و API metadata یکسان دارند. Asset JS با نام `index-CJKYvL-O.js` در هر دو دامنه قابل بازشدن گزارش شد.
+- Chrome درست کار کرد. Firefox پس از پاک‌کردن Cookies و Site Data نیز درست شد. علت دقیق این recovery مشخص نیست؛ Cookie، Storage و Cache هم‌زمان پاک شده‌اند. آن را Root Cause قطعی تلقی نکنید.
+- کد بستهٔ Production شامل SPA shell با `Cache-Control: no-store, no-cache, must-revalidate`، سیاست `public/.htaccess` برای no-store بودن `index.html` و `release.json` و immutable بودن Assetهای fingerprinted، و میدل‌ور `SuppressUnauthenticatedSessionCookie` است. تست‌های مرتبط در سورس `SpaShellCacheTest` و `SessionCookieStabilityTest` هستند. در درخت Repository فایل Service Worker پیدا نشد.
+- Issue #192 پیگیری E2E روی پروفایل warm مرورگر را در بر می‌گیرد؛ این تست باید Site Data/cache قدیمی، release transition و session behavior را بدون ثبت Cookie/Token/HAR پوشش دهد.
+- HTTP/Asset/Browser acceptance بر اساس گزارش مالک PASS است. مقایسهٔ Baseline aggregate دیتابیس پس از Deploy با Baseline پیش از Deploy هنوز PENDING است و فقط از طریق Queryهای read-only در phpMyAdmin قابل تکمیل است. هیچ SQL write یا Migration جدید انجام ندهید.
+- Production پس از Release فعلی NO TOUCH است مگر مجوز مستقل مالک. Cron اصلی Production طبق command و log تأیید شده؛ schedule مستقلاً بررسی نشده. Scheduler/Queue تغییر نکرده‌اند. SMS کمپینی هنوز به پیکربندی خط SMS.ir و تست جداگانه نیاز دارد.
+
+جزئیات کامل: `docs/release/PRODUCTION_RELEASE_CHECKPOINT_2026-12-09_FA.md` و `docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md`.
+
+---
+
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۹، همه اصلاحات کد ادغام شده‌اند
 
 - PR #231 (Snappfood payment-link restrictions): merged SHA `ad21784a85c9d5ba604fa02bf4aae05859e31e28`; exact PR CI #48357869828 SUCCESS.
