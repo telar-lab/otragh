@@ -1,3 +1,39 @@
+## ۲۰۲۶-۱۲-۰۹ — اصلاح تأیید نشست مشتری پس از OTP (PR #235)
+
+این چک‌پوینت وضعیت قبلی «علت نشست مشتری نامشخص» را دقیق‌تر می‌کند: یک نقص واقعی در فرانت‌اند پیدا و برای اصلاح ارسال شده است؛ علت Runtime کوکی همچنان نیازمند QC است.
+
+### یافته و شواهد
+
+- Backend در `CustomerOtpController::verify` پس از OTP معتبر، `Auth::login`، `session()->regenerate()` و `session()->save()` را اجرا می‌کند.
+- تست Backend موجود `test_customer_session_survives_follow_up_api_requests_and_logout_revokes_it` در `backend/tests/Feature/Auth/CustomerOtpTest.php`، درخواست مستقل `GET /api/v1/me` پس از OTP را 200 و logout بعدی را 401 بررسی می‌کند.
+- Admin login در `src/api/admin.ts` با `confirmAdminSession(() => fetchMe(true))` نشست را قبل از پذیرش UI تأیید می‌کند.
+- Customer OTP login در نسخه قبلی `src/api/customer.ts` فقط پاسخ OTP را به User تبدیل می‌کرد و `/api/v1/me` را تأیید نمی‌کرد؛ در نتیجه UI می‌توانست مشتری را واردشده نشان دهد، در حالی که درخواست Checkout بعدی در Backend مهمان بود.
+- PR #235: [Confirm customer session after OTP login before marking signed in](https://github.com/telar-lab/otragh/pull/235).
+
+### اصلاح در PR #235
+
+- پس از OTP، نشست با `GET /api/v1/me` تأیید می‌شود؛ نقش باید customer و شناسه باید دقیقاً با شناسه پاسخ OTP برابر باشد.
+- در صورت null بودن پاسخ اول، یک retry کوتاه انجام می‌شود؛ اگر نشست معتبر نشد، UI ورود موفق را اعلام نمی‌کند.
+- نشست متعلق به نقش یا مشتری دیگر پذیرفته نمی‌شود.
+- بررسی `/me` و hydration آدرس‌ها با `allowDuringTransition=true` داخل transition موجود اجرا می‌شود تا قفل درخواست نشست deadlock نکند.
+- تست‌های واحد `src/api/sessionBootstrap.test.ts` پنج حالت را پوشش می‌دهند: تأیید موفق، retry پس از پاسخ اولیه null، نشست نامعتبر، نقش اشتباه و شناسه مشتری متفاوت.
+- Test-first Red: Run [#48363302604](https://github.com/telar-lab/otragh/actions/runs/48363302604) روی Commit اولیه PR با شکست مورد انتظار در Type-check (helper هنوز پیاده‌سازی نشده بود) پایان یافت. سپس پیاده‌سازی اضافه شد؛ CI روی آخرین commit باید دوباره اجرا و سبز شود.
+- تست Backend موجود customer session roundtrip حفظ شده است؛ هیچ `auth:sanctum` حذف نشده و endpoint سفارش عمومی نشده است.
+
+### مرز تشخیص
+
+این اصلاح تضمین می‌کند رابط سایت فقط وقتی مشتری را واردشده بداند که Backend همان مشتری را در نشست جاری بشناسد. اگر تأیید `/me` پس از OTP همچنان 401 شود، این دیگر با موفقیت ظاهری UI پنهان نمی‌ماند و باید از Debug API استیجینگ، session/cookie/stateful-domain با داده sanitized ریشه‌یابی شود. بنابراین این PR به‌تنهایی اثبات نمی‌کند مشکل Runtime کوکی حل شده است.
+
+### اثر بر Release
+
+- تا ادغام PR #235، CI دقیق آن و Post-merge CI سبز نشوند، بسته Staging جدید ساخته نشود.
+- آخرین بسته ثبت‌شده Staging همچنان package SHA `82249a83177fbea5917a1f33d876e40b087c867d` و source SHA `b167a8dd1b3ad9157871d08f2e39e8cb0d5801df` / build run `48346757068` است؛ این بسته شامل PRهای #231، #232 و #235 نیست.
+- پس از ادغام PR #235، source SHA زنده develop را دوباره بخوانید؛ Build رسمی Staging باید از همان ref انجام شود.
+- سپس Staging QC مشتری: OTP → `/api/v1/me` 200 با همان شناسه → refresh → quote → ثبت سفارش → Zibal Sandbox. اگر `/me` تأیید نشد، مسیر Checkout را به‌عنوان PASS علامت نزنید.
+- Production و `deploy/production` همچنان FROZEN هستند.
+
+---
+
 ## چک‌پوینت معتبر انتشار Staging — ۲۰۲۶-۱۲-۰۹، پس از ادغام PRهای #231 و #232
 
 این بخش وضعیت جاری را ثبت می‌کند و Snapshotهای قدیمی‌تر همین سند را در موارد متعارض supersede می‌کند.

@@ -123,3 +123,53 @@ export async function confirmAdminSession(
   }
   return user;
 }
+
+
+/**
+ * Confirm that a customer OTP login created the expected first-party session.
+ * The OTP response alone is not proof that the browser can authenticate the
+ * next request; /me must identify the same customer before the UI signs in.
+ */
+export async function confirmCustomerSession(
+  fetchSession: () => Promise<User | null>,
+  expectedUserId: string,
+  wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds)),
+): Promise<User> {
+  let user: User | null;
+  try {
+    user = await fetchSession();
+    if (!user) {
+      // The session store/cookie may become visible just after OTP verification.
+      // Retry once, matching the Admin login confirmation behavior.
+      await wait(300);
+      user = await fetchSession();
+    }
+  } catch (error) {
+    throw new ApiError(
+      'ورود انجام شد، اما تأیید نشست مشتری از سرور ممکن نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.',
+      error instanceof ApiError ? error.status : 0,
+      'CUSTOMER_SESSION_NOT_CONFIRMED',
+      undefined,
+      error instanceof ApiError ? error.requestId : undefined,
+    );
+  }
+
+  if (!user || user.role !== 'customer') {
+    throw new ApiError(
+      'ورود انجام شد، اما نشست مشتری از طرف سرور تأیید نشد. لطفاً دوباره وارد شوید.',
+      401,
+      'CUSTOMER_SESSION_NOT_CONFIRMED',
+    );
+  }
+
+  if (String(user.id) !== expectedUserId) {
+    throw new ApiError(
+      'نشست تأییدشده با حسابی که کد ورود آن را تأیید کردید مطابقت ندارد. لطفاً دوباره وارد شوید.',
+      409,
+      'CUSTOMER_SESSION_MISMATCH',
+    );
+  }
+
+  return user;
+}

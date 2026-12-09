@@ -1,3 +1,13 @@
+## وضعیت معتبر — ۲۰۲۶-۱۲-۰۹، Customer OTP Session
+
+- PR #235 در حال اصلاح تفاوت مهم Customer OTP و Admin login است: OTP مشتری قبلاً بدون تأیید مستقل `/api/v1/me` در UI موفق تلقی می‌شد؛ Admin login این تأیید را داشت.
+- پس از OTP، `confirmCustomerSession` باید نقش customer و شناسه همان کاربر را از `/api/v1/me` تأیید کند؛ در صورت null اولیه یک retry انجام می‌دهد و نشست با نقش/شناسه اشتباه را رد می‌کند.
+- `fetchMe(true)` داخل `withSessionTransition` اجرا می‌شود؛ `hydrateCustomerAddresses` نیز باید `allowDuringTransition` را به API call خود منتقل کند تا deadlock رخ ندهد.
+- Backend OTP flow از قبل `Auth::login`, session regenerate/save دارد؛ تست موجود `test_customer_session_survives_follow_up_api_requests_and_logout_revokes_it` در `backend/tests/Feature/Auth/CustomerOtpTest.php` درخواست مستقل `/api/v1/me` را بعد از ورود بررسی می‌کند.
+- PR #235: [GitHub](https://github.com/telar-lab/otragh/pull/235). Test-first Red: Run `48363302604` در Type-check شکست مورد انتظار داشت؛ implementation پس از آن اضافه شده و باید CI نهایی را بررسی کرد.
+- این اصلاح UI را از اعلام ورود کاذب بازمی‌دارد؛ اگر `/me` پس از OTP همچنان 401 باشد، مشکل Runtime cookie/session باقی است و باید از Debug API استیجینگ ریشه‌یابی شود.
+- تا PR #235 و CI دقیق/post-merge آن سبز نشوند، Staging package جدید ساخته نشود. Production و `deploy/production` FROZEN باقی بمانند.
+
 ## وضعیت معتبر — ۲۰۲۶-۱۲-۰۹، Otragh Release
 
 - PR #231 (Snappfood payment-link restriction) و PR #232 (JSON 401 for unauthenticated API requests) در `develop` ادغام شده‌اند؛ merge SHAs: `ad21784a85c9d5ba604fa02bf4aae05859e31e28` و `34387025445f2b94e35dde49ca8224ff5dd5473e`.

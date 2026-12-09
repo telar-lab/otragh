@@ -42,12 +42,12 @@ export function mapMeToUser(data: MeResponse): User {
   };
 }
 
-async function hydrateCustomerAddresses(user: User): Promise<User> {
+async function hydrateCustomerAddresses(user: User, allowDuringTransition = false): Promise<User> {
   if (user.role !== 'customer' || user.address.trim()) {
     return user;
   }
   try {
-    const addresses = await apiGet<ApiCustomerAddress[]>('/api/v1/customer/addresses');
+    const addresses = await apiGet<ApiCustomerAddress[]>('/api/v1/customer/addresses', undefined, allowDuringTransition);
     const mapped = primaryFromAddresses(addresses);
     if (!mapped.address) {
       return user;
@@ -80,7 +80,7 @@ export async function fetchMe(allowDuringTransition = false): Promise<User | nul
   await ensureCsrfCookie(false, allowDuringTransition);
   try {
     const data = await apiGet<MeResponse>('/api/v1/me', undefined, allowDuringTransition);
-    return hydrateCustomerAddresses(mapMeToUser(data));
+    return hydrateCustomerAddresses(mapMeToUser(data), allowDuringTransition);
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       clearCachedAdminMarker();

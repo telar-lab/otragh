@@ -1,3 +1,15 @@
+## چک‌پوینت عملیاتی — تأیید نشست مشتری پس از OTP — ۲۰۲۶-۱۲-۰۹
+
+- نقص فرانت‌اند پیدا شد: Customer OTP login پاسخ OTP را به‌تنهایی برای واردشده نشان دادن کاربر کافی می‌دانست؛ برخلاف Admin login، `/api/v1/me` را تأیید نمی‌کرد.
+- PR #235 این مسیر را اصلاح می‌کند: پس از OTP باید همان شناسه مشتری و نقش customer از `/api/v1/me` تأیید شوند؛ در صورت پاسخ اولیه null یک retry انجام می‌شود. در صورت عدم تأیید، ورود موفق در UI اعلام نمی‌شود.
+- Test-first Red: [Run #48363302604](https://github.com/telar-lab/otragh/actions/runs/48363302604) در Type-check شکست مورد انتظار داشت؛ پیاده‌سازی بعد از آن اضافه شده و CI نهایی PR باید سبز شود.
+- Backend OTP از قبل Auth::login و session regenerate/save دارد و تست roundtrip مشتری در `backend/tests/Feature/Auth/CustomerOtpTest.php` موجود است؛ علت Runtime کوکی هنوز باید روی Staging بررسی شود.
+- هیچ release جدید Staging تا ادغام PR #235 و CI سبز ساخته نشود. پس از انتشار، OTP → `/api/v1/me` 200 با شناسه یکسان → refresh → quote → ثبت سفارش → Zibal Sandbox تست شود.
+- اگر `/me` تأیید نشد، فقط خروجی sanitized از Staging Debug API sessions/session-trace استفاده شود؛ Cookie، OTP، Token یا PII ارسال نشود.
+- Production و deploy/production فریز هستند؛ Cron/DB/.env تولیدی تغییر نکند.
+
+مرجع کامل: [STAGING_RELEASE_HANDOFF.md](../payments/STAGING_RELEASE_HANDOFF.md).
+
 ## چک‌پوینت عملیاتی معتبر — ۲۰۲۶-۱۲-۰۹
 
 - PR #231 و #232 ادغام شده‌اند؛ CI دقیق هر دو PR سبز است. Post-merge Develop CI روی SHA نهایی `34387025445f2b94e35dde49ca8224ff5dd5473e` با SUCCESS پایان یافته است: [Run #48361266138](https://github.com/telar-lab/otragh/actions/runs/48361266138).

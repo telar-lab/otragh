@@ -2,6 +2,8 @@ import { apiDelete, apiGet, apiPatch, apiPost, ensureCsrfCookie, withSessionTran
 import type { ApiCustomer, ApiCustomerAddress, ApiUser } from './types';
 import type { Customer, User } from '../types';
 import { formatNumericIdentifier, convertPersianDigitsToEnglish } from '../utils';
+import { fetchMe } from './session';
+import { confirmCustomerSession } from './sessionBootstrap';
 
 export type CustomerOtpPurpose = 'login' | 'register' | 'change_phone';
 
@@ -95,7 +97,8 @@ export async function verifyCustomerOtp(input: {
       ...input,
       code: convertPersianDigitsToEnglish(input.code).replace(/\D/g, ''),
     }, undefined, true);
-    return mapCustomerUser(data);
+    const otpUser = mapCustomerUser(data);
+    return confirmCustomerSession(() => fetchMe(true), otpUser.id);
   });
 }
 
