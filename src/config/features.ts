@@ -22,6 +22,17 @@ export const CARD_TO_CARD_ENABLED: boolean =
   import.meta.env?.VITE_CARD_TO_CARD === 'true';
 
 /**
+ * Independent switch for Snappfood POS source classification and its Online/Snappfood contract.
+ * This must remain enabled when Card-to-Card is disabled.
+ */
+export function isSnappfoodPosEnabled(value: string | undefined): boolean {
+  return value === 'true';
+}
+
+export const SNAPFOOD_POS_ENABLED: boolean =
+  isSnappfoodPosEnabled(import.meta.env?.VITE_SNAPFOOD_POS);
+
+/**
  * Feature Safety Switch for Task R (Payment Links):
  * Controls invoice payment link buttons/badges in Admin, AdminPaymentLinkModal loading,
  * and the /pay/:token public payment page (shows unavailable message & fires zero API calls when false).
