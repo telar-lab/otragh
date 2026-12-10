@@ -3,10 +3,10 @@
 namespace Tests\Feature\Idempotency;
 
 use App\Services\Idempotency\IdempotencyService;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
