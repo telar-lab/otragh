@@ -1667,3 +1667,13 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+## [Unreleased] — نسخه‌بندی و چک‌لیست Release؛ ادامه ممیزی امنیت Composer — 2026-12-10
+
+- Issue #252 برای تصویب سیاست نسخه‌بندی و Release Checklist ایجاد شد.
+- سند پیشنهادی `docs/engineering/RELEASE_VERSIONING_POLICY_FA.md` تفاوت Product Version، Source SHA، Package SHA و Build Run ID را تعریف می‌کند؛ Manifest فعلی هنوز Product Version را ثبت نمی‌کند و این PR رفتار Build/Deploy را تغییر نمی‌دهد.
+- چک‌لیست پیشنهادی `docs/operations/RELEASE_CHECKLIST_FA.md` Gateهای exact-SHA CI، Audit، MySQL/InnoDB، Staging، تأیید مستقل Production و Rollback را یکپارچه می‌کند.
+- upstream advisory reports در Packagist #2041/#2042/#2043 و FriendsOfPHP PRهای #910/#911 بررسی شدند؛ PRهای #910 و #911 Merge شده‌اند، اما تا تأیید Feed عمومی و Composer Audit، مانع امنیتی Otragh باز می‌ماند.
+- هیچ تست، Audit، CI Gate، محیط، DB، Runtime، cPanel، Cron، پرداخت، SMS یا Production تضعیف/تغییر داده نشده است.
+
+---
+
