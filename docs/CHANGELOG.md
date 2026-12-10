@@ -1,3 +1,12 @@
+## [Unreleased] — رفع advisoryهای Carbon و تکمیل CI — 2026-12-10
+
+- PR #243 نسخه `nesbot/carbon` را از 3.15.1 به نسخه اصلاح‌شده 3.15.2 ارتقا داد؛ فقط `backend/composer.lock` تغییر کرد و `backend/composer.json` ثابت ماند.
+- سه dependency سازگار نیز در Lockfile به‌روزرسانی شدند: `symfony/clock`، `symfony/polyfill-mbstring` و `symfony/translation`.
+- Composer validate، نسخه patched و Composer audit در Run #48493446018 موفق شدند؛ exact PR CI #48493598755 و post-merge Develop CI #48494435162 هر دو با تمام ۱۹ مرحله SUCCESS شدند.
+- Issue #242 پس از تأیید post-merge CI بسته شد. هیچ کد برنامه، cPanel، Runtime، DB، env یا Production تغییر نکرد.
+
+---
+
 ## [Unreleased] — تکمیل رجیستری زیرساخت و Handoff عملیات — 2026-12-10
 
 - رجیستری جامع زیرساخت و دسترسی cPanel در `docs/operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md` اضافه شد: مسیرهای Staging/Production، فایل‌های private، ساختار Deploy، لاگ‌ها، Lockها، DB، Cron، متغیرهای محیطی و قوانین دسترسی.
