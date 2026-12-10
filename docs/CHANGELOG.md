@@ -1,3 +1,12 @@
+## [Unreleased] — اصلاح شواهد مقایسه Baseline دیتابیس Production — 2026-12-10
+
+- Baseline پیش از انتشار 2026-12-09 از دفتر تداوم Notion برای همان دیتابیس Production بازیابی و با Snapshot پس از انتشار 2026-12-10 تطبیق داده شد.
+- مقایسه پنج جدول مشترک نشان می‌دهد COUNT رکوردها کاهش نداشته است؛ این نتیجه به‌عنوان مقایسه تجمیعی محدود ثبت شد، نه اثبات پیوستگی ردیف‌به‌ردیف یا Data Preservation جامع.
+- Release checkpoint، Snapshot دیتابیس و AI_CONTEXT برای تفکیک شواهد معتبر از محدودیت‌های باقی‌مانده اصلاح شدند.
+- هیچ کد برنامه، دیتابیس، cPanel، Runtime، env، Cron یا Production تغییر نکرد.
+
+---
+
 ## [Unreleased] — تکمیل Handoff و ثبت Checkout Session Investigation — 2026-12-10
 
 - PR #244 با merge commit `1abcc52931d561a3c7eea4edd33d51e88a67a4be` ادغام شد؛ چهار فایل مستنداتی شامل AI_CONTEXT، CHANGELOG، Staging Release Handoff و سند مستقل Checkout Session Investigation به‌روز/اضافه شدند.
