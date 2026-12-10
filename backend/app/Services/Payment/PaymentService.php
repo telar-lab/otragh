@@ -26,9 +26,6 @@ final class PaymentService
     ) {}
 
     /**
-     * @return array{payment: Payment, next_action: array<string, mixed>}
-     */
-    /**
      * @return array{payment: Payment, next_action: array<string, mixed>, response_status: int}
      */
     public function startPayment(Order $order, Customer $customer, User $actor, ?string $returnUrl = null): array
@@ -238,7 +235,7 @@ final class PaymentService
             $result = $this->verifyWithProvider($payment);
 
             if (! $result['ok']) {
-                $payment->forceFill(['status' => PaymentStatus::Failed, 'failed_at' => Carbon::now('UTC')]);
+                $payment->forceFill(['status' => PaymentStatus::Failed, 'active_order_id' => null, 'failed_at' => Carbon::now('UTC')]);
                 $payment->bumpVersion();
                 $payment->save();
 
