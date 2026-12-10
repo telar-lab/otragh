@@ -27,7 +27,7 @@ class PaymentReservationTest extends TestCase
     {
         $this->seed(SalesChannelSeeder::class);
         config(['otragh.payment.driver' => 'fake']);
-        $this->app->instance(PaymentProvider::class, new FakePaymentProvider());
+        $this->app->instance(PaymentProvider::class, new FakePaymentProvider);
 
         $customer = Customer::factory()->claimed()->create();
         $actor = User::query()->findOrFail($customer->user_id);
