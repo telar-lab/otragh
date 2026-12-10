@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $order_id
+ * @property int|null $active_order_id
  * @property int $customer_id
  * @property string $provider
  * @property PaymentStatus $status
@@ -38,6 +39,7 @@ class Payment extends Model
 
     protected $fillable = [
         'order_id',
+        'active_order_id',
         'customer_id',
         'provider',
         'status',
