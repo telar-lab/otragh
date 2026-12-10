@@ -1088,3 +1088,33 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+---
+
+## 2026-12-10 — Engineering Readiness continuation
+
+### Composer security and upstream advisory status
+- Develop baseline at this checkpoint: `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`; its last post-merge CI Run #48511345499 was SUCCESS on that exact SHA. This predates the current security candidate and does not clear Issue #251.
+- Current Develop lock remains `laravel/framework v13.45.0`, `guzzlehttp/guzzle 8.6.0`, `guzzlehttp/psr7 3.6.0`.
+- Isolated normal dependency resolution produced Laravel 13.46.0, Guzzle 8.6.5 and PSR-7 3.6.1; `composer validate --strict` passed. The independent audit still failed on two Laravel advisory records. Candidate lockfile remains an uncommitted workflow artifact.
+- Composer's official constraint documentation confirms single `|` means legacy logical OR. The two broad ranges printed in the audit therefore over-match Laravel 13.46.0 compared with the reviewed GHSA branch-specific ranges.
+- Upstream reports already exist: Packagist #2041, #2042 and #2043. FriendsOfPHP/security-advisories PRs #910 and #911 are merged. Laravel maintainers reported the Laravel 12/13 advisory records fixed, but Packagist still needed a manual metadata refresh as of the latest upstream comment at 2026-12-10 17:34 UTC. Do not create duplicate upstream issues.
+- Our prior Issue #251 comment attributing the defect only to Packagist was corrected. Current interpretation: source advisory rows, importer/normalization and package metadata refresh are involved; verify the raw Packagist feed and the unchanged `composer audit --no-interaction` before declaring the blocker cleared.
+- Candidate workflow Run #48591478462 failed at Composer Audit; its full backend/MySQL gates were not reached. Its failed job was rerun as job #149379028397 and is currently IN_PROGRESS at this snapshot. Inspect the final audit result and every downstream gate; do not infer success while running.
+- PR #250 is documentation-only, head SHA `73f721dda591fb4d20c3421f4e7ce08ef8becb88`; exact-head CI Run #48600247554 failed at the unchanged Composer Audit with the original 10 findings. Frontend type-check/tests/build and backend work preceding audit are not a full pass. Do not merge until the audit and all required exact-head gates pass.
+- PR #32 remains BLOCKED — DO NOT MERGE due to divergent main/develop histories and unresolved Main-only commit reconciliation.
+
+### Release governance documentation
+- Issue #252 tracks the proposed policy documents.
+- PR branch: `docs/release-versioning-and-checklist-2026-12-10`, based on Develop SHA `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`.
+- Added `docs/engineering/RELEASE_VERSIONING_POLICY_FA.md` and `docs/operations/RELEASE_CHECKLIST_FA.md`.
+- The policy separates Product Version, Source SHA, Package SHA and Build Run ID. The current manifest does not yet include Product Version; this documentation does not modify packaging or workflows.
+- The checklist preserves exact-SHA CI, Composer Audit, MySQL/InnoDB, Staging preflight/approval/runtime/QC, independent Production approval, and rollback requirements.
+- These documents are proposed and are not effective policy until reviewed and merged. The PR must pass the existing full CI; no test/audit bypass is permitted.
+
+### Repository governance and release safety
+- Five canonical refs remain `develop`, `main`, `deploy/frontend`, `deploy/staging`, `deploy/production`. Prior branch API evidence records all five as unprotected; current connected GitHub actions do not expose branch-protection/ruleset mutation or verification. Issue #39 remains open for owner/admin configuration and verification.
+- Non-core branch cleanup remains conservative: preserve canonical refs; no branch deletion or history rewrite without ancestry, PR and unique-work checks. The connected toolset does not expose a branch-deletion action.
+- Staging publication still requires the official manual workflow from exact `develop`, exact package/manifest verification, read-only preflight, owner approval bound to the exact package SHA, and runtime QC. This work does not dispatch the workflow.
+- Production and `deploy/production` remain FROZEN / NO TOUCH. No Production promotion/deployment, cPanel/Cron/env/DB/Runtime, real payment or SMS operation was performed or authorized.
