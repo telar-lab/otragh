@@ -1,3 +1,12 @@
+## [Unreleased] — Refresh وضعیت Repository و اصلاح شواهد DB — 2026-12-11
+
+- Snapshot جاری Repository، وضعیت PRهای امنیت/Parity/Docs، شکست باقی‌مانده PR #257 و PASS شاخه validation-only #264 ثبت شد؛ #264 قابل Merge نیست.
+- وضعیت Branch Protection به‌عنوان DEFERRED به دلیل محدودیت هزینه پلن ثبت شد؛ هیچ Enforcement ادعا نمی‌شود.
+- شواهد Baseline پیش از انتشار 2026-12-09 و Snapshot پس از انتشار 2026-12-10 تفکیک شد: پنج جدول مشترک COUNT غیرکاهشی دارند؛ Row-level continuity و comprehensive integrity همچنان NOT VERIFIED هستند.
+- Issue #229 به‌عنوان مانع Artifact دقیق و Staging QC نگه داشته شد؛ هیچ Staging dispatch یا Production action مجاز/انجام‌شده نیست.
+
+---
+
 ## [Unreleased] — تکمیل Handoff و ثبت Checkout Session Investigation — 2026-12-10
 
 - PR #244 با merge commit `1abcc52931d561a3c7eea4edd33d51e88a67a4be` ادغام شد؛ چهار فایل مستنداتی شامل AI_CONTEXT، CHANGELOG، Staging Release Handoff و سند مستقل Checkout Session Investigation به‌روز/اضافه شدند.
