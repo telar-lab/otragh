@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentAttemptType;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
@@ -68,5 +69,71 @@ class PaymentReservationTest extends TestCase
                 ->where('attempt_type', PaymentAttemptType::Request->value)
                 ->count(),
         );
+    }
+
+    public function test_failed_provider_verification_releases_reservation_and_marks_request_terminal(): void
+    {
+        $this->seed(SalesChannelSeeder::class);
+
+        $customer = Customer::factory()->claimed()->create();
+        $channelId = SalesChannel::query()->where('code', 'storefront')->value('id');
+
+        $order = Order::query()->create([
+            'order_number' => 'T-PAYMENT-VERIFY-FAIL-'.$customer->id,
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channelId,
+            'status' => OrderStatus::Pending,
+            'order_type' => OrderType::Immediate,
+            'payment_method' => PaymentMethod::Online,
+            'subtotal' => 25000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 25000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'payment-verification-failure'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $authority = 'AUTH-VERIFY-FAIL-'.$customer->id;
+        $payment = Payment::query()->create([
+            'order_id' => $order->id,
+            'active_order_id' => $order->id,
+            'request_state' => 'ready',
+            'request_started_at' => now('UTC')->subMinute(),
+            'request_completed_at' => now('UTC'),
+            'customer_id' => $customer->id,
+            'provider' => 'fake',
+            'status' => PaymentStatus::Redirected,
+            'amount' => 25000,
+            'currency' => 'IRT',
+            'authority' => $authority,
+            'version' => 1,
+        ]);
+
+        $provider = \\Mockery::mock(PaymentProvider::class);
+        $provider->shouldReceive('verifyPayment')
+            ->once()
+            ->with($authority, 25000)
+            ->andReturn([
+                'ok' => false,
+                'already_verified' => false,
+                'ref_id' => null,
+                'card_pan' => null,
+                'code' => -1,
+            ]);
+        $this->app->instance(PaymentProvider::class, $provider);
+
+        $result = app(PaymentService::class)->handleZarinpalCallback($authority, 'OK');
+
+        $this->assertSame('failed', $result['outcome']);
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'status' => PaymentStatus::Failed->value,
+            'active_order_id' => null,
+            'request_state' => 'terminal',
+        ]);
     }
 }
