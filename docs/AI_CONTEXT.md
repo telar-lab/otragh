@@ -1,5 +1,23 @@
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
+## Refresh زنده Repository — پس از PR #247 — 2026-12-10
+
+این بخش آخرین وضعیت بررسی‌شده در این نشست است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد.
+
+- Develop HEAD: `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`; آخرین Post-merge CI پس از PR #247: Run [#48511345499](https://github.com/telar-lab/otragh/actions/runs/48511345499) — SUCCESS. Exact-head CI PR #247: Run [#48510907757](https://github.com/telar-lab/otragh/actions/runs/48510907757) — SUCCESS.
+- Main: `4384f04ef1d15c49d7907fb74c78710365d78b42`; Develop نسبت به Main برابر 701 commit جلو و 16 عقب است؛ merge-base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 همچنان BLOCKED — DO NOT MERGE؛ هیچ merge/rebase/force-update انجام نشود.
+- Artifact branches: `deploy/frontend=eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; `deploy/staging=bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`; `deploy/production=bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`. Staging و Production package ref یکسان‌اند؛ Source ثبت‌شده `f4f0c9c19be380e145de57523004a31ec090b365`.
+- Branch inventory فعلی 181 ref دارد؛ پنج Branch canonical بالا باید حفظ شوند. هیچ Branchی در این ممیزی حذف نشده است. حذف Git Ref از اتصال فعلی در دسترس نیست و نام/قدمت Branch برای حذف کافی نیست.
+- هر پنج Branch در Branch API مقدار `protected=false` دارند. Issue #39 بنا به تصمیم مالک به نشست دیگری موکول شده؛ در این محدوده هیچ تنظیم Governance تغییر نکند.
+- Pull Requestهای باز در زمان این Refresh: #32 (ادغام Main/Develop، مسدود) و #248 (اصلاح شواهد Baseline Production؛ CI در حال اجرا). PR #248 head: `7cd8e9ce2d5ce677fbbad4face4d485e8a10950e`.
+- Issueهای باز: 40 مورد. موارد کلیدی QC/Release شامل #20–#31 (با استثنای #6 که Deferred است)، #33، #36–#43، #49–#51، #79، #82–#83، #97، #109، #111، #114–#115، #138، #158–#160، #185، #192 و #229 هستند. #174، #227 و #228 کارهای آینده‌اند؛ #56 و #6 Deferred باقی می‌مانند.
+- Production Release فعال: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`. Runtime/Browser طبق شواهد مالک بررسی شده؛ Root Cause مشکل Firefox قطعی نیست و Issue #192 پیگیری E2E پروفایل گرم را نگه می‌دارد.
+- Baseline پیش از Deploy در Notion برای همان DB در 2026-12-09 ثبت شده است. مقایسه تجمیعی پنج جدول مشترک COUNT غیرکاهشی نشان می‌دهد؛ پیوستگی ردیف‌به‌ردیف و تمامیت سایر جداول NOT VERIFIED است. اصلاح مستندات در PR #248 باز است.
+- وضعیت فاز مستندات/Context/Architecture/Control Inventory: **HANDOFF COMPLETE — PAUSED**. این وضعیت به معنی بسته‌شدن Backlog، Staging QC کامل یا SaaS readiness نیست.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH هستند؛ هیچ Deploy، Migration، DB write، Cron/env/restore یا تغییر Runtime بدون مجوز مستقل مالک انجام نشود.
+
+---
+
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.
 
 - Repository: `telar-lab/otragh`
