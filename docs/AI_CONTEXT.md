@@ -1,20 +1,28 @@
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
-## Refresh زنده Repository — پس از PR #247 — 2026-12-10
+## Refresh زنده Repository — پس از ممیزی Cleanup و Security — 2026-12-10
 
-این بخش آخرین وضعیت بررسی‌شده در این نشست است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد.
+این بخش آخرین وضعیت بررسی‌شده در ممیزی جاری است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد.
 
-- Develop HEAD: `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`; آخرین Post-merge CI پس از PR #247: Run [#48511345499](https://github.com/telar-lab/otragh/actions/runs/48511345499) — SUCCESS. Exact-head CI PR #247: Run [#48510907757](https://github.com/telar-lab/otragh/actions/runs/48510907757) — SUCCESS.
-- Main: `4384f04ef1d15c49d7907fb74c78710365d78b42`; Develop نسبت به Main برابر 701 commit جلو و 16 عقب است؛ merge-base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 همچنان BLOCKED — DO NOT MERGE؛ هیچ merge/rebase/force-update انجام نشود.
+- Develop HEAD: `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`; آخرین Post-merge CI پس از PR #247: Run [#48511345499](https://github.com/telar-lab/otragh/actions/runs/48511345499) — SUCCESS. این SHA در این نشست از Branch API دوباره تأیید شد.
+- Main: `4384f04ef1d15c49d7907fb74c78710365d78b42`; Develop نسبت به Main برابر 701 commit جلو و 16 عقب است؛ merge-base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 همچنان BLOCKED — DO NOT MERGE؛ ممیزی 16 کامیت Main-only و 12 مسیر net diff انجام شده و هیچ Port مستقیم برنامه‌ای لازم تشخیص داده نشد.
 - Artifact branches: `deploy/frontend=eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; `deploy/staging=bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`; `deploy/production=bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`. Staging و Production package ref یکسان‌اند؛ Source ثبت‌شده `f4f0c9c19be380e145de57523004a31ec090b365`.
-- Branch inventory فعلی 181 ref دارد؛ پنج Branch canonical بالا باید حفظ شوند. هیچ Branchی در این ممیزی حذف نشده است. حذف Git Ref از اتصال فعلی در دسترس نیست و نام/قدمت Branch برای حذف کافی نیست.
-- هر پنج Branch در Branch API مقدار `protected=false` دارند. Issue #39 بنا به تصمیم مالک به نشست دیگری موکول شده؛ در این محدوده هیچ تنظیم Governance تغییر نکند.
-- Pull Requestهای باز در زمان این Refresh: #32 (ادغام Main/Develop، مسدود) و #250 (اصلاح مستنداتی شواهد Baseline Production؛ فقط پس از CI سبز قابل بررسی برای Merge). PR #248 و #249 به‌عنوان مسیرهای جایگزین superseded و بدون Merge بسته شدند.
-- Issueهای باز: 40 مورد. موارد کلیدی QC/Release شامل #20–#31 (با استثنای #6 که Deferred است)، #33، #36–#43، #49–#51، #79، #82–#83، #97، #109، #111، #114–#115، #138، #158–#160، #185، #192 و #229 هستند. #174، #227 و #228 کارهای آینده‌اند؛ #56 و #6 Deferred باقی می‌مانند.
-- Production Release فعال: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`. Runtime/Browser طبق شواهد مالک بررسی شده؛ Root Cause مشکل Firefox قطعی نیست و Issue #192 پیگیری E2E پروفایل گرم را نگه می‌دارد.
-- Baseline پیش از Deploy در Notion برای همان DB در 2026-12-09 ثبت شده است. مقایسه تجمیعی پنج جدول مشترک COUNT غیرکاهشی نشان می‌دهد؛ پیوستگی ردیف‌به‌ردیف و تمامیت سایر جداول NOT VERIFIED است. اصلاح مستندات در PR #248 باز است.
-- وضعیت فاز مستندات/Context/Architecture/Control Inventory: **HANDOFF COMPLETE — PAUSED**. این وضعیت به معنی بسته‌شدن Backlog، Staging QC کامل یا SaaS readiness نیست.
+- Branch inventory فعلی 184 ref دارد؛ پنج Branch canonical بالا باید حفظ شوند. سه شاخهٔ موقت مستنداتی #248/#249/#250 در این ممیزی ایجاد شدند؛ #248 و #249 بدون Merge بسته و superseded شدند؛ #250 شاخهٔ فعال PR مستنداتی است. هیچ Branchی حذف نشده است. ابزار متصل فعلی Git Ref deletion ارائه نمی‌کند؛ هیچ حذف بدون ممیزی ancestry/PR مجاز نیست.
+- دو Branch بدون PR association نیز بررسی شدند: `review/zibal-core-f6d35e2` با یک commit اختصاصی، 687 commit عقب‌تر و از نظر رفتار با implementation و تست‌های گسترده‌تر Develop superseded شده؛ `fix/issue-109-checkout-validation-rebased-2026-12-01` با چهار commit ahead/180 behind، helper و test byte-identical در Develop دارد و Port لازم ندارد. وضعیت در Issueهای #26 و #109 ثبت شد؛ هیچ حذف انجام نشد.
+- هر پنج Branch canonical در Branch API مقدار `protected=false` دارند. Issue #39 بنا به تصمیم مالک به نشست دیگری موکول شده؛ در این محدوده هیچ تنظیم Governance تغییر نکند.
+- Pull Requestهای باز: #32 (Main/Develop reconciliation، مسدود) و #250 (اصلاح مستنداتی Baseline، مسدود تا رفع Composer Audit). PRهای #248 و #249 به‌عنوان مسیرهای جایگزین superseded و بدون Merge بسته شدند. PR #250 آخرین commit مستنداتی `462c0370b33e43e514c0c5725087eccff9334dab` دارد؛ Run [#48588560325](https://github.com/telar-lab/otragh/actions/runs/48588560325) روی همین SHA به‌دلیل Composer Audit شکست خورد.
+- Issueهای باز: 41 مورد. Issue #251 برای ارتقای امن Laravel/Guzzle اضافه شد. #6 Deferred است؛ #20–#31 و #33 و سایر QCهای رفتاری فقط پس از پذیرش اختصاصی Staging بسته شوند؛ #192 همچنان E2E/Firefox warm-profile را دنبال می‌کند. هیچ Issue صرفاً به‌دلیل Merge کد یا CI سبز بسته نشود.
+- Composer security: Lockfile فعلی Develop برابر `laravel/framework v13.45.0` و `guzzlehttp/guzzle v8.6.0` است. Audit ده Advisory در دو Package گزارش می‌کند؛ شش Advisory Laravel محدودهٔ `<13.46.0` و دو Advisory Guzzle محدودهٔ شامل `8.6.0` دارند. Issue #251 ارتقا به Laravel حداقل 13.46.0 و Guzzle حداقل 8.6.4 یا نسخهٔ patched جدیدتر را پیگیری می‌کند؛ Composer Audit هرگز Skip/Ignore/تضعیف نشود و Lockfile دستی ویرایش نشود.
+- سازگاری Laravel 13.46.0: upstream issue #62855 slowdown در MariaDB 11.4 را گزارش کرد؛ PR #62870 با SHA `777af26dcef6f5373f688570cffece6cef7783dd` به شاخه 13.x Merge شده، اما release tag شامل fix در این Snapshot تأیید نشده است. رجیستری Otragh MySQL/InnoDB را برای هر دو محیط و CI MySQL 8.4 را ثبت می‌کند؛ Engine واقعی باید از شواهد مجاز تأیید شود. اگر محیط هدف MariaDB باشد، 13.46.0 تا انتشار نسخه شامل fix پذیرفته نشود.
+- Baseline پیش از Deploy برای همان DB در Notion در 2026-12-09 ثبت شده و Snapshot پس از Deploy در 2026-12-10 موجود است. COUNT و ID bounds پنج جدول مشترک غیرکاهشی‌اند؛ این مقایسه پیوستگی ردیف‌به‌ردیف یا تمامیت جامع همه جداول را ثابت نمی‌کند؛ این محدودیت **NOT VERIFIED** باقی می‌ماند.
+- Release Versioning policy و Checklist در مسیرهای استاندارد هنوز در Develop موجود نیستند؛ root `package.json` با `version: 0.0.0` مرجع نسخه Production نیست. ابزار متصل فعلی فهرست Tags را ارائه نمی‌کند؛ هیچ Tag یا Release جدیدی ساخته نشده است.
+- Production Release فعال: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`. Runtime/Browser طبق شواهد مالک بررسی شده؛ Root Cause مشکل Firefox قطعی نیست.
 - Production و `deploy/production` همچنان FROZEN / NO TOUCH هستند؛ هیچ Deploy، Migration، DB write، Cron/env/restore یا تغییر Runtime بدون مجوز مستقل مالک انجام نشود.
+
+## وضعیت این ممیزی
+
+- Cleanup و Release baseline هنوز **IN PROGRESS** است؛ این Snapshot به معنی بسته‌شدن Backlog، تکمیل Staging QC، تأیید Governance یا SaaS readiness نیست.
+- محیط اجرای فعلی برای این نشست Composer نصب‌شده و دسترسی شبکهٔ GitHub/Packagist ندارد؛ بنابراین dependency resolution یا تولید Lockfile از این محیط انجام نشده است. برای Issue #251 باید از محیط توسعه/CI واقعی با Composer استفاده شود؛ هیچ Lockfile دستی یا CI bypass مجاز نیست.
 
 ---
 
