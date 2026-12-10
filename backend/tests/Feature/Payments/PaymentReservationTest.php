@@ -113,7 +113,7 @@ class PaymentReservationTest extends TestCase
             'version' => 1,
         ]);
 
-        $provider = \\Mockery::mock(PaymentProvider::class);
+        $provider = \Mockery::mock(PaymentProvider::class);
         $provider->shouldReceive('verifyPayment')
             ->once()
             ->with($authority, 25000)
