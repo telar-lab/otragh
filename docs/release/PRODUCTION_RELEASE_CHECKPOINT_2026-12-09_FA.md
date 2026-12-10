@@ -1,7 +1,7 @@
 # اصلاحیه وضعیت نهایی Release — 2026-12-10 (مرجع مقدم بر Snapshotهای تاریخی پایین سند)
 
 - PR #237، #238، #239 و #240 همگی در `develop` ادغام شده‌اند. PR #240: https://github.com/telar-lab/otragh/pull/240.
-- HEAD فعلی `develop` پس از PR #240: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`. مقدار `c5d1c85e...` که در بخش تاریخی پایین‌تر دیده می‌شود، HEAD پس از PR #239 بوده و دیگر HEAD جاری نیست.
+- HEAD شاخه `develop` در زمان PR #240 برابر `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0` بود؛ این مقدار SHA جاری Repository نیست. پس از PRهای مستنداتی #246 و #247، Develop HEAD در Refresh مورخ 2026-12-10 برابر `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3` است. Source SHA بسته Production همچنان مستقل و برابر `f4f0c9c19be380e145de57523004a31ec090b365` است.
 - Release فعال: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
 - Runtime/Browser/endpointهای هر دو دامنه طبق شواهد مالک بررسی شده‌اند. علت ریشه‌ای مشکل Firefox قطعی نیست.
 - Baseline پیش از Deploy در 2026-12-09 در دفتر تداوم Notion برای همان دیتابیس Production (`ybvjnaiu_otragh_prod`) ثبت شده است؛ Snapshot پس از Deploy نیز در 2026-12-10 ثبت شد. مقایسه تجمیعی پنج جدول مشترک نشان می‌دهد COUNT و بازه ID کاهش نداشته‌اند. این مقایسه، پیوستگی تک‌تک رکوردها یا نبود حذف/جایگزینی متوازن را اثبات نمی‌کند؛ جزئیات و محدودیت‌ها در `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md` آمده است.
