@@ -7,7 +7,7 @@
 این بخش مرجع جاری است و Snapshotهای تاریخی پایین‌تر را در موارد متعارض supersede می‌کند.
 
 ### Develop و CI
-- مخزن: `telar-lab/otragh`; آخرین Develop HEAD پس از PR #244: `1abcc52931d561a3c7eea4edd33d51e88a67a4be` (این Merge مستنداتی است)؛ آخرین code-bearing baseline: `95d9c027afbc427a0e6f6ce852246b13aab927e6`.
+- مخزن: `telar-lab/otragh`; Develop snapshot base پیش از این refresh مستنداتی: `1abcc52931d561a3c7eea4edd33d51e88a67a4be` (Merge PR #244)؛ آخرین code-bearing baseline: `95d9c027afbc427a0e6f6ce852246b13aab927e6`. این PR نیز docs-only است؛ SHA جاری را در آغاز نشست بعد از Branch API refresh کنید.
 - PR #241 (Engineering & Operations Handoff) با merge commit `9517e626167ec3b5be55b13347ce4c2afef3251c` ادغام شد؛ Post-merge آن به دلیل دو advisory در Carbon شکست خورد.
 - PR #243 رفع امنیتی Carbon را با تغییر فقط `backend/composer.lock` ادغام کرد: `nesbot/carbon` از 3.15.1 به 3.15.2؛ سه dependency سازگار Symfony نیز به‌روزرسانی شدند. `backend/composer.json` ثابت ماند.
 - Exact-head CI برای PR #243: [Run #48493598755](https://github.com/telar-lab/otragh/actions/runs/48493598755) SUCCESS؛ Post-merge Develop CI روی SHA دقیق بالا: [Run #48494435162](https://github.com/telar-lab/otragh/actions/runs/48494435162) SUCCESS؛ هر دو ۱۹ مرحله را کامل کردند.
@@ -17,7 +17,7 @@
 ### پنج شاخه مرجع و حاکمیت
 | Branch | HEAD SHA | GitHub protected |
 |---|---|---|
-| `develop` | `1abcc52931d561a3c7eea4edd33d51e88a67a4be` | false |
+| `develop` (snapshot base) | `1abcc52931d561a3c7eea4edd33d51e88a67a4be` | false |
 | `main` | `4384f04ef1d15c49d7907fb74c78710365d78b42` | false |
 | `deploy/frontend` | `eaf49a524fa6bbfb6c2e0cd4daf842338d518150` | false |
 | `deploy/staging` | `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` | false |
