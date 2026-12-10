@@ -65,7 +65,7 @@ class PaymentReservationTest extends TestCase
             1,
             PaymentAttempt::query()
                 ->where('payment_id', $first['payment']->id)
-                ->where('attempt_type', PaymentAttemptType::Request)
+                ->where('attempt_type', PaymentAttemptType::Request->value)
                 ->count(),
         );
     }
