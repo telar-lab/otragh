@@ -1,13 +1,13 @@
 <?php
 
-namespace Tests\\Feature\\Auth;
+namespace Tests\Feature\Auth;
 
-use App\\Models\\User;
-use Database\\Seeders\\AdminUserSeeder;
-use Illuminate\\Support\\Facades\\Auth;
-use Illuminate\\Support\\Facades\\Crypt;
-use PHPUnit\\Framework\\Attributes\\Group;
-use Tests\\ApiTestCase;
+use App\Models\User;
+use Database\Seeders\AdminUserSeeder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\ApiTestCase;
 
 #[Group('mysql')]
 class MySqlAdminSessionPersistenceTest extends ApiTestCase
