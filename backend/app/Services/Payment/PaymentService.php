@@ -241,7 +241,7 @@ final class PaymentService
             $result = $this->verifyWithProvider($payment);
 
             if (! $result['ok']) {
-                $payment->forceFill(['status' => PaymentStatus::Failed, 'active_order_id' => null, 'failed_at' => Carbon::now('UTC')]);
+                $payment->forceFill(['status' => PaymentStatus::Failed, 'active_order_id' => null, 'request_state' => 'terminal', 'failed_at' => Carbon::now('UTC')]);
                 $payment->bumpVersion();
                 $payment->save();
 
