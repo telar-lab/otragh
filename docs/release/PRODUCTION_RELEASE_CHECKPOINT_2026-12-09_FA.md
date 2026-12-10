@@ -1,10 +1,10 @@
 # اصلاحیه وضعیت نهایی Release — 2026-12-10 (مرجع مقدم بر Snapshotهای تاریخی پایین سند)
 
 - PR #237، #238، #239 و #240 همگی در `develop` ادغام شده‌اند. PR #240: https://github.com/telar-lab/otragh/pull/240.
-- HEAD فعلی `develop` پس از PR #240: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`. مقدار `c5d1c85e...` که در بخش تاریخی پایین‌تر دیده می‌شود، HEAD پس از PR #239 بوده و دیگر HEAD جاری نیست.
+- HEAD شاخه `develop` در زمان PR #240 برابر `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0` بود؛ این مقدار SHA جاری Repository نیست. پس از PRهای مستنداتی #246 و #247، Develop HEAD در Refresh مورخ 2026-12-10 برابر `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3` است. Source SHA بسته Production همچنان مستقل و برابر `f4f0c9c19be380e145de57523004a31ec090b365` است.
 - Release فعال: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
 - Runtime/Browser/endpointهای هر دو دامنه طبق شواهد مالک بررسی شده‌اند. علت ریشه‌ای مشکل Firefox قطعی نیست.
-- Snapshot دیتابیس Production در 2026-12-10 ثبت شده است. مقایسه تاریخی pre/post و اثبات عدم کاهش داده‌ها **NOT VERIFIABLE** است؛ Baseline پیش از Deploy موجود نیست.
+- Baseline پیش از Deploy در 2026-12-09 در دفتر تداوم Notion برای همان دیتابیس Production (`ybvjnaiu_otragh_prod`) ثبت شده است؛ Snapshot پس از Deploy نیز در 2026-12-10 ثبت شد. مقایسه تجمیعی پنج جدول مشترک نشان می‌دهد COUNT و بازه ID کاهش نداشته‌اند. این مقایسه، پیوستگی تک‌تک رکوردها یا نبود حذف/جایگزینی متوازن را اثبات نمی‌کند؛ جزئیات و محدودیت‌ها در `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md` آمده است.
 - Production همچنان FROZEN / NO TOUCH؛ هیچ تغییر Production بدون مجوز مستقل انجام نشود.
 - رجیستری کامل مسیرهای سرور و cPanel در `docs/operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md` قرار دارد.
 
@@ -43,10 +43,11 @@
 وضعیت‌های مشاهده‌شده: orders: completed=471 و voided=31؛ payments: paid=4؛ sms_messages: sent=388؛ customers: active=254 و archived=1. جمع وضعیت‌ها با تعداد ردیف هر جدول سازگار است.
 
 ### تعیین تکلیف Gate حفاظت داده
-- Read-only post-release snapshot: **RECORDED**.
-- Historical pre/post aggregate comparison: **NOT VERIFIABLE**؛ مقادیر pre-deploy row-count/min-id/max-id در شواهد/اسناد در دسترس نبود.
-- بنابراین هیچ ادعایی مبنی بر PASS شدن مقایسهٔ تاریخی یا اثبات عدم کاهش داده‌ها مطرح نمی‌شود. Snapshot فعلی اولین Baseline مستند پس از انتشار است.
-- این محدودیت به‌عنوان محدودیت شواهد ثبت شده و برای بستن مستندات Release با نتیجهٔ شفاف حفظ می‌شود؛ نباید به‌صورت تأیید سلامت تاریخی DB بازنویسی شود.
+- Pre-deploy baseline: **RECORDED** در Notion در 2026-12-09 برای دیتابیس `ybvjnaiu_otragh_prod`؛ خروجی توسط مالک از phpMyAdmin ارائه شده است. زمان دقیق اجرای Query در شواهد حفظ نشده است.
+- Read-only post-release snapshot: **RECORDED** در 2026-12-10 برای همان دیتابیس.
+- Aggregate comparison: **VERIFIED — COUNTS NON-DECREASING** برای پنج جدول مشترک (`customers`, `orders`, `order_items`, `payments`, `sms_messages`): به‌ترتیب 254→255، 498→502، 1,154→1,163، 0→4 و 387→388.
+- Row-level continuity / absence of balanced deletion-and-insertion: **NOT VERIFIED**؛ COUNT و MIN/MAX ID به‌تنهایی تمامیت هر رکورد یا عدم تغییر مقادیر را اثبات نمی‌کنند.
+- بنابراین نتیجه فقط پذیرش مقایسه تجمیعی محدود است؛ ادعای کامل Data Preservation یا PASS جامع برای دیتابیس مجاز نیست.
 
 ### وضعیت نهایی و مرزهای عملیاتی
 - Release مستقر و بررسی‌های ثبت‌شده تکمیل شده‌اند؛ PRهای مستنداتی مربوط به handoff، snapshot و وضعیت نهایی همگی Merge شده‌اند.
