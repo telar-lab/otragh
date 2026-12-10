@@ -1,32 +1,5 @@
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
-## Refresh زنده Repository — پس از ممیزی Cleanup و Security — 2026-12-10
-
-این بخش آخرین وضعیت بررسی‌شده در ممیزی جاری است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد.
-
-- Develop HEAD: `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`; آخرین Post-merge CI پس از PR #247: Run [#48511345499](https://github.com/telar-lab/otragh/actions/runs/48511345499) — SUCCESS. این SHA در این نشست از Branch API دوباره تأیید شد.
-- Main: `4384f04ef1d15c49d7907fb74c78710365d78b42`; Develop نسبت به Main برابر 701 commit جلو و 16 عقب است؛ merge-base `fe48031cdb4fdd158759512e991655fcd14b2368`. PR #32 همچنان BLOCKED — DO NOT MERGE؛ ممیزی 16 کامیت Main-only و 12 مسیر net diff انجام شده و هیچ Port مستقیم برنامه‌ای لازم تشخیص داده نشد.
-- Artifact branches: `deploy/frontend=eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; `deploy/staging=bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`; `deploy/production=bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`. Staging و Production package ref یکسان‌اند؛ Source ثبت‌شده `f4f0c9c19be380e145de57523004a31ec090b365`.
-- Branch inventory فعلی 184 ref دارد؛ پنج Branch canonical بالا باید حفظ شوند. سه شاخهٔ موقت مستنداتی #248/#249/#250 در این ممیزی ایجاد شدند؛ #248 و #249 بدون Merge بسته و superseded شدند؛ #250 شاخهٔ فعال PR مستنداتی است. هیچ Branchی حذف نشده است. ابزار متصل فعلی Git Ref deletion ارائه نمی‌کند؛ هیچ حذف بدون ممیزی ancestry/PR مجاز نیست.
-- دو Branch بدون PR association نیز بررسی شدند: `review/zibal-core-f6d35e2` با یک commit اختصاصی، 687 commit عقب‌تر و از نظر رفتار با implementation و تست‌های گسترده‌تر Develop superseded شده؛ `fix/issue-109-checkout-validation-rebased-2026-12-01` با چهار commit ahead/180 behind، helper و test byte-identical در Develop دارد و Port لازم ندارد. وضعیت در Issueهای #26 و #109 ثبت شد؛ هیچ حذف انجام نشد.
-- Candidate refs after merged-PR/content review: `security/laravel-13-45-0-cve-2026-142610` (#163), `security/upgrade-carbon-3.15.2` (#243; lockfile identical), `chore/symfony-8.1.13-parity-2026-12-05` (#189), `chore/source-map-js-1.3.0-2026-12-05` (#187), `fix/develop-ws-audit-2026-12-03` (#147; audit script identical but lock older), and `fix/snappfood-no-payment-links` (#231; five key code/test files identical). These are deletion candidates only, not deleted. `fix/snappfood-online-provider-payment` has no PR association found and is 83 ahead/122 behind; Order model and Snappfood/InvoiceSMS test files are identical to Develop, but OrderService/Admin API/UI and historical docs are not fully reconciled. HOLD; see Issue #31.
-- هر پنج Branch canonical در Branch API مقدار `protected=false` دارند. Issue #39 بنا به تصمیم مالک به نشست دیگری موکول شده؛ در این محدوده هیچ تنظیم Governance تغییر نکند.
-- Pull Requestهای باز: #32 (Main/Develop reconciliation، مسدود) و #250 (اصلاح مستنداتی Baseline، مسدود تا رفع Composer Audit). PRهای #248 و #249 به‌عنوان مسیرهای جایگزین superseded و بدون Merge بسته شدند. آخرین commit PR #250 برابر `9dfefa347fc4509f595060a7f3b45b3d11eb75b1` است. آخرین CI قابل‌تأیید قبلی روی SHA `2bc06da77f2b17e9531e10dc1a6c839e755f5227` یعنی Run [#48590001678](https://github.com/telar-lab/otragh/actions/runs/48590001678) به‌دلیل Composer Audit شکست خورد؛ برای SHA جدید هنوز Run/Status قطعی از GitHub دریافت نشده است.
-- Issueهای باز: 41 مورد. Issue #251 برای ارتقای امن Laravel/Guzzle اضافه شد. #6 Deferred است؛ #20–#31 و #33 و سایر QCهای رفتاری فقط پس از پذیرش اختصاصی Staging بسته شوند؛ #192 همچنان E2E/Firefox warm-profile را دنبال می‌کند. هیچ Issue صرفاً به‌دلیل Merge کد یا CI سبز بسته نشود.
-- Composer security: Lockfile فعلی Develop همچنان `laravel/framework v13.45.0` و `guzzlehttp/guzzle v8.6.0` است و Audit روی آن 10 Advisory در دو Package گزارش می‌کند. در آزمایش مستقل و بدون تغییر Develop، Composer با resolution عادی candidate شامل Laravel `v13.46.0`، Guzzle `8.6.5` و `guzzlehttp/psr7 3.6.1` تولید کرد و `composer validate --strict` PASS شد. Audit candidate فقط دو Advisory Laravel را گزارش کرد؛ GitHub Advisory Database نشان می‌دهد CVE-2026-114508 برای شاخه 13.x فقط `<13.27.0` و CVE-2025-27515 فقط نسخه‌های 10.x/11.x/12.x قدیمی را پوشش می‌دهند، پس این دو مورد برای 13.46.0 false positive ناشی از داده/تبدیل range هستند. بااین‌حال Composer Audit هنوز Exit 1 می‌دهد؛ هیچ Ignore ID، audit report mode، Skip یا bypass مجاز نیست. Issue #251 باز است تا advisory metadata اصلاح شود یا راهکار رسمی قابل ممیزی ارائه گردد؛ candidate lockfile فقط artifact آزمایشی است و به Develop اعمال نشده.
-- سازگاری Laravel 13.46.0: upstream issue #62855 slowdown در MariaDB 11.4 را گزارش کرد؛ PR #62870 با SHA `777af26dcef6f5373f688570cffece6cef7783dd` به شاخه 13.x Merge شده، اما release tag شامل fix در این Snapshot تأیید نشده است. رجیستری Otragh MySQL/InnoDB را برای هر دو محیط و CI MySQL 8.4 را ثبت می‌کند؛ Engine واقعی باید از شواهد مجاز تأیید شود. اگر محیط هدف MariaDB باشد، 13.46.0 تا انتشار نسخه شامل fix پذیرفته نشود.
-- Baseline پیش از Deploy برای همان DB در Notion در 2026-12-09 ثبت شده و Snapshot پس از Deploy در 2026-12-10 موجود است. COUNT و ID bounds پنج جدول مشترک غیرکاهشی‌اند؛ این مقایسه پیوستگی ردیف‌به‌ردیف یا تمامیت جامع همه جداول را ثابت نمی‌کند؛ این محدودیت **NOT VERIFIED** باقی می‌ماند.
-- Release Versioning policy و Checklist در مسیرهای استاندارد هنوز در Develop موجود نیستند؛ root `package.json` با `version: 0.0.0` مرجع نسخه Production نیست. ابزار متصل فعلی فهرست Tags را ارائه نمی‌کند؛ هیچ Tag یا Release جدیدی ساخته نشده است.
-- Production Release فعال: Package `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`. Runtime/Browser طبق شواهد مالک بررسی شده؛ Root Cause مشکل Firefox قطعی نیست.
-- Production و `deploy/production` همچنان FROZEN / NO TOUCH هستند؛ هیچ Deploy، Migration، DB write، Cron/env/restore یا تغییر Runtime بدون مجوز مستقل مالک انجام نشود.
-
-## وضعیت این ممیزی
-
-- Cleanup و Release baseline هنوز **IN PROGRESS** است؛ این Snapshot به معنی بسته‌شدن Backlog، تکمیل Staging QC، تأیید Governance یا SaaS readiness نیست.
-- محیط اجرای فعلی برای این نشست Composer نصب‌شده و دسترسی شبکهٔ GitHub/Packagist ندارد؛ بنابراین dependency resolution یا تولید Lockfile از این محیط انجام نشده است. برای Issue #251 باید از محیط توسعه/CI واقعی با Composer استفاده شود؛ هیچ Lockfile دستی یا CI bypass مجاز نیست.
-
----
-
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.
 
 - Repository: `telar-lab/otragh`
@@ -103,7 +76,7 @@
 - آخرین HEAD شاخه `develop`: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`. این SHA شامل مستندات نهایی است و با Source SHA بسته Production یکی نیست.
 - Package مستقر: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
 - مالک خروجی‌های `/up`، `/release.json`، `/api/v1/meta` و Assetها را برای هر دو دامنه گزارش کرده؛ Chrome و Firefox پس از پاک‌سازی Site Data در Firefox درست گزارش شدند. Root cause دقیق Firefox اثبات نشده است.
-- Baseline پیش از Deploy در Notion برای همان DB Production در 2026-12-09 ثبت شده و Snapshot پس از Deploy در 2026-12-10 موجود است؛ مقایسه تجمیعی پنج جدول مشترک COUNT غیرکاهشی نشان می‌دهد. پیوستگی ردیف‌به‌ردیف و تمامیت جامع همه جداول **NOT VERIFIED** است؛ جزئیات در `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md` ثبت شده است.
+- DB snapshot فقط‌خواندنی 2026-12-10 ثبت شده؛ مقایسه pre/post و اثبات عدم کاهش داده‌ها به علت نبود Baseline پیش از Deploy **NOT VERIFIABLE** است.
 - Follow-upها: Issue #192 برای Firefox warm-profile E2E و بررسی مستقل SMS کمپینی/SMS.ir line. این موارد مانع بستن مستندات Release نیستند، اما وضعیت عملیاتی‌شان نباید PASS فرض شود.
 - Production و `deploy/production` همچنان FROZEN / NO TOUCH؛ هیچ Deploy، Migration، DB write، Cron یا env تغییر نکند مگر مجوز مستقل مالک.
 
@@ -1117,10 +1090,57 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
 
 
-## 2026-12-10 — Composer security audit correction
+---
 
-- The earlier preliminary interpretation that Composer Audit had an advisory-range mismatch was incorrect. Direct CI log inspection confirms the audit is correctly blocking vulnerable locked versions.
-- Current Develop lockfile: `laravel/framework v13.45.0`, `guzzlehttp/guzzle v8.6.0`.
-- Laravel audit output contains six advisories affecting versions below `13.46.0`; Guzzle output contains two advisories affecting `8.6.0` (fixed release reported as `8.6.4`). Two older Laravel advisories in the same output do not include Laravel 13.45.0; do not conflate those with the newly reported affected ranges.
-- Required remediation is tracked in Issue [#251](https://github.com/telar-lab/otragh/issues/251): upgrade Laravel and Guzzle within declared constraints using normal Composer resolution, review transitive changes, then run full CI and verify Composer Audit. No ignore, suppression, skip, severity downgrade or manual lockfile editing is permitted.
-- PR #250 remains blocked until the dependency remediation lands and its exact PR-head CI plus post-merge Develop CI pass. This is a repository security issue, not a reason to bypass the mandatory quality gate.
+## 2026-12-10 — Engineering Readiness continuation
+
+### Composer security and upstream advisory status
+- Develop baseline at this checkpoint: `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`; its last post-merge CI Run #48511345499 was SUCCESS on that exact SHA. This predates the current security candidate and does not clear Issue #251.
+- Current Develop lock remains `laravel/framework v13.45.0`, `guzzlehttp/guzzle 8.6.0`, `guzzlehttp/psr7 3.6.0`.
+- Isolated normal dependency resolution produced Laravel 13.46.0, Guzzle 8.6.5 and PSR-7 3.6.1; `composer validate --strict` passed. The independent audit still failed on two Laravel advisory records. Candidate lockfile remains an uncommitted workflow artifact.
+- Composer's official constraint documentation confirms single `|` means legacy logical OR. The two broad ranges printed in the audit therefore over-match Laravel 13.46.0 compared with the reviewed GHSA branch-specific ranges.
+- Upstream reports already exist: Packagist #2041, #2042 and #2043. FriendsOfPHP/security-advisories PRs #910 and #911 are merged. Laravel maintainers reported the Laravel 12/13 advisory records fixed, but Packagist still needed a manual metadata refresh as of the latest upstream comment at 2026-12-10 17:34 UTC. Do not create duplicate upstream issues.
+- Our prior Issue #251 comment attributing the defect only to Packagist was corrected. Current interpretation: source advisory rows, importer/normalization and package metadata refresh are involved; verify the raw Packagist feed and the unchanged `composer audit --no-interaction` before declaring the blocker cleared.
+- Candidate workflow Run #48591478462 failed at Composer Audit; its full backend/MySQL gates were not reached. Its failed job was rerun as job #149379028397 and is currently IN_PROGRESS at this snapshot. Inspect the final audit result and every downstream gate; do not infer success while running.
+- PR #250 is documentation-only, head SHA `73f721dda591fb4d20c3421f4e7ce08ef8becb88`; exact-head CI Run #48600247554 failed at the unchanged Composer Audit with the original 10 findings. Frontend type-check/tests/build and backend work preceding audit are not a full pass. Do not merge until the audit and all required exact-head gates pass.
+- PR #32 remains BLOCKED — DO NOT MERGE due to divergent main/develop histories and unresolved Main-only commit reconciliation.
+
+### Release governance documentation
+- Issue #252 tracks the proposed policy documents.
+- PR branch: `docs/release-versioning-and-checklist-2026-12-10`, based on Develop SHA `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`.
+- Added `docs/engineering/RELEASE_VERSIONING_POLICY_FA.md` and `docs/operations/RELEASE_CHECKLIST_FA.md`.
+- The policy separates Product Version, Source SHA, Package SHA and Build Run ID. The current manifest does not yet include Product Version; this documentation does not modify packaging or workflows.
+- The checklist preserves exact-SHA CI, Composer Audit, MySQL/InnoDB, Staging preflight/approval/runtime/QC, independent Production approval, and rollback requirements.
+- These documents are proposed and are not effective policy until reviewed and merged. The PR must pass the existing full CI; no test/audit bypass is permitted.
+
+### Repository governance and release safety
+- Five canonical refs remain `develop`, `main`, `deploy/frontend`, `deploy/staging`, `deploy/production`. Prior branch API evidence records all five as unprotected; current connected GitHub actions do not expose branch-protection/ruleset mutation or verification. Issue #39 remains open for owner/admin configuration and verification.
+- Non-core branch cleanup remains conservative: preserve canonical refs; no branch deletion or history rewrite without ancestry, PR and unique-work checks. The connected toolset does not expose a branch-deletion action.
+- Staging publication still requires the official manual workflow from exact `develop`, exact package/manifest verification, read-only preflight, owner approval bound to the exact package SHA, and runtime QC. This work does not dispatch the workflow.
+- Production and `deploy/production` remain FROZEN / NO TOUCH. No Production promotion/deployment, cPanel/Cron/env/DB/Runtime, real payment or SMS operation was performed or authorized.
+
+
+---
+
+## 2026-12-10 — Security candidate completed; standard PR still blocked
+
+This section supersedes the earlier in-progress status recorded above.
+
+- Candidate Run [#48591478462](https://github.com/telar-lab/otragh/actions/runs/48591478462), rerun Job #149379028397, completed **SUCCESS**.
+- Candidate dependency graph: `laravel/framework v13.46.0`, `guzzlehttp/guzzle 8.7.0`, `guzzlehttp/psr7 3.6.1`, `guzzlehttp/promises 3.2.0`.
+- Composer Audit explicitly reported `No security vulnerability advisories found.`; no advisory IDs were ignored and no audit policy changed.
+- Frontend: 170 tests passed; backend: 396 tests / 2,371 assertions; Pint: 423 files; MySQL/InnoDB idempotency 4 tests / 22 assertions, payment reservation concurrency 1 / 9, Admin session persistence/lock 2 / 14; frontend production audit and release package smoke passed.
+- Resolved lock artifact: #16436061053; SHA-256 `d5e8c67922b35ac5ada881d8ce103d7b52dc633843f745fff67fdc5109e64728`. It is still an uncommitted CI artifact and has not been applied to Develop or Production.
+- The ordinary docs PR #253 run #48610262532 failed at Composer Audit on the old Develop lockfile, reporting 8 advisories across 2 packages; its downstream MySQL gates were skipped. PR #253 remains DRAFT / DO NOT MERGE until the dependency lockfile is committed via an independent PR, merged, and post-merge Develop CI passes.
+- PR #250 also remains blocked at Composer Audit. PR #32 remains BLOCKED — DO NOT MERGE.
+- Branch inventory refresh returned 186 refs including the five canonical refs; no branch was deleted. Issue #39 remains open; latest recorded protection verification showed all five canonical branches unprotected. Connected GitHub actions do not expose ruleset write/verification or branch deletion.
+- No Staging/Production release, cPanel/Cron, Runtime, database, real payment or SMS operation was performed. Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+
+## 2026-12-10 — Branch protection policy documented
+
+- Added proposed `docs/operations/BRANCH_PROTECTION_POLICY_FA.md`, linked to Issue #39.
+- It defines rules for all five canonical branches, identifies exact current Develop check name `Format, analyse, migrate, test`, and records a critical difference: Main's current backend-quality workflow has path filters and lacks the MySQL service/gates present on Develop.
+- The policy explicitly states that Branch Protection is not enabled/verified by this PR; latest recorded API evidence is `protected=false` for all five canonical refs. The connected integration does not expose Ruleset/Branch Protection write/read or branch deletion.
+- Do not require Main's current check as equivalent to Develop until workflow parity is fixed and verified. Do not select the push-triggered Frontend release workflow as a required PR check.
+- No branch settings, branches, deploy refs, or runtime environments were modified.
