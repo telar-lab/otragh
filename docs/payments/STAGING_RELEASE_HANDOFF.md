@@ -1,8 +1,9 @@
 ## وضعیت جاری امنیت وابستگی‌ها — 2026-12-10
 
-- آخرین Develop HEAD: `95d9c027afbc427a0e6f6ce852246b13aab927e6`.
+- آخرین Develop HEAD پس از PR #244: `1abcc52931d561a3c7eea4edd33d51e88a67a4be` (Merge مستنداتی)؛ آخرین code-bearing baseline: `95d9c027afbc427a0e6f6ce852246b13aab927e6`.
 - PR #243، اصلاح امنیتی Carbon، ادغام شد. `nesbot/carbon` در `backend/composer.lock` برابر 3.15.2 است؛ دو advisory مربوطه در Composer audit برطرف شدند.
 - Exact PR CI #48493598755 و Post-merge Develop CI #48494435162 هر دو SUCCESS با ۱۹ مرحله کامل هستند.
+- PR #244 اسناد Handoff و Checkout را refresh کرد؛ exact PR CI #48495294261 و Post-merge CI #48495800636 نیز روی headهای دقیق SUCCESS شدند.
 - این تغییر فقط Lockfile را در Develop اصلاح کرد؛ هیچ Staging package جدیدی ساخته/منتشر نشده و هیچ Production action انجام نشده است.
 - آخرین package ثبت‌شده در `deploy/staging` و `deploy/production` همچنان `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` با source `f4f0c9c19be380e145de57523004a31ec090b365` است. این package را با Develop HEAD جدید اشتباه نگیرید.
 - Production و `deploy/production` FROZEN / NO TOUCH هستند. Staging فقط از workflow رسمی و پس از poller control، manifest/package verification، preflight read-only و approval خصوصی برای SHA دقیق قابل انتشار است.
