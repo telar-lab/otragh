@@ -23,7 +23,7 @@
 | `deploy/staging` | `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` | false |
 | `deploy/production` | `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` | false |
 - Issue #39 باز است. GitHub Branch API هر پنج شاخه را `protected=false` گزارش می‌کند؛ Rulesets read API با دسترسی متصل 403 داده و وجود Ruleset سازمانی مستقل قابل تأیید نیست. Connector فعلی عملیات نوشتن Branch Protection/Ruleset ندارد؛ Owner/Admin باید تنظیم و سپس از API/UI تأیید کند. هیچ تنظیمی تغییر نکرده است.
-- PR #32 همچنان BLOCKED — DO NOT MERGE؛ تاریخچه main/develop بدون بررسی اختصاصی reconcile نشود.
+- PR #32 همچنان BLOCKED — DO NOT MERGE؛ مقایسه فعلی `develop` با `main`: Develop با 697 commit جلو و 16 commit عقب است؛ merge-base برابر `fe48031cdb4fdd158759512e991655fcd14b2368`. این تاریخچه بدون طرح مستقل reconciliation ادغام یا force-update نشود.
 
 ### Release و Production
 - Mergeهای #241/#243 فقط مستندات و lockfile توسعه را تغییر داده‌اند؛ هیچ Staging package جدید یا Production deploy از این تغییرات انجام نشده است.
