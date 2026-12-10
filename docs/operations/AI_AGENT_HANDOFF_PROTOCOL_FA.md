@@ -8,6 +8,8 @@
 
 ## 1. سلسله‌مراتب منابع حقیقت
 
+**الزام عملیات سرور:** برای هر کار مرتبط با cPanel، Deploy، Cron، DB یا مسیر فایل‌ها، پیش از هر سؤال از مالک سند `docs/operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md` و `docs/operations/CPANEL_CRON_INVENTORY.md` را بخوانید. مسیرهای از قبل ثبت‌شده را دوباره درخواست نکنید. دسترسی cPanel بدون Terminal/SSH است؛ هیچ دستور CLI از مالک نخواهید.
+
 | منبع | مرجع چه چیزی است؟ | چه چیزی را اثبات نمی‌کند؟ |
 |---|---|---|
 | کد و تاریخچه GitHub | وضعیت واقعی کد، Branch، Commit، Diff | رفتار Runtime یا سلامت Production |

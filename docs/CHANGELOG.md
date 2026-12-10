@@ -1,3 +1,11 @@
+## [Unreleased] — تکمیل رجیستری زیرساخت و Handoff عملیات — 2026-12-10
+
+- رجیستری جامع زیرساخت و دسترسی cPanel در `docs/operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md` اضافه شد: مسیرهای Staging/Production، فایل‌های private، ساختار Deploy، لاگ‌ها، Lockها، DB، Cron، متغیرهای محیطی و قوانین دسترسی.
+- AI_CONTEXT با HEAD واقعی پس از PR #240، Branch heads، وضعیت PRها و مرجع جدید زیرساخت هماهنگ شد.
+- Release checkpoint با PR #240 و محدودیت تاریخی DB همسو شد.
+- Secretها و مقادیر واقعی فایل‌های env عمداً در مخزن ثبت نشده‌اند.
+- هیچ تغییری روی cPanel، Cron، DB، Runtime یا Production انجام نشده است.
+
 ## [Unreleased] — وضعیت نهایی اصلاحات ورود مشتری و آماده‌سازی Staging — ۲۰۲۶-۱۲-۰۹
 
 - PR #235 با merge SHA `10829fb3981762b20437e9534bc2f00c3d0164bd` ادغام شد.

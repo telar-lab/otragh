@@ -1,5 +1,7 @@
 # Backend CI/CD to cPanel (direct deploy)
 
+> **Canonical server map:** Before any cPanel, Cron, DB, deploy-path or log investigation, read [INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md](../operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md) and [CPANEL_CRON_INVENTORY.md](../operations/CPANEL_CRON_INVENTORY.md). Do not ask the owner to repeat known paths or commands.
+>
 > **Active Staging topology (owner-confirmed, rechecked 2026-12-03):** this is the only confirmed cPanel Staging publisher. It builds the React/Vite SPA and packages it together with Laravel. No separate Frontend repository or Cron is active on the current host. Keep `deploy/frontend` in the five-branch inventory, but do not dispatch the standalone historical Frontend publisher for this host. See the latest release handoff and root `AGENTS.md`.
 
 Phase 1 uses a lock-protected direct deployment path that does **not** depend on cPanel UAPI or **Deploy HEAD Commit**.
