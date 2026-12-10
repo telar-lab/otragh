@@ -1688,3 +1688,12 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ---
 
+## [Unreleased] — مستندسازی Branch Protection و Required Checks — 2026-12-10
+
+- سند پیشنهادی `docs/operations/BRANCH_PROTECTION_POLICY_FA.md` برای Issue #39 اضافه شد.
+- تفاوت مهم Workflow کیفیت Main با Develop ثبت شد: Main هنوز path filter دارد و MySQL/InnoDB gates موجود در Develop را اجرا نمی‌کند؛ بنابراین نام Check یکسان، پوشش یکسان را اثبات نمی‌کند.
+- تنظیمات واقعی Branch Protection یا Ruleset در این PR تغییر نکرده‌اند؛ Owner/Admin باید آن‌ها را پیکربندی و از GitHub دوباره Verify کند.
+- هیچ Branch حذف/Force-update یا Deploy/Runtime/DB تغییر داده نشد.
+
+---
+
