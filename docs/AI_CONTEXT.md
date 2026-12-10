@@ -1118,3 +1118,20 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 - Non-core branch cleanup remains conservative: preserve canonical refs; no branch deletion or history rewrite without ancestry, PR and unique-work checks. The connected toolset does not expose a branch-deletion action.
 - Staging publication still requires the official manual workflow from exact `develop`, exact package/manifest verification, read-only preflight, owner approval bound to the exact package SHA, and runtime QC. This work does not dispatch the workflow.
 - Production and `deploy/production` remain FROZEN / NO TOUCH. No Production promotion/deployment, cPanel/Cron/env/DB/Runtime, real payment or SMS operation was performed or authorized.
+
+
+---
+
+## 2026-12-10 — Security candidate completed; standard PR still blocked
+
+This section supersedes the earlier in-progress status recorded above.
+
+- Candidate Run [#48591478462](https://github.com/telar-lab/otragh/actions/runs/48591478462), rerun Job #149379028397, completed **SUCCESS**.
+- Candidate dependency graph: `laravel/framework v13.46.0`, `guzzlehttp/guzzle 8.7.0`, `guzzlehttp/psr7 3.6.1`, `guzzlehttp/promises 3.2.0`.
+- Composer Audit explicitly reported `No security vulnerability advisories found.`; no advisory IDs were ignored and no audit policy changed.
+- Frontend: 170 tests passed; backend: 396 tests / 2,371 assertions; Pint: 423 files; MySQL/InnoDB idempotency 4 tests / 22 assertions, payment reservation concurrency 1 / 9, Admin session persistence/lock 2 / 14; frontend production audit and release package smoke passed.
+- Resolved lock artifact: #16436061053; SHA-256 `d5e8c67922b35ac5ada881d8ce103d7b52dc633843f745fff67fdc5109e64728`. It is still an uncommitted CI artifact and has not been applied to Develop or Production.
+- The ordinary docs PR #253 run #48610262532 failed at Composer Audit on the old Develop lockfile, reporting 8 advisories across 2 packages; its downstream MySQL gates were skipped. PR #253 remains DRAFT / DO NOT MERGE until the dependency lockfile is committed via an independent PR, merged, and post-merge Develop CI passes.
+- PR #250 also remains blocked at Composer Audit. PR #32 remains BLOCKED — DO NOT MERGE.
+- Branch inventory refresh returned 186 refs including the five canonical refs; no branch was deleted. Issue #39 remains open; latest recorded protection verification showed all five canonical branches unprotected. Connected GitHub actions do not expose ruleset write/verification or branch deletion.
+- No Staging/Production release, cPanel/Cron, Runtime, database, real payment or SMS operation was performed. Production and `deploy/production` remain FROZEN / NO TOUCH.
