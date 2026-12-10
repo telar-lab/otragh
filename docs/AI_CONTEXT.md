@@ -1,3 +1,30 @@
+# آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
+
+> این بخش در هر نشست جدید باید با GitHub Refresh شود و بر Snapshotهای تاریخی پایین‌تر اولویت دارد.
+
+- Repository: `telar-lab/otragh`
+- Snapshot مبنای ممیزی: Develop `d9093efef0b6f9e90f70f14b6dec0d1736956bb6`
+- آخرین baseline کد/Dependency در این Snapshot: `95d9c027afbc427a0e6f6ce852246b13aab927e6`
+- مستندات نهایی Handoff در شاخه `docs/close-engineering-handoff-2026-12-10` آماده PR هستند؛ SHA نهایی Develop پس از Merge باید Refresh شود.
+- آخرین Post-merge CI بررسی‌شده: [Run #48496948412](https://github.com/telar-lab/otragh/actions/runs/48496948412) — SUCCESS؛ Check دقیق `Format, analyse, migrate, test`.
+- Dependency snapshot: `laravel/framework v13.45.0` و `nesbot/carbon 3.15.2`؛ Composer audit در CI موفق است. Issue #162 به‌عنوان source fix بسته شد؛ این به معنی Deploy روی Runtime نیست.
+- Branches: `main=4384f04ef1d15c49d7907fb74c78710365d78b42`; `develop=d9093efef0b6f9e90f70f14b6dec0d1736956bb6`; `deploy/frontend=eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; `deploy/staging=bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`; `deploy/production=bcf21678f2268abaea0b6fdab5a3d7e8663bc81a`.
+- هر پنج Branch در Branch API مقدار `protected=false` دارند. بنا به تصمیم مالک، Issue #39 و اجرای Branch Protection به چت دیگری موکول شده‌اند؛ در این فاز تغییر ندهید.
+- PR #32 از Develop به Main همچنان BLOCKED — DO NOT MERGE است؛ مقایسه: 699 ahead / 16 behind؛ merge-base `fe48031cdb4fdd158759512e991655fcd14b2368`. Merge/Rebase/Force Update انجام ندهید.
+- Staging و Production هنوز روی package branch SHA `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` با source ثبت‌شده `f4f0c9c19be380e145de57523004a31ec090b365` هستند؛ Release جدید Staging و Runtime QC انجام نشده است.
+- Issue #229 یک Release blocker محصولی باز است؛ Issue #33 Staging QC و #192 Playwright E2E نیز باز هستند. این موارد خارج از خاتمه مستندات Handoff هستند.
+- Production و `deploy/production` همواره FROZEN / NO TOUCH هستند؛ هیچ Deploy، Migration، DB write، Cron/env/restore یا تغییر Runtime بدون مجوز مستقل مالک انجام نشود.
+
+## مراجع Handoff نهایی
+
+1. [نقشه معماری سیستم و جریان‌های حیاتی](architecture/SYSTEM_ARCHITECTURE_AND_CRITICAL_FLOWS_FA.md)
+2. [ماتریس کنترل‌های مهندسی](operations/ENGINEERING_CONTROL_MATRIX_FA.md)
+3. [گزارش خاتمه Handoff](operations/HANDOFF_CLOSURE_2026-12-10_FA.md)
+4. [رجیستری زیرساخت و دسترسی](operations/INFRASTRUCTURE_AND_ACCESS_REGISTRY_FA.md)
+5. [پروتکل تحویل به عامل‌های هوش مصنوعی](operations/AI_AGENT_HANDOFF_PROTOCOL_FA.md)
+
+---
+
 # وضعیت جاری و Handoff مرجع — Snapshot مورخ 2026-12-10
 
 > این بخش مرجع جاری است و بر تمام Snapshotهای تاریخی پایین‌تر اولویت دارد. SHAها و وضعیت‌ها باید در هر نشست جدید از GitHub Refresh شوند.

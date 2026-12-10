@@ -25,7 +25,13 @@
 5. 🤖 **[راهنمای هوش مصنوعی و کانتکست پروژه (AI_CONTEXT.md)](/docs/AI_CONTEXT.md):**  
    خلاصه فنی ساختار فایل‌ها، پشته فناوری، و قوانین حاکم بر پایگاه کد.
 
-6. 🎨 **[وایرفریم تعاملی سیستم (WIREFRAME.html)](/docs/WIREFRAME.html):**  
+6. 🧭 **[نقشه معماری سیستم و جریان‌های حیاتی](docs/architecture/SYSTEM_ARCHITECTURE_AND_CRITICAL_FLOWS_FA.md):** نقشه Context و اجزا، مسیرهای Order/Payment/Auth/SMS و جریان انتشار.
+
+7. 🛡️ **[ماتریس کنترل‌های مهندسی](docs/operations/ENGINEERING_CONTROL_MATRIX_FA.md):** کنترل‌های CI، وضعیت شواهد، شکاف‌های Governance، Runtime و Security.
+
+8. 📦 **[گزارش خاتمه Handoff مهندسی](docs/operations/HANDOFF_CLOSURE_2026-12-10_FA.md):** مرز پایان فاز، SHAها، موارد بازمانده و محدودیت‌های Release/Production.
+
+9. 🎨 **[وایرفریم تعاملی سیستم (WIREFRAME.html)](/docs/WIREFRAME.html):**  
    یک فایل شبیه‌ساز تعاملی شکیل مبتنی بر Tailwind CSS جهت بررسی نحوه چینش لایه‌ها و رفتار مودال‌های تو در تو.
 
 ### 🧠 تصمیمات کلیدی معماری (Architectural Decisions - ADRs)
