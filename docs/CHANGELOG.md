@@ -1,3 +1,12 @@
+## [Unreleased] — تکمیل Handoff و ثبت Checkout Session Investigation — 2026-12-10
+
+- PR #244 با merge commit `1abcc52931d561a3c7eea4edd33d51e88a67a4be` ادغام شد؛ چهار فایل مستنداتی شامل AI_CONTEXT، CHANGELOG، Staging Release Handoff و سند مستقل Checkout Session Investigation به‌روز/اضافه شدند.
+- Exact-head CI #48495294261 و Post-merge Develop CI #48495800636 هر دو با تمام ۱۹ مرحله SUCCESS شدند.
+- PR قدیمی #234 بدون Merge به‌عنوان superseded بسته شد؛ محتوای مستقل Checkout Investigation در PR #244 حفظ شد.
+- هیچ کد برنامه، Composer، cPanel، Runtime، DB، env یا Production تغییر نکرد.
+
+---
+
 ## [Unreleased] — رفع advisoryهای Carbon و تکمیل CI — 2026-12-10
 
 - PR #243 نسخه `nesbot/carbon` را از 3.15.1 به نسخه اصلاح‌شده 3.15.2 ارتقا داد؛ فقط `backend/composer.lock` تغییر کرد و `backend/composer.json` ثابت ماند.
