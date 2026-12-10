@@ -1,5 +1,23 @@
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
+## Latest repository refresh — 2026-12-11
+
+This section supersedes older snapshots below when they conflict.
+
+- Repository: `telar-lab/otragh`.
+- Develop baseline inspected for the Snappfood/Card-to-Card source split: `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`. `CARD_TO_CARD_ENABLED` and `SNAPFOOD_POS_ENABLED` are independent; release build flags preserve Snappfood POS, Payment Links, and Online Payment while Card-to-Card is disabled. Issue #229 remains open only for owner-approved exact-SHA immutable artifact verification and Staging behavioral QC.
+- Exact-head CI is PASS for PRs #255, #259, #262, #263, #265, #266, and #267 at their recorded SHAs/runs in the Execution Control & Continuity Log. Independent human review is still outstanding; no merge has occurred.
+- PR #257's original head `1d9498d72417b234a55432edb1967786ae4f3b6a` remains failed at run #48619965270. Validation-only PR #264 passed all 17 steps, including all three MySQL 8.4 gates, on `3af4ef32c5ace9164d2ec19bd3624cd7bc8df423` (run #48632436212); PR #264 MUST NOT be merged. Refresh PR #257 only after prerequisite PRs are reviewed and merged in dependency order.
+- Issue #258 tracks implementation completed in PRs #262/#263/#265 and remains open for review, merge, refreshed PR #257 exact-head CI, and post-merge Main CI.
+- Issue #39: Branch Protection / Rulesets are DEFERRED by owner due GitHub plan cost. No paid upgrade or equivalent enforcement is represented as completed.
+- PR #267 documentation review found that its diff removed a live repository snapshot and restored an obsolete Production DB baseline claim. A corrected current snapshot and evidence are retained in this section and the continuity log; see the PR review comment.
+- Production and `deploy/production` remain FROZEN / NO TOUCH. No Staging dispatch, Production deployment, database, cPanel, Runtime, Cron, payment, or SMS operation was performed or authorized.
+
+## Production database evidence correction — 2026-12-11
+
+The pre-deploy baseline for the same Production database was recovered from the Notion continuity record dated 2026-12-09 and compared with the read-only post-release snapshot dated 2026-12-10. Counts across five shared tables were non-decreasing. This is limited aggregate evidence only; row-level continuity and comprehensive integrity across all tables remain NOT VERIFIED. See `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md`.
+
+
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.
 
 - Repository: `telar-lab/otragh`
@@ -76,7 +94,7 @@
 - آخرین HEAD شاخه `develop`: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`. این SHA شامل مستندات نهایی است و با Source SHA بسته Production یکی نیست.
 - Package مستقر: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
 - مالک خروجی‌های `/up`، `/release.json`، `/api/v1/meta` و Assetها را برای هر دو دامنه گزارش کرده؛ Chrome و Firefox پس از پاک‌سازی Site Data در Firefox درست گزارش شدند. Root cause دقیق Firefox اثبات نشده است.
-- DB snapshot فقط‌خواندنی 2026-12-10 ثبت شده؛ مقایسه pre/post و اثبات عدم کاهش داده‌ها به علت نبود Baseline پیش از Deploy **NOT VERIFIABLE** است.
+- Baseline پیش از Deploy برای همان DB Production از Notion در 2026-12-09 بازیابی و با Snapshot فقط‌خواندنی 2026-12-10 تطبیق داده شد؛ COUNT پنج جدول مشترک کاهش نداشته است. پیوستگی ردیف‌به‌ردیف و تمامیت جامع همه جداول **NOT VERIFIED** است؛ جزئیات در `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md` ثبت شده است.
 - Follow-upها: Issue #192 برای Firefox warm-profile E2E و بررسی مستقل SMS کمپینی/SMS.ir line. این موارد مانع بستن مستندات Release نیستند، اما وضعیت عملیاتی‌شان نباید PASS فرض شود.
 - Production و `deploy/production` همچنان FROZEN / NO TOUCH؛ هیچ Deploy، Migration، DB write، Cron یا env تغییر نکند مگر مجوز مستقل مالک.
 
