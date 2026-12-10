@@ -66,6 +66,8 @@ final class PaymentService
                 $payment = Payment::query()->create([
                     'order_id' => $lockedOrder->id,
                     'active_order_id' => $lockedOrder->id,
+                    'request_state' => 'requesting',
+                    'request_started_at' => Carbon::now('UTC'),
                     'customer_id' => $customer->id,
                     'provider' => $this->providerName(),
                     'status' => PaymentStatus::Pending,
@@ -123,6 +125,8 @@ final class PaymentService
             $payment->forceFill([
                 'authority' => $result['authority'],
                 'status' => PaymentStatus::Redirected,
+                'request_state' => 'ready',
+                'request_completed_at' => Carbon::now('UTC'),
                 'expires_at' => $result['expires_at'],
             ]);
             $payment->bumpVersion();
@@ -158,6 +162,8 @@ final class PaymentService
             // reservation active instead of risking a second charge/session on retry.
             $payment->forceFill([
                 'status' => PaymentStatus::Pending,
+                'request_state' => 'unknown',
+                'request_completed_at' => Carbon::now('UTC'),
                 'failed_at' => null,
             ]);
             $payment->bumpVersion();
@@ -217,7 +223,7 @@ final class PaymentService
             }
 
             if ($status !== 'OK') {
-                $payment->forceFill(['status' => PaymentStatus::Failed, 'active_order_id' => null, 'failed_at' => Carbon::now('UTC')]);
+                $payment->forceFill(['status' => PaymentStatus::Failed, 'active_order_id' => null, 'request_state' => 'terminal', 'failed_at' => Carbon::now('UTC')]);
                 $payment->bumpVersion();
                 $payment->save();
 
@@ -245,6 +251,7 @@ final class PaymentService
             $payment->forceFill([
                 'status' => PaymentStatus::Paid,
                 'active_order_id' => null,
+                'request_state' => 'terminal',
                 'ref_id' => $result['ref_id'],
                 'card_pan' => $result['card_pan'],
                 'paid_at' => Carbon::now('UTC'),
@@ -310,12 +317,13 @@ final class PaymentService
                 $locked->forceFill([
                     'status' => PaymentStatus::Paid,
                     'active_order_id' => null,
+                    'request_state' => 'terminal',
                     'ref_id' => $result['ref_id'],
                     'card_pan' => $result['card_pan'],
                     'paid_at' => Carbon::now('UTC'),
                 ]);
             } elseif ($locked->expires_at !== null && $locked->expires_at->isPast()) {
-                $locked->forceFill(['status' => PaymentStatus::Expired, 'active_order_id' => null]);
+                $locked->forceFill(['status' => PaymentStatus::Expired, 'active_order_id' => null, 'request_state' => 'terminal']);
             } else {
                 return;
             }
