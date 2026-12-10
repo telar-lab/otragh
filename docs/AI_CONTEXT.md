@@ -2,6 +2,43 @@
 
 > این بخش مرجع جاری است و بر تمام Snapshotهای تاریخی پایین‌تر اولویت دارد. SHAها و وضعیت‌ها باید در هر نشست جدید از GitHub Refresh شوند.
 
+## Current engineering handoff — 2026-12-10 (post Carbon remediation)
+
+این بخش مرجع جاری است و Snapshotهای تاریخی پایین‌تر را در موارد متعارض supersede می‌کند.
+
+### Develop و CI
+- مخزن: `telar-lab/otragh`; آخرین Develop HEAD: `95d9c027afbc427a0e6f6ce852246b13aab927e6`.
+- PR #241 (Engineering & Operations Handoff) با merge commit `9517e626167ec3b5be55b13347ce4c2afef3251c` ادغام شد؛ Post-merge آن به دلیل دو advisory در Carbon شکست خورد.
+- PR #243 رفع امنیتی Carbon را با تغییر فقط `backend/composer.lock` ادغام کرد: `nesbot/carbon` از 3.15.1 به 3.15.2؛ سه dependency سازگار Symfony نیز به‌روزرسانی شدند. `backend/composer.json` ثابت ماند.
+- Exact-head CI برای PR #243: [Run #48493598755](https://github.com/telar-lab/otragh/actions/runs/48493598755) SUCCESS؛ Post-merge Develop CI روی SHA دقیق بالا: [Run #48494435162](https://github.com/telar-lab/otragh/actions/runs/48494435162) SUCCESS؛ هر دو ۱۹ مرحله را کامل کردند.
+- Composer update/validate/audit و assertion نسخه patched در [Run #48493446018](https://github.com/telar-lab/otragh/actions/runs/48493446018) موفق شد. Issue #242 بسته شده است.
+- PR #234 به‌عنوان PR مستنداتی قدیمی و دارای Snapshotهای superseded بدون Merge بسته شد. سند مستقل Checkout Session Investigation به PR تازه #244 منتقل شده است؛ PR #244 فعلاً باز و مستنداتی است، head فعلی آن را پیش از Merge refresh کنید.
+
+### پنج شاخه مرجع و حاکمیت
+| Branch | HEAD SHA | GitHub protected |
+|---|---|---|
+| `develop` | `95d9c027afbc427a0e6f6ce852246b13aab927e6` | false |
+| `main` | `4384f04ef1d15c49d7907fb74c78710365d78b42` | false |
+| `deploy/frontend` | `eaf49a524fa6bbfb6c2e0cd4daf842338d518150` | false |
+| `deploy/staging` | `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` | false |
+| `deploy/production` | `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` | false |
+- Issue #39 باز است. GitHub Branch API هر پنج شاخه را `protected=false` گزارش می‌کند؛ Rulesets read API با دسترسی متصل 403 داده و وجود Ruleset سازمانی مستقل قابل تأیید نیست. Connector فعلی عملیات نوشتن Branch Protection/Ruleset ندارد؛ Owner/Admin باید تنظیم و سپس از API/UI تأیید کند. هیچ تنظیمی تغییر نکرده است.
+- PR #32 همچنان BLOCKED — DO NOT MERGE؛ تاریخچه main/develop بدون بررسی اختصاصی reconcile نشود.
+
+### Release و Production
+- Mergeهای #241/#243 فقط مستندات و lockfile توسعه را تغییر داده‌اند؛ هیچ Staging package جدید یا Production deploy از این تغییرات انجام نشده است.
+- آخرین package ثبت‌شده Staging و Production همچنان `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` با source `f4f0c9c19be380e145de57523004a31ec090b365` است؛ runtime identity پس از این checkpoint دوباره بررسی نشده است.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH هستند. هیچ deploy، migration، DB write، Cron یا env تغییر نکند مگر مجوز مستقل مالک.
+
+### نقطه شروع بعدی
+1. تکمیل و Merge PR #244 پس از CI دقیق و بازبینی مستندات.
+2. تعیین اقدام Owner/Admin برای Issue #39 (Branch Protection و Required Checks).
+3. ادامه Staging release handoff فقط از workflow رسمی، با اقدام دستی مالک برای poller/dispatch/preflight/approval و QC؛ هیچ انتشار از Merge به develop فرض نشود.
+4. پس از Handoff، آغاز طراحی نظام مهندسی Telar Lab.
+
+---
+
+
 ## Release Production
 
 - Release فعال طبق شواهد مالک مستقر و Runtime/Browser بررسی شده است؛ PRهای مستنداتی #237، #238، #239 و #240 همگی ادغام شده‌اند.
