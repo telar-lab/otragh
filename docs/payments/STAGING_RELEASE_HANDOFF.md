@@ -1,6 +1,6 @@
 ## وضعیت جاری امنیت وابستگی‌ها — 2026-12-10
 
-- آخرین Develop HEAD پس از PR #244: `1abcc52931d561a3c7eea4edd33d51e88a67a4be` (Merge مستنداتی)؛ آخرین code-bearing baseline: `95d9c027afbc427a0e6f6ce852246b13aab927e6`.
+- Develop snapshot base پیش از این refresh مستنداتی: `1abcc52931d561a3c7eea4edd33d51e88a67a4be` (Merge PR #244)؛ آخرین code-bearing baseline: `95d9c027afbc427a0e6f6ce852246b13aab927e6`.
 - PR #243، اصلاح امنیتی Carbon، ادغام شد. `nesbot/carbon` در `backend/composer.lock` برابر 3.15.2 است؛ دو advisory مربوطه در Composer audit برطرف شدند.
 - Exact PR CI #48493598755 و Post-merge Develop CI #48494435162 هر دو SUCCESS با ۱۹ مرحله کامل هستند.
 - PR #244 اسناد Handoff و Checkout را refresh کرد؛ exact PR CI #48495294261 و Post-merge CI #48495800636 نیز روی headهای دقیق SUCCESS شدند.
