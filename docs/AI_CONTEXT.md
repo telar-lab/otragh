@@ -1135,3 +1135,12 @@ This section supersedes the earlier in-progress status recorded above.
 - PR #250 also remains blocked at Composer Audit. PR #32 remains BLOCKED — DO NOT MERGE.
 - Branch inventory refresh returned 186 refs including the five canonical refs; no branch was deleted. Issue #39 remains open; latest recorded protection verification showed all five canonical branches unprotected. Connected GitHub actions do not expose ruleset write/verification or branch deletion.
 - No Staging/Production release, cPanel/Cron, Runtime, database, real payment or SMS operation was performed. Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+
+## 2026-12-10 — Branch protection policy documented
+
+- Added proposed `docs/operations/BRANCH_PROTECTION_POLICY_FA.md`, linked to Issue #39.
+- It defines rules for all five canonical branches, identifies exact current Develop check name `Format, analyse, migrate, test`, and records a critical difference: Main's current backend-quality workflow has path filters and lacks the MySQL service/gates present on Develop.
+- The policy explicitly states that Branch Protection is not enabled/verified by this PR; latest recorded API evidence is `protected=false` for all five canonical refs. The connected integration does not expose Ruleset/Branch Protection write/read or branch deletion.
+- Do not require Main's current check as equivalent to Develop until workflow parity is fixed and verified. Do not select the push-triggered Frontend release workflow as a required PR check.
+- No branch settings, branches, deploy refs, or runtime environments were modified.
