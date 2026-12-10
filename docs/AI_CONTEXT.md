@@ -1106,3 +1106,12 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+## 2026-12-10 — Composer security audit correction
+
+- The earlier preliminary interpretation that Composer Audit had an advisory-range mismatch was incorrect. Direct CI log inspection confirms the audit is correctly blocking vulnerable locked versions.
+- Current Develop lockfile: `laravel/framework v13.45.0`, `guzzlehttp/guzzle v8.6.0`.
+- Laravel audit output contains six advisories affecting versions below `13.46.0`; Guzzle output contains two advisories affecting `8.6.0` (fixed release reported as `8.6.4`). Two older Laravel advisories in the same output do not include Laravel 13.45.0; do not conflate those with the newly reported affected ranges.
+- Required remediation is tracked in Issue [#251](https://github.com/telar-lab/otragh/issues/251): upgrade Laravel and Guzzle within declared constraints using normal Composer resolution, review transitive changes, then run full CI and verify Composer Audit. No ignore, suppression, skip, severity downgrade or manual lockfile editing is permitted.
+- PR #250 remains blocked until the dependency remediation lands and its exact PR-head CI plus post-merge Develop CI pass. This is a repository security issue, not a reason to bypass the mandatory quality gate.
