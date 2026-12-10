@@ -15,7 +15,7 @@
 
 ## 2. کنترل‌های خودکار CI
 
-آخرین اجرای معتبر Post-merge روی Develop: [Backend quality Run #48496948412](https://github.com/telar-lab/otragh/actions/runs/48496948412) — SUCCESS. Job با نام دقیق `Format, analyse, migrate, test` و تمام ۱۹ Step اصلی موفق بوده‌اند.
+آخرین اجرای معتبر Post-merge پس از PR #246: [Backend quality Run #48510240448](https://github.com/telar-lab/otragh/actions/runs/48510240448) — SUCCESS. Exact-head CI خود PR نیز [Run #48509677365](https://github.com/telar-lab/otragh/actions/runs/48509677365) با SUCCESS تمام ۱۹ Step اصلی را گذرانده است؛ Job دقیق `Format, analyse, migrate, test` است.
 
 | کنترل | پیاده‌سازی | وضعیت / تفسیر |
 |---|---|---|

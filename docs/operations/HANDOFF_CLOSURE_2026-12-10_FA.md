@@ -84,3 +84,13 @@ Staging/Production artifact فعلی از آخرین Develop package نیست. �
 پس از Merge موفق PR مستندات این فاز، Repository در وضعیت **HANDOFF COMPLETE — PAUSED** قرار می‌گیرد. تا درخواست Scope جدید، کار توسعه‌ای روی Otragh آغاز نمی‌شود. هر اقدام بازمانده در بخش 4، با مالکیت و شرط شروع مشخص، در Issueهای مربوط باقی می‌ماند.
 
 این وضعیت فقط خاتمه فاز Handoff را اعلام می‌کند؛ نه پایان چرخه عمر محصول.
+
+
+## 8. تأیید نهایی پس از Merge — 2026-12-10
+
+- PR #246 با روش Squash ادغام شد: [PR #246](https://github.com/telar-lab/otragh/pull/246).
+- Merge commit روی Develop: `e3caa4a4d614fd0c3dbea8b0d0702a0675f68690`.
+- Exact-head CI برای PR #246: [Run #48509677365](https://github.com/telar-lab/otragh/actions/runs/48509677365) — SUCCESS.
+- Post-merge CI روی Develop و SHA دقیق Merge commit: [Run #48510240448](https://github.com/telar-lab/otragh/actions/runs/48510240448) — SUCCESS.
+- بنابراین محدوده مستندات/Context/Architecture/Control Inventory در وضعیت **HANDOFF COMPLETE — PAUSED** قرار گرفت.
+- Branch Protection (#39)، PR #32، Staging QC (#33)، Release blocker #229، Playwright E2E (#192)، Runtime identity و Restore Drill همچنان باز/موکول‌شده‌اند؛ این‌ها به‌عنوان کار انجام‌شده گزارش نمی‌شوند.
