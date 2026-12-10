@@ -41,7 +41,7 @@ final class PaymentController extends Controller
                 return ApiResponse::success([
                     'payment' => PaymentResource::make($result['payment'])->resolve(),
                     'next_action' => $result['next_action'],
-                ], status: 201);
+                ], status: $result['response_status']);
             },
         );
     }
