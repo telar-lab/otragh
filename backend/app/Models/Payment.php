@@ -14,6 +14,9 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $order_id
  * @property int|null $active_order_id
+ * @property string $request_state
+ * @property Carbon|null $request_started_at
+ * @property Carbon|null $request_completed_at
  * @property int $customer_id
  * @property string $provider
  * @property PaymentStatus $status
@@ -40,6 +43,9 @@ class Payment extends Model
     protected $fillable = [
         'order_id',
         'active_order_id',
+        'request_state',
+        'request_started_at',
+        'request_completed_at',
         'customer_id',
         'provider',
         'status',
@@ -63,6 +69,8 @@ class Payment extends Model
             'paid_at' => 'datetime',
             'failed_at' => 'datetime',
             'expires_at' => 'datetime',
+            'request_started_at' => 'datetime',
+            'request_completed_at' => 'datetime',
             'version' => 'integer',
         ];
     }
