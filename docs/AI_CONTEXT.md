@@ -76,7 +76,7 @@
 - آخرین HEAD شاخه `develop`: `3be9d32e2b8bd5785de3ce61eb6036ecd3bb81c0`. این SHA شامل مستندات نهایی است و با Source SHA بسته Production یکی نیست.
 - Package مستقر: `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` از Source `f4f0c9c19be380e145de57523004a31ec090b365`; Build Run `48371115257`; Promotion Run `48378607199`.
 - مالک خروجی‌های `/up`، `/release.json`، `/api/v1/meta` و Assetها را برای هر دو دامنه گزارش کرده؛ Chrome و Firefox پس از پاک‌سازی Site Data در Firefox درست گزارش شدند. Root cause دقیق Firefox اثبات نشده است.
-- DB snapshot فقط‌خواندنی 2026-12-10 ثبت شده؛ مقایسه pre/post و اثبات عدم کاهش داده‌ها به علت نبود Baseline پیش از Deploy **NOT VERIFIABLE** است.
+- Baseline پیش از Deploy در Notion برای همان DB Production در 2026-12-09 ثبت شده و Snapshot پس از Deploy در 2026-12-10 موجود است؛ مقایسه تجمیعی پنج جدول مشترک COUNT غیرکاهشی نشان می‌دهد. پیوستگی ردیف‌به‌ردیف و تمامیت جامع همه جداول **NOT VERIFIED** است؛ جزئیات در `docs/release/PRODUCTION_DB_POST_RELEASE_SNAPSHOT_2026-12-10_FA.md` ثبت شده است.
 - Follow-upها: Issue #192 برای Firefox warm-profile E2E و بررسی مستقل SMS کمپینی/SMS.ir line. این موارد مانع بستن مستندات Release نیستند، اما وضعیت عملیاتی‌شان نباید PASS فرض شود.
 - Production و `deploy/production` همچنان FROZEN / NO TOUCH؛ هیچ Deploy، Migration، DB write، Cron یا env تغییر نکند مگر مجوز مستقل مالک.
 
