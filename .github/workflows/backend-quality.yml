@@ -99,6 +99,7 @@ jobs:
         run: php artisan test tests/Feature/Idempotency/MySqlIdempotencyKeyStorageTest.php
 
       - name: Run MySQL/InnoDB payment reservation concurrency gate
+        if: always()
         working-directory: backend
         env:
           DB_CONNECTION: mysql
@@ -115,6 +116,7 @@ jobs:
         run: php artisan test tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php
 
       - name: Run MySQL-backed Admin session cookie persistence gate
+        if: always()
         working-directory: backend
         env:
           DB_CONNECTION: mysql
@@ -131,4 +133,5 @@ jobs:
         run: php artisan test tests/Feature/Auth/MySqlAdminSessionPersistenceTest.php
 
       - name: Audit production frontend dependencies
+        if: always()
         run: bash ops/ci/npm-audit-high.sh
