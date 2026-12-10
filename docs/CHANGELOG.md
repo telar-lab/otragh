@@ -1,12 +1,3 @@
-## [Unreleased] — اصلاح شواهد مقایسه Baseline دیتابیس Production — 2026-12-10
-
-- Baseline پیش از انتشار 2026-12-09 از دفتر تداوم Notion برای همان دیتابیس Production بازیابی و با Snapshot پس از انتشار 2026-12-10 تطبیق داده شد.
-- مقایسه پنج جدول مشترک نشان می‌دهد COUNT رکوردها کاهش نداشته است؛ این نتیجه به‌عنوان مقایسه تجمیعی محدود ثبت شد، نه اثبات پیوستگی ردیف‌به‌ردیف یا Data Preservation جامع.
-- Release checkpoint، Snapshot دیتابیس و AI_CONTEXT برای تفکیک شواهد معتبر از محدودیت‌های باقی‌مانده اصلاح شدند.
-- هیچ کد برنامه، دیتابیس، cPanel، Runtime، env، Cron یا Production تغییر نکرد.
-
----
-
 ## [Unreleased] — تکمیل Handoff و ثبت Checkout Session Investigation — 2026-12-10
 
 - PR #244 با merge commit `1abcc52931d561a3c7eea4edd33d51e88a67a4be` ادغام شد؛ چهار فایل مستنداتی شامل AI_CONTEXT، CHANGELOG، Staging Release Handoff و سند مستقل Checkout Session Investigation به‌روز/اضافه شدند.
@@ -1676,3 +1667,33 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+## [Unreleased] — نسخه‌بندی و چک‌لیست Release؛ ادامه ممیزی امنیت Composer — 2026-12-10
+
+- Issue #252 برای تصویب سیاست نسخه‌بندی و Release Checklist ایجاد شد.
+- سند پیشنهادی `docs/engineering/RELEASE_VERSIONING_POLICY_FA.md` تفاوت Product Version، Source SHA، Package SHA و Build Run ID را تعریف می‌کند؛ Manifest فعلی هنوز Product Version را ثبت نمی‌کند و این PR رفتار Build/Deploy را تغییر نمی‌دهد.
+- چک‌لیست پیشنهادی `docs/operations/RELEASE_CHECKLIST_FA.md` Gateهای exact-SHA CI، Audit، MySQL/InnoDB، Staging، تأیید مستقل Production و Rollback را یکپارچه می‌کند.
+- upstream advisory reports در Packagist #2041/#2042/#2043 و FriendsOfPHP PRهای #910/#911 بررسی شدند؛ PRهای #910 و #911 Merge شده‌اند، اما تا تأیید Feed عمومی و Composer Audit، مانع امنیتی Otragh باز می‌ماند.
+- هیچ تست، Audit، CI Gate، محیط، DB، Runtime، cPanel، Cron، پرداخت، SMS یا Production تضعیف/تغییر داده نشده است.
+
+---
+
+## [Unreleased] — نتیجه نهایی Candidate امنیتی Composer — 2026-12-10
+
+- اجرای مجدد Candidate در Run #48591478462 / Job #149379028397 با SUCCESS کامل شد؛ Composer Audit صریحاً `No security vulnerability advisories found.` گزارش کرد.
+- Dependency graph آزمایشی: Laravel 13.46.0، Guzzle 8.7.0، PSR-7 3.6.1 و Promises 3.2.0.
+- Frontend 170 تست؛ Backend 396 تست / 2,371 assertion؛ MySQL/InnoDB سه Gate اختصاصی (4/22، 1/9 و 2/14) همگی PASS شدند.
+- Artifact #16436061053 با SHA-256 `d5e8c67922b35ac5ada881d8ce103d7b52dc633843f745fff67fdc5109e64728` ثبت شد؛ هنوز روی Develop/Production اعمال نشده است.
+- CI استاندارد PR #253 روی Lockfile قدیمی Develop به علت 8 Advisory شکست خورد؛ پس از ادغام Dependency PR و Post-merge CI باید دوباره اجرا شود.
+- هیچ Audit bypass، تغییر تست، Deploy، DB، Runtime، پرداخت، SMS یا Production انجام نشده است.
+
+---
+
+## [Unreleased] — مستندسازی Branch Protection و Required Checks — 2026-12-10
+
+- سند پیشنهادی `docs/operations/BRANCH_PROTECTION_POLICY_FA.md` برای Issue #39 اضافه شد.
+- تفاوت مهم Workflow کیفیت Main با Develop ثبت شد: Main هنوز path filter دارد و MySQL/InnoDB gates موجود در Develop را اجرا نمی‌کند؛ بنابراین نام Check یکسان، پوشش یکسان را اثبات نمی‌کند.
+- تنظیمات واقعی Branch Protection یا Ruleset در این PR تغییر نکرده‌اند؛ Owner/Admin باید آن‌ها را پیکربندی و از GitHub دوباره Verify کند.
+- هیچ Branch حذف/Force-update یا Deploy/Runtime/DB تغییر داده نشد.
+
+---
+
