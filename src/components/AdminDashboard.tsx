@@ -9237,7 +9237,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       />
                       <p className="text-[10px] text-slate-400 mt-1">
                         وضعیت پرداخت: {editingOrder.paymentStatus || 'نامشخص'}
-                        {editingOrder.invoiceEditable === false ? ' — اطلاعات غیرمالی قابل اصلاح است؛ اصلاح مبلغ و اقلام فاکتور تسویه‌شده از مسیر تعدیل مالی انجام می‌شود.' : ''}
+                        {editingOrder.invoiceEditable === false ? ' — اطلاعات غیرمالی قابل اصلاح است؛ مسیر تعدیل مالی اقلام و مبلغ فاکتور تسویه‌شده هنوز در حال پیاده‌سازی است.' : ''}
                       </p>
                     </div>
 
