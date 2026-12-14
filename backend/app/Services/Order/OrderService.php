@@ -508,9 +508,9 @@ final class OrderService
             $order->load(['items', 'payments']);
             $order->assertVersion($input['version'] ?? null);
 
-            if (! $order->isInvoiceEditable()) {
+            if ($touchesMoney && ! $order->isInvoiceEditable()) {
                 throw ValidationException::withMessages([
-                    'order' => ['This invoice cannot be edited in its current status and payment state.'],
+                    'order' => ['Financial invoice changes require an unpaid, active invoice or a separate audited adjustment.'],
                 ]);
             }
 
