@@ -1208,3 +1208,7 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - PR #274 is Draft and not merged. Latest Actions job failed before runner allocation (runner_id=0, no steps); this is not evidence that tests passed or failed.
 - No Staging package was built/dispatched and no runtime QC was performed. No real payment, SMS, DB mutation, cPanel/Cron/env change or Production action occurred.
 - Production and deploy/production remain FROZEN / NO TOUCH. Any Staging dispatch and later Production promotion require exact-SHA gates and separate owner authorization.
+
+
+### Cross-repository CI runner blocker — 2026-12-14
+The same runner_id=0 / steps=[] failure is also observed on central engineering-system PR #28, so it is not isolated to Otragh. GitHub Status reports Actions operational at the time checked; the exact cause remains unresolved and account-level included compute/budget or runner provisioning must be verified. No test suite result is available until a runner executes the workflow.
