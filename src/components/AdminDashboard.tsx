@@ -1922,14 +1922,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const isLegacySnappfoodPayment = Boolean(editingOrder.isSnappfood && editingOrder.paymentMethod === 'card_to_card');
     // Source classification and payment method are separate facts on an existing invoice.
     const effectivePaymentMethod: Order['paymentMethod'] = editingOrderPaymentMethod;
+    const isSnappChanged = SNAPFOOD_POS_ENABLED && editingOrderIsSnappfood !== Boolean(editingOrder.isSnappfood);
     const shouldSendPaymentMethod =
       effectivePaymentMethod !== editingOrder.paymentMethod
-      || (editingOrder.paymentReconciliationRequired && !isLegacySnappfoodPayment
+      || (!isSnappChanged && editingOrder.paymentReconciliationRequired && !isLegacySnappfoodPayment
         && (effectivePaymentMethod === 'cash' || effectivePaymentMethod === 'pos'));
 
     const reasonValidation = validateInvoiceEditReason(editingOrderReason);
     const reason = reasonValidation.ok ? reasonValidation.value : '';
-    const isSnappChanged = SNAPFOOD_POS_ENABLED && editingOrderIsSnappfood !== Boolean(editingOrder.isSnappfood);
     const itemsChanged =
       JSON.stringify(editingOrderItems.map((i) => ({ id: i.menuItemId, q: i.quantity, p: i.price })))
         !== JSON.stringify((editingOrder.items || []).map((i) => ({ id: i.menuItemId, q: i.quantity, p: i.price })));
