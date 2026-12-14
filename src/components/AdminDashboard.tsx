@@ -38,7 +38,7 @@ import { ApiError } from '../api/client';
 import { fetchMe } from '../api/session';
 import { checkAdminSession } from '../api/sessionBootstrap';
 import { classifyAdminApiFailure } from '../adminAuthErrors';
-import { getInvoiceEditErrorMessage, validateInvoiceEditReason } from '../utils/adminOrderEdit';
+import { getInvoiceEditChangeSet, getInvoiceEditErrorMessage, validateInvoiceEditReason } from '../utils/adminOrderEdit';
 import {
   archiveCategory,
   archiveMenuItem,
@@ -1922,24 +1922,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const isLegacySnappfoodPayment = Boolean(editingOrder.isSnappfood && editingOrder.paymentMethod === 'card_to_card');
     // Source classification and payment method are separate facts on an existing invoice.
     const effectivePaymentMethod: Order['paymentMethod'] = editingOrderPaymentMethod;
-    const isSnappChanged = SNAPFOOD_POS_ENABLED && editingOrderIsSnappfood !== Boolean(editingOrder.isSnappfood);
-    const shouldSendPaymentMethod =
-      effectivePaymentMethod !== editingOrder.paymentMethod
-      || (!isSnappChanged && editingOrder.paymentReconciliationRequired && !isLegacySnappfoodPayment
-        && (effectivePaymentMethod === 'cash' || effectivePaymentMethod === 'pos'));
-
     const reasonValidation = validateInvoiceEditReason(editingOrderReason);
     const reason = reasonValidation.ok ? reasonValidation.value : '';
-    const itemsChanged =
-      JSON.stringify(editingOrderItems.map((i) => ({ id: i.menuItemId, q: i.quantity, p: i.price })))
-        !== JSON.stringify((editingOrder.items || []).map((i) => ({ id: i.menuItemId, q: i.quantity, p: i.price })));
-    const discountChanged = resolvedDiscount !== (editingOrder.discount || 0);
-    const deliveryFeeChanged = resolvedDeliveryFee !== (editingOrder.deliveryFee || 0);
-    const financialChanged = itemsChanged
-      || discountChanged
-      || deliveryFeeChanged
-      || effectivePaymentMethod !== editingOrder.paymentMethod;
-    const contentChanged = financialChanged || isSnappChanged;
+    const editChangeSet = getInvoiceEditChangeSet({
+      currentItems: (editingOrder.items || []).map((item) => ({
+        menuItemId: item.menuItemId,
+        quantity: item.quantity,
+        price: item.price,
+      })),
+      nextItems: editingOrderItems.map((item) => ({
+        menuItemId: item.menuItemId,
+        quantity: item.quantity,
+        price: item.price,
+      })),
+      currentDiscount: editingOrder.discount || 0,
+      nextDiscount: resolvedDiscount,
+      currentDeliveryFee: editingOrder.deliveryFee || 0,
+      nextDeliveryFee: resolvedDeliveryFee,
+      currentPaymentMethod: editingOrder.paymentMethod,
+      nextPaymentMethod: effectivePaymentMethod,
+      currentIsSnappfood: Boolean(editingOrder.isSnappfood),
+      nextIsSnappfood: editingOrderIsSnappfood,
+      includeSnappfood: SNAPFOOD_POS_ENABLED,
+      paymentReconciliationRequired: Boolean(editingOrder.paymentReconciliationRequired),
+      isLegacySnappfoodPayment,
+    });
+    const {
+      itemsChanged,
+      discountChanged,
+      deliveryFeeChanged,
+      isSnappChanged,
+      shouldSendPaymentMethod,
+      financialChanged,
+      contentChanged,
+    } = editChangeSet;
     const statusChanged = editingOrderStatus !== editingOrder.status
       && (editingOrderStatus === 'confirmed' || editingOrderStatus === 'completed' || editingOrderStatus === 'cancelled');
 
