@@ -403,7 +403,7 @@ payments (N) <──── payment_attempts (N)
 #### Issue 1.2: `[Payment Core] Extend Order API Resources and payment balance calculator`
 - **GitHub Label:** `API / SMS / Payment Report`
 - **Objective:** Expose authoritative `payment_status`, `paid_amount`, `remaining_amount`, and `payment_links_count` on existing order endpoints so Admin and Customer UIs stay synchronized.
-- **Technical Description:** Implement a domain calculator deriving `paid_amount` from verified `payments`, computing `remaining_amount = max(0, order.total_amount - paid_amount)`, and serializing `paid_amount`, `remaining_amount`, and `payment_links_count` in `AdminOrderResource` and `CustomerOrderResource`. Ensure `invoice_editable` automatically flips `false` upon settlement.
+- **Technical Description:** Implement a domain calculator deriving `paid_amount` from verified `payments`, computing `remaining_amount = max(0, order.total_amount - paid_amount)`, and serializing `paid_amount`, `remaining_amount`, and `payment_links_count` in `AdminOrderResource` and `CustomerOrderResource`. Treat `invoice_editable` as financial-content editability: it becomes false after settlement. Non-financial metadata corrections remain available through a separate reason-required, audited path and must not recalculate invoice totals or mutate Payment ledger rows.
 - **Endpoints:** `GET /api/v1/admin/orders`, `GET /api/v1/admin/orders/{id}`, `GET /api/v1/orders`, `GET /api/v1/orders/{id}`.
 - **Required Data Model:** `orders`, `payments`, `payment_links`.
 - **Security:** Read-only derived fields; customers only see their own orders.
@@ -774,7 +774,7 @@ No database migration, historical backfill, real payment, or Production operatio
 
 این بخش برای جریان POS اسنپ‌فود بر متن‌ها و فرض‌های قدیمی‌تر این سند مقدم است:
 
-- سفارش با نشانگر منبع `is_snappfood` مشخص می‌شود؛ این مقدار Snapshot منبع در زمان ایجاد POS order است و پس از ایجاد سفارش قابل تغییر نیست.
+- سفارش با نشانگر منبع `is_snappfood` مشخص می‌شود؛ مقدار اولیه در زمان ایجاد POS order ثبت می‌شود، اما اپراتور مجاز می‌تواند آن را به‌صورت دستی با دلیل اجباری و Audit اصلاح کند. اصلاح منبع به‌تنهایی payment_method یا Payment ledger را تغییر نمی‌دهد.
 - روش پرداخت سفارش `payment_method=online` است.
 - Payment provider برابر `Snappfood` ثبت می‌شود.
 - مشتری مبلغ سفارش را هنگام ثبت در پلتفرم اسنپ‌فود پرداخت کرده است؛ بنابراین Payment ledger باید همان لحظه Paid باشد.
@@ -806,7 +806,16 @@ For newly created Admin POS orders marked is_snappfood=true:
 - Record provider Snappfood in the Payment ledger.
 - Create exactly one Paid payment record for the exact order total in IRT at order registration, with server-side paid_at and idempotent/auditable behavior.
 - The customer's payment to Snappfood is complete at order time. Later batch payout from Snappfood to the merchant is platform-to-merchant settlement, not a second customer payment and not a per-invoice manual confirmation.
-- The source marker is an order-time snapshot and is immutable after POS order creation.
+- The source marker is initially captured at POS order time. An authorized operator may correct it per invoice with a required reason and audit record; this correction must not rewrite payment_method or existing Payment ledger rows.
 - Historical Snappfood card_to_card rows remain historical records; do not silently convert, backfill, or manually reconcile them.
 
 This implementation is merged into Develop but is **not yet verified on the live Staging runtime**. The currently recorded Staging package source is still 39b326690feca1e9cc8b03f81d476cf6f2890d34, which predates PR #139. Do not treat CI success as Staging acceptance. Cash, POS Card Reader operator attestation, Zibal server-side Verify, and public invoice-link Card-to-Card pending_review remain separate flows.
+
+
+## 2026-12-14 — اصلاح دستی منبع فاکتور و قواعد ویرایش
+
+- سیاست قبلی غیرقابل‌تغییر بودن مطلق is_snappfood پس از ثبت POS با دستور مالک superseded شد.
+- اصلاح دستی منبع سفارش برای هر فاکتور، با reason معتبر، کنترل نسخه و Audit مجاز است؛ تغییر منبع به‌تنهایی payment_method، Payment، paid_amount، remaining_amount یا مبلغ فاکتور را تغییر نمی‌دهد.
+- برای فاکتور پرداخت‌شده، تغییرات غیرمالی قابل اصلاح است. اصلاح اقلام/مبلغ باید با سند تعدیل و اثر دفترکل انجام شود؛ تا تکمیل Issue #270 این قابلیت هنوز در دسترس نیست و هیچ Payment قبلی نباید بازنویسی شود.
+- سفارش‌های تاریخی با payment_method=online و بدون Payment ledger ممکن است در محاسبه فعلی بدهی واقعی تلقی شوند؛ این مورد در Issue #270 نیازمند reconciliation مستند است. هیچ cutoff یا backfill حدسی مجاز نیست.
+- مشتری باید بتواند لینک فعال پرداخت فاکتور پرداخت‌نشده را از حساب کاربری و سوابق خرید دوباره باز کند؛ پیامک تنها مسیر دسترسی نیست. قرارداد API/UX این قابلیت در Issue #83 پیگیری می‌شود.
