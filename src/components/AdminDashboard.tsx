@@ -9186,7 +9186,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </label>
                         {editingOrderIsSnappfood && (
                           <span className="text-[10px] text-sky-700 font-bold bg-sky-100/70 px-2 py-0.5 rounded-md">
-                            {editingOrder.paymentMethod === 'card_to_card' ? (editingOrder.paymentReconciliationRequired ? 'ثبت قدیمی؛ وضعیت مالی نامشخص' : 'رکورد قدیمی کارت‌به‌کارت') : 'پرداخت آنلاین ثبت‌شده در اسنپ‌فود'}
+                            {editingOrder.paymentMethod === 'card_to_card' ? (editingOrder.paymentReconciliationRequired ? 'ثبت قدیمی؛ وضعیت مالی نامشخص' : 'رکورد قدیمی کارت‌به‌کارت') : 'منبع سفارش اسنپ‌فود؛ روش پرداخت ثبت‌شده مستقل است'}
                           </span>
                         )}
                       </div>
