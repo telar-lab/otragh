@@ -125,7 +125,7 @@ export function getInvoiceEditErrorMessage(error: unknown): string | null {
   }
 
   if (error.errors?.order?.length) {
-    return 'اصلاح مالی این فاکتور به دلیل وضعیت سفارش یا تسویه نیازمند مسیر تعدیل است؛ اطلاعات غیرمالی را می‌توانید جداگانه اصلاح کنید.';
+    return 'این فاکتور تسویه شده یا در وضعیت محدود است؛ اطلاعات غیرمالی قابل اصلاح است، اما اصلاح اقلام و مبلغ در مسیر تعدیل مالی انجام می‌شود که هنوز در حال پیاده‌سازی است.';
   }
 
   if (error.errors?.version?.length) {
