@@ -402,6 +402,10 @@ class AdminOrderManagementTest extends ApiTestCase
         $fresh = $order->fresh();
         $this->assertTrue($fresh->is_snappfood);
         $this->assertSame($order->payment_method, $fresh->payment_method);
+        $this->assertSame($order->subtotal, $fresh->subtotal);
+        $this->assertSame($order->discount_amount, $fresh->discount_amount);
+        $this->assertSame($order->delivery_fee, $fresh->delivery_fee);
+        $this->assertSame($order->total_amount, $fresh->total_amount);
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
 
         $this->assertDatabaseHas('payments', [
