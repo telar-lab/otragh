@@ -563,8 +563,10 @@ final class OrderService
                 $this->replaceItems($order, $input['items'], $actor);
             }
 
-            $order->subtotal = (int) $order->items()->sum('line_subtotal');
-            $order->total_amount = max(0, $order->subtotal - $order->discount_amount + $order->delivery_fee);
+            if ($touchesMoney) {
+                $order->subtotal = (int) $order->items()->sum('line_subtotal');
+                $order->total_amount = max(0, $order->subtotal - $order->discount_amount + $order->delivery_fee);
+            }
             // Editing must not reopen or change lifecycle status as a side effect.
             $order->status = $statusBeforeEdit;
             $order->bumpVersion();
