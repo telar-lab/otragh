@@ -1108,3 +1108,7 @@ Owner requested a focused bug-fix/stabilization cycle. Current open work is trac
 - Latest GitHub Actions job for PR #274 failed before runner allocation (runner_id=0, no steps recorded). This is not a test failure result; no quality gate can be considered passed until a real runner executes the workflow.
 - PR #274 temporarily carries the exact Composer lockfile content from security PR #255 so the quality gate can be evaluated against the patched dependency set. Do not merge #274 before #255 is merged and exact-head CI is green; after #255 merges, recheck diff and remove any redundant lockfile delta if present.
 - No Staging dispatch/runtime QC, real payment, SMS, DB write, cPanel/Cron/env change or Production deployment is authorized by this triage. Production remains FROZEN / NO TOUCH.
+
+
+### Cross-repository CI runner blocker — 2026-12-14
+The same runner_id=0 / steps=[] failure is also observed on central engineering-system PR #28, so it is not isolated to Otragh. GitHub Status reports Actions operational at the time checked; the exact cause remains unresolved and account-level included compute/budget or runner provisioning must be verified. No test suite result is available until a runner executes the workflow.
