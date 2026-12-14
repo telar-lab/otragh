@@ -385,6 +385,21 @@ class AdminOrderManagementTest extends ApiTestCase
     {
         $admin = User::factory()->admin()->create();
         [$order] = $this->createPosOrder($admin);
+        $order->forceFill(['payment_method' => PaymentMethod::Pos])->save();
+        Payment::query()->create([
+            'order_id' => $order->id,
+            'customer_id' => $order->customer_id,
+            'provider' => 'pos',
+            'status' => PaymentStatus::Paid,
+            'amount' => $order->total_amount,
+            'currency' => 'IRT',
+            'authority' => null,
+            'ref_id' => 'MANUAL-POS-SOURCE-CORRECTION',
+            'request_state' => 'manual_settled',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+        $order->refresh();
         $paymentBefore = $order->payments()->firstOrFail();
 
         $this->actingAs($admin);
