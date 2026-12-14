@@ -381,6 +381,45 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->assertSame($order->total_amount, $order->fresh()->total_amount);
     }
 
+    public function test_admin_can_correct_snappfood_source_on_paid_invoice_without_rewriting_payment_ledger(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$order] = $this->createPosOrder($admin);
+        $paymentBefore = $order->payments()->firstOrFail();
+
+        $this->actingAs($admin);
+
+        $response = $this->withHeaders($this->sessionHeaders())->patchJson('/api/v1/admin/orders/'.$order->id, [
+            'version' => $order->version,
+            'reason' => 'اصلاح منبع سفارش به اسنپ‌فود',
+            'is_snappfood' => true,
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.order.is_snappfood', true)
+            ->assertJsonPath('data.order.payment_method', $order->payment_method->value);
+
+        $fresh = $order->fresh();
+        $this->assertTrue($fresh->is_snappfood);
+        $this->assertSame($order->payment_method, $fresh->payment_method);
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+
+        $this->assertDatabaseHas('payments', [
+            'id' => $paymentBefore->id,
+            'order_id' => $order->id,
+            'provider' => $paymentBefore->provider,
+            'status' => PaymentStatus::Paid->value,
+            'amount' => $paymentBefore->amount,
+            'ref_id' => $paymentBefore->ref_id,
+        ]);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'order.admin_updated',
+            'resource_type' => 'order',
+            'resource_id' => (string) $order->id,
+        ]);
+    }
+
     public function test_admin_can_edit_completed_unpaid_order_b1(): void
     {
         $admin = User::factory()->admin()->create();
