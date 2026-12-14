@@ -114,3 +114,18 @@ CI success is not Staging verification. Record exact source SHA, package SHA, wo
 - After A logs out and the same browser authenticates as B, the orders list and payment-status resources must contain only B's data; A's resources remain denied.
 - Frontend account-scoped state (orders, addresses, financial summary, expanded invoice/detail loading/errors, payment verification/retry state, profile/address fields, checkout terms and idempotency key) is reset when the authenticated customer identity changes or logs out.
 - This regression does not change session lifetime, browser-restart persistence, cookie flags or remember policy.
+
+
+## Active payment link access from customer account — owner requirement 2026-12-14
+
+- Customer purchase history must expose an active, unexpired payment link for the customer's own unpaid invoice when a valid Otragh payment link already exists. Deleting the original SMS must not remove the customer's access path.
+- The customer account must fetch this link through an authenticated, ownership-checked API. Never expose another customer's token, payment attempts, or private details.
+- Do not show an actionable link when the invoice is paid, cancelled/voided, expired, disabled, amount-changed, or blocked by a pending card-to-card review. Unknown/pending gateway state must remain distinct from failed and paid.
+- After a successful payment, the public payment page and customer account must refresh from authoritative server status; browser return parameters alone never prove payment.
+- Implementation and acceptance are tracked by Issue #83; no live payment/SMS is part of development CI.
+
+## Invoice edit policy — owner requirement 2026-12-14
+
+- Every invoice must have a reasoned correction path; the UI must not silently disable all editing.
+- Non-financial metadata/source corrections may be made with reason, optimistic version control and audit, even after settlement, without changing invoice totals or Payment ledger rows.
+- Financial changes to a settled invoice require a separate immutable adjustment/credit/debit record and customer balance reconciliation. Until Issue #270 is implemented, do not claim that paid-item/amount adjustments are available and do not mutate historical Payment rows.
