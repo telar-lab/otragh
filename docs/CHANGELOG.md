@@ -1743,3 +1743,10 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Confirmed the accessible selectors and CSS match the rendered JSX. Updated the scroll-chain E2E result to distinguish CSS containment configuration, available ancestor scroll room, and observed ancestor stability; added a guard against comparing mismatched ancestor lists. Code commit: `956299cecbaf619495d074d30483592a2a47ce89`.
 - Chromium/Firefox desktop and Chromium mobile viewport coverage is configured, but physical touch/gesture and device QC remain outstanding. No Staging business data was written; the E2E flow retains real Admin auth and read-only Staging API use.
 - PR #271 remains Draft/BLOCKED/unmerged. No release, deploy, Production, Cron, DB write/migration, SMS, or payment action occurred.
+
+
+### Exact final documentation head refresh — 2026-12-16
+
+- After the scroll-chain evidence refinement and documentation commits, current PR head is `fd97dc46a2fa4ad2f3e4206d5583045eb47d26f6`.
+- Automatic exact-head Staging Admin SPA Auth E2E Run [#49671890099](https://github.com/telar-lab/otragh/actions/runs/49671890099), Job #152997923936, and Backend quality Run [#49671890179](https://github.com/telar-lab/otragh/actions/runs/49671890179), Job #152997923824, both completed failure before any step; Steps API returned `[]`. No test/lint/build/security step ran. Both suites remain **NOT RUN / NOT VERIFIED**.
+- No blind retry. Continue through the separate authorized Mac/private-CI validation path; do not dispatch release workflows. PR #271 remains OPEN / DRAFT / BLOCKED / unmerged.
