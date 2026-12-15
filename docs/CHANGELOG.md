@@ -1758,3 +1758,10 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Both runs completed as failure before any step; the Jobs Steps API returned `[]`. No workflow step executed. This remains a runner/job-startup blocker; no code-test failure or PASS is inferred.
 - The backend quality workflow is configured for every PR without path filters; the Staging Admin SPA E2E workflow is path-filtered to its script/workflow files. The current head includes the script refinement and docs; both workflows were observed on this exact SHA.
 - No blind rerun. The PR stays OPEN / DRAFT / BLOCKED / unmerged pending authorized exact-head private/Mac CI and physical-device QC.
+
+
+### Regression-scope guard added — 2026-12-16
+
+- Extended `src/adminTableScrolling.test.ts` with a structural regression guard: exactly two `admin-data-table-scroll` wrappers may exist (Customers and Sales History); the recent-orders table must retain its existing `overflow-x-auto` wrapper; and the daily Z-report table must remain inside `print-only-container`.
+- The guard was reviewed against the current AdminDashboard JSX (recent orders around lines 4763–4774; customer scroller around 6051; sales-history scroller around 6583; Z-report print table around 8880–8941). This is source-structure evidence only; it is not browser/print execution.
+- New test code commit: `6c273470bef127e0dedaf1edcda0333fd3e936c2`. Execution remains pending exact-head CI on the authorized private/Mac path; no PASS is claimed.
