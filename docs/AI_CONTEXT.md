@@ -1192,3 +1192,11 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 - After the scroll-chain evidence refinement and documentation commits, current PR head is `fd97dc46a2fa4ad2f3e4206d5583045eb47d26f6`.
 - Automatic exact-head Staging Admin SPA Auth E2E Run [#49671890099](https://github.com/telar-lab/otragh/actions/runs/49671890099), Job #152997923936, and Backend quality Run [#49671890179](https://github.com/telar-lab/otragh/actions/runs/49671890179), Job #152997923824, both completed failure before any step; Steps API returned `[]`. No test/lint/build/security step ran. Both suites remain **NOT RUN / NOT VERIFIED**.
 - No blind retry. Continue through the separate authorized Mac/private-CI validation path; do not dispatch release workflows. PR #271 remains OPEN / DRAFT / BLOCKED / unmerged.
+
+
+### Follow-up exact-head CI refresh — 2026-12-16
+
+- Documentation checkpoint head `00fd163cbad31642cfce4562ba34240c96cdb13e` was automatically validated by Backend quality Run [#49671998239](https://github.com/telar-lab/otragh/actions/runs/49671998239), Job #152998309589, and Staging Admin SPA Auth E2E Run [#49671998037](https://github.com/telar-lab/otragh/actions/runs/49671998037), Job #152998309541.
+- Both runs completed as failure before any step; the Jobs Steps API returned `[]`. No workflow step executed. This remains a runner/job-startup blocker; no code-test failure or PASS is inferred.
+- The backend quality workflow is configured for every PR without path filters; the Staging Admin SPA E2E workflow is path-filtered to its script/workflow files. The current head includes the script refinement and docs; both workflows were observed on this exact SHA.
+- No blind rerun. The PR stays OPEN / DRAFT / BLOCKED / unmerged pending authorized exact-head private/Mac CI and physical-device QC.
