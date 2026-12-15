@@ -1,3 +1,20 @@
+# وضعیت اجرایی زنده — 2026-12-15 (PR #271 / CI allocation blocker)
+
+> این Snapshot نتیجه آخرین بررسی exact-head پیش از همین ثبت مستنداتی را ثبت می‌کند. Commit مستنداتی جدید، SHA را تغییر می‌دهد و CI باید روی Head حاصل دوباره بررسی شود.
+
+- PR #271 باز، Draft و unmerged؛ branch `fix/271-admin-table-scroll-containers`; base `develop`.
+- Head بررسی‌شده: `b00b2cde29e4648abd563de18630e39c88623071`.
+- Exact-head Run [#49549935920](https://github.com/telar-lab/otragh/actions/runs/49549935920) با failure خاتمه یافت. Job #152561135373 (Format, analyse, migrate, test) هیچ Step اجراشده‌ای گزارش نکرد؛ Jobs API مقدار `steps: null` و Job Steps API آرایه خالی برگرداند.
+- بنابراین اجرای checkout، secret scan، PHP/Node setup، Composer/npm install، lint، frontend tests/build، backend quality، MySQL/InnoDB و audit روی این SHA اثبات نشده است. CI سبز نیست؛ failure به کد نسبت داده نمی‌شود.
+- Exact-head قبلی #49547697593 روی SHA `8cc29c141f1f14b631615d844d1249cea5670554` نیز بدون Step failure شد و log با `BlobNotFound` قابل دریافت نبود.
+- Workflow `.github/workflows/backend-quality.yml` quality-only است و روی PR اجرا می‌شود؛ workflowهای cPanel مسیر release/publish هستند و به‌عنوان fallback اجرا نمی‌شوند.
+- Issue خصوصی Engineering System [#29](https://github.com/telar-lab/engineering-system/issues/29) مسیر CI خصوصی و رایگان validation-only را دنبال می‌کند؛ علت دقیق billing/account در شواهد فعلی اثبات نشده است.
+- کد اولیه UI و تست ساختاری موجودند؛ تست رفتاری مرورگر (desktop/mobile, touch, wheel, keyboard, scroll chaining, sticky header)، lint/test/build و Staging QC هنوز NOT RUN / NOT VERIFIED هستند.
+- هیچ Merge، Staging deploy، Release یا Production mutation انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+- پس از ثبت این Snapshot، SHA جدید مستنداتی ایجاد می‌شود؛ exact-head CI آن باید refresh شود. سپس گیت‌های کامل روی مسیر جایگزین مجاز اجرا، تست رفتاری مرورگر تکمیل و فقط پس از عبور گیت‌ها Staging QC برنامه‌ریزی شود.
+
+---
+
 # وضعیت اجرایی زنده — 2026-12-15 (PR #271 exact-head refresh)
 
 > این Snapshot جدیدترین وضعیت بررسی‌شده است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد.
