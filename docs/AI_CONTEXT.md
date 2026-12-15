@@ -1,3 +1,19 @@
+# وضعیت اجرایی زنده — 2026-12-15 (PR #271 exact-head refresh)
+
+> این Snapshot جدیدترین وضعیت بررسی‌شده است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد.
+
+- PR #271 باز، Draft، unmerged و BLOCKED است؛ branch: `fix/271-admin-table-scroll-containers`; base: `develop`.
+- آخرین Head بررسی‌شده پیش از این ثبت: `8cc29c141f1f14b631615d844d1249cea5670554`.
+- Exact-head Run [#49547697593](https://github.com/telar-lab/otragh/actions/runs/49547697593) روی SHA بالا با failure خاتمه یافته؛ Job #152553247338 (Format, analyse, migrate, test) حدود ۲ ثانیه پس از شروع تمام شده است. Jobs API مقدار `steps: []` و Job Steps API نیز آرایه خالی برگردانده‌اند؛ دریافت log با `BlobNotFound` شکست خورده است.
+- این نتیجه اثبات اجرای هیچ‌یک از مراحل checkout، secret scan، PHP/Node setup، Composer/npm install، lint، frontend tests/build، backend quality، MySQL/InnoDB یا audit نیست. Failure را به کد نسبت نمی‌دهیم و PASS هم نیست.
+- Workflow `.github/workflows/backend-quality.yml` ذاتاً quality-only است و روی PR اجرا می‌شود؛ شامل frontend و backend و MySQL gates است. Workflowهای cPanel جداگانه release/publish هستند و نباید به‌عنوان fallback validation اجرا شوند.
+- شواهد قبلی Runner allocation probe با تنها یک echo step نیز empty-step failure داشت؛ علت دقیق billing/account هنوز اثبات نشده است. Issue خصوصی Engineering System #29 مسیر CI جایگزین را جداگانه پیگیری می‌کند.
+- اصلاح UI در کد اولیه موجود است، اما تست رفتاری مرورگر (desktop/mobile, touch, wheel, keyboard, scroll chaining, sticky header)، lint/test/build و Staging QC هنوز NOT RUN / NOT VERIFIED هستند.
+- هیچ Merge، Staging deploy، Release یا Production mutation انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+- ادامه: اجرای گیت‌ها روی exact head از مسیر CI خصوصی validation-only پس از تأیید Issue #29؛ سپس تست مرورگر و در صورت عبور گیت‌ها، برنامه‌ریزی Staging QC. تا آن زمان PR/Issue #271 باز و Draft می‌ماند.
+
+---
+
 # وضعیت اجرایی به‌روزشده — 2026-12-15 (Runner isolation / PR #271)
 
 > این Snapshot بر بخش‌های تاریخی پایین‌تر اولویت دارد؛ پیش از هر اقدام مجدداً GitHub را Refresh کنید.
