@@ -1,3 +1,14 @@
+## [Unreleased] — اسکرول مستقل جدول‌های مشتریان و سوابق فروش — 2026-12-15
+
+- Issue #271: جدول فهرست مشتریان و جدول سوابق فروش/فاکتورها در ناحیه‌های مستقل با اسکرول عمودی و افقی قرار گرفتند.
+- برای جلوگیری از فشرده‌شدن ستون‌ها، حداقل عرض متناسب با هر جدول تعریف شد؛ هدر ستون‌ها هنگام پیمایش عمودی sticky می‌ماند.
+- ناحیه‌ها نام دسترس‌پذیر، نقش region، امکان focus با صفحه‌کلید، focus-visible، overscroll containment و scrollbar قابل مشاهده دارند.
+- جدول آخرین سفارشات (حداکثر ۱۰ مورد) و جدول چاپ گزارش روزانه عمداً خارج از تغییر هستند؛ اسکرول کلی صفحه و modalها دست‌نخورده‌اند.
+- تست ساختاری در src/adminTableScrolling.test.ts افزوده شد؛ تست، lint و build هنوز اجرا نشده‌اند و وضعیت NOT RUN / NOT VERIFIED است. visual/mobile/keyboard QA و Staging QC باقی است.
+- فقط فرانت‌اند/CSS تغییر کرده؛ هیچ API، DB، سفارش، پرداخت، پیامک، Staging یا Production تغییری انجام نشده است.
+
+---
+
 ## [Unreleased] — تکمیل Handoff و ثبت Checkout Session Investigation — 2026-12-10
 
 - PR #244 با merge commit `1abcc52931d561a3c7eea4edd33d51e88a67a4be` ادغام شد؛ چهار فایل مستنداتی شامل AI_CONTEXT، CHANGELOG، Staging Release Handoff و سند مستقل Checkout Session Investigation به‌روز/اضافه شدند.
