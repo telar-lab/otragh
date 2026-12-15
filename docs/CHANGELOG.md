@@ -1,3 +1,10 @@
+## 2026-12-15 — Issue #271: Hosted Runner isolation evidence
+
+- Exact-head PR quality run #49546603989 on `c5be18b6f531c54f975f1909fcda41b6d0227107` failed before any reported step (`steps: []`); job logs were unavailable (`BlobNotFound`). No npm, frontend, backend, or MySQL gate execution is proven.
+- The independent minimal runner probe (single `echo "runner-assigned"` step) also failed with no reported steps in Run #49418941882, Attempt 2; logs were unavailable.
+- The repeated empty-step pattern strongly indicates a hosted-runner/job-startup or allocation blocker, but does not prove a specific billing/account cause.
+- No further blind retries, release workflow, merge, staging deployment, or production mutation. PR #271 remains Draft / BLOCKED pending a permitted validation-only runner/environment and exact-head quality/browser QC.
+
 ## [Unreleased] — اسکرول مستقل جدول‌های مشتریان و سوابق فروش — 2026-12-15
 
 - Issue #271: جدول فهرست مشتریان و جدول سوابق فروش/فاکتورها در ناحیه‌های مستقل با اسکرول عمودی و افقی قرار گرفتند.
