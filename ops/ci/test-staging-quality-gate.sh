@@ -10,6 +10,23 @@ cat > "$TMP/bin/gh" <<'MOCK_GH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "${1:-}" == "api" ]] || exit 90
+shift
+[[ "${1:-}" == "--method" && "${2:-}" == "GET" ]] || exit 91
+shift 2
+[[ "${1:-}" == "repos/telar-lab/otragh/actions/workflows/backend-quality.yml/runs" ]] || exit 92
+shift
+declare -A params=()
+while (($#)); do
+  [[ "${1:-}" == "-f" && -n "${2:-}" ]] || exit 93
+  key="${2%%=*}"
+  value="${2#*=}"
+  params["$key"]="$value"
+  shift 2
+done
+[[ "${params[head_sha]:-}" == "$GITHUB_SHA" ]] || exit 94
+[[ "${params[event]:-}" == "push" ]] || exit 95
+[[ "${params[status]:-}" == "completed" ]] || exit 96
+[[ "${params[per_page]:-}" == "100" ]] || exit 97
 cat "$QUALITY_RUNS_FIXTURE"
 MOCK_GH
 chmod +x "$TMP/bin/gh"
