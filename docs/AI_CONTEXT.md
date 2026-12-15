@@ -1173,3 +1173,18 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+## 2026-12-16 — PR #271 browser-scroll coverage update (latest checkpoint)
+
+- PR: [#271](https://github.com/telar-lab/otragh/pull/271), branch `fix/271-admin-table-scroll-containers`, base `develop`, remains OPEN / DRAFT / BLOCKED / unmerged.
+- Latest head: `f24b41de391194e7a6457b18bfcece9348bebc5d`.
+- Added browser-level checks to `ops/ci/staging-admin-spa-auth-e2e.mjs`, reusing the existing Staging-backed Admin SPA E2E workflow. It navigates to the actual Customers and Sales History tabs and injects deterministic rows into the browser DOM only (no Staging business records are written).
+- Assertions cover real horizontal/vertical overflow, focusable region + ArrowDown scrolling, vertical/horizontal wheel input, sticky table header positioning, and computed `overscroll-behavior-y: contain` plus ancestor scroll-position checks at the inner scroll boundary.
+- Intended browser matrix: Chromium + Firefox desktop viewport; Chromium mobile viewport. This is automated viewport coverage, not physical-device/touch-gesture QC.
+- The script selectors were checked against the exact PR branch JSX: region labels `فهرست مشتریان` and `سوابق فروش و فاکتورها`, navigation labels `مدیریت مشتریان` and `سوابق و فیلتر فروش`, and the mobile menu label `منوی مدیریت` are present. The scroller CSS in `src/index.css` sets `overflow:auto`, `overscroll-behavior:contain`, `max-height:min(65vh,42rem)`, focus-visible outline, and sticky headers.
+- The test output was corrected not to claim focus-visible was asserted; it reports keyboard focus/scroll only.
+- Exact-head Backend quality Run [#49670081471](https://github.com/telar-lab/otragh/actions/runs/49670081471), Job #152991536105, and Staging Admin SPA E2E Run [#49670081426](https://github.com/telar-lab/otragh/actions/runs/49670081426), Job #152991536450, both ended failure with `steps: []`. No workflow step ran. Thus the new browser tests are **NOT RUN / NOT VERIFIED**; this is not evidence that the test code failed.
+- No blind retry was initiated after the repeated runner-startup/step-allocation failures. The CI issue is being handled separately on the Mac/CI workstream.
+- Remaining acceptance: execute the exact-head full quality and Playwright matrix successfully; inspect artifacts/logs; perform real touch/gesture and physical-device QC; ensure no regressions to unrelated tables, modal scrolling, or page-level scroll; then perform issue-specific Staging QC only after all Issue #33 prerequisites are satisfied.
+- No merge, workflow release dispatch, package/publish, Staging deployment, Production action, Cron, DB, Runtime, Migration, SMS, or payment operation was performed.
