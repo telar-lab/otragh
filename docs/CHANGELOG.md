@@ -1,5 +1,15 @@
 ## [Unreleased] — Fail-closed exact-SHA Staging release gate — 2026-12-15
 
+- `.github/workflows/backend-cpanel.yml` اکنون پیش از build/package/publish، تست مثبت/منفی قرارداد Release Gate را اجرا و سپس وجود اجرای موفق `backend-quality.yml` را برای همان `GITHUB_SHA`، روی رویداد `push` شاخه `develop` و با وضعیت `completed/success` الزامی می‌کند.
+- منطق بررسی در `ops/ci/require-exact-quality-run.sh` جدا شده است؛ `ops/ci/test-staging-quality-gate.sh` سناریوهای پذیرش exact SHA و رد SHA اشتباه، branch اشتباه، event اشتباه، run ناتمام، failure و نبود run را پوشش می‌دهد.
+- در نبود شاهد دقیق، اجرای انتشار با خطای صریح متوقف می‌شود؛ CI مربوط به PR، موفقیت SHA دیگر یا صرفاً اجرای workflow انتشار جایگزین این مدرک نیست.
+- دسترسی Workflow به `actions: read` افزوده شده و `contents: write` برای انتشار deploy branch حفظ شده است.
+- کد و تست به PR مستقل و Draft ارائه می‌شوند؛ تست محلی در این محیط اجرا نشده و اعتبار عملیاتی تا اجرای CI مثبت/منفی و exact-head، NOT VERIFIED است. هیچ dispatch، package، deploy، Cron، DB یا Runtime تغییری انجام نشده است.
+
+---
+
+## [Unreleased] — Fail-closed exact-SHA Staging release gate — 2026-12-15
+
 - `.github/workflows/backend-cpanel.yml` اکنون پیش از هر مرحله build/package/publish وجود یک اجرای موفق و کامل `backend-quality.yml` را برای همان `GITHUB_SHA`، روی رویداد `push` شاخه `develop` و با وضعیت `completed/success` الزامی می‌کند.
 - در نبود شاهد دقیق، اجرای انتشار با خطای صریح متوقف می‌شود؛ CI مربوط به PR، موفقیت SHA دیگر یا صرفاً اجرای workflow انتشار جایگزین این مدرک نیست.
 - دسترسی Workflow به `actions: read` محدود شده و مجوز `contents: write` فقط برای انتشار deploy branch حفظ شده است.
