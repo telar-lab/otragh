@@ -1,3 +1,17 @@
+# وضعیت اجرایی به‌روزشده — 2026-12-15 (Runner isolation / PR #271)
+
+> این Snapshot بر بخش‌های تاریخی پایین‌تر اولویت دارد؛ پیش از هر اقدام مجدداً GitHub را Refresh کنید.
+
+- PR #271 باز، Draft و BLOCKED است؛ آخرین SHA کد/مستندات پیش از این ثبت: `c5be18b6f531c54f975f1909fcda41b6d0227107`.
+- Exact-head Run [#49546603989](https://github.com/telar-lab/otragh/actions/runs/49546603989) روی همین SHA با failure خاتمه یافته است. Job #152549419798 نتیجه failure دارد و Jobs API مقدار `steps: []` را برمی‌گرداند؛ دریافت لاگ `BlobNotFound` است. اجرای npm/Frontend/Backend/MySQL gates اثبات نشده است.
+- برای جداسازی Runner از کد، Workflow حداقلی [Runner allocation probe](https://github.com/telar-lab/otragh/blob/diag/runner-allocation-probe/.github/workflows/runner-allocation-probe.yml) بررسی شد. تنها Step آن `echo "runner-assigned"` است. Run [#49418941882](https://github.com/telar-lab/otragh/actions/runs/49418941882)، Attempt 2، Job #152121933618 نیز failure و `steps: []` دارد؛ log آن نیز `BlobNotFound` است.
+- تکرار الگوی empty-step failure در Workflow حداقلی و Quality Workflow، شواهد قوی‌تری از مانع Hosted Runner / Job startup یا allocation می‌دهد؛ علت دقیق Billing/Usage یا تنظیمات حساب اثبات نشده است.
+- از Retryهای کور بیشتر تا روشن‌شدن وضعیت Runner خودداری شود. مسیرهای cPanel همچنان release/publish هستند و به‌عنوان validation fallback اجرا نشوند.
+- هیچ Merge، Release، Staging deploy یا Production mutation انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+- ادامه: Runner یا محیط مجاز validation-only؛ سپس تمام quality gates روی exact head، تست رفتاری scroll در مرورگر موبایل/دسکتاپ، و Staging QC. تا آن زمان Issue/PR #271 باز و Draft است.
+
+---
+
 # وضعیت جاری توسعه — 2026-12-15
 
 > این بخش Snapshot تاریخ‌دار است؛ وضعیت زنده Branch/PR/CI باید پیش از هر اقدام از GitHub Refresh شود.
