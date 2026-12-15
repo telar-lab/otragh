@@ -5,7 +5,7 @@ set -euo pipefail
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 : "${GITHUB_SHA:?GITHUB_SHA is required}"
 
-quality_runs="$(gh api \
+quality_runs="$(gh api --method GET \
   "repos/${GITHUB_REPOSITORY}/actions/workflows/backend-quality.yml/runs" \
   -f "head_sha=${GITHUB_SHA}" \
   -f "event=push" \
