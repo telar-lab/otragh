@@ -4,10 +4,14 @@ name: Backend quality gates
 on:
   # Run on every PR; path filters are intentionally forbidden for the quality gate.
   pull_request:
-  # Run on every push to Develop; path filters are intentionally forbidden.
+  # Run on pushes to Develop that can affect code or build output.
+  # Documentation-only pushes are skipped to avoid unnecessary CI usage.
   push:
     branches:
       - develop
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
 
 permissions:
   contents: read
