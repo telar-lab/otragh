@@ -26,12 +26,12 @@ test('recent orders and daily Z-report print tables remain outside the new scrol
 
   assert.match(
     dashboardSource,
-    /آخرین سفارشات ثبت‌شده[\\s\\S]*?<div className="overflow-x-auto">\\s*<table className="w-full text-right text-xs">/,
+    /آخرین سفارشات ثبت‌شده[\s\S]*?<div className="overflow-x-auto">\s*<table className="w-full text-right text-xs">/,
     'the recent-orders table must retain its existing horizontal-scroll wrapper',
   );
   assert.match(
     dashboardSource,
-    /<div className="print-only-container">[\\s\\S]*?<table className="w-full text-right text-\\[9px\\]">/,
+    /<div className="print-only-container">[\s\S]*?<table className="w-full text-right text-\[9px\]">/,
     'the daily Z-report print table must remain in its dedicated print container',
   );
 });
