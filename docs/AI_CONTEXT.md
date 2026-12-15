@@ -1,3 +1,15 @@
+# وضعیت جاری توسعه — 2026-12-15
+
+> این بخش Snapshot تاریخ‌دار است؛ وضعیت زنده Branch/PR/CI باید پیش از هر اقدام از GitHub Refresh شود.
+
+- Issue #271: شاخه fix/271-admin-table-scroll-containers؛ اصلاح فقط دو جدول بلند فهرست مشتریان و سوابق فروش/فاکتورها در حال آماده‌سازی PR است.
+- تست ساختاری src/adminTableScrolling.test.ts افزوده شده؛ اجرای تست/lint/build و visual QA هنوز تأیید نشده است. وضعیت NOT RUN / NOT VERIFIED.
+- Issue/PR #272 (POS quantity-card overflow) و PR #278 (آیکون موتورسیکلت) همچنان Draft و نیازمند تست واقعی و QC بصری هستند؛ هیچ‌کدام ادغام نشده‌اند.
+- GitHub Actions Runner allocation همچنان مانع اجرای تست خودکار است؛ این مانع توسعه را متوقف نمی‌کند اما تست اجرا‌نشده PASS محسوب نمی‌شود.
+- Production و deploy/production همچنان FROZEN / NO TOUCH هستند؛ هیچ Staging/Production یا داده واقعی در این تغییر لمس نشده است.
+
+---
+
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.
