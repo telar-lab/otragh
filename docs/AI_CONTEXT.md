@@ -1185,3 +1185,10 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 - Static review confirms that the test fixture inserts rows in the browser DOM only. It does not create or modify Staging business records. The test flow still uses real Staging Admin authentication and read-only dashboard/API requests.
 - Remaining acceptance: run the exact final PR head through complete quality gates and the Playwright matrix on the authorized Mac/private CI path; inspect logs/artifacts; perform real-device touch/gesture and regression QC for the last-10-orders table, daily report print table, modals, and page-level scrolling; then issue-specific Staging QC only after all Issue #33 prerequisites are satisfied.
 - No merge, release dispatch, package/publish, Staging deployment, Production action, Cron, DB write/migration, Runtime, SMS, or payment operation was performed. Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+
+### Exact final documentation head refresh — 2026-12-16
+
+- After the scroll-chain evidence refinement and documentation commits, current PR head is `fd97dc46a2fa4ad2f3e4206d5583045eb47d26f6`.
+- Automatic exact-head Staging Admin SPA Auth E2E Run [#49671890099](https://github.com/telar-lab/otragh/actions/runs/49671890099), Job #152997923936, and Backend quality Run [#49671890179](https://github.com/telar-lab/otragh/actions/runs/49671890179), Job #152997923824, both completed failure before any step; Steps API returned `[]`. No test/lint/build/security step ran. Both suites remain **NOT RUN / NOT VERIFIED**.
+- No blind retry. Continue through the separate authorized Mac/private-CI validation path; do not dispatch release workflows. PR #271 remains OPEN / DRAFT / BLOCKED / unmerged.
