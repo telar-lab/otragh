@@ -132,7 +132,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     while (ancestor) {
       const style = getComputedStyle(ancestor);
       if (/(auto|scroll)/.test(style.overflowY) && ancestor.scrollHeight > ancestor.clientHeight) {
-        positions.push({ node: ancestor, top: ancestor.scrollTop });
+        positions.push(ancestor.scrollTop);
         if (ancestor.scrollTop < ancestor.scrollHeight - ancestor.clientHeight - 1) {
           hasScrollableAncestorRoom = true;
         }
@@ -141,7 +141,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     }
     const root = document.scrollingElement;
     if (root) {
-      positions.push({ node: root, top: root.scrollTop });
+      positions.push(root.scrollTop);
       if (root.scrollTop < root.scrollHeight - root.clientHeight - 1) {
         hasScrollableAncestorRoom = true;
       }
@@ -153,11 +153,21 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   await page.mouse.move(box.x + Math.min(box.width / 2, 100), box.y + Math.min(box.height / 2, 80));
   await page.mouse.wheel(0, 600);
   await page.waitForTimeout(100);
-  const chainAfter = await region.evaluate((element, before) => ({
-    positions: before.positions.map(({ node }) => node.scrollTop),
-    overscrollY: getComputedStyle(element).overscrollBehaviorY,
-  }), chainBefore);
-  const ancestorMoved = chainBefore.positions.some((item, index) => Math.abs(chainAfter.positions[index] - item.top) > 0);
+  const chainAfter = await region.evaluate((element) => {
+    const positions = [];
+    let ancestor = element.parentElement;
+    while (ancestor) {
+      const style = getComputedStyle(ancestor);
+      if (/(auto|scroll)/.test(style.overflowY) && ancestor.scrollHeight > ancestor.clientHeight) {
+        positions.push(ancestor.scrollTop);
+      }
+      ancestor = ancestor.parentElement;
+    }
+    const root = document.scrollingElement;
+    if (root) positions.push(root.scrollTop);
+    return positions;
+  });
+  const ancestorMoved = chainBefore.positions.some((top, index) => Math.abs(chainAfter[index] - top) > 0);
   if (chainBefore.overscrollY !== 'contain') {
     throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} does not contain vertical scroll chaining.`);
   }
