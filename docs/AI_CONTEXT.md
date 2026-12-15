@@ -2,10 +2,10 @@
 
 > این بخش Snapshot تاریخ‌دار است؛ وضعیت زنده Branch/PR/CI باید پیش از هر اقدام از GitHub Refresh شود.
 
-- Issue/PR #271: شاخه fix/271-admin-table-scroll-containers؛ PR #271 با وضعیت Draft و head SHA b5265ad8c9fa9fc1caf6d7ecf802ffc1bf2a579f باز است؛ اصلاح فقط دو جدول بلند فهرست مشتریان و سوابق فروش/فاکتورها را شامل می‌شود.
+- Issue/PR #271: شاخه fix/271-admin-table-scroll-containers؛ PR #271 باز و Draft است. کد UI در SHA `ce53de67764d7f48e864883a100c9eca2a631458` ثبت شده و CI دقیق آن در Run #49537824861 با failure خاتمه یافته، اما Job #152518723281 با `runner_id=0`، بدون runner name و بدون Step (`steps=[]`) ثبت شده است؛ بنابراین اجرای تست/lint/build اثبات نشده و این failure به خطای کد نسبت داده نمی‌شود. گزارش کامل وضعیت در Handoff مورخ 2026-12-15 ثبت شد.
 - تست ساختاری src/adminTableScrolling.test.ts افزوده شده؛ اجرای تست/lint/build و visual QA هنوز تأیید نشده است. وضعیت NOT RUN / NOT VERIFIED.
 - Issue/PR #272 (POS quantity-card overflow) و PR #278 (آیکون موتورسیکلت) همچنان Draft و نیازمند تست واقعی و QC بصری هستند؛ هیچ‌کدام ادغام نشده‌اند.
-- GitHub Actions Runner allocation همچنان مانع اجرای تست خودکار است؛ این مانع توسعه را متوقف نمی‌کند اما تست اجرا‌نشده PASS محسوب نمی‌شود.
+- GitHub Actions برای exact head بالا Job را بدون تخصیص Runner شروع نکرده است؛ علت دقیق این Run از log قابل بازیابی نبود. شواهد قبلی Billing/Usage در Continuity Log فقط احتمال محدودیت اعتبار included compute را مطرح می‌کند و علت دقیق این Run را به‌تنهایی ثابت نمی‌کند. تست اجرا‌نشده PASS محسوب نمی‌شود.
 - Production و deploy/production همچنان FROZEN / NO TOUCH هستند؛ هیچ Staging/Production یا داده واقعی در این تغییر لمس نشده است.
 
 ---
