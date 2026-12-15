@@ -5231,7 +5231,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         }}
                         className={`p-3 rounded-xl border text-right transition-all flex flex-col relative group ${
                           isKg
-                            ? 'min-h-0 overflow-visible gap-2'
+                            ? 'min-h-0 min-w-0 max-w-full overflow-hidden gap-2'
                             : 'justify-between min-h-[116px] overflow-hidden'
                         } ${
                           item.isAvailable 
@@ -5269,7 +5269,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </p>
                         </div>
 
-                        <div className="w-full mt-2 pt-2 border-t border-slate-900/5 space-y-2">
+                        <div className="w-full min-w-0 max-w-full mt-2 pt-2 border-t border-slate-900/5 space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-black text-xs text-slate-900 bg-white/70 px-2 py-0.5 rounded-lg border border-slate-200/60 shadow-2xs inline-block">
                               {formatMoneyValue(item.price, displayUnit)}{' '}
