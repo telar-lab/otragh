@@ -1,3 +1,29 @@
+# وضعیت اجرایی زنده — 2026-12-15 (PR #271 browser scroll coverage / security review)
+
+> این Snapshot جدیدترین وضعیت بررسی‌شده است؛ بر Snapshotهای تاریخی پایین‌تر اولویت دارد. SHA و Runها پیش از اقدام بعدی باید از GitHub refresh شوند.
+
+## PR #271 — Admin table scrolling
+- PR باز، Draft، unmerged و BLOCKED است؛ base شاخه `develop` با SHA زمان این ثبت `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`.
+- آخرین Head کد/تست قبل از این commit مستنداتی: `5d69283f8df7b69acab49ddaa2cd51540405257e`.
+- علاوه بر تست ساختاری موجود، `ops/ci/staging-admin-spa-auth-e2e.mjs` گسترش یافته تا دو scroll region واقعی پنل مشتریان و سوابق فروش را با fixtureهای DOM-only (۸۰ ردیف؛ بدون نوشتن داده کسب‌وکار در Staging) بررسی کند.
+- ماتریس خودکار: overflow افقی/عمودی، focus و ArrowDown، wheel در هر دو محور، sticky header و بررسی scroll chaining؛ Chromium و Firefox در viewport دسکتاپ، Chromium در viewport موبایل.
+- Workflow موجود `staging-admin-spa-auth-e2e.yml` همان script را با Playwright روی SPA پیشنهادی و Staging API proxy اجرا می‌کند؛ workflow انتشار/Deploy جدیدی ساخته یا اجرا نشده است.
+- Exact-head Run [#49613701851](https://github.com/telar-lab/otragh/actions/runs/49613701851) (Staging Admin SPA Auth E2E, Job #152789682687) و Run [#49613701850](https://github.com/telar-lab/otragh/actions/runs/49613701850) (Backend quality, Job #152789684438) هر دو failure قبل از اجرای Stepها داشتند؛ Job Steps API برابر `[]` است. بنابراین Playwright، lint، test و build روی این Head اثبات نشده‌اند؛ تست رفتاری جدید **NOT RUN / NOT VERIFIED** است، نه شکست تست.
+- Manual touch/gesture و QC واقعی روی دستگاه همچنان باقی است. PR نباید Merge یا Deploy شود تا مسیر validation مجاز روی exact SHA، تست مرورگر و گیت‌های پذیرش تکمیل شوند.
+
+## Security — PR #255
+- PR #255 روی Develop باز و merge نشده؛ exact head `112e24e704980020f3479afe79d87287a0e03c42`، دو commit ahead و صفر behind نسبت به Develop فعلی در زمان بررسی.
+- تنها `backend/composer.lock` تغییر کرده؛ `backend/composer.json` ثابت است. نسخه‌های resolved: Laravel `13.46.0`, Guzzle `8.7.0`, PSR-7 `3.6.1`, CommonMark `2.10.12`.
+- Exact-head Run [#48842260009](https://github.com/telar-lab/otragh/actions/runs/48842260009) SUCCESS با 23 Step؛ Composer Audit بدون advisory، PHPUnit 396 passed / 2,371 assertions، frontend type-check/tests/build، سه MySQL 8.4/InnoDB gate و npm production audit با high=0 / critical=0.
+- بازبینی فنی مستقل به‌شکل COMMENT در PR ثبت شده؛ این formal human approval نیست. Reviewer درخواست‌شده همچنان باید review کند و پس از Merge، Develop CI تازه الزامی است. PR #259 برای Main مستقل باقی می‌ماند.
+
+## Release boundary
+- PR #279 هنوز Draft/BLOCKED است تا exact-head quality proof معتبر شود؛ failureهای بدون Step به معنی PASS یا شکست کد نیستند.
+- Issue #33 هنوز به شاهد تازه poller command/schedule، دو DB preflight فقط‌خواندنی با نتیجه صفر، approval خصوصی برای package SHA دقیق، و Runtime/issue-specific QC نیاز دارد.
+- هیچ Staging package/publish، workflow dispatch، DB write/migration، Cron، Runtime، پرداخت، پیامک یا Production operation در این ادامه انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+
+---
+
 # وضعیت اجرایی زنده — 2026-12-15 (PR #271 / CI allocation blocker)
 
 > این Snapshot نتیجه آخرین بررسی exact-head پیش از همین ثبت مستنداتی را ثبت می‌کند. Commit مستنداتی جدید، SHA را تغییر می‌دهد و CI باید روی Head حاصل دوباره بررسی شود.
