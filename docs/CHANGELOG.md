@@ -1,3 +1,14 @@
+## 2026-12-15 — PR #271 exact-head CI refresh
+
+- آخرین Head بررسی‌شده: `8cc29c141f1f14b631615d844d1249cea5670554`; exact-head Workflow Run [#49547697593](https://github.com/telar-lab/otragh/actions/runs/49547697593) با failure خاتمه یافت.
+- Job #152553247338 حدود ۲ ثانیه اجرا شد؛ Jobs API و Job Steps API هر دو هیچ Step اجراشده‌ای گزارش نکردند؛ Job log با `BlobNotFound` قابل دریافت نبود.
+- بنابراین هیچ checkout/install/lint/test/build/backend/MySQL/audit gate اجراشدن یا PASS شدنش اثبات نشده است. این failure به کد نسبت داده نمی‌شود؛ CI همچنان BLOCKED / NOT VERIFIED است.
+- Workflow کیفیت PR، شامل frontend و backend و MySQL، از workflowهای cPanel release/publish تفکیک شده است؛ هیچ release workflow برای تست جایگزین اجرا نشد.
+- Issue خصوصی Engineering System #29 مسیر CI جایگزین validation-only را دنبال می‌کند؛ پس از فراهم‌شدن مسیر خصوصی و رایگان، تمام گیت‌ها باید روی exact SHA اجرا شوند.
+- PR #271 باز و Draft باقی می‌ماند؛ تست رفتاری مرورگر و Staging QC انجام نشده‌اند. هیچ Merge، Staging deploy یا Production mutation انجام نشده است.
+
+---
+
 ## 2026-12-15 — Issue #271: Hosted Runner isolation evidence
 
 - Exact-head PR quality run #49546603989 on `c5be18b6f531c54f975f1909fcda41b6d0227107` failed before any reported step (`steps: []`); job logs were unavailable (`BlobNotFound`). No npm, frontend, backend, or MySQL gate execution is proven.
