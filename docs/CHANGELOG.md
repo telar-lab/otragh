@@ -1725,3 +1725,12 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+## 2026-12-16 — PR #271 browser-scroll test preparation
+
+- Extended `ops/ci/staging-admin-spa-auth-e2e.mjs` with DOM-fixture-based browser checks for the Customers and Sales History scroll regions: two-axis overflow, keyboard focus/ArrowDown, wheel input on both axes, sticky header, and scroll-chain containment.
+- Coverage is configured for Chromium/Firefox desktop viewports and Chromium mobile viewport. Physical touch-device testing remains outstanding.
+- Confirmed the accessible region labels and navigation controls against the PR branch JSX and the scroll-container CSS against `src/index.css`.
+- Latest head `f24b41de391194e7a6457b18bfcece9348bebc5d`. Exact-head quality Run #49670081471 and Admin SPA E2E Run #49670081426 both failed before executing any steps (`steps: []`); browser tests remain NOT RUN / NOT VERIFIED.
+- PR #271 remains Draft/Blocked. No merge or release action.
