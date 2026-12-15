@@ -43,4 +43,7 @@ test('count quantity controls retain their unit label without forcing parent ove
 test('weighted POS catalog cards use a constrained grid-item layout', () => {
   const source = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
   assert.match(source, /min-h-0 min-w-0 max-w-full overflow-hidden gap-2/);
+  assert.match(source, /w-full min-w-0 max-w-full overflow-hidden text-right bg-white p-2.5/);
+  assert.match(source, /w-full min-w-0 max-w-full overflow-hidden text-right bg-white hover:bg-slate-50/);
+  assert.match(source, /min-w-0 max-w-full bg-slate-50 p-2.5/);
 });
