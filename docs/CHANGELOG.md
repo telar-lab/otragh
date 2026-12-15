@@ -1734,3 +1734,12 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Confirmed the accessible region labels and navigation controls against the PR branch JSX and the scroll-container CSS against `src/index.css`.
 - Latest head `f24b41de391194e7a6457b18bfcece9348bebc5d`. Exact-head quality Run #49670081471 and Admin SPA E2E Run #49670081426 both failed before executing any steps (`steps: []`); browser tests remain NOT RUN / NOT VERIFIED.
 - PR #271 remains Draft/Blocked. No merge or release action.
+
+
+## 2026-12-16 — PR #271 scroll E2E review follow-up
+
+- Reviewed the current PR head `36762c9f420085086e639644015e582484c57e0d`, its two exact-head workflow runs, E2E script, workflow, CSS, and AdminDashboard JSX.
+- Both exact-head workflow jobs ended before any step (`steps: []`); log retrieval returned BlobNotFound. All CI and browser checks remain NOT RUN / NOT VERIFIED.
+- Confirmed the accessible selectors and CSS match the rendered JSX. Updated the scroll-chain E2E result to distinguish CSS containment configuration, available ancestor scroll room, and observed ancestor stability; added a guard against comparing mismatched ancestor lists. Code commit: `956299cecbaf619495d074d30483592a2a47ce89`.
+- Chromium/Firefox desktop and Chromium mobile viewport coverage is configured, but physical touch/gesture and device QC remain outstanding. No Staging business data was written; the E2E flow retains real Admin auth and read-only Staging API use.
+- PR #271 remains Draft/BLOCKED/unmerged. No release, deploy, Production, Cron, DB write/migration, SMS, or payment action occurred.
