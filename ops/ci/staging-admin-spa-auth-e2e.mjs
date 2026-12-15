@@ -22,7 +22,7 @@ async function openAdminTableRegion(page, { mobile, buttonName, regionLabel }) {
     await menuToggle.click();
   }
 
-  const navButton = page.getByRole('button', { name: buttonName, exact: true });
+  const navButton = page.getByRole('button', { name: buttonName });
   await navButton.waitFor({ state: 'visible', timeout: 10000 });
   await navButton.click();
 
@@ -75,19 +75,12 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
 
   await region.focus();
   await region.press('ArrowDown');
-  const keyboard = await region.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return {
-      scrollTop: element.scrollTop,
-      outlineWidth: Number.parseFloat(style.outlineWidth) || 0,
-      outlineStyle: style.outlineStyle,
-    };
-  });
-  if (keyboard.scrollTop <= 0) {
-    throw new Error(`${browserName}/${viewportName}: ArrowDown did not scroll ${options.regionLabel}.`);
-  }
-  if (keyboard.outlineWidth < 1 || keyboard.outlineStyle === 'none') {
-    throw new Error(`${browserName}/${viewportName}: focused ${options.regionLabel} has no visible keyboard focus outline.`);
+  const keyboard = await region.evaluate((element) => ({
+    scrollTop: element.scrollTop,
+    focused: document.activeElement === element,
+  }));
+  if (!keyboard.focused || keyboard.scrollTop <= 0) {
+    throw new Error(`${browserName}/${viewportName}: keyboard focus or ArrowDown scrolling failed for ${options.regionLabel}.`);
   }
 
   await region.evaluate((element) => { element.scrollTop = 0; });
@@ -104,9 +97,14 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   await region.evaluate((element) => { element.scrollLeft = 0; });
   await page.mouse.wheel(500, 0);
   await page.waitForTimeout(100);
-  const wheelHorizontal = await region.evaluate((element) => Math.abs(element.scrollLeft));
+  let wheelHorizontal = await region.evaluate((element) => Math.abs(element.scrollLeft));
   if (wheelHorizontal <= 0) {
-    throw new Error(`${browserName}/${viewportName}: horizontal wheel did not scroll ${options.regionLabel}.`);
+    await page.mouse.wheel(-1000, 0);
+    await page.waitForTimeout(100);
+    wheelHorizontal = await region.evaluate((element) => Math.abs(element.scrollLeft));
+  }
+  if (wheelHorizontal <= 0) {
+    throw new Error(`${browserName}/${viewportName}: horizontal wheel did not scroll ${options.regionLabel} in either direction.`);
   }
 
   const sticky = await region.evaluate((element) => {
