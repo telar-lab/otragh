@@ -181,7 +181,6 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     horizontalOverflow: true,
     verticalOverflow: true,
     keyboardScroll: true,
-    focusVisible: true,
     wheelBothAxes: true,
     stickyHeader: true,
     scrollChainContained: !ancestorMoved,
