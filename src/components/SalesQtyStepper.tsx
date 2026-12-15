@@ -144,7 +144,7 @@ export const SalesQtyStepper: React.FC<SalesQtyStepperProps> = ({
 
   return (
     <div
-      className="flex items-center gap-1"
+      className="flex flex-wrap min-w-0 max-w-full items-center gap-1"
       dir="ltr"
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
