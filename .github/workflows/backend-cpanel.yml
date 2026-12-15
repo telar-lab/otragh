@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -25,6 +26,34 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Require full quality gates for the exact source SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          quality_runs="$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/backend-quality.yml/runs" \
+            -f "head_sha=${GITHUB_SHA}" \
+            -f "event=push" \
+            -f "status=completed" \
+            -f "per_page=100")"
+
+          if ! jq -e --arg sha "${GITHUB_SHA}" '
+            any(.workflow_runs[]?;
+              .head_sha == $sha and
+              .head_branch == "develop" and
+              .event == "push" and
+              .status == "completed" and
+              .conclusion == "success"
+            )
+          ' <<< "$quality_runs" >/dev/null; then
+            echo "::error::No successful full backend-quality run exists for exact develop SHA ${GITHUB_SHA}. Staging package/publish is blocked."
+            exit 1
+          fi
+
+          echo "Full quality gates passed for exact develop SHA ${GITHUB_SHA}."
 
       - name: Reject committed secrets
         run: |
