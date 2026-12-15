@@ -1,3 +1,12 @@
+## [Unreleased] — Fail-closed exact-SHA Staging release gate — 2026-12-15
+
+- `.github/workflows/backend-cpanel.yml` اکنون پیش از هر مرحله build/package/publish وجود یک اجرای موفق و کامل `backend-quality.yml` را برای همان `GITHUB_SHA`، روی رویداد `push` شاخه `develop` و با وضعیت `completed/success` الزامی می‌کند.
+- در نبود شاهد دقیق، اجرای انتشار با خطای صریح متوقف می‌شود؛ CI مربوط به PR، موفقیت SHA دیگر یا صرفاً اجرای workflow انتشار جایگزین این مدرک نیست.
+- دسترسی Workflow به `actions: read` محدود شده و مجوز `contents: write` فقط برای انتشار deploy branch حفظ شده است.
+- این تغییر در PR مستقل و Draft ارائه می‌شود؛ تا زمان اجرای تست منفی/مثبت Workflow و تأیید exact-head CI، اعتبار عملیاتی آن NOT VERIFIED است. هیچ dispatch، package، deploy، Cron، DB یا Runtime تغییری انجام نشده است.
+
+---
+
 ## [Unreleased] — تکمیل Handoff و ثبت Checkout Session Investigation — 2026-12-10
 
 - PR #244 با merge commit `1abcc52931d561a3c7eea4edd33d51e88a67a4be` ادغام شد؛ چهار فایل مستنداتی شامل AI_CONTEXT، CHANGELOG، Staging Release Handoff و سند مستقل Checkout Session Investigation به‌روز/اضافه شدند.
