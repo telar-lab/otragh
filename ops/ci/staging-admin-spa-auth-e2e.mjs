@@ -165,9 +165,12 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     if (root) positions.push(root.scrollTop);
     return positions;
   });
+  if (chainAfter.length !== chainBefore.positions.length) {
+    throw new Error(`${browserName}/${viewportName}: scrollable ancestor set changed during the scroll-chain check.`);
+  }
   const ancestorMoved = chainBefore.positions.some((top, index) => Math.abs(chainAfter[index] - top) > 0);
   if (chainBefore.overscrollY !== 'contain') {
-    throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} does not contain vertical scroll chaining.`);
+    throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} does not configure vertical scroll containment.`);
   }
   if (chainBefore.hasScrollableAncestorRoom && ancestorMoved) {
     throw new Error(`${browserName}/${viewportName}: wheel input escaped ${options.regionLabel} and moved an ancestor.`);
@@ -183,7 +186,9 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     keyboardScroll: true,
     wheelBothAxes: true,
     stickyHeader: true,
-    scrollChainContained: !ancestorMoved,
+    scrollChainContainmentConfigured: chainBefore.overscrollY === 'contain',
+    ancestorHadScrollRoom: chainBefore.hasScrollableAncestorRoom,
+    scrollableAncestorsUnchanged: !ancestorMoved,
   }));
 }
 
