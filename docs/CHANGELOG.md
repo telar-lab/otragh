@@ -1,3 +1,13 @@
+## [Unreleased] — محدودسازی عرض کارت اقلام وزنی POS — 2026-12-15
+
+- Issue #272: کارت‌های کاتالوگ POS برای اقلام وزنی از overflow-visible به چیدمان محدودشده با min-w-0، max-w-full و overflow-hidden تغییر کردند تا آیتم Grid نتواند از مرز کارت خارج شود.
+- KgCardQty و SalesQtyStepper اکنون محدودیت عرض و امکان wrap کنترل‌شده دارند؛ منطق مقدار، گام افزایش/کاهش، قیمت و موجودی تغییر نکرده است.
+- تست رندر سمت سرور در src/posCardLayout.test.ts برای کنترل‌های kg/count و قرارداد layout کارت اضافه شد.
+- تست‌ها، lint و build در این مرحله اجرا نشده‌اند؛ تخصیص GitHub Runner پیش از اجرای step مسدود است. نتیجه PASS ادعا نمی‌شود. بررسی بصری/Staging نیز انجام نشده است.
+- تغییر فقط روی شاخه کاری و در وضعیت Draft نگه داشته می‌شود؛ Production و deploy/production دست‌نخورده‌اند.
+
+---
+
 ## [Unreleased] — تکمیل Handoff و ثبت Checkout Session Investigation — 2026-12-10
 
 - PR #244 با merge commit `1abcc52931d561a3c7eea4edd33d51e88a67a4be` ادغام شد؛ چهار فایل مستنداتی شامل AI_CONTEXT، CHANGELOG، Staging Release Handoff و سند مستقل Checkout Session Investigation به‌روز/اضافه شدند.
