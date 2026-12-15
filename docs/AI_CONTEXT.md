@@ -1,3 +1,17 @@
+# وضعیت جاری Otragh — 2026-12-15
+
+> این Snapshot فقط وضعیت قابل مشاهده در زمان ثبت را نشان می‌دهد؛ وضعیت زنده Branch/PR/CI باید پیش از اقدام بعدی دوباره از GitHub خوانده شود.
+
+- Repository: telar-lab/otragh.
+- آخرین Develop HEAD تأییدشده در آغاز کار: 59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3.
+- Issue #272 به شاخه fix/272-pos-quantity-card-overflow متصل شده است؛ تغییرات محدود به فرانت‌اند POS و کارت‌های اقلام وزنی است.
+- تست رگرسیون در commit اول شاخه ثبت شده؛ سپس اصلاحات UI در commitهای مستقل ثبت شده‌اند. تست، lint و build به علت تخصیص‌نیافتن GitHub Runner اجرا نشده‌اند؛ وضعیت اجرای تست NOT RUN / NOT VERIFIED است.
+- PR #278 (آیکون موتورسیکلت) همچنان Draft / NOT READY است؛ تست‌ها و QC بصری آن تأیید نشده‌اند.
+- هیچ تغییری روی main، deploy/staging، deploy/production، Production DB، cPanel، Cron، secrets یا Runtime انجام نشده است.
+- محدودیت Runner به‌معنی توقف توسعه نیست؛ تست‌های اجرا‌نشده نباید PASS گزارش شوند. بررسی مسیر CI جایگزین به‌صورت کار شرکتی جداگانه پیگیری می‌شود.
+
+---
+
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.
