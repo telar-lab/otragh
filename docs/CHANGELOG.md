@@ -4,7 +4,7 @@
 - برای جلوگیری از فشرده‌شدن ستون‌ها، حداقل عرض متناسب با هر جدول تعریف شد؛ هدر ستون‌ها هنگام پیمایش عمودی sticky می‌ماند.
 - ناحیه‌ها نام دسترس‌پذیر، نقش region، امکان focus با صفحه‌کلید، focus-visible، overscroll containment و scrollbar قابل مشاهده دارند.
 - جدول آخرین سفارشات (حداکثر ۱۰ مورد) و جدول چاپ گزارش روزانه عمداً خارج از تغییر هستند؛ اسکرول کلی صفحه و modalها دست‌نخورده‌اند.
-- تست ساختاری در src/adminTableScrolling.test.ts افزوده شد؛ تست، lint و build هنوز اجرا نشده‌اند و وضعیت NOT RUN / NOT VERIFIED است. visual/mobile/keyboard QA و Staging QC باقی است.
+- تست ساختاری در src/adminTableScrolling.test.ts افزوده شد؛ اجرای تست/lint/build هنوز اثبات نشده است. Workflow Run #49537824861 روی SHA `ce53de67764d7f48e864883a100c9eca2a631458` با failure خاتمه یافت، اما Job #152518723281 بدون Runner (`runner_id=0`) و بدون Step اجراشده ثبت شده؛ بنابراین شکست کد یا تست نتیجه‌گیری نمی‌شود و CI سبز هم نیست. visual/mobile/touch/keyboard QA و Staging QC باقی است.
 - فقط فرانت‌اند/CSS تغییر کرده؛ هیچ API، DB، سفارش، پرداخت، پیامک، Staging یا Production تغییری انجام نشده است.
 
 ---
