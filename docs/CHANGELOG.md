@@ -1,3 +1,14 @@
+## 2026-12-15 — PR #271 exact-head refresh (Run #49549935920)
+
+- Head بررسی‌شده: `b00b2cde29e4648abd563de18630e39c88623071`.
+- Exact-head Run [#49549935920](https://github.com/telar-lab/otragh/actions/runs/49549935920) failure شد؛ Job #152561135373 هیچ Step اجراشده‌ای گزارش نکرد (Jobs API: `steps: null`؛ Job Steps API: `[]`).
+- اجرای checkout/install/lint/test/build/backend/MySQL/InnoDB/audit اثبات نشده است. این failure به کد نسبت داده نمی‌شود؛ CI سبز نیست.
+- مسیر جایگزین خصوصی/رایگان در Engineering System Issue [#29](https://github.com/telar-lab/engineering-system/issues/29) در حال پیگیری است. workflowهای cPanel برای validation اجرا نشدند.
+- PR #271 باز و Draft است؛ تست رفتاری مرورگر و Staging QC هنوز NOT RUN / NOT VERIFIED هستند. هیچ Merge، Staging deploy یا Production mutation انجام نشده است.
+- این changelog commit باعث ایجاد Head جدید خواهد شد؛ CI باید مجدداً روی Head جدید بررسی شود.
+
+---
+
 ## 2026-12-15 — PR #271 exact-head CI refresh
 
 - آخرین Head بررسی‌شده: `8cc29c141f1f14b631615d844d1249cea5670554`; exact-head Workflow Run [#49547697593](https://github.com/telar-lab/otragh/actions/runs/49547697593) با failure خاتمه یافت.
