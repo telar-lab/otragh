@@ -10,10 +10,11 @@ import {
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
   Printer, Phone, MapPin, User, FileText, Smartphone, Calendar, Award,
   Edit, Edit2, Minus, X, Save, ArrowUpDown, Menu, Clock, ScrollText, Palette,
-  Store, Truck, Package, Sparkles, DollarSign, Receipt, Utensils, RotateCw, Loader2, Link2
+  Store, Package, Sparkles, DollarSign, Receipt, Utensils, RotateCw, Loader2, Link2
 } from 'lucide-react';
 import { ThermalInvoice } from './ThermalInvoice';
 import { SalesQtyStepper } from './SalesQtyStepper';
+import { MotorcycleIcon } from './MotorcycleIcon';
 import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { AdminClubPanel } from './AdminClubPanel';
@@ -5631,7 +5632,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {/* Delivery Type Selection */}
                   <div className="space-y-2">
                     <label className="text-slate-800 text-xs font-bold flex items-center gap-1.5">
-                      <Truck className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                      <MotorcycleIcon className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                       <span>شیوه تحویل سفارش:</span>
                     </label>
                     <div className="grid grid-cols-2 gap-2">
@@ -5662,7 +5663,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs'
                         }`}
                       >
-                        <Truck className={`w-4 h-4 shrink-0 ${posDeliveryType === 'delivery' ? 'text-white' : 'text-slate-500'}`} />
+                        <MotorcycleIcon className={`w-4 h-4 shrink-0 ${posDeliveryType === 'delivery' ? 'text-white' : 'text-slate-500'}`} />
                         <span className="whitespace-nowrap">ارسال با پیک</span>
                       </button>
                     </div>
@@ -7700,7 +7701,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="bg-white border border-slate-200/90 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <Truck className="w-3.5 h-3.5" />
+                        <MotorcycleIcon className="w-3.5 h-3.5" />
                       </div>
                       <div className="min-w-0">
                         <span className="text-xs font-black text-slate-800 block">کرایه پیش‌فرض پیک</span>
@@ -10701,7 +10702,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="bg-white p-3 rounded-xl border border-slate-200/80 space-y-2 shadow-xs">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <Truck className="w-3.5 h-3.5 text-blue-600" />
+                      <MotorcycleIcon className="w-3.5 h-3.5 text-blue-600" />
                       <label className="text-xs font-extrabold text-slate-800">
                         کرایه پیش‌فرض پیک:
                       </label>
