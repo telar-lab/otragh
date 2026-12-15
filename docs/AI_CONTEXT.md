@@ -2,7 +2,7 @@
 
 > این بخش Snapshot تاریخ‌دار است؛ وضعیت زنده Branch/PR/CI باید پیش از هر اقدام از GitHub Refresh شود.
 
-- Issue #271: شاخه fix/271-admin-table-scroll-containers؛ اصلاح فقط دو جدول بلند فهرست مشتریان و سوابق فروش/فاکتورها در حال آماده‌سازی PR است.
+- Issue/PR #271: شاخه fix/271-admin-table-scroll-containers؛ PR #271 با وضعیت Draft و head SHA b5265ad8c9fa9fc1caf6d7ecf802ffc1bf2a579f باز است؛ اصلاح فقط دو جدول بلند فهرست مشتریان و سوابق فروش/فاکتورها را شامل می‌شود.
 - تست ساختاری src/adminTableScrolling.test.ts افزوده شده؛ اجرای تست/lint/build و visual QA هنوز تأیید نشده است. وضعیت NOT RUN / NOT VERIFIED.
 - Issue/PR #272 (POS quantity-card overflow) و PR #278 (آیکون موتورسیکلت) همچنان Draft و نیازمند تست واقعی و QC بصری هستند؛ هیچ‌کدام ادغام نشده‌اند.
 - GitHub Actions Runner allocation همچنان مانع اجرای تست خودکار است؛ این مانع توسعه را متوقف نمی‌کند اما تست اجرا‌نشده PASS محسوب نمی‌شود.
