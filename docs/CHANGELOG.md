@@ -1,3 +1,21 @@
+## 2026-12-15 — PR #271: افزودن تست رفتاری مرورگر برای اسکرول جدول‌های Admin
+
+- اسکریپت Playwright موجود `ops/ci/staging-admin-spa-auth-e2e.mjs` توسعه یافت تا جدول مشتریان و سوابق فروش را در UI واقعی بررسی کند.
+- ۸۰ ردیف fixture فقط در DOM مرورگر تزریق می‌شود؛ هیچ رکورد مشتری/سفارش/فاکتور در Staging ساخته یا تغییر داده نمی‌شود.
+- بررسی‌ها: overflow دو محور، keyboard focus و ArrowDown، wheel افقی/عمودی، sticky header و scroll-chain containment؛ Chromium و Firefox در دسکتاپ و Chromium در viewport موبایل.
+- Workflow موجود Staging Admin SPA Auth E2E برای اجرای این تست استفاده می‌شود؛ هیچ workflow انتشار یا Deploy اجرا نشده است.
+- روی Head `5d69283f8df7b69acab49ddaa2cd51540405257e`، Run #49613701851 (E2E) و #49613701850 (Backend quality) هر دو پیش از Step اول failure شدند و Steps API آرایه خالی بود. تست Playwright جدید و quality gates **NOT RUN / NOT VERIFIED** هستند؛ نتیجه شکست تست نیست.
+- PR #271 همچنان Draft/BLOCKED؛ تست دستی touch/gesture و QC دستگاه واقعی باقی است.
+
+## 2026-12-15 — PR #255: بازبینی مستقل اصلاح امنیتی Composer
+
+- Diff کامل PR بررسی شد: فقط `backend/composer.lock` تغییر کرده و `backend/composer.json` ثابت است.
+- نسخه‌های نهایی: Laravel 13.46.0، Guzzle 8.7.0، PSR-7 3.6.1 و CommonMark 2.10.12.
+- Exact-head Run #48842260009 روی SHA `112e24e704980020f3479afe79d87287a0e03c42` با 23 Step موفق است؛ Composer Audit بدون advisory، PHPUnit برابر 396 passed / 2,371 assertions و npm production audit با high=0 / critical=0 گزارش شد؛ frontend و سه MySQL/InnoDB gate نیز موفق شدند.
+- یک technical COMMENT review ثبت شد؛ formal human approval و post-merge Develop CI همچنان الزامی‌اند. PR ادغام یا منتشر نشده است.
+
+---
+
 ## 2026-12-15 — PR #271 exact-head refresh (Run #49549935920)
 
 - Head بررسی‌شده: `b00b2cde29e4648abd563de18630e39c88623071`.
