@@ -1,3 +1,21 @@
+# Snapshot اجرایی زنده — 2026-12-15 (Staging exact-SHA release gate)
+
+> این Snapshot وضعیت ممیزی و تغییرات آماده‌شده در PR جاری را ثبت می‌کند. پس از هر commit جدید، SHAها و وضعیت CI باید دوباره از GitHub خوانده شوند.
+
+- Develop baseline در زمان ایجاد این کار: `59e0292d3c8a03f98f8b68ff7249ac6f78b7a1d3`.
+- PRهای UI #271، #272 و #278 همچنان باز، Draft و ادغام‌نشده‌اند؛ تکمیل QC واقعی مرورگر و CI exact-head برای آن‌ها لازم است.
+- اجرای exact-head #271 روی `ddc17d566b3f15ad6e0b2a28cf3df056245c9138` برابر #49550225052 با failure خاتمه یافته، اما Job هیچ Step اجراشده‌ای گزارش نکرده و Logs در دسترس نیستند؛ هیچ PASS یا شکست تست برنامه از آن استنباط نمی‌شود.
+- `backend-quality.yml` مرجع کامل کیفیت است: secret scan، PHP/Composer، frontend npm ci/lint/test/build، backend quality، سه MySQL 8.4/InnoDB gate و npm production dependency audit.
+- ممیزی نشان داد `backend-cpanel.yml` پیش از اصلاح، MySQL/InnoDB و npm audit را اجرا نمی‌کرد و موفقیت full quality روی exact source SHA را الزام نمی‌کرد.
+- PR مستقل `fix/33-fail-closed-staging-quality-gate` این شکاف را با بررسی GitHub Actions API پیش از build/package/publish می‌بندد: فقط run موفق `backend-quality.yml` با همان `GITHUB_SHA`، event=push، branch=develop، status=completed و conclusion=success پذیرفته می‌شود. در نبود مدرک، workflow fail-closed متوقف می‌شود.
+- دسترسی Workflow به `actions: read` افزوده شده؛ `contents: write` برای انتشار deploy branch حفظ شده است. این gate هنوز تا تست مثبت/منفی و CI exact-head، NOT VERIFIED است.
+- `deploy/staging` و `deploy/production` در زمان ممیزی هر دو روی package SHA `bcf21678f2268abaea0b6fdab5a3d7e8663bc81a` بودند؛ Manifest نشان می‌دهد source SHA بسته `f4f0c9c19be380e145de57523004a31ec090b365` و build run #48371115257 از 2026-12-09 است. این با Develop فعلی متفاوت است.
+- مسیر Staging همچنان manual dispatch روی `develop` به وسیله `backend-cpanel.yml` و سپس cPanel backend poller است. این Workflow مسیر Release است، نه CI جایگزین.
+- Issue #33 prerequisites همچنان الزامی‌اند: شاهد تازه command/schedule دقیق Staging poller، دو read-only DB preflight با هر دو مقدار صفر، approval خصوصی متصل به SHA دقیق package جدید، و runtime/issue-specific QC. تأیید قدیمی SHA قابل انتقال نیست.
+- هیچ Workflow dispatch، package/publish، Cron، DB، Runtime، Migration یا Production تغییری در این کار انجام نشده است. Production و `deploy/production` فریز و No Touch هستند.
+
+---
+
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.
