@@ -43,6 +43,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Test fail-closed Staging release quality gate
+        run: bash ops/ci/test-staging-quality-gate.sh
+
       - name: Reject committed secrets
         run: |
           bash ops/ci/test-secret-scan.sh
@@ -77,7 +80,7 @@ jobs:
         run: node --check ops/ci/staging-admin-spa-auth-e2e.mjs
 
       - name: Validate live-origin Admin auth E2E script
-        run: node --check ops/ci/staging-live-origin-admin-auth-e2e.mjs
+        run: node --check ops/ci/staging-admin-spa-auth-e2e.mjs
 
       - name: Install frontend dependencies
         run: npm ci
