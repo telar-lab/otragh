@@ -275,7 +275,7 @@ class SnappfoodSupportTest extends ApiTestCase
         ])->assertStatus(422)->assertJsonValidationErrors('payment_method');
     }
 
-    public function test_admin_cannot_change_snappfood_source_after_order_creation(): void
+    public function test_admin_can_correct_snappfood_source_after_order_creation(): void
     {
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create();
@@ -307,10 +307,10 @@ class SnappfoodSupportTest extends ApiTestCase
                 'reason' => 'تغییر منبع سفارش پس از ثبت',
                 'is_snappfood' => true,
             ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('is_snappfood');
+            ->assertOk()
+            ->assertJsonPath('data.order.is_snappfood', true);
 
-        $this->assertFalse($order->fresh()->is_snappfood);
+        $this->assertTrue($order->fresh()->is_snappfood);
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
     }
 
