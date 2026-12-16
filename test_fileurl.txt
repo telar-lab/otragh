@@ -1,1 +1,0 @@
-file:///tmp/otragh/src/components/AdminDashboard.tsx
