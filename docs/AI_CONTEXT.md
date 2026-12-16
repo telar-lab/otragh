@@ -1088,3 +1088,32 @@ Cross-agent handoff and detailed test evidence: [ADMIN_SESSION_RELIABILITY_HANDO
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+## Owner-reported stabilization program — 2026-12-14
+
+Owner requested a focused bug-fix/stabilization cycle. Current open work is tracked in GitHub Issues #97, #83, #27, #29, #158 and new Issues #269–#275. Key requirements: independent multi-instance workspace tabs (especially POS drafts), invoice editability with reason/audit and safe paid-invoice adjustments, customer debt/receipt ledger, customer-account access to active payment links without relying on SMS, historical online/no-ledger reconciliation, stable customer identity in sales history, both-axis table scrolling, POS item-card overflow fixes, and performance profiling of invoice creation/modal transitions.
+
+### Confirmed source findings
+- Existing admin tab model uses a unique tab type; duplicate POS instances are not supported. POS draft persistence currently uses a single admin-scoped draft key.
+- Paid invoice edit is blocked by both UI and backend; the Snappfood source checkbox was hard-disabled and Request validation rejected source changes. The owner now authorizes per-invoice manual source correction with reason/audit; it must not change payment_method or Payment ledger.
+- OrderService previously recomputed subtotal/total even for metadata-only edits. PR #274 changes this to recalculate totals only for financial edits and adds regression tests.
+- CustomerFinancialSummary classifies legacy POS cash/pos without Payment rows as unknown, but historical POS online/no-ledger records can be counted as outstanding. Issue #270 must reconcile with evidence; no guessed cutoff/backfill.
+- CustomerPaymentHistory currently fetches payment status/attempt history but does not expose a stored active payment-link URL to the customer account. Issue #83 tracks authenticated, owner-scoped link access.
+- Sales history table wrapper has horizontal overflow only, no bounded vertical scroll; customer code is looked up from a separate customers array instead of a stable nested order identity snapshot.
+- Dashboard all-time date range is server-side; payment breakdown remains ledger-only. All-time top-items query returns all groups. Performance profiling must measure full-history fetch, query/response payload, React render and modal lifecycle; do not assume root cause.
+
+### Current engineering state
+- PR #274: Draft, branch fix/97-invoice-editability-audit-corrections; manual source correction path is being changed with Payment ledger immutability preserved. It is not merged and not Staging-tested.
+- Latest GitHub Actions job for PR #274 failed before runner allocation (runner_id=0, no steps recorded). This is not a test failure result; no quality gate can be considered passed until a real runner executes the workflow.
+- PR #274 temporarily carries the exact Composer lockfile content from security PR #255 so the quality gate can be evaluated against the patched dependency set. Do not merge #274 before #255 is merged and exact-head CI is green; after #255 merges, recheck diff and remove any redundant lockfile delta if present.
+- No Staging dispatch/runtime QC, real payment, SMS, DB write, cPanel/Cron/env change or Production deployment is authorized by this triage. Production remains FROZEN / NO TOUCH.
+
+
+### Cross-repository CI runner blocker — 2026-12-14
+The same runner_id=0 / steps=[] failure is also observed on central engineering-system PR #28, so it is not isolated to Otragh. GitHub Status reports Actions operational at the time checked; the exact cause remains unresolved and account-level included compute/budget or runner provisioning must be verified. No test suite result is available until a runner executes the workflow.
+
+### Backlog disposition and full triage report — 2026-12-14
+- Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
+- Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
+- Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.

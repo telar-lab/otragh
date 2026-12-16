@@ -48,3 +48,8 @@ Endpoint: `GET /api/v1/admin/dashboard`
 ## Rollback
 
 این تغییر migration ندارد. Rollback با revert کردن تغییرات API و فرانت‌اند انجام می‌شود.
+
+
+## Legacy payment completeness note — 2026-12-14
+
+The all-time date window is server-side, but payments.paid_amount and payments.by_method are ledger-only. Historical orders with payment_method=online and no Payment ledger are not included as paid cash/card-reader/online amounts; current customer financial summary may count such records as outstanding. This is a legacy classification/reconciliation gap tracked by Issue #270, not a reason to alter the all-time date window or synthesize Payment rows. All-time sales.total_amount (active order value) and payments.paid_amount (verified ledger receipts) are separate measures and must be labeled accordingly.

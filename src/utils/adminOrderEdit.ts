@@ -36,6 +36,81 @@ export function validateInvoiceEditReason(value: string): InvoiceEditReasonValid
   return { ok: true, value: normalized };
 }
 
+
+export type InvoiceEditPaymentMethod = 'cash' | 'pos' | 'online' | 'card_to_card';
+
+export interface InvoiceEditItemSnapshot {
+  menuItemId: string | number;
+  quantity: number;
+  price: number;
+}
+
+export interface InvoiceEditChangeSetInput {
+  currentItems: InvoiceEditItemSnapshot[];
+  nextItems: InvoiceEditItemSnapshot[];
+  currentDiscount: number;
+  nextDiscount: number;
+  currentDeliveryFee: number;
+  nextDeliveryFee: number;
+  currentPaymentMethod: InvoiceEditPaymentMethod;
+  nextPaymentMethod: InvoiceEditPaymentMethod;
+  currentIsSnappfood: boolean;
+  nextIsSnappfood: boolean;
+  includeSnappfood: boolean;
+  paymentReconciliationRequired: boolean;
+  isLegacySnappfoodPayment: boolean;
+}
+
+export interface InvoiceEditChangeSet {
+  itemsChanged: boolean;
+  discountChanged: boolean;
+  deliveryFeeChanged: boolean;
+  isSnappChanged: boolean;
+  shouldSendPaymentMethod: boolean;
+  financialChanged: boolean;
+  contentChanged: boolean;
+}
+
+/**
+ * Separates source metadata corrections from financial invoice changes.
+ * A source-only correction must never trigger implicit payment reconciliation.
+ */
+export function getInvoiceEditChangeSet(input: InvoiceEditChangeSetInput): InvoiceEditChangeSet {
+  const normalizeItems = (items: InvoiceEditItemSnapshot[]) =>
+    items.map((item) => ({
+      id: item.menuItemId,
+      q: item.quantity,
+      p: item.price,
+    }));
+
+  const itemsChanged =
+    JSON.stringify(normalizeItems(input.nextItems)) !== JSON.stringify(normalizeItems(input.currentItems));
+  const discountChanged = input.nextDiscount !== input.currentDiscount;
+  const deliveryFeeChanged = input.nextDeliveryFee !== input.currentDeliveryFee;
+  const isSnappChanged = input.includeSnappfood && input.nextIsSnappfood !== input.currentIsSnappfood;
+  const shouldSendPaymentMethod =
+    input.nextPaymentMethod !== input.currentPaymentMethod
+    || (!isSnappChanged
+      && input.paymentReconciliationRequired
+      && !input.isLegacySnappfoodPayment
+      && (input.nextPaymentMethod === 'cash' || input.nextPaymentMethod === 'pos'));
+  const financialChanged =
+    itemsChanged
+    || discountChanged
+    || deliveryFeeChanged
+    || shouldSendPaymentMethod;
+
+  return {
+    itemsChanged,
+    discountChanged,
+    deliveryFeeChanged,
+    isSnappChanged,
+    shouldSendPaymentMethod,
+    financialChanged,
+    contentChanged: financialChanged || isSnappChanged,
+  };
+}
+
 export function getInvoiceEditErrorMessage(error: unknown): string | null {
   if (!(error instanceof ApiError)) return null;
 
@@ -50,7 +125,7 @@ export function getInvoiceEditErrorMessage(error: unknown): string | null {
   }
 
   if (error.errors?.order?.length) {
-    return 'این فاکتور به دلیل وضعیت سفارش یا تسویه پرداخت قابل ویرایش نیست.';
+    return 'این فاکتور تسویه شده یا در وضعیت محدود است؛ اطلاعات غیرمالی قابل اصلاح است، اما اصلاح اقلام و مبلغ در مسیر تعدیل مالی انجام می‌شود که هنوز در حال پیاده‌سازی است.';
   }
 
   if (error.errors?.version?.length) {

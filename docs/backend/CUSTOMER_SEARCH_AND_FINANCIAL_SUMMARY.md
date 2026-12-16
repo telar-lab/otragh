@@ -64,3 +64,10 @@ SELECT VERSION(), @@character_set_server, @@collation_server;
 ## Migration و Rollback
 
 Migration فقط سه ستون nullable و indexهایشان را اضافه می‌کند و رکوردهای فعلی را در batchهای ۵۰۰تایی backfill می‌کند. دادهٔ اصلی مشتری تغییر نمی‌کند. Rollback با revert کد و اجرای `down` migration، indexها و ستون‌های نرمال‌شده را حذف می‌کند.
+
+
+## Known legacy online reconciliation gap — 2026-12-14
+
+Read-only source review found that legacy POS orders without a Payment ledger are classified as unreconciled only when their payment method is cash/pos (plus the existing Snappfood card-to-card exception). Historical POS orders with payment_method=online and no Payment ledger are currently eligible to be counted in outstanding_amount. If the online method was used before the gateway was enabled and the customer actually paid offline, the account can incorrectly show debt.
+
+Do not automatically classify every online/no-ledger order as paid: some may be genuinely unpaid. The historical activation boundary and affected records require evidence-based reconciliation. Track the new category and controlled reconciliation in Issue #270. Until then, the current result is a known limitation, not proof of actual debt or actual settlement.

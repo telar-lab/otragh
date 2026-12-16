@@ -1,3 +1,15 @@
+## [Unreleased] — برنامه پایدارسازی باگ‌های مالک و اصلاح مسیر ویرایش فاکتور — 2026-12-14
+
+- درخواست مالک به Issueهای موجود #97، #83، #27، #29 و #158 تطبیق داده شد و Issueهای مستقل #269–#275 برای چندنمونه‌ای‌کردن Workspace، دفتر بدهی/دریافت، اسکرول جدول، overflow کارت POS، Profiling تأخیر و آیکون موتور ثبت شدند.
+- PR Draft #274 اصلاح دستی و Auditدار منبع اسنپ‌فود را از روش پرداخت جدا می‌کند؛ تغییر منبع نباید Payment ledger، payment_method یا مبلغ فاکتور را تغییر دهد.
+- Backend فقط هنگام تغییر مالی، اجازه ویرایش مالی را با وضعیت فاکتور کنترل می‌کند؛ اصلاح metadata دیگر نباید subtotal/total را دوباره محاسبه کند.
+- تست‌های Backend و Frontend برای حفظ Payment ledger، مبلغ فاکتور و تفکیک metadata از تغییر مالی اضافه شدند.
+- CI فعلی PR #274 قبل از تخصیص runner متوقف شده است (runner_id=0، بدون step)؛ هیچ تستی از این run قابل‌استناد نیست و PR هنوز Draft/Unmerged است.
+- مستندات payment و customer account درباره لینک فعال در حساب مشتری و reconciliation سوابق online قدیمی به‌روزرسانی شدند.
+- هیچ Staging/Production deployment، Runtime QC، پرداخت واقعی، SMS، DB write، cPanel/Cron یا تغییر env انجام نشده است.
+
+---
+
 ## [Unreleased] — تکمیل Handoff و ثبت Checkout Session Investigation — 2026-12-10
 
 - PR #244 با merge commit `1abcc52931d561a3c7eea4edd33d51e88a67a4be` ادغام شد؛ چهار فایل مستنداتی شامل AI_CONTEXT، CHANGELOG، Staging Release Handoff و سند مستقل Checkout Session Investigation به‌روز/اضافه شدند.
@@ -1667,3 +1679,9 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+### Backlog disposition and full triage report — 2026-12-14
+- Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
+- Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
+- Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.

@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { ApiError } from './api/client';
 import {
+  getInvoiceEditChangeSet,
   getInvoiceEditErrorMessage,
   validateInvoiceEditReason,
 } from './utils/adminOrderEdit';
@@ -55,4 +56,74 @@ test('maps reason validation, non-editable invoice, and stale version separately
     getInvoiceEditErrorMessage(new ApiError('Resource version conflict', 409, 'CONFLICT')) ?? '',
     /هم‌زمان|تازه/,
   );
+});
+
+test('treats a paid invoice Snappfood source correction as metadata, not a payment change', () => {
+  const changeSet = getInvoiceEditChangeSet({
+    currentItems: [{ menuItemId: 'item-1', quantity: 2, price: 50000 }],
+    nextItems: [{ menuItemId: 'item-1', quantity: 2, price: 50000 }],
+    currentDiscount: 0,
+    nextDiscount: 0,
+    currentDeliveryFee: 0,
+    nextDeliveryFee: 0,
+    currentPaymentMethod: 'pos',
+    nextPaymentMethod: 'pos',
+    currentIsSnappfood: false,
+    nextIsSnappfood: true,
+    includeSnappfood: true,
+    paymentReconciliationRequired: false,
+    isLegacySnappfoodPayment: false,
+  });
+
+  assert.equal(changeSet.isSnappChanged, true);
+  assert.equal(changeSet.contentChanged, true);
+  assert.equal(changeSet.financialChanged, false);
+  assert.equal(changeSet.shouldSendPaymentMethod, false);
+  assert.equal(changeSet.itemsChanged, false);
+  assert.equal(changeSet.discountChanged, false);
+  assert.equal(changeSet.deliveryFeeChanged, false);
+});
+
+test('does not trigger legacy POS reconciliation when only the invoice source changes', () => {
+  const changeSet = getInvoiceEditChangeSet({
+    currentItems: [],
+    nextItems: [],
+    currentDiscount: 0,
+    nextDiscount: 0,
+    currentDeliveryFee: 0,
+    nextDeliveryFee: 0,
+    currentPaymentMethod: 'card_to_card',
+    nextPaymentMethod: 'card_to_card',
+    currentIsSnappfood: true,
+    nextIsSnappfood: false,
+    includeSnappfood: true,
+    paymentReconciliationRequired: true,
+    isLegacySnappfoodPayment: true,
+  });
+
+  assert.equal(changeSet.isSnappChanged, true);
+  assert.equal(changeSet.shouldSendPaymentMethod, false);
+  assert.equal(changeSet.financialChanged, false);
+});
+
+test('keeps invoice amount changes classified as financial changes', () => {
+  const changeSet = getInvoiceEditChangeSet({
+    currentItems: [{ menuItemId: 'item-1', quantity: 2, price: 50000 }],
+    nextItems: [{ menuItemId: 'item-1', quantity: 2, price: 50000 }],
+    currentDiscount: 0,
+    nextDiscount: 10000,
+    currentDeliveryFee: 0,
+    nextDeliveryFee: 0,
+    currentPaymentMethod: 'pos',
+    nextPaymentMethod: 'pos',
+    currentIsSnappfood: false,
+    nextIsSnappfood: false,
+    includeSnappfood: true,
+    paymentReconciliationRequired: false,
+    isLegacySnappfoodPayment: false,
+  });
+
+  assert.equal(changeSet.financialChanged, true);
+  assert.equal(changeSet.contentChanged, true);
+  assert.equal(changeSet.discountChanged, true);
 });

@@ -1187,3 +1187,33 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+## 2026-12-14 — Owner bug triage and invoice edit policy update
+
+### Scope
+- Owner reported multiple bugs across POS, invoice editing, customer financial history, payment links, dashboard/all-time reporting, table scrolling, item-card layout and interaction latency.
+- Existing Issues #97, #83, #27, #29 and #158 were updated; new Issues #269–#275 were created for multi-instance workspace, receivables, table scroll, POS card overflow, performance profiling and delivery scooter icon.
+
+### Invoice edit source correction
+- Source review confirmed the Snappfood checkbox was hard-disabled in AdminDashboard and UpdateAdminOrderRequest rejected per-invoice source changes.
+- Draft PR #274 now allows reason-required, audited manual source correction independently from payment_method and Payment ledger. Metadata-only edits must preserve subtotal/discount/delivery fee/total and must not trigger legacy payment reconciliation.
+- Paid invoice financial edits remain separate: immutable Payment rows require an adjustment/credit/debit ledger. Issue #270 tracks that workflow; the UI must not imply it is already available.
+
+### Legacy customer financials
+- Current Order/CustomerFinancialSummary logic classifies historical POS cash/pos without Payment ledger as unreconciled unknown, but POS orders with payment_method=online and no Payment ledger can be counted as outstanding. If that method was used before gateway activation, this may explain false customer debt. Do not guess activation cutoff or backfill. Reconcile with production evidence and a controlled preview/dry-run only after separate authorization.
+- Customer account currently lacks a direct, authenticated route to recover an active stored payment-link URL from purchase history. Issue #83 tracks this; no token or PII may be exposed across customer ownership boundaries.
+
+### CI / deployment disposition
+- PR #274 is Draft and not merged. Latest Actions job failed before runner allocation (runner_id=0, no steps); this is not evidence that tests passed or failed.
+- No Staging package was built/dispatched and no runtime QC was performed. No real payment, SMS, DB mutation, cPanel/Cron/env change or Production action occurred.
+- Production and deploy/production remain FROZEN / NO TOUCH. Any Staging dispatch and later Production promotion require exact-SHA gates and separate owner authorization.
+
+
+### Cross-repository CI runner blocker — 2026-12-14
+The same runner_id=0 / steps=[] failure is also observed on central engineering-system PR #28, so it is not isolated to Otragh. GitHub Status reports Actions operational at the time checked; the exact cause remains unresolved and account-level included compute/budget or runner provisioning must be verified. No test suite result is available until a runner executes the workflow.
+
+### Backlog disposition and full triage report — 2026-12-14
+- Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
+- Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
+- Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
