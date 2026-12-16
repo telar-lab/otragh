@@ -1,0 +1,1 @@
+https://raw.githubusercontent.com/telar-lab/otragh/develop/src/components/AdminDashboard.tsx
