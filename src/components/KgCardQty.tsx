@@ -34,7 +34,7 @@ export const KgCardQty: React.FC<KgCardQtyProps> = ({
 
   const stockLabels = stock !== undefined && (
     compact ? (
-      <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[8px] font-black leading-relaxed">
+      <div className="flex min-w-0 max-w-full flex-wrap gap-x-2 gap-y-0.5 text-[8px] font-black leading-relaxed">
         <span className="text-slate-600">موجودی: {formatStockQty(stock, unit)}</span>
         {selected > 0 && (
           <span className="text-emerald-700">انتخاب‌شده: {formatStockQty(selected, unit)}</span>
@@ -62,7 +62,7 @@ export const KgCardQty: React.FC<KgCardQtyProps> = ({
 
   return (
     <div
-      className="w-full space-y-1.5 text-right"
+      className="w-full min-w-0 max-w-full space-y-1.5 text-right"
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
     >

@@ -5215,7 +5215,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Food Catalog selection */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto max-h-[550px] pr-1">
+                <div className="grid min-w-0 max-w-full grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto max-h-[550px] pr-1">
                   {filteredMenuItems.map((item) => {
                     const itemCategory = categoriesList.find(c => c.id === item.category || c.name === item.category);
                     const catStyles = getCategoryColorStyles(itemCategory?.backgroundColor);
@@ -5239,7 +5239,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         }}
                         className={`p-3 rounded-xl border text-right transition-all flex flex-col relative group ${
                           isKg
-                            ? 'min-h-0 overflow-visible gap-2'
+                            ? 'min-h-0 min-w-0 max-w-full overflow-hidden gap-2'
                             : 'justify-between min-h-[116px] overflow-hidden'
                         } ${
                           item.isAvailable 
@@ -5277,7 +5277,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </p>
                         </div>
 
-                        <div className="w-full mt-2 pt-2 border-t border-slate-900/5 space-y-2">
+                        <div className="w-full min-w-0 max-w-full mt-2 pt-2 border-t border-slate-900/5 space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-black text-xs text-slate-900 bg-white/70 px-2 py-0.5 rounded-lg border border-slate-200/60 shadow-2xs inline-block">
                               {formatMoneyValue(item.price, displayUnit)}{' '}
@@ -9072,13 +9072,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ) : (
                       <>
                         {editingOrderItems.map((item) => (
-                          <div key={item.menuItemId} className="bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between">
+                          <div key={item.menuItemId} className="min-w-0 max-w-full bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex flex-wrap items-center justify-between gap-2">
                             <div className="space-y-0.5 max-w-[50%]">
                               <span className="font-bold text-slate-900 truncate block">{item.name}</span>
                               <span className="text-[10px] text-slate-400 block font-mono">{formatMoney(item.price, displayUnit)}</span>
                             </div>
 
-                            <div className="flex items-center gap-2">
+                            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                               <SalesQtyStepper
                                 size="edit"
                                 unit={item.unit ?? menuItems.find(m => m.id === item.menuItemId)?.unit}
@@ -9300,7 +9300,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           return (
                             <div
                               key={item.id}
-                              className="w-full text-right bg-white p-2.5 rounded-xl border border-slate-150 space-y-2"
+                              className="w-full min-w-0 max-w-full overflow-hidden text-right bg-white p-2.5 rounded-xl border border-slate-150 space-y-2"
                             >
                               <div className="flex items-center justify-between text-xs">
                                 <div className="space-y-0.5">
@@ -9324,13 +9324,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div
                           key={item.id}
                           onClick={() => handleAddEditingOrderItem(item)}
-                          className="w-full text-right bg-white hover:bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer"
+                          className="w-full min-w-0 max-w-full overflow-hidden text-right bg-white hover:bg-slate-50 p-2.5 rounded-xl border border-slate-150 flex flex-wrap items-center justify-between gap-2 text-xs transition-colors cursor-pointer"
                         >
                           <div className="space-y-0.5 min-w-0">
                             <span className="font-bold text-slate-800 block truncate">{item.name}</span>
                             <span className="text-[10px] text-slate-400 block font-mono font-bold">{formatMoney(item.price, displayUnit)} / {getSalesUnitConfig(item.unit).shortLabel}</span>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
                             <SalesQtyStepper
                               size="edit"
                               unit={item.unit}
