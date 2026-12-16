@@ -43,6 +43,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Test fail-closed Staging release quality gate
+        run: bash ops/ci/test-staging-quality-gate.sh
+
       - name: Reject committed secrets
         run: |
           bash ops/ci/test-secret-scan.sh
