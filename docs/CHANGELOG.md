@@ -1,58 +1,12 @@
-## 2026-12-15 — PR #271: افزودن تست رفتاری مرورگر برای اسکرول جدول‌های Admin
+## [Unreleased] — برنامه پایدارسازی باگ‌های مالک و اصلاح مسیر ویرایش فاکتور — 2026-12-14
 
-- اسکریپت Playwright موجود `ops/ci/staging-admin-spa-auth-e2e.mjs` توسعه یافت تا جدول مشتریان و سوابق فروش را در UI واقعی بررسی کند.
-- ۸۰ ردیف fixture فقط در DOM مرورگر تزریق می‌شود؛ هیچ رکورد مشتری/سفارش/فاکتور در Staging ساخته یا تغییر داده نمی‌شود.
-- بررسی‌ها: overflow دو محور، keyboard focus و ArrowDown، wheel افقی/عمودی، sticky header و scroll-chain containment؛ Chromium و Firefox در دسکتاپ و Chromium در viewport موبایل.
-- Workflow موجود Staging Admin SPA Auth E2E برای اجرای این تست استفاده می‌شود؛ هیچ workflow انتشار یا Deploy اجرا نشده است.
-- روی Head `5d69283f8df7b69acab49ddaa2cd51540405257e`، Run #49613701851 (E2E) و #49613701850 (Backend quality) هر دو پیش از Step اول failure شدند و Steps API آرایه خالی بود. تست Playwright جدید و quality gates **NOT RUN / NOT VERIFIED** هستند؛ نتیجه شکست تست نیست.
-- PR #271 همچنان Draft/BLOCKED؛ تست دستی touch/gesture و QC دستگاه واقعی باقی است.
-
-## 2026-12-15 — PR #255: بازبینی مستقل اصلاح امنیتی Composer
-
-- Diff کامل PR بررسی شد: فقط `backend/composer.lock` تغییر کرده و `backend/composer.json` ثابت است.
-- نسخه‌های نهایی: Laravel 13.46.0، Guzzle 8.7.0، PSR-7 3.6.1 و CommonMark 2.10.12.
-- Exact-head Run #48842260009 روی SHA `112e24e704980020f3479afe79d87287a0e03c42` با 23 Step موفق است؛ Composer Audit بدون advisory، PHPUnit برابر 396 passed / 2,371 assertions و npm production audit با high=0 / critical=0 گزارش شد؛ frontend و سه MySQL/InnoDB gate نیز موفق شدند.
-- یک technical COMMENT review ثبت شد؛ formal human approval و post-merge Develop CI همچنان الزامی‌اند. PR ادغام یا منتشر نشده است.
-
----
-
-## 2026-12-15 — PR #271 exact-head refresh (Run #49549935920)
-
-- Head بررسی‌شده: `b00b2cde29e4648abd563de18630e39c88623071`.
-- Exact-head Run [#49549935920](https://github.com/telar-lab/otragh/actions/runs/49549935920) failure شد؛ Job #152561135373 هیچ Step اجراشده‌ای گزارش نکرد (Jobs API: `steps: null`؛ Job Steps API: `[]`).
-- اجرای checkout/install/lint/test/build/backend/MySQL/InnoDB/audit اثبات نشده است. این failure به کد نسبت داده نمی‌شود؛ CI سبز نیست.
-- مسیر جایگزین خصوصی/رایگان در Engineering System Issue [#29](https://github.com/telar-lab/engineering-system/issues/29) در حال پیگیری است. workflowهای cPanel برای validation اجرا نشدند.
-- PR #271 باز و Draft است؛ تست رفتاری مرورگر و Staging QC هنوز NOT RUN / NOT VERIFIED هستند. هیچ Merge، Staging deploy یا Production mutation انجام نشده است.
-- این changelog commit باعث ایجاد Head جدید خواهد شد؛ CI باید مجدداً روی Head جدید بررسی شود.
-
----
-
-## 2026-12-15 — PR #271 exact-head CI refresh
-
-- آخرین Head بررسی‌شده: `8cc29c141f1f14b631615d844d1249cea5670554`; exact-head Workflow Run [#49547697593](https://github.com/telar-lab/otragh/actions/runs/49547697593) با failure خاتمه یافت.
-- Job #152553247338 حدود ۲ ثانیه اجرا شد؛ Jobs API و Job Steps API هر دو هیچ Step اجراشده‌ای گزارش نکردند؛ Job log با `BlobNotFound` قابل دریافت نبود.
-- بنابراین هیچ checkout/install/lint/test/build/backend/MySQL/audit gate اجراشدن یا PASS شدنش اثبات نشده است. این failure به کد نسبت داده نمی‌شود؛ CI همچنان BLOCKED / NOT VERIFIED است.
-- Workflow کیفیت PR، شامل frontend و backend و MySQL، از workflowهای cPanel release/publish تفکیک شده است؛ هیچ release workflow برای تست جایگزین اجرا نشد.
-- Issue خصوصی Engineering System #29 مسیر CI جایگزین validation-only را دنبال می‌کند؛ پس از فراهم‌شدن مسیر خصوصی و رایگان، تمام گیت‌ها باید روی exact SHA اجرا شوند.
-- PR #271 باز و Draft باقی می‌ماند؛ تست رفتاری مرورگر و Staging QC انجام نشده‌اند. هیچ Merge، Staging deploy یا Production mutation انجام نشده است.
-
----
-
-## 2026-12-15 — Issue #271: Hosted Runner isolation evidence
-
-- Exact-head PR quality run #49546603989 on `c5be18b6f531c54f975f1909fcda41b6d0227107` failed before any reported step (`steps: []`); job logs were unavailable (`BlobNotFound`). No npm, frontend, backend, or MySQL gate execution is proven.
-- The independent minimal runner probe (single `echo "runner-assigned"` step) also failed with no reported steps in Run #49418941882, Attempt 2; logs were unavailable.
-- The repeated empty-step pattern strongly indicates a hosted-runner/job-startup or allocation blocker, but does not prove a specific billing/account cause.
-- No further blind retries, release workflow, merge, staging deployment, or production mutation. PR #271 remains Draft / BLOCKED pending a permitted validation-only runner/environment and exact-head quality/browser QC.
-
-## [Unreleased] — اسکرول مستقل جدول‌های مشتریان و سوابق فروش — 2026-12-15
-
-- Issue #271: جدول فهرست مشتریان و جدول سوابق فروش/فاکتورها در ناحیه‌های مستقل با اسکرول عمودی و افقی قرار گرفتند.
-- برای جلوگیری از فشرده‌شدن ستون‌ها، حداقل عرض متناسب با هر جدول تعریف شد؛ هدر ستون‌ها هنگام پیمایش عمودی sticky می‌ماند.
-- ناحیه‌ها نام دسترس‌پذیر، نقش region، امکان focus با صفحه‌کلید، focus-visible، overscroll containment و scrollbar قابل مشاهده دارند.
-- جدول آخرین سفارشات (حداکثر ۱۰ مورد) و جدول چاپ گزارش روزانه عمداً خارج از تغییر هستند؛ اسکرول کلی صفحه و modalها دست‌نخورده‌اند.
-- تست ساختاری در src/adminTableScrolling.test.ts افزوده شد؛ اجرای تست/lint/build هنوز اثبات نشده است. Workflow Run #49545638621 روی آخرین Head `4e038d0de0296aed4bec9969613a847e6989794f` در Attempt 1 و Retry Attempt 2 با failure خاتمه یافت؛ Job نهایی #152548881738 با `runner_id=0` و بدون Step اجراشده پایان یافت و log در دسترس نبود. بنابراین شکست کد یا تست نتیجه‌گیری نمی‌شود و CI سبز نیست. visual/mobile/touch/keyboard QA و Staging QC باقی است.
-- فقط فرانت‌اند/CSS تغییر کرده؛ هیچ API، DB، سفارش، پرداخت، پیامک، Staging یا Production تغییری انجام نشده است.
+- درخواست مالک به Issueهای موجود #97، #83، #27، #29 و #158 تطبیق داده شد و Issueهای مستقل #269–#275 برای چندنمونه‌ای‌کردن Workspace، دفتر بدهی/دریافت، اسکرول جدول، overflow کارت POS، Profiling تأخیر و آیکون موتور ثبت شدند.
+- PR Draft #274 اصلاح دستی و Auditدار منبع اسنپ‌فود را از روش پرداخت جدا می‌کند؛ تغییر منبع نباید Payment ledger، payment_method یا مبلغ فاکتور را تغییر دهد.
+- Backend فقط هنگام تغییر مالی، اجازه ویرایش مالی را با وضعیت فاکتور کنترل می‌کند؛ اصلاح metadata دیگر نباید subtotal/total را دوباره محاسبه کند.
+- تست‌های Backend و Frontend برای حفظ Payment ledger، مبلغ فاکتور و تفکیک metadata از تغییر مالی اضافه شدند.
+- CI فعلی PR #274 قبل از تخصیص runner متوقف شده است (runner_id=0، بدون step)؛ هیچ تستی از این run قابل‌استناد نیست و PR هنوز Draft/Unmerged است.
+- مستندات payment و customer account درباره لینک فعال در حساب مشتری و reconciliation سوابق online قدیمی به‌روزرسانی شدند.
+- هیچ Staging/Production deployment، Runtime QC، پرداخت واقعی، SMS، DB write، cPanel/Cron یا تغییر env انجام نشده است.
 
 ---
 
@@ -1727,41 +1681,7 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
 
 
-## 2026-12-16 — PR #271 browser-scroll test preparation
-
-- Extended `ops/ci/staging-admin-spa-auth-e2e.mjs` with DOM-fixture-based browser checks for the Customers and Sales History scroll regions: two-axis overflow, keyboard focus/ArrowDown, wheel input on both axes, sticky header, and scroll-chain containment.
-- Coverage is configured for Chromium/Firefox desktop viewports and Chromium mobile viewport. Physical touch-device testing remains outstanding.
-- Confirmed the accessible region labels and navigation controls against the PR branch JSX and the scroll-container CSS against `src/index.css`.
-- Latest head `f24b41de391194e7a6457b18bfcece9348bebc5d`. Exact-head quality Run #49670081471 and Admin SPA E2E Run #49670081426 both failed before executing any steps (`steps: []`); browser tests remain NOT RUN / NOT VERIFIED.
-- PR #271 remains Draft/Blocked. No merge or release action.
-
-
-## 2026-12-16 — PR #271 scroll E2E review follow-up
-
-- Reviewed the current PR head `36762c9f420085086e639644015e582484c57e0d`, its two exact-head workflow runs, E2E script, workflow, CSS, and AdminDashboard JSX.
-- Both exact-head workflow jobs ended before any step (`steps: []`); log retrieval returned BlobNotFound. All CI and browser checks remain NOT RUN / NOT VERIFIED.
-- Confirmed the accessible selectors and CSS match the rendered JSX. Updated the scroll-chain E2E result to distinguish CSS containment configuration, available ancestor scroll room, and observed ancestor stability; added a guard against comparing mismatched ancestor lists. Code commit: `956299cecbaf619495d074d30483592a2a47ce89`.
-- Chromium/Firefox desktop and Chromium mobile viewport coverage is configured, but physical touch/gesture and device QC remain outstanding. No Staging business data was written; the E2E flow retains real Admin auth and read-only Staging API use.
-- PR #271 remains Draft/BLOCKED/unmerged. No release, deploy, Production, Cron, DB write/migration, SMS, or payment action occurred.
-
-
-### Exact final documentation head refresh — 2026-12-16
-
-- After the scroll-chain evidence refinement and documentation commits, current PR head is `fd97dc46a2fa4ad2f3e4206d5583045eb47d26f6`.
-- Automatic exact-head Staging Admin SPA Auth E2E Run [#49671890099](https://github.com/telar-lab/otragh/actions/runs/49671890099), Job #152997923936, and Backend quality Run [#49671890179](https://github.com/telar-lab/otragh/actions/runs/49671890179), Job #152997923824, both completed failure before any step; Steps API returned `[]`. No test/lint/build/security step ran. Both suites remain **NOT RUN / NOT VERIFIED**.
-- No blind retry. Continue through the separate authorized Mac/private-CI validation path; do not dispatch release workflows. PR #271 remains OPEN / DRAFT / BLOCKED / unmerged.
-
-
-### Follow-up exact-head CI refresh — 2026-12-16
-
-- Documentation checkpoint head `00fd163cbad31642cfce4562ba34240c96cdb13e` was automatically validated by Backend quality Run [#49671998239](https://github.com/telar-lab/otragh/actions/runs/49671998239), Job #152998309589, and Staging Admin SPA Auth E2E Run [#49671998037](https://github.com/telar-lab/otragh/actions/runs/49671998037), Job #152998309541.
-- Both runs completed as failure before any step; the Jobs Steps API returned `[]`. No workflow step executed. This remains a runner/job-startup blocker; no code-test failure or PASS is inferred.
-- The backend quality workflow is configured for every PR without path filters; the Staging Admin SPA E2E workflow is path-filtered to its script/workflow files. The current head includes the script refinement and docs; both workflows were observed on this exact SHA.
-- No blind rerun. The PR stays OPEN / DRAFT / BLOCKED / unmerged pending authorized exact-head private/Mac CI and physical-device QC.
-
-
-### Regression-scope guard added — 2026-12-16
-
-- Extended `src/adminTableScrolling.test.ts` with a structural regression guard: exactly two `admin-data-table-scroll` wrappers may exist (Customers and Sales History); the recent-orders table must retain its existing `overflow-x-auto` wrapper; and the daily Z-report table must remain inside `print-only-container`.
-- The guard was reviewed against the current AdminDashboard JSX (recent orders around lines 4763–4774; customer scroller around 6051; sales-history scroller around 6583; Z-report print table around 8880–8941). This is source-structure evidence only; it is not browser/print execution.
-- New test code commit: `6c273470bef127e0dedaf1edcda0333fd3e936c2`. Execution remains pending exact-head CI on the authorized private/Mac path; no PASS is claimed.
+### Backlog disposition and full triage report — 2026-12-14
+- Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
+- Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
+- Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
