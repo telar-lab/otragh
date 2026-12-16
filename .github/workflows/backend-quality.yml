@@ -80,7 +80,7 @@ jobs:
         run: node --check ops/ci/staging-admin-spa-auth-e2e.mjs
 
       - name: Validate live-origin Admin auth E2E script
-        run: node --check ops/ci/staging-admin-spa-auth-e2e.mjs
+        run: node --check ops/ci/staging-live-origin-admin-auth-e2e.mjs
 
       - name: Install frontend dependencies
         run: npm ci
