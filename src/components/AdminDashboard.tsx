@@ -6056,8 +6056,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Full-width Client list table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
+            <div className="admin-data-table-scroll" role="region" aria-label="فهرست مشتریان" tabIndex={0}>
+              <table className="min-w-[1000px] w-full text-right text-xs">
                 <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
                   <tr>
                     <th className="p-4 font-bold">
@@ -6588,8 +6588,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Invoices List / Table */}
             <div className="bg-white rounded-2xl border border-slate-200/60 shadow-xs overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+              <div className="admin-data-table-scroll" role="region" aria-label="سوابق فروش و فاکتورها" tabIndex={0}>
+                <table className="min-w-[1180px] w-full text-right text-xs">
                   <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
                     <tr>
                       <th className="p-4 font-extrabold">شماره فاکتور</th>

@@ -114,6 +114,53 @@
   height: 0;
 }
 
+
+/* Long admin data tables: contain both scroll axes and keep their column headers
+   available while operators browse large customer and sales-history datasets. */
+.admin-data-table-scroll {
+  width: 100%;
+  min-width: 0;
+  max-height: min(65vh, 42rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #e2e8f0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-data-table-scroll:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.admin-data-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: #f8fafc;
+}
+
+.admin-data-table-scroll::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+  height: 8px;
+}
+
+.admin-data-table-scroll::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+
+.admin-data-table-scroll::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border: 1px solid #e2e8f0;
+  border-radius: 9999px;
+}
+
+.admin-data-table-scroll::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
 /* Custom modern scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
