@@ -1,0 +1,35 @@
+name: Private self-hosted runner smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-runner-smoke
+  cancel-in-progress: false
+
+jobs:
+  runner-smoke:
+    name: Verify private Ubuntu runner
+    runs-on: [self-hosted, Linux, X64, otragh]
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify runner identity and host
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $(uname -srm)"
+          echo "User: $(id -un)"
+          test "$(id -un)" = "github-runner"
+          echo "Git: $(git --version)"
+          echo "Workspace disk:"
+          df -h "$GITHUB_WORKSPACE"
+          echo "Memory:"
+          free -h
+          echo "Self-hosted runner smoke test passed."
