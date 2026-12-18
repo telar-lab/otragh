@@ -1,6 +1,6 @@
 # Private GitHub Actions Runner — Operations Record
 
-**Status:** Implemented; initial smoke validation passed; long-term VM stability remains under observation.  
+**Status:** Implemented; two smoke validations passed; short idle/clock checks were normal; long-term UTM/QEMU stability remains under observation.  
 **Last verified:** 2026-12-18 UTC  
 **Repository scope:** `telar-lab/otragh` only  
 **Runner version:** 2.339.1
@@ -42,7 +42,8 @@ The runner process runs as the dedicated `github-runner` account. Do not run the
 - GitHub Actions run: [50325234143](https://github.com/telar-lab/otragh/actions/runs/50325234143).
 - Attempt 2 completed with conclusion `success`; all job steps passed, including checkout and runner identity assertion.
 - The smoke workflow has read-only `contents: read` permission, a five-minute job timeout, and does not access secrets, deploy, migrate data, or contact production services.
-- The VM was rebooted after a stuck first attempt. Following reboot, the smoke run succeeded and the service returned to `active`.
+- The VM was rebooted after a stuck first attempt. Following reboot, smoke run #50325234143 attempt 2 succeeded and the service returned to `active`.
+- A second independent run on `main`, [#50338471495](https://github.com/telar-lab/otragh/actions/runs/50338471495), completed with conclusion `success` on runner ID `21` (`telar-private-ci-otragh`). Setup, checkout, runner identity/host verification and job completion all passed.
 
 The first attempt was cancelled while the Worker process became stuck in kernel `synchronize_rcu_normal` / `membarrier`. The process was in uninterruptible `D` state and the service remained in `deactivating` until the VM reboot. Do not describe that attempt as a successful test.
 
@@ -72,10 +73,13 @@ The initial Worker hang was observed in RCU synchronization, but the root cause 
 - Observe idle CPU and memory over a longer period.
 - Confirm monotonic uptime and wall-clock progression over repeated intervals without interrupting the test.
 - Review UTM/QEMU virtual CPU and clock configuration and the Ubuntu kernel update path.
-- Run a second controlled smoke test after the VM has remained healthy for a reasonable observation period.
+- A second controlled smoke test has now passed: run #50338471495 on `main`.
+- A short idle check showed approximately 99% CPU idle, about 2.8 GiB available RAM, no swap use, and Runner.Listener sleeping rather than busy-looping.
+- Three uninterrupted samples showed wall-clock and monotonic uptime advancing normally at roughly five-second intervals.
+- Still required: a longer observation window, review of UTM/QEMU CPU/clock configuration and supported Ubuntu kernel path, and confirmation that no recurrence occurs.
 - Record any recurrence as an incident with kernel and runner logs.
 
-Until those checks pass, treat this runner as a limited Otragh CI pilot. Do not route production deployment or critical release gates to it.
+These new observations reduce immediate concern but do not close the reliability issue. Continue treating this runner as a limited Otragh CI pilot until Issue #286 is closed with evidence. Do not route production deployment or critical release gates to it.
 
 ## 6. Recovery
 
@@ -91,3 +95,4 @@ Until those checks pass, treat this runner as a limited Otragh CI pilot. Do not 
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Installed runner 2.339.1, registered at Otragh repository scope, configured as a systemd service, validated by successful smoke run #50325234143 attempt 2, and documented the initial QEMU/clocksource reliability risk. |
+| 2026-12-18 | Second smoke run #50338471495 on `main` passed on runner ID 21; short idle CPU/memory/swap and uninterrupted wall-clock/monotonic samples behaved normally. Long-term UTM/QEMU stability remains open under Issue #286. |
