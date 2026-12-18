@@ -1,6 +1,9 @@
 name: Private self-hosted runner smoke test
 
 on:
+  push:
+    branches:
+      - ci/verify-private-self-hosted-runner
   workflow_dispatch:
 
 permissions:
