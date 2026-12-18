@@ -80,3 +80,13 @@
 - Smoke workflow: `.github/workflows/self-hosted-runner-smoke.yml`؛ PR #284 ادغام شده؛ Run #50325234143، Attempt 2 با نتیجه SUCCESS.
 - راهنمای عملیاتی، محدودیت‌های امنیتی، بازیابی و ریسک‌های VM در [SELF_HOSTED_CI_RUNNER_FA.md](operations/SELF_HOSTED_CI_RUNNER_FA.md) ثبت شده است.
 - **ریسک باز:** کرنل 7.0.0-48 در بوت قبلی TSC را unstable اعلام کرد و clocksource فعلی `acpi_pm` است. اجرای موفق smoke پس از reboot اثبات پایداری بلندمدت نیست. تا تکمیل مشاهده طولانی‌تر و بررسی UTM/QEMU، این Runner فقط برای CI محدود و مورداعتماد Otragh استفاده شود؛ Production deployment یا jobهای حاوی secret به آن منتقل نشوند.
+
+
+## ۷. نتیجه تکمیلی اعتبارسنجی Private Runner — 2026-12-18
+
+- Smoke run دوم روی `main` با اجرای دستی Workflow، Run [#50338471495](https://github.com/telar-lab/otragh/actions/runs/50338471495)، با نتیجه نهایی `success` تکمیل شد.
+- Job به Runner ID `21` با نام `telar-private-ci-otragh` تخصیص یافت؛ Setup، Checkout و Verify runner identity/host همگی موفق بودند. Job با موفقیت خاتمه یافت.
+- پیش از این تست، مشاهده کوتاه idle نشان داد CPU در نمونه‌های `top` حدود 99% idle و Listener در حالت sleep بود؛ RAM available حدود 2.8 GiB و swap بدون مصرف بود.
+- سه نمونه wall clock و `/proc/uptime` در بازه‌های پنج‌ثانیه‌ای به‌صورت یکنواخت جلو رفتند؛ در این بازه کوتاه پرش یا عقب‌گرد مشاهده نشد.
+- این شواهد، عملکرد پایه و یک بازه کوتاه رفتار عادی را تأیید می‌کنند؛ پایداری بلندمدت UTM/QEMU و علت ریشه‌ای رخداد قبلی هنوز اثبات نشده است. Issue [#286](https://github.com/telar-lab/otragh/issues/286) باز می‌ماند.
+- مجوز Runner همچنان فقط برای CI محدود و مورداعتماد مخزن Otragh است؛ هیچ مجوزی برای secrets، deployment، production یا اتصال به مخازن دیگر ایجاد نشده است.
