@@ -100,7 +100,21 @@ Before a self-hosted workflow is enabled:
 6. **Capacity and timeouts:** The VM has approximately 3.3 GiB RAM and 8 vCPU. Measure actual peak memory/disk use during the full suite before increasing parallelism or declaring capacity adequate.
 7. **Evidence:** Record exact commit SHA, workflow run, job logs, test results, and post-run service/lock/database state. A smoke run is not a Quality Workflow pass.
 
-## 6. Prohibited shortcuts
+
+## 6. Runner credential exposure and hardening
+
+The current pilot stores the dedicated test-database credential in `/etc/otragh-ci/mysql.env`, owned by `root:github-runner` with mode `0640`. This prevents access by other unprivileged OS accounts, but **does not isolate the credential to one GitHub Actions step**: every process running as `github-runner` can read the file, including dependency-install lifecycle scripts. The account is restricted to the disposable `otragh_test` schema and has no production database access, so the blast radius is limited, but the file must not be described as step-scoped secret isolation.
+
+Preferred hardening before enabling the full workflow:
+
+1. Verify that MySQL 8.4 has the `auth_socket` plugin active and confirm the configured Unix socket path.
+2. Create a dedicated MySQL account named for the OS runner identity (`github-runner`) using `auth_socket`, grant it privileges only on `otragh_test.*`, and connect through the Unix socket. MySQL's official documentation confirms socket peer-credential authentication checks the OS process identity and does not permit TCP authentication. See [MySQL 8.4 socket peer-credential authentication](https://dev.mysql.com/doc/refman/8.4/en/socket-pluggable-authentication.html).
+3. Verify both the MySQL CLI and PHP PDO/Laravel connection as the actual `github-runner` account, including all migration DDL and the three integration tests.
+4. Only after those checks pass, remove the password-based `otragh_ci` account and delete `/etc/otragh-ci/mysql.env`. Do not remove the current working credential before the socket-auth replacement is proven.
+
+This hardening does not override Issue #286's current pilot restriction: no migration or secret-bearing Quality Workflow may run until host-side UTM review and explicit reliability sign-off are complete.
+
+## 7. Prohibited shortcuts
 
 - Do not disable or skip tests, static analysis, lint, build, security scans or dependency audits.
 - Do not substitute SQLite for MySQL-specific integration/concurrency tests.
@@ -110,7 +124,7 @@ Before a self-hosted workflow is enabled:
 - Do not bypass package signature verification or install an unverified Docker repository key.
 - Do not put credentials in the repository, GitHub issue text, PR text, logs or chat.
 
-## 7. Change history
+## 8. Change history
 
 | Date | Change |
 | --- | --- |
