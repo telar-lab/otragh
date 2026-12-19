@@ -126,8 +126,8 @@ class AdminOrderManagementTest extends ApiTestCase
     {
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->claimed()->create([
-            'customer_code' => 'CUS-7001',
-            'membership_code' => 'MEM-7001',
+            'customer_code' => '7001',
+            'membership_code' => '8001',
         ]);
         $item = MenuItem::factory()->create(['price' => 10000]);
 
@@ -143,8 +143,8 @@ class AdminOrderManagementTest extends ApiTestCase
         ]);
 
         $created->assertCreated()
-            ->assertJsonPath('data.order.customer.customer_code', 'CUS-7001')
-            ->assertJsonPath('data.order.customer.membership_code', 'MEM-7001');
+            ->assertJsonPath('data.order.customer.customer_code', '7001')
+            ->assertJsonPath('data.order.customer.membership_code', '8001');
 
         $orderId = (int) $created->json('data.order.id');
         $version = (int) $created->json('data.order.version');
@@ -152,14 +152,14 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->withHeaders($this->sessionHeaders())
             ->getJson('/api/v1/admin/orders')
             ->assertOk()
-            ->assertJsonPath('data.0.customer.customer_code', 'CUS-7001')
-            ->assertJsonPath('data.0.customer.membership_code', 'MEM-7001');
+            ->assertJsonPath('data.0.customer.customer_code', '7001')
+            ->assertJsonPath('data.0.customer.membership_code', '8001');
 
         $this->withHeaders($this->sessionHeaders())
             ->getJson("/api/v1/admin/orders/{$orderId}")
             ->assertOk()
-            ->assertJsonPath('data.customer.customer_code', 'CUS-7001')
-            ->assertJsonPath('data.customer.membership_code', 'MEM-7001');
+            ->assertJsonPath('data.customer.customer_code', '7001')
+            ->assertJsonPath('data.customer.membership_code', '8001');
 
         $this->withHeaders($this->sessionHeaders())
             ->patchJson("/api/v1/admin/orders/{$orderId}", [
@@ -167,8 +167,8 @@ class AdminOrderManagementTest extends ApiTestCase
                 'notes' => 'identity snapshot regression test',
             ])
             ->assertOk()
-            ->assertJsonPath('data.order.customer.customer_code', 'CUS-7001')
-            ->assertJsonPath('data.order.customer.membership_code', 'MEM-7001');
+            ->assertJsonPath('data.order.customer.customer_code', '7001')
+            ->assertJsonPath('data.order.customer.membership_code', '8001');
     }
 
     public function test_admin_can_list_and_show_orders(): void
