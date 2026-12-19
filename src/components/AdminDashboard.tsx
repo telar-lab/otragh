@@ -1697,8 +1697,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           (order.customerId && (c.id === order.customerId || String(c.id) === String(order.customerId))) ||
           (order.customerPhone && normalizePhoneForSearch(c.phone) === orderPhoneDigits)
         );
-        const membershipCodeMatch = customer?.membershipCode && normalizePersianString(customer.membershipCode).includes(query);
-        const customerCodeMatch = customer?.customerCode && normalizePersianString(customer.customerCode).includes(query);
+        const membershipCodeMatch =
+          (order.membershipCode && normalizePersianString(order.membershipCode).includes(query)) ||
+          (customer?.membershipCode && normalizePersianString(customer.membershipCode).includes(query));
+        const customerCodeMatch =
+          (order.customerCode && normalizePersianString(order.customerCode).includes(query)) ||
+          (customer?.customerCode && normalizePersianString(customer.customerCode).includes(query));
 
         if (!nameMatch && !phoneMatch && !orderNumMatch && !itemsMatch && !membershipCodeMatch && !customerCodeMatch) {
           return false;
@@ -6661,7 +6665,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 (order.customerId && c.id === order.customerId) || 
                                 (order.customerPhone && c.phone === order.customerPhone)
                               );
-                              const code = cust?.customerCode || cust?.membershipCode;
+                              const code = order.customerCode || order.membershipCode || cust?.customerCode || cust?.membershipCode;
                               return code ? (
                                 <span className="text-[10px] text-orange-600 font-bold mt-0.5">کد: {code}</span>
                               ) : null;
