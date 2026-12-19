@@ -8998,6 +8998,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         onSendSMS={selectedInvoiceOrder ? async () => {
           try {
             const result = await sendAdminInvoiceSms(selectedInvoiceOrder.id);
+            recordLocalMutation();
             const nowIso = new Date().toISOString();
             const merged: Order = {
               ...selectedInvoiceOrder,
@@ -9008,6 +9009,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             setOrders(prev => prev.map(o => o.id === selectedInvoiceOrder.id ? merged : o));
             setSelectedInvoiceOrder(merged);
           } catch (err) {
+            recordLocalMutation();
             setOrders(prev => prev.map(o => o.id === selectedInvoiceOrder.id ? { ...o, invoiceSmsStatus: 'failed' } : o));
             setSelectedInvoiceOrder(prev => prev ? { ...prev, invoiceSmsStatus: 'failed' } : null);
             throw err;
