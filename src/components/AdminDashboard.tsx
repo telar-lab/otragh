@@ -36,6 +36,7 @@ import {
   type MoneyUnit,
 } from '../utils/currency';
 import { ApiError } from '../api/client';
+import { isOrderHistorySnapshotCurrent } from '../api/orderRefreshPolicy';
 import { fetchMe } from '../api/session';
 import { checkAdminSession } from '../api/sessionBootstrap';
 import { classifyAdminApiFailure } from '../adminAuthErrors';
@@ -410,10 +411,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Time reference for last local mutation to prevent race conditions with background polling
   const lastLocalMutationTimeRef = useRef<number>(0);
+  const localOrderMutationVersionRef = useRef<number>(0);
   const lastPollFullRefreshTimeRef = useRef<number>(0);
   const POLL_FULL_REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
   const recordLocalMutation = useCallback(() => {
     lastLocalMutationTimeRef.current = Date.now();
+    localOrderMutationVersionRef.current += 1;
   }, []);
 
   // Track known order IDs so we only alert for newly arrived pending orders
@@ -732,6 +735,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [ordersFetchFailed, setOrdersFetchFailed] = useState(false);
   const ordersRefreshInFlightRef = useRef<Promise<void> | null>(null);
   const ordersRefreshShowLoadingRef = useRef(false);
+  const ordersRefreshQueuedRef = useRef(false);
+  const refreshAllOrdersRef = useRef<((options?: { silent?: boolean }) => Promise<void>) | null>(null);
 
   const refreshAllOrders = useCallback(async (options?: { silent?: boolean }) => {
     if (!isApiConnected) return;
@@ -757,6 +762,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const refreshPromise = (async () => {
       try {
         let history: Awaited<ReturnType<typeof fetchAllAdminOrders>>;
+        let mutationVersionAtRequestStart = localOrderMutationVersionRef.current;
         try {
           history = await fetchAllAdminOrders(100);
         } catch (error) {
@@ -773,7 +779,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             throw error;
           }
           if (sessionCheck.status === 'unavailable') throw sessionCheck.error;
+          mutationVersionAtRequestStart = localOrderMutationVersionRef.current;
           history = await fetchAllAdminOrders(100);
+        }
+
+        if (!isOrderHistorySnapshotCurrent(
+          mutationVersionAtRequestStart,
+          localOrderMutationVersionRef.current,
+        )) {
+          // A local mutation landed while this cursor scan was in flight.
+          // Never let an older snapshot overwrite the newer order state.
+          ordersRefreshQueuedRef.current = true;
+          return;
         }
 
         const allFetchedMap = new Map<string, Order>();
@@ -816,11 +833,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     } finally {
       if (ordersRefreshInFlightRef.current === refreshPromise) {
         ordersRefreshInFlightRef.current = null;
+        const shouldFollowUp = ordersRefreshQueuedRef.current;
+        const followUpShouldBeVisible = ordersRefreshShowLoadingRef.current;
+        ordersRefreshQueuedRef.current = false;
         if (ordersRefreshShowLoadingRef.current) setOrdersLoading(false);
         ordersRefreshShowLoadingRef.current = false;
+        if (shouldFollowUp && isApiConnected) {
+          // Start only after the current in-flight promise has been cleared.
+          // Preserve a visible refresh request across the follow-up scan.
+          void Promise.resolve().then(() => {
+            void refreshAllOrdersRef.current?.({ silent: !followUpShouldBeVisible });
+          });
+        }
       }
     }
   }, [isApiConnected, setOrders]);
+
+  refreshAllOrdersRef.current = refreshAllOrders;
 
   // Automatic background polling for new incoming orders (Task C)
   useEffect(() => {
@@ -3053,6 +3082,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     
     const finalCustomers = handleRecalculateCustomerStats(updatedOrders, updatedCustomers);
     setCustomers(finalCustomers);
+    recordLocalMutation();
     setOrders(updatedOrders);
     
     const updatedMatch = finalCustomers.find(c => c.id === editingCustomer.id) || null;
@@ -10763,6 +10793,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onClose={() => setPaymentLinkOrder(null)}
             onNotify={(message, type) => setAdminToast({ message, type })}
             onOrderPaymentSynced={(orderId, paymentStatus, paidAmount) => {
+              recordLocalMutation();
               setOrders((prev) =>
                 prev.map((o) =>
                   o.id === orderId
