@@ -39,7 +39,10 @@ jobs:
           test "$(id -un)" = "github-runner"
           test "$RUNNER_NAME" = "telar-private-ci-otragh"
           test "$(hostname)" = "telar-private-ci"
-          test "$(id -nG)" != *"docker"*
+          if id -nG | tr ' ' '\n' | grep -Fxq docker; then
+            echo "Runner account must not belong to the Docker group." >&2
+            exit 1
+          fi
           command -v flock >/dev/null
           systemctl is-active --quiet mysql
           echo "Runner identity: $RUNNER_NAME"
