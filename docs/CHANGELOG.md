@@ -1685,3 +1685,11 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+
+## 2026-12-19 — Admin performance source audit
+
+- Added `docs/performance/2026-12-19-admin-operation-performance-audit-fa.md` on branch `docs/273-admin-performance-baseline`, based on Develop SHA `32b75892b03302dca680eb81665aaecdd812bc77`.
+- Confirmed source paths for POS create→invoice modal, synchronous invoice SMS provider request + follow-up GET, cursor-paginated order history and unbounded all-time top-items query. These are measurement targets, not proven root causes.
+- No application behavior or production data changed. Baseline measurement on a pinned Staging package is required before optimization.
+- Refreshed CI status: PRs #271/#272/#278 merged, but their relevant post-merge GitHub Actions jobs and current Develop push runs stopped before any Step. Private runner smoke #50338471495 passed, while stability Issue #286 remains open. No full CI PASS or Staging release is inferred.
