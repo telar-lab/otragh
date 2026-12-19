@@ -19,14 +19,14 @@ describe('mapAdminOrder customer identity snapshot', () => {
         id: 7,
         name: 'مشتری آزمایشی',
         phone: '09120000000',
-        customer_code: 'CUS-7001',
-        membership_code: 'MEM-7001',
+        customer_code: '7001',
+        membership_code: '8001',
       },
       version: 1,
       created_at: '2026-12-19T10:00:00Z',
     } as ApiAdminOrder);
 
-    assert.equal(order.customerCode, 'CUS-7001');
-    assert.equal(order.membershipCode, 'MEM-7001');
+    assert.equal(order.customerCode, '7001');
+    assert.equal(order.membershipCode, '8001');
   });
 });
