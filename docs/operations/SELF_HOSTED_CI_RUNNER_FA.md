@@ -149,16 +149,16 @@ This is guest-visible virtual hardware information. It does **not** reveal the h
 
 The kernel candidate is current within the configured repositories, so there is no evidence-based reason to switch kernels now. Do not change kernel, clocksource boot parameters, CPU model, or QEMU machine type speculatively. The remaining meaningful evidence requires inspection of the UTM configuration on the Mac host; that UI/configuration is not exposed through the guest or the currently connected GitHub integration.
 
-## 9. Related records
+## 8. Related records
 
 - [Issue #286 — UTM/QEMU clocksource and runner stability](https://github.com/telar-lab/otragh/issues/286)
 - [Private CI MySQL environment and validation](./PRIVATE_CI_MYSQL_SETUP_FA.md)
 - [Smoke workflow](../../.github/workflows/self-hosted-runner-smoke.yml)
 
-## 10. Change history
+## 9. Change history
 
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Installed runner 2.339.1, registered at Otragh repository scope, configured as a systemd service, and recorded initial QEMU/clocksource reliability risk. |
 | 2026-12-19 | Expanded root LV online to 36.95 GiB; installed Docker from Ubuntu archive; documented Docker Hub 403 observed on both macOS and VM; installed native MySQL 8.4.13 and verified restricted CI connectivity/DDL privileges. |
-| 2026-12-19 | Recorded 20-sample/10-minute idle observation and successful smoke run #50509824280 on `main`. Issue #286 remains open pending host-side UTM/QEMU and kernel-path review, post-job state verification and final runbook evidence. |
+| 2026-12-19 | Recorded 20-sample/10-minute idle observation and successful smoke run #50509824280 on `main`. Issue #286 remains open pending host-side UTM/QEMU configuration review and reliability assessment. |
