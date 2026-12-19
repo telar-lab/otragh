@@ -1,7 +1,7 @@
 name: Trusted private-runner quality gates
 
 # This workflow is deliberately separate from the all-PR GitHub-hosted gate.
-# It only runs trusted pushes to develop (or a maintainer dispatch on develop).
+# It only runs trusted pushes to develop.
 on:
   push:
     branches:
@@ -9,20 +9,18 @@ on:
     paths-ignore:
       - "**/*.md"
       - "docs/**"
-  workflow_dispatch:
 
 permissions:
   contents: read
-
-# One private runner and one shared native MySQL schema: never overlap jobs.
-concurrency:
-  group: otragh-private-runner-quality
-  cancel-in-progress: false
 
 jobs:
   quality:
     name: Full quality gates on private runner + native MySQL
     if: github.actor == 'telar-lab' && github.ref == 'refs/heads/develop'
+    # Serialize only eligible runner jobs; skipped dispatches/pushes cannot occupy the queue.
+    concurrency:
+      group: otragh-private-runner-quality
+      cancel-in-progress: false
     runs-on: [self-hosted, Linux, X64, otragh]
     timeout-minutes: 60
 
