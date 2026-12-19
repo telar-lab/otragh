@@ -1117,3 +1117,15 @@ The same runner_id=0 / steps=[] failure is also observed on central engineering-
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+
+## Current authoritative checkpoint — 2026-12-19
+
+- Current `develop` SHA observed from GitHub: `32b75892b03302dca680eb81665aaecdd812bc77`.
+- PR #271, #272 and #278 are now merged into `develop`. This is a repository-state fact, not a statement that all their acceptance tests passed. Post-merge runs #49816815487 (Backend quality for #271), #49816815290 (Admin SPA E2E for #271), and #49816815802 (Backend quality for #272) completed failure with `steps: []`; the jobs received no runner and no tests executed. Develop push runs #49816936641 and #49816936501 show the same pre-step failure state.
+- Security PR #255 is merged in commit `21f317b437bfc28da7e0281e639b41ae88b05855`; its exact PR-head quality run #48842260009 had previously completed successfully with the full reported checks. Do not confuse this evidence with later commits or current Develop SHA.
+- GitHub-hosted CI issue #277 records a runner-startup/account-level restriction; the account usage evidence did not prove a specific billing debt or exact Actions usage. No payment, plan, spending-limit, repository-visibility or billing change is authorized.
+- Private Otragh runner `telar-private-ci-otragh` (runner ID 21) completed a second controlled smoke run #50338471495 successfully on 2026-12-18. Short idle CPU/memory and monotonic clock observations were normal. Issue #286 remains OPEN: longer stability observation, UTM/QEMU clock/CPU review, kernel path review and another controlled smoke test remain. Smoke success is not full frontend/backend/MySQL/Playwright CI evidence. Runner scope remains Otragh-only trusted-code smoke/diagnostics; no secrets, deployment or Production jobs.
+- Issue #33 remains OPEN and Staging release/QC is not authorized by CI smoke. Its package SHA, read-only preflight, exact-SHA owner approval, runtime identity and behavior QC gates remain separate.
+- Performance work now proceeds under Issue #273 using source audit first. The dated read-only audit and measurement plan is `docs/performance/2026-12-19-admin-operation-performance-audit-fa.md`, based on the exact Develop SHA above. It distinguishes POS create-to-invoice modal, invoice SMS provider latency, dashboard/history fetch and React render. No root cause is declared and no optimization is approved before a measured baseline.
+- PR #279 was observed closed as Draft/unmerged; Issue #273 is OPEN. Production and `deploy/production` remain FROZEN / NO TOUCH.
