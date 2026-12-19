@@ -1,0 +1,167 @@
+name: Trusted private-runner quality gates
+
+# This workflow is deliberately separate from the all-PR GitHub-hosted gate.
+# It only runs trusted pushes to develop (or a maintainer dispatch on develop).
+on:
+  push:
+    branches:
+      - develop
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One private runner and one shared native MySQL schema: never overlap jobs.
+concurrency:
+  group: otragh-private-runner-quality
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    name: Full quality gates on private runner + native MySQL
+    if: github.actor == 'telar-lab' && github.ref == 'refs/heads/develop'
+    runs-on: [self-hosted, Linux, X64, otragh]
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out trusted Develop source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Verify trusted runner identity and local services
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "telar-lab/otragh"
+          test "$GITHUB_REF" = "refs/heads/develop"
+          test "$(id -un)" = "github-runner"
+          test "$RUNNER_NAME" = "telar-private-ci-otragh"
+          test "$(hostname)" = "telar-private-ci"
+          test "$(id -nG)" != *"docker"*
+          command -v flock >/dev/null
+          systemctl is-active --quiet mysql
+          echo "Runner identity: $RUNNER_NAME"
+          echo "Host: $(hostname)"
+          echo "Kernel: $(uname -r)"
+          echo "MySQL service: active"
+          echo "Workspace disk:"
+          df -h "$GITHUB_WORKSPACE"
+          echo "Memory:"
+          free -h
+
+      - name: Test fail-closed Staging release quality gate
+        run: bash ops/ci/test-staging-quality-gate.sh
+
+      - name: Reject committed secrets
+        run: |
+          bash ops/ci/test-secret-scan.sh
+          bash ops/ci/secret-scan.sh
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, bcmath, intl, gd, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan config:clear
+
+      - name: Validate Staging Admin auth smoke script
+        run: node --check ops/ci/staging-admin-auth-smoke.mjs
+
+      - name: Validate Admin SPA auth E2E script
+        run: node --check ops/ci/staging-admin-spa-auth-e2e.mjs
+
+      - name: Validate live-origin Admin auth E2E script
+        run: node --check ops/ci/staging-live-origin-admin-auth-e2e.mjs
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type-check frontend
+        run: npm run lint
+
+      - name: Run frontend unit tests
+        run: npm test
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Run backend quality gates
+        run: bash ops/ci/test-backend-quality.sh
+
+      - name: Run serialized MySQL/InnoDB integration gates
+        shell: bash
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          set +x
+
+          env_file="/etc/otragh-ci/mysql.env"
+          env_dir="/etc/otragh-ci"
+
+          test -r "$env_file"
+          test "$(stat -c '%U:%G:%a' "$env_dir")" = "root:github-runner:750"
+          test "$(stat -c '%U:%G:%a' "$env_file")" = "root:github-runner:640"
+
+          set -a
+          # This file is root-owned and intentionally readable only by the runner group.
+          source "$env_file"
+          set +a
+
+          test "${DB_CONNECTION:-}" = "mysql"
+          test "${DB_HOST:-}" = "127.0.0.1"
+          test "${DB_PORT:-}" = "3306"
+          test "${DB_DATABASE:-}" = "otragh_test"
+          test "${DB_USERNAME:-}" = "otragh_ci"
+          test -n "${DB_PASSWORD:-}"
+
+          # Verify real authentication, not just an open TCP port.
+          MYSQL_PWD="$DB_PASSWORD" mysql --protocol=TCP \
+            -h "$DB_HOST" -P "$DB_PORT" \
+            -u "$DB_USERNAME" -D "$DB_DATABASE" \
+            -NBe "SELECT 1" | grep -Fxq "1"
+
+          # Lock the shared schema across workflow runs. The tests themselves still
+          # spawn their two independent workers concurrently, as required by the gates.
+          lock_dir="$HOME/.cache/otragh-ci"
+          install -d -m 700 "$lock_dir"
+          exec 9>"$lock_dir/mysql-quality.lock"
+          flock -w 120 9
+
+          export DB_CONNECTION DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD
+          export DB_URL=""
+          export CACHE_STORE=array
+          export QUEUE_CONNECTION=sync
+
+          export SESSION_DRIVER=array
+          php artisan test tests/Feature/Idempotency/MySqlIdempotencyKeyStorageTest.php
+
+          export OTRAGH_PAYMENT_DRIVER=fake
+          export SESSION_DRIVER=array
+          php artisan test tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php
+
+          export SESSION_DRIVER=database
+          export SESSION_COOKIE=otragh-session
+          php artisan test tests/Feature/Auth/AdminLoginTest.php \
+            --filter='(test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions|test_admin_session_route_lock_uses_mysql_cache_locks)'
+
+          unset DB_PASSWORD MYSQL_PWD
+
+      - name: Audit production frontend dependencies
+        run: bash ops/ci/npm-audit-high.sh
