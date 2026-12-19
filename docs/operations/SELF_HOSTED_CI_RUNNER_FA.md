@@ -111,7 +111,45 @@ The Docker CE repository could not be securely bootstrapped because its key endp
 - If a controlled VM reboot is necessary, preserve logs first and ensure UTM console access is available.
 - After recovery, verify the service is `active`, the runner reconnects to GitHub, and a smoke workflow succeeds before relying on it again.
 
-## 7. Related records
+## 7. Follow-up guest diagnostics — 2026-12-19 after Smoke #3
+
+A non-invasive guest-side inspection was captured after the third smoke workflow. No package installation, service restart, kernel change, or configuration mutation was performed during this inspection.
+
+### Virtual hardware exposed to the guest
+
+- Hypervisor: QEMU; machine type reports `Standard PC _Q35 + ICH9, 2009_`, QEMU versioned machine `pc-q35-10.0`.
+- Guest CPU model: `Intel Core Processor (Haswell)`, GenuineIntel family 6/model 60/stepping 4.
+- 8 online vCPUs presented as 4 cores × 2 threads, one socket.
+- Guest reports x86_64, AVX2 and RDTSCP flags; TSC is exposed but kernel calibration fails.
+- Current and only available clocksource reported by sysfs: `acpi_pm`.
+
+This is guest-visible virtual hardware information. It does **not** reveal the host-side UTM CPU mode, QEMU command-line timer options, host clock source, or UTM synchronization settings. Those remain unverified.
+
+### Kernel and package state
+
+- Running kernel: `7.0.0-48-generic`; `linux-generic` and `linux-image-generic` installed version and repository candidate are both `7.0.0-48.48`.
+- No newer kernel candidate was shown by the configured Ubuntu archive/security repositories during this inspection.
+- No relevant QEMU package upgrade was shown.
+- Several systemd packages are upgradable from `259.5-0ubuntu3.4` to `259.9-0ubuntu0.1`. No upgrade was performed. This is a separate maintenance update and is not evidence of a clocksource fix.
+- Kernel boot log continues to report failed Fast TSC calibration, failed PIT and HPET/PMTIMER calibration, and TSC marked unstable before switching to `acpi_pm`.
+
+### Runner state after Smoke #3
+
+- Runner service reported `active (running)`, enabled, with service uptime approximately 3 hours at inspection.
+- The journal recorded the Smoke #3 job starting at 16:15:38 UTC and completing successfully at 16:16:39 UTC.
+- After job completion, only `Runner.Listener` remained, in sleeping state; no `Runner.Worker` remained.
+- Listener sampled at approximately 0.8% CPU.
+- Runner service memory was approximately 275 MiB current / 367 MiB peak.
+- Host memory: 3.3 GiB total, approximately 2.3 GiB available; swap 3.8 GiB total and 0 used.
+- Root filesystem: 37 GiB total, 8.0 GiB used, 27 GiB available (24%).
+
+**Result:** PASS for post-smoke service recovery and idle Listener state at the time sampled. The guest-side inspection still cannot satisfy the UTM host-configuration acceptance criterion.
+
+### Assessment and next action
+
+The kernel candidate is current within the configured repositories, so there is no evidence-based reason to switch kernels now. Do not change kernel, clocksource boot parameters, CPU model, or QEMU machine type speculatively. The remaining meaningful evidence requires inspection of the UTM configuration on the Mac host; that UI/configuration is not exposed through the guest or the currently connected GitHub integration.
+
+## 8. Related records
 
 - [Issue #286 — UTM/QEMU clocksource and runner stability](https://github.com/telar-lab/otragh/issues/286)
 - [Private CI MySQL environment and validation](./PRIVATE_CI_MYSQL_SETUP_FA.md)
