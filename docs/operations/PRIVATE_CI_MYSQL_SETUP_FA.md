@@ -114,7 +114,7 @@ Preferred hardening before enabling the full workflow:
 
 This hardening does not override Issue #286's current pilot restriction: no migration or secret-bearing Quality Workflow may run until host-side UTM review and explicit reliability sign-off are complete.
 
-## 6. Prohibited shortcuts
+## 9. Prohibited shortcuts
 
 - Do not disable or skip tests, static analysis, lint, build, security scans or dependency audits.
 - Do not substitute SQLite for MySQL-specific integration/concurrency tests.
@@ -124,7 +124,7 @@ This hardening does not override Issue #286's current pilot restriction: no migr
 - Do not bypass package signature verification or install an unverified Docker repository key.
 - Do not put credentials in the repository, GitHub issue text, PR text, logs or chat.
 
-## 7. Change history
+## 10. Change history
 
 | Date | Change |
 | --- | --- |
