@@ -1,6 +1,6 @@
 # Private GitHub Actions Runner — Operations Record
 
-**Status:** Operational pilot; three smoke runs and a 10-minute idle observation passed. Native MySQL 8.4.13 CLI/PDO socket authentication is verified for `github-runner`; Laravel bootstrap and full Quality Workflow integration are **not yet verified**. Long-term UTM/QEMU stability remains unresolved.
+**Status:** Operational pilot; three smoke runs and a 10-minute idle observation passed. MySQL 8.4.13 CLI, PHP PDO, and actual Laravel bootstrap/database connection via `auth_socket` are verified for `github-runner`. The MySQL integration gates and private Quality Workflow remain **NOT RUN**. Long-term UTM/QEMU stability remains unresolved; Issue #286 still blocks activation.
 **Last verified:** 2026-12-20 UTC
 **Repository scope:** `telar-lab/otragh` only
 **Runner version:** 2.339.1
@@ -164,7 +164,7 @@ The kernel candidate is current within the configured repositories, so there is 
 | 2026-12-19 | Recorded 20-sample/10-minute idle observation and successful smoke run #50509824280 on `main`. Issue #286 remains open pending host-side UTM/QEMU configuration review and reliability assessment. |
 
 
-## 10. Update — 2026-12-20: MySQL socket-authentication progress
+## 10. Intermediate update — 2026-12-20: MySQL socket-authentication progress (before Laravel verification)
 
 The host-side setup has progressed beyond the 2026-12-19 baseline:
 
@@ -173,9 +173,9 @@ The host-side setup has progressed beyond the 2026-12-19 baseline:
 - A dedicated MySQL account `'github-runner'@'localhost'` exists and authenticates through `auth_socket`.
 - Its grants are scoped to `otragh_test.*`; no global database privileges were granted. The current schema-level grant is `ALL PRIVILEGES` and should be reviewed against the actual migration/test requirements before the full suite is enabled.
 - MySQL CLI and PHP PDO connections both succeeded when executed as the actual OS identity `github-runner`. The read-only identity check returned `github-runner@localhost`, selected `otragh_test`, and MySQL `8.4.13`.
-- **Not yet verified:** Laravel application bootstrap and its configured database connection. The next check is a read-only Laravel bootstrap/`SELECT` using explicit socket environment overrides. No migrations, PHPUnit tests, or schema mutations have been run as part of this verification.
+- At this intermediate checkpoint, Laravel bootstrap had not yet been verified; that check subsequently passed and is recorded in section 11 below. No migrations, PHPUnit tests, or schema mutations had been run.
 - The previous `otragh_ci`@`127.0.0.1` password account and `/etc/otragh-ci/mysql.env` remain in place as a fallback. Do not remove either until Laravel and the authorized full test path are verified and Issue #292's removal conditions are met.
-- Draft PR [#290](https://github.com/telar-lab/otragh/pull/290) still references the legacy password file/account and must be revised to use socket authentication before any future activation. It has not been run or merged.
+- At this intermediate checkpoint, Draft PR #290 still referenced the legacy password file/account. It was subsequently converted to socket authentication in commit `3da85846c6d5c4875d4d3948aaa12d83636d6d13`, as recorded in section 12. It remains unrun and unmerged.
 
 **Activation hold remains:** Issue [#286](https://github.com/telar-lab/otragh/issues/286) is still open because host-side UTM/QEMU CPU and clock/timer configuration has not been reviewed. No private-runner Quality Workflow, migration, or MySQL integration suite may run until that review and explicit reliability sign-off are complete. The all-PR GitHub-hosted workflow remains unchanged.
 
@@ -197,7 +197,7 @@ Observed output:
 
 The legacy `otragh_ci` TCP account and `/etc/otragh-ci/mysql.env` remain intentionally present pending the separate workflow conversion, migration/test privilege review, and Issue #292 completion criteria. Do not remove them yet.
 
-Draft PR #290 remains inactive and still needs conversion away from the password file to socket authentication. Issue #286 remains an independent blocker: host-side UTM/QEMU CPU and clock/timer review and reliability sign-off are still required before any private Quality Workflow or MySQL test execution. The all-PR GitHub-hosted workflow remains unchanged.
+At the time of this intermediate note, Draft PR #290 still needed conversion. That conversion is now recorded in section 12. The PR remains inactive; Issue #286 remains an independent blocker pending host-side UTM/QEMU CPU and clock/timer review and reliability sign-off. The all-PR GitHub-hosted workflow remains unchanged.
 
 
 ## 12. Update — 2026-12-20: MySQL gate requirements reviewed and PR #290 converted
