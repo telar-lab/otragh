@@ -178,3 +178,23 @@ The host-side setup has progressed beyond the 2026-12-19 baseline:
 - Draft PR [#290](https://github.com/telar-lab/otragh/pull/290) still references the legacy password file/account and must be revised to use socket authentication before any future activation. It has not been run or merged.
 
 **Activation hold remains:** Issue [#286](https://github.com/telar-lab/otragh/issues/286) is still open because host-side UTM/QEMU CPU and clock/timer configuration has not been reviewed. No private-runner Quality Workflow, migration, or MySQL integration suite may run until that review and explicit reliability sign-off are complete. The all-PR GitHub-hosted workflow remains unchanged.
+
+
+## 11. Update — 2026-12-20: Laravel socket connection verified
+
+A one-off Laravel application bootstrap was executed as the OS account `github-runner` with explicit environment overrides selecting MySQL over the Unix socket. The command used a non-existent `APP_CONFIG_CACHE` override path to avoid loading a cached config without modifying the repository or cache files. It executed only a read-only identity/version `SELECT`.
+
+Observed output:
+
+- Laravel default connection: `mysql`
+- Laravel MySQL socket configured: `yes`
+- `login_identity`: `github-runner@localhost`
+- `authenticated_account`: `github-runner@localhost`
+- `selected_database`: `otragh_test`
+- `mysql_version`: `8.4.13-0ubuntu0.26.04.1`
+
+**Result:** Laravel bootstrap and its runtime database connection through `auth_socket` are verified. This closes the application-connection proof for the replacement authentication path. It does **not** prove migrations, the three MySQL integration gates, full CI, or long-term VM reliability. No migration, PHPUnit test, DDL, or write query was run.
+
+The legacy `otragh_ci` TCP account and `/etc/otragh-ci/mysql.env` remain intentionally present pending the separate workflow conversion, migration/test privilege review, and Issue #292 completion criteria. Do not remove them yet.
+
+Draft PR #290 remains inactive and still needs conversion away from the password file to socket authentication. Issue #286 remains an independent blocker: host-side UTM/QEMU CPU and clock/timer review and reliability sign-off are still required before any private Quality Workflow or MySQL test execution. The all-PR GitHub-hosted workflow remains unchanged.
