@@ -198,3 +198,26 @@ Observed output:
 The legacy `otragh_ci` TCP account and `/etc/otragh-ci/mysql.env` remain intentionally present pending the separate workflow conversion, migration/test privilege review, and Issue #292 completion criteria. Do not remove them yet.
 
 Draft PR #290 remains inactive and still needs conversion away from the password file to socket authentication. Issue #286 remains an independent blocker: host-side UTM/QEMU CPU and clock/timer review and reliability sign-off are still required before any private Quality Workflow or MySQL test execution. The all-PR GitHub-hosted workflow remains unchanged.
+
+
+## 12. Update — 2026-12-20: MySQL gate requirements reviewed and PR #290 converted
+
+The three MySQL integration gate sources on `develop` were reviewed:
+
+1. `backend/tests/Feature/Idempotency/MySqlIdempotencyKeyStorageTest.php` uses `DatabaseMigrations`, creates and drops a temporary test table, inserts/reads/deletes idempotency records, and starts two independent PHP workers for a concurrency barrier. The worker processes inherit the job's DB environment and must authenticate through the same Unix socket.
+2. `backend/tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php` uses `DatabaseMigrations`, runs a seeder/factories, creates order/payment-related rows, and starts two independent workers to validate payment reservation concurrency. The payment driver is explicitly set to `fake`; no live provider should be contacted.
+3. Two filtered tests in `backend/tests/Feature/Auth/AdminLoginTest.php` verify database-backed session persistence and route session locks. `SESSION_DRIVER=database` uses the `sessions` table; the lock test explicitly sets `session.block_store=database`, so it exercises the database cache lock store even though the general `CACHE_STORE` is set to `array` for unrelated test behavior.
+
+These tests are stateful and schema-mutating. `DatabaseMigrations` requires migration lifecycle DDL; the tests additionally perform inserts/updates/deletes and use the session/cache tables. The current `ALL PRIVILEGES` grant remains restricted to `otragh_test.*`, with no global grants. It is not a read-only grant. Do not run these tests against any business, staging, or production database. Keep the host-level `flock` serialization because all workflow runs share one disposable schema; the independent workers inside each test must still run concurrently.
+
+### Draft PR #290 auth conversion
+
+The private workflow's MySQL gate block has now been updated on its existing draft branch (`ci/private-runner-native-mysql-quality`) in commit `3da85846c6d5c4875d4d3948aaa12d83636d6d13`:
+
+- Removed reads of `/etc/otragh-ci/mysql.env`, TCP password authentication, and `MYSQL_PWD`.
+- Uses `DB_SOCKET=/var/run/mysqld/mysqld.sock`, `DB_USERNAME=github-runner`, and an explicitly empty `DB_PASSWORD`.
+- Performs a socket-only identity/schema check before acquiring the shared schema lock and invoking the same three MySQL gates.
+- Preserves the trusted `develop` push condition, runner identity checks, quality steps, test order, and schema lock.
+- A standalone `bash -n` syntax check of the updated gate script passed. This is static syntax validation only; the workflow and all tests remain **NOT RUN**.
+
+The PR remains Draft and must not be merged or executed while Issue #286 is open. The old account and password file remain as fallback until the revised workflow has passed its approved verification path and Issue #292 closure criteria are satisfied. No all-PR workflow was changed.
