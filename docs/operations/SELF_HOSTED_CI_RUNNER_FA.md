@@ -221,3 +221,45 @@ The private workflow's MySQL gate block has now been updated on its existing dra
 - A standalone `bash -n` syntax check of the updated gate script passed. This is static syntax validation only; the workflow and all tests remain **NOT RUN**.
 
 The PR remains Draft and must not be merged or executed while Issue #286 is open. The old account and password file remain as fallback until the revised workflow has passed its approved verification path and Issue #292 closure criteria are satisfied. No all-PR workflow was changed.
+
+
+## 13. Host-side UTM/QEMU inspection — 2026-12-20
+
+A read-only inspection was completed on the macOS host and the running guest. No VM configuration, kernel parameter, package, service, or runner state was changed.
+
+### Host and effective QEMU command
+
+- Host OS: macOS 11.7.11 (Build 20G1443).
+- Host CPU: Intel Core i7-4770HQ (4 cores / 8 threads); VMX and AVX are exposed by the host CPU.
+- UTM: 4.7.5.
+- Active VM bundle: `Telar-Private_CI.utm`; a separate backup bundle dated 2026-12-17 exists. Their inspected plist values matched for the queried fields.
+- Effective QEMU process: `qemu-x86_64-softmmu`, QEMU arguments include `-cpu Haswell`, `-smp cpus=8,sockets=1,cores=4,threads=2`, `-machine q35,vmport=off,i8042=off,hpet=off`, `-accel hvf`, and `-m 4096`. No additional QEMU arguments were configured. No explicit `-rtc` or `-icount` argument was observed; plist `RTCLocalTime=false`.
+- The plist stores CPU as `default` and CPU count 0, while the actual launched command resolves to Haswell and 8 vCPUs. Operational diagnosis must use the live QEMU command, not infer effective values from plist alone.
+
+### Guest timing diagnostics — current boot
+
+- Kernel: `7.0.0-48-generic`; 8 online vCPUs, Haswell, 4 cores × 2 threads.
+- Kernel command line contains no explicit clocksource/TSC override.
+- Only available and active clocksource: `acpi_pm`.
+- Clockevent device on all eight vCPUs: `lapic`.
+- No HPET ACPI table is exposed to the guest.
+- Of the specifically queried CPU flags, only `arat` and `hypervisor` were present; `constant_tsc`, `nonstop_tsc`, and `tsc_deadline_timer` were not reported.
+- Current-boot kernel log repeats failed fast TSC calibration, failed PIT calibration, failed HPET/PMTIMER calibration, TSC marked unstable, fallback through `refined-jiffies` to `acpi_pm`, and APIC calibration mismatch (104 ms vs 100 ms).
+- NTP is active and the system clock reports synchronized. This confirms wall-clock synchronization only; it does not negate the kernel clocksource/TSC failure.
+
+### Source-level findings and revised hypothesis
+
+- UTM v4.7.5 source (tag commit `048ca7498ea3a374439149d51739d94c5300bcda`) intentionally appends `hpet=off` to PC-compatible machine properties, with a source comment that HPET causes issues for some operating systems and hinders performance. Therefore, HPET-off is UTM's normal default, not evidence by itself of a malformed VM configuration. Do not enable HPET as an assumed fix.
+- The same UTM version supports optional `CPUFlagsAdd`; its x86 CPU flag enum includes `invtsc`. The current effective command uses an explicit `Haswell` CPU model and does not include `+invtsc`.
+- QEMU's HVF accelerator gained CPUID passthrough support for `invtsc` in 2024. UTM v4.7.5 bundles QEMU 10.0.2. This makes invariant-TSC exposure a technically grounded test candidate, not a proven fix. The host CPUID invariant-TSC bit (CPUID leaf `0x80000007`, EDX bit 8) must be verified before enabling it.
+- The QEMU patch notes that enabling `invtsc` installs a migration blocker. This VM is a single-host local runner, but snapshot/restore and migration assumptions must still be documented before any production-like use.
+
+### Next controlled action — NOT YET PERFORMED
+
+1. Read-only check the Mac host's CPUID invariant-TSC bit and TSC frequency.
+2. If the host advertises invariant TSC and the exact UTM/QEMU build supports it, preserve the current VM and test on an independent clone/backup only, adding `invtsc` through UTM's supported CPU flag mechanism. Do not edit the live VM's plist manually.
+3. On the test clone, verify the launched QEMU command, guest CPU flags, kernel boot diagnostics, clocksource availability, monotonic progression under load and idle, and reboot repeatability.
+4. If the experiment does not remove the calibration failures and produce stable timing evidence, revert the clone and investigate an alternative virtualization host/runtime rather than masking the warning with a forced clocksource.
+5. Keep Issue #286 open and the private quality workflow inactive until repeated stability evidence and explicit sign-off exist.
+
+**Current conclusion:** the timing failure is reproduced and the live QEMU configuration is now known. A specific, source-supported invariant-TSC experiment has been identified, but host CPUID support and the experiment outcome remain unverified. No fix is claimed.
