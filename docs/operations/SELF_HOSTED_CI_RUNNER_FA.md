@@ -288,3 +288,44 @@ Issue #277 records the owner-provided unique GitHub Check Run annotation from 20
 - Do not route all-PR/fork code to the private runner. Its trust boundary remains separate and Issue #286 still blocks its expansion.
 
 **Current result:** GitHub-hosted CI is also BLOCKED at job allocation. This is an account-level execution/billing issue, not a defect in the Otragh workflow or application code. The exact billing state and reset date remain unknown to the connected tools.
+
+
+
+## 15. Host invariant-TSC capability confirmed — 2026-12-20
+
+A read-only CPUID and sysctl check was completed on the macOS host. This satisfies the prerequisite for a controlled clone experiment; it does not prove that the guest can safely use the host TSC.
+
+### Host evidence
+
+- Host CPUID maximum extended leaf: 0x80000008.
+- CPUID leaf 0x80000007 EDX = 0x00000100; bit 8 is set. The host reports **Invariant TSC: YES**.
+- macOS reports `machdep.tsc.frequency=2194919166` (about 2.195 GHz).
+- Host also reports `machdep.cpu.thermal.invariant_APIC_timer=1`, `machdep.tsc.deep_idle_rebase=1`, and nanotime generation 2.
+- The diagnostic program printed CPUID leaves 0x15 and 0x16 values, but it did not first query the maximum basic CPUID leaf. Those leaf values are therefore not used for frequency derivation; the macOS sysctl TSC frequency is the recorded frequency evidence.
+- Disk availability: 88 GiB free on the Mac data volume. Active UTM bundle is 6.0 GiB; 2026-12-17 backup bundle is 4.3 GiB. Space is sufficient for a separate VM copy at the observed size, subject to normal growth headroom.
+
+### Decision
+
+**Proceed to a controlled, isolated clone experiment.** Host invariant-TSC capability is confirmed, so testing guest exposure of `invtsc` is technically justified. No change has been made to either existing VM bundle, UTM settings, kernel parameters, or the running runner.
+
+### Clone experiment constraints
+
+1. Preserve `Telar-Private_CI.utm` and `telar-private-ci-backup-2026-12-17.utm` unchanged.
+2. Create a third, independent UTM duplicate of the active VM using UTM's own duplicate/clone operation; do not copy a running qcow2 disk and do not edit the plist manually.
+3. Shut down the active guest cleanly before cloning if UTM requires a consistent disk image. The original bundle and the backup remain untouched.
+4. Keep the clone isolated from GitHub Actions registration and production credentials. Disable or remove the runner service/registration on the clone before booting it, so two VMs cannot present the same runner identity. The clone is for timing diagnostics only.
+5. On the clone only, configure the supported CPU flag `invtsc` (UTM configuration model field `CPUFlagsAdd`; verify the UI exposes it in this build before making the change). Keep the existing CPU model and all other settings unchanged.
+6. Verify the effective QEMU command contains the intended flag, then boot and inspect CPUID flags, kernel calibration messages, available/current clocksource, clockevent devices, and monotonic progression across idle/load and repeated boots.
+7. Do not force a clocksource or add `tsc=reliable` to suppress diagnostics. A successful experiment requires the kernel to recognize a stable TSC naturally and repeated measurements to remain consistent.
+8. QEMU's `invtsc` support introduces a migration blocker. Treat the clone as pinned to this host; document snapshot/restore limitations. Do not promote the clone to the production runner.
+
+### Acceptance criteria
+
+- The guest exposes the invariant-TSC capability expected from the host.
+- No TSC/PIT/HPET-PMTIMER calibration failure and no TSC-unstable warning on repeated cold boots.
+- A suitable stable clocksource is available and selected without forcing it.
+- Monotonic time does not jump or drift materially during idle, CPU load, and host sleep/wake scenarios that are within the intended operating model.
+- Runner idle/job/reboot soak tests complete without D-state stalls or timing regressions.
+- Original VM and backup remain recoverable.
+
+Issue #286 remains open until all criteria and explicit reliability sign-off are met. The private quality workflow remains Draft and must not run on this clone. GitHub-hosted CI allocation/billing blocker #277 is separate and remains unresolved.
