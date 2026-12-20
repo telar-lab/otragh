@@ -1,6 +1,6 @@
 # Private CI MySQL Environment — Otragh
 
-**Status:** Native MySQL 8.4.13 installed. CLI and PHP PDO socket authentication as `github-runner` pass; Laravel bootstrap and full MySQL test-suite execution remain pending.
+**Status:** Native MySQL 8.4.13 installed. CLI, PHP PDO, and actual Laravel bootstrap/database connection via `auth_socket` as `github-runner` are verified. Migrations and all MySQL integration tests remain **NOT RUN**; Issue #286 blocks private workflow activation.
 **Last verified:** 2026-12-20 UTC
 **Host:** `telar-private-ci` (Ubuntu 26.04.1 LTS, UTM/QEMU)
 **Repository scope:** `telar-lab/otragh`
@@ -109,7 +109,7 @@ Preferred hardening before enabling the full workflow:
 
 1. Verify that MySQL 8.4 has the `auth_socket` plugin active and confirm the configured Unix socket path.
 2. Create a dedicated MySQL account named for the OS runner identity (`github-runner`) using `auth_socket`, grant it privileges only on `otragh_test.*`, and connect through the Unix socket. MySQL's official documentation confirms socket peer-credential authentication checks the OS process identity and does not permit TCP authentication. See [MySQL 8.4 socket peer-credential authentication](https://dev.mysql.com/doc/refman/8.4/en/socket-pluggable-authentication.html).
-3. Verify both the MySQL CLI and PHP PDO/Laravel connection as the actual `github-runner` account, including all migration DDL and the three integration tests.
+3. Verify the MySQL CLI, PHP PDO, and actual Laravel bootstrap/database connection as the OS account `github-runner`. These connection checks are complete (see sections 9–10). Migration DDL and the three integration tests are a separate stateful verification stage and remain unrun pending Issue #286 sign-off.
 4. Only after those checks pass, remove the password-based `otragh_ci` account and delete `/etc/otragh-ci/mysql.env`. Do not remove the current working credential before the socket-auth replacement is proven.
 
 This hardening does not override Issue #286's current pilot restriction: no migration or secret-bearing Quality Workflow may run until host-side UTM review and explicit reliability sign-off are complete.
@@ -144,7 +144,7 @@ The following host-side checks have now passed, without running migrations or th
 | Account grants | Scoped to `otragh_test.*`; no global privileges |
 | CLI connection as OS `github-runner` | PASS |
 | PHP PDO connection as OS `github-runner` | PASS |
-| Laravel bootstrap + database query | **Pending** — next read-only verification |
+| Laravel bootstrap + database query | **Pending at this intermediate checkpoint; subsequently PASS — see section 10** |
 | Laravel migrations / MySQL integration tests | **Not run** — blocked by Issue #286 |
 
 The successful CLI/PDO identity query returned:
@@ -164,7 +164,7 @@ Draft PR [#290](https://github.com/telar-lab/otragh/pull/290) still uses the leg
 
 ### Next safe step
 
-Run a one-off Laravel bootstrap as OS user `github-runner` with explicit MySQL socket environment variables and a read-only identity/version `SELECT`. Do not invoke Artisan migrations, PHPUnit, or the Quality Workflow. After Laravel connection proof, review the three MySQL test groups and migration privilege requirements; only then revise the draft workflow. Removal of the legacy account/file remains the final step after the replacement path is proven and authorized.
+The one-off Laravel bootstrap and read-only identity/version `SELECT` have since passed (section 10). The three test groups and migration privilege requirements have been reviewed (section 11). Draft PR #290 has since been converted to socket authentication (section 11), but remains Draft and unexecuted. Do not invoke migrations, PHPUnit, or the private Quality Workflow until Issue #286 host-side UTM/QEMU review and reliability sign-off are complete. Remove the legacy account/file only after the approved replacement workflow and full test path have passed and Issue #292 closure criteria are satisfied.
 
 
 ## 10. Update — 2026-12-20: Laravel auth_socket connection verified
@@ -186,7 +186,7 @@ A read-only identity/version query through Laravel returned:
 
 The legacy `otragh_ci`@`127.0.0.1` account and `/etc/otragh-ci/mysql.env` remain in place. Do not remove them until the draft workflow has been converted, the new path is reviewed, and the Issue #292 completion conditions are met.
 
-Draft PR #290 still contains the legacy password-file dependency and remains inactive. Before future activation it must use `DB_SOCKET=/var/run/mysqld/mysqld.sock`, `DB_USERNAME=github-runner`, an empty password, and socket-only validation; preserve all quality gates and serialization. Issue #286 remains a hard blocker until host-side UTM/QEMU CPU and clock/timer review and explicit reliability sign-off. The all-PR GitHub-hosted workflow must remain unchanged.
+Draft PR #290 was converted in commit `3da85846c6d5c4875d4d3948aaa12d83636d6d13` to use `DB_SOCKET=/var/run/mysqld/mysqld.sock`, `DB_USERNAME=github-runner`, an empty password, and socket-only validation while preserving all quality gates and serialization. It remains Draft and unexecuted. Issue #286 remains a hard blocker until host-side UTM/QEMU CPU and clock/timer review and explicit reliability sign-off. The all-PR GitHub-hosted workflow remains unchanged.
 
 
 ## 11. Update — 2026-12-20: MySQL test requirements and private workflow auth conversion
