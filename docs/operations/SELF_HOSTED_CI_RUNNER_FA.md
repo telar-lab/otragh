@@ -263,3 +263,28 @@ A read-only inspection was completed on the macOS host and the running guest. No
 5. Keep Issue #286 open and the private quality workflow inactive until repeated stability evidence and explicit sign-off exist.
 
 **Current conclusion:** the timing failure is reproduced and the live QEMU configuration is now known. A specific, source-supported invariant-TSC experiment has been identified, but host CPUID support and the experiment outcome remain unverified. No fix is claimed.
+
+
+
+## 14. Separate GitHub-hosted Actions allocation blocker — 2026-12-20
+
+The private UTM runner reliability issue (#286) is not the only CI blocker. GitHub-hosted ubuntu-latest jobs are also failing before their first step because of the account-level Actions billing/spending restriction already documented in Issue #277.
+
+### Fresh evidence
+
+- Develop exact-head Backend quality run [#49816936641](https://github.com/telar-lab/otragh/actions/runs/49816936641), SHA 32b75892b03302dca680eb81665aaecdd812bc77, failed immediately. Job #153488631852 reported runner_id=0, empty runner name, steps=[], and no retrievable log.
+- The corresponding Staging Admin SPA E2E run [#49816936501](https://github.com/telar-lab/otragh/actions/runs/49816936501) also failed before any step; job #153488630965 had runner_id=0 and steps=[].
+- Newer pull-request Backend quality run [#50626962481](https://github.com/telar-lab/otragh/actions/runs/50626962481) on 2026-12-20 also failed before execution; job #156216944018 returned steps=null and logs_url=null.
+- The latest Actions run inventory on 2026-12-20 shows multiple PR quality and staging E2E jobs ending in the same pre-step failure pattern. These are not test failures: no lint, build, PHP, MySQL, audit, or browser test step ran.
+
+### Root-cause record and operating decision
+
+Issue #277 records the owner-provided unique GitHub Check Run annotation from 2026-12-15: “The job was not started because recent account payments have failed or your spending limit needs to be increased.” The issue correctly notes that this generic annotation does not distinguish exhausted included Free compute from an independent billing restriction; the exact Usage and reset date have not been verified from account Billing settings. The connected GitHub integration does not expose account-level Billing/Usage settings. An attempted connected Gmail search for GitHub billing notices was rate-limited and provided no evidence.
+
+- Do not change payment method, plan, spending limit, repository visibility, or Actions policy without the owner's direct action and explicit authorization.
+- Do not make the repository public to obtain free public-repository minutes.
+- Do not rerun workflows repeatedly while the account-level restriction persists.
+- After the included compute allowance resets or the account-level restriction is otherwise resolved by the owner, run the minimal isolated allocation probe tracked in Issue #277. Only after it starts successfully should full exact-head quality workflows be rerun.
+- Do not route all-PR/fork code to the private runner. Its trust boundary remains separate and Issue #286 still blocks its expansion.
+
+**Current result:** GitHub-hosted CI is also BLOCKED at job allocation. This is an account-level execution/billing issue, not a defect in the Otragh workflow or application code. The exact billing state and reset date remain unknown to the connected tools.
