@@ -113,40 +113,33 @@ jobs:
           set -euo pipefail
           set +x
 
-          env_file="/etc/otragh-ci/mysql.env"
-          env_dir="/etc/otragh-ci"
+          # Authenticate as the runner's own Unix identity through MySQL auth_socket.
+          # No password file, TCP password account, or DB_PASSWORD secret is needed.
+          export DB_CONNECTION=mysql
+          export DB_HOST=localhost
+          export DB_PORT=3306
+          export DB_DATABASE=otragh_test
+          export DB_USERNAME=github-runner
+          export DB_PASSWORD=""
+          export DB_SOCKET=/var/run/mysqld/mysqld.sock
+          export DB_URL=""
 
-          test -r "$env_file"
-          test "$(stat -c '%U:%G:%a' "$env_dir")" = "root:github-runner:750"
-          test "$(stat -c '%U:%G:%a' "$env_file")" = "root:github-runner:640"
+          test -S "$DB_SOCKET"
+          test "$(id -un)" = "github-runner"
 
-          set -a
-          # This file is root-owned and intentionally readable only by the runner group.
-          source "$env_file"
-          set +a
-
-          test "${DB_CONNECTION:-}" = "mysql"
-          test "${DB_HOST:-}" = "127.0.0.1"
-          test "${DB_PORT:-}" = "3306"
-          test "${DB_DATABASE:-}" = "otragh_test"
-          test "${DB_USERNAME:-}" = "otragh_ci"
-          test -n "${DB_PASSWORD:-}"
-
-          # Verify real authentication, not just an open TCP port.
-          MYSQL_PWD="$DB_PASSWORD" mysql --protocol=TCP \
-            -h "$DB_HOST" -P "$DB_PORT" \
+          # Verify peer authentication and the selected schema over the Unix socket.
+          mysql --protocol=SOCKET --socket="$DB_SOCKET" \
             -u "$DB_USERNAME" -D "$DB_DATABASE" \
-            -NBe "SELECT 1" | grep -Fxq "1"
+            -NBe "SELECT CONCAT(CURRENT_USER(), '|', DATABASE())" \
+            | grep -Fx "github-runner@localhost|otragh_test"
 
-          # Lock the shared schema across workflow runs. The tests themselves still
-          # spawn their two independent workers concurrently, as required by the gates.
+          # Lock the shared disposable schema across workflow runs. The tests themselves
+          # still spawn independent workers concurrently, as required by the gates.
           lock_dir="$HOME/.cache/otragh-ci"
           install -d -m 700 "$lock_dir"
           exec 9>"$lock_dir/mysql-quality.lock"
           flock -w 120 9
 
-          export DB_CONNECTION DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD
-          export DB_URL=""
           export CACHE_STORE=array
           export QUEUE_CONNECTION=sync
 
@@ -161,8 +154,6 @@ jobs:
           export SESSION_COOKIE=otragh-session
           php artisan test tests/Feature/Auth/AdminLoginTest.php \
             --filter='(test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions|test_admin_session_route_lock_uses_mysql_cache_locks)'
-
-          unset DB_PASSWORD MYSQL_PWD
 
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
