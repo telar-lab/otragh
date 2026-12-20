@@ -121,3 +121,15 @@
 - Do not change payment method, plan, spending limit, repository visibility, or Actions policy; do not rerun repeatedly. Once the owner resolves the account-level restriction or included compute resets, run the minimal isolated allocation probe in #277, then rerun full exact-head CI.
 - Do not route PR/fork/untrusted code to the private runner. Issue #286 independently blocks expanding the private runner.
 - Current Develop Staging workflow is designed with a fail-closed exact-SHA full-quality check: require-exact-quality-run.sh accepts only a completed successful backend-quality.yml push run for the same Develop SHA. The latest Develop exact-head quality run is not successful because no hosted runner was allocated; Staging package/publish is therefore blocked by design. Production remains frozen and no deployment was performed.
+
+
+
+## 11. Host invariant-TSC confirmed; clone experiment authorized as next diagnostic — 2026-12-20
+
+- Mac host CPUID max extended leaf is 0x80000008. CPUID 0x80000007 EDX is 0x00000100; invariant-TSC bit 8 is set. Host invariant TSC is confirmed.
+- macOS machdep.tsc.frequency=2194919166 (~2.195 GHz). The diagnostic did not query maximum basic CPUID leaf before printing leaves 0x15/0x16; do not use those raw values for frequency derivation.
+- Mac data volume has 88 GiB free; active VM bundle is 6.0 GiB and the 2026-12-17 backup is 4.3 GiB.
+- Next: create a third independent UTM duplicate via UTM's own clone operation; preserve active and backup bundles untouched. Shut down the original cleanly if required for a consistent disk copy. Ensure the clone cannot register as the same GitHub runner: disable/remove runner service/registration on clone before booting. Configure invtsc only on the clone via a supported UTM UI control for CPUFlagsAdd, if exposed in UTM 4.7.5. Do not edit plist manually or change other CPU/machine/timer settings.
+- Verify effective QEMU command and guest timing diagnostics. No forced clocksource or tsc=reliable. Repeat cold boots, idle/load/monotonic checks, then runner soak only after the guest clock evidence is good. QEMU invtsc introduces a migration blocker; treat clone as host-pinned and document snapshot/restore limitations.
+- No VM has been modified yet. Issue #286 remains open. PR #290 remains Draft/unexecuted. GitHub-hosted runner allocation issue #277 is separate and unresolved.
+- Full constraints and acceptance criteria are in SELF_HOSTED_CI_RUNNER_FA.md section 15.
