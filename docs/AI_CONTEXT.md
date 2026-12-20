@@ -90,3 +90,14 @@
 - سه نمونه wall clock و `/proc/uptime` در بازه‌های پنج‌ثانیه‌ای به‌صورت یکنواخت جلو رفتند؛ در این بازه کوتاه پرش یا عقب‌گرد مشاهده نشد.
 - این شواهد، عملکرد پایه و یک بازه کوتاه رفتار عادی را تأیید می‌کنند؛ پایداری بلندمدت UTM/QEMU و علت ریشه‌ای رخداد قبلی هنوز اثبات نشده است. Issue [#286](https://github.com/telar-lab/otragh/issues/286) باز می‌ماند.
 - مجوز Runner همچنان فقط برای CI محدود و مورداعتماد مخزن Otragh است؛ هیچ مجوزی برای secrets، deployment، production یا اتصال به مخازن دیگر ایجاد نشده است.
+
+
+## ۸. وضعیت جاری CI خصوصی و MySQL — 2026-12-20
+
+- Runner خصوصی Otragh روی VM `telar-private-ci` همچنان در وضعیت pilot محدود قرار دارد. سه smoke run و مشاهده idle ده‌دقیقه‌ای موفق بوده‌اند؛ پایداری بلندمدت UTM/QEMU هنوز اثبات نشده و Issue [#286](https://github.com/telar-lab/otragh/issues/286) باز و مانع فعال‌سازی است.
+- MySQL 8.4.13 روی VM فعال است. Plugin `auth_socket` فعال است و حساب `'github-runner'@'localhost'` به‌صورت socket peer authentication استفاده می‌شود. اتصال CLI، PDO و Bootstrap واقعی Laravel با `DB_SOCKET=/var/run/mysqld/mysqld.sock` و Query فقط‌خواندنی موفق شده است؛ هویت و دیتابیس به‌ترتیب `github-runner@localhost` و `otragh_test` تأیید شده‌اند.
+- سه گیت MySQL از نظر سورس بررسی شده‌اند و schema-mutating هستند: migration DDL، داده‌های تست، دو worker مستقل برای concurrency در گیت‌های idempotency/payment، و session/cache-lock دیتابیسی در گیت Admin. مجوز `ALL PRIVILEGES` فقط روی `otragh_test.*` است و هیچ مجوز global ندارد؛ این دیتابیس باید صرفاً disposable test schema بماند.
+- Draft PR [#290](https://github.com/telar-lab/otragh/pull/290) در commit `3da85846c6d5c4875d4d3948aaa12d83636d6d13` از password-file/TCP به `auth_socket` تبدیل شده است: `DB_SOCKET`, `DB_USERNAME=github-runner`, password خالی، و بررسی socket identity/schema. همه quality gateها و `flock` حفظ شده‌اند. `bash -n` روی بلوک shell PASS شده؛ این فقط بررسی نحوی است.
+- **هیچ Migration، PHPUnit/MySQL integration test یا private Quality Workflow اجرا نشده است.** PR #290 همچنان Draft و غیرفعال است تا Issue #286 با بازبینی CPU و clock/timer در UTM/QEMU میزبان و sign-off پایداری بسته شود. Workflow عمومی PRها همچنان روی GitHub-hosted runner باقی می‌ماند.
+- حساب قدیمی `otragh_ci`@`127.0.0.1` و فایل `/etc/otragh-ci/mysql.env` هنوز نگه داشته شده‌اند؛ تا عبور مسیر جدید از تأیید کامل و تکمیل معیارهای Issue #292 حذف نشوند.
+- Runbookهای عملیاتی و این AI Context در PR مستندات [#294](https://github.com/telar-lab/otragh/pull/294) به‌روزرسانی شده‌اند. دفتر Notion نیز به‌روز است.
