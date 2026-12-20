@@ -187,3 +187,18 @@ A read-only identity/version query through Laravel returned:
 The legacy `otragh_ci`@`127.0.0.1` account and `/etc/otragh-ci/mysql.env` remain in place. Do not remove them until the draft workflow has been converted, the new path is reviewed, and the Issue #292 completion conditions are met.
 
 Draft PR #290 still contains the legacy password-file dependency and remains inactive. Before future activation it must use `DB_SOCKET=/var/run/mysqld/mysqld.sock`, `DB_USERNAME=github-runner`, an empty password, and socket-only validation; preserve all quality gates and serialization. Issue #286 remains a hard blocker until host-side UTM/QEMU CPU and clock/timer review and explicit reliability sign-off. The all-PR GitHub-hosted workflow must remain unchanged.
+
+
+## 11. Update — 2026-12-20: MySQL test requirements and private workflow auth conversion
+
+Source review of the three MySQL gates found:
+
+- Idempotency gate: Laravel `DatabaseMigrations`, temporary table create/drop, idempotency row writes/deletes, and two independent worker processes for concurrency.
+- Payment reservation gate: Laravel `DatabaseMigrations`, seeder/factory and order/payment row writes, plus two independent worker processes; the provider is explicitly faked.
+- Admin auth gates: database-backed session persistence through the `sessions` table and a database-backed session lock (`session.block_store=database`). The lock store is explicitly selected, so `CACHE_STORE=array` for other tests does not turn off the MySQL lock gate.
+
+These are schema-mutating integration tests, not read-only probes. The current grant `ALL PRIVILEGES ON otragh_test.*` is schema-scoped and has no global privileges, but it is intentionally powerful enough for migration DDL and test data changes. It must never be used against a non-disposable or business database. The shared schema lock (`flock`) must remain in place across workflow runs; per-test concurrency workers must remain concurrent.
+
+Draft PR #290 has been updated in commit `3da85846c6d5c4875d4d3948aaa12d83636d6d13` to remove the legacy password-file/TCP authentication block and use `DB_SOCKET=/var/run/mysqld/mysqld.sock`, `DB_USERNAME=github-runner`, and an empty password. It validates `CURRENT_USER()` and `DATABASE()` over the Unix socket before running the unchanged three test gates. Trusted-branch restrictions, quality steps, and schema locking are preserved. `bash -n` on the extracted gate shell script passed; this is syntax-only evidence, not a workflow run or test PASS.
+
+The PR remains Draft and inactive. No MySQL test, migration, or private workflow has been executed. Issue #286 remains a hard activation blocker pending host-side UTM/QEMU review and reliability sign-off. The legacy account/file remain until approved verification and Issue #292 completion. The all-PR GitHub-hosted workflow is unchanged.
