@@ -165,3 +165,25 @@ Draft PR [#290](https://github.com/telar-lab/otragh/pull/290) still uses the leg
 ### Next safe step
 
 Run a one-off Laravel bootstrap as OS user `github-runner` with explicit MySQL socket environment variables and a read-only identity/version `SELECT`. Do not invoke Artisan migrations, PHPUnit, or the Quality Workflow. After Laravel connection proof, review the three MySQL test groups and migration privilege requirements; only then revise the draft workflow. Removal of the legacy account/file remains the final step after the replacement path is proven and authorized.
+
+
+## 10. Update — 2026-12-20: Laravel auth_socket connection verified
+
+The actual Laravel application was bootstrapped as OS user `github-runner`, using explicit environment overrides for MySQL socket authentication and a non-existent `APP_CONFIG_CACHE` path. No repository file or Laravel cache was modified.
+
+A read-only identity/version query through Laravel returned:
+
+| Check | Result |
+| --- | --- |
+| Laravel default connection | `mysql` |
+| Laravel MySQL Unix socket config | `yes` |
+| MySQL login identity | `github-runner@localhost` |
+| Authenticated MySQL account | `github-runner@localhost` |
+| Selected database | `otragh_test` |
+| MySQL version | `8.4.13-0ubuntu0.26.04.1` |
+
+**Result:** CLI, PDO, and Laravel bootstrap/database connection via `auth_socket` are now verified. This is connection proof only: no migrations, PHPUnit tests, integration gates, DDL, or data writes were executed. It is not a full CI PASS and does not resolve VM reliability.
+
+The legacy `otragh_ci`@`127.0.0.1` account and `/etc/otragh-ci/mysql.env` remain in place. Do not remove them until the draft workflow has been converted, the new path is reviewed, and the Issue #292 completion conditions are met.
+
+Draft PR #290 still contains the legacy password-file dependency and remains inactive. Before future activation it must use `DB_SOCKET=/var/run/mysqld/mysqld.sock`, `DB_USERNAME=github-runner`, an empty password, and socket-only validation; preserve all quality gates and serialization. Issue #286 remains a hard blocker until host-side UTM/QEMU CPU and clock/timer review and explicit reliability sign-off. The all-PR GitHub-hosted workflow must remain unchanged.
