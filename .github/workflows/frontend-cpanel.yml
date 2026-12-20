@@ -21,14 +21,17 @@ env:
 
 jobs:
   build-and-publish:
+    # A manual dispatch from any other branch must never publish a release.
+    if: github.ref == 'refs/heads/main'
     name: Build and publish deploy branch
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
-      - name: Check out source
+      - name: Check out trusted Main
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Reject committed secrets
