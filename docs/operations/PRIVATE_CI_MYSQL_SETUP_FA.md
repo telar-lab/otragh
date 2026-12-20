@@ -1,7 +1,7 @@
 # Private CI MySQL Environment — Otragh
 
-**Status:** Native MySQL 8.4.13 installed and reachable by the dedicated runner account; connection and scoped DDL probes passed. Full Laravel MySQL test-suite execution and Workflow integration remain pending.
-**Last verified:** 2026-12-19 UTC
+**Status:** Native MySQL 8.4.13 installed. CLI and PHP PDO socket authentication as `github-runner` pass; Laravel bootstrap and full MySQL test-suite execution remain pending.
+**Last verified:** 2026-12-20 UTC
 **Host:** `telar-private-ci` (Ubuntu 26.04.1 LTS, UTM/QEMU)
 **Repository scope:** `telar-lab/otragh`
 
@@ -130,3 +130,38 @@ This hardening does not override Issue #286's current pilot restriction: no migr
 | --- | --- |
 | 2026-12-19 | Installed MySQL 8.4.13 from Ubuntu archive; created `otragh_test` and scoped `otragh_ci` account; rotated credential and stored it in `/etc/otragh-ci/mysql.env` with root:github-runner ownership and restricted permissions. |
 | 2026-12-19 | Verified connectivity as `github-runner` and disposable DDL privileges. Docker Hub 403 was independently reproduced from macOS and VM; native MySQL chosen to avoid dependency on Docker image pulls. |
+
+
+## 9. Update — 2026-12-20: socket authentication verification
+
+The following host-side checks have now passed, without running migrations or the Laravel test suite:
+
+| Check | Result |
+| --- | --- |
+| MySQL `auth_socket` plugin | `ACTIVE` |
+| Unix socket | `/var/run/mysqld/mysqld.sock` |
+| MySQL peer account | `'github-runner'@'localhost'` using `auth_socket` |
+| Account grants | Scoped to `otragh_test.*`; no global privileges |
+| CLI connection as OS `github-runner` | PASS |
+| PHP PDO connection as OS `github-runner` | PASS |
+| Laravel bootstrap + database query | **Pending** — next read-only verification |
+| Laravel migrations / MySQL integration tests | **Not run** — blocked by Issue #286 |
+
+The successful CLI/PDO identity query returned:
+
+- `login_identity`: `github-runner@localhost`
+- `authenticated_account`: `github-runner@localhost`
+- `selected_database`: `otragh_test`
+- `mysql_version`: `8.4.13-0ubuntu0.26.04.1`
+
+The `github-runner`@`localhost` account currently has `ALL PRIVILEGES` on the disposable `otragh_test.*` schema only. This is not a global grant, but it is broader than a read-only account; retain it only as needed for test migrations and review the exact privilege requirements before enabling the suite.
+
+### Credential migration status
+
+The legacy `otragh_ci`@`127.0.0.1` account and `/etc/otragh-ci/mysql.env` have **not** been removed. The password file remains readable by all processes running as `github-runner` and must continue to be treated as a host-local secret. Do not print, source under shell tracing, upload, or copy its contents.
+
+Draft PR [#290](https://github.com/telar-lab/otragh/pull/290) still uses the legacy password-file path and requires a reviewed update to `DB_SOCKET=/var/run/mysqld/mysqld.sock`, `DB_USERNAME=github-runner`, and an empty password, with no credential-file read or `DB_PASSWORD` export. Do not run or merge it while Issue #286 remains open.
+
+### Next safe step
+
+Run a one-off Laravel bootstrap as OS user `github-runner` with explicit MySQL socket environment variables and a read-only identity/version `SELECT`. Do not invoke Artisan migrations, PHPUnit, or the Quality Workflow. After Laravel connection proof, review the three MySQL test groups and migration privilege requirements; only then revise the draft workflow. Removal of the legacy account/file remains the final step after the replacement path is proven and authorized.
