@@ -1,7 +1,7 @@
 # Private GitHub Actions Runner — Operations Record
 
-**Status:** Operational pilot; three smoke runs passed, a 10-minute idle observation passed, and native MySQL 8.4.13 connectivity/DDL permissions were verified. Full Quality Workflow integration and long-term UTM/QEMU stability are **not yet verified**.
-**Last verified:** 2026-12-19 UTC
+**Status:** Operational pilot; three smoke runs and a 10-minute idle observation passed. Native MySQL 8.4.13 CLI/PDO socket authentication is verified for `github-runner`; Laravel bootstrap and full Quality Workflow integration are **not yet verified**. Long-term UTM/QEMU stability remains unresolved.
+**Last verified:** 2026-12-20 UTC
 **Repository scope:** `telar-lab/otragh` only
 **Runner version:** 2.339.1
 
@@ -162,3 +162,19 @@ The kernel candidate is current within the configured repositories, so there is 
 | 2026-12-18 | Installed runner 2.339.1, registered at Otragh repository scope, configured as a systemd service, and recorded initial QEMU/clocksource reliability risk. |
 | 2026-12-19 | Expanded root LV online to 36.95 GiB; installed Docker from Ubuntu archive; documented Docker Hub 403 observed on both macOS and VM; installed native MySQL 8.4.13 and verified restricted CI connectivity/DDL privileges. |
 | 2026-12-19 | Recorded 20-sample/10-minute idle observation and successful smoke run #50509824280 on `main`. Issue #286 remains open pending host-side UTM/QEMU configuration review and reliability assessment. |
+
+
+## 10. Update — 2026-12-20: MySQL socket-authentication progress
+
+The host-side setup has progressed beyond the 2026-12-19 baseline:
+
+- MySQL 8.4.13 reports the `auth_socket` plugin as `ACTIVE`.
+- Configured Unix socket: `/var/run/mysqld/mysqld.sock`.
+- A dedicated MySQL account `'github-runner'@'localhost'` exists and authenticates through `auth_socket`.
+- Its grants are scoped to `otragh_test.*`; no global database privileges were granted. The current schema-level grant is `ALL PRIVILEGES` and should be reviewed against the actual migration/test requirements before the full suite is enabled.
+- MySQL CLI and PHP PDO connections both succeeded when executed as the actual OS identity `github-runner`. The read-only identity check returned `github-runner@localhost`, selected `otragh_test`, and MySQL `8.4.13`.
+- **Not yet verified:** Laravel application bootstrap and its configured database connection. The next check is a read-only Laravel bootstrap/`SELECT` using explicit socket environment overrides. No migrations, PHPUnit tests, or schema mutations have been run as part of this verification.
+- The previous `otragh_ci`@`127.0.0.1` password account and `/etc/otragh-ci/mysql.env` remain in place as a fallback. Do not remove either until Laravel and the authorized full test path are verified and Issue #292's removal conditions are met.
+- Draft PR [#290](https://github.com/telar-lab/otragh/pull/290) still references the legacy password file/account and must be revised to use socket authentication before any future activation. It has not been run or merged.
+
+**Activation hold remains:** Issue [#286](https://github.com/telar-lab/otragh/issues/286) is still open because host-side UTM/QEMU CPU and clock/timer configuration has not been reviewed. No private-runner Quality Workflow, migration, or MySQL integration suite may run until that review and explicit reliability sign-off are complete. The all-PR GitHub-hosted workflow remains unchanged.
