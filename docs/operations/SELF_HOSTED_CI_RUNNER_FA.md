@@ -329,3 +329,16 @@ A read-only CPUID and sysctl check was completed on the macOS host. This satisfi
 - Original VM and backup remain recoverable.
 
 Issue #286 remains open until all criteria and explicit reliability sign-off are met. The private quality workflow remains Draft and must not run on this clone. GitHub-hosted CI allocation/billing blocker #277 is separate and remains unresolved.
+
+
+
+## 16. UTM 4.7.5 CPU Flags UI and exact clone configuration — 2026-12-20
+
+A source-level verification against the exact UTM v4.7.5 tag confirmed that the CPU flag control is present in the System settings UI:
+- System settings include a CPU model picker and a “Force Enable CPU Flags” list.
+- The x86_64 CPU flag enum contains `invtsc`.
+- Important implementation detail: in UTM v4.7.5, when the CPU model remains the special `default` value, the CPU argument builder selects the host's highest Intel model but does not append `cpuFlagsAdd`. The current plist stores CPU as `default`, while the live QEMU command resolves that to `Haswell`. Therefore merely checking `invtsc` while leaving CPU set to Default may silently fail to pass the flag.
+- For the clone experiment only, explicitly select CPU model **Haswell** in the System CPU picker, then add `invtsc` under **Force Enable CPU Flags**. This should produce a QEMU CPU argument equivalent to `-cpu Haswell,+invtsc`. Verify the actual launched command; do not assume the UI selection was applied.
+- Keep all other CPU flags at default, keep 8 vCPUs and all other hardware settings unchanged. Do not select host passthrough or change the machine type, HPET, accelerator, clock settings, or RAM as part of this single-variable experiment.
+- The UI/source verification is from UTM tag v4.7.5: `Platform/Shared/VMConfigSystemView.swift`, `Configuration/UTMQemuConfiguration+Arguments.swift`, and `Configuration/QEMUConstantGenerated.swift`. The relevant source files were reviewed read-only.
+- Clone must be offline before first boot (set its network mode to disconnected in UTM settings). Once booted, stop and disable the cloned Actions runner service before any network reconnection; preferably keep it disconnected throughout clock testing. Do not allow duplicate runner identity registration.
