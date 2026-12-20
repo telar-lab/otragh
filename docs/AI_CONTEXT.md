@@ -133,3 +133,13 @@
 - Verify effective QEMU command and guest timing diagnostics. No forced clocksource or tsc=reliable. Repeat cold boots, idle/load/monotonic checks, then runner soak only after the guest clock evidence is good. QEMU invtsc introduces a migration blocker; treat clone as host-pinned and document snapshot/restore limitations.
 - No VM has been modified yet. Issue #286 remains open. PR #290 remains Draft/unexecuted. GitHub-hosted runner allocation issue #277 is separate and unresolved.
 - Full constraints and acceptance criteria are in SELF_HOSTED_CI_RUNNER_FA.md section 15.
+
+
+
+## 12. Exact UTM 4.7.5 CPU flag UI behavior — 2026-12-20
+
+- Exact v4.7.5 source confirms System settings have a CPU model picker and “Force Enable CPU Flags” list; x86_64 enum includes invtsc.
+- Critical: UTM 4.7.5's QEMU argument builder does not append CPUFlagsAdd when CPU is the special Default value. The active plist says Default, while runtime resolves it to Haswell. On the isolated clone only, explicitly choose CPU model Haswell and then Force Enable CPU Flags = invtsc. Expected QEMU argument: -cpu Haswell,+invtsc. Verify the live command line.
+- Keep 8 vCPUs and all other settings unchanged. No host passthrough, HPET, accelerator, clock, machine, RAM or other CPU flag changes.
+- Clone must be network-disconnected before first boot. Stop/disable the cloned Actions runner service before any possible network reconnection; preferably keep clone offline for clock testing.
+- Exact sources reviewed read-only: UTM v4.7.5 Platform/Shared/VMConfigSystemView.swift, Configuration/UTMQemuConfiguration+Arguments.swift, Configuration/QEMUConstantGenerated.swift.
