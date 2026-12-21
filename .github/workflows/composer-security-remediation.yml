@@ -1,0 +1,73 @@
+name: Composer security remediation
+
+on:
+  push:
+    branches:
+      - security/remediate-composer-advisories
+
+permissions:
+  contents: read
+
+concurrency:
+  group: composer-security-remediation
+  cancel-in-progress: true
+
+jobs:
+  resolve:
+    name: Resolve patched Composer dependencies
+    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Check out isolated remediation branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Verify PHP and Composer
+        run: |
+          set -Eeuo pipefail
+          php --version
+          composer --version
+          php -r '
+            $required = ["bcmath", "gd", "intl", "mbstring", "pdo_mysql", "pdo_sqlite", "zip"];
+            $missing = array_values(array_filter($required, static fn ($extension) => !extension_loaded($extension)));
+            if (PHP_VERSION_ID < 80300 || PHP_VERSION_ID >= 90000 || $missing !== []) {
+              fwrite(STDERR, "PHP runtime does not meet project requirements: " . implode(", ", $missing) . PHP_EOL);
+              exit(1);
+            }
+          '
+
+      - name: Resolve patched dependency graph
+        run: |
+          set -Eeuo pipefail
+          composer update --with-all-dependencies --no-interaction --prefer-dist --no-progress --no-scripts
+
+      - name: Validate lockfile and dependency security
+        run: |
+          set -Eeuo pipefail
+          composer validate --strict --no-check-publish
+          composer audit --no-interaction
+          composer show --locked --direct
+
+      - name: Prepare Laravel test environment
+        run: |
+          set -Eeuo pipefail
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan config:clear
+
+      - name: Run backend PHPUnit suite (excluding MySQL group)
+        run: php artisan test --exclude-group=mysql
+
+      - name: Publish resolved lockfile as review artifact
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: composer-security-remediation-lockfile
+          path: |
+            backend/composer.lock
+          if-no-files-found: error
+          retention-days: 7
