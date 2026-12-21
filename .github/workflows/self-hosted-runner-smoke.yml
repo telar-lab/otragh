@@ -1,4 +1,4 @@
-name: Private self-hosted runner smoke test
+name: MSI self-hosted runner smoke test
 
 on:
   push:
@@ -10,17 +10,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: private-runner-smoke
+  group: msi-private-runner-smoke
   cancel-in-progress: false
 
 jobs:
   runner-smoke:
-    name: Verify private Ubuntu runner
-    runs-on: [self-hosted, Linux, X64, otragh]
+    name: Verify MSI WSL runner
+    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
     timeout-minutes: 5
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Verify runner identity and host
         shell: bash
@@ -29,10 +29,13 @@ jobs:
           echo "Runner: $RUNNER_NAME"
           echo "OS: $(uname -srm)"
           echo "User: $(id -un)"
-          test "$(id -un)" = "github-runner"
+          test "$(id -un)" = "telar-runner"
+          id -nG | tr ' ' '\n' | grep -qx docker
           echo "Git: $(git --version)"
+          echo "Docker: $(docker version --format 'client={{.Client.Version}} server={{.Server.Version}}')"
+          docker compose version
           echo "Workspace disk:"
           df -h "$GITHUB_WORKSPACE"
           echo "Memory:"
           free -h
-          echo "Self-hosted runner smoke test passed."
+          echo "MSI self-hosted runner smoke test passed."
