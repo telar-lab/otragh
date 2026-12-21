@@ -16,7 +16,8 @@ concurrency:
 jobs:
   runner-smoke:
     name: Verify private Ubuntu runner
-    runs-on: [self-hosted, Linux, X64, otragh]
+    # Private repository-scoped Linux CI runners (MSI WSL and Mac UTM) carry these shared labels.
+    runs-on: [self-hosted, Linux, X64, otragh, linux-ci]
     timeout-minutes: 5
     steps:
       - name: Check out repository
@@ -29,7 +30,14 @@ jobs:
           echo "Runner: $RUNNER_NAME"
           echo "OS: $(uname -srm)"
           echo "User: $(id -un)"
-          test "$(id -un)" = "github-runner"
+          runner_user="$(id -un)"
+          case "$runner_user" in
+            github-runner|telar-runner) ;;
+            *)
+              echo "Unexpected runner user: $runner_user" >&2
+              exit 1
+              ;;
+          esac
           echo "Git: $(git --version)"
           echo "Workspace disk:"
           df -h "$GITHUB_WORKSPACE"
