@@ -52,6 +52,15 @@ jobs:
           composer audit --no-interaction
           composer show --locked --direct
 
+      - name: Publish security-audited lockfile for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: composer-security-remediation-lockfile
+          path: |
+            backend/composer.lock
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Prepare Laravel test environment
         run: |
           set -Eeuo pipefail
@@ -61,13 +70,3 @@ jobs:
 
       - name: Run backend PHPUnit suite (excluding MySQL group)
         run: php artisan test --exclude-group=mysql
-
-      - name: Publish resolved lockfile as review artifact
-        if: success()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: composer-security-remediation-lockfile
-          path: |
-            backend/composer.lock
-          if-no-files-found: error
-          retention-days: 7
