@@ -17,6 +17,19 @@ jobs:
     name: Resolve patched Composer dependencies
     runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
     timeout-minutes: 45
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: otragh_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
 
     defaults:
       run:
@@ -70,3 +83,47 @@ jobs:
 
       - name: Run backend PHPUnit suite (excluding MySQL group)
         run: php artisan test --exclude-group=mysql
+
+      - name: Run MySQL/InnoDB idempotency key storage and replay gate
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Idempotency/MySqlIdempotencyKeyStorageTest.php
+
+      - name: Run MySQL/InnoDB payment reservation concurrency gate
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          OTRAGH_PAYMENT_DRIVER: fake
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php
+
+      - name: Run MySQL-backed Admin session cookie persistence gate
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          CACHE_STORE: array
+          SESSION_DRIVER: database
+          SESSION_COOKIE: otragh-session
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Auth/AdminLoginTest.php --filter='(test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions|test_admin_session_route_lock_uses_mysql_cache_locks)'
