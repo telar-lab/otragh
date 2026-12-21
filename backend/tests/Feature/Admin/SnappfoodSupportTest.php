@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\PaymentMethod;
+use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
@@ -275,7 +276,7 @@ class SnappfoodSupportTest extends ApiTestCase
         ])->assertStatus(422)->assertJsonValidationErrors('payment_method');
     }
 
-    public function test_admin_cannot_change_snappfood_source_after_order_creation(): void
+    public function test_admin_can_correct_snappfood_source_after_order_creation_with_audited_reason(): void
     {
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create();
@@ -307,11 +308,22 @@ class SnappfoodSupportTest extends ApiTestCase
                 'reason' => 'تغییر منبع سفارش پس از ثبت',
                 'is_snappfood' => true,
             ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('is_snappfood');
+            ->assertOk()
+            ->assertJsonPath('data.order.is_snappfood', true);
 
-        $this->assertFalse($order->fresh()->is_snappfood);
+        $this->assertTrue($order->fresh()->is_snappfood);
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+
+        $audit = AuditLog::query()
+            ->where('action', 'order.admin_updated')
+            ->where('resource_type', 'order')
+            ->where('resource_id', (string) $order->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertFalse($audit->before['is_snappfood']);
+        $this->assertTrue($audit->after['is_snappfood']);
+        $this->assertSame('تغییر منبع سفارش پس از ثبت', $audit->after['reason']);
     }
 
     public function test_admin_cannot_edit_newly_settled_snappfood_order_back_to_cash(): void
