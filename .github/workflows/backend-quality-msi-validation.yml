@@ -1,7 +1,10 @@
 name: MSI validation - Backend quality gates
 
-# Manual validation only. This workflow is isolated to a trusted diagnostic branch.
+# Pushes are limited to this trusted diagnostic branch; no PR, secrets or deploy triggers.
 on:
+  push:
+    branches:
+      - ci/validate-backend-quality-on-msi
   workflow_dispatch:
 
 permissions:
