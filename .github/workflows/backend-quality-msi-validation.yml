@@ -1,0 +1,139 @@
+name: MSI validation - Backend quality gates
+
+# Manual validation only. This workflow is isolated to a trusted diagnostic branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msi-backend-quality-validation
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Format, analyse, migrate, test
+    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
+    timeout-minutes: 45
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: otragh_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Test fail-closed Staging release quality gate
+        run: bash ops/ci/test-staging-quality-gate.sh
+
+      - name: Reject committed secrets
+        run: |
+          bash ops/ci/test-secret-scan.sh
+          bash ops/ci/secret-scan.sh
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, bcmath, intl, gd, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan config:clear
+
+      - name: Validate Staging Admin auth smoke script
+        run: node --check ops/ci/staging-admin-auth-smoke.mjs
+
+      - name: Validate Admin SPA auth E2E script
+        run: node --check ops/ci/staging-admin-spa-auth-e2e.mjs
+
+      - name: Validate live-origin Admin auth E2E script
+        run: node --check ops/ci/staging-live-origin-admin-auth-e2e.mjs
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type-check frontend
+        run: npm run lint
+
+      - name: Run frontend unit tests
+        run: npm test
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Run backend quality gates
+        run: bash ops/ci/test-backend-quality.sh
+
+      - name: Run MySQL/InnoDB idempotency key storage and replay gate
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Idempotency/MySqlIdempotencyKeyStorageTest.php
+
+      - name: Run MySQL/InnoDB payment reservation concurrency gate
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          OTRAGH_PAYMENT_DRIVER: fake
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php
+
+      - name: Run MySQL-backed Admin session cookie persistence gate
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          DB_URL: ''
+          CACHE_STORE: array
+          SESSION_DRIVER: database
+          SESSION_COOKIE: otragh-session
+          QUEUE_CONNECTION: sync
+        run: php artisan test tests/Feature/Auth/AdminLoginTest.php --filter='(test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions|test_admin_session_route_lock_uses_mysql_cache_locks)'
+
+      - name: Audit production frontend dependencies
+        run: bash ops/ci/npm-audit-high.sh
