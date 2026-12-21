@@ -19,23 +19,56 @@ jobs:
     name: Format, analyse, migrate, test
     runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
     timeout-minutes: 45
-    services:
-      mysql:
-        image: public.ecr.aws/docker/library/mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: otragh_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
 
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Start MySQL 8.4 and wait for actual readiness
+        env:
+          MYSQL_CONTAINER: otragh-ci-mysql-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -Eeuo pipefail
+
+          docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
+
+          docker run -d \
+            --name "$MYSQL_CONTAINER" \
+            --publish 127.0.0.1:3306:3306 \
+            --env MYSQL_ROOT_PASSWORD=root \
+            --env MYSQL_DATABASE=otragh_test \
+            public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+
+          echo "Waiting up to 8 minutes for MySQL initialization and TCP readiness..."
+
+          for attempt in $(seq 1 480); do
+            if docker exec "$MYSQL_CONTAINER" \
+              mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent \
+              >/dev/null 2>&1; then
+              echo "MySQL is ready after approximately ${attempt} seconds."
+              docker exec "$MYSQL_CONTAINER" \
+                mysql --host=127.0.0.1 --user=root --password=root \
+                --execute="SELECT VERSION(); SHOW DATABASES LIKE 'otragh_test';"
+              exit 0
+            fi
+
+            if (( attempt % 30 == 0 )); then
+              echo "Still waiting: ${attempt}s"
+              docker logs --tail 12 "$MYSQL_CONTAINER" 2>&1 || true
+            fi
+
+            if [[ "$(docker inspect -f '{{.State.Running}}' "$MYSQL_CONTAINER" 2>/dev/null || echo false)" != "true" ]]; then
+              echo "MySQL container stopped unexpectedly."
+              docker logs "$MYSQL_CONTAINER" 2>&1 || true
+              exit 1
+            fi
+
+            sleep 1
+          done
+
+          echo "MySQL did not become ready within 480 seconds."
+          docker logs --tail 150 "$MYSQL_CONTAINER" 2>&1 || true
+          exit 1
 
       - name: Test fail-closed Staging release quality gate
         run: bash ops/ci/test-staging-quality-gate.sh
@@ -140,3 +173,11 @@ jobs:
 
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
+
+      - name: Remove MySQL container
+        if: always()
+        env:
+          MYSQL_CONTAINER: otragh-ci-mysql-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          docker logs --tail 40 "$MYSQL_CONTAINER" 2>&1 || true
+          docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
