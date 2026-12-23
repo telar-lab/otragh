@@ -75,8 +75,8 @@ jobs:
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/17532350850/zip" \
             --output "$artifact"
           echo "5798753cd67b86e0f87a6ec91426fa7a67cc0f8fb7d16a481f95a284cf872beb  $artifact" | sha256sum --check -
-          unzip -p "$artifact" composer.lock > backend/composer.lock
-          test -s backend/composer.lock
+          unzip -p "$artifact" composer.lock > composer.lock
+          test -s composer.lock
 
       - name: Validate lockfile and dependency security
         run: |
