@@ -141,9 +141,9 @@ jobs:
       - name: Open a focused Develop pull request
         working-directory: .
         env:
-          GITHUB_TOKEN: \${{ github.token }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
-          GITHUB_RUN_ID: \${{ github.run_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           set -Eeuo pipefail
 
@@ -157,7 +157,7 @@ jobs:
           git fetch origin develop
           git switch --detach FETCH_HEAD
 
-          target_branch="fix/composer-security-\${GITHUB_RUN_ID}"
+          target_branch="fix/composer-security-${GITHUB_RUN_ID}"
           git switch --create "$target_branch"
           cp "$snapshot/backend/composer.lock" backend/composer.lock
           cp "$snapshot/backend/tests/Feature/Admin/SnappfoodSupportTest.php" backend/tests/Feature/Admin/SnappfoodSupportTest.php
@@ -203,15 +203,15 @@ jobs:
                   "base": "develop",
                   "draft": True,
                   "body": (
-                      "## Scope\\n"
-                      "- Apply the Composer lockfile generated and audited by MSI workflow run #51021473944.\\n"
-                      "- Carry the matching Snappfood test correction that verifies the documented audited source-correction behavior.\\n"
-                      "- This PR is based directly on the current Develop tip; it does not merge the isolated security branch or its diagnostic workflows.\\n\\n"
-                      "## Evidence from the source remediation run\\n"
-                      "- composer validate --strict --no-check-publish: passed.\\n"
-                      "- composer audit: no security vulnerability advisories found.\\n"
-                      "- Backend PHPUnit: 397 passed, 2,386 assertions.\\n"
-                      "- MySQL/InnoDB gates: 4 passed (22 assertions), 1 passed (9 assertions), 2 passed (14 assertions).\\n\\n"
+                      "## Scope\n"
+                      "- Apply the Composer lockfile generated and audited by MSI workflow run #51021473944.\n"
+                      "- Carry the matching Snappfood test correction that verifies the documented audited source-correction behavior.\n"
+                      "- This PR is based directly on the current Develop tip; it does not merge the isolated security branch or its diagnostic workflows.\n\n"
+                      "## Evidence from the source remediation run\n"
+                      "- composer validate --strict --no-check-publish: passed.\n"
+                      "- composer audit: no security vulnerability advisories found.\n"
+                      "- Backend PHPUnit: 397 passed, 2,386 assertions.\n"
+                      "- MySQL/InnoDB gates: 4 passed (22 assertions), 1 passed (9 assertions), 2 passed (14 assertions).\n\n"
                       "The PR remains Draft until exact-head quality CI, including the repository's complete frontend and PHP 8.4 quality gates, passes."
                   ),
               }
