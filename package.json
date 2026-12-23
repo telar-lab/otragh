@@ -38,5 +38,7 @@
     "typescript": "~5.8.2",
     "vite": "^6.2.3"
   },
-  "overrides": {}
+  "overrides": {
+    "es-toolkit": "^1.53.1"
+  }
 }

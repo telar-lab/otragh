@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   # One MSI runner and one local MySQL port: serialize all quality runs.
-  group: otragh-msi-runner
+  group: otragh-backend-quality-msi
   cancel-in-progress: false
 
 jobs:
