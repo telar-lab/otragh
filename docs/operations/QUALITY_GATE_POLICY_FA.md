@@ -46,7 +46,7 @@
 
 ## 4. CI اجباری و محدوده اجرا
 
-- Workflow اصلی `.github/workflows/backend-quality.yml` باید روی **تمام Pull Requestهای داخل همین مخزن** و **تمام Pushهای شاخه `develop`** اجرا شود؛ نباید به Path Filter وابسته باشد. PRهای Fork نباید روی Runner خصوصی اجرا شوند.
+- Workflow اصلی `.github/workflows/backend-quality.yml` به‌صورت Push-only روی تمام Pushهای `develop` و شاخه‌های کاری معتبر (`fix/**`, `feat/**`, `feature/**`, `ci/**`, `chore/**`, `docs/**`) اجرا می‌شود؛ نباید به Path Filter وابسته باشد. عمداً روی رویداد `pull_request` اجرا نمی‌شود تا هیچ PR payload روی Runner پایدار MSI اجرا نشود. پیش از Merge، باید Full Quality روی آخرین SHA شاخه PR از طریق Push موفق شده باشد.
 - Workflow انتشار Backend Staging باید در همان Job تمام گیت‌های ضروری را قبل از Package/Publish اجرا کند؛ شکست هر Gate باید Job را متوقف کند.
 - انتشار Frontend نیز باید پیش از Package/Publish تست، Type-check، Build، Secret Scan و Dependency Audit را پاس کند.
 - تغییر Workflowها و تست‌های CI نیز خودشان مشمول CI هستند.
