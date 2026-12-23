@@ -46,12 +46,21 @@
 
 ## 4. CI اجباری و محدوده اجرا
 
-- Workflow اصلی `.github/workflows/backend-quality.yml` باید روی **تمام Pull Requestها** و **تمام Pushهای شاخه `develop`** اجرا شود؛ نباید به Path Filter وابسته باشد.
+- Workflow اصلی `.github/workflows/backend-quality.yml` باید روی **تمام Pull Requestهای داخل همین مخزن** و **تمام Pushهای شاخه `develop`** اجرا شود؛ نباید به Path Filter وابسته باشد. PRهای Fork نباید روی Runner خصوصی اجرا شوند.
 - Workflow انتشار Backend Staging باید در همان Job تمام گیت‌های ضروری را قبل از Package/Publish اجرا کند؛ شکست هر Gate باید Job را متوقف کند.
 - انتشار Frontend نیز باید پیش از Package/Publish تست، Type-check، Build، Secret Scan و Dependency Audit را پاس کند.
 - تغییر Workflowها و تست‌های CI نیز خودشان مشمول CI هستند.
 - نتیجه CI فقط وقتی معتبر است که برای SHA دقیق مورد ادعا ثبت شده باشد.
-- Branch protection / Ruleset باید ادغام را به Check سبز `Backend quality gates` وابسته کند. تا وقتی Issue #39 توسط Owner/Admin انجام و تأیید نشده، CI اجرا می‌شود اما GitHub الزام فنیِ جلوگیری از Merge را تضمین نمی‌کند؛ این محدودیت باید به‌عنوان Governance Blocker ثبت بماند.
+- Branch protection / Ruleset در این چرخه از نظر فنی enforce نشده است. Issue #39 در 2026-12-14 به‌دلیل محدودیت Plan به‌صورت Not Planned بسته شد؛ این به معنی تکمیل حفاظت نیست. GitHub API همچنان `protected=false` را برای Branchهای canonical گزارش می‌کند و Ruleset read نیز از Connector قابل تأیید نبوده است. CI اجرا می‌شود، اما جلوگیری فنی از Merge نامعتبر تضمین‌شده نیست؛ این استثنای Governance باید صریح باقی بماند.
+
+### 4.1. وضعیت اجرایی Runner و Release — 2026-12-23
+
+- به‌دلیل تکرار شکست تخصیص GitHub-hosted runner پیش از اجرای هر Step (Issue #277)، Workflow رسمی Quality روی MSI self-hosted runner با Labelهای `self-hosted, Linux, X64, otragh, telar-msi` اجرا می‌شود.
+- اجرای Runner فقط برای PRهای داخل همین Repository و Pushهای `develop` مجاز است؛ Fork PRها روی Runner خصوصی اجرا نمی‌شوند. Workflow به Secretهای Production/Staging دسترسی نمی‌گیرد.
+- Runner از PHP 8.5 پیش‌نصب‌شده استفاده می‌کند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد.
+- MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. Quality و Staging packaging با یک concurrency group سریالی می‌شوند تا روی Runner مشترک با هم تداخل نکنند.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` برای بسته‌بندی Staging نیز روی MSI اجرا می‌شود، اما همچنان فقط `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. این تغییر Workflow به‌معنی Dispatch یا انتشار Staging نیست.
+- Runner allocation issue #277 با MSI برای توسعه/کیفیت Mitigate شده، نه اینکه مشکل GitHub-hosted حل شده باشد؛ Issue تا زمان تأیید مستقل وضعیت Hosted Runner باز می‌ماند.
 
 ## 5. ممنوعیت واگذاری DevTools به مالک
 
@@ -98,7 +107,7 @@
 - `develop`: شاخه توسعه؛ همه PRها و Pushها CI کامل می‌خواهند.
 - `deploy/staging`: فقط Artifact تولیدشده توسط Workflow رسمی؛ تغییر مستقیم یا Merge تاریخچه توسعه به این شاخه ممنوع.
 - Staging: فقط پس از CI/Build سبز، preflight مختص همان Package SHA، Runtime identity و تست‌های پذیرش.
-- `main`: ادغام فقط پس از رفع Divergence و بررسی مستقل؛ PR #32 تا زمان reconciliation همچنان BLOCKED / DO NOT MERGE است.
+- `main`: PR #32 در 2026-12-16 بدون Merge بسته شده است. در Snapshot 2026-12-23، `develop` و `main` تاریخچه واگرا دارند (Develop حدود 708 Commit جلو و 23 Commit عقب است). ادغام مستقیم ممنوع؛ ابتدا باید تاریخچه و تغییرات دو شاخه به‌صورت مستقل reconcile شوند.
 - `deploy/production` و Production: **FROZEN / NO TOUCH**؛ هیچ اقدام خودکار یا دستی بدون تأیید جداگانه مالک برای SHA دقیق مجاز نیست.
 
 ## 9. Definition of Done
