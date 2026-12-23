@@ -8,7 +8,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: otragh-msi-runner
+  # Serialize Staging release packaging/dispatch only. Quality runs use no
+  # shared group and can run at the same time on the other self-hosted runner.
+  group: backend-cpanel-release
   cancel-in-progress: false
 
 env:
@@ -18,7 +20,7 @@ jobs:
   build-and-publish:
     if: github.ref == 'refs/heads/develop'
     name: Build and publish staging deploy branch
-    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
+    runs-on: [self-hosted, Linux, X64, otragh]
     timeout-minutes: 30
 
     steps:
