@@ -94,6 +94,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Install backend dependencies from audited lockfile
+        run: composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
       - name: Prepare Laravel test environment
         run: |
           set -Eeuo pipefail
