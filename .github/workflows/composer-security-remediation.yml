@@ -192,6 +192,10 @@ jobs:
           target_branch="fix/composer-security-51302863698"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Candidate files are safely snapshotted outside the worktree above.
+          # Reset generated Composer/npm changes before switching branches.
+          git reset --hard
+          git clean -fd
           git fetch origin "refs/heads/$target_branch:refs/remotes/origin/$target_branch"
           git switch --force-create "$target_branch" "origin/$target_branch"
 
