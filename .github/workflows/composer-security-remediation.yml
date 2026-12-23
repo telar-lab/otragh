@@ -6,6 +6,7 @@ on:
       - security/remediate-composer-advisories
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
 
@@ -61,10 +62,21 @@ jobs:
             }
           '
 
-      - name: Resolve patched dependency graph
+      - name: Download and verify the previously audited lockfile
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -Eeuo pipefail
-          composer update --with-all-dependencies --no-interaction --prefer-dist --no-progress --no-scripts
+          artifact="$RUNNER_TEMP/composer-security-remediation-lockfile.zip"
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/17532350850/zip" \
+            --output "$artifact"
+          echo "5798753cd67b86e0f87a6ec91426fa7a67cc0f8fb7d16a481f95a284cf872beb  $artifact" | sha256sum --check -
+          unzip -p "$artifact" composer.lock > backend/composer.lock
+          test -s backend/composer.lock
 
       - name: Validate lockfile and dependency security
         run: |
