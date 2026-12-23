@@ -6,7 +6,8 @@ on:
       - security/remediate-composer-advisories
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 
 concurrency:
   group: composer-security-remediation
