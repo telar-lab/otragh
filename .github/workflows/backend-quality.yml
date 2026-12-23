@@ -1,47 +1,78 @@
 name: Backend quality gates
 
-# Required PR gate and automatic Develop gate.
+# Full quality gate for trusted in-repository PRs and every Develop push.
+# Fork PRs are excluded from the self-hosted runner.
 on:
-  # Run on every PR; path filters are intentionally forbidden for the quality gate.
   pull_request:
-  # Run on pushes to Develop that can affect code or build output.
-  # Documentation-only pushes are skipped to avoid unnecessary CI usage.
   push:
     branches:
       - develop
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
 
 permissions:
   contents: read
 
 concurrency:
-  group: backend-quality-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # One MSI runner and one local MySQL port: serialize all quality runs.
+  group: otragh-backend-quality-msi
+  cancel-in-progress: false
 
 jobs:
   quality:
     name: Format, analyse, migrate, test
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: otragh_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
+    timeout-minutes: 60
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Start MySQL 8.4 and wait for actual readiness
+        env:
+          MYSQL_CONTAINER: otragh-ci-mysql-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -Eeuo pipefail
+
+          docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
+
+          docker run -d \
+            --name "$MYSQL_CONTAINER" \
+            --publish 127.0.0.1:3306:3306 \
+            --tmpfs /var/lib/mysql:rw,size=1500m \
+            --env MYSQL_ROOT_PASSWORD=root \
+            --env MYSQL_DATABASE=otragh_test \
+            public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+
+          echo "Waiting up to 8 minutes for MySQL initialization and TCP readiness..."
+
+          for attempt in $(seq 1 480); do
+            if docker exec "$MYSQL_CONTAINER" \
+              mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent \
+              >/dev/null 2>&1; then
+              echo "MySQL is ready after approximately ${attempt} seconds."
+              docker exec "$MYSQL_CONTAINER" \
+                mysql --host=127.0.0.1 --user=root --password=root \
+                --execute="SELECT VERSION(); SHOW DATABASES LIKE 'otragh_test';"
+              exit 0
+            fi
+
+            if (( attempt % 30 == 0 )); then
+              echo "Still waiting: ${attempt}s"
+              docker logs --tail 12 "$MYSQL_CONTAINER" 2>&1 || true
+            fi
+
+            if [[ "$(docker inspect -f '{{.State.Running}}' "$MYSQL_CONTAINER" 2>/dev/null || echo false)" != "true" ]]; then
+              echo "MySQL container stopped unexpectedly."
+              docker logs "$MYSQL_CONTAINER" 2>&1 || true
+              exit 1
+            fi
+
+            sleep 1
+          done
+
+          echo "MySQL did not become ready within 480 seconds."
+          docker logs --tail 150 "$MYSQL_CONTAINER" 2>&1 || true
+          exit 1
 
       - name: Test fail-closed Staging release quality gate
         run: bash ops/ci/test-staging-quality-gate.sh
@@ -51,13 +82,39 @@ jobs:
           bash ops/ci/test-secret-scan.sh
           bash ops/ci/secret-scan.sh
 
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, pdo_mysql, pdo_sqlite, bcmath, intl, gd, zip
-          coverage: none
-          tools: composer:v2
+      # MSI runner uses its pre-provisioned PHP; no sudo or package installation in jobs.
+      # PHP 8.5 is within the project's ^8.3 runtime constraint.
+      - name: Verify preinstalled PHP runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          php --version
+          composer --version
+
+          php -r '
+            $required = ["bcmath", "gd", "intl", "mbstring", "pdo_mysql", "pdo_sqlite", "zip"];
+            $missing = array_values(array_filter(
+                $required,
+                static fn (string $extension): bool => !extension_loaded($extension)
+            ));
+
+            foreach ($required as $extension) {
+                echo (extension_loaded($extension) ? "[OK] " : "[MISSING] ") . $extension . PHP_EOL;
+            }
+
+            if (PHP_VERSION_ID < 80401 || PHP_VERSION_ID >= 90000) {
+                fwrite(STDERR, "PHP 8.4.1 or newer is required by the locked dependency graph; current: " . PHP_VERSION . PHP_EOL);
+                exit(1);
+            }
+
+            if ($missing !== []) {
+                fwrite(STDERR, "Missing PHP extensions: " . implode(", ", $missing) . PHP_EOL);
+                exit(1);
+            }
+
+            echo "PHP " . PHP_VERSION . " (minimum 8.4.1) and all required extensions are available." . PHP_EOL;
+          '
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -146,3 +203,11 @@ jobs:
 
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
+
+      - name: Remove MySQL container
+        if: always()
+        env:
+          MYSQL_CONTAINER: otragh-ci-mysql-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          docker logs --tail 40 "$MYSQL_CONTAINER" 2>&1 || true
+          docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
