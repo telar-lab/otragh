@@ -8,7 +8,6 @@ on:
 permissions:
   actions: read
   contents: write
-  pull-requests: write
 
 concurrency:
   group: composer-security-remediation
@@ -97,6 +96,28 @@ jobs:
       - name: Install backend dependencies from audited lockfile
         run: composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Update and audit frontend dependency lockfile
+        working-directory: .
+        run: |
+          set -Eeuo pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node -e '
+            const lock = require("./package-lock.json");
+            const version = lock.packages?.["node_modules/es-toolkit"]?.version ?? "missing";
+            const [major, minor, patch] = version.split(".").map(Number);
+            if (version === "missing" || major < 1 || (major === 1 && (minor < 53 || (minor === 53 && patch < 1)))) {
+              console.error("Expected es-toolkit >= 1.53.1; found " + version);
+              process.exit(1);
+            }
+            console.log("Patched es-toolkit version: " + version);
+          '
+          bash ops/ci/npm-audit-high.sh
+
       - name: Prepare Laravel test environment
         run: |
           set -Eeuo pipefail
@@ -152,91 +173,42 @@ jobs:
         run: php artisan test tests/Feature/Auth/AdminLoginTest.php --filter='(test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions|test_admin_session_route_lock_uses_mysql_cache_locks)'
 
 
-      # Export only reviewed files onto a fresh branch based on the current Develop tip.
-      # Never merge the isolated remediation branch wholesale.
-      - name: Open a focused Develop pull request
+      # Update the existing focused PR branch; do not create a duplicate PR.
+      - name: Update focused Develop pull request branch
         working-directory: .
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           set -Eeuo pipefail
 
           snapshot="$RUNNER_TEMP/otragh-security-candidate"
-          mkdir -p "$snapshot/backend/tests/Feature/Admin"
-          mkdir -p "$snapshot/.github/workflows"
+          mkdir -p "$snapshot/backend/tests/Feature/Admin" "$snapshot/.github/workflows"
           cp backend/composer.lock "$snapshot/backend/composer.lock"
           cp backend/tests/Feature/Admin/SnappfoodSupportTest.php "$snapshot/backend/tests/Feature/Admin/SnappfoodSupportTest.php"
           cp .github/workflows/backend-quality.yml "$snapshot/.github/workflows/backend-quality.yml"
+          cp .github/workflows/backend-cpanel.yml "$snapshot/.github/workflows/backend-cpanel.yml"
+          cp package.json package-lock.json "$snapshot/"
 
+          target_branch="fix/composer-security-51302863698"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin develop
-          git switch --detach FETCH_HEAD
+          git fetch origin "refs/heads/$target_branch:refs/remotes/origin/$target_branch"
+          git switch --force-create "$target_branch" "origin/$target_branch"
 
-          target_branch="fix/composer-security-${GITHUB_RUN_ID}"
-          git switch --create "$target_branch"
           cp "$snapshot/backend/composer.lock" backend/composer.lock
           cp "$snapshot/backend/tests/Feature/Admin/SnappfoodSupportTest.php" backend/tests/Feature/Admin/SnappfoodSupportTest.php
           cp "$snapshot/.github/workflows/backend-quality.yml" .github/workflows/backend-quality.yml
-          git add backend/composer.lock backend/tests/Feature/Admin/SnappfoodSupportTest.php .github/workflows/backend-quality.yml
+          cp "$snapshot/.github/workflows/backend-cpanel.yml" .github/workflows/backend-cpanel.yml
+          cp "$snapshot/package.json" package.json
+          cp "$snapshot/package-lock.json" package-lock.json
+
+          git add backend/composer.lock backend/tests/Feature/Admin/SnappfoodSupportTest.php \
+            .github/workflows/backend-quality.yml .github/workflows/backend-cpanel.yml \
+            package.json package-lock.json
           git diff --cached --check
-          git commit -m "fix(security): apply audited Composer dependency updates"
+          if git diff --cached --quiet; then
+            echo "Focused PR branch already contains the audited candidate."
+            exit 0
+          fi
+          git commit -m "fix(security): patch frontend dependency advisory"
           git push origin "HEAD:refs/heads/$target_branch"
-
-          export TARGET_BRANCH="$target_branch"
-          python3 - <<'PY'
-          import json
-          import os
-          import urllib.parse
-          import urllib.request
-
-          repository = os.environ["GITHUB_REPOSITORY"]
-          owner, repo = repository.split("/", 1)
-          branch = os.environ["TARGET_BRANCH"]
-          token = os.environ["GITHUB_TOKEN"]
-          api = f"https://api.github.com/repos/{owner}/{repo}"
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "Authorization": f"Bearer {token}",
-              "X-GitHub-Api-Version": "2022-11-28",
-              "Content-Type": "application/json",
-          }
-
-          query = urllib.parse.urlencode({
-              "state": "open",
-              "head": f"{owner}:{branch}",
-              "base": "develop",
-          })
-          request = urllib.request.Request(f"{api}/pulls?{query}", headers=headers)
-          with urllib.request.urlopen(request, timeout=30) as response:
-              existing = json.load(response)
-
-          if existing:
-              print(f"Focused PR already exists: {existing[0]['html_url']}")
-          else:
-              payload = {
-                  "title": "fix(ci): restore full MSI quality gate and remediate Composer advisories",
-                  "head": branch,
-                  "base": "develop",
-                  "draft": True,
-                  "body": (
-                      "## Scope\n"
-                      "- Apply the Composer lockfile generated and audited by MSI workflow run #51021473944.\n"
-                      "- Carry the matching Snappfood test correction that verifies the documented audited source-correction behavior.\n"
-                      "- This PR is based directly on the current Develop tip; it does not merge the isolated security branch or its diagnostic workflows.\n\n"
-                      "## Evidence from the source remediation run\n"
-                      "- composer validate --strict --no-check-publish: passed.\n"
-                      "- composer audit: no security vulnerability advisories found.\n"
-                      "- Backend PHPUnit: 397 passed, 2,386 assertions.\n"
-                      "- MySQL/InnoDB gates: 4 passed (22 assertions), 1 passed (9 assertions), 2 passed (14 assertions).\n\n"
-                      "The PR remains Draft until exact-head quality CI, including the repository's complete frontend and PHP 8.4 quality gates, passes."
-                  ),
-              }
-              data = json.dumps(payload).encode()
-              request = urllib.request.Request(f"{api}/pulls", data=data, headers=headers, method="POST")
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  created = json.load(response)
-              print(f"Created focused PR: {created['html_url']}")
-          PY
