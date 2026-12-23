@@ -55,27 +55,90 @@ jobs:
           php -r '
             $required = ["bcmath", "gd", "intl", "mbstring", "pdo_mysql", "pdo_sqlite", "zip"];
             $missing = array_values(array_filter($required, static fn ($extension) => !extension_loaded($extension)));
-            if (PHP_VERSION_ID < 80300 || PHP_VERSION_ID >= 90000 || $missing !== []) {
-              fwrite(STDERR, "PHP runtime does not meet project requirements: " . implode(", ", $missing) . PHP_EOL);
+            if (PHP_VERSION_ID < 80401 || PHP_VERSION_ID >= 90000 || $missing !== []) {
+              fwrite(STDERR, "PHP 8.4.1+ is required by the locked dependency graph; missing extensions: " . implode(", ", $missing) . PHP_EOL);
               exit(1);
             }
           '
 
-      - name: Download and verify the previously audited lockfile
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
+      - name: Resolve only advisory-affected Composer packages
         run: |
           set -Eeuo pipefail
-          artifact="$RUNNER_TEMP/composer-security-remediation-lockfile.zip"
-          curl --fail --silent --show-error --location \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/17532350850/zip" \
-            --output "$artifact"
-          echo "5798753cd67b86e0f87a6ec91426fa7a67cc0f8fb7d16a481f95a284cf872beb  $artifact" | sha256sum --check -
-          unzip -p "$artifact" composer.lock > composer.lock
-          test -s composer.lock
+          cp composer.lock "$RUNNER_TEMP/composer.lock.before"
+
+          composer update \
+            guzzlehttp/guzzle:8.8.1 \
+            laravel/pint:1.32.2 \
+            masterminds/html5:2.11.1 \
+            symfony/error-handler:8.1.15 \
+            symfony/http-foundation:8.1.15 \
+            symfony/http-kernel:8.1.15 \
+            symfony/mailer:8.1.15 \
+            symfony/mime:8.1.15 \
+            symfony/routing:8.1.15 \
+            --with-dependencies \
+            --minimal-changes \
+            --no-install \
+            --no-interaction \
+            --no-progress \
+            --no-scripts \
+            --no-plugins
+
+          php -r '
+            $before = json_decode(file_get_contents(getenv("RUNNER_TEMP") . "/composer.lock.before"), true, 512, JSON_THROW_ON_ERROR);
+            $after = json_decode(file_get_contents("composer.lock"), true, 512, JSON_THROW_ON_ERROR);
+            $map = static function (array $lock): array {
+                $items = array_merge($lock["packages"] ?? [], $lock["packages-dev"] ?? []);
+                $result = [];
+                foreach ($items as $item) {
+                    $result[$item["name"]] = ltrim($item["version"], "v");
+                }
+                return $result;
+            };
+            $old = $map($before);
+            $new = $map($after);
+            $required = [
+                "guzzlehttp/guzzle" => "8.8.1",
+                "laravel/pint" => "1.32.2",
+                "masterminds/html5" => "2.11.1",
+                "symfony/error-handler" => "8.1.15",
+                "symfony/http-foundation" => "8.1.15",
+                "symfony/http-kernel" => "8.1.15",
+                "symfony/mailer" => "8.1.15",
+                "symfony/mime" => "8.1.15",
+                "symfony/routing" => "8.1.15",
+            ];
+            foreach ($required as $name => $version) {
+                if (($new[$name] ?? null) !== $version) {
+                    fwrite(STDERR, "Expected {$name} {$version}; found " . ($new[$name] ?? "missing") . PHP_EOL);
+                    exit(1);
+                }
+            }
+            $mustRemainLocked = [
+                "laravel/framework",
+                "laravel/sanctum",
+                "laravel/tinker",
+                "hamcrest/hamcrest-php",
+                "larastan/larastan",
+                "phpunit/phpunit",
+                "symfony/console",
+            ];
+            foreach ($mustRemainLocked as $name) {
+                if (($old[$name] ?? null) !== ($new[$name] ?? null)) {
+                    fwrite(STDERR, "Unrelated package moved: {$name} " . ($old[$name] ?? "missing") . " -> " . ($new[$name] ?? "missing") . PHP_EOL);
+                    exit(1);
+                }
+            }
+            $changed = [];
+            foreach (array_unique(array_merge(array_keys($old), array_keys($new))) as $name) {
+                if (($old[$name] ?? null) !== ($new[$name] ?? null)) {
+                    $changed[$name] = [ "from" => $old[$name] ?? null, "to" => $new[$name] ?? null ];
+                }
+            }
+            ksort($changed);
+            echo "Targeted Composer package changes:" . PHP_EOL;
+            echo json_encode($changed, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
+          '
 
       - name: Validate lockfile and dependency security
         run: |
