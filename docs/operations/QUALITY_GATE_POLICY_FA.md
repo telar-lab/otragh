@@ -46,7 +46,7 @@
 
 ## 4. CI اجباری و محدوده اجرا
 
-- Workflow اصلی `.github/workflows/backend-quality.yml` به‌صورت Push-only روی تمام Pushهای `develop` و شاخه‌های کاری معتبر (`fix/**`, `feat/**`, `feature/**`, `ci/**`, `chore/**`, `docs/**`) اجرا می‌شود؛ نباید به Path Filter وابسته باشد. عمداً روی رویداد `pull_request` اجرا نمی‌شود تا هیچ PR payload روی Runner پایدار MSI اجرا نشود. پیش از Merge، باید Full Quality روی آخرین SHA شاخه PR از طریق Push موفق شده باشد.
+- Workflow اصلی `.github/workflows/backend-quality.yml` به‌صورت Push-only روی تمام Pushهای `develop` و شاخه‌های کاری معتبر (`fix/**`, `feat/**`, `feature/**`, `ci/**`, `chore/**`, `docs/**`) اجرا می‌شود؛ نباید به Path Filter وابسته باشد. عمداً روی رویداد `pull_request` اجرا نمی‌شود تا هیچ PR payload روی Runnerهای پایدار self-hosted اجرا نشود. پیش از Merge، باید Full Quality روی آخرین SHA شاخه PR از طریق Push موفق شده باشد.
 - Workflow انتشار Backend Staging باید در همان Job تمام گیت‌های ضروری را قبل از Package/Publish اجرا کند؛ شکست هر Gate باید Job را متوقف کند.
 - انتشار Frontend نیز باید پیش از Package/Publish تست، Type-check، Build، Secret Scan و Dependency Audit را پاس کند.
 - تغییر Workflowها و تست‌های CI نیز خودشان مشمول CI هستند.
@@ -55,12 +55,14 @@
 
 ### 4.1. وضعیت اجرایی Runner و Release — 2026-12-23
 
-- به‌دلیل تکرار شکست تخصیص GitHub-hosted runner پیش از اجرای هر Step (Issue #277)، Workflow رسمی Quality روی MSI self-hosted runner با Labelهای `self-hosted, Linux, X64, otragh, telar-msi` اجرا می‌شود.
+- به‌دلیل تکرار شکست تخصیص GitHub-hosted runner پیش از اجرای هر Step (Issue #277)، Workflow رسمی Quality روی Runnerهای self-hosted با Labelهای مشترک `self-hosted, Linux, X64, otragh` اجرا می‌شود.
+- دو Runner خصوصی وجود دارد: `msi-wsl-otragh` (روی لپ‌تاپ MSI) و `telar-private-ci-otragh` (روی لپ‌تاپ Mac). هر دو همان Labelهای مشترک را دارند و از نظر قابلیت معادل‌اند: PHP 8.5 پیش‌نصب‌شده، Composer، Node.js از طریق `actions/setup-node`، Docker برای MySQL 8.4 و دسترسی به همان Gateها.
+- هر دو Runner قابل جایگزینی‌اند: اگر یکی خاموش یا مشغول باشد، اجرای صف‌شده روی دیگری اجرا می‌شود؛ و اگر هر دو آزاد باشند، دو اجرا می‌توانند هم‌زمان روی دو ماشین اجرا شوند. Workflow کیفیت عمداً `concurrency` سراسری ندارد و هر اجرا نام کانتینر MySQL یکتا (`otragh-ci-mysql-<run_id>-<run_attempt>`) و پورت محلی مخصوص ماشین خودش را دارد.
 - Workflow رسمی روی Push به `develop` و شاخه‌های کاری معتبر اجرا می‌شود؛ رویداد `pull_request` عمداً فعال نیست. پیش از Merge هر PR باید آخرین SHA شاخه خودش با Push و Full Quality موفق تأیید شود. Fork PRها روی Runner خصوصی اجرا نمی‌شوند. Workflow کیفیت به Secretهای Production/Staging دسترسی نمی‌گیرد.
-- Runner از PHP 8.5 پیش‌نصب‌شده استفاده می‌کند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد.
-- MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. Quality و Staging packaging با یک concurrency group سریالی می‌شوند تا روی Runner مشترک با هم تداخل نکنند.
-- Workflow رسمی `.github/workflows/backend-cpanel.yml` برای بسته‌بندی Staging نیز روی MSI اجرا می‌شود، اما همچنان فقط `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. این تغییر Workflow به‌معنی Dispatch یا انتشار Staging نیست.
-- Runner allocation issue #277 با MSI برای توسعه/کیفیت Mitigate شده، نه اینکه مشکل GitHub-hosted حل شده باشد؛ Issue تا زمان تأیید مستقل وضعیت Hosted Runner باز می‌ماند.
+- Runnerها از PHP 8.5 پیش‌نصب‌شده استفاده می‌کنند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کنند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد.
+- MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. فقط اجراهای انتشار Staging (`backend-cpanel.yml`) با `concurrency group: backend-cpanel-release` سریالی می‌شوند تا دو Dispatch هم‌زمان روی `deploy/staging` با هم تداخل نکنند؛ اجراهای Quality با آن گروه مشترک نیستند.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` برای بسته‌بندی Staging نیز روی همان Labelهای مشترک self-hosted اجرا می‌شود، اما همچنان فقط `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. این تغییر Workflow به‌معنی Dispatch یا انتشار Staging نیست.
+- Runner allocation issue #277 با Runnerهای self-hosted برای توسعه/کیفیت Mitigate شده، نه اینکه مشکل GitHub-hosted حل شده باشد؛ Issue تا زمان تأیید مستقل وضعیت Hosted Runner باز می‌ماند.
 
 ## 5. ممنوعیت واگذاری DevTools به مالک
 
@@ -105,7 +107,7 @@
 ## 8. گیت‌های انتشار و محیط‌ها
 
 - `develop`: شاخه توسعه؛ هر Push، Full Quality را اجرا می‌کند. PRها پیش از Merge باید روی آخرین SHA شاخه کاری خود Push-based Full Quality موفق داشته باشند؛ PR-event روی Runner خصوصی اجرا نمی‌شود.
-- `deploy/staging`: فقط Artifact تولیدشده توسط Workflow رسمی؛ تغییر مستقیم یا Merge تاریخچه توسعه به این شاخه ممنوع.
+- `deploy/staging`: فقط Artifact تولیدشده توسط Workflow رسمی؛ تغییر مستقیم یا Merge تاریخچه توسعه به این شاخه ممنوع است.
 - Staging: فقط پس از CI/Build سبز، preflight مختص همان Package SHA، Runtime identity و تست‌های پذیرش.
 - `main`: PR #32 در 2026-12-16 بدون Merge بسته شده است. در Snapshot 2026-12-23، `develop` و `main` تاریخچه واگرا دارند (Develop حدود 708 Commit جلو و 23 Commit عقب است). ادغام مستقیم ممنوع؛ ابتدا باید تاریخچه و تغییرات دو شاخه به‌صورت مستقل reconcile شوند.
 - `deploy/production` و Production: **FROZEN / NO TOUCH**؛ هیچ اقدام خودکار یا دستی بدون تأیید جداگانه مالک برای SHA دقیق مجاز نیست.
