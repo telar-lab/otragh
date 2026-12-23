@@ -162,8 +162,10 @@ jobs:
 
           snapshot="$RUNNER_TEMP/otragh-security-candidate"
           mkdir -p "$snapshot/backend/tests/Feature/Admin"
+          mkdir -p "$snapshot/.github/workflows"
           cp backend/composer.lock "$snapshot/backend/composer.lock"
           cp backend/tests/Feature/Admin/SnappfoodSupportTest.php "$snapshot/backend/tests/Feature/Admin/SnappfoodSupportTest.php"
+          cp .github/workflows/backend-quality.yml "$snapshot/.github/workflows/backend-quality.yml"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -174,7 +176,8 @@ jobs:
           git switch --create "$target_branch"
           cp "$snapshot/backend/composer.lock" backend/composer.lock
           cp "$snapshot/backend/tests/Feature/Admin/SnappfoodSupportTest.php" backend/tests/Feature/Admin/SnappfoodSupportTest.php
-          git add backend/composer.lock backend/tests/Feature/Admin/SnappfoodSupportTest.php
+          cp "$snapshot/.github/workflows/backend-quality.yml" .github/workflows/backend-quality.yml
+          git add backend/composer.lock backend/tests/Feature/Admin/SnappfoodSupportTest.php .github/workflows/backend-quality.yml
           git diff --cached --check
           git commit -m "fix(security): apply audited Composer dependency updates"
           git push origin "HEAD:refs/heads/$target_branch"
@@ -211,7 +214,7 @@ jobs:
               print(f"Focused PR already exists: {existing[0]['html_url']}")
           else:
               payload = {
-                  "title": "fix(security): update Composer dependencies and audited Snappfood correction test",
+                  "title": "fix(ci): restore full MSI quality gate and remediate Composer advisories",
                   "head": branch,
                   "base": "develop",
                   "draft": True,
