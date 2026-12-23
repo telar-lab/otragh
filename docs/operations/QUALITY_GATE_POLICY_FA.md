@@ -56,7 +56,7 @@
 ### 4.1. وضعیت اجرایی Runner و Release — 2026-12-23
 
 - به‌دلیل تکرار شکست تخصیص GitHub-hosted runner پیش از اجرای هر Step (Issue #277)، Workflow رسمی Quality روی MSI self-hosted runner با Labelهای `self-hosted, Linux, X64, otragh, telar-msi` اجرا می‌شود.
-- اجرای Runner فقط برای PRهای داخل همین Repository و Pushهای `develop` مجاز است؛ Fork PRها روی Runner خصوصی اجرا نمی‌شوند. Workflow به Secretهای Production/Staging دسترسی نمی‌گیرد.
+- Workflow رسمی روی Push به `develop` و شاخه‌های کاری معتبر اجرا می‌شود؛ رویداد `pull_request` عمداً فعال نیست. پیش از Merge هر PR باید آخرین SHA شاخه خودش با Push و Full Quality موفق تأیید شود. Fork PRها روی Runner خصوصی اجرا نمی‌شوند. Workflow کیفیت به Secretهای Production/Staging دسترسی نمی‌گیرد.
 - Runner از PHP 8.5 پیش‌نصب‌شده استفاده می‌کند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد.
 - MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. Quality و Staging packaging با یک concurrency group سریالی می‌شوند تا روی Runner مشترک با هم تداخل نکنند.
 - Workflow رسمی `.github/workflows/backend-cpanel.yml` برای بسته‌بندی Staging نیز روی MSI اجرا می‌شود، اما همچنان فقط `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. این تغییر Workflow به‌معنی Dispatch یا انتشار Staging نیست.
@@ -104,7 +104,7 @@
 
 ## 8. گیت‌های انتشار و محیط‌ها
 
-- `develop`: شاخه توسعه؛ همه PRها و Pushها CI کامل می‌خواهند.
+- `develop`: شاخه توسعه؛ هر Push، Full Quality را اجرا می‌کند. PRها پیش از Merge باید روی آخرین SHA شاخه کاری خود Push-based Full Quality موفق داشته باشند؛ PR-event روی Runner خصوصی اجرا نمی‌شود.
 - `deploy/staging`: فقط Artifact تولیدشده توسط Workflow رسمی؛ تغییر مستقیم یا Merge تاریخچه توسعه به این شاخه ممنوع.
 - Staging: فقط پس از CI/Build سبز، preflight مختص همان Package SHA، Runtime identity و تست‌های پذیرش.
 - `main`: PR #32 در 2026-12-16 بدون Merge بسته شده است. در Snapshot 2026-12-23، `develop` و `main` تاریخچه واگرا دارند (Develop حدود 708 Commit جلو و 23 Commit عقب است). ادغام مستقیم ممنوع؛ ابتدا باید تاریخچه و تغییرات دو شاخه به‌صورت مستقل reconcile شوند.
