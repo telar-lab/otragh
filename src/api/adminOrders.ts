@@ -278,10 +278,24 @@ export async function voidAdminOrder(
   return mapAdminOrder(data.order);
 }
 
-export async function sendAdminInvoiceSms(id: string | number): Promise<{ id: number; status: string }> {
+export async function sendAdminInvoiceSms(id: string | number): Promise<{
+  id: number;
+  status: string;
+  failure_reason?: string | null;
+  invoice_sms_status?: 'sent' | 'failed' | 'unsent' | null;
+  invoice_sms_sent_at?: string | null;
+  invoice_sms_count?: number | null;
+}> {
   await ensureCsrfCookie();
   try {
-    const data = await apiPost<{ id: number; status: string; failure_reason?: string | null }>(
+    const data = await apiPost<{
+      id: number;
+      status: string;
+      failure_reason?: string | null;
+      invoice_sms_status?: 'sent' | 'failed' | 'unsent' | null;
+      invoice_sms_sent_at?: string | null;
+      invoice_sms_count?: number | null;
+    }>(
       `/api/v1/admin/orders/${id}/invoice-sms`,
       {},
       { headers: { 'Idempotency-Key': crypto.randomUUID() } },

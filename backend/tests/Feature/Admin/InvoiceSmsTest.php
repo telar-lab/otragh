@@ -48,7 +48,10 @@ class InvoiceSmsTest extends ApiTestCase
 
         $response->assertOk()
             ->assertJsonPath('data.order_id', $orderId)
-            ->assertJsonPath('data.status', 'sent');
+            ->assertJsonPath('data.status', 'sent')
+            ->assertJsonPath('data.invoice_sms_status', 'sent')
+            ->assertJsonPath('data.invoice_sms_count', 1)
+            ->assertJsonPath('data.invoice_sms_sent_at', fn ($value) => is_string($value) && $value !== '');
 
         $sms = SmsMessage::query()->where('order_id', $orderId)->firstOrFail();
         $this->assertSame(SmsMessageStatus::Sent, $sms->status);
@@ -124,7 +127,11 @@ class InvoiceSmsTest extends ApiTestCase
             ...$this->sessionHeaders(),
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson("/api/v1/admin/orders/{$orderId}/invoice-sms");
-        $failed->assertOk()->assertJsonPath('data.status', 'failed');
+        $failed->assertOk()
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.invoice_sms_status', 'failed')
+            ->assertJsonPath('data.invoice_sms_count', 0)
+            ->assertJsonPath('data.invoice_sms_sent_at', null);
 
         $retry = $this->withHeaders([
             ...$this->sessionHeaders(),

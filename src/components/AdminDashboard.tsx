@@ -8997,29 +8997,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         } : undefined}
         onSendSMS={selectedInvoiceOrder ? async () => {
           try {
-            await sendAdminInvoiceSms(selectedInvoiceOrder.id);
+            const result = await sendAdminInvoiceSms(selectedInvoiceOrder.id);
+            recordLocalMutation();
             const nowIso = new Date().toISOString();
-            try {
-              const updated = await fetchAdminOrder(selectedInvoiceOrder.id);
-              const merged: Order = {
-                ...updated,
-                invoiceSmsStatus: (updated.invoiceSmsStatus || 'sent') as 'sent' | 'failed' | 'unsent',
-                invoiceSmsSentAt: updated.invoiceSmsSentAt || nowIso,
-                invoiceSmsCount: updated.invoiceSmsCount || ((selectedInvoiceOrder.invoiceSmsCount ?? 0) + 1),
-              };
-              setOrders(prev => prev.map(o => o.id === selectedInvoiceOrder.id ? merged : o));
-              setSelectedInvoiceOrder(merged);
-            } catch {
-              const updatedOrder: Order = {
-                ...selectedInvoiceOrder,
-                invoiceSmsStatus: 'sent',
-                invoiceSmsSentAt: nowIso,
-                invoiceSmsCount: (selectedInvoiceOrder.invoiceSmsCount ?? 0) + 1,
-              };
-              setOrders(prev => prev.map(o => o.id === selectedInvoiceOrder.id ? updatedOrder : o));
-              setSelectedInvoiceOrder(updatedOrder);
-            }
+            const merged: Order = {
+              ...selectedInvoiceOrder,
+              invoiceSmsStatus: (result.invoice_sms_status || result.status || 'sent') as 'sent' | 'failed' | 'unsent',
+              invoiceSmsSentAt: result.invoice_sms_sent_at || nowIso,
+              invoiceSmsCount: result.invoice_sms_count ?? ((selectedInvoiceOrder.invoiceSmsCount ?? 0) + 1),
+            };
+            setOrders(prev => prev.map(o => o.id === selectedInvoiceOrder.id ? merged : o));
+            setSelectedInvoiceOrder(merged);
           } catch (err) {
+            recordLocalMutation();
             setOrders(prev => prev.map(o => o.id === selectedInvoiceOrder.id ? { ...o, invoiceSmsStatus: 'failed' } : o));
             setSelectedInvoiceOrder(prev => prev ? { ...prev, invoiceSmsStatus: 'failed' } : null);
             throw err;
