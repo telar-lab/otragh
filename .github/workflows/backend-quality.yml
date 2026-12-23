@@ -1,12 +1,17 @@
 name: Backend quality gates
 
-# Full quality gate for trusted in-repository PRs and every Develop push.
-# Fork PRs are excluded from the self-hosted runner.
+# Self-hosted quality runs are push-only on trusted repository branches.
+# Do not execute PR event payloads on the persistent MSI runner.
 on:
-  pull_request:
   push:
     branches:
       - develop
+      - "fix/**"
+      - "feat/**"
+      - "feature/**"
+      - "ci/**"
+      - "chore/**"
+      - "docs/**"
 
 permissions:
   contents: read
@@ -19,7 +24,6 @@ concurrency:
 jobs:
   quality:
     name: Format, analyse, migrate, test
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
     timeout-minutes: 60
 
