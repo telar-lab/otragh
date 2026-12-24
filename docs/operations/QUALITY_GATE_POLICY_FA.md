@@ -55,13 +55,14 @@
 
 ### 4.1. وضعیت اجرایی Runner و Release — 2026-12-24
 
-- Workflow رسمی Quality فعلاً فقط روی MSI با Labelهای `self-hosted, Linux, X64, otragh, telar-msi` اجرا می‌شود.
-- اجرای موفق پس از ادغام PR #297 روی `develop` با SHA `fe92312ad767c0ee106b2dba680cc10842327b23` در Run #51311649840 و اجرای guarded Staging packaging در Run #51312528550 هر دو روی Runner `msi-wsl-otragh` موفق بوده‌اند.
-- تلاش برای اشتراک Pool در PR #298 در Run #51356208690 به Runner مک `telar-private-ci-otragh` تخصیص یافت، اما پیش از شروع هر Gate با خطای `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock` شکست خورد. این شکست تست محصول نیست؛ دسترسی Docker برای حساب سرویس Runner مک اثبات نشده است.
-- بنابراین دو Runner هنوز از نظر عملیاتی معادل نیستند. Runner مک تا زمانی که عضویت حساب سرویس در گروه Docker، راه‌اندازی مجدد سرویس و اجرای موفق Docker/MySQL smoke و Full Quality با شواهد ثبت نشود، نباید در Pool مشترک Quality یا Release قرار بگیرد.
-- Workflow کیفیت Push-only روی `develop` و شاخه‌های کاری معتبر باقی می‌ماند؛ رویداد `pull_request` روی Runner خصوصی فعال نمی‌شود. پیش از Merge هر PR باید آخرین SHA شاخه کاری با Push و Full Quality موفق تأیید شود.
+- Workflow رسمی Quality و Staging packaging فعلاً فقط روی MSI با Labelهای `self-hosted, Linux, X64, otragh, telar-msi` اجرا می‌شوند. اجرای کامل Quality روی MSI در Run #51311649840 و بسته‌بندی Staging در Run #51312528550 با Runner `msi-wsl-otragh` موفق بوده‌اند.
+- Runner مک/UTM با نام `telar-private-ci-otragh` یک Pilot محدود و مستقل تحت Issue #286 است؛ عضو Pool رسمی Quality/Release نیست و نباید با MSI interchangeable فرض شود.
+- تلاش قبلی Pool مشترک در Run #51356208690 به Runner مک تخصیص یافت، اما پیش از اجرای اولین Gate با `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock` متوقف شد. این شکست تست برنامه نیست و فقط نشان می‌دهد این Runner دسترسی Docker لازم برای این Workflow را ندارد.
+- Issue #286 صریحاً اجرای Migration، Deployment، Production و Workflowهای Secret-bearing روی Pilot مک را تا تکمیل Gateهای آن ممنوع می‌کند و اعطای sudo یا عضویت Docker-group را بدون بازبینی امنیتی ممنوع می‌داند. هیچ‌یک از این دسترسی‌ها در این تغییر اعطا نمی‌شود و این PR مجوز آن نیست.
+- بنابراین هیچ Active-Active، Failover یا Runner parity ادعا نمی‌شود. هرگونه استفاده آتی از مک نیازمند تکمیل Issue #286، بازبینی امنیتی مستقل، تصمیم صریح درباره جداسازی و مجوز محدود و مستند است؛ صرف نصب Docker یا تغییر Label کافی نیست.
+- Workflow کیفیت روی Push به `develop` و شاخه‌های کاری معتبر اجرا می‌شود؛ رویداد `pull_request` روی Runner خصوصی فعال نیست. پیش از Merge هر PR باید آخرین SHA شاخه خودش با Push و Full Quality موفق تأیید شود. Fork PRها روی Runner خصوصی اجرا نمی‌شوند. Workflow کیفیت به Secretهای Production/Staging دسترسی نمی‌گیرد.
 - MSI از PHP 8.5 پیش‌نصب‌شده استفاده می‌کند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد.
-- MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. چون Quality و Staging فعلاً روی یک Runner اجرا می‌شوند، هر دو از concurrency group مشترک `otragh-msi-runner` با `cancel-in-progress: false` استفاده می‌کنند.
+- MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. Quality و Staging packaging روی MSI با concurrency group مشترک `otragh-msi-runner` سریالی می‌شوند تا روی یک Runner با هم تداخل نکنند.
 - Workflow رسمی `.github/workflows/backend-cpanel.yml` فقط با `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. تغییر Runner یا Workflow به‌معنی Dispatch یا انتشار Staging نیست.
 - Runner allocation issue #277 با MSI self-hosted برای توسعه/کیفیت Mitigate شده، نه اینکه مشکل GitHub-hosted حل شده باشد؛ Issue تا زمان تأیید مستقل وضعیت Hosted Runner باز می‌ماند.
 
