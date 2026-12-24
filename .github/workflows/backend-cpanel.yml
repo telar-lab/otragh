@@ -24,7 +24,7 @@ jobs:
     if: github.ref == 'refs/heads/develop'
     name: Build and publish staging deploy branch
     runs-on: [self-hosted, Linux, X64, otragh]
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Record runner identity
