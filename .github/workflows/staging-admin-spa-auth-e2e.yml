@@ -23,16 +23,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-untrusted-change:
+    name: Validate E2E harness without Staging credentials
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check E2E script syntax
+        run: node --check ops/ci/staging-admin-spa-auth-e2e.mjs
+
   admin-spa-auth:
-    name: Verify Admin SPA auth in Chromium and Firefox
+    name: Verify Admin SPA auth in Chromium and Firefox against Staging
+    # Never expose Staging credentials to proposed PR code or a dispatch from
+    # a non-Develop branch. This job tests only the trusted Develop revision.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
-      - name: Check out proposed SPA and E2E changes
+      - name: Check out trusted Develop
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: develop
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -48,7 +68,7 @@ jobs:
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium firefox
 
-      - name: Start proposed SPA with Staging API proxy
+      - name: Start trusted Develop SPA with Staging API proxy
         env:
           VITE_DEV_API_PROXY: https://dev.otragh3.ir
         run: |
