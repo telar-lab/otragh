@@ -53,16 +53,17 @@
 - نتیجه CI فقط وقتی معتبر است که برای SHA دقیق مورد ادعا ثبت شده باشد.
 - Branch protection / Ruleset در این چرخه از نظر فنی enforce نشده است. Issue #39 در 2026-12-14 به‌دلیل محدودیت Plan به‌صورت Not Planned بسته شد؛ این به معنی تکمیل حفاظت نیست. GitHub API همچنان `protected=false` را برای Branchهای canonical گزارش می‌کند و Ruleset read نیز از Connector قابل تأیید نبوده است. CI اجرا می‌شود، اما جلوگیری فنی از Merge نامعتبر تضمین‌شده نیست؛ این استثنای Governance باید صریح باقی بماند.
 
-### 4.1. وضعیت اجرایی Runner و Release — 2026-12-23
+### 4.1. وضعیت اجرایی Runner و Release — 2026-12-24
 
-- به‌دلیل تکرار شکست تخصیص GitHub-hosted runner پیش از اجرای هر Step (Issue #277)، Workflow رسمی Quality روی Runnerهای self-hosted با Labelهای مشترک `self-hosted, Linux, X64, otragh` اجرا می‌شود.
-- دو Runner خصوصی وجود دارد: `msi-wsl-otragh` (روی لپ‌تاپ MSI) و `telar-private-ci-otragh` (روی لپ‌تاپ Mac). هر دو همان Labelهای مشترک را دارند و از نظر قابلیت معادل‌اند: PHP 8.5 پیش‌نصب‌شده، Composer، Node.js از طریق `actions/setup-node`، Docker برای MySQL 8.4 و دسترسی به همان Gateها.
-- هر دو Runner قابل جایگزینی‌اند: اگر یکی خاموش یا مشغول باشد، اجرای صف‌شده روی دیگری اجرا می‌شود؛ و اگر هر دو آزاد باشند، دو اجرا می‌توانند هم‌زمان روی دو ماشین اجرا شوند. Workflow کیفیت عمداً `concurrency` سراسری ندارد و هر اجرا نام کانتینر MySQL یکتا (`otragh-ci-mysql-<run_id>-<run_attempt>`) و پورت محلی مخصوص ماشین خودش را دارد.
-- Workflow رسمی روی Push به `develop` و شاخه‌های کاری معتبر اجرا می‌شود؛ رویداد `pull_request` عمداً فعال نیست. پیش از Merge هر PR باید آخرین SHA شاخه خودش با Push و Full Quality موفق تأیید شود. Fork PRها روی Runner خصوصی اجرا نمی‌شوند. Workflow کیفیت به Secretهای Production/Staging دسترسی نمی‌گیرد.
-- Runnerها از PHP 8.5 پیش‌نصب‌شده استفاده می‌کنند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کنند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد.
-- MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. فقط اجراهای انتشار Staging (`backend-cpanel.yml`) با `concurrency group: backend-cpanel-release` سریالی می‌شوند تا دو Dispatch هم‌زمان روی `deploy/staging` با هم تداخل نکنند؛ اجراهای Quality با آن گروه مشترک نیستند.
-- Workflow رسمی `.github/workflows/backend-cpanel.yml` برای بسته‌بندی Staging نیز روی همان Labelهای مشترک self-hosted اجرا می‌شود، اما همچنان فقط `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. این تغییر Workflow به‌معنی Dispatch یا انتشار Staging نیست.
-- Runner allocation issue #277 با Runnerهای self-hosted برای توسعه/کیفیت Mitigate شده، نه اینکه مشکل GitHub-hosted حل شده باشد؛ Issue تا زمان تأیید مستقل وضعیت Hosted Runner باز می‌ماند.
+- Workflow رسمی Quality فعلاً فقط روی MSI با Labelهای `self-hosted, Linux, X64, otragh, telar-msi` اجرا می‌شود.
+- اجرای موفق پس از ادغام PR #297 روی `develop` با SHA `fe92312ad767c0ee106b2dba680cc10842327b23` در Run #51311649840 و اجرای guarded Staging packaging در Run #51312528550 هر دو روی Runner `msi-wsl-otragh` موفق بوده‌اند.
+- تلاش برای اشتراک Pool در PR #298 در Run #51356208690 به Runner مک `telar-private-ci-otragh` تخصیص یافت، اما پیش از شروع هر Gate با خطای `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock` شکست خورد. این شکست تست محصول نیست؛ دسترسی Docker برای حساب سرویس Runner مک اثبات نشده است.
+- بنابراین دو Runner هنوز از نظر عملیاتی معادل نیستند. Runner مک تا زمانی که عضویت حساب سرویس در گروه Docker، راه‌اندازی مجدد سرویس و اجرای موفق Docker/MySQL smoke و Full Quality با شواهد ثبت نشود، نباید در Pool مشترک Quality یا Release قرار بگیرد.
+- Workflow کیفیت Push-only روی `develop` و شاخه‌های کاری معتبر باقی می‌ماند؛ رویداد `pull_request` روی Runner خصوصی فعال نمی‌شود. پیش از Merge هر PR باید آخرین SHA شاخه کاری با Push و Full Quality موفق تأیید شود.
+- MSI از PHP 8.5 پیش‌نصب‌شده استفاده می‌کند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد.
+- MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. چون Quality و Staging فعلاً روی یک Runner اجرا می‌شوند، هر دو از concurrency group مشترک `otragh-msi-runner` با `cancel-in-progress: false` استفاده می‌کنند.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` فقط با `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. تغییر Runner یا Workflow به‌معنی Dispatch یا انتشار Staging نیست.
+- Runner allocation issue #277 با MSI self-hosted برای توسعه/کیفیت Mitigate شده، نه اینکه مشکل GitHub-hosted حل شده باشد؛ Issue تا زمان تأیید مستقل وضعیت Hosted Runner باز می‌ماند.
 
 ## 5. ممنوعیت واگذاری DevTools به مالک
 

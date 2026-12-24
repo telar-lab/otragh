@@ -16,16 +16,16 @@ on:
 permissions:
   contents: read
 
-# No workflow-level concurrency group is used here: both self-hosted runners
-# share the same labels so either machine can take any run. A queued run must
-# stay queued and never cancel another queued run. Each runner has its own
-# local MySQL port and every run uses a unique MySQL container name, so two
-# runs can execute safely in parallel.
+concurrency:
+  # The MSI runner is the only currently verified runner with Docker access.
+  # Serialize Quality and Staging jobs because both use its local MySQL port.
+  group: otragh-msi-runner
+  cancel-in-progress: false
 
 jobs:
   quality:
     name: Format, analyse, migrate, test
-    runs-on: [self-hosted, Linux, X64, otragh]
+    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
     timeout-minutes: 60
 
     steps:
