@@ -172,7 +172,21 @@ echo "Approved /255 QR landing page source checks passed"
   "${migrate_env[@]}" php artisan migrate --force --no-interaction
 
   echo "Running Composer dependency audit"
-  composer audit --no-interaction
+  audit_attempt=1
+  while true; do
+    audit_status=0
+    timeout 180 composer audit --no-interaction || audit_status=$?
+    if (( audit_status == 0 )); then
+      break
+    fi
+    if (( audit_status == 100 || audit_status == 124 )) && (( audit_attempt < 3 )); then
+      echo "Composer dependency audit network timeout (attempt ${audit_attempt}); retrying..." >&2
+      audit_attempt=$((audit_attempt + 1))
+      sleep 10
+      continue
+    fi
+    exit "${audit_status}"
+  done
 
   echo "Running PHPUnit"
   php artisan test --exclude-group=mysql
