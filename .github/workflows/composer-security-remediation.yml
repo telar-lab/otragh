@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: composer-security-remediation
+  group: otragh-msi-runner
   cancel-in-progress: true
 
 jobs:
@@ -76,7 +76,7 @@ jobs:
             symfony/mailer:8.1.15 \
             symfony/mime:8.1.15 \
             symfony/routing:8.1.15 \
-            --with-dependencies \
+            --with-all-dependencies \
             --minimal-changes \
             --no-install \
             --no-interaction \
