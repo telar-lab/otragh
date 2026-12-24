@@ -19,7 +19,13 @@ export interface ApiAdminOrder {
   delivery_fee: number;
   total_amount: number;
   customer_id: number;
-  customer?: { id: number; name: string | null; phone: string };
+  customer?: {
+    id: number;
+    name: string | null;
+    phone: string;
+    customer_code?: string | null;
+    membership_code?: string | null;
+  };
   customer_name?: string | null;
   customer_phone?: string | null;
   notes?: string | null;
@@ -96,6 +102,8 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     customerId: String(o.customer_id),
     customerName: o.customer?.name ?? o.customer_name ?? '',
     customerPhone: o.customer?.phone ?? o.customer_phone ?? '',
+    customerCode: o.customer?.customer_code ?? undefined,
+    membershipCode: o.customer?.membership_code ?? undefined,
     customerAddress: '',
     items,
     subtotal: o.subtotal,

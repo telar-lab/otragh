@@ -122,6 +122,55 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
     }
 
+    public function test_admin_order_identity_snapshot_includes_customer_codes_across_create_list_update_and_detail(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create([
+            'customer_code' => '7001',
+            'membership_code' => '8001',
+        ]);
+        $item = MenuItem::factory()->create(['price' => 10000]);
+
+        $this->actingAs($admin);
+        $created = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => 'identity-'.Str::uuid(),
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'discount' => 0,
+            'payment_method' => 'cash',
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.order.customer.customer_code', '7001')
+            ->assertJsonPath('data.order.customer.membership_code', '8001');
+
+        $orderId = (int) $created->json('data.order.id');
+        $version = (int) $created->json('data.order.version');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.customer.customer_code', '7001')
+            ->assertJsonPath('data.0.customer.membership_code', '8001');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.customer.customer_code', '7001')
+            ->assertJsonPath('data.customer.membership_code', '8001');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson("/api/v1/admin/orders/{$orderId}", [
+                'version' => $version,
+                'notes' => 'identity snapshot regression test',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.order.customer.customer_code', '7001')
+            ->assertJsonPath('data.order.customer.membership_code', '8001');
+    }
+
     public function test_admin_can_list_and_show_orders(): void
     {
         $admin = User::factory()->admin()->create();
