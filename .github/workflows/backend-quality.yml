@@ -88,7 +88,7 @@ jobs:
           MYSQL_IMAGE=""
           if docker image inspect "$CANONICAL_IMAGE" >/dev/null 2>&1; then
             MYSQL_IMAGE="$CANONICAL_IMAGE"
-          elif docker pull "$CANONICAL_IMAGE" >/dev/null 2>&1; then
+          elif timeout 120 docker pull "$CANONICAL_IMAGE" >/dev/null 2>&1; then
             MYSQL_IMAGE="$CANONICAL_IMAGE"
           elif docker image inspect "$ROOTLESS_IMAGE" >/dev/null 2>&1; then
             actual_id="$(docker image inspect --format '{{.Id}}' "$ROOTLESS_IMAGE")"
@@ -103,10 +103,15 @@ jobs:
           fi
           echo "Using MySQL image: $MYSQL_IMAGE"
 
-          docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
+          # Clean up containers leaked by cancelled or timed-out runs on this runner.
+          for stale_container in $(docker ps -aq --filter 'name=^/otragh-ci-mysql-' 2>/dev/null || true); do
+            timeout 20 docker rm -f "$stale_container" >/dev/null 2>&1 || true
+          done
+
+          timeout 20 docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
 
           # Use an ephemeral loopback port so a host MySQL service on 3306 does not conflict.
-          docker run -d \
+          timeout 90 docker run -d \
             --name "$MYSQL_CONTAINER" \
             --publish 127.0.0.1::3306 \
             --tmpfs /var/lib/mysql:rw,size=1500m \
@@ -126,11 +131,11 @@ jobs:
           echo "Waiting up to 8 minutes for MySQL initialization and TCP readiness..."
 
           for attempt in $(seq 1 480); do
-            if docker exec "$MYSQL_CONTAINER" \
+            if timeout 15 docker exec "$MYSQL_CONTAINER" \
               mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent \
               >/dev/null 2>&1; then
               echo "MySQL is ready after approximately ${attempt} seconds."
-              docker exec "$MYSQL_CONTAINER" \
+              timeout 15 docker exec "$MYSQL_CONTAINER" \
                 mysql --host=127.0.0.1 --user=root --password=root \
                 --execute="SELECT VERSION(); SHOW DATABASES LIKE 'otragh_test';"
               exit 0
@@ -138,12 +143,12 @@ jobs:
 
             if (( attempt % 30 == 0)); then
               echo "Still waiting: ${attempt}s"
-              docker logs --tail 12 "$MYSQL_CONTAINER" 2>&1 || true
+              timeout 15 docker logs --tail 12 "$MYSQL_CONTAINER" 2>&1 || true
             fi
 
-            if [[ "$(docker inspect -f '{{.State.Running}}' "$MYSQL_CONTAINER" 2>/dev/null || echo false)" != "true" ]]; then
+            if [[ "$(timeout 15 docker inspect -f '{{.State.Running}}' "$MYSQL_CONTAINER" 2>/dev/null || echo false)" != "true" ]]; then
               echo "MySQL container stopped unexpectedly."
-              docker logs "$MYSQL_CONTAINER" 2>&1 || true
+              timeout 15 docker logs "$MYSQL_CONTAINER" 2>&1 || true
               exit 1
             fi
 
@@ -151,7 +156,7 @@ jobs:
           done
 
           echo "MySQL did not become ready within 480 seconds."
-          docker logs --tail 150 "$MYSQL_CONTAINER" 2>&1 || true
+          timeout 15 docker logs --tail 150 "$MYSQL_CONTAINER" 2>&1 || true
           exit 1
 
       - name: Test fail-closed Staging release quality gate
@@ -291,5 +296,5 @@ jobs:
         env:
           MYSQL_CONTAINER: otragh-ci-mysql-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          docker logs --tail 40 "$MYSQL_CONTAINER" 2>&1 || true
-          docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
+          timeout 15 docker logs --tail 40 "$MYSQL_CONTAINER" 2>&1 || true
+          timeout 20 docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
