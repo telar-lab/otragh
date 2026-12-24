@@ -943,8 +943,7 @@ paths:
           description: Forbidden
     post:
       summary: Create POS order
-      description: Creates a POS order idempotently. The returned data.order.customer contains the Admin-only identity snapshot, including nullable customer_code and membership_code; public OrderResource remains unchanged.
-      description: Creates a POS order idempotently. New Snappfood orders require is_snappfood=true and payment_method=online; the backend records one Paid Payment with provider Snappfood at order creation. POS card_to_card is rejected; public invoice-link receipt review is a separate flow. Cash and card-reader POS tenders retain their operator-confirmed behavior.
+      description: Creates a POS order idempotently. The returned data.order.customer contains the Admin-only identity snapshot, including nullable customer_code and membership_code; public OrderResource remains unchanged. New Snappfood orders require is_snappfood=true and payment_method=online; the backend records one Paid Payment with provider Snappfood at order creation. POS card_to_card is rejected; public invoice-link receipt review is a separate flow. Cash and card-reader POS tenders retain their operator-confirmed behavior.
       parameters:
         - name: Idempotency-Key
           in: header
