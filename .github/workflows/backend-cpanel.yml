@@ -8,9 +8,8 @@ permissions:
   contents: write
 
 concurrency:
-  # Serialize releases so only one run publishes to deploy/staging at a time.
-  # Quality runs use a separate workflow without this group.
-  group: backend-cpanel-release
+  # Serialize Quality and Staging packaging on the single verified MSI runner.
+  group: otragh-msi-runner
   cancel-in-progress: false
 
 env:
@@ -20,7 +19,7 @@ jobs:
   build-and-publish:
     if: github.ref == 'refs/heads/develop'
     name: Build and publish staging deploy branch
-    runs-on: [self-hosted, Linux, X64, otragh]
+    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
     timeout-minutes: 30
 
     steps:
