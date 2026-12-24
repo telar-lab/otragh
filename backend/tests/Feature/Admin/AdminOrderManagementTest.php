@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Http\Resources\OrderResource;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\DailyInventory;
@@ -169,6 +170,39 @@ class AdminOrderManagementTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('data.order.customer.customer_code', '7001')
             ->assertJsonPath('data.order.customer.membership_code', '8001');
+    }
+
+    public function test_public_order_resource_does_not_expose_admin_customer_identity_codes(): void
+    {
+        $customer = Customer::factory()->claimed()->create([
+            'customer_code' => '7001',
+            'membership_code' => '8001',
+        ]);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Confirmed,
+            'order_type' => OrderType::Immediate,
+            'payment_method' => PaymentMethod::Cash,
+            'subtotal' => 1000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 1000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $data = (new OrderResource($order->load('customer')))->resolve();
+
+        $this->assertSame($customer->id, $data['customer']['id']);
+        $this->assertArrayNotHasKey('customer_code', $data['customer']);
+        $this->assertArrayNotHasKey('membership_code', $data['customer']);
     }
 
     public function test_admin_can_list_and_show_orders(): void

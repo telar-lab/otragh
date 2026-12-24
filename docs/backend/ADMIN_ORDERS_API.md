@@ -7,10 +7,18 @@
 `GET /api/v1/admin/orders`
 
 - فقط ادمین مجاز است؛ سیاست دسترسی همان `OrderPolicy::viewAny` است.
-- دادهٔ هر ردیف شامل سفارش و `items` به‌همراه `options` است؛ این روابط برای جلوگیری از N+1 به‌صورت eager-load دریافت می‌شوند.
+- دادهٔ هر ردیف شامل سفارش، `items` به‌همراه `options` و Snapshot رابطهٔ `customer` است؛ این روابط برای جلوگیری از N+1 به‌صورت eager-load دریافت می‌شوند.
 - ترتیب پیش‌فرض `created_at DESC, id DESC` است. در هر sort مجاز، `id DESC` tie-breaker پایدار باقی می‌ماند.
 - صفحهٔ پیش‌فرض ۱، `per_page` پیش‌فرض ۲۵ و سقف `per_page` برابر ۱۰۰ است. مقادیر خارج از محدودهٔ اعتبارسنجی 422 می‌گیرند.
 - metadata شامل `page`، `per_page`، `total` و `last_page` است.
+
+
+
+### Snapshot هویت مشتری (فقط Admin)
+
+پاسخ‌های فهرست، جزئیات، ایجاد و ویرایش سفارش در پنل مدیریت، رابطهٔ `customer` را به‌صورت Snapshot شامل `id`، `name`، `phone`، `customer_code` و `membership_code` برمی‌گردانند. دو کد هویتی nullable هستند و از رابطهٔ Customer بارگذاری‌شده می‌آیند؛ UI تاریخچه باید این Snapshot را بر Cache مستقل فهرست مشتریان مقدم بداند.
+
+این دو فیلد فقط در `AdminOrderResource` وجود دارند. `OrderResource` عمومی همچنان فقط `id`، `name` و `phone` مشتری را برمی‌گرداند و هیچ‌یک از کدهای داخلی مشتری را افشا نمی‌کند. پارامتر سمت سرور `search` نیز بدون تغییر است؛ جست‌وجوی کدها در این اصلاح در لایهٔ تاریخچهٔ Admin انجام می‌شود.
 
 ## جزئیات سفارش
 
@@ -19,7 +27,7 @@
 این endpoint همچنان همان `AdminOrderResource` موجود را برمی‌گرداند؛ تغییر فهرست سفارش‌ها قرارداد Detail را تغییر نمی‌دهد. شکل `data` شامل گروه‌های زیر است:
 
 - شناسه و وضعیت: `id`، `order_number`، `customer_id`، `status`، `order_type`، `version`، `created_at` و `updated_at`.
-- روابط بارگذاری‌شده: `customer {id, name, phone}` و `sales_channel {id, code, name}`.
+- روابط بارگذاری‌شده: `customer {id, name, phone, customer_code, membership_code}` و `sales_channel {id, code, name}`. دو کد هویتی ممکن است `null` باشند.
 - پرداخت: `payment_method`، `payment_status`، `paid_amount`، `remaining_amount`، `payment_reconciliation_required` و `can_retry_payment`.
 - مبالغ فاکتور: `subtotal`، `discount_amount`، `tax_amount`، `delivery_fee`، `total_amount` و `coupon_code`.
 - تحویل و یادداشت: `delivery_address`، `delivery_date`، `delivery_slot_id`، `notes` و `estimated_ready_at`.
