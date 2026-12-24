@@ -46,21 +46,29 @@
 
 ## 4. CI اجباری و محدوده اجرا
 
-- Workflow اصلی `.github/workflows/backend-quality.yml` به‌صورت Push-only روی تمام Pushهای `develop` و شاخه‌های کاری معتبر (`fix/**`, `feat/**`, `feature/**`, `ci/**`, `chore/**`, `docs/**`) اجرا می‌شود؛ نباید به Path Filter وابسته باشد. عمداً روی رویداد `pull_request` اجرا نمی‌شود تا هیچ PR payload روی Runner پایدار MSI اجرا نشود. پیش از Merge، باید Full Quality روی آخرین SHA شاخه PR از طریق Push موفق شده باشد.
+- Workflow اصلی `.github/workflows/backend-quality.yml` به‌صورت Push-only روی تمام Pushهای `develop` و شاخه‌های کاری معتبر (`fix/**`, `feat/**`, `feature/**`, `ci/**`, `chore/**`, `docs/**`) اجرا می‌شود؛ نباید به Path Filter وابسته باشد. عمداً روی رویداد `pull_request` اجرا نمی‌شود تا هیچ PR payload روی Runnerهای پایدار self-hosted اجرا نشود. پیش از Merge، باید Full Quality روی آخرین SHA شاخه PR از طریق Push موفق شده باشد.
 - Workflow انتشار Backend Staging باید در همان Job تمام گیت‌های ضروری را قبل از Package/Publish اجرا کند؛ شکست هر Gate باید Job را متوقف کند.
 - انتشار Frontend نیز باید پیش از Package/Publish تست، Type-check، Build، Secret Scan و Dependency Audit را پاس کند.
 - تغییر Workflowها و تست‌های CI نیز خودشان مشمول CI هستند.
 - نتیجه CI فقط وقتی معتبر است که برای SHA دقیق مورد ادعا ثبت شده باشد.
 - Branch protection / Ruleset در این چرخه از نظر فنی enforce نشده است. Issue #39 در 2026-12-14 به‌دلیل محدودیت Plan به‌صورت Not Planned بسته شد؛ این به معنی تکمیل حفاظت نیست. GitHub API همچنان `protected=false` را برای Branchهای canonical گزارش می‌کند و Ruleset read نیز از Connector قابل تأیید نبوده است. CI اجرا می‌شود، اما جلوگیری فنی از Merge نامعتبر تضمین‌شده نیست؛ این استثنای Governance باید صریح باقی بماند.
 
-### 4.1. وضعیت اجرایی Runner و Release — 2026-12-23
+### 4.1. وضعیت اجرایی Runner و Release — 2026-12-24
 
-- به‌دلیل تکرار شکست تخصیص GitHub-hosted runner پیش از اجرای هر Step (Issue #277)، Workflow رسمی Quality روی MSI self-hosted runner با Labelهای `self-hosted, Linux, X64, otragh, telar-msi` اجرا می‌شود.
-- Workflow رسمی روی Push به `develop` و شاخه‌های کاری معتبر اجرا می‌شود؛ رویداد `pull_request` عمداً فعال نیست. پیش از Merge هر PR باید آخرین SHA شاخه خودش با Push و Full Quality موفق تأیید شود. Fork PRها روی Runner خصوصی اجرا نمی‌شوند. Workflow کیفیت به Secretهای Production/Staging دسترسی نمی‌گیرد.
-- Runner از PHP 8.5 پیش‌نصب‌شده استفاده می‌کند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد.
-- MySQL 8.4 از Image digest ثابت، با datadir موقت tmpfs و Port محدود به localhost اجرا می‌شود. Quality و Staging packaging با یک concurrency group سریالی می‌شوند تا روی Runner مشترک با هم تداخل نکنند.
-- Workflow رسمی `.github/workflows/backend-cpanel.yml` برای بسته‌بندی Staging نیز روی MSI اجرا می‌شود، اما همچنان فقط `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. این تغییر Workflow به‌معنی Dispatch یا انتشار Staging نیست.
-- Runner allocation issue #277 با MSI برای توسعه/کیفیت Mitigate شده، نه اینکه مشکل GitHub-hosted حل شده باشد؛ Issue تا زمان تأیید مستقل وضعیت Hosted Runner باز می‌ماند.
+- معماری Active-Active است: Workflow رسمی Quality و Staging packaging روی هر دو Runner هم‌سطح با Label مشترک `self-hosted, Linux, X64, otragh` اجرا می‌شوند: `msi-wsl-otragh` (MSI) و `telar-private-ci-otragh` (Mac/UTM). هیچ Runnerی Primary یا Backup نیست و هیچ Jobی به میزبان مشخص پین نمی‌شود؛ هر دو میزبان Full Quality، تست، Build و Release Packaging انجام می‌دهند و اگر یکی Offline باشد دیگری Jobهای صف را اجرا می‌کند.
+- اجرای کامل Quality روی MSI در Run #51311649840 و بسته‌بندی Staging در Run #51312528550 با Runner `msi-wsl-otragh` موفق بوده‌اند.
+- اجرای کامل Quality روی Mac/UTM در Run #51596755507 (Attempt 2، SHA `4e26c4fd56f4aa516069be5718d59f0cf386921d`، Runner id 21، `Machine name: telar-private-ci`) موفق شد: هر ۲۲ گام SUCCESS؛ Backend quality gates شامل Package smoke با `rsync` 3.5.2 موفق؛ MySQL/InnoDB idempotency (4 تست)، Payment reservation concurrency (1 تست)، Admin session persistence (2 تست) و npm audit (high=0 critical=0) همه موفق. Attempt 1 همان Run (Run #51596691283) تا Frontend و 397 تست Backend موفق بود و فقط به‌دلیل نبودن `rsync` شکست خورد. `rsync` 3.5.2، `perl` 5.40.1 و `shasum` 6.04 روی میزبان نصب و تأیید شدند.
+- روی Runner مک، Docker به‌صورت Rootless و با کاربر `github-runner` (بدون عضویت Docker-group و بدون sudo) کار می‌کند: `DOCKER_HOST=unix:///run/user/1001/docker.sock` و `XDG_RUNTIME_DIR=/run/user/1001`. مسیر Rootless Docker با یک Job واقعی در Run #51594451736 (SHA `1b4d6f71ec926df5314e4db6ba3f96c1dc70245b`) تأیید شد؛ `permission denied` روی `/var/run/docker.sock` عمدی و مورد انتظار است و نباید با افزودن کاربر به Docker-group یا sudo رفع شود. تست‌های MySQL روی این میزبان کندترند (idempotency حدود ۸.۵ دقیقه) و Timeout Job ۶۰ دقیقه است.
+- گام «Select available Docker endpoint» در Workflow Quality، ابتدا Endpoint پیش‌فرض را امتحان می‌کند و اگر در دسترس نبود، Socket مربوط به Rootless Docker را برای گام‌های بعدی تنظیم می‌کند.
+- گام «Record runner identity» در ابتدای Workflowهای Quality و cPanel این مقادیر را در لاگ Job ثبت می‌کند: `runner_name`، `runner_agent_id` (از فایل `.runner` همان میزبان)، `hostname`، نام و نسخه سیستم‌عامل، نسخه Kernel و Fingerprint کوتاه `/etc/machine-id`. نام Runner به‌تنهایی مدرک هویت میزبان نیست؛ تطبیق این پنج مقدار شاهد واقعی اجرای MSI یا Mac/UTM است.
+- MySQL 8.4 با `--tmpfs /var/lib/mysql:rw,size=1500m` و بدون Mount پایدار اجرا می‌شود. اگر Image اصلی `public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa...` در دسترس نبود، Image محلی از پیش بارگذاری‌شدهٔ `telar/mysql-rootless:8.4.13-test1` فقط با ID دقیق `sha256:4bb61ff7682c9b6a86010bc2a724ddf13ae50dfa8a3d9ae54c9fa71301bf336c` پذیرفته می‌شود. پورت میزبان به‌صورت پویا روی loopback انتخاب می‌شود تا سرویس MySQL میزبان روی 3306 تداخلی ایجاد نکند.
+- Jobهای Quality مستقل هستند و Task مشترک ندارند؛ Workflow کیفیت concurrency سراسری ندارد تا Jobهای دو میزبان هم‌زمان و موازی کار کنند و اجرای صف، اجرای دیگر را لغو نکند. هر Runner در هر لحظه یک Job اجرا می‌کند و کانتینر MySQL مستقل با نام یکتا و پورت پویا روی loopback دارد.
+- تنها Task مشترک، انتشار `deploy/staging` است. Workflow `.github/workflows/backend-cpanel.yml` برای آن Task Lease دارد: گروه concurrency اختصاصی `backend-cpanel-release` با `cancel-in-progress: false` که فقط یک انتشار را هم‌زمان نگه می‌دارد و اجراهای بعدی در صف می‌مانند. Fencing با push فقط Fast-Forward در `ops/ci/publish-backend-release.sh` انجام می‌شود؛ اگر Branch در این فاصله جلو رفته باشد، Git push انتشار قدیمی را رد می‌کند و بازنویسی رخ نمی‌دهد.
+- Workflow کیفیت روی Push به `develop` و شاخه‌های کاری معتبر اجرا می‌شود؛ رویداد `pull_request` روی Runnerهای خصوصی فعال نیست. پیش از Merge هر PR باید آخرین SHA شاخه خودش با Push و Full Quality موفق تأیید شود. Fork PRها روی Runner خصوصی اجرا نمی‌شوند. Workflow کیفیت به Secretهای Production/Staging دسترسی نمی‌گیرد.
+- هر دو Runner از PHP و Node پیش‌نصب‌شده استفاده می‌کنند و حداقل `PHP_VERSION_ID=80401` را enforce می‌کنند. Composer dependency resolution با platform PHP 8.4.1 انجام می‌شود؛ اجرای تست‌ها دقیقاً روی PHP 8.4.x هنوز شواهد ندارد و نباید PHP 8.5 را معادل آن گزارش کرد (Mac: PHP 8.5.4).
+- Issue #286 برای مشاهده‌های پایداری طولانی‌مدت UTM/QEMU و ارزیابی قابلیت اطمینان باز می‌ماند؛ این مورد مانع کار توسعه روی Runnerی که Gateهایش تأیید شده نیست.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` فقط با `workflow_dispatch` روی `develop` و پس از موفقیت Full Quality روی همان SHA مجاز است. تغییر Runner یا Workflow به‌معنی Dispatch یا انتشار Staging نیست.
+- Runner allocation issue #277 با MSI self-hosted برای توسعه/کیفیت Mitigate شده، نه اینکه مشکل GitHub-hosted حل شده باشد؛ Issue تا زمان تأیید مستقل وضعیت Hosted Runner باز می‌ماند.
 
 ## 5. ممنوعیت واگذاری DevTools به مالک
 
@@ -105,7 +113,7 @@
 ## 8. گیت‌های انتشار و محیط‌ها
 
 - `develop`: شاخه توسعه؛ هر Push، Full Quality را اجرا می‌کند. PRها پیش از Merge باید روی آخرین SHA شاخه کاری خود Push-based Full Quality موفق داشته باشند؛ PR-event روی Runner خصوصی اجرا نمی‌شود.
-- `deploy/staging`: فقط Artifact تولیدشده توسط Workflow رسمی؛ تغییر مستقیم یا Merge تاریخچه توسعه به این شاخه ممنوع.
+- `deploy/staging`: فقط Artifact تولیدشده توسط Workflow رسمی؛ تغییر مستقیم یا Merge تاریخچه توسعه به این شاخه ممنوع است.
 - Staging: فقط پس از CI/Build سبز، preflight مختص همان Package SHA، Runtime identity و تست‌های پذیرش.
 - `main`: PR #32 در 2026-12-16 بدون Merge بسته شده است. در Snapshot 2026-12-23، `develop` و `main` تاریخچه واگرا دارند (Develop حدود 708 Commit جلو و 23 Commit عقب است). ادغام مستقیم ممنوع؛ ابتدا باید تاریخچه و تغییرات دو شاخه به‌صورت مستقل reconcile شوند.
 - `deploy/production` و Production: **FROZEN / NO TOUCH**؛ هیچ اقدام خودکار یا دستی بدون تأیید جداگانه مالک برای SHA دقیق مجاز نیست.
