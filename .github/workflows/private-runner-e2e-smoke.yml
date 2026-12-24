@@ -55,7 +55,16 @@ jobs:
         run: npm run lint
 
       - name: Run unit tests
-        run: npm test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t tests < <(find src -type f -name '*.test.ts' -print | sort)
+          if [ "${#tests[@]}" -eq 0 ]; then
+            echo "No unit test files found under src"
+            exit 1
+          fi
+          printf 'Test files:\n%s\n' "${tests[@]}"
+          ./node_modules/.bin/tsx --test "${tests[@]}"
 
       - name: Build production bundle
         run: npm run build
