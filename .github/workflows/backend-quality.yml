@@ -16,21 +16,41 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # The MSI runner is the only currently verified runner with Docker access.
-  # Serialize Quality and Staging jobs because both use its local MySQL port.
-  group: otragh-msi-runner
-  cancel-in-progress: false
+# No workflow-level concurrency group: MSI and Mac are interchangeable runners and
+# each runner executes one job at a time with its own local MySQL container, so
+# queued runs must not cancel or serialize each other across hosts.
 
 jobs:
   quality:
-    name: Format, analyse, migrate, test
-    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
+    name: Format, analyze, migrate, test
+    runs-on: [self-hosted, Linux, X64, otragh]
     timeout-minutes: 60
 
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Select available Docker endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if docker info >/dev/null 2>&1; then
+            echo "Using the default Docker endpoint."
+          else
+            rootless_socket="/run/user/$(id -u)/docker.sock"
+            if [ -S "$rootless_socket" ]; then
+              echo "Using rootless Docker socket: $rootless_socket"
+              echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+              echo "DOCKER_HOST=unix://$rootless_socket" >> "$GITHUB_ENV"
+            else
+              echo "No accessible Docker endpoint was found." >&2
+              docker info >&2 || true
+              exit 1
+            fi
+          fi
+
+          docker info --format '{{.DockerRootDir}} {{json .SecurityOptions}}'
 
       - name: Start MySQL 8.4 and wait for actual readiness
         env:
@@ -38,15 +58,47 @@ jobs:
         run: |
           set -Eeuo pipefail
 
+          CANONICAL_IMAGE="public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac"
+          ROOTLESS_IMAGE="telar/mysql-rootless:8.4.13-test1"
+          ROOTLESS_IMAGE_ID="sha256:4bb61ff7682c9b6a86010bc2a724ddf13ae50dfa8a3d9ae54c9fa71301bf336c"
+
+          MYSQL_IMAGE=""
+          if docker image inspect "$CANONICAL_IMAGE" >/dev/null 2>&1; then
+            MYSQL_IMAGE="$CANONICAL_IMAGE"
+          elif docker pull "$CANONICAL_IMAGE" >/dev/null 2>&1; then
+            MYSQL_IMAGE="$CANONICAL_IMAGE"
+          elif docker image inspect "$ROOTLESS_IMAGE" >/dev/null 2>&1; then
+            actual_id="$(docker image inspect --format '{{.Id}}' "$ROOTLESS_IMAGE")"
+            if [ "$actual_id" != "$ROOTLESS_IMAGE_ID" ]; then
+              echo "Preloaded rootless MySQL image ID mismatch: $actual_id" >&2
+              exit 1
+            fi
+            MYSQL_IMAGE="$ROOTLESS_IMAGE"
+          else
+            echo "No verified MySQL 8.4 image is available." >&2
+            exit 1
+          fi
+          echo "Using MySQL image: $MYSQL_IMAGE"
+
           docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1 || true
 
+          # Use an ephemeral loopback port so a host MySQL service on 3306 does not conflict.
           docker run -d \
             --name "$MYSQL_CONTAINER" \
-            --publish 127.0.0.1:3306:3306 \
+            --publish 127.0.0.1::3306 \
             --tmpfs /var/lib/mysql:rw,size=1500m \
             --env MYSQL_ROOT_PASSWORD=root \
             --env MYSQL_DATABASE=otragh_test \
-            public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+            "$MYSQL_IMAGE"
+
+          MYSQL_HOST_PORT="$(docker port "$MYSQL_CONTAINER" 3306/tcp | awk -F: 'NR == 1 {print $NF}')"
+          if ! [[ "$MYSQL_HOST_PORT" =~ ^[0-9]+$ ]]; then
+            echo "Could not determine the mapped MySQL host port." >&2
+            docker port "$MYSQL_CONTAINER" 3306/tcp >&2 || true
+            exit 1
+          fi
+          echo "MySQL loopback host port: $MYSQL_HOST_PORT"
+          echo "$MYSQL_HOST_PORT" > "$RUNNER_TEMP/mysql-host-port"
 
           echo "Waiting up to 8 minutes for MySQL initialization and TCP readiness..."
 
@@ -61,7 +113,7 @@ jobs:
               exit 0
             fi
 
-            if (( attempt % 30 == 0 )); then
+            if (( attempt % 30 == 0)); then
               echo "Still waiting: ${attempt}s"
               docker logs --tail 12 "$MYSQL_CONTAINER" 2>&1 || true
             fi
@@ -102,7 +154,7 @@ jobs:
             $missing = array_values(array_filter(
                 $required,
                 static fn (string $extension): bool => !extension_loaded($extension)
-            ));
+                ));
 
             foreach ($required as $extension) {
                 echo (extension_loaded($extension) ? "[OK] " : "[MISSING] ") . $extension . PHP_EOL;
@@ -163,7 +215,6 @@ jobs:
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
           DB_DATABASE: otragh_test
           DB_USERNAME: root
           DB_PASSWORD: root
@@ -171,14 +222,15 @@ jobs:
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
-        run: php artisan test tests/Feature/Idempotency/MySqlIdempotencyKeyStorageTest.php
+        run: |
+          export DB_PORT="$(cat "$RUNNER_TEMP/mysql-host-port")"
+          php artisan test tests/Feature/Idempotency/MySqlIdempotencyKeyStorageTest.php
 
       - name: Run MySQL/InnoDB payment reservation concurrency gate
         working-directory: backend
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
           DB_DATABASE: otragh_test
           DB_USERNAME: root
           DB_PASSWORD: root
@@ -187,14 +239,15 @@ jobs:
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
-        run: php artisan test tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php
+        run: |
+          export DB_PORT="$(cat "$RUNNER_TEMP/mysql-host-port")"
+          php artisan test tests/Feature/Payments/MySqlPaymentReservationConcurrencyTest.php
 
       - name: Run MySQL-backed Admin session cookie persistence gate
         working-directory: backend
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
-          DB_PORT: 3306
           DB_DATABASE: otragh_test
           DB_USERNAME: root
           DB_PASSWORD: root
@@ -203,7 +256,9 @@ jobs:
           SESSION_DRIVER: database
           SESSION_COOKIE: otragh-session
           QUEUE_CONNECTION: sync
-        run: php artisan test tests/Feature/Auth/AdminLoginTest.php --filter='(test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions|test_admin_session_route_lock_uses_mysql_cache_locks)'
+        run: |
+          export DB_PORT="$(cat "$RUNNER_TEMP/mysql-host-port")"
+          php artisan test tests/Feature/Auth/AdminLoginTest.php --filter='(test_admin_login_session_cookie_roundtrip_persists_with_mysql_database_sessions|test_admin_session_route_lock_uses_mysql_cache_locks)'
 
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
