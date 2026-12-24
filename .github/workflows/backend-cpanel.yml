@@ -8,9 +8,9 @@ permissions:
   contents: write
 
 concurrency:
-  # MSI is the only runner currently verified to have Docker access.
-  # Serialize release with Quality because both share the same host resources.
-  group: otragh-msi-runner
+  # Serialize releases so only one run publishes to deploy/staging at a time.
+  # Quality runs use a separate workflow without this group.
+  group: backend-cpanel-release
   cancel-in-progress: false
 
 env:
@@ -20,7 +20,7 @@ jobs:
   build-and-publish:
     if: github.ref == 'refs/heads/develop'
     name: Build and publish staging deploy branch
-    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
+    runs-on: [self-hosted, Linux, X64, otragh]
     timeout-minutes: 30
 
     steps:
