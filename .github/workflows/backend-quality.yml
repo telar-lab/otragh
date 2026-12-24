@@ -16,14 +16,15 @@ on:
 permissions:
   contents: read
 
-# No workflow-level concurrency group: MSI and Mac are interchangeable runners and
-# each runner executes one job at a time with its own local MySQL container, so
-# queued runs must not cancel or serialize each other across hosts.
+concurrency:
+  # One verified MSI runner and one local MySQL port: serialize all quality runs.
+  group: otragh-msi-runner
+  cancel-in-progress: false
 
 jobs:
   quality:
     name: Format, analyze, migrate, test
-    runs-on: [self-hosted, Linux, X64, otragh]
+    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
     timeout-minutes: 60
 
     steps:
