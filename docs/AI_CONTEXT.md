@@ -1,3 +1,23 @@
+# آخرین Snapshot اجرایی — 2026-12-24
+
+> این Snapshot وضعیت جاری را supersede می‌کند؛ بخش 2026-12-10 در ادامه صرفاً سابقه Handoff است. پیش از هر کار جدید، HEADها و Runها را از GitHub دوباره Refresh کنید.
+
+- Repository: `telar-lab/otragh`; Visibility فعلاً طبق تصمیم مالک Public است و نباید توسط Agent تغییر کند.
+- Develop HEAD: `51f5757580fd51f4747293201d715e00d6fbb3fc`; Main HEAD: `f5dc318fea84b5a448dd99b1025d8f078aa25cff`. دو شاخه بسیار واگرا هستند (Develop در مقایسه ثبت‌شده ۲۳ Commit جلو و ۷۱۱ عقب)؛ هیچ Merge/Rebase/Force Update بین آن‌ها انجام نشود.
+- تمام Branchهای بررسی‌شده `protected=false` هستند؛ Branch protection فعال فرض نشود و Merge فقط با شواهد exact-head انجام شود.
+- Full Backend Quality روی Mac/UTM و MSI از طریق Label مشترک Active-Active است؛ Staging publisher در `.github/workflows/backend-cpanel.yml` تا بسته‌شدن Issue #286 فقط MSI-only است (`telar-msi`, `msi-wsl-otragh`, user `telar-runner`). این دو سیاست را با هم اشتباه نگیرید.
+- PRهای باز در زمان Snapshot: #302 (اصلاح MSI-only Staging publisher)، #301 (trusted workflow refs)، #300 (customer identity snapshot)، #299 (Composer audit retry)، #296 (MSI runner smoke، base=main)، #294 (MySQL auth_socket docs، base=main)، #290 (Draft/inactive native MySQL quality)، #288 (stale order refresh race).
+- PRهای #287 و #293 به‌عنوان نسخه‌های واگرا superseded بسته شده‌اند؛ هیچ‌کدام Merge نشده‌اند. PR #298 active-active quality merge شده، اما تغییر Runner برای Staging publishing با این Snapshot اصلاح می‌شود.
+- PR #301: PR-safe validation در Runs #51654652216 و #51654652196 موفق؛ credentialed Staging jobs به‌درستی skipped؛ Full Quality exact-head در #51654646181 در صف است.
+- PR #300: تست‌های Backend و Frontend اضافه شده‌اند؛ Full Quality exact-head در #51654081294 در صف است. Run #51654046064 روی SHA پایه شاخه بوده و جایگزین exact-head نیست.
+- Issueهای باز: #295 Composer advisories، #292 auth_socket، #286 UTM/QEMU، #277 GitHub-hosted runner allocation، #273 performance baseline، #270 customer financial ledger، #269 multi-instance workspace، #192 Playwright E2E، #158 dashboard date filters، #83 customer account/payment, #33 Staging release/QC، #29 all-time dashboard range، #27 Admin orders API.
+- Issue #295 همچنان باز است: MSI run #50749339527 در Composer Audit به دلیل Advisoryها fail شده؛ targeted remediation run #51546509483 هنوز Queued است. Lockfile گسترده فعلی را minimal remediation تلقی نکنید.
+- Issue #273 فقط Source Audit دارد و benchmark واقعی ندارد؛ هیچ optimization قبل از baseline.
+- Issue #33 هنوز release gate است و بخش authoritative آن به 2026-12-03 برمی‌گردد؛ هیچ Staging package/runtime QC جدیدی در این ممیزی انجام نشده.
+- Production و `deploy/production` همواره FROZEN / NO TOUCH؛ هیچ Production deploy، migration، DB write، Cron/env/restore، پرداخت واقعی یا SMS واقعی انجام نشود.
+
+---
+
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.

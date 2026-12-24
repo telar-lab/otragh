@@ -2,6 +2,23 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+RELEASE_WORKFLOW="$ROOT/.github/workflows/backend-cpanel.yml"
+QUALITY_WORKFLOW="$ROOT/.github/workflows/backend-quality.yml"
+
+# Full Quality remains Active-Active, but the secret-bearing Staging publisher
+# must stay pinned to the MSI runner while Issue #286 remains open.
+grep -Fq 'runs-on: [self-hosted, Linux, X64, otragh, telar-msi]' "$RELEASE_WORKFLOW"
+grep -Fq 'test "$RUNNER_NAME" = "msi-wsl-otragh"' "$RELEASE_WORKFLOW"
+grep -Fq 'test "$(id -un)" = "telar-runner"' "$RELEASE_WORKFLOW"
+grep -Fq "if: github.ref == 'refs/heads/develop'" "$RELEASE_WORKFLOW"
+grep -Fq 'workflow_dispatch:' "$RELEASE_WORKFLOW"
+grep -Fq 'runs-on: [self-hosted, Linux, X64, otragh]' "$QUALITY_WORKFLOW"
+
+if grep -Fq 'runs-on: [self-hosted, Linux, X64, otragh]' "$RELEASE_WORKFLOW"; then
+  echo "Staging publisher must not use the shared Mac/MSI runner label." >&2
+  exit 1
+fi
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin"

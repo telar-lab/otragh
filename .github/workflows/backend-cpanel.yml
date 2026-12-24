@@ -23,7 +23,8 @@ jobs:
   build-and-publish:
     if: github.ref == 'refs/heads/develop'
     name: Build and publish staging deploy branch
-    runs-on: [self-hosted, Linux, X64, otragh]
+    # Staging publishing stays on MSI until the Mac/UTM pilot closes Issue #286.
+    runs-on: [self-hosted, Linux, X64, otragh, telar-msi]
     timeout-minutes: 30
 
     steps:
@@ -31,6 +32,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          test "$GITHUB_REPOSITORY" = "telar-lab/otragh"
+          test "$GITHUB_REF" = "refs/heads/develop"
+          test "$RUNNER_NAME" = "msi-wsl-otragh"
+          test "$(id -un)" = "telar-runner"
 
           agent_id=""
           for runner_file in "$RUNNER_WORKSPACE/../../.runner" "$RUNNER_WORKSPACE/../.runner"; do

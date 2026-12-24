@@ -1,3 +1,12 @@
+## [Unreleased] — اصلاح مرز Runner انتشار Staging — 2026-12-24
+
+- Full Quality روی Mac/UTM و MSI به‌صورت Active-Active باقی می‌ماند؛ Workflow دارای `contents:write` و انتشار `deploy/staging` تا بسته‌شدن Issue #286 فقط روی MSI اجرا می‌شود.
+- Workflow انتشار Staging به Label اختصاصی `telar-msi` و guard هویت `msi-wsl-otragh` / `telar-runner` محدود می‌شود؛ تست regression این مرز به `test-staging-quality-gate.sh` اضافه شد.
+- سند Quality Gate Policy و AI_CONTEXT با مرز جدید همگام شدند.
+- این تغییر هیچ Workflow dispatch، Staging publish، Runtime QC یا Production action انجام نمی‌دهد؛ انتشار همچنان به Issue #33 و مجوز مستقل مالک نیاز دارد.
+
+---
+
 ## [Unreleased] — برنامه پایدارسازی باگ‌های مالک و اصلاح مسیر ویرایش فاکتور — 2026-12-14
 
 - درخواست مالک به Issueهای موجود #97، #83، #27، #29 و #158 تطبیق داده شد و Issueهای مستقل #269–#275 برای چندنمونه‌ای‌کردن Workspace، دفتر بدهی/دریافت، اسکرول جدول، overflow کارت POS، Profiling تأخیر و آیکون موتور ثبت شدند.
