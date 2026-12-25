@@ -35,7 +35,7 @@
 
 ## Regression guard
 
-`ops/ci/test-github-hosted-runner-policy.sh` تمام فایل‌های workflow را بررسی می‌کند. هر job باید صریحاً runner استاندارد GitHub-hosted داشته باشد. `runner-policy.yml` این guard را روی PRهای تغییر Workflow اجرا می‌کند.
+`scripts/test-github-hosted-runner-policy.sh` تمام فایل‌های workflow را بررسی می‌کند. هر job باید صریحاً runner استاندارد GitHub-hosted داشته باشد. `runner-policy.yml` این guard را روی PRهای تغییر Workflow اجرا می‌کند.
 
 ## شواهد لازم
 
