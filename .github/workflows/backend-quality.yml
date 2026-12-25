@@ -20,11 +20,17 @@ on:
   push:
     branches:
       - develop
-      - "fix/**"
-      - "feat/**"
-      - "feature/**"
-      - "ci/**"
-      - "chore/**"
+    paths:
+      - 'backend/**'
+      - 'ops/**'
+      - '.github/workflows/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'public/**'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - 'eslint.config.*'
 
 permissions:
   contents: read
