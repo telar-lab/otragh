@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   ADMIN_POS_DRAFT_TTL_MS,
+  DEFAULT_POS_INSTANCE_ID,
   adminPosDraftStorageKey,
   clearAdminPosDraft,
   readAdminPosDraft,
@@ -149,6 +150,46 @@ describe('admin POS draft session storage', () => {
 
     assert.equal(readAdminPosDraft('admin-a', 1000, storage), null);
     assert.ok(readAdminPosDraft('admin-b', 1000, storage));
+  });
+
+  it('keeps independent POS instances of the same admin apart', () => {
+    const storage = new MemoryStorage();
+
+    saveAdminPosDraft('admin-7', { ...validDraft, customerId: 'customer-1' }, 1000, storage, 'instance-a');
+    saveAdminPosDraft('admin-7', { ...validDraft, customerId: 'customer-2' }, 1001, storage, 'instance-b');
+
+    assert.equal(readAdminPosDraft('admin-7', 1001, storage, 'instance-a')?.customerId, 'customer-1');
+    assert.equal(readAdminPosDraft('admin-7', 1001, storage, 'instance-b')?.customerId, 'customer-2');
+    assert.notEqual(
+      adminPosDraftStorageKey('admin-7', 'instance-a'),
+      adminPosDraftStorageKey('admin-7', 'instance-b'),
+    );
+  });
+
+  it('clears one POS instance without touching the other instances of the same admin', () => {
+    const storage = new MemoryStorage();
+
+    saveAdminPosDraft('admin-7', { ...validDraft, customerId: 'customer-1' }, 1000, storage, 'instance-a');
+    saveAdminPosDraft('admin-7', { ...validDraft, customerId: 'customer-2' }, 1001, storage, 'instance-b');
+    clearAdminPosDraft('admin-7', storage, 'instance-b');
+
+    assert.equal(readAdminPosDraft('admin-7', 1001, storage, 'instance-b'), null);
+    assert.equal(readAdminPosDraft('admin-7', 1001, storage, 'instance-a')?.customerId, 'customer-1');
+  });
+
+  it('keeps the legacy default key and rejects unsafe instance identifiers', () => {
+    const storage = new MemoryStorage();
+    const legacyKey = `otragh:admin:pos-draft:v1:${encodeURIComponent('admin-7')}`;
+
+    assert.equal(adminPosDraftStorageKey('admin-7'), legacyKey);
+    assert.equal(adminPosDraftStorageKey('admin-7', DEFAULT_POS_INSTANCE_ID), legacyKey);
+    assert.equal(adminPosDraftStorageKey('admin-7', 'bad id:with spaces'), legacyKey);
+    assert.equal(adminPosDraftStorageKey('admin-7', 'x'.repeat(33)), legacyKey);
+
+    saveAdminPosDraft('admin-7', { ...validDraft, customerId: 'customer-legacy' }, 1000, storage, 'bad id:with spaces');
+
+    assert.equal(storage.getItem(legacyKey) !== null, true);
+    assert.equal(readAdminPosDraft('admin-7', 1000, storage)?.customerId, 'customer-legacy');
   });
 
   it('removes an empty draft instead of retaining a stale idempotency key', () => {

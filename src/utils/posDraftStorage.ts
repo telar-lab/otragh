@@ -23,11 +23,14 @@ export interface AdminPosDraft {
 export type PosDraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export const ADMIN_POS_DRAFT_TTL_MS = 12 * 60 * 60 * 1000;
+export const DEFAULT_POS_INSTANCE_ID = 'default';
 
 const STORAGE_KEY_PREFIX = 'otragh:admin:pos-draft:v1:';
 const MAX_DRAFT_ITEMS = 100;
 const MAX_ID_LENGTH = 64;
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+const MAX_INSTANCE_ID_LENGTH = 32;
+const INSTANCE_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
 function getSessionStorage(): PosDraftStorage | null {
   if (typeof window === 'undefined') return null;
@@ -39,8 +42,30 @@ function getSessionStorage(): PosDraftStorage | null {
   }
 }
 
-export function adminPosDraftStorageKey(adminUserId: string): string {
-  return `${STORAGE_KEY_PREFIX}${encodeURIComponent(adminUserId)}`;
+function normalizeInstanceId(instanceId: string | undefined): string {
+  if (
+    typeof instanceId !== 'string'
+    || instanceId.length > MAX_INSTANCE_ID_LENGTH
+    || !INSTANCE_ID_PATTERN.test(instanceId)
+  ) {
+    return DEFAULT_POS_INSTANCE_ID;
+  }
+
+  return instanceId;
+}
+
+/**
+ * Each independent POS workspace instance keeps its own draft. The default
+ * instance keeps the legacy key so drafts saved before this change still load.
+ */
+export function adminPosDraftStorageKey(
+  adminUserId: string,
+  instanceId: string = DEFAULT_POS_INSTANCE_ID,
+): string {
+  const base = `${STORAGE_KEY_PREFIX}${encodeURIComponent(adminUserId)}`;
+  const instance = normalizeInstanceId(instanceId);
+
+  return instance === DEFAULT_POS_INSTANCE_ID ? base : `${base}:${instance}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -94,10 +119,11 @@ export function readAdminPosDraft(
   adminUserId: string,
   now = Date.now(),
   storage: PosDraftStorage | null = getSessionStorage(),
+  instanceId: string = DEFAULT_POS_INSTANCE_ID,
 ): AdminPosDraft | null {
   if (!adminUserId || !storage) return null;
 
-  const key = adminPosDraftStorageKey(adminUserId);
+  const key = adminPosDraftStorageKey(adminUserId, instanceId);
   let raw: string | null;
 
   try {
@@ -194,10 +220,11 @@ export function saveAdminPosDraft(
   draft: Omit<AdminPosDraft, 'version' | 'updatedAt'>,
   now = Date.now(),
   storage: PosDraftStorage | null = getSessionStorage(),
+  instanceId: string = DEFAULT_POS_INSTANCE_ID,
 ): void {
   if (!adminUserId || !storage) return;
 
-  const key = adminPosDraftStorageKey(adminUserId);
+  const key = adminPosDraftStorageKey(adminUserId, instanceId);
   const customerId = typeof draft.customerId === 'string'
     ? draft.customerId.slice(0, MAX_ID_LENGTH)
     : '';
@@ -264,11 +291,12 @@ export function saveAdminPosDraft(
 export function clearAdminPosDraft(
   adminUserId: string,
   storage: PosDraftStorage | null = getSessionStorage(),
+  instanceId: string = DEFAULT_POS_INSTANCE_ID,
 ): void {
   if (!adminUserId || !storage) return;
 
   try {
-    storage.removeItem(adminPosDraftStorageKey(adminUserId));
+    storage.removeItem(adminPosDraftStorageKey(adminUserId, instanceId));
   } catch {
     // Ignore unavailable session storage.
   }
