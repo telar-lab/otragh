@@ -36,6 +36,7 @@ import {
   type MoneyUnit,
 } from '../utils/currency';
 import { ApiError } from '../api/client';
+import { createOrderHistoryScanController } from '../api/orderRefreshPolicy';
 import { fetchMe } from '../api/session';
 import { checkAdminSession } from '../api/sessionBootstrap';
 import { classifyAdminApiFailure } from '../adminAuthErrors';
@@ -408,12 +409,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   );
   const [orderEditIdempotencyKey, setOrderEditIdempotencyKey] = useState<string>(() => createIdempotencyKey('edit-ord'));
 
-  // Time reference for last local mutation to prevent race conditions with background polling
+  // Mutation clock shared by polling and the full-history scan. The timestamp
+  // guards page-1 responses; the monotonic version guards the cursor scan.
   const lastLocalMutationTimeRef = useRef<number>(0);
+  const localOrderMutationVersionRef = useRef<number>(0);
   const lastPollFullRefreshTimeRef = useRef<number>(0);
   const POLL_FULL_REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
   const recordLocalMutation = useCallback(() => {
     lastLocalMutationTimeRef.current = Date.now();
+    localOrderMutationVersionRef.current += 1;
   }, []);
 
   // Track known order IDs so we only alert for newly arrived pending orders
@@ -730,97 +734,77 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [serverOrdersMeta, setServerOrdersMeta] = useState<PageMeta | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersFetchFailed, setOrdersFetchFailed] = useState(false);
-  const ordersRefreshInFlightRef = useRef<Promise<void> | null>(null);
-  const ordersRefreshShowLoadingRef = useRef(false);
+  // All entry points (initial load, manual refresh and polling) share one
+  // serialized complete-history scan. A snapshot that a local order mutation
+  // made stale is dropped, and exactly one follow-up scan re-reads the truth.
+  const orderHistoryScanController = useMemo(() => createOrderHistoryScanController<
+    Awaited<ReturnType<typeof fetchAllAdminOrders>>
+  >({
+    scan: async () => {
+      try {
+        return await fetchAllAdminOrders(100);
+      } catch (error) {
+        // A single endpoint 401 is not enough to discard an otherwise valid
+        // Admin session. Confirm /me first, then retry the history scan once.
+        if (!(error instanceof ApiError) || error.status !== 401) throw error;
+        const sessionCheck = await checkAdminSession(fetchMe);
+        if (sessionCheck.status === 'unauthenticated') {
+          setAdminToast({
+            message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
+            type: 'error',
+          });
+          onLogoutRef.current?.();
+          throw error;
+        }
+        if (sessionCheck.status === 'unavailable') throw sessionCheck.error;
+        return fetchAllAdminOrders(100);
+      }
+    },
+    apply: (history) => {
+      const allFetchedMap = new Map<string, Order>();
+      history.orders.forEach(order => allFetchedMap.set(order.id, order));
+
+      setServerOrdersMeta(history.meta);
+      setOrders(prev => {
+        const prevItemsMap = new Map<string, OrderItem[]>();
+        prev.forEach(order => {
+          if (order.items && order.items.length > 0) {
+            prevItemsMap.set(order.id, order.items);
+            if (order.orderNumber) prevItemsMap.set(order.orderNumber, order.items);
+            orderItemsCacheRef.current.set(order.id, order.items);
+          }
+        });
+        return Array.from(allFetchedMap.values()).map(order => {
+          if (!order.items || order.items.length === 0) {
+            const cached = orderItemsCacheRef.current.get(order.id)
+              || prevItemsMap.get(order.id)
+              || (order.orderNumber ? prevItemsMap.get(order.orderNumber) : undefined);
+            if (cached && cached.length > 0) return { ...order, items: cached };
+          } else {
+            orderItemsCacheRef.current.set(order.id, order.items);
+          }
+          return order;
+        });
+      });
+
+      allFetchedMap.forEach((_, id) => knownOrderIdsRef.current.add(id));
+      setOrdersFetchFailed(false);
+    },
+    onError: () => {
+      // Keep the last known complete list. Never replace it with a partial scan.
+      setOrdersFetchFailed(true);
+    },
+    getMutationVersion: () => localOrderMutationVersionRef.current,
+    onLoadingChange: (loading) => {
+      if (loading) setOrdersFetchFailed(false);
+      setOrdersLoading(loading);
+    },
+  }), [setOrders]);
 
   const refreshAllOrders = useCallback(async (options?: { silent?: boolean }) => {
     if (!isApiConnected) return;
-    const isSilent = Boolean(options?.silent);
-
-    // All entry points (initial load, manual refresh and polling) share one
-    // complete-history request. A visible caller can promote a silent request
-    // to the loading state without starting a competing pagination scan.
-    if (ordersRefreshInFlightRef.current) {
-      if (!isSilent) {
-        ordersRefreshShowLoadingRef.current = true;
-        setOrdersLoading(true);
-      }
-      return ordersRefreshInFlightRef.current;
-    }
-
-    ordersRefreshShowLoadingRef.current = !isSilent;
-    if (!isSilent) {
-      setOrdersLoading(true);
-      setOrdersFetchFailed(false);
-    }
-
-    const refreshPromise = (async () => {
-      try {
-        let history: Awaited<ReturnType<typeof fetchAllAdminOrders>>;
-        try {
-          history = await fetchAllAdminOrders(100);
-        } catch (error) {
-          // A single endpoint 401 is not enough to discard an otherwise valid
-          // Admin session. Confirm /me first, then retry the history scan once.
-          if (!(error instanceof ApiError) || error.status !== 401) throw error;
-          const sessionCheck = await checkAdminSession(fetchMe);
-          if (sessionCheck.status === 'unauthenticated') {
-            setAdminToast({
-              message: 'نشست مدیریت معتبر نیست. دوباره وارد شوید.',
-              type: 'error',
-            });
-            onLogoutRef.current?.();
-            throw error;
-          }
-          if (sessionCheck.status === 'unavailable') throw sessionCheck.error;
-          history = await fetchAllAdminOrders(100);
-        }
-
-        const allFetchedMap = new Map<string, Order>();
-        history.orders.forEach(order => allFetchedMap.set(order.id, order));
-
-        setServerOrdersMeta(history.meta);
-        setOrders(prev => {
-          const prevItemsMap = new Map<string, OrderItem[]>();
-          prev.forEach(order => {
-            if (order.items && order.items.length > 0) {
-              prevItemsMap.set(order.id, order.items);
-              if (order.orderNumber) prevItemsMap.set(order.orderNumber, order.items);
-              orderItemsCacheRef.current.set(order.id, order.items);
-            }
-          });
-          return Array.from(allFetchedMap.values()).map(order => {
-            if (!order.items || order.items.length === 0) {
-              const cached = orderItemsCacheRef.current.get(order.id)
-                || prevItemsMap.get(order.id)
-                || (order.orderNumber ? prevItemsMap.get(order.orderNumber) : undefined);
-              if (cached && cached.length > 0) return { ...order, items: cached };
-            } else {
-              orderItemsCacheRef.current.set(order.id, order.items);
-            }
-            return order;
-          });
-        });
-
-        allFetchedMap.forEach((_, id) => knownOrderIdsRef.current.add(id));
-        setOrdersFetchFailed(false);
-      } catch {
-        // Keep the last known complete list. Never replace it with a partial scan.
-        setOrdersFetchFailed(true);
-      }
-    })();
-
-    ordersRefreshInFlightRef.current = refreshPromise;
-    try {
-      await refreshPromise;
-    } finally {
-      if (ordersRefreshInFlightRef.current === refreshPromise) {
-        ordersRefreshInFlightRef.current = null;
-        if (ordersRefreshShowLoadingRef.current) setOrdersLoading(false);
-        ordersRefreshShowLoadingRef.current = false;
-      }
-    }
-  }, [isApiConnected, setOrders]);
+    await orderHistoryScanController.refresh(options);
+  }, [isApiConnected, orderHistoryScanController]);
 
   // Automatic background polling for new incoming orders (Task C)
   useEffect(() => {
@@ -3057,6 +3041,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     
     const finalCustomers = handleRecalculateCustomerStats(updatedOrders, updatedCustomers);
     setCustomers(finalCustomers);
+    recordLocalMutation();
     setOrders(updatedOrders);
     
     const updatedMatch = finalCustomers.find(c => c.id === editingCustomer.id) || null;
@@ -10757,6 +10742,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onClose={() => setPaymentLinkOrder(null)}
             onNotify={(message, type) => setAdminToast({ message, type })}
             onOrderPaymentSynced={(orderId, paymentStatus, paidAmount) => {
+              recordLocalMutation();
               setOrders((prev) =>
                 prev.map((o) =>
                   o.id === orderId
