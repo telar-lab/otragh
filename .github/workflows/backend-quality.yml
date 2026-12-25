@@ -61,14 +61,6 @@ jobs:
 
       - name: Enforce GitHub-hosted runner policy
         run: bash ops/ci/test-github-hosted-runner-policy.sh
-      - name: Verify ephemeral MySQL service
-        env:
-          MYSQL_PWD: root
-        run: |
-          set -euo pipefail
-          mysqladmin ping --host=127.0.0.1 --port=3306 --user=root --silent
-          mysql --host=127.0.0.1 --port=3306 --user=root --execute="SELECT VERSION(); SHOW DATABASES LIKE 'otragh_test';"
-
       - name: Test fail-closed Staging release quality gate
         run: bash ops/ci/test-staging-quality-gate.sh
 
@@ -85,8 +77,19 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      - name: Verify ephemeral MySQL service
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: otragh_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+        run: |
+          php -r '$pdo = new PDO("mysql:host=" . getenv("DB_HOST") . ";port=" . getenv("DB_PORT") . ";dbname=" . getenv("DB_DATABASE"), getenv("DB_USERNAME"), getenv("DB_PASSWORD")); echo "Connected to MySQL " . $pdo->query("SELECT VERSION()")->fetchColumn() . PHP_EOL;'
+
       - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -127,6 +130,7 @@ jobs:
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
+          DB_PORT: 3306
           DB_DATABASE: otragh_test
           DB_USERNAME: root
           DB_PASSWORD: root
@@ -142,6 +146,7 @@ jobs:
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
+          DB_PORT: 3306
           DB_DATABASE: otragh_test
           DB_USERNAME: root
           DB_PASSWORD: root
@@ -158,6 +163,7 @@ jobs:
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
+          DB_PORT: 3306
           DB_DATABASE: otragh_test
           DB_USERNAME: root
           DB_PASSWORD: root
