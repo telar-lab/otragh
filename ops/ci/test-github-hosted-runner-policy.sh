@@ -17,7 +17,7 @@ for workflow in "${workflows[@]}"; do
   fi
 
   while IFS= read -r entry; do
-    value="${entry#*:}"
+    value="${entry#*runs-on:}"
     value="$(printf '%s' "$value" | tr -d '[:space:]')"
     if [[ ! "$value" =~ ^(ubuntu|windows|macos)-(latest|[0-9]{2}\.[0-9]{2})$ ]]; then
       echo "Non-standard or self-hosted runner is prohibited: $workflow: $entry" >&2
