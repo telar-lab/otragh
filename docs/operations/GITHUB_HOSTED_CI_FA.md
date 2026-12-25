@@ -60,6 +60,7 @@
 اسناد قدیمی self-hosted runner و MySQL روی VM فقط سابقهٔ تاریخی‌اند و دیگر دستورالعمل اجرایی نیستند. Runner ماشین شخصی، VM، Docker daemon محلی، credential file محلی یا مشاهدهٔ پایداری UTM شرط ادامهٔ توسعه یا بستن Issue نیست. تمام نیازهای تستی باید در GitHub Actions بازتولید شوند.
 
 
-## Legacy queued run cleanup — 2026-12-25
 
-Two pushes to the pre-migration `develop` branch queued old self-hosted Backend Quality runs before the hosted-only migration PR was ready: #51784944377 and #51784174925. The migration branch adds `.github/workflows/cancel-obsolete-self-hosted-runs.yml`, a one-time GitHub-hosted workflow that cancels only those exact run IDs after the hosted-only migration is merged. It does not cancel any new GitHub-hosted quality run, and it performs no host/VM operation.
+## Legacy queued run cleanup — completed 2026-12-25
+
+Two obsolete self-hosted Backend Quality runs queued on `develop` before the hosted-only migration were canceled by GitHub-hosted run #51785283811 (job #160093920404): #51784944377 and #51784174925. Both now show `completed / cancelled`. The temporary cancellation workflow was removed after cleanup; no permanent write-enabled cleanup job remains. No workstation, VM, runner host or local database action was performed.
