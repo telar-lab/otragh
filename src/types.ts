@@ -369,6 +369,8 @@ export interface Order {
   customerId: string;
   customerName: string;
   customerPhone: string;
+  customerCode?: string | null;
+  membershipCode?: string | null;
   customerAddress: string;
   items: OrderItem[];
   subtotal: number;

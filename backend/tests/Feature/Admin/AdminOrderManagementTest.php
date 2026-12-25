@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Http\Resources\OrderResource;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\DailyInventory;
@@ -120,6 +121,89 @@ class AdminOrderManagementTest extends ApiTestCase
             'request_state' => 'manual_settled',
         ]);
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+    }
+
+    public function test_admin_order_identity_snapshot_includes_customer_codes_across_create_list_update_and_detail(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create([
+            'customer_code' => '7001',
+            'membership_code' => '8001',
+        ]);
+        $item = MenuItem::factory()->create(['price' => 10000]);
+
+        $this->actingAs($admin);
+        $created = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => 'identity-'.Str::uuid(),
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'discount' => 0,
+            'payment_method' => 'cash',
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.order.customer.customer_code', '7001')
+            ->assertJsonPath('data.order.customer.membership_code', '8001');
+
+        $orderId = (int) $created->json('data.order.id');
+        $version = (int) $created->json('data.order.version');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders')
+            ->assertOk()
+            ->assertJsonPath('data.0.customer.customer_code', '7001')
+            ->assertJsonPath('data.0.customer.membership_code', '8001');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson("/api/v1/admin/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.customer.customer_code', '7001')
+            ->assertJsonPath('data.customer.membership_code', '8001');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson("/api/v1/admin/orders/{$orderId}", [
+                'version' => $version,
+                'reason' => 'identity snapshot regression test',
+                'notes' => 'identity snapshot regression test',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.order.customer.customer_code', '7001')
+            ->assertJsonPath('data.order.customer.membership_code', '8001');
+    }
+
+    public function test_public_order_resource_does_not_expose_admin_customer_identity_codes(): void
+    {
+        $customer = Customer::factory()->claimed()->create([
+            'customer_code' => '7001',
+            'membership_code' => '8001',
+        ]);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $order = Order::query()->create([
+            'order_number' => 'T-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Confirmed,
+            'order_type' => OrderType::Immediate,
+            'payment_method' => PaymentMethod::Cash,
+            'subtotal' => 1000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 1000,
+            'delivery_address_snapshot' => [],
+            'accepted_terms_version' => 1,
+            'accepted_terms_hash' => hash('sha256', 'test'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $data = (new OrderResource($order->load('customer')))->resolve();
+
+        $this->assertSame($customer->id, $data['customer']['id']);
+        $this->assertArrayNotHasKey('customer_code', $data['customer']);
+        $this->assertArrayNotHasKey('membership_code', $data['customer']);
     }
 
     public function test_admin_can_list_and_show_orders(): void

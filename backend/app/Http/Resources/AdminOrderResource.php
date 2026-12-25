@@ -12,6 +12,16 @@ final class AdminOrderResource extends OrderResource
     {
         return [
             ...parent::toArray($request),
+            'customer' => $this->when(
+                $this->relationLoaded('customer') && $this->customer !== null,
+                fn () => [
+                    'id' => $this->customer?->id,
+                    'name' => $this->customer?->name,
+                    'phone' => $this->customer?->normalized_phone,
+                    'customer_code' => $this->customer?->customer_code,
+                    'membership_code' => $this->customer?->membership_code,
+                ],
+            ),
             'payment_status' => $this->hasUnreconciledLegacyPosTender() ? 'unknown' : $this->effectivePaymentStatus()->value,
             'payment_reconciliation_required' => $this->hasUnreconciledLegacyPosTender(),
             'paid_amount' => $this->paidAmount(),

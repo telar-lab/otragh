@@ -864,6 +864,7 @@ paths:
   /admin/orders:
     get:
       summary: List admin orders
+      description: Each row includes an Admin-only customer identity snapshot (id, name, phone, customer_code, membership_code). The two codes are nullable and are not exposed by the public OrderResource.
       parameters:
         - name: search
           in: query
@@ -923,12 +924,26 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
       responses:
         '200':
-          description: Paginated orders with aggregate meta.orders_count and meta.total_amount_sum
+          description: Paginated orders with aggregate meta.orders_count and meta.total_amount_sum; each data row includes the Admin-only customer identity snapshot.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        customer:
+                          $ref: '#/components/schemas/AdminOrderCustomerSnapshot'
+                  meta:
+                    type: object
         '403':
           description: Forbidden
     post:
       summary: Create POS order
-      description: Creates a POS order idempotently. New Snappfood orders require is_snappfood=true and payment_method=online; the backend records one Paid Payment with provider Snappfood at order creation. POS card_to_card is rejected; public invoice-link receipt review is a separate flow. Cash and card-reader POS tenders retain their operator-confirmed behavior.
+      description: Creates a POS order idempotently. The returned data.order.customer contains the Admin-only identity snapshot, including nullable customer_code and membership_code; public OrderResource remains unchanged. New Snappfood orders require is_snappfood=true and payment_method=online; the backend records one Paid Payment with provider Snappfood at order creation. POS card_to_card is rejected; public invoice-link receipt review is a separate flow. Cash and card-reader POS tenders retain their operator-confirmed behavior.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -1018,9 +1033,20 @@ paths:
           type: integer
     get:
       summary: Admin order detail
+      description: Admin-only detail response. Its nested customer identity snapshot includes id, name, phone, customer_code and membership_code; the two codes are nullable and are not exposed by public OrderResource.
       responses:
         '200':
-          description: Full admin order with items, status history, customer, sales channel, void fields, and persisted invoice SMS state (status, last successful send timestamp, successful send count)
+          description: Full admin order with items, status history, customer identity snapshot, sales channel, void fields, and persisted invoice SMS state (status, last successful send timestamp, successful send count)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      customer:
+                        $ref: '#/components/schemas/AdminOrderCustomerSnapshot'
         '403':
           description: Forbidden
         '404':
@@ -1986,6 +2012,16 @@ components:
         coupon_code: { type: string, nullable: true }
         version: { type: integer }
         created_at: { type: string, format: date-time, nullable: true }
+    AdminOrderCustomerSnapshot:
+      type: object
+      description: Admin-only customer identity snapshot. Internal customer codes are not exposed by public OrderResource.
+      required: [id]
+      properties:
+        id: { type: integer }
+        name: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        customer_code: { type: string, nullable: true }
+        membership_code: { type: string, nullable: true }
     CustomerAddress:
       type: object
       required: [id, customer_id, label, recipient_name, recipient_phone, address_line, is_default, version]
