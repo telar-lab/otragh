@@ -18,13 +18,15 @@ concurrency:
 
 jobs:
   promote:
+    if: github.ref == 'refs/heads/develop'
     name: Fast-forward deploy/production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out source
+      - name: Check out trusted Develop workflow
         uses: actions/checkout@v4
         with:
+          ref: develop
           fetch-depth: 0
 
       - name: Promote the staging release commit
