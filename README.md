@@ -22,6 +22,9 @@
 4. 🚀 **[راهنمای CI/CD فرانت‌اند روی cPanel](/docs/deployment/CPANEL_FRONTEND.md):**
    ساخت خودکار در GitHub Actions و Pull/Deploy زمان‌بندی‌شده از داخل cPanel بدون دسترسی ورودی به سرور.
 
+### اجرای مهندسی و CI
+تمام تست‌ها و گردش‌کارهای مهندسی از طریق GitHub Actions و GitHub-hosted runners اجرا می‌شوند. [راهنمای اجرای CI فقط با GitHub](docs/operations/GITHUB_HOSTED_CI_FA.md). هیچ self-hosted runner یا وابستگی به Mac/MSI/UTM/WSL مجاز نیست.
+
 ### 🧠 تصمیمات کلیدی معماری (Architectural Decisions - ADRs)
 ما برای حفظ شفافیت پروژه، تمام تصمیم‌های مهم مهندسی را مستند کرده‌ایم:
 - 💾 **[سند ADR-001 (پایداری محلی LocalStorage)](/docs/decisions/001-localstorage-over-backend.md):** چرا LocalStorage آفلاین بر دیتابیس ریموت جهت سرعت صندوق ترجیح داده شد.
