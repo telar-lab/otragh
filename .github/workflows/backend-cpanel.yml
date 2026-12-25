@@ -30,6 +30,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+
+      - name: Enforce GitHub-hosted runner policy
+        run: bash ops/ci/test-github-hosted-runner-policy.sh
           fetch-depth: 0
 
       - name: Test fail-closed exact-SHA release gate
