@@ -1,6 +1,11 @@
 name: Cancel obsolete self-hosted Develop runs
 
 on:
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - '.github/workflows/cancel-obsolete-self-hosted-runs.yml'
   push:
     branches:
       - develop
@@ -10,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   group: cancel-obsolete-develop-runs
@@ -19,8 +23,12 @@ concurrency:
 jobs:
   cancel:
     name: Cancel known queued legacy runner jobs
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'ci/github-hosted-only-2026-12-25')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Cancel only the obsolete self-hosted run IDs
         env:
