@@ -30,3 +30,28 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Verify every workflow uses a GitHub-hosted runner
         run: bash scripts/test-github-hosted-runner-policy.sh
+
+  cancel-obsolete:
+    name: Cancel exact legacy self-hosted run IDs for migration PR
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'ci/github-hosted-only-2026-12-25'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel only the known obsolete queued runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for run_id in 51784944377 51784174925; do
+            status="$(gh run view "$run_id" --json status --jq '.status')"
+            echo "Legacy run $run_id status: $status"
+            if [[ "$status" == "queued" || "$status" == "in_progress" ]]; then
+              gh run cancel "$run_id"
+              echo "Canceled obsolete legacy run $run_id."
+            else
+              echo "No cancellation needed for $run_id."
+            fi
+          done
