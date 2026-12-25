@@ -1,3 +1,12 @@
+## [Unreleased] — GitHub-hosted-only adoption — 2026-12-25
+
+- PR #304 merged: removed self-hosted runner smoke workflow, retired local runner/MySQL runbooks, added hosted-only regression guard, and retired stale GitLab Pages CI definition. Runner policy run #51782495052 passed.
+- PR #303 exact-head Backend Quality #51782468144 and runner-policy #51782468152 passed on GitHub-hosted Ubuntu. Full suite includes 397 PHPUnit tests, 3 MySQL/InnoDB gates, Composer audit (zero advisories), frontend checks/build and production high-severity audit gate.
+- Three moderate npm advisories are tracked separately in Issue #305; they were not suppressed or represented as zero.
+- No Staging/Production dispatch or local runner operation occurred.
+
+---
+
 ## [Unreleased] — انتقال کامل CI به GitHub-hosted Actions — 2026-12-25
 
 - Workflow آزمایشی self-hosted runner حذف شد و Regression guard برای ممنوعیت self-hosted/custom runner اضافه شد.
