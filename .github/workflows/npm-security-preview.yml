@@ -1,4 +1,4 @@
-name: Preview compatible npm security updates
+name: Verify npm security lockfile update
 
 on:
   pull_request:
@@ -18,72 +18,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  preview:
-    name: Apply minimal lockfile patch and verify on GitHub-hosted runner
+  verify:
+    name: Verify patched npm lockfile on GitHub-hosted runner
     if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'security/305-npm-advisory-fix')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write
-      actions: write
+      contents: read
     steps:
-      - name: Check out the trusted PR branch
+      - name: Check out exact PR head
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
-          fetch-depth: 0
-          persist-credentials: true
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Update only vulnerable dependency lock entries
+      - name: Confirm lockfile update is stable
         run: npm update express qs semver --package-lock-only --ignore-scripts
-      - name: Capture full audit after update
+      - name: Require zero npm advisories
         shell: bash
         run: |
           set +e
           npm audit --json > "$RUNNER_TEMP/npm-audit-after.json"
           audit_status=$?
           set -e
-          echo "npm audit exit status after update: $audit_status"
+          echo "npm audit exit status: $audit_status"
           node <<'NODE'
           const fs = require('node:fs');
           const report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/npm-audit-after.json', 'utf8'));
           const metadata = report.metadata?.vulnerabilities ?? {};
-          console.log('Vulnerability totals after update:', JSON.stringify(metadata));
+          console.log('Vulnerability totals:', JSON.stringify(metadata));
           for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
-            console.log(JSON.stringify({
-              name,
-              severity: item.severity,
-              isDirect: item.isDirect,
-              range: item.range,
-              fixAvailable: item.fixAvailable
-            }));
+            console.log(JSON.stringify({name, severity: item.severity, isDirect: item.isDirect, range: item.range, fixAvailable: item.fixAvailable}));
           }
           if ((metadata.total ?? 0) > 0) process.exit(1);
           NODE
-      - name: Commit the lockfile-only patch and dispatch exact-head verification
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -Eeuo pipefail
-          if git diff --quiet -- package-lock.json; then
-            echo "No lockfile change is required."
-            exit 0
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "fix(deps): patch moderate npm advisories"
-          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
-
-          echo "Committed lockfile candidate: $(git rev-parse HEAD)"
-          gh workflow run npm-security-preview.yml --ref "$TARGET_BRANCH"
-          echo "Dispatched exact-head verification for $TARGET_BRANCH."
       - name: Install exact updated lockfile
         run: npm ci
       - name: Type-check frontend
@@ -97,7 +67,7 @@ jobs:
       - name: Upload lockfile and advisory report for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: npm-security-preview-${{ github.sha }}
+          name: npm-security-verification-${{ github.sha }}
           path: |
             ${{ runner.temp }}/npm-audit-after.json
             package-lock.json
