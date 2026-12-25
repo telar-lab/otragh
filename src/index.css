@@ -235,3 +235,102 @@
     box-sizing: border-box !important;
   }
 }
+
+/* ===== Otragh design tokens v2 (2026-12-25) =====
+   Additive layer only: existing tokens and class names above stay as they
+   are, and default colors keep the current Otragh brand palette. Runtime
+   overrides come from src/config/businessPresets.ts (sanitized values). */
+
+:root {
+  /* Semantic color roles mapped to the existing palette */
+  --ot-color-primary: var(--brand-red);
+  --ot-color-primary-hover: var(--brand-red-dark);
+  --ot-color-primary-soft: var(--brand-red-light);
+  --ot-color-text: var(--brand-text);
+  --ot-color-muted: var(--brand-muted);
+  --ot-color-border: var(--brand-border);
+  --ot-color-surface: var(--brand-surface);
+  --ot-color-page: #faf9f6;
+  --ot-color-card: #ffffff;
+
+  /* Radii */
+  --ot-radius-xs: 0.5rem;
+  --ot-radius-sm: 0.75rem;
+  --ot-radius-md: 1rem;
+  --ot-radius-lg: 1.5rem;
+  --ot-radius-pill: 9999px;
+
+  /* Elevation */
+  --ot-shadow-1: 0 1px 2px rgba(28, 28, 28, 0.06), 0 1px 3px rgba(28, 28, 28, 0.08);
+  --ot-shadow-2: 0 4px 12px rgba(28, 28, 28, 0.08), 0 2px 4px rgba(28, 28, 28, 0.06);
+  --ot-shadow-3: 0 12px 32px rgba(28, 28, 28, 0.12);
+
+  /* Motion */
+  --ot-duration-fast: 120ms;
+  --ot-duration-base: 200ms;
+  --ot-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --ot-container-max: 80rem;
+  --ot-header-height: 3.5rem;
+  --ot-tap-min: 2.75rem;
+  --ot-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ot-safe-top: env(safe-area-inset-top, 0px);
+
+  /* Focus */
+  --ot-focus-ring: 0 0 0 3px rgba(211, 47, 47, 0.35);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --ot-header-height: 4.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ot-duration-fast: 0ms;
+    --ot-duration-base: 0ms;
+  }
+}
+
+.ot-container {
+  width: 100%;
+  max-width: var(--ot-container-max);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 768px) {
+  .ot-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+.ot-card {
+  background: var(--ot-color-card);
+  border: 1px solid var(--ot-color-border);
+  border-radius: var(--ot-radius-lg);
+  box-shadow: var(--ot-shadow-1);
+}
+
+.ot-focusable:focus-visible {
+  outline: none;
+  box-shadow: var(--ot-focus-ring);
+}
+
+.ot-tap-target {
+  min-height: var(--ot-tap-min);
+  min-width: var(--ot-tap-min);
+}
+
+.ot-safe-bottom {
+  padding-bottom: calc(0.75rem + var(--ot-safe-bottom));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ot-transition {
+    transition-duration: var(--ot-duration-base);
+    transition-timing-function: var(--ot-ease-standard);
+  }
+}
