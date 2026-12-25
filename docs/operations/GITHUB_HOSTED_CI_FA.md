@@ -44,3 +44,11 @@
 ## سوابق قدیمی
 
 اسناد `SELF_HOSTED_CI_RUNNER_FA.md` و `PRIVATE_CI_MYSQL_SETUP_FA.md` صرفاً سوابق بازنشسته‌اند. بررسی پایداری UTM/QEMU، نصب سرویس، runner registration و اجرای local MySQL معیار تکمیل هیچ Issue یا پروژه‌ای نیست.
+
+
+## Adoption result refresh — 2026-12-25
+
+- PR #304 merged to `main` as `23722db6ae45f720868208d4a2b5fca3f537f1e8`. Main no longer contains the self-hosted runner smoke workflow or GitLab Pages pipeline. The hosted-only regression guard is active; exact runner-policy run #51782495052 passed.
+- PR #303 exact head `97d26675ce026f0ec12a8f12a7c22d34cb2903ef`: Backend Quality #51782468144 and runner-policy #51782468152 both passed. The full MySQL/InnoDB suite now runs entirely on a GitHub-hosted runner with ephemeral MySQL 8.4 service container. PR remains open pending independent review; no Staging dispatch was performed.
+- Composer audit found zero advisories. Three moderate npm advisories observed during `npm ci` are tracked in [Issue #305](https://github.com/telar-lab/otragh/issues/305); the existing High-severity production audit gate passed.
+- Issues #277 and #295 are closed as completed; #286 and #292 are closed as superseded/retired. No Mac/MSI/UTM/WSL task remains a project acceptance criterion.
