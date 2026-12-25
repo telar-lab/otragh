@@ -46,10 +46,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           for run_id in 51784944377 51784174925; do
-            status="$(gh run view "$run_id" --json status --jq '.status')"
+            status="$(gh run view "$run_id" --repo telar-lab/otragh --json status --jq '.status')"
             echo "Legacy run $run_id status: $status"
             if [[ "$status" == "queued" || "$status" == "in_progress" ]]; then
-              gh run cancel "$run_id"
+              gh run cancel "$run_id" --repo telar-lab/otragh
               echo "Canceled obsolete legacy run $run_id."
             else
               echo "No cancellation needed for $run_id."
