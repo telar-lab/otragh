@@ -52,3 +52,12 @@
 - PR #303 exact head `97d26675ce026f0ec12a8f12a7c22d34cb2903ef`: Backend Quality #51782468144 and runner-policy #51782468152 both passed. The full MySQL/InnoDB suite now runs entirely on a GitHub-hosted runner with ephemeral MySQL 8.4 service container. PR remains open pending independent review; no Staging dispatch was performed.
 - Composer audit found zero advisories. Three moderate npm advisories observed during `npm ci` are tracked in [Issue #305](https://github.com/telar-lab/otragh/issues/305); the existing High-severity production audit gate passed.
 - Issues #277 and #295 are closed as completed; #286 and #292 are closed as superseded/retired. No Mac/MSI/UTM/WSL task remains a project acceptance criterion.
+
+
+## Final migration evidence refresh — 2026-12-25
+
+- Otragh PR #303 exact head `f53a2d66e69ee1e1fbe5dc307194fbef8f0b0aa2`: Backend Quality #51785659348 and runner-policy #51785659362 both SUCCESS on GitHub-hosted Ubuntu 24.04.
+- 397 PHPUnit tests / 2,392 assertions passed; Composer audit reported zero advisories; MySQL/InnoDB gates passed (idempotency 4/22 assertions, payment concurrency 1/9, Admin session 2/14); frontend type-check, tests, production build and production High-severity audit gate passed.
+- PR #308 merged to develop as `35ab7f1399a54238343fcaa237719eec372d9337`; Express 4.22.3, qs 6.16.3, semver 6.3.2 and path-to-regexp 0.1.13 are lockfile-only updates; npm audit now reports zero vulnerabilities.
+- Legacy queued self-hosted runs #51784944377 and #51784174925 were canceled by GitHub-hosted run #51785283811; both are completed/cancelled. The temporary cleanup workflow was removed after the one-time cleanup.
+- PR #303 remains open for independent review before integration to develop. No Staging dispatch or Production action occurred.

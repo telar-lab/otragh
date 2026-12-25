@@ -1,3 +1,13 @@
+## [Unreleased] — GitHub-hosted-only migration final evidence — 2026-12-25
+
+- PR #304 merged to main: retired self-hosted runner smoke workflow, local runner/MySQL runbooks and GitLab Pages pipeline; hosted-only runner policy guard is active.
+- PR #303 exact head `f53a2d66e69ee1e1fbe5dc307194fbef8f0b0aa2`: Backend Quality #51785659348 and runner-policy #51785659362 passed. 397 PHPUnit tests, 3 MySQL/InnoDB gates, Composer audit zero advisories, frontend type-check/tests/build and production High-severity audit gate passed. PR remains open for independent review.
+- PR #308 merged lockfile-only npm security updates; exact run #51784778893 reports zero npm advisories and frontend checks/build passed. Issue #305 closed completed.
+- Two legacy self-hosted Develop runs were canceled via GitHub-hosted run #51785283811; no local host operation occurred.
+- No Staging or Production dispatch was performed.
+
+---
+
 ## [Unreleased] — GitHub-hosted-only adoption — 2026-12-25
 
 - PR #304 merged: removed self-hosted runner smoke workflow, retired local runner/MySQL runbooks, added hosted-only regression guard, and retired stale GitLab Pages CI definition. Runner policy run #51782495052 passed.
