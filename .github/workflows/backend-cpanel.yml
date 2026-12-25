@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
 
       - name: Enforce GitHub-hosted runner policy
-        run: bash ops/ci/test-github-hosted-runner-policy.sh
+        run: bash scripts/test-github-hosted-runner-policy.sh
 
       - name: Test fail-closed exact-SHA release gate
         run: bash ops/ci/test-staging-quality-gate.sh
