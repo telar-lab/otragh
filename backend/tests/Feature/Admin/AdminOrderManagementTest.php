@@ -165,6 +165,7 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->withHeaders($this->sessionHeaders())
             ->patchJson("/api/v1/admin/orders/{$orderId}", [
                 'version' => $version,
+                'reason' => 'identity snapshot regression test',
                 'notes' => 'identity snapshot regression test',
             ])
             ->assertOk()
