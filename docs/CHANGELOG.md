@@ -1,3 +1,12 @@
+## [Unreleased] — انتقال کامل CI به GitHub-hosted Actions — 2026-12-25
+
+- Workflow آزمایشی self-hosted runner حذف شد و Regression guard برای ممنوعیت self-hosted/custom runner اضافه شد.
+- اسناد عملیاتی self-hosted runner و MySQL محلی بازنشسته شدند؛ راهنمای GitHub-hosted CI مرجع اجرایی جدید است.
+- Pipeline تکراری GitLab Pages بازنشسته شد؛ مسیر مستند انتشار فرانت‌اند GitHub Actions و cPanel است.
+- این تغییر هیچ Staging dispatch یا Production deployment اجرا نمی‌کند. PR #303 مهاجرت کامل Backend Quality و Staging packaging در develop را پیاده‌سازی می‌کند و هنوز باید exact-head تأیید شود.
+
+---
+
 # تاریخچه تغییرات (CHANGELOG)
 
 تمام تغییرات برجسته، اصلاحات فنی، و بهبودهای اعمال شده در سامانه **مرغ بریان اتراق** در این سند ثبت شده‌اند.

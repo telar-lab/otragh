@@ -1,0 +1,46 @@
+# اجرای CI و تست‌ها فقط با GitHub Actions
+
+**وضعیت:** GitHub-hosted-only — 2026-12-25  
+**دامنه:** مخزن Otragh  
+**سیاست مرکزی:** POL-19 v1.1.0 در Engineering System
+
+## تصمیم قطعی
+
+تمام توسعه، lint، type-check، build، تست‌های frontend/backend، تست‌های MySQL/InnoDB، audit، تست مرورگر، بسته‌بندی و اتوماسیون انتشار باید در GitHub Actions و روی GitHub-hosted standard runners اجرا شوند.
+
+هیچ کار یا وابستگی اجرایی به Mac، MSI، UTM، WSL، self-hosted runner، دیتابیس محلی یا CI provider دیگر مجاز نیست. اجرای محلی صرفاً convenience است و جایگزین CI دقیق SHA نمی‌شود.
+
+## وضعیت شاخه‌ها در زمان این ثبت
+
+- `main`: Workflowهای فعال quality/release از GitHub-hosted `ubuntu-latest` استفاده می‌کنند. Workflow آزمایشی self-hosted حذف می‌شود. پوشش MySQL/InnoDB توسعه‌ایِ موجود در develop هنوز نباید به main نسبت داده شود.
+- `develop`: PR #303 Backend Quality را به `ubuntu-24.04` منتقل می‌کند و MySQL 8.4 را با GitHub Actions service container provision می‌کند. Staging package/publish نیز به hosted runner منتقل شده و دستی باقی می‌ماند.
+- PR #301: تغییرات امنیتی برای جداکردن PRهای untrusted از تست‌های واقعی Staging و محافظت از secretها؛ این تغییر مستقل از runner migration است و باید جداگانه exact-head بررسی شود.
+
+## MySQL در GitHub Actions
+
+- از GitHub Actions service container برای MySQL 8.4 استفاده می‌شود.
+- image از Public ECR و با digest ثابت pin می‌شود.
+- دیتابیس برای هر job ephemeral است و پس از job از بین می‌رود.
+- تست‌های Idempotency، Payment Reservation Concurrency و Admin DB Session باید حفظ شوند.
+- SQLite جایگزین تست‌های MySQL/InnoDB نیست.
+- هیچ MySQL نصب‌شده روی Mac/MSI/VM یا credential file محلی لازم نیست.
+
+## Workflowهای انتشار و Staging
+
+- Staging packaging/publish فقط با `workflow_dispatch` از ref مورد تأیید انجام می‌شود.
+- قبل از انتشار، Workflow باید موفقیت Quality روی exact source SHA را بررسی کند.
+- این سند مجوز اجرای Staging dispatch یا Production promotion نیست.
+- Production promotion یک عملیات جداگانهٔ R3 است و approval دقیق target/version/SHA و recovery plan لازم دارد.
+- Real-origin Staging E2E فقط از Workflow دستی و با secrets حداقلی اجرا می‌شود؛ fork PRها هرگز به secret دسترسی نمی‌گیرند.
+
+## Regression guard
+
+`scripts/test-github-hosted-runner-policy.sh` تمام فایل‌های workflow را بررسی می‌کند. هر job باید صریحاً runner استاندارد GitHub-hosted داشته باشد. `runner-policy.yml` این guard را روی PRهای تغییر Workflow اجرا می‌کند.
+
+## شواهد لازم
+
+برای هر تغییر، exact SHA، Workflow run/job، runner label، نتایج تست، artifact/log و محدودیت‌های باقی‌مانده ثبت می‌شود. Run روی SHA قدیمی یا smoke ساده جایگزین Full Quality نیست.
+
+## سوابق قدیمی
+
+اسناد `SELF_HOSTED_CI_RUNNER_FA.md` و `PRIVATE_CI_MYSQL_SETUP_FA.md` صرفاً سوابق بازنشسته‌اند. بررسی پایداری UTM/QEMU، نصب سرویس، runner registration و اجرای local MySQL معیار تکمیل هیچ Issue یا پروژه‌ای نیست.
