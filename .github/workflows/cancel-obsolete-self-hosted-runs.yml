@@ -1,5 +1,7 @@
 name: Cancel obsolete self-hosted Develop runs
 
+# Temporary migration cleanup: only the two exact legacy run IDs are eligible.
+
 on:
   pull_request:
     branches:
