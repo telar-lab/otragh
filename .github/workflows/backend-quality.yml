@@ -9,6 +9,7 @@ on:
     paths:
       - 'backend/**'
       - 'ops/**'
+      - 'docs/operations/**'
       - '.github/workflows/**'
       - 'package.json'
       - 'package-lock.json'
@@ -23,6 +24,7 @@ on:
     paths:
       - 'backend/**'
       - 'ops/**'
+      - 'docs/operations/**'
       - '.github/workflows/**'
       - 'package.json'
       - 'package-lock.json'
@@ -180,4 +182,3 @@ jobs:
 
       - name: Audit production frontend dependencies
         run: bash ops/ci/npm-audit-high.sh
-
