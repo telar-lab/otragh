@@ -46,6 +46,8 @@ class SnappFoodDiscountTest extends ApiTestCase
             ->assertJsonPath('data.order.snappfood_discount.status', 'active');
 
         $code = (string) $response->json('data.order.snappfood_discount.code');
+        $this->assertMatchesRegularExpression('/^[A-HJ-NP-Z2-9]{8}$/', $code);
+        $this->assertStringStartsNotWith('SNP-', $code);
         $coupon = Coupon::query()->where('code', $code)->firstOrFail();
 
         $this->assertSame($customer->id, $coupon->customer_id);
@@ -89,9 +91,9 @@ class SnappFoodDiscountTest extends ApiTestCase
         $this->assertSame('این کد تخفیف مخصوص مشتری دیگری است.', $reject['rejection_reason']);
     }
 
-    public function test_new_snappfood_order_replaces_previous_unused_code(): void
+    public function test_second_snappfood_order_for_same_phone_does_not_issue_another_code(): void
     {
-        [$admin, $customer] = $this->customerWithUser('09121230003', 'مشتری جایگزینی');
+        [$admin, $customer] = $this->customerWithUser('09121230003', 'مشتری تکراری');
         $item = $this->menuItem(100000);
 
         $this->actingAs($admin);
@@ -105,6 +107,7 @@ class SnappFoodDiscountTest extends ApiTestCase
             'is_snappfood' => true,
         ])->assertCreated();
         $firstCode = (string) $first->json('data.order.snappfood_discount.code');
+        $firstOrderId = (int) $first->json('data.order.id');
 
         $second = $this->withHeaders([
             ...$this->sessionHeaders(),
@@ -115,11 +118,17 @@ class SnappFoodDiscountTest extends ApiTestCase
             'payment_method' => 'online',
             'is_snappfood' => true,
         ])->assertCreated();
-        $secondCode = (string) $second->json('data.order.snappfood_discount.code');
+        $second->assertJsonMissingPath('data.order.snappfood_discount');
+        $secondOrderId = (int) $second->json('data.order.id');
 
-        $this->assertNotSame($firstCode, $secondCode);
-        $this->assertFalse((bool) Coupon::query()->where('code', $firstCode)->value('is_active'));
-        $this->assertTrue((bool) Coupon::query()->where('code', $secondCode)->value('is_active'));
+        $this->assertSame(1, Coupon::query()->where('source', SnappFoodDiscountService::SOURCE)->count());
+        $this->assertTrue((bool) Coupon::query()->where('code', $firstCode)->value('is_active'));
+        $this->assertSame(1, Coupon::query()->where('source_order_id', $firstOrderId)->count());
+        $this->assertSame(0, Coupon::query()->where('source_order_id', $secondOrderId)->count());
+
+        // The eligibility check is keyed by the normalized phone number, not only customer id.
+        $probe = new Customer(['normalized_phone' => '09121230003']);
+        $this->assertTrue(app(SnappFoodDiscountService::class)->hasReceivedForCustomer($probe));
     }
 
     public function test_pos_order_applies_customer_snappfood_coupon_once(): void

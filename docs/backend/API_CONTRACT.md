@@ -295,12 +295,15 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - Deploy validation requires `QUEUE_CONNECTION=database` and `CACHE_STORE=database` for the cPanel database worker and shared OTP request locks (`cache_locks`). Actual Staging private env values, worker execution, and repeated response-time samples remain runtime acceptance gates. Keep Issue #23 open until those Staging checks pass.
 - No real SMS was sent as part of these changes.
 
-## SnappFood next-purchase discount
+## SnappFood next-purchase discount and occasion discount campaigns
 
-- `POST /admin/orders` accepts optional `is_snappfood` and `coupon_code`. A SnappFood order sets `is_snappfood`, issues a single-use `15%` coupon bound to the order customer with a 7-day validity window, and returns it as `order.snappfood_discount`. Any previous unused SnappFood coupon for that customer is archived.
+- `POST /admin/orders` accepts optional `is_snappfood` and `coupon_code`. A SnappFood order sets `is_snappfood` and, if the customer's normalized phone has never received a SnappFood next-order coupon, issues a single-use `15%` coupon bound to the order customer with a 7-day validity window and returns it as `order.snappfood_discount`. The SnappFood coupon is issued only once per phone number; repeat SnappFood orders do not issue a code, so the invoice shows no discount code or SMS button. New codes have no source prefix (8 unambiguous uppercase alphanumeric characters).
 - `POST /admin/orders/{order}/snappfood-discount-sms` sends the issued coupon through SMS.ir Verify (`SMSIR_SNAPPFOOD_TEMPLATE_ID`) with parameters `NAME`, `CODE`, `PERCENT`, `DAYS`, `DOMAIN`; requires `Idempotency-Key`. Replays return the same `sms_messages` row (`coupon_id` unique). Missing template returns `422`.
-- `GET /admin/snappfood-discounts` lists issued coupons (`search`, `status=all|active|used|expired`, pagination).
-- `GET /admin/customers/{customer}/snappfood-discount` returns `{ discount }` for the active unused coupon of the customer or `null`.
+- `GET /admin/snappfood-discounts` lists SnappFood coupons (`search`, `status=all|active|used|expired`, pagination).
+- `GET /admin/customers/{customer}/snappfood-discount` returns `{ discount }` for the active unused SnappFood coupon of the customer or `null`.
+- `GET /admin/discount-codes` lists all issued discount codes (SnappFood and occasion campaigns) with `search`, `status`, `source=all|snappfood|campaign`, pagination. Each row includes `source`, `label`, customer, expiry, status and SMS state.
+- `POST /admin/discount-codes/campaign-preview` returns `{ count, customers }` (up to 10 samples) for `target.mode=all|filter|selected`; `filter` supports `gender` and `birthday_today`, `selected` takes `customer_ids`.
+- `POST /admin/discount-codes/campaigns` requires `Idempotency-Key` and creates one single-use, customer-bound coupon (`source=campaign`, `label=title`, unique neutral code) per recipient plus one SMS per customer using the supplied `message` text with placeholders `{نام}` `{کد}` `{درصد}` `{مبلغ}` `{روز}` `{اعتبار_تا}` `{مناسبت}` (or `#NAME#` `#CODE#` `#PERCENT#` `#AMOUNT#` `#DAYS#` `#DATE#` `#TITLE#`). Campaign SMS uses the SMS.ir bulk line; no Verify template is needed. Empty targets and percent values above 100 return `422`.
 - `POST /coupons/validate` rejects customer-bound coupons unless the authenticated customer owns the coupon.
 
-See `docs/backend/SNAPPFOOD_DISCOUNT_FA.md` for the SMS.ir template text and parameters.
+See `docs/backend/SNAPPFOOD_DISCOUNT_FA.md` for the SMS.ir template text, parameters and campaign placeholders.

@@ -34,6 +34,8 @@ class SnappFoodDiscountResource extends JsonResource
             'customer_id' => $this->customer_id,
             'customer_name' => $this->whenLoaded('customer', fn () => $this->customer?->name),
             'customer_phone' => $this->whenLoaded('customer', fn () => $this->customer?->normalized_phone),
+            'source' => $this->source,
+            'label' => $this->label,
             'source_order_id' => $this->source_order_id,
             'order_number' => $this->whenLoaded('sourceOrder', fn () => $this->sourceOrder?->order_number),
             'type' => $this->type->value,
@@ -47,6 +49,7 @@ class SnappFoodDiscountResource extends JsonResource
             'sms_message_id' => $sms instanceof SmsMessage ? $sms->id : null,
             'sms_status' => $sms instanceof SmsMessage ? $sms->status->value : null,
             'sms_sent_at' => $sms instanceof SmsMessage ? $sms->sent_at?->toIso8601String() : null,
+            'created_at' => $this->created_at?->toIso8601String(),
         ];
     }
 }

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentControlle
 use App\Http\Controllers\Api\V1\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\CustomerController as AdminCustomerController;
 use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\DiscountCodeController as AdminDiscountCodeController;
 use App\Http\Controllers\Api\V1\Admin\InventoryController as AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\LegalDocumentController as AdminLegalDocumentController;
 use App\Http\Controllers\Api\V1\Admin\MediaController as AdminMediaController;
@@ -190,6 +191,9 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/customers/{customer}/orders', [AdminCustomerController::class, 'orders']);
             Route::get('/customers/{customer}/snappfood-discount', [AdminSnappFoodDiscountController::class, 'customerActive']);
             Route::get('/snappfood-discounts', [AdminSnappFoodDiscountController::class, 'index']);
+            Route::get('/discount-codes', [AdminDiscountCodeController::class, 'index']);
+            Route::post('/discount-codes/campaign-preview', [AdminDiscountCodeController::class, 'preview']);
+            Route::post('/discount-codes/campaigns', [AdminDiscountCodeController::class, 'launch']);
 
             Route::get('/sms/campaigns', [AdminSmsCampaignController::class, 'index']);
             Route::post('/sms/campaigns', [AdminSmsCampaignController::class, 'store']);

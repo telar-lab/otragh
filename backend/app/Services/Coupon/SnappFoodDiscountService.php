@@ -12,47 +12,43 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 final class SnappFoodDiscountService
 {
     public const SOURCE = 'snappfood_next_order';
 
-    private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-    public function __construct(private readonly AuditLogger $auditLogger) {}
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+        private readonly CouponCodeGenerator $codes,
+    ) {}
 
     /**
      * Issue a single-use percent coupon for the customer's next purchase after a SnappFood order.
-     * Any previous unused SnappFood coupon for the same customer is replaced so only one stays active.
+     * A phone number can receive this SnappFood coupon only once.
      */
-    public function issueForOrder(Order $order, ?User $actor = null): Coupon
+    public function issueForOrder(Order $order, ?User $actor = null): ?Coupon
     {
         $order->loadMissing('customer');
+        $customer = $order->customer;
 
-        return DB::transaction(function () use ($order, $actor): Coupon {
-            $customerId = (int) $order->customer_id;
+        if ($customer === null) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($order, $customer, $actor): ?Coupon {
+            Customer::query()->whereKey($customer->id)->lockForUpdate()->first();
+
+            if ($this->hasReceivedForCustomer($customer)) {
+                return null;
+            }
+
+            $customerId = (int) $customer->id;
             $now = now('UTC');
-
-            Coupon::query()
-                ->where('source', self::SOURCE)
-                ->where('customer_id', $customerId)
-                ->where('is_active', true)
-                ->whereNull('archived_at')
-                ->whereDoesntHave('redemptions', function (Builder $query): void {
-                    $query->where('status', CouponRedemptionStatus::Applied);
-                })
-                ->update([
-                    'is_active' => false,
-                    'archived_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
             $percent = max(1, min(100, (int) config('otragh.snappfood.discount_percent', 15)));
             $days = max(1, (int) config('otragh.snappfood.discount_days', 7));
 
             $coupon = Coupon::query()->create([
-                'code' => $this->generateUniqueCode(),
+                'code' => $this->codes->generateUnique(),
                 'customer_id' => $customerId,
                 'source' => self::SOURCE,
                 'source_order_id' => $order->id,
@@ -92,6 +88,19 @@ final class SnappFoodDiscountService
         });
     }
 
+    public function hasReceivedForCustomer(Customer $customer): bool
+    {
+        return Coupon::query()
+            ->where('source', self::SOURCE)
+            ->where(function (Builder $query) use ($customer): void {
+                $query->where('customer_id', $customer->id)
+                    ->orWhereHas('customer', function (Builder $customerQuery) use ($customer): void {
+                        $customerQuery->where('normalized_phone', $customer->normalized_phone);
+                    });
+            })
+            ->exists();
+    }
+
     public function activeForCustomer(Customer $customer): ?Coupon
     {
         $now = now('UTC');
@@ -125,23 +134,37 @@ final class SnappFoodDiscountService
     /**
      * @param  array<string, mixed>  $filters
      */
-    public function list(array $filters): LengthAwarePaginator
+    public function list(array $filters, ?string $onlySource = null): LengthAwarePaginator
     {
         $perPage = min(max((int) ($filters['per_page'] ?? 25), 1), 100);
         $now = now('UTC');
 
         $query = Coupon::query()
-            ->where('source', self::SOURCE)
             ->with(['customer', 'sourceOrder', 'redemptions', 'smsMessage'])
             ->orderByDesc('id');
+
+        if ($onlySource !== null) {
+            $query->where('source', $onlySource);
+        } elseif (! empty($filters['source'])) {
+            $source = match ((string) $filters['source']) {
+                'snappfood' => self::SOURCE,
+                'campaign' => CouponCampaignService::SOURCE,
+                default => (string) $filters['source'],
+            };
+            $query->where('source', $source);
+        }
 
         if (! empty($filters['search'])) {
             $search = '%'.$filters['search'].'%';
             $query->where(function (Builder $builder) use ($search): void {
                 $builder->where('code', 'like', $search)
+                    ->orWhere('label', 'like', $search)
                     ->orWhereHas('customer', function (Builder $customerQuery) use ($search): void {
                         $customerQuery->where('name', 'like', $search)
                             ->orWhere('normalized_phone', 'like', $search);
+                    })
+                    ->orWhereHas('sourceOrder', function (Builder $orderQuery) use ($search): void {
+                        $orderQuery->where('order_number', 'like', $search);
                     });
             });
         }
@@ -171,21 +194,5 @@ final class SnappFoodDiscountService
         }
 
         return $query->paginate($perPage);
-    }
-
-    private function generateUniqueCode(): string
-    {
-        for ($attempt = 0; $attempt < 25; $attempt++) {
-            $suffix = '';
-            for ($i = 0; $i < 6; $i++) {
-                $suffix .= self::CODE_ALPHABET[random_int(0, strlen(self::CODE_ALPHABET) - 1)];
-            }
-            $code = 'SNP-'.$suffix;
-            if (! Coupon::query()->where('code', $code)->exists()) {
-                return $code;
-            }
-        }
-
-        return 'SNP-'.strtoupper(Str::random(10));
     }
 }

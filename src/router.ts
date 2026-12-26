@@ -17,7 +17,7 @@ export interface AppRoute {
   view: 'public' | 'admin' | 'pay' | 'club' | 'review';
   returnTo: string | null;
   notFound: boolean;
-  adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'snappfood' | 'logs' | 'settings';
+  adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'coupons' | 'logs' | 'settings';
   showAuthModal: boolean;
   showAccountModal: boolean;
   accountTab: 'orders' | 'loyalty' | 'addresses' | 'profile';
@@ -30,7 +30,7 @@ export interface AppRoute {
 
 
 type AuthRole = 'admin' | 'customer';
-const ADMIN_DESTINATION = /^\/admin(?:\/(reports|pos|customers|history|menu|sms|club|logs|settings))?$/;
+const ADMIN_DESTINATION = /^\/admin(?:\/(reports|pos|customers|history|menu|sms|club|coupons|snappfood|logs|settings))?$/;
 const CUSTOMER_DESTINATION = /^\/(account|profile|orders|my-orders|club|loyalty|addresses|payment\/result|payment\/callback)$/;
 const SENSITIVE_RETURN_PARAM = /(token|otp|password|secret|authorization|cookie|session|credential|verification|code)/i;
 
@@ -278,8 +278,9 @@ export function parseRoute(path: string): AppRoute {
   if (clean === '/admin' || clean.startsWith('/admin/')) {
     if (!ADMIN_DESTINATION.test(clean)) return { path: clean, view: 'public', adminTab: 'reports', showAuthModal: false, showAccountModal: false, accountTab: 'orders', invoiceNumber: null, paymentLinkToken: null, paymentCallback: null, returnTo: null, notFound: true };
     const parts = clean.split('/');
-    const tabArg = parts[2] || 'reports';
-    const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'snappfood', 'logs', 'settings'];
+    const rawTabArg = parts[2] || 'reports';
+    const tabArg = rawTabArg === 'snappfood' ? 'coupons' : rawTabArg;
+    const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'coupons', 'logs', 'settings'];
     const adminTab = validTabs.includes(tabArg)
       ? (tabArg as AppRoute['adminTab'])
       : 'reports';
