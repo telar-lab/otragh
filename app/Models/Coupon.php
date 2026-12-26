@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $code
  * @property int|null $customer_id
  * @property string|null $source
+ * @property string|null $label
  * @property int|null $source_order_id
  * @property CouponType $type
  * @property int $value
@@ -45,6 +46,7 @@ class Coupon extends Model
         'code',
         'customer_id',
         'source',
+        'label',
         'source_order_id',
         'type',
         'value',
