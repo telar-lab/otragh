@@ -36,6 +36,15 @@ final class CouponService
             }
         }
 
+        if ($coupon->customer_id !== null) {
+            if ($customer === null) {
+                return $this->reject('برای استفاده از این کد تخفیف ابتدا وارد حساب خود شوید.');
+            }
+            if ((int) $coupon->customer_id !== (int) $customer->id) {
+                return $this->reject('این کد تخفیف مخصوص مشتری دیگری است.');
+            }
+        }
+
         if ($coupon->minimum_subtotal !== null && $subtotal < $coupon->minimum_subtotal) {
             return $this->reject('حداقل مبلغ سفارش برای این کد رعایت نشده است.');
         }

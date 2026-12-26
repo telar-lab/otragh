@@ -58,6 +58,11 @@ return [
         'release_sha' => env('OTRAGH_DB_PREFLIGHT_RELEASE_SHA'),
     ],
 
+    'snappfood' => [
+        'discount_percent' => (int) env('OTRAGH_SNAPPFOOD_DISCOUNT_PERCENT', 15),
+        'discount_days' => (int) env('OTRAGH_SNAPPFOOD_DISCOUNT_DAYS', 7),
+    ],
+
     'admin' => [
         'username' => env('OTRAGH_ADMIN_USERNAME', 'admin'),
         'password' => env('OTRAGH_ADMIN_PASSWORD'),

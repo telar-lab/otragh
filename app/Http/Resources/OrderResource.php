@@ -48,6 +48,10 @@ class OrderResource extends JsonResource
             'delivery_fee' => $this->delivery_fee,
             'total_amount' => $this->total_amount,
             'coupon_code' => $this->coupon_code,
+            'snappfood_discount' => $this->when(
+                $this->relationLoaded('snappfoodDiscount') && $this->snappfoodDiscount !== null,
+                fn () => SnappFoodDiscountResource::make($this->snappfoodDiscount)->resolve(),
+            ),
             'delivery_address' => $this->delivery_address_snapshot,
             'delivery_date' => $this->delivery_date?->format('Y-m-d'),
             'delivery_slot_id' => $this->delivery_slot_id,

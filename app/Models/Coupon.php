@@ -6,12 +6,17 @@ use App\Enums\CouponType;
 use App\Support\EnforcesOptimisticLock;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property string $code
+ * @property int|null $customer_id
+ * @property string|null $source
+ * @property int|null $source_order_id
  * @property CouponType $type
  * @property int $value
  * @property int|null $minimum_subtotal
@@ -38,6 +43,9 @@ class Coupon extends Model
 
     protected $fillable = [
         'code',
+        'customer_id',
+        'source',
+        'source_order_id',
         'type',
         'value',
         'minimum_subtotal',
@@ -72,7 +80,27 @@ class Coupon extends Model
             'allowed_customer_segments' => 'array',
             'version' => 'integer',
             'archived_at' => 'datetime',
+            'customer_id' => 'integer',
+            'source_order_id' => 'integer',
         ];
+    }
+
+    /** @return BelongsTo<Customer, $this> */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<Order, $this> */
+    public function sourceOrder(): BelongsTo
+    {
+        return $this->belongsTo(Order::class, 'source_order_id');
+    }
+
+    /** @return HasOne<SmsMessage, $this> */
+    public function smsMessage(): HasOne
+    {
+        return $this->hasOne(SmsMessage::class, 'coupon_id');
     }
 
     /** @return HasMany<CouponRedemption, $this> */

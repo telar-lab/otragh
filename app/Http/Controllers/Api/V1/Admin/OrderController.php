@@ -15,6 +15,7 @@ use App\Services\Idempotency\IdempotencyService;
 use App\Services\Order\OrderService;
 use App\Services\Pdf\PdfRenderer;
 use App\Services\Sms\InvoiceSmsService;
+use App\Services\Sms\SnappFoodDiscountSmsService;
 use App\Support\ApiResponse;
 use App\Support\Quantity;
 use Carbon\CarbonImmutable;
@@ -234,7 +235,7 @@ final class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        $order->load(['items.options', 'statusHistory', 'redemption', 'customer', 'salesChannel', 'payments']);
+        $order->load(['items.options', 'statusHistory', 'redemption', 'customer', 'salesChannel', 'payments', 'snappfoodDiscount']);
 
         return ApiResponse::success(AdminOrderResource::make($order)->resolve());
     }
@@ -353,6 +354,34 @@ final class OrderController extends Controller
                     'invoice_sms_sent_at' => $order->invoice_sms_sent_at?->toIso8601String(),
                     'invoice_sms_count' => (int) $order->invoice_sms_count,
                 ]);
+            },
+        );
+    }
+
+    public function sendSnappFoodDiscountSms(
+        Request $request,
+        Order $order,
+        SnappFoodDiscountSmsService $discountSms,
+        IdempotencyService $idempotency,
+    ): JsonResponse {
+        $this->authorize('manage', $order);
+
+        $key = $request->header('Idempotency-Key');
+        if ($key === null || $key === '') {
+            throw ValidationException::withMessages([
+                'Idempotency-Key' => ['Idempotency-Key header is required.'],
+            ]);
+        }
+
+        return $idempotency->run(
+            key: $key,
+            route: 'POST /api/v1/admin/orders/'.$order->id.'/snappfood-discount-sms',
+            requestPayload: ['order_id' => $order->id],
+            user: $request->user(),
+            callback: function () use ($order, $discountSms): JsonResponse {
+                $message = $discountSms->queueForOrder($order);
+
+                return ApiResponse::success(SmsMessageResource::make($message)->resolve());
             },
         );
     }

@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $sms_campaign_id
  * @property int|null $customer_id
  * @property int|null $order_id
+ * @property int|null $coupon_id
  * @property string $normalized_phone
  * @property string|null $body
  * @property SmsMessageStatus $status
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $delivered_at
  * @property-read SmsCampaign|null $campaign
  * @property-read Customer|null $customer
+ * @property-read Coupon|null $coupon
  */
 class SmsMessage extends Model
 {
@@ -32,6 +34,7 @@ class SmsMessage extends Model
         'sms_campaign_id',
         'customer_id',
         'order_id',
+        'coupon_id',
         'normalized_phone',
         'body',
         'status',
@@ -68,5 +71,11 @@ class SmsMessage extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /** @return BelongsTo<Coupon, $this> */
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
     }
 }
