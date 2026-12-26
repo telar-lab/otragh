@@ -116,6 +116,7 @@ export async function validateCoupon(input: {
   valid: boolean;
   discount_amount?: number;
   rejection_reason?: string | null;
+  free_delivery?: boolean;
   coupon?: { code: string; type: string; value: number };
 }> {
   await ensureCsrfCookie();

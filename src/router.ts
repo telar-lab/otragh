@@ -17,7 +17,7 @@ export interface AppRoute {
   view: 'public' | 'admin' | 'pay' | 'club' | 'review';
   returnTo: string | null;
   notFound: boolean;
-  adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'logs' | 'settings';
+  adminTab: 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'snappfood' | 'logs' | 'settings';
   showAuthModal: boolean;
   showAccountModal: boolean;
   accountTab: 'orders' | 'loyalty' | 'addresses' | 'profile';
@@ -279,7 +279,7 @@ export function parseRoute(path: string): AppRoute {
     if (!ADMIN_DESTINATION.test(clean)) return { path: clean, view: 'public', adminTab: 'reports', showAuthModal: false, showAccountModal: false, accountTab: 'orders', invoiceNumber: null, paymentLinkToken: null, paymentCallback: null, returnTo: null, notFound: true };
     const parts = clean.split('/');
     const tabArg = parts[2] || 'reports';
-    const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'logs', 'settings'];
+    const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'snappfood', 'logs', 'settings'];
     const adminTab = validTabs.includes(tabArg)
       ? (tabArg as AppRoute['adminTab'])
       : 'reports';

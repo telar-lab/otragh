@@ -23,6 +23,7 @@ class StoreAdminOrderRequest extends FormRequest
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:100'],
             'discount' => ['sometimes', 'integer', 'min:0'],
+            'coupon_code' => ['sometimes', 'nullable', 'string', 'max:64'],
             'payment_method' => ['required', Rule::in(['online', 'pos', 'cash', 'card_to_card'])],
             'is_snappfood' => ['sometimes', 'boolean'],
             'delivery_fee' => ['sometimes', 'integer', 'min:0'],

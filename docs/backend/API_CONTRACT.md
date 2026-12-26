@@ -294,3 +294,13 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - Admin OTP provider delivery is no longer synchronous on the HTTP request path. Both known and unknown/ineligible requests enqueue the same Laravel `ShouldBeEncrypted` job; the job revalidates challenge state, admin role, verified phone and normalized destination before delivery. The job uses one attempt to avoid duplicate SMS after ambiguous provider timeouts; terminal failure removes the unconsumed challenge and logs sanitized metadata.
 - Deploy validation requires `QUEUE_CONNECTION=database` and `CACHE_STORE=database` for the cPanel database worker and shared OTP request locks (`cache_locks`). Actual Staging private env values, worker execution, and repeated response-time samples remain runtime acceptance gates. Keep Issue #23 open until those Staging checks pass.
 - No real SMS was sent as part of these changes.
+
+## SnappFood next-purchase discount
+
+- `POST /admin/orders` accepts optional `is_snappfood` and `coupon_code`. A SnappFood order sets `is_snappfood`, issues a single-use `15%` coupon bound to the order customer with a 7-day validity window, and returns it as `order.snappfood_discount`. Any previous unused SnappFood coupon for that customer is archived.
+- `POST /admin/orders/{order}/snappfood-discount-sms` sends the issued coupon through SMS.ir Verify (`SMSIR_SNAPPFOOD_TEMPLATE_ID`) with parameters `NAME`, `CODE`, `PERCENT`, `DAYS`, `DOMAIN`; requires `Idempotency-Key`. Replays return the same `sms_messages` row (`coupon_id` unique). Missing template returns `422`.
+- `GET /admin/snappfood-discounts` lists issued coupons (`search`, `status=all|active|used|expired`, pagination).
+- `GET /admin/customers/{customer}/snappfood-discount` returns `{ discount }` for the active unused coupon of the customer or `null`.
+- `POST /coupons/validate` rejects customer-bound coupons unless the authenticated customer owns the coupon.
+
+See `docs/backend/SNAPPFOOD_DISCOUNT_FA.md` for the SMS.ir template text and parameters.
