@@ -332,6 +332,8 @@ export interface OrderItem {
 export interface SnappFoodDiscount {
   id: number;
   code: string;
+  source?: string | null;
+  label?: string | null;
   customerId?: string;
   customerName?: string;
   customerPhone?: string;
@@ -347,6 +349,7 @@ export interface SnappFoodDiscount {
   smsMessageId?: number | null;
   smsStatus?: string | null;
   smsSentAt?: string | null;
+  createdAt?: string;
 }
 
 export type PaymentStatus =

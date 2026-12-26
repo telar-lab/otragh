@@ -64,6 +64,8 @@ export interface ApiAdminOrder {
 export interface ApiSnappFoodDiscount {
   id: number;
   code: string;
+  source?: string | null;
+  label?: string | null;
   customer_id?: number | null;
   customer_name?: string | null;
   customer_phone?: string | null;
@@ -80,12 +82,15 @@ export interface ApiSnappFoodDiscount {
   sms_message_id?: number | null;
   sms_status?: string | null;
   sms_sent_at?: string | null;
+  created_at?: string | null;
 }
 
 export function mapSnappFoodDiscount(d: ApiSnappFoodDiscount): SnappFoodDiscount {
   return {
     id: d.id,
     code: d.code,
+    source: d.source ?? null,
+    label: d.label ?? null,
     customerId: d.customer_id != null ? String(d.customer_id) : undefined,
     customerName: d.customer_name ?? undefined,
     customerPhone: d.customer_phone ?? undefined,
@@ -101,6 +106,7 @@ export function mapSnappFoodDiscount(d: ApiSnappFoodDiscount): SnappFoodDiscount
     smsMessageId: d.sms_message_id ?? null,
     smsStatus: d.sms_status ?? null,
     smsSentAt: d.sms_sent_at ?? null,
+    createdAt: d.created_at ?? undefined,
   };
 }
 

@@ -861,6 +861,38 @@ paths:
       responses:
         '200':
           description: Archived
+  /admin/discount-codes:
+    get:
+      summary: List all issued discount codes
+      description: >
+        Lists Snappfood next-order codes and occasion/campaign codes with customer, source, label,
+        status, expiry, and SMS state. Filters: search, status=all|active|used|expired,
+        source=all|snappfood|campaign, page, per_page.
+      responses:
+        '200':
+          description: Paginated discount codes
+  /admin/discount-codes/campaign-preview:
+    post:
+      summary: Preview discount campaign recipients
+      description: >
+        Target modes: all, filter (gender and/or birthday_today using customer birth_date),
+        selected (customer_ids). Returns recipient count and up to 10 sample customers.
+      responses:
+        '200':
+          description: Recipient count and sample
+  /admin/discount-codes/campaigns:
+    post:
+      summary: Create occasion discount codes and queue SMS
+      description: >
+        Requires Idempotency-Key. Creates one single-use coupon per targeted customer with a neutral
+        code (no source prefix) and queues one SMS per customer using the supplied message text.
+        Placeholders: {نام} {کد} {درصد} {مبلغ} {روز} {اعتبار_تا} {مناسبت} (also #NAME# #CODE#
+        #PERCENT# #AMOUNT# #DAYS# #DATE# #TITLE#). Campaign SMS uses the SMS.ir bulk line.
+      responses:
+        '201':
+          description: Campaign created with coupons_count
+        '422':
+          description: Validation error or empty recipient target
   /admin/orders:
     get:
       summary: List admin orders

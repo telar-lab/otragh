@@ -17,7 +17,7 @@ import { SalesQtyStepper } from './SalesQtyStepper';
 import { MotorcycleIcon } from './MotorcycleIcon';
 import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
-import { AdminSnappFoodDiscounts } from './AdminSnappFoodDiscounts';
+import { AdminDiscountCodes } from './AdminDiscountCodes';
 import { AdminClubPanel } from './AdminClubPanel';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
@@ -149,7 +149,7 @@ interface AdminDashboardProps {
   onCatalogRefresh?: () => Promise<void>;
 }
 
-type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'snappfood' | 'logs' | 'settings';
+type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'coupons' | 'logs' | 'settings';
 
 export const convertPersianDigitsToEnglish = (str: string | number | undefined | null): string => {
   if (str === null || str === undefined) return '';
@@ -308,7 +308,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     menu: 'مدیریت منوی غذاها',
     sms: 'پنل پیامک تبلیغاتی',
     club: 'باشگاه مشتریان',
-    snappfood: 'کدهای تخفیف اسنپ‌فود',
+    coupons: 'کدهای تخفیف',
     logs: 'لاگ‌های دیباگ',
     settings: 'تنظیمات فروشگاه',
   };
@@ -322,7 +322,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       case 'menu': return <ShoppingBag className={className} />;
       case 'sms': return <Smartphone className={className} />;
       case 'club': return <Award className={className} />;
-      case 'snappfood': return <Sparkles className={className} />;
+      case 'coupons': return <Sparkles className={className} />;
       case 'logs': return <ScrollText className={className} />;
       case 'settings': return <Settings className={className} />;
     }
@@ -4167,14 +4167,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => handleTabChange('snappfood')}
+              onClick={() => handleTabChange('coupons')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
-                activeTab === 'snappfood' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                activeTab === 'coupons' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-3">
                 <Sparkles className="w-4 h-4" />
-                <span>کدهای تخفیف اسنپ‌فود</span>
+                <span>کدهای تخفیف</span>
               </div>
             </button>
 
@@ -4264,7 +4264,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
                     {activeTab === 'sms' && 'ارسال پیامک انبوه و کمپین‌ها'}
                     {activeTab === 'club' && 'باشگاه مشتریان، کیوآر و پیشنهادهای ویژه'}
-                    {activeTab === 'snappfood' && 'کدهای تخفیف اسنپ‌فود و ارسال پیامک'}
+                    {activeTab === 'coupons' && 'کدهای تخفیف و ارسال پیامک مناسبتی'}
                     {activeTab === 'logs' && 'لاگ‌های دیباگ سرور (staging)'}
                     {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
                   </>
@@ -4315,7 +4315,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           const renderAdminTabSection = (currentTab: AdminTab) => (
             <>
               {currentTab === 'club' && <AdminClubPanel />}
-              {currentTab === 'snappfood' && <AdminSnappFoodDiscounts isApiConnected={isApiConnected} />}
+              {currentTab === 'coupons' && <AdminDiscountCodes isApiConnected={isApiConnected} />}
               {/* Tab 1: Reports & Analytics */}
         {currentTab === 'reports' && (
           <div className="space-y-6 no-print">
@@ -5849,7 +5849,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="text"
                       value={posCouponCode}
                       onChange={(e) => setPosCouponCode(e.target.value.toUpperCase())}
-                      placeholder="مثلاً SNP-ABCDEF"
+                      placeholder="مثلاً AB12CD34"
                       dir="ltr"
                       className="w-full bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 font-mono font-bold text-slate-800 text-xs outline-none text-left"
                     />

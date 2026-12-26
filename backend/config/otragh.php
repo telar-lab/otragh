@@ -63,6 +63,10 @@ return [
         'discount_days' => (int) env('OTRAGH_SNAPPFOOD_DISCOUNT_DAYS', 7),
     ],
 
+    'discount_campaign' => [
+        'max_recipients' => (int) env('OTRAGH_DISCOUNT_CAMPAIGN_MAX_RECIPIENTS', 2000),
+    ],
+
     'admin' => [
         'username' => env('OTRAGH_ADMIN_USERNAME', 'admin'),
         'password' => env('OTRAGH_ADMIN_PASSWORD'),

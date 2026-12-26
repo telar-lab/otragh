@@ -17,7 +17,7 @@ final class SnappFoodDiscountController extends Controller
     {
         $this->authorize('viewAny', Coupon::class);
 
-        $paginator = $discounts->list($request->query());
+        $paginator = $discounts->list($request->query(), SnappFoodDiscountService::SOURCE);
 
         return ApiResponse::success(
             SnappFoodDiscountResource::collection($paginator->items())->resolve(),

@@ -134,6 +134,18 @@ describe('complete customer protected-route coverage', () => {
     assert.equal(route.adminTab, 'club');
     assert.equal(route.notFound, false);
   });
+
+  it('resolves the discount codes Admin tab and keeps the legacy snappfood path working', () => {
+    const route = parseRoute('/admin/coupons');
+    assert.equal(route.view, 'admin');
+    assert.equal(route.adminTab, 'coupons');
+    assert.equal(route.notFound, false);
+
+    const legacy = parseRoute('/admin/snappfood');
+    assert.equal(legacy.view, 'admin');
+    assert.equal(legacy.adminTab, 'coupons');
+    assert.equal(legacy.notFound, false);
+  });
 });
 
 
