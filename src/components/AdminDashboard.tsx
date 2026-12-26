@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty, isKgUnit } from '../types';
+import { MenuItem, Customer, Order, SMSCampaign, SmsDelivery, StoreSettings, OrderItem, Category, CATEGORY_COLOR_SWATCHES, SalesUnit, SALES_UNIT_OPTIONS, getSalesUnitConfig, salesQtyStep, initialSalesQty, roundSalesQty, formatSalesQty, isKgUnit, type SnappFoodDiscount } from '../types';
 import { 
   Users, ShoppingBag, TrendingUp, Send, Settings, ArrowRight, ArrowLeft, Plus, Search, 
   Trash2, CreditCard, ChevronRight, Check, AlertCircle, ShoppingCart, 
@@ -17,6 +17,7 @@ import { SalesQtyStepper } from './SalesQtyStepper';
 import { MotorcycleIcon } from './MotorcycleIcon';
 import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
+import { AdminSnappFoodDiscounts } from './AdminSnappFoodDiscounts';
 import { AdminClubPanel } from './AdminClubPanel';
 import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
@@ -68,6 +69,7 @@ import {
   fetchAllAdminOrders,
   patchAdminOrder,
   sendAdminInvoiceSms,
+  sendAdminSnappFoodDiscountSms,
   transitionAdminOrder,
   voidAdminOrder,
   type PageMeta,
@@ -80,6 +82,7 @@ import {
   fetchSmsMessages,
   type AdminDashboardData,
 } from '../api/adminOps';
+import { fetchCustomerActiveSnappFoodDiscount } from '../api/snappfoodDiscounts';
 import {
   isValidSale,
   normalizeSolarDate,
@@ -146,7 +149,7 @@ interface AdminDashboardProps {
   onCatalogRefresh?: () => Promise<void>;
 }
 
-type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'logs' | 'settings';
+type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'snappfood' | 'logs' | 'settings';
 
 export const convertPersianDigitsToEnglish = (str: string | number | undefined | null): string => {
   if (str === null || str === undefined) return '';
@@ -305,6 +308,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     menu: 'مدیریت منوی غذاها',
     sms: 'پنل پیامک تبلیغاتی',
     club: 'باشگاه مشتریان',
+    snappfood: 'کدهای تخفیف اسنپ‌فود',
     logs: 'لاگ‌های دیباگ',
     settings: 'تنظیمات فروشگاه',
   };
@@ -318,6 +322,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       case 'menu': return <ShoppingBag className={className} />;
       case 'sms': return <Smartphone className={className} />;
       case 'club': return <Award className={className} />;
+      case 'snappfood': return <Sparkles className={className} />;
       case 'logs': return <ScrollText className={className} />;
       case 'settings': return <Settings className={className} />;
     }
@@ -469,6 +474,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDiscountPercent, setPosDiscountPercent] = useState<number>(() => initialPosDraft?.discountPercent ?? 0);
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>(() => initialPosDraft?.paymentMethod ?? 'pos');
   const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(() => initialPosDraft?.isSnappfood ?? false);
+  const [posCouponCode, setPosCouponCode] = useState<string>('');
+  const [posCustomerActiveDiscount, setPosCustomerActiveDiscount] = useState<SnappFoodDiscount | null>(null);
   const [posDraftRestoreBlocked, setPosDraftRestoreBlocked] = useState(false);
   
   // POS Packaging and Delivery state
@@ -563,6 +570,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       null
     );
   }, [customers, selectedCustomerId, selectedPosCustomer]);
+
+  useEffect(() => {
+    if (!isApiConnected || !selectedCustomerId) {
+      setPosCustomerActiveDiscount(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const active = await fetchCustomerActiveSnappFoodDiscount(selectedCustomerId);
+        if (!cancelled) setPosCustomerActiveDiscount(active);
+      } catch {
+        if (!cancelled) setPosCustomerActiveDiscount(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isApiConnected, selectedCustomerId]);
 
   const [loadingCustomerOrderIds, setLoadingCustomerOrderIds] = useState<Record<string, boolean>>({});
   const attemptedOrderFetchIds = useRef<Set<string>>(new Set());
@@ -665,6 +689,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       if (authFailure.message) return authFailure.message;
       if (err.status === 422 && err.errors?.phone?.[0]) return 'این شماره همراه قبلاً در سیستم ثبت شده است.';
       if (err.status === 422 && err.errors?.customer_code?.[0]) return err.errors.customer_code[0];
+      if (err.status === 422 && err.errors?.coupon_code?.[0]) return err.errors.coupon_code[0];
+      if (err.status === 422 && err.errors?.sms?.[0]) return err.errors.sms[0];
       if (err.message && err.message !== 'Request failed.') return err.message;
       return fallback;
     }
@@ -2169,12 +2195,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     setSelectedInvoiceOrder(targetOrder);
 
-    if (isApiConnected && order.id && (!targetOrder.items || targetOrder.items.length === 0)) {
+    if (isApiConnected && order.id) {
       try {
-        const items = await fetchSingleOrderItemsWithCache(order.id);
-        if (items && items.length > 0) {
-          setSelectedInvoiceOrder(prev => (prev && prev.id === order.id ? { ...prev, items } : prev));
-        }
+        const fullOrder = await fetchAdminOrder(order.id);
+        const merged: Order = {
+          ...targetOrder,
+          ...fullOrder,
+          items: fullOrder.items && fullOrder.items.length > 0 ? fullOrder.items : targetOrder.items,
+        };
+        setSelectedInvoiceOrder(prev => (prev && prev.id === order.id ? merged : prev));
+        setOrders(prev => prev.map(o => (o.id === order.id ? { ...o, ...merged } : o)));
       } catch (err) {
         console.error('Failed to fetch order for invoice preview:', err);
       }
@@ -3215,6 +3245,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           })),
           payment_method: paymentMethod,
           is_snappfood: SNAPFOOD_POS_ENABLED ? posIsSnappfood : undefined,
+          coupon_code: posCouponCode.trim() ? posCouponCode.trim().toUpperCase() : undefined,
           discount: effectivePosDiscount || undefined,
           delivery_fee: deliveryFeeAmount,
           idempotencyKey: currentIdemKey,
@@ -3277,6 +3308,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setPosDeliveryFeeError(null);
         setPosPaymentMethod('pos');
         setPosIsSnappfood(false);
+        setPosCouponCode('');
+        setPosCustomerActiveDiscount(null);
       } catch (err) {
         alert(catalogErrorMessage(err, 'ثبت سفارش در سرور ناموفق بود.'));
       }
@@ -3316,6 +3349,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       totalAmount: cartTotal,
       paymentMethod,
       ...(SNAPFOOD_POS_ENABLED ? { isSnappfood: posIsSnappfood } : {}),
+      couponCode: posCouponCode.trim() ? posCouponCode.trim().toUpperCase() : null,
       status: 'completed',
       createdAt: getPersianDateTime(),
       deliveryType: posDeliveryType === 'pickup' ? 'pickup' : 'delivery',
@@ -3369,6 +3403,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDeliveryFeeError(null);
     setPosPaymentMethod('pos');
     setPosIsSnappfood(false);
+    setPosCouponCode('');
+    setPosCustomerActiveDiscount(null);
   });
 
   // Toggle Customer List Sorting
@@ -4131,6 +4167,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
+              onClick={() => handleTabChange('snappfood')}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
+                activeTab === 'snappfood' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Sparkles className="w-4 h-4" />
+                <span>کدهای تخفیف اسنپ‌فود</span>
+              </div>
+            </button>
+
+            <button
               onClick={() => handleTabChange('logs')}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 cursor-pointer border-none text-right ${
                 activeTab === 'logs' && !isNewTabScreen ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/10' : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -4216,6 +4264,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
                     {activeTab === 'sms' && 'ارسال پیامک انبوه و کمپین‌ها'}
                     {activeTab === 'club' && 'باشگاه مشتریان، کیوآر و پیشنهادهای ویژه'}
+                    {activeTab === 'snappfood' && 'کدهای تخفیف اسنپ‌فود و ارسال پیامک'}
                     {activeTab === 'logs' && 'لاگ‌های دیباگ سرور (staging)'}
                     {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
                   </>
@@ -4266,6 +4315,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           const renderAdminTabSection = (currentTab: AdminTab) => (
             <>
               {currentTab === 'club' && <AdminClubPanel />}
+              {currentTab === 'snappfood' && <AdminSnappFoodDiscounts isApiConnected={isApiConnected} />}
               {/* Tab 1: Reports & Analytics */}
         {currentTab === 'reports' && (
           <div className="space-y-6 no-print">
@@ -5791,6 +5841,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       )}
                     </div>
                   )}
+
+                  {/* Customer next-order coupon code */}
+                  <div className="space-y-2 p-3 bg-emerald-50/60 rounded-xl border border-emerald-200/70">
+                    <span className="text-slate-700 block text-[11px] font-bold">کد تخفیف مشتری (اختیاری):</span>
+                    <input
+                      type="text"
+                      value={posCouponCode}
+                      onChange={(e) => setPosCouponCode(e.target.value.toUpperCase())}
+                      placeholder="مثلاً SNP-ABCDEF"
+                      dir="ltr"
+                      className="w-full bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 font-mono font-bold text-slate-800 text-xs outline-none text-left"
+                    />
+                    {posCustomerActiveDiscount && (
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-emerald-700">
+                        <span className="font-bold">کد تخفیف فعال این مشتری:</span>
+                        <button
+                          type="button"
+                          onClick={() => setPosCouponCode(posCustomerActiveDiscount.code)}
+                          className="font-mono font-black bg-emerald-50 border border-emerald-200 rounded-md px-1.5 py-0.5 cursor-pointer text-emerald-800"
+                        >
+                          {posCustomerActiveDiscount.code}
+                        </button>
+                        <span>({posCustomerActiveDiscount.value.toLocaleString('fa-IR')}٪)</span>
+                      </div>
+                    )}
+                    <p className="text-[10px] text-slate-500 leading-relaxed">
+                      کد تخفیف اختصاصی مشتری با کد فاکتور بررسی و در صورت معتبر بودن از جمع نهایی کسر می‌شود.
+                    </p>
+                  </div>
 
                   {/* Discount and Payment Method */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -9003,6 +9082,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             setSelectedInvoiceOrder(prev => prev ? { ...prev, invoiceSmsStatus: 'failed' } : null);
             throw err;
           }
+        } : undefined}
+        onSendSnappFoodSMS={selectedInvoiceOrder?.snappfoodDiscount ? async () => {
+          await sendAdminSnappFoodDiscountSms(selectedInvoiceOrder.id);
         } : undefined}
       />
 

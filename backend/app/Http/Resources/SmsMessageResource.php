@@ -16,6 +16,7 @@ class SmsMessageResource extends JsonResource
             'sms_campaign_id' => $this->sms_campaign_id,
             'customer_id' => $this->customer_id,
             'order_id' => $this->order_id,
+            'coupon_id' => $this->coupon_id,
             'normalized_phone' => $this->normalized_phone,
             'body' => $this->body,
             'status' => $this->status->value,

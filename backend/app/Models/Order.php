@@ -60,6 +60,7 @@ use Illuminate\Support\Carbon;
  * @property-read Customer|null $customer
  * @property-read SalesChannel|null $salesChannel
  * @property-read Coupon|null $coupon
+ * @property-read Coupon|null $snappfoodDiscount
  * @property-read Collection<int, OrderItem> $items
  * @property-read Collection<int, OrderStatusHistory> $statusHistory
  * @property-read CouponRedemption|null $redemption
@@ -153,6 +154,12 @@ class Order extends Model
     public function coupon(): BelongsTo
     {
         return $this->belongsTo(Coupon::class);
+    }
+
+    /** @return HasOne<Coupon, $this> */
+    public function snappfoodDiscount(): HasOne
+    {
+        return $this->hasOne(Coupon::class, 'source_order_id');
     }
 
     /** @return HasMany<OrderItem, $this> */

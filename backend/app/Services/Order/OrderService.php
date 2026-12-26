@@ -30,6 +30,8 @@ use App\Services\Catalog\CatalogCache;
 use App\Services\Checkout\CheckoutQuoteService;
 use App\Services\Club\ClubReferralService;
 use App\Services\Club\ClubReviewService;
+use App\Services\Coupon\CouponService;
+use App\Services\Coupon\SnappFoodDiscountService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
 use App\Support\Quantity;
@@ -47,6 +49,8 @@ final class OrderService
         private readonly CatalogCache $catalogCache,
         private readonly ClubReferralService $clubReferrals,
         private readonly ClubReviewService $clubReviews,
+        private readonly CouponService $coupons,
+        private readonly SnappFoodDiscountService $snappFoodDiscounts,
     ) {}
 
     /**
@@ -216,12 +220,14 @@ final class OrderService
     public function createPosOrder(array $input, User $admin): Order
     {
         $customer = Customer::query()->findOrFail($input['customer_id']);
+        $isSnappfood = (bool) ($input['is_snappfood'] ?? false);
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
         $manualDiscount = (int) ($input['discount'] ?? 0);
         $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
         $paymentMethod = PaymentMethod::from($input['payment_method']);
+        $couponCode = trim((string) ($input['coupon_code'] ?? ''));
 
-        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod): Order {
+        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod, $couponCode, $isSnappfood): Order {
             $lines = [];
             $subtotal = 0;
             foreach ($input['items'] as $index => $row) {
@@ -244,7 +250,20 @@ final class OrderService
 
             $this->consumeStock($lines, BusinessDate::today(), $admin);
 
-            $discount = min($manualDiscount, $subtotal);
+            $coupon = null;
+            $couponDiscount = 0;
+            if ($couponCode !== '') {
+                $result = $this->coupons->validate($couponCode, $subtotal, $customer);
+                if (! $result['valid'] || $result['coupon'] === null) {
+                    throw ValidationException::withMessages([
+                        'coupon_code' => [$result['rejection_reason'] ?? 'کد تخفیف معتبر نیست.'],
+                    ]);
+                }
+                $coupon = $result['coupon'];
+                $couponDiscount = min($result['discount_amount'], max(0, $subtotal - $manualDiscount));
+            }
+
+            $discount = min($subtotal, $manualDiscount + $couponDiscount);
             $total = max(0, $subtotal - $discount) + $deliveryFee;
 
             $order = Order::query()->create([
@@ -254,12 +273,14 @@ final class OrderService
                 'status' => OrderStatus::Confirmed,
                 'order_type' => OrderType::Immediate,
                 'payment_method' => $paymentMethod,
-                'is_snappfood' => (bool) ($input['is_snappfood'] ?? false),
+                'is_snappfood' => $isSnappfood,
                 'subtotal' => $subtotal,
                 'discount_amount' => $discount,
                 'tax_amount' => 0,
                 'delivery_fee' => $deliveryFee,
                 'total_amount' => $total,
+                'coupon_id' => $coupon?->id,
+                'coupon_code' => $coupon?->code,
                 'delivery_address_snapshot' => [
                     'label' => 'POS',
                     'recipient_name' => $customer->name,
@@ -288,6 +309,19 @@ final class OrderService
                 ]);
             }
 
+            if ($coupon !== null) {
+                CouponRedemption::query()->create([
+                    'coupon_id' => $coupon->id,
+                    'order_id' => $order->id,
+                    'customer_id' => $customer->id,
+                    'code_snapshot' => $coupon->code,
+                    'discount_amount' => $couponDiscount,
+                    'status' => CouponRedemptionStatus::Applied,
+                    'idempotency_key' => (string) Str::uuid(),
+                    'created_at' => now('UTC'),
+                ]);
+            }
+
             OrderStatusHistory::query()->create([
                 'order_id' => $order->id,
                 'from_status' => null,
@@ -310,13 +344,22 @@ final class OrderService
                 action: 'order.pos_created',
                 resourceType: 'order',
                 resourceId: (string) $order->id,
-                after: ['order_number' => $order->order_number, 'total_amount' => $order->total_amount],
+                after: [
+                    'order_number' => $order->order_number,
+                    'total_amount' => $order->total_amount,
+                    'is_snappfood' => $isSnappfood,
+                    'coupon_code' => $coupon?->code,
+                ],
                 actor: $admin,
             );
 
+            if ($isSnappfood) {
+                $this->snappFoodDiscounts->issueForOrder($order, $admin);
+            }
+
             $this->catalogCache->flush();
 
-            return $order->load(['items.options', 'customer', 'salesChannel']);
+            return $order->load(['items.options', 'customer', 'salesChannel', 'redemption', 'snappfoodDiscount']);
         });
 
         // A paid POS sale is a successful order: qualify any pending friend referral.

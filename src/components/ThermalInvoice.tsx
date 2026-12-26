@@ -17,11 +17,15 @@ interface ThermalInvoiceProps {
   settings: StoreSettings;
   onClose: () => void;
   onSendSMS?: () => void | Promise<void>;
+  onSendSnappFoodSMS?: () => void | Promise<void>;
   onCreatePaymentLink?: () => void;
 }
 
-export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings, onClose, onSendSMS, onCreatePaymentLink }) => {
+export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings, onClose, onSendSMS, onSendSnappFoodSMS, onCreatePaymentLink }) => {
   const [smsSentSuccess, setSmsSentSuccess] = React.useState(false);
+  const [snappSmsBusy, setSnappSmsBusy] = React.useState(false);
+  const [snappSmsError, setSnappSmsError] = React.useState('');
+  const [snappSmsSentSuccess, setSnappSmsSentSuccess] = React.useState(false);
   const [smsBusy, setSmsBusy] = React.useState(false);
   const smsInFlight = React.useRef(false);
   const [smsError, setSmsError] = React.useState('');
@@ -95,6 +99,23 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
     }
   };
 
+  const handleSendSnappFoodSMS = async () => {
+    if (!order || !onSendSnappFoodSMS || snappSmsBusy) return;
+    setSnappSmsBusy(true);
+    setSnappSmsError('');
+    try {
+      await onSendSnappFoodSMS();
+      setSnappSmsSentSuccess(true);
+      setTimeout(() => setSnappSmsSentSuccess(false), 4000);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'ارسال پیامک کد تخفیف ناموفق بود.';
+      logFormError(message, err);
+      setSnappSmsError(message);
+    } finally {
+      setSnappSmsBusy(false);
+    }
+  };
+
   const displayUnit = resolveDisplayMoneyUnit(settings);
   const formatPrice = (price: number) => formatMoney(price, displayUnit);
 
@@ -118,6 +139,13 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {snappSmsSentSuccess && (
+          <div className="bg-emerald-600 text-white px-4 py-2 text-center text-[11px] font-black animate-fade-in flex items-center justify-center gap-1.5 shadow-md shrink-0">
+            <Check className="w-3.5 h-3.5" />
+            پیامک کد تخفیف اسنپ‌فود ارسال شد 🎁
+          </div>
+        )}
 
         {/* Scrollable container for the preview */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100">
@@ -164,6 +192,21 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
                 <span className="text-slate-500">تلفن تماس:</span>
                 <span className="font-bold text-slate-800">{order.customerPhone}</span>
               </div>
+              {order.isSnappfood && (
+                <div className="flex flex-wrap justify-between gap-x-2 items-baseline">
+                  <span className="text-slate-500">منبع سفارش:</span>
+                  <span className="font-bold text-amber-700">اسنپ‌فود</span>
+                </div>
+              )}
+              {order.snappfoodDiscount && (
+                <div className="mt-1 rounded-lg border border-dashed border-emerald-500 bg-emerald-50 p-2 text-[10px] text-emerald-800">
+                  <div className="font-black">کد تخفیف خرید بعدی مشتری ({order.snappfoodDiscount.value.toLocaleString('fa-IR')}٪):</div>
+                  <div className="font-mono font-black tracking-wider text-xs mt-0.5" dir="ltr">{order.snappfoodDiscount.code}</div>
+                  {order.snappfoodDiscount.endsAt && (
+                    <div className="mt-0.5">اعتبار تا {formatPersianOrderDateTime(order.snappfoodDiscount.endsAt)}</div>
+                  )}
+                </div>
+              )}
               {Boolean(order.customerAddress && order.customerAddress.trim() !== 'تحویل حضوری در فروشگاه' && order.deliveryType !== 'pickup') && (
                 <div className="flex flex-col text-right gap-1 pt-1">
                   <span className="shrink-0 text-slate-400">آدرس ارسال:</span>
@@ -293,6 +336,21 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               <Link2 className="w-4 h-4" />
               <span>ایجاد لینک پرداخت</span>
             </button>
+          )}
+          {onSendSnappFoodSMS && order.snappfoodDiscount && (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => { void handleSendSnappFoodSMS(); }}
+                disabled={snappSmsBusy}
+                className="w-full bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white py-3 px-3 rounded-xl font-black flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/10 active:scale-[0.98] transition-all text-xs border-none cursor-pointer"
+              >
+                {snappSmsBusy ? 'در حال ارسال...' : 'ارسال پیامک کد تخفیف اسنپ‌فود 🎁'}
+              </button>
+              {snappSmsError && (
+                <div className="text-[11px] font-bold text-red-600 text-center" dir="rtl">{snappSmsError}</div>
+              )}
+            </div>
           )}
           {/* Reserved single-line status container to eliminate layout shift (CLS) */}
           <div className="h-5 min-h-[20px] max-h-5 flex items-center justify-center select-none shrink-0" aria-live="polite">

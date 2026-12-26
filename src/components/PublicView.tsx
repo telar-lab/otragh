@@ -27,6 +27,7 @@ import { ApiError } from '../api/client';
 import {
   createCheckoutQuote,
   createOrder,
+  validateCoupon,
   fetchOrder,
   fetchOrders,
   submitOrderFeedback,
@@ -456,6 +457,8 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const [activeCoupon, setActiveCoupon] = useState(''); // applied promo code
   const [couponError, setCouponError] = useState('');
   const [couponSuccess, setCouponSuccess] = useState('');
+  const [couponChecking, setCouponChecking] = useState(false);
+  const [couponInfo, setCouponInfo] = useState<{ code: string; type: string; value: number } | null>(null);
 
   // Loyalty Club States
   const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false);
@@ -1223,6 +1226,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       }
       setCart(reordered);
       setActiveCoupon('');
+      setCouponInfo(null);
       setCheckoutIdempotencyKey(newIdempotencyKey());
       setIsCartOpen(true);
       if (unavailable.length > 0) {
@@ -1238,15 +1242,61 @@ export const PublicView: React.FC<PublicViewProps> = ({
   const cartSubtotal = cart.reduce((sum, item) => sum + (item.menuItem.price * item.quantity), 0);
   const cartTax = 0;
   
-  // Calculate promo discount
+  // Calculate promo discount from the server-validated coupon
   let cartPromoDiscount = 0;
-  if (activeCoupon === 'BERYOON1405') {
-    cartPromoDiscount = Math.round(cartSubtotal * 0.15); // 15% discount
-  } else if (activeCoupon === 'SARI_CITY') {
-    cartPromoDiscount = Math.round(cartSubtotal * 0.10); // 10% discount
-  } else if (activeCoupon === 'WELCOME_OTRAGH') {
-    cartPromoDiscount = cartSubtotal >= 100000 ? 25000 : 0; // 25,000 Tomans fixed
+  if (activeCoupon && couponInfo && couponInfo.code === activeCoupon) {
+    if (couponInfo.type === 'percent') {
+      cartPromoDiscount = Math.round((cartSubtotal * couponInfo.value) / 100);
+    } else if (couponInfo.type === 'fixed') {
+      cartPromoDiscount = Math.min(couponInfo.value, cartSubtotal);
+    }
   }
+
+  const handleApplyCoupon = async () => {
+    const trimmed = promoInput.trim().toUpperCase();
+    if (!trimmed) {
+      setCouponError('کد تخفیف را وارد کنید.');
+      setCouponSuccess('');
+      return;
+    }
+    if (cart.length === 0) {
+      setCouponError('ابتدا اقلامی به سبد خرید اضافه کنید.');
+      setCouponSuccess('');
+      return;
+    }
+    const items = cart.map((item) => ({
+      menu_item_id: Number(catalogMenuItemId(item.menuItem.id)),
+      quantity: item.quantity,
+    })).filter((item) => Number.isFinite(item.menu_item_id) && item.menu_item_id > 0);
+    if (items.length === 0) {
+      setCouponError('اقلام سبد خرید معتبر نیست. لطفاً منو را تازه‌سازی کنید.');
+      setCouponSuccess('');
+      return;
+    }
+
+    setCouponChecking(true);
+    setCouponError('');
+    setCouponSuccess('');
+    try {
+      const result = await validateCoupon({ code: trimmed, items });
+      if (result.valid && result.coupon) {
+        setActiveCoupon(result.coupon.code);
+        setCouponInfo({ code: result.coupon.code, type: result.coupon.type, value: result.coupon.value });
+        const amount = (result.discount_amount ?? 0).toLocaleString('fa-IR');
+        setCouponSuccess(`کد تخفیف اعمال شد! 🎉 (${amount} تومان تخفیف)`);
+      } else {
+        setActiveCoupon('');
+        setCouponInfo(null);
+        setCouponError(result.rejection_reason || 'کد تخفیف نامعتبر است ❌');
+      }
+    } catch (err) {
+      setActiveCoupon('');
+      setCouponInfo(null);
+      setCouponError(err instanceof ApiError ? err.message : 'بررسی کد تخفیف ناموفق بود. ❌');
+    } finally {
+      setCouponChecking(false);
+    }
+  };
 
   // Calculate loyalty points discount
   const userPoints = currentUser?.loyaltyPoints || 0;
@@ -1470,6 +1520,9 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setOrderNotes('');
       setPromoInput('');
       setActiveCoupon('');
+      setCouponInfo(null);
+      setCouponError('');
+      setCouponSuccess('');
       setUseLoyaltyPoints(false);
       setTermsAccepted(false);
       setIsCartOpen(false);
@@ -2368,20 +2421,11 @@ export const PublicView: React.FC<PublicViewProps> = ({
                             />
                             <button
                               type="button"
-                              onClick={() => {
-                                const trimmed = promoInput.trim().toUpperCase();
-                                if (trimmed === 'BERYOON1405' || trimmed === 'SARI_CITY' || trimmed === 'WELCOME_OTRAGH') {
-                                  setActiveCoupon(trimmed);
-                                  setCouponSuccess('کد تخفیف با موفقیت اعمال شد! 🎉');
-                                  setCouponError('');
-                                } else {
-                                  setCouponError('کد تخفیف نامعتبر است ❌');
-                                  setCouponSuccess('');
-                                }
-                              }}
-                              className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary-hover text-white font-black text-xs rounded-xl cursor-pointer transition-colors border-none"
+                              onClick={() => { void handleApplyCoupon(); }}
+                              disabled={couponChecking}
+                              className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary-hover disabled:opacity-60 text-white font-black text-xs rounded-xl cursor-pointer transition-colors border-none"
                             >
-                              اعمال کد
+                              {couponChecking ? 'در حال بررسی...' : 'اعمال کد'}
                             </button>
                           </div>
                           

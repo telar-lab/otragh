@@ -1,5 +1,5 @@
 import { ApiError, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
-import type { Order, OrderItem } from '../types';
+import type { Order, OrderItem, SnappFoodDiscount } from '../types';
 import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 import { SNAPFOOD_POS_ENABLED } from '../config/features';
 import { collectCursorPages } from './orderPagination';
@@ -35,6 +35,8 @@ export interface ApiAdminOrder {
   remaining_amount?: number;
   payment_links_count?: number;
   is_snappfood?: boolean;
+  coupon_code?: string | null;
+  snappfood_discount?: ApiSnappFoodDiscount | null;
   items?: Array<{
     id: number;
     menu_item_id: number;
@@ -57,6 +59,49 @@ export interface ApiAdminOrder {
   invoice_sms_status?: 'sent' | 'failed' | 'unsent' | null;
   invoice_sms_sent_at?: string | null;
   invoice_sms_count?: number | null;
+}
+
+export interface ApiSnappFoodDiscount {
+  id: number;
+  code: string;
+  customer_id?: number | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  source_order_id?: number | null;
+  order_number?: string | null;
+  type?: string;
+  value: number;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  is_active?: boolean;
+  archived_at?: string | null;
+  status: 'active' | 'used' | 'expired';
+  used_at?: string | null;
+  sms_message_id?: number | null;
+  sms_status?: string | null;
+  sms_sent_at?: string | null;
+}
+
+export function mapSnappFoodDiscount(d: ApiSnappFoodDiscount): SnappFoodDiscount {
+  return {
+    id: d.id,
+    code: d.code,
+    customerId: d.customer_id != null ? String(d.customer_id) : undefined,
+    customerName: d.customer_name ?? undefined,
+    customerPhone: d.customer_phone ?? undefined,
+    sourceOrderId: d.source_order_id ?? undefined,
+    orderNumber: d.order_number ? formatNumericIdentifier(d.order_number) : undefined,
+    type: d.type,
+    value: d.value,
+    startsAt: d.starts_at ?? undefined,
+    endsAt: d.ends_at ?? undefined,
+    isActive: d.is_active,
+    status: d.status,
+    usedAt: d.used_at ?? undefined,
+    smsMessageId: d.sms_message_id ?? null,
+    smsStatus: d.sms_status ?? null,
+    smsSentAt: d.sms_sent_at ?? null,
+  };
 }
 
 export interface PageMeta {
@@ -129,6 +174,8 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     invoiceSmsSentAt: o.invoice_sms_sent_at ?? (o as any).invoiceSmsSentAt ?? null,
     invoiceSmsCount: o.invoice_sms_count ?? (o as any).invoiceSmsCount ?? null,
     isSnappfood: o.is_snappfood !== undefined ? Boolean(o.is_snappfood) : ((o as any).isSnappfood ?? undefined),
+    couponCode: o.coupon_code ?? null,
+    snappfoodDiscount: o.snappfood_discount ? mapSnappFoodDiscount(o.snappfood_discount) : null,
   };
 }
 
@@ -246,6 +293,7 @@ export async function createAdminOrder(input: {
   items: Array<{ menu_item_id: number; quantity: number }>;
   payment_method: 'online' | 'pos' | 'cash' | 'card_to_card';
   is_snappfood?: boolean;
+  coupon_code?: string;
   discount?: number;
   delivery_fee?: number;
   notes?: string;
@@ -313,6 +361,30 @@ export async function sendAdminInvoiceSms(id: string | number): Promise<{
     }
     if (data.status === 'pending') {
       throw new Error('پیامک فاکتور در صف ماند و ارسال نشد.');
+    }
+    return data;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422) {
+      const first = Object.values(err.errors ?? {}).flat()[0];
+      throw new Error(first || err.message);
+    }
+    throw err;
+  }
+}
+
+export async function sendAdminSnappFoodDiscountSms(id: string | number): Promise<{ id: number; status: string }> {
+  await ensureCsrfCookie();
+  try {
+    const data = await apiPost<{ id: number; status: string; failure_reason?: string | null }>(
+      `/api/v1/admin/orders/${id}/snappfood-discount-sms`,
+      {},
+      { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    );
+    if (data.status === 'failed') {
+      throw new Error(data.failure_reason || 'ارسال پیامک کد تخفیف ناموفق بود.');
+    }
+    if (data.status === 'pending') {
+      throw new Error('پیامک کد تخفیف در صف ماند و ارسال نشد.');
     }
     return data;
   } catch (err) {

@@ -329,6 +329,26 @@ export interface OrderItem {
   unit?: SalesUnit | string;
 }
 
+export interface SnappFoodDiscount {
+  id: number;
+  code: string;
+  customerId?: string;
+  customerName?: string;
+  customerPhone?: string;
+  sourceOrderId?: number;
+  orderNumber?: string;
+  type?: string;
+  value: number;
+  startsAt?: string;
+  endsAt?: string;
+  isActive?: boolean;
+  status: 'active' | 'used' | 'expired';
+  usedAt?: string;
+  smsMessageId?: number | null;
+  smsStatus?: string | null;
+  smsSentAt?: string | null;
+}
+
 export type PaymentStatus =
   | 'unpaid'
   | 'pending'
@@ -387,6 +407,8 @@ export interface Order {
   paymentLinksCount?: number;
   invoiceEditable?: boolean;
   isSnappfood?: boolean; // Order-level snapshot of Snappfood status
+  couponCode?: string | null;
+  snappfoodDiscount?: SnappFoodDiscount | null;
   status: 'pending' | 'confirmed' | 'ready' | 'completed' | 'cancelled' | 'voided';
   createdAt: string;
   invoiceSmsStatus?: 'sent' | 'failed' | 'unsent' | null;

@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Api\V1\Admin\RetentionPolicyController as AdminRetentionPolicyController;
 use App\Http\Controllers\Api\V1\Admin\ShiftController as AdminShiftController;
 use App\Http\Controllers\Api\V1\Admin\SmsCampaignController as AdminSmsCampaignController;
+use App\Http\Controllers\Api\V1\Admin\SnappFoodDiscountController as AdminSnappFoodDiscountController;
 use App\Http\Controllers\Api\V1\Admin\StoreSettingController as AdminStoreSettingController;
 use App\Http\Controllers\Api\V1\Auth\AdminLoginController;
 use App\Http\Controllers\Api\V1\Auth\AdminPasswordOtpController;
@@ -187,6 +188,8 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/customers/{customer}', [AdminCustomerController::class, 'destroy']);
             Route::post('/customers/{customer}/merge', [AdminCustomerController::class, 'merge']);
             Route::get('/customers/{customer}/orders', [AdminCustomerController::class, 'orders']);
+            Route::get('/customers/{customer}/snappfood-discount', [AdminSnappFoodDiscountController::class, 'customerActive']);
+            Route::get('/snappfood-discounts', [AdminSnappFoodDiscountController::class, 'index']);
 
             Route::get('/sms/campaigns', [AdminSmsCampaignController::class, 'index']);
             Route::post('/sms/campaigns', [AdminSmsCampaignController::class, 'store']);
@@ -221,6 +224,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/orders/{order}/void', [AdminOrderController::class, 'void']);
             Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice']);
             Route::post('/orders/{order}/invoice-sms', [AdminOrderController::class, 'sendInvoiceSms']);
+            Route::post('/orders/{order}/snappfood-discount-sms', [AdminOrderController::class, 'sendSnappFoodDiscountSms']);
             Route::get('/orders/{order}/payment-links', [PaymentLinkController::class, 'index']);
             Route::post('/card-to-card-submissions/{submission}/review', [CardToCardPaymentController::class, 'review']);
             Route::get('/card-to-card-submissions/{submission}/receipt', [CardToCardPaymentController::class, 'receipt']);
