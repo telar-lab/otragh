@@ -24,6 +24,7 @@
                 "phpunit/phpunit": "^11.5"
             },
             "time": "2026-09-12T10:28:18+00:00",
+            "published-time": "2026-09-12T12:23:30+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -167,6 +168,7 @@
                 "vimeo/psalm": "^4.0.0"
             },
             "time": "2024-07-08T12:26:09+00:00",
+            "published-time": "2024-07-08T12:27:13+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -245,6 +247,7 @@
                 "phpunit/phpunit": "^8.5 || ^12.2"
             },
             "time": "2026-10-26T08:14:14+00:00",
+            "published-time": "2026-10-26T20:06:59+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -336,6 +339,7 @@
                 "phpunit/phpunit": "^10.5.58 || ^12.5.4"
             },
             "time": "2026-10-01T06:59:29+00:00",
+            "published-time": "2026-10-01T07:01:28+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -581,6 +585,7 @@
                 "phpunit/phpunit": "^11.5.43 || ^12.4"
             },
             "time": "2026-10-19T17:53:57+00:00",
+            "published-time": "2026-10-19T17:54:31+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -649,6 +654,7 @@
                 "ext-intl": "PHP Internationalization Libraries are required to use the SpoofChecking validation"
             },
             "time": "2026-11-22T16:52:20+00:00",
+            "published-time": "2026-11-22T22:05:57+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -716,6 +722,7 @@
                 "squizlabs/php_codesniffer": "^4"
             },
             "time": "2025-12-03T09:33:47+00:00",
+            "published-time": "2025-12-03T09:37:01+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -788,6 +795,7 @@
                 "phpunit/phpunit": "^8.5.52 || ^9.6.34 || ^10.5.63 || ^11.5.55 || ^12.5.14"
             },
             "time": "2026-08-24T09:06:52+00:00",
+            "published-time": "2026-08-24T09:07:57+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -832,23 +840,23 @@
         },
         {
             "name": "guzzlehttp/guzzle",
-            "version": "8.8.1",
-            "version_normalized": "8.8.1.0",
+            "version": "8.9.1",
+            "version_normalized": "8.9.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "fbc5dc33a2e3acbac915b72caa9a61340c4103e4"
+                "reference": "69dc6662a952afe802faaf64798b6c3da5697fda"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/fbc5dc33a2e3acbac915b72caa9a61340c4103e4",
-                "reference": "fbc5dc33a2e3acbac915b72caa9a61340c4103e4",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/69dc6662a952afe802faaf64798b6c3da5697fda",
+                "reference": "69dc6662a952afe802faaf64798b6c3da5697fda",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "guzzlehttp/promises": "^3.2",
-                "guzzlehttp/psr7": "^3.6.2",
+                "guzzlehttp/promises": "^3.3",
+                "guzzlehttp/psr7": "^3.8",
                 "php": "^7.4 || ^8.0",
                 "psr/http-client": "^1.0",
                 "psr/http-factory": "^1.0",
@@ -873,7 +881,8 @@
                 "ext-intl": "Required for Internationalized Domain Name (IDN) support",
                 "psr/log": "Required for using the Log middleware"
             },
-            "time": "2026-12-17T00:46:46+00:00",
+            "time": "2026-12-26T19:51:20+00:00",
+            "published-time": "2026-12-26T19:51:47+00:00",
             "type": "library",
             "extra": {
                 "bamarni-bin": {
@@ -942,7 +951,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/8.8.1"
+                "source": "https://github.com/guzzle/guzzle/tree/8.9.1"
             },
             "funding": [
                 {
@@ -962,17 +971,17 @@
         },
         {
             "name": "guzzlehttp/promises",
-            "version": "3.2.0",
-            "version_normalized": "3.2.0.0",
+            "version": "3.3.0",
+            "version_normalized": "3.3.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/promises.git",
-                "reference": "a201cc78db93065f891278f86eaeaa1c97c5a158"
+                "reference": "04fb16461c6bc5222e5285fd226bf723d8df09fe"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/promises/zipball/a201cc78db93065f891278f86eaeaa1c97c5a158",
-                "reference": "a201cc78db93065f891278f86eaeaa1c97c5a158",
+                "url": "https://api.github.com/repos/guzzle/promises/zipball/04fb16461c6bc5222e5285fd226bf723d8df09fe",
+                "reference": "04fb16461c6bc5222e5285fd226bf723d8df09fe",
                 "shasum": ""
             },
             "require": {
@@ -983,7 +992,8 @@
                 "bamarni/composer-bin-plugin": "^1.8.2",
                 "phpunit/phpunit": "^9.6.34"
             },
-            "time": "2026-11-21T03:48:02+00:00",
+            "time": "2026-12-26T16:16:33+00:00",
+            "published-time": "2026-12-26T16:17:14+00:00",
             "type": "library",
             "extra": {
                 "bamarni-bin": {
@@ -1029,7 +1039,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/promises/issues",
-                "source": "https://github.com/guzzle/promises/tree/3.2.0"
+                "source": "https://github.com/guzzle/promises/tree/3.3.0"
             },
             "funding": [
                 {
@@ -1049,17 +1059,17 @@
         },
         {
             "name": "guzzlehttp/psr7",
-            "version": "3.7.0",
-            "version_normalized": "3.7.0.0",
+            "version": "3.8.0",
+            "version_normalized": "3.8.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/psr7.git",
-                "reference": "97cc897a292daba6e5d89d864d9012edb8d2d2f4"
+                "reference": "82a3b59c8ce7768139eb23cc8cf12749466f7252"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/psr7/zipball/97cc897a292daba6e5d89d864d9012edb8d2d2f4",
-                "reference": "97cc897a292daba6e5d89d864d9012edb8d2d2f4",
+                "url": "https://api.github.com/repos/guzzle/psr7/zipball/82a3b59c8ce7768139eb23cc8cf12749466f7252",
+                "reference": "82a3b59c8ce7768139eb23cc8cf12749466f7252",
                 "shasum": ""
             },
             "require": {
@@ -1085,7 +1095,8 @@
                 "ext-intl": "Convert internationalized hosts with Idna",
                 "laminas/laminas-httphandlerrunner": "Emit PSR-7 responses"
             },
-            "time": "2026-12-17T02:59:12+00:00",
+            "time": "2026-12-25T19:44:44+00:00",
+            "published-time": "2026-12-25T19:45:15+00:00",
             "type": "library",
             "extra": {
                 "bamarni-bin": {
@@ -1153,7 +1164,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/psr7/issues",
-                "source": "https://github.com/guzzle/psr7/tree/3.7.0"
+                "source": "https://github.com/guzzle/psr7/tree/3.8.0"
             },
             "funding": [
                 {
@@ -1196,6 +1207,7 @@
                 "uri-template/tests": "1.0.2"
             },
             "time": "2026-08-24T17:13:02+00:00",
+            "published-time": "2026-08-24T17:13:22+00:00",
             "type": "library",
             "extra": {
                 "bamarni-bin": {
@@ -1262,17 +1274,17 @@
         },
         {
             "name": "laravel/framework",
-            "version": "v13.48.0",
-            "version_normalized": "13.48.0.0",
+            "version": "v13.49.0",
+            "version_normalized": "13.49.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/framework.git",
-                "reference": "f0d2a18ff7f856fc4b7a3a902af1829aa1b5c29f"
+                "reference": "c784622ee7ca60c909fe97bd02acbd26bc1df6ac"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/framework/zipball/f0d2a18ff7f856fc4b7a3a902af1829aa1b5c29f",
-                "reference": "f0d2a18ff7f856fc4b7a3a902af1829aa1b5c29f",
+                "url": "https://api.github.com/repos/laravel/framework/zipball/c784622ee7ca60c909fe97bd02acbd26bc1df6ac",
+                "reference": "c784622ee7ca60c909fe97bd02acbd26bc1df6ac",
                 "shasum": ""
             },
             "require": {
@@ -1444,7 +1456,8 @@
                 "symfony/psr-http-message-bridge": "Required to use PSR-7 bridging features (^7.4 || ^8.0).",
                 "web-token/jwt-library": "Required to sign Mercure JWTs and use end-to-end encrypted channels (^4.1)."
             },
-            "time": "2026-12-16T15:02:24+00:00",
+            "time": "2026-12-22T15:23:42+00:00",
+            "published-time": "2026-12-22T15:23:52+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1532,6 +1545,7 @@
                 "ext-pcntl": "Required for the spinner to be animated."
             },
             "time": "2026-12-07T15:51:45+00:00",
+            "published-time": "2026-12-08T16:31:50+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1650,6 +1664,7 @@
                 "symfony/var-dumper": "^6.2.0|^7.0.0|^8.0.0"
             },
             "time": "2026-10-14T21:20:29+00:00",
+            "published-time": "2026-11-10T16:11:08+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1761,17 +1776,17 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.11.1",
-            "version_normalized": "2.11.1.0",
+            "version": "2.11.5",
+            "version_normalized": "2.11.5.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "8e4f42619bc20a38add5d6b901420d5fea19b98d"
+                "reference": "e2a3df68b1ab87afda1929016432f63f9c429809"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/8e4f42619bc20a38add5d6b901420d5fea19b98d",
-                "reference": "8e4f42619bc20a38add5d6b901420d5fea19b98d",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/e2a3df68b1ab87afda1929016432f63f9c429809",
+                "reference": "e2a3df68b1ab87afda1929016432f63f9c429809",
                 "shasum": ""
             },
             "require": {
@@ -1805,7 +1820,8 @@
             "suggest": {
                 "symfony/yaml": "v2.3+ required if using the Front Matter extension"
             },
-            "time": "2026-12-22T01:44:06+00:00",
+            "time": "2026-12-25T14:33:09+00:00",
+            "published-time": "2026-12-25T14:39:09+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1893,6 +1909,7 @@
                 "vimeo/psalm": "^4.7.3"
             },
             "time": "2022-12-11T20:36:23+00:00",
+            "published-time": "2022-12-11T20:36:45+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -1999,6 +2016,7 @@
                 "sabre/dav": "^4.6.0"
             },
             "time": "2026-09-02T08:00:27+00:00",
+            "published-time": "2026-09-02T08:01:40+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -2058,6 +2076,7 @@
                 "php": "^8.0.2"
             },
             "time": "2026-08-12T13:29:21+00:00",
+            "published-time": "2026-08-22T12:57:18+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -2113,6 +2132,7 @@
                 "phpunit/phpunit": "^8.5.8 || ^9.3 || ^10.0 || ^11.0 || ^12.0"
             },
             "time": "2026-07-09T11:49:27+00:00",
+            "published-time": "2026-07-09T11:50:09+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -2186,6 +2206,7 @@
                 "symfony/polyfill-intl-idn": "to handle IDN host via the Symfony polyfill if ext-intl is not present"
             },
             "time": "2026-11-28T14:19:41+00:00",
+            "published-time": "2026-11-28T14:27:14+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2278,6 +2299,7 @@
                 "symfony/polyfill-intl-idn": "to handle IDN host via the Symfony polyfill if ext-intl is not present"
             },
             "time": "2026-11-28T14:18:10+00:00",
+            "published-time": "2026-11-28T14:27:18+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2360,6 +2382,7 @@
                 "phpunit/phpunit": "^6 || ^7 || ^8 || ^9 || ^10"
             },
             "time": "2026-12-08T21:56:46+00:00",
+            "published-time": "2026-12-08T21:57:45+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2469,6 +2492,7 @@
                 "ruflin/elastica": "Allow sending log messages to an Elastic Search server"
             },
             "time": "2026-12-15T21:55:19+00:00",
+            "published-time": "2026-12-15T21:56:52+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2648,6 +2672,7 @@
                 "tracy/tracy": "^2.8"
             },
             "time": "2026-10-22T02:12:50+00:00",
+            "published-time": "2026-10-22T02:14:45+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2693,17 +2718,17 @@
         },
         {
             "name": "nette/utils",
-            "version": "v4.1.6",
-            "version_normalized": "4.1.6.0",
+            "version": "v4.1.7",
+            "version_normalized": "4.1.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/utils.git",
-                "reference": "6bf24518accf32cf845bca305e0b92078700fd01"
+                "reference": "08d394957db169a7295fcd455f63af200721610d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/utils/zipball/6bf24518accf32cf845bca305e0b92078700fd01",
-                "reference": "6bf24518accf32cf845bca305e0b92078700fd01",
+                "url": "https://api.github.com/repos/nette/utils/zipball/08d394957db169a7295fcd455f63af200721610d",
+                "reference": "08d394957db169a7295fcd455f63af200721610d",
                 "shasum": ""
             },
             "require": {
@@ -2729,7 +2754,8 @@
                 "ext-mbstring": "to use Strings::lower() etc...",
                 "ext-tokenizer": "to use Nette\\Utils\\Reflection::getUseStatements()"
             },
-            "time": "2026-10-20T17:07:56+00:00",
+            "time": "2026-12-26T19:58:23+00:00",
+            "published-time": "2026-12-26T20:01:47+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -2755,33 +2781,26 @@
                 {
                     "name": "David Grudl",
                     "homepage": "https://davidgrudl.com"
-                },
-                {
-                    "name": "Nette Community",
-                    "homepage": "https://nette.org/contributors"
                 }
             ],
-            "description": "🛠  Nette Utils: lightweight utilities for string & array manipulation, image handling, safe JSON encoding/decoding, validation, slug or strong password generating etc.",
-            "homepage": "https://nette.org",
+            "description": "🛠 Nette Utils: small, well-tested helpers you would otherwise write yourself. Strings and arrays with UTF-8 in mind, safe JSON, images, validators, the file system and more.",
+            "homepage": "https://doc.nette.org/utils",
             "keywords": [
-                "array",
-                "core",
-                "datetime",
+                "arrays",
+                "filesystem",
+                "helpers",
                 "images",
                 "json",
                 "nette",
-                "paginator",
-                "password",
-                "slugify",
-                "string",
-                "unicode",
+                "slug",
+                "strings",
                 "utf-8",
-                "utility",
+                "utilities",
                 "validation"
             ],
             "support": {
                 "issues": "https://github.com/nette/utils/issues",
-                "source": "https://github.com/nette/utils/tree/v4.1.6"
+                "source": "https://github.com/nette/utils/tree/v4.1.7"
             },
             "install-path": "../nette/utils"
         },
@@ -2876,6 +2895,7 @@
                 "thecodingmachine/phpstan-strict-rules": "^1.0.0"
             },
             "time": "2026-11-07T03:57:16+00:00",
+            "published-time": "2026-11-07T04:01:24+00:00",
             "type": "library",
             "extra": {
                 "laravel": {
@@ -2958,6 +2978,7 @@
                 "phpunit/phpunit": "^8.5.54 || ^9.6.36 || ^10.5.64 || ^11.5.56 || ^12.5.33"
             },
             "time": "2026-08-24T00:54:40+00:00",
+            "published-time": "2026-08-24T01:09:05+00:00",
             "type": "library",
             "extra": {
                 "bamarni-bin": {
@@ -3084,6 +3105,7 @@
                 "php": ">=7.4.0"
             },
             "time": "2021-11-05T16:47:00+00:00",
+            "published-time": "2021-11-05T16:53:27+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3140,6 +3162,7 @@
                 "php": ">=7.2.0"
             },
             "time": "2019-01-08T18:20:26+00:00",
+            "published-time": "2019-03-25T15:31:44+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3194,6 +3217,7 @@
                 "psr/http-message": "^1.0 || ^2.0"
             },
             "time": "2023-09-23T14:17:50+00:00",
+            "published-time": "2023-09-23T14:18:12+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3249,6 +3273,7 @@
                 "psr/http-message": "^1.0 || ^2.0"
             },
             "time": "2024-04-15T12:06:14+00:00",
+            "published-time": "2024-05-10T07:32:19+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3306,6 +3331,7 @@
                 "php": "^7.2 || ^8.0"
             },
             "time": "2023-04-04T09:54:51+00:00",
+            "published-time": "2023-04-04T09:55:35+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3362,6 +3388,7 @@
                 "php": ">=8.0.0"
             },
             "time": "2024-09-11T13:17:53+00:00",
+            "published-time": "2024-09-11T13:21:14+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3415,6 +3442,7 @@
                 "php": ">=8.0.0"
             },
             "time": "2021-10-29T13:26:27+00:00",
+            "published-time": "2021-10-29T13:27:19+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3570,6 +3598,7 @@
                 "roave/security-advisories": "dev-latest"
             },
             "time": "2025-03-22T05:38:12+00:00",
+            "published-time": "2025-03-22T05:39:22+00:00",
             "type": "library",
             "extra": {
                 "captainhook": {
@@ -3660,6 +3689,7 @@
                 "ramsey/uuid-doctrine": "Allows the use of Ramsey\\Uuid\\Uuid as Doctrine field type."
             },
             "time": "2026-11-14T23:23:20+00:00",
+            "published-time": "2026-11-14T23:35:39+00:00",
             "type": "library",
             "extra": {
                 "captainhook": {
@@ -3901,6 +3931,7 @@
                 "symfony/var-dumper": "^7.4|^8.0"
             },
             "time": "2026-12-15T14:03:18+00:00",
+            "published-time": "2026-12-16T08:38:58+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -3975,6 +4006,7 @@
                 "php": ">=8.4.1"
             },
             "time": "2026-12-10T11:03:41+00:00",
+            "published-time": "2026-12-10T12:17:37+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4135,6 +4167,7 @@
                 "symfony/webpack-encore-bundle": "^1.0|^2.0"
             },
             "time": "2026-12-14T17:05:42+00:00",
+            "published-time": "2026-12-16T08:38:00+00:00",
             "bin": [
                 "Resources/bin/patch-type-declarations"
             ],
@@ -4229,6 +4262,7 @@
                 "symfony/var-dumper": "^7.4|^8.0"
             },
             "time": "2026-12-05T12:51:48+00:00",
+            "published-time": "2026-12-10T12:18:04+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4298,6 +4332,7 @@
                 "psr/event-dispatcher": "^1"
             },
             "time": "2026-09-16T14:15:10+00:00",
+            "published-time": "2026-11-04T11:25:36+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -4383,6 +4418,7 @@
                 "symfony/filesystem": "^7.4|^8.0"
             },
             "time": "2026-12-14T11:32:11+00:00",
+            "published-time": "2026-12-16T08:38:22+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4468,6 +4504,7 @@
                 "symfony/rate-limiter": "^7.4|^8.0"
             },
             "time": "2026-12-16T07:35:04+00:00",
+            "published-time": "2026-12-16T08:39:52+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4594,6 +4631,7 @@
                 "twig/twig": "^3.21|^4.0"
             },
             "time": "2026-12-16T08:36:26+00:00",
+            "published-time": "2026-12-16T08:39:36+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4688,6 +4726,7 @@
                 "symfony/webhook": "^8.2"
             },
             "time": "2026-12-15T18:50:07+00:00",
+            "published-time": "2026-12-16T08:38:30+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4780,6 +4819,7 @@
                 "symfony/process": "For PGP/MIME signing and encryption support"
             },
             "time": "2026-12-16T07:35:04+00:00",
+            "published-time": "2026-12-16T08:39:23+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -4858,6 +4898,7 @@
                 "ext-ctype": "For best performance"
             },
             "time": "2026-04-10T16:19:22+00:00",
+            "published-time": "2026-04-26T14:44:50+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -4944,6 +4985,7 @@
                 "ext-deepclone": "For best performance"
             },
             "time": "2026-12-05T08:29:24+00:00",
+            "published-time": "2026-12-05T15:40:29+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -5031,6 +5073,7 @@
                 "ext-intl": "For best performance"
             },
             "time": "2026-12-05T12:29:26+00:00",
+            "published-time": "2026-12-05T15:40:28+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -5117,6 +5160,7 @@
                 "ext-intl": "For best performance"
             },
             "time": "2026-09-23T14:40:04+00:00",
+            "published-time": "2026-09-30T10:23:39+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -5206,6 +5250,7 @@
                 "ext-intl": "For best performance"
             },
             "time": "2026-09-23T22:02:09+00:00",
+            "published-time": "2026-09-30T10:23:47+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -5468,6 +5513,7 @@
                 "php": ">=7.2"
             },
             "time": "2026-09-25T15:50:05+00:00",
+            "published-time": "2026-09-30T10:23:32+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -5551,6 +5597,7 @@
                 "php": ">=7.2"
             },
             "time": "2026-09-23T22:01:09+00:00",
+            "published-time": "2026-09-30T10:23:33+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -5634,6 +5681,7 @@
                 "php": ">=7.2"
             },
             "time": "2026-10-30T15:20:09+00:00",
+            "published-time": "2026-11-15T14:20:22+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -5717,6 +5765,7 @@
                 "php": ">=7.2"
             },
             "time": "2026-12-05T12:28:43+00:00",
+            "published-time": "2026-12-05T15:40:21+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -5894,6 +5943,7 @@
                 "symfony/dependency-injection": "^8.1"
             },
             "time": "2026-12-15T16:58:10+00:00",
+            "published-time": "2026-12-16T08:39:58+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -5981,6 +6031,7 @@
                 "symfony/yaml": "^7.4|^8.0"
             },
             "time": "2026-12-16T07:35:04+00:00",
+            "published-time": "2026-12-16T08:39:32+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -6060,6 +6111,7 @@
                 "ext-psr": "<1.1|>=2"
             },
             "time": "2026-10-20T17:38:25+00:00",
+            "published-time": "2026-11-04T11:25:33+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -6159,6 +6211,7 @@
                 "symfony/var-exporter": "^7.4|^8.0"
             },
             "time": "2026-12-15T16:58:10+00:00",
+            "published-time": "2026-12-16T08:39:13+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -6437,6 +6490,7 @@
                 "symfony/http-kernel": "^7.4|^8.0"
             },
             "time": "2026-12-05T09:25:43+00:00",
+            "published-time": "2026-12-10T12:19:39+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -6527,6 +6581,7 @@
                 "twig/twig": "^3.12|^4.0"
             },
             "time": "2026-11-28T16:34:09+00:00",
+            "published-time": "2026-12-10T12:18:55+00:00",
             "bin": [
                 "Resources/bin/var-dump-server"
             ],
@@ -6613,6 +6668,7 @@
                 "phpunit/phpunit": "^8.5.21 || ^9.5.10"
             },
             "time": "2025-12-02T11:56:42+00:00",
+            "published-time": "2025-12-11T21:29:16+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -6677,6 +6733,7 @@
                 "ext-filter": "Required to use the boolean validator."
             },
             "time": "2026-11-23T00:53:11+00:00",
+            "published-time": "2026-11-23T00:53:39+00:00",
             "type": "library",
             "extra": {
                 "bamarni-bin": {
@@ -6733,17 +6790,17 @@
         },
         {
             "name": "voku/portable-ascii",
-            "version": "2.1.1",
-            "version_normalized": "2.1.1.0",
+            "version": "2.1.2",
+            "version_normalized": "2.1.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/voku/portable-ascii.git",
-                "reference": "8e1051fe39379367aecf014f41744ce7539a856f"
+                "reference": "50c513ec5ab7a47b81b6fce04a61eba791f37f55"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/voku/portable-ascii/zipball/8e1051fe39379367aecf014f41744ce7539a856f",
-                "reference": "8e1051fe39379367aecf014f41744ce7539a856f",
+                "url": "https://api.github.com/repos/voku/portable-ascii/zipball/50c513ec5ab7a47b81b6fce04a61eba791f37f55",
+                "reference": "50c513ec5ab7a47b81b6fce04a61eba791f37f55",
                 "shasum": ""
             },
             "require": {
@@ -6755,7 +6812,8 @@
             "suggest": {
                 "ext-intl": "Use Intl for transliterator_transliterate() support"
             },
-            "time": "2026-04-26T05:33:54+00:00",
+            "time": "2026-12-27T14:30:30+00:00",
+            "published-time": "2026-12-27T15:45:28+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -6782,7 +6840,7 @@
             ],
             "support": {
                 "issues": "https://github.com/voku/portable-ascii/issues",
-                "source": "https://github.com/voku/portable-ascii/tree/2.1.1"
+                "source": "https://github.com/voku/portable-ascii/tree/2.1.2"
             },
             "funding": [
                 {
