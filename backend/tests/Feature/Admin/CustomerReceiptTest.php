@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Models\Customer;
+use App\Models\CustomerReceipt;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\SalesChannel;
@@ -244,7 +245,7 @@ class CustomerReceiptTest extends ApiTestCase
             'reversal_reason' => 'واریز اشتباه تکراری',
         ]);
         $this->assertNotNull(
-            \App\Models\CustomerReceipt::query()->findOrFail($receiptId)->reversed_at,
+            CustomerReceipt::query()->findOrFail($receiptId)->reversed_at,
         );
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->id,
