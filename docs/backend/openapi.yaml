@@ -1265,6 +1265,57 @@ paths:
       responses:
         '201':
           description: Created customer
+  /admin/customers/{customer}/receipts:
+    get:
+      summary: List customer receipts
+      description: Returns immutable manual receipts and their invoice allocations, with allocated_total and unallocated_credit.
+      parameters:
+        - name: customer
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Receipts with running totals
+    post:
+      summary: Record a customer receipt and allocate it to invoices
+      description: >-
+        Admin-only. Creates an immutable receipt and one paid manual_receipt ledger row per
+        allocation. Allocation cannot exceed the invoice remaining balance; a repeated
+        idempotency_key returns the existing receipt. Unallocated amount stays as customer credit.
+      parameters:
+        - name: customer
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, tender, allocations]
+              properties:
+                amount: { type: integer, minimum: 1 }
+                tender: { type: string, enum: [cash, pos, online, other] }
+                reference: { type: string, maxLength: 128 }
+                note: { type: string, maxLength: 1000 }
+                received_at: { type: string, format: date-time }
+                idempotency_key: { type: string, maxLength: 128 }
+                allocations:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [order_id, amount]
+                    properties:
+                      order_id: { type: integer }
+                      amount: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Receipt, created flag and updated financial_summary
+        '422':
+          description: Allocation exceeds the remaining balance or belongs to another customer
   /admin/sms/campaigns:
     get:
       summary: List SMS campaigns

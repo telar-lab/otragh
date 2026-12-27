@@ -1,10 +1,13 @@
-## [Unreleased] — مدل نمونهٔ یکتای تب Workspace و جداسازی پیش‌نویس POS (#269، گام اول و دوم) — 2026-12-27
+## [Unreleased] — دفتر دریافت و فروش نسیه (#270، گام اول) — 2026-12-27
 
-- `adminPosDraftStorageKey`، `readAdminPosDraft`، `saveAdminPosDraft` و `clearAdminPosDraft` در `src/utils/posDraftStorage.ts` پارامتر اختیاری `instanceId` گرفتند تا هر نمونهٔ مستقل تب POS پیش‌نویس خودش را در `sessionStorage` نگه دارد. نمونهٔ پیش‌فرض همان کلید قدیمی `otragh:admin:pos-draft:v1:<admin>` را حفظ می‌کند.
-- ماژول جدید `src/api/adminWorkspaceTabs.ts` هویت تب را از «نوع بخش» به «نمونهٔ یکتا» می‌برد: `openSectionTab`، `focusSectionTab`، `closeTab`، `reorderTabs`، `tabLabel` با شمارهٔ فارسی، سقف ۱۲ تب و اعتبارسنجی شناسه (`pos-1`، `pos-2`). کلیک دوبارهٔ یک مسیر تب تکراری نمی‌سازد.
-- ۳ تست در `src/posDraftStorage.test.ts` و ۷ تست در `src/api/adminWorkspaceTabs.test.ts`؛ `npm test` = ۲۰۰ سبز / ۴۶ suite؛ `npm run lint` و `npm run build` سبز.
-- ادغام‌ها روی `develop`: PR #323 (squash) = `3d34e1201f9cdb442438d5f015f2d9c80d332e50`؛ PR #326 (squash) = `3d9591e9ab76050074478631a436d9fceb2a79e6`.
-- **رفتار فعلی پنل تغییر نکرده است:** مدل تب هنوز در `AdminDashboard.tsx` وصل نشده و state زندهٔ POS (سبد، مشتری، تخفیف، پرداخت، ارسال، کلید idempotency) به‌ازای نمونه جدا نشده؛ بدون آن دو تب POS همان سبد را نشان می‌دهند. باقی‌ماندهٔ #269 باز است.
+- ستون `orders.settlement_terms` (`immediate` | `deferred`) اضافه شد. ثبت سفارش POS حالا می‌تواند `settlement_terms=deferred` بگیرد؛ در این حالت هیچ Payment فوری ساخته نمی‌شود و فاکتور به‌عنوان مانده بدهی نگه داشته می‌شود.
+- جدول‌های `customer_receipts` و `customer_receipt_allocations` ساخته شدند: هر دریافت مبلغ، روش (نقدی/کارت‌خوان/آنلاین/سایر)، مرجع، توضیح، زمان، عامل ثبت و کلید idempotency دارد و به یک یا چند فاکتور تخصیص می‌یابد.
+- هر تخصیص یک ردیف `payments` با `provider=manual_receipt` و وضعیت `paid` می‌سازد؛ بنابراین `paid_amount`، `outstanding_amount` و گزارش‌ها یک تعریف واحد دارند و مبلغ دریافت‌شده به‌صورت دستی روی Customer نوشته نمی‌شود.
+- محدودیت‌ها: تخصیص بیش از مانده فاکتور، فاکتور مشتری دیگر، فاکتور لغو/باطل و تکرار کلید idempotency به‌درستی کنترل می‌شوند؛ دریافت جزئی مجاز است و مبلغ تخصیص‌نیافته به‌عنوان اعتبار مشتری گزارش می‌شود.
+- `CustomerFinancialSummary` و `Order::hasUnreconciledLegacyPosTender` فاکتور `deferred` را بدهی واقعی می‌شناسند، نه «مبلغ نامشخص قدیمی».
+- APIهای جدید: `GET/POST /api/v1/admin/customers/{customer}/receipts`؛ پنل مشتری در ادمین بخش «دریافت و تسویه» و کلید «فروش نسیه» در POS اضافه شد.
+- تست‌ها: ۸ تست Feature جدید در `CustomerReceiptTest` (دریافت کامل/جزئی، تخصیص بیش از مانده، idempotency، فاکتور مشتری دیگر، تفکیک بدهی نسیه از legacy و ساخت سفارش نسیه)؛ `npm test` = ۲۰۴ سبز، `npm run lint` و `npm run build` سبز، Pint و PHPStan بدون خطا.
+- **باقی‌ماندهٔ #270:** برگشت/ابطال رسید، صفحهٔ تطبیق سوابق قدیمی و سررسید/سن بدهی هنوز پیاده نشده و برچسب Issue باز است.
 
 ---
 

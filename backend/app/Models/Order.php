@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property OrderStatus $status
  * @property OrderType $order_type
  * @property PaymentMethod $payment_method
+ * @property string $settlement_terms
  * @property int $subtotal
  * @property int $discount_amount
  * @property int $tax_amount
@@ -78,6 +79,7 @@ class Order extends Model
         'status',
         'order_type',
         'payment_method',
+        'settlement_terms',
         'is_snappfood',
         'subtotal',
         'discount_amount',
@@ -232,6 +234,10 @@ class Order extends Model
      */
     public function hasUnreconciledLegacyPosTender(): bool
     {
+        if ($this->isDeferredSettlement()) {
+            return false;
+        }
+
         $isManualTender = in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)
             || ($this->payment_method === PaymentMethod::CardToCard && (bool) $this->is_snappfood);
 
@@ -252,6 +258,11 @@ class Order extends Model
             : $this->salesChannel()->first();
 
         return $channel?->code === 'pos';
+    }
+
+    public function isDeferredSettlement(): bool
+    {
+        return $this->settlement_terms === 'deferred';
     }
 
     public function remainingAmount(): ?int

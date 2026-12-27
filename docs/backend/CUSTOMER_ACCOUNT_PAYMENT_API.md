@@ -17,7 +17,15 @@ Use existing routes/contracts and avoid a parallel payment architecture. Update 
 - `order_count`: all customer orders, including cancelled/voided history.
 - `order_value`: invoice value for non-cancelled/non-voided orders.
 - `paid_amount`: amounts represented by `payments.status=paid` in the Payment ledger.
-- `outstanding_amount`: active invoice balance where payment evidence exists or the order is not a legacy POS tender awaiting reconciliation.
+- `outstanding_amount`: active invoice balance where payment evidence exists or the order is not a legacy POS tender awaiting reconciliation. Deferred (credit) invoices with `orders.settlement_terms=deferred` are always shown here until a receipt is allocated.
+
+## Manual receipts (admin)
+
+- `GET /api/v1/admin/customers/{customer}/receipts` lists immutable receipts, their invoice allocations, `allocated_total` and `unallocated_credit`.
+- `POST /api/v1/admin/customers/{customer}/receipts` records one receipt (`amount`, `tender`, optional `reference`, `note`, `received_at`, `idempotency_key`) and allocates it to one or more invoices (`allocations[]`).
+- Every allocation writes a paid `payments` row with `provider=manual_receipt`; the receipt itself is never edited or deleted. Allocation is rejected when it exceeds the invoice remaining balance, belongs to another customer, or targets a cancelled/voided invoice.
+- A repeated `idempotency_key` for the same customer returns the existing receipt instead of creating a second one.
+- Partial receipts are allowed; the unallocated part is reported as customer credit and is not counted as paid invoice revenue.
 - `legacy_pos_unreconciled_amount`: historical POS cash/card-reader invoice value with no Payment ledger row. This is neither counted as verified paid revenue nor exposed as customer debt until separately reconciled.
 
 `GET /orders` customer invoice summaries now include `payment_status`, `paid_amount`, `remaining_amount` and `payment_reconciliation_required`. For historical POS cash/card-reader orders with no Payment row, the status is `unknown`, remaining amount is null, and reconciliation is explicitly flagged. A payment method alone is never treated as proof of settlement.

@@ -25,6 +25,7 @@ class StoreAdminOrderRequest extends FormRequest
             'discount' => ['sometimes', 'integer', 'min:0'],
             'coupon_code' => ['sometimes', 'nullable', 'string', 'max:64'],
             'payment_method' => ['required', Rule::in(['online', 'pos', 'cash', 'card_to_card'])],
+            'settlement_terms' => ['sometimes', Rule::in(['immediate', 'deferred'])],
             'is_snappfood' => ['sometimes', 'boolean'],
             'delivery_fee' => ['sometimes', 'integer', 'min:0'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -39,6 +40,10 @@ class StoreAdminOrderRequest extends FormRequest
 
             if ($isSnappfood && $method !== 'online') {
                 $validator->errors()->add('payment_method', 'A Snappfood order must use the online payment classification.');
+            }
+
+            if ($isSnappfood && $this->input('settlement_terms') === 'deferred') {
+                $validator->errors()->add('settlement_terms', 'A Snappfood order cannot be created as a deferred invoice.');
             }
 
             if ($method === 'card_to_card') {
