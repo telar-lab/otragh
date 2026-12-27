@@ -273,6 +273,7 @@ final class OrderService
                 'status' => OrderStatus::Confirmed,
                 'order_type' => OrderType::Immediate,
                 'payment_method' => $paymentMethod,
+                'settlement_terms' => ($input['settlement_terms'] ?? 'immediate') === 'deferred' ? 'deferred' : 'immediate',
                 'is_snappfood' => $isSnappfood,
                 'subtotal' => $subtotal,
                 'discount_amount' => $discount,
@@ -698,6 +699,12 @@ final class OrderService
     private function recordPosPayment(Order $order, User $actor): void
     {
         if (SalesChannel::query()->whereKey($order->sales_channel_id)->value('code') !== 'pos') {
+            return;
+        }
+
+        // A deferred (credit) invoice is intentionally unpaid until an operator
+        // records a customer receipt against it.
+        if ($order->isDeferredSettlement()) {
             return;
         }
 

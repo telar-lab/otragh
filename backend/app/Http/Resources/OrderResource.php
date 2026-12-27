@@ -36,6 +36,7 @@ class OrderResource extends JsonResource
             'status' => $this->status->value,
             'order_type' => $this->order_type->value,
             'payment_method' => $this->payment_method->value,
+            'settlement_terms' => $this->settlement_terms ?? 'immediate',
             'payment_status' => $this->hasUnreconciledLegacyPosTender() ? 'unknown' : $this->effectivePaymentStatus()->value,
             'paid_amount' => $this->paidAmount(),
             'remaining_amount' => $this->remainingAmount(),

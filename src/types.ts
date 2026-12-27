@@ -402,6 +402,7 @@ export interface Order {
   deliveryFee: number;
   totalAmount: number;
   paymentMethod: 'cash' | 'pos' | 'online' | 'card_to_card';
+  settlementTerms?: 'immediate' | 'deferred';
   paymentStatus?: PaymentStatus | string;
   paidAmount?: number;
   remainingAmount?: number;

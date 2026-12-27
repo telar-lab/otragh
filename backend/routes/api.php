@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Admin\AuditLogController as AdminAuditLogControl
 use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentController;
 use App\Http\Controllers\Api\V1\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\CustomerController as AdminCustomerController;
+use App\Http\Controllers\Api\V1\Admin\CustomerReceiptController as AdminCustomerReceiptController;
 use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\DiscountCodeController as AdminDiscountCodeController;
 use App\Http\Controllers\Api\V1\Admin\InventoryController as AdminInventoryController;
@@ -190,6 +191,8 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/customers/{customer}', [AdminCustomerController::class, 'destroy']);
             Route::post('/customers/{customer}/merge', [AdminCustomerController::class, 'merge']);
             Route::get('/customers/{customer}/orders', [AdminCustomerController::class, 'orders']);
+            Route::get('/customers/{customer}/receipts', [AdminCustomerReceiptController::class, 'index']);
+            Route::post('/customers/{customer}/receipts', [AdminCustomerReceiptController::class, 'store']);
             Route::get('/customers/{customer}/snappfood-discount', [AdminSnappFoodDiscountController::class, 'customerActive']);
             Route::get('/snappfood-discounts', [AdminSnappFoodDiscountController::class, 'index']);
             Route::get('/discount-codes', [AdminDiscountCodeController::class, 'index']);

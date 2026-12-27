@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatMoney, type MoneyUnit } from '../utils/currency';
+import {
+  RECEIPT_TENDER_LABELS,
+  listCustomerReceipts,
+  recordCustomerReceipt,
+  type ApiCustomerReceipt,
+  type CustomerReceipt,
+} from '../api/adminReceipts';
+
+interface ReceiptOrderOption {
+  id: string;
+  label: string;
+  remaining: number;
+}
+
+interface Props {
+  customerId: number | string;
+  orders: ReceiptOrderOption[];
+  displayUnit: MoneyUnit;
+  onRecorded?: () => void;
+}
+
+function createKey(): string {
+  return `receipt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecorded }: Props) {
+  const [receipts, setReceipts] = useState<CustomerReceipt[]>([]);
+  const [unallocatedCredit, setUnallocatedCredit] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [tender, setTender] = useState<ApiCustomerReceipt['tender']>('cash');
+  const [orderId, setOrderId] = useState('');
+  const [reference, setReference] = useState('');
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const unpaidOrders = useMemo(
+    () => orders.filter((order) => order.remaining > 0),
+    [orders],
+  );
+
+  const load = useCallback(async () => {
+    if (typeof customerId !== 'number' && !customerId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await listCustomerReceipts(customerId);
+      setReceipts(result.receipts);
+      setUnallocatedCredit(result.unallocatedCredit);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'دریافت فهرست تسویه‌ها ناموفق بود.');
+    } finally {
+      setLoading(false);
+    }
+  }, [customerId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const selectedOrder = unpaidOrders.find((order) => order.id === orderId) ?? null;
+  const numericAmount = Number(amount.replace(/[^\d]/g, ''));
+  const canSubmit = numericAmount > 0
+    && selectedOrder !== null
+    && numericAmount <= selectedOrder.remaining
+    && !submitting;
+
+  const submit = async () => {
+    if (!canSubmit || selectedOrder === null) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await recordCustomerReceipt(customerId, {
+        amount: numericAmount,
+        tender,
+        reference,
+        note,
+        idempotencyKey: createKey(),
+        allocations: [{ orderId: Number(selectedOrder.id), amount: numericAmount }],
+      });
+      setAmount('');
+      setReference('');
+      setNote('');
+      await load();
+      onRecorded?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ثبت دریافت ناموفق بود.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h5 className="text-[11px] font-extrabold text-slate-800">دریافت و تسویه</h5>
+        {unallocatedCredit > 0 && (
+          <span className="text-[10px] font-bold rounded-md bg-amber-100 text-amber-800 px-2 py-0.5">
+            اعتبار بدون تخصیص: {formatMoney(unallocatedCredit, displayUnit)}
+          </span>
+        )}
+      </div>
+
+      {loading ? (
+        <p className="text-[10px] text-slate-400">در حال بارگذاری…</p>
+      ) : receipts.length === 0 ? (
+        <p className="text-[10px] text-slate-400">هنوز دریافتی برای این مشتری ثبت نشده است.</p>
+      ) : (
+        <ul className="space-y-1.5 max-h-40 overflow-auto pl-1">
+          {receipts.map((receipt) => (
+            <li key={receipt.id} className="rounded-lg bg-white border border-slate-100 px-2.5 py-1.5 text-[10px]">
+              <div className="flex items-center justify-between font-bold text-slate-700">
+                <span>{formatMoney(receipt.amount, displayUnit)} · {RECEIPT_TENDER_LABELS[receipt.tender]}</span>
+                <span className="text-slate-400 font-normal">{receipt.receivedAt}</span>
+              </div>
+              {receipt.reference && <div className="text-slate-500">مرجع: {receipt.reference}</div>}
+              <div className="text-slate-500">
+                تخصیص به {receipt.allocations.length.toLocaleString('fa-IR')} فاکتور
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {unpaidOrders.length === 0 ? (
+        <p className="text-[10px] font-bold text-emerald-700">فاتور پرداخت‌نشده‌ای برای این مشتری نیست.</p>
+      ) : (
+        <div className="space-y-2">
+          <select
+            value={orderId}
+            onChange={(e) => setOrderId(e.target.value)}
+            className="w-full bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
+          >
+            <option value="">انتخاب فاکتور بدهکار…</option>
+            {unpaidOrders.map((order) => (
+              <option key={order.id} value={order.id}>
+                {order.label} · مانده {formatMoney(order.remaining, displayUnit)}
+              </option>
+            ))}
+          </select>
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              inputMode="numeric"
+              placeholder="مبلغ دریافت"
+              className="bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
+            />
+            <select
+              value={tender}
+              onChange={(e) => setTender(e.target.value as ApiCustomerReceipt['tender'])}
+              className="bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
+            >
+              {(Object.keys(RECEIPT_TENDER_LABELS) as Array<ApiCustomerReceipt['tender']>).map((key) => (
+                <option key={key} value={key}>{RECEIPT_TENDER_LABELS[key]}</option>
+              ))}
+            </select>
+          </div>
+          <input
+            value={reference}
+            onChange={(e) => setReference(e.target.value)}
+            placeholder="شماره مرجع (اختیاری)"
+            className="w-full bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px]"
+          />
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="توضیح (اختیاری)"
+            className="w-full bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px]"
+          />
+          {numericAmount > 0 && selectedOrder !== null && numericAmount > selectedOrder.remaining && (
+            <p className="text-[10px] font-bold text-rose-600">مبلغ از مانده فاکتور بیشتر است.</p>
+          )}
+          {error && <p className="text-[10px] font-bold text-rose-600">{error}</p>}
+          <button
+            type="button"
+            disabled={!canSubmit}
+            onClick={() => void submit()}
+            className="w-full rounded-lg bg-emerald-600 text-white py-2 text-[11px] font-extrabold disabled:opacity-50"
+          >
+            {submitting ? 'در حال ثبت…' : 'ثبت دریافت'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
