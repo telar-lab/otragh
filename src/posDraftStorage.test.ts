@@ -5,6 +5,7 @@ import {
   DEFAULT_POS_INSTANCE_ID,
   adminPosDraftStorageKey,
   clearAdminPosDraft,
+  clearAllAdminPosDrafts,
   readAdminPosDraft,
   saveAdminPosDraft,
   type PosDraftStorage,
@@ -199,5 +200,27 @@ describe('admin POS draft session storage', () => {
     saveAdminPosDraft('admin-7', { ...validDraft, customerId: '', items: [] }, 1000, storage);
 
     assert.equal(storage.getItem(key), null);
+  });
+
+  it('clears every workspace instance draft of one admin on logout', () => {
+    const values = new Map<string, string>();
+    const storage = {
+      get length() { return values.size; },
+      key: (index: number) => Array.from(values.keys())[index] ?? null,
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+      clear: () => { values.clear(); },
+    };
+
+    saveAdminPosDraft('admin-7', { ...validDraft, customerId: 'customer-1' }, 1000, storage);
+    saveAdminPosDraft('admin-7', { ...validDraft, customerId: 'customer-2' }, 1000, storage, 'pos-2');
+    saveAdminPosDraft('admin-9', { ...validDraft, customerId: 'customer-3' }, 1000, storage);
+
+    clearAllAdminPosDrafts('admin-7', storage);
+
+    assert.equal(readAdminPosDraft('admin-7', 1000, storage), null);
+    assert.equal(readAdminPosDraft('admin-7', 1000, storage, 'pos-2'), null);
+    assert.equal(readAdminPosDraft('admin-9', 1000, storage)?.customerId, 'customer-3');
   });
 });

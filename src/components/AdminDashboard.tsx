@@ -23,7 +23,25 @@ import { getPersianDate, getPersianDateTime } from '../data/initialData';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { PersianBirthDatePicker } from './PersianBirthDatePicker';
-import { ADMIN_BROWSER_TAB_STRIP_CLASSES, formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, resolvePosCouponDiscount, filterOrdersByDashboardRange, getDashboardOrdersForDisplay, aggregateSoldMenuItems, computePaymentGatewayShares, computeNextTabsAfterClose, type DashboardDateFilter, type DiscountMode } from '../utils';
+import { ADMIN_BROWSER_TAB_STRIP_CLASSES, formatBirthDateInput, formatNumericIdentifier, formatPersianOrderDateTime, formatIranDateTimeParts, logFormError, normalizeBirthDateForApi, normalizePersianString, normalizePhoneForSearch, customerMatchesSearchQuery, filterCustomersForCrm, mergeCustomerSearchResults, orderBelongsToCustomer, mergeCustomerOrdersAndHydrateCache, normalizeDateDigits, calculateOrderTotals, getCategoryColorStyles, resolveOrderDiscountAmount, resolvePosCouponDiscount, filterOrdersByDashboardRange, getDashboardOrdersForDisplay, aggregateSoldMenuItems,   computePaymentGatewayShares, type DashboardDateFilter, type DiscountMode } from '../utils';
+import {
+  canOpenMoreTabs,
+  closeTab,
+  openSectionTab,
+  reorderTabs,
+  sectionOfTab,
+  tabLabel,
+  type AdminWorkspaceTab,
+} from '../api/adminWorkspaceTabs';
+import {
+  createEmptyPosInstance,
+  deletePosInstance,
+  getPosInstance,
+  posDraftInstanceId,
+  setPosInstance,
+  type PosInstanceState,
+  type PosInstanceStateMap,
+} from '../api/adminPosInstances';
 import { normalizePaymentStatus } from '../utils/paymentStatus';
 import {
   currencyLabel,
@@ -95,7 +113,7 @@ import {
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { useAppRoute, navigate } from '../router';
 import { useAsyncAction, useRowAsyncAction, createIdempotencyKey } from './AsyncAction';
-import { clearAdminPosDraft, readAdminPosDraft, saveAdminPosDraft } from '../utils/posDraftStorage';
+import { clearAdminPosDraft, clearAllAdminPosDrafts, readAdminPosDraft, saveAdminPosDraft } from '../utils/posDraftStorage';
 import {
   SNAPFOOD_CUSTOMER_FIELDS_ENABLED,
   CARD_TO_CARD_ENABLED,
@@ -289,18 +307,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     () => Boolean(initialPosDraft?.items.length),
   );
   const displayUnit = resolveDisplayMoneyUnit(settings);
-  const [activeTab, setActiveTab] = useState<AdminTab>(route.adminTab || 'reports');
+  const initialAdminSection: AdminTab = route.adminTab || 'reports';
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialAdminSection);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
   const [dashboardApi, setDashboardApi] = useState<AdminDashboardData | null>(null);
   const [dashboardApiFailed, setDashboardApiFailed] = useState(false);
 
-  // Browser-style Multi-Tab Workspace state
-  const [openTabs, setOpenTabs] = useState<AdminTab[]>(() => [route.adminTab || 'reports']);
+  // Browser-style Multi-Tab Workspace state. A tab is a unique instance, not a
+  // section, so several POS workspaces can stay open side by side (#269).
+  const [workspaceTabs, setWorkspaceTabs] = useState<AdminWorkspaceTab[]>(() => [
+    { id: `${initialAdminSection}-1`, section: initialAdminSection },
+  ]);
+  const [activeTabId, setActiveTabId] = useState<string>(() => `${initialAdminSection}-1`);
   const [isNewTabScreen, setIsNewTabScreen] = useState<boolean>(false);
   const [showNewTabPicker, setShowNewTabPicker] = useState<boolean>(false);
-  const [draggedTab, setDraggedTab] = useState<AdminTab | null>(null);
-  const [dragOverTab, setDragOverTab] = useState<AdminTab | null>(null);
+  const [draggedTab, setDraggedTab] = useState<string | null>(null);
+  const [dragOverTab, setDragOverTab] = useState<string | null>(null);
   const newTabPickerRef = useRef<HTMLDivElement | null>(null);
+
+  // The POS editor is a single live form. These refs connect tab switching to
+  // the per-instance snapshots kept next to the POS state below.
+  const capturePosStateRef = useRef<() => void>(() => {});
+  const restorePosStateRef = useRef<(tabId: string) => void>(() => {});
+  const clearPosInstanceStateRef = useRef<(tabId: string) => void>(() => {});
 
   const ADMIN_SECTION_TITLES: Record<AdminTab, string> = {
     reports: 'داشبورد و گزارشات',
@@ -348,64 +377,111 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
   }, [showNewTabPicker]);
 
-  const focusAdminBrowserTab = useCallback((tab: AdminTab) => {
-    setOpenTabs(prev => (prev.includes(tab) ? prev : [...prev, tab]));
+  const openAdminBrowserTab = useCallback((section: AdminTab) => {
+    if (!canOpenMoreTabs(workspaceTabs)) {
+      setAdminToast({ message: 'حداکثر ۱۲ تب باز است؛ برای باز کردن تب جدید یکی را ببندید.', type: 'error' });
+      return;
+    }
+    capturePosStateRef.current();
+    const opened = openSectionTab(workspaceTabs, section);
+    setWorkspaceTabs(opened.tabs);
+    setActiveTabId(opened.tabId);
+    setActiveTab(section);
     setIsNewTabScreen(false);
     setShowNewTabPicker(false);
-    setActiveTab(tab);
-    navigate('/admin/' + tab);
-  }, []);
+    setSelectedCustomerDetail(null);
+    setMobileMenuOpen(false);
+    restorePosStateRef.current(opened.tabId);
+    navigate('/admin/' + section);
+  }, [workspaceTabs]);
 
-  const closeAdminBrowserTab = useCallback((tab: AdminTab) => {
-    const result = computeNextTabsAfterClose({
-      openTabs,
-      closedTab: tab,
-      activeTab,
-      isNewTabScreen,
-    });
-    if (!result.changed) return;
-    setOpenTabs(result.nextOpenTabs);
-    setIsNewTabScreen(result.nextIsNewTabScreen);
-    if (result.shouldNavigateToActive) {
-      setActiveTab(result.nextActiveTab);
-      navigate('/admin/' + result.nextActiveTab);
+  const focusWorkspaceTab = useCallback((tabId: string) => {
+    if (tabId === activeTabId && !isNewTabScreen) return;
+    const section = sectionOfTab(workspaceTabs, tabId);
+    if (!section) return;
+    capturePosStateRef.current();
+    setActiveTabId(tabId);
+    setActiveTab(section);
+    setIsNewTabScreen(false);
+    setShowNewTabPicker(false);
+    setSelectedCustomerDetail(null);
+    setMobileMenuOpen(false);
+    restorePosStateRef.current(tabId);
+    navigate('/admin/' + section);
+  }, [activeTabId, isNewTabScreen, workspaceTabs]);
+
+  const focusAdminBrowserTab = useCallback((section: AdminTab) => {
+    const existing = workspaceTabs.find(tab => tab.section === section);
+    if (existing) {
+      focusWorkspaceTab(existing.id);
+      return;
     }
-  }, [openTabs, activeTab, isNewTabScreen]);
+    openAdminBrowserTab(section);
+  }, [workspaceTabs, focusWorkspaceTab, openAdminBrowserTab]);
+
+  const closeAdminBrowserTab = useCallback((tabId: string) => {
+    const closingActive = tabId === activeTabId && !isNewTabScreen;
+    if (closingActive) capturePosStateRef.current();
+    clearPosInstanceStateRef.current(tabId);
+    const result = closeTab(workspaceTabs, tabId);
+    if (result.tabs.length === workspaceTabs.length) return;
+    setWorkspaceTabs(result.tabs);
+    if (result.nextTabId === null) {
+      setIsNewTabScreen(true);
+      return;
+    }
+    if (!closingActive && !isNewTabScreen) return;
+    const nextSection = sectionOfTab(result.tabs, result.nextTabId);
+    if (!nextSection) return;
+    setActiveTabId(result.nextTabId);
+    setActiveTab(nextSection);
+    setIsNewTabScreen(false);
+    restorePosStateRef.current(result.nextTabId);
+    navigate('/admin/' + nextSection);
+  }, [activeTabId, isNewTabScreen, workspaceTabs]);
 
   const closeOtherAdminBrowserTabs = useCallback(() => {
     if (isNewTabScreen) return;
-    setOpenTabs([activeTab]);
-  }, [activeTab, isNewTabScreen]);
+    for (const tab of workspaceTabs) {
+      if (tab.id !== activeTabId) clearPosInstanceStateRef.current(tab.id);
+    }
+    setWorkspaceTabs(prev => prev.filter(tab => tab.id === activeTabId));
+  }, [activeTabId, isNewTabScreen, workspaceTabs]);
 
-  const reorderAdminTabs = useCallback((sourceTab: AdminTab, targetTab: AdminTab) => {
-    if (sourceTab === targetTab) return;
-    setOpenTabs(prev => {
-      const fromIdx = prev.indexOf(sourceTab);
-      const toIdx = prev.indexOf(targetTab);
-      if (fromIdx === -1 || toIdx === -1) return prev;
-      const next = [...prev];
-      const [moved] = next.splice(fromIdx, 1);
-      next.splice(toIdx, 0, moved);
-      return next;
-    });
+  const reorderAdminTabs = useCallback((sourceTabId: string, targetTabId: string) => {
+    setWorkspaceTabs(prev => reorderTabs(prev, sourceTabId, targetTabId));
   }, []);
 
   useEffect(() => {
-    if (route.view === 'admin' && route.adminTab) {
-      setActiveTab(route.adminTab);
+    if (route.view !== 'admin' || !route.adminTab) return;
+    const routeSection = route.adminTab;
+    if (sectionOfTab(workspaceTabs, activeTabId) === routeSection) {
+      setActiveTab(routeSection);
       setIsNewTabScreen(false);
-      setOpenTabs(prev => (prev.includes(route.adminTab!) ? prev : [...prev, route.adminTab!]));
+      return;
     }
-  }, [route.view, route.adminTab]);
+    const existing = workspaceTabs.find(tab => tab.section === routeSection);
+    if (existing) {
+      capturePosStateRef.current();
+      setActiveTabId(existing.id);
+      setActiveTab(routeSection);
+      setIsNewTabScreen(false);
+      restorePosStateRef.current(existing.id);
+      return;
+    }
+    if (!canOpenMoreTabs(workspaceTabs)) return;
+    const opened = openSectionTab(workspaceTabs, routeSection);
+    setWorkspaceTabs(opened.tabs);
+    setActiveTabId(opened.tabId);
+    setActiveTab(routeSection);
+    setIsNewTabScreen(false);
+    restorePosStateRef.current(opened.tabId);
+  }, [route.view, route.adminTab, workspaceTabs, activeTabId]);
 
   const handleTabChange = (tab: AdminTab) => {
-    setOpenTabs(prev => (prev.includes(tab) ? prev : [...prev, tab]));
-    setIsNewTabScreen(false);
-    setShowNewTabPicker(false);
-    setActiveTab(tab);
+    focusAdminBrowserTab(tab);
     setSelectedCustomerDetail(null);
     setMobileMenuOpen(false);
-    navigate('/admin/' + tab);
   };
 
   const [smsCampaigns, setSmsCampaigns] = useState<SMSCampaign[]>([]);
@@ -519,6 +595,141 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   );
   const [posDeliveryFeeFixedError, setPosDeliveryFeeFixedError] = useState<string | null>(null);
   const [showPackagingSettings, setShowPackagingSettings] = useState(false);
+
+  // Per-tab POS snapshots (#269). The visible form belongs to activeTabId; a
+  // tab switch captures the current values and restores the target tab.
+  const posInstancesRef = useRef<PosInstanceStateMap>({});
+  const posStateTabIdRef = useRef<string>(activeTabId);
+  const applyingPosSnapshotRef = useRef(false);
+
+  const capturePosState = useCallback(() => {
+    if (activeTab !== 'pos') return;
+    posStateTabIdRef.current = activeTabId;
+    posInstancesRef.current = setPosInstance(posInstancesRef.current, activeTabId, {
+      customerId: selectedCustomerId,
+      customer: selectedPosCustomer,
+      cart: posCart,
+      discountMode: posDiscountMode,
+      discount: posDiscount,
+      discountInput: posDiscountInput,
+      discountPercent: posDiscountPercent,
+      paymentMethod: posPaymentMethod,
+      deferredSettlement: posDeferredSettlement,
+      isSnappfood: posIsSnappfood,
+      couponCode: posCouponCode,
+      deliveryType: posDeliveryType,
+      deliveryFee: posDeliveryFee,
+      packagingType: posPackagingType,
+      idempotencyKey: posIdempotencyKey,
+    });
+  }, [
+    activeTab, activeTabId, selectedCustomerId, selectedPosCustomer, posCart,
+    posDiscountMode, posDiscount, posDiscountInput, posDiscountPercent,
+    posPaymentMethod, posDeferredSettlement, posIsSnappfood, posCouponCode,
+    posDeliveryType, posDeliveryFee, posPackagingType, posIdempotencyKey,
+  ]);
+
+  const applyPosInstanceState = useCallback((tabId: string, state: PosInstanceState) => {
+    applyingPosSnapshotRef.current = true;
+    posStateTabIdRef.current = tabId;
+    setSelectedCustomerId(state.customerId);
+    setSelectedPosCustomer(state.customer);
+    setPosCart(state.cart);
+    setPosDiscountMode(state.discountMode);
+    setPosDiscount(state.discount);
+    setPosDiscountInput(state.discountInput);
+    setPosDiscountPercent(state.discountPercent);
+    setPosDiscountError(null);
+    setPosPaymentMethod(state.paymentMethod);
+    setPosDeferredSettlement(state.deferredSettlement);
+    setPosIsSnappfood(state.isSnappfood);
+    setPosCouponCode(state.couponCode);
+    setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
+    setPosDeliveryType(state.deliveryType);
+    setPosDeliveryFee(state.deliveryFee);
+    setPosDeliveryFeeInput(String(state.deliveryFee));
+    setPosDeliveryFeeError(null);
+    setPosPackagingType(state.packagingType);
+    setPosIdempotencyKey(state.idempotencyKey);
+    setPosDraftRestoreBlocked(false);
+    setPosDraftRestorePending(false);
+    setPosCustomerSearch('');
+    setShowPosCustomerDropdown(false);
+    setIsPosCustomerSearching(false);
+    setTimeout(() => {
+      applyingPosSnapshotRef.current = false;
+    }, 0);
+  }, []);
+
+  const clearPosInstanceState = useCallback((tabId: string) => {
+    if (!tabId.startsWith('pos-')) return;
+    posInstancesRef.current = deletePosInstance(posInstancesRef.current, tabId);
+    clearAdminPosDraft(adminUserId, undefined, posDraftInstanceId(tabId));
+  }, [adminUserId]);
+
+  const restorePosState = useCallback((tabId: string) => {
+    if (!tabId.startsWith('pos-')) return;
+    const snapshot = getPosInstance(posInstancesRef.current, tabId);
+    if (snapshot) {
+      applyPosInstanceState(tabId, snapshot);
+      return;
+    }
+    const draft = readAdminPosDraft(adminUserId, Date.now(), undefined, posDraftInstanceId(tabId));
+    if (!draft) {
+      applyPosInstanceState(tabId, createEmptyPosInstance(createIdempotencyKey('pos')));
+      return;
+    }
+    const menuById = new Map<string, MenuItem>(menuItems.map((item): [string, MenuItem] => [item.id, item]));
+    const restoredItems: OrderItem[] = [];
+    const missingItems: string[] = [];
+    for (const draftItem of draft.items) {
+      const menuItem = menuById.get(draftItem.menuItemId);
+      if (!menuItem) {
+        missingItems.push(draftItem.menuItemId);
+        continue;
+      }
+      restoredItems.push({
+        menuItemId: menuItem.id,
+        name: menuItem.name,
+        price: menuItem.price,
+        quantity: draftItem.quantity,
+        unit: menuItem.unit,
+      });
+    }
+    applyPosInstanceState(tabId, {
+      ...createEmptyPosInstance(draft.idempotencyKey),
+      customerId: draft.customerId,
+      cart: restoredItems,
+      discountMode: draft.discountMode,
+      discount: draft.discount,
+      discountPercent: draft.discountPercent,
+      discountInput: draft.discountInput,
+      paymentMethod: draft.paymentMethod,
+      isSnappfood: draft.isSnappfood,
+      deliveryType: draft.deliveryType,
+      deliveryFee: draft.deliveryFee,
+      packagingType: draft.packagingType,
+    });
+    if (missingItems.length > 0) {
+      setPosDraftRestoreBlocked(true);
+      setAdminToast({
+        message: 'برخی اقلام پیش‌نویس این تب در منوی فعلی وجود ندارند؛ سبد را بررسی کنید.',
+        type: 'error',
+      });
+    }
+  }, [adminUserId, applyPosInstanceState, menuItems]);
+
+  useEffect(() => {
+    capturePosStateRef.current = capturePosState;
+  }, [capturePosState]);
+
+  useEffect(() => {
+    restorePosStateRef.current = restorePosState;
+  }, [restorePosState]);
+
+  useEffect(() => {
+    clearPosInstanceStateRef.current = clearPosInstanceState;
+  }, [clearPosInstanceState]);
 
   useEffect(() => {
     setPackagingPriceInputs({
@@ -800,7 +1011,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setSelectedPosCustomer(null);
       setPosIdempotencyKey(createIdempotencyKey('pos'));
       setPosDraftRestoreBlocked(false);
-      clearAdminPosDraft(adminUserId);
+      posInstancesRef.current = {};
+      clearAllAdminPosDrafts(adminUserId);
       setMenuItems([]);
       setCategories?.([]);
       await onCatalogRefresh?.();
@@ -1615,8 +1827,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     if (!posDraftRestorePending || !initialPosDraft) return;
+    if (activeTabId !== 'pos-1') return;
     // Wait for the server catalog before hydrating IDs into current product names/prices.
     if (menuItems.length === 0 && isApiConnected) return;
+    posStateTabIdRef.current = 'pos-1';
 
     const menuById = new Map<string, MenuItem>(menuItems.map((item): [string, MenuItem] => [item.id, item]));
     const restoredItems: OrderItem[] = [];
@@ -1649,10 +1863,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setPosDraftRestoreBlocked(false);
     }
     setPosDraftRestorePending(false);
-  }, [initialPosDraft, isApiConnected, menuItems, posDraftRestorePending]);
+  }, [initialPosDraft, isApiConnected, menuItems, posDraftRestorePending, activeTabId]);
 
   useEffect(() => {
     if (posDraftRestorePending || posDraftRestoreBlocked) return;
+    if (activeTab !== 'pos' || isNewTabScreen) return;
+    if (applyingPosSnapshotRef.current) return;
+    if (posStateTabIdRef.current !== activeTabId) return;
 
     saveAdminPosDraft(adminUserId, {
       customerId: selectedCustomerId,
@@ -1667,8 +1884,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       deliveryType: posDeliveryType,
       deliveryFee: posDeliveryFee,
       packagingType: posPackagingType,
-    });
-  }, [adminUserId, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
+    }, Date.now(), undefined, posDraftInstanceId(activeTabId));
+  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
 
   const restoredCustomerLookupRef = useRef<string | null>(null);
   useEffect(() => {
@@ -3334,8 +3551,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           delivery_fee: deliveryFeeAmount,
           idempotencyKey: currentIdemKey,
         });
-        // The server confirmed the order. The draft can now be safely discarded.
-        clearAdminPosDraft(adminUserId);
+        // The server confirmed the order. Only this workspace tab's draft is discarded.
+        posInstancesRef.current = deletePosInstance(posInstancesRef.current, activeTabId);
+        clearAdminPosDraft(adminUserId, undefined, posDraftInstanceId(activeTabId));
         if (SNAPFOOD_POS_ENABLED) {
           newOrder.isSnappfood = posIsSnappfood;
         }
@@ -3471,6 +3689,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }));
     
     setPosIdempotencyKey(createIdempotencyKey('pos'));
+    posInstancesRef.current = deletePosInstance(posInstancesRef.current, activeTabId);
+    clearAdminPosDraft(adminUserId, undefined, posDraftInstanceId(activeTabId));
     setSelectedInvoiceOrder(newOrder);
 
     setPosCart([]);
@@ -5697,7 +5917,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             setPosCart([]);
                             setPosIdempotencyKey(createIdempotencyKey('pos'));
                             setPosDraftRestoreBlocked(false);
-                            clearAdminPosDraft(adminUserId);
+                            posInstancesRef.current = deletePosInstance(posInstancesRef.current, activeTabId);
+                            clearAdminPosDraft(adminUserId, undefined, posDraftInstanceId(activeTabId));
                           }
                         }}
                         className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold text-amber-900"
@@ -6222,7 +6443,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setSmsTargetGroup('churn');
                         setSmsTitle('فراخوان مشتریان در خطر ریزش اتراق');
                         setSmsMessage('سلام {نام} عزیز، دلمان برای حضور گرمتان در اتراق بسیار تنگ شده است! به پاس روزهای خوش وفاداری، آفر ویژه ۲۰٪ تخفیف روی سفارش بعدی برای شما فعال شد. کدتخفیف: WINBACK. تلفن تماس: ' + settings.phone);
-                        setActiveTab('coupons');
+                        focusAdminBrowserTab('coupons');
                         setSelectedCustomerDetail(null);
                         setMobileMenuOpen(false);
                       }}
@@ -7584,9 +7805,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     aria-label="تب‌های باز پنل مدیریت"
                     className={ADMIN_BROWSER_TAB_STRIP_CLASSES.tablist}
                   >
-                    {openTabs.map((tabKey) => {
-                      const isActive = tabKey === activeTab && !isNewTabScreen;
+                    {workspaceTabs.map((tab) => {
+                      const tabKey = tab.id;
+                      const isActive = tab.id === activeTabId && !isNewTabScreen;
                       const isDragTarget = dragOverTab === tabKey && draggedTab !== tabKey;
+                      const label = tabLabel(workspaceTabs, tab, ADMIN_SECTION_TITLES);
                       return (
                         <div
                           key={tabKey}
@@ -7608,7 +7831,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           }}
                           onDrop={(e) => {
                             e.preventDefault();
-                            const source = (draggedTab || e.dataTransfer.getData('text/plain')) as AdminTab;
+                            const source = draggedTab || e.dataTransfer.getData('text/plain');
                             if (source && source !== tabKey) {
                               reorderAdminTabs(source, tabKey);
                             }
@@ -7640,9 +7863,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             className="flex items-center gap-2 min-w-0 bg-transparent border-none p-0 text-inherit font-inherit cursor-pointer text-right"
                           >
                             <span className={isActive ? 'text-orange-600 shrink-0' : 'text-slate-500 shrink-0'}>
-                              {getAdminTabIcon(tabKey, 'w-3.5 h-3.5')}
+                              {getAdminTabIcon(tab.section, 'w-3.5 h-3.5')}
                             </span>
-                            <span className="truncate whitespace-nowrap">{ADMIN_SECTION_TITLES[tabKey]}</span>
+                            <span className="truncate whitespace-nowrap">{label}</span>
                           </button>
                           <button
                             type="button"
@@ -7650,8 +7873,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               e.stopPropagation();
                               closeAdminBrowserTab(tabKey);
                             }}
-                            title={`بستن تب ${ADMIN_SECTION_TITLES[tabKey]}`}
-                            aria-label={`بستن تب ${ADMIN_SECTION_TITLES[tabKey]}`}
+                            title={`بستن تب ${label}`}
+                            aria-label={`بستن تب ${label}`}
                             className="w-5 h-5 rounded-md flex items-center justify-center bg-transparent hover:bg-slate-300/70 hover:text-slate-900 text-slate-400 border-none cursor-pointer transition-colors shrink-0 p-0"
                           >
                             <X className="w-3 h-3" />
@@ -7660,7 +7883,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       );
                     })}
 
-                    {openTabs.length === 0 && (
+                    {workspaceTabs.length === 0 && (
                       <span className="text-[11px] font-semibold text-slate-500 px-3 py-2 whitespace-nowrap">
                         هیچ تبی باز نیست
                       </span>
@@ -7682,7 +7905,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     >
                       <Plus className="w-4 h-4" />
                     </button>
-                    {openTabs.length > 1 && !isNewTabScreen && (
+                    {workspaceTabs.length > 1 && !isNewTabScreen && (
                       <button
                         type="button"
                         onClick={closeOtherAdminBrowserTabs}
@@ -7701,12 +7924,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       انتخاب بخش برای باز کردن در تب
                     </div>
                     {(Object.keys(ADMIN_SECTION_TITLES) as AdminTab[]).map((tabKey) => {
-                      const alreadyOpen = openTabs.includes(tabKey);
+                      const alreadyOpen = workspaceTabs.some(tab => tab.section === tabKey);
                       return (
                         <button
                           key={tabKey}
                           type="button"
-                          onClick={() => focusAdminBrowserTab(tabKey)}
+                          onClick={() => openAdminBrowserTab(tabKey)}
                           className="w-full px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-orange-600 bg-transparent border-none cursor-pointer flex items-center justify-between gap-2 text-right transition-colors"
                         >
                           <span className="flex items-center gap-2 min-w-0">
@@ -7737,7 +7960,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <button
                         key={tabKey}
                         type="button"
-                        onClick={() => focusAdminBrowserTab(tabKey)}
+                        onClick={() => openAdminBrowserTab(tabKey)}
                         className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-orange-50/60 hover:border-orange-300 text-right cursor-pointer transition-all group"
                       >
                         <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-600 group-hover:text-orange-600 group-hover:border-orange-200 flex items-center justify-center shrink-0">

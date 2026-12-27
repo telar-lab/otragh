@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  createEmptyPosInstance,
+  deletePosInstance,
+  getPosInstance,
+  posDraftInstanceId,
+  setPosInstance,
+  type PosInstanceState,
+} from './adminPosInstances';
+
+function instance(overrides: Partial<PosInstanceState> = {}): PosInstanceState {
+  return { ...createEmptyPosInstance('pos-test-key-0001'), ...overrides };
+}
+
+describe('posDraftInstanceId', () => {
+  it('keeps the legacy key for the first POS tab and isolates later tabs', () => {
+    assert.equal(posDraftInstanceId('pos-1'), 'default');
+    assert.equal(posDraftInstanceId('pos-2'), 'pos-2');
+    assert.equal(posDraftInstanceId('pos-12'), 'pos-12');
+  });
+
+  it('falls back to the default key for unsafe or malformed tab ids', () => {
+    assert.equal(posDraftInstanceId('pos'), 'default');
+    assert.equal(posDraftInstanceId('POS-2'), 'default');
+    assert.equal(posDraftInstanceId('pos-0'), 'default');
+    assert.equal(posDraftInstanceId('../../secret'), 'default');
+  });
+});
+
+describe('POS workspace instance isolation', () => {
+  it('keeps two POS tabs with different customers and carts side by side', () => {
+    let map = {};
+    const first = instance({
+      customerId: 'customer-1',
+      cart: [{ menuItemId: '10', name: 'پیتزا', price: 250000, quantity: 1, unit: 'count' }],
+      idempotencyKey: 'pos-first-key-0001',
+    });
+    const second = instance({
+      customerId: 'customer-2',
+      cart: [{ menuItemId: '20', name: 'نوشابه', price: 30000, quantity: 2, unit: 'count' }],
+      discount: 15000,
+      paymentMethod: 'cash',
+      idempotencyKey: 'pos-second-key-0002',
+    });
+
+    map = setPosInstance(map, 'pos-1', first);
+    map = setPosInstance(map, 'pos-2', second);
+
+    assert.equal(getPosInstance(map, 'pos-1')?.customerId, 'customer-1');
+    assert.equal(getPosInstance(map, 'pos-2')?.customerId, 'customer-2');
+    assert.equal(getPosInstance(map, 'pos-1')?.cart[0].menuItemId, '10');
+    assert.equal(getPosInstance(map, 'pos-2')?.cart[0].menuItemId, '20');
+    assert.equal(getPosInstance(map, 'pos-1')?.discount, 0);
+    assert.equal(getPosInstance(map, 'pos-2')?.discount, 15000);
+    assert.notEqual(
+      getPosInstance(map, 'pos-1')?.idempotencyKey,
+      getPosInstance(map, 'pos-2')?.idempotencyKey,
+    );
+  });
+
+  it('returns a fresh snapshot when a tab is captured after editing', () => {
+    let map = setPosInstance({}, 'pos-1', instance({ customerId: 'customer-1' }));
+    map = setPosInstance(map, 'pos-1', instance({ customerId: 'customer-9' }));
+
+    assert.equal(getPosInstance(map, 'pos-1')?.customerId, 'customer-9');
+  });
+
+  it('closing one tab never removes the other tab snapshot', () => {
+    let map = setPosInstance({}, 'pos-1', instance({ customerId: 'customer-1' }));
+    map = setPosInstance(map, 'pos-2', instance({ customerId: 'customer-2' }));
+
+    map = deletePosInstance(map, 'pos-1');
+
+    assert.equal(getPosInstance(map, 'pos-1'), null);
+    assert.equal(getPosInstance(map, 'pos-2')?.customerId, 'customer-2');
+  });
+
+  it('returns the same map when deleting an unknown tab', () => {
+    const map = setPosInstance({}, 'pos-1', instance());
+
+    assert.equal(deletePosInstance(map, 'pos-3'), map);
+  });
+});
