@@ -19,6 +19,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon $received_at
  * @property int|null $recorded_by_user_id
  * @property string|null $idempotency_key
+ * @property Carbon|null $reversed_at
+ * @property int|null $reversed_by_user_id
+ * @property string|null $reversal_reason
  * @property-read Customer|null $customer
  * @property-read User|null $recordedBy
  * @property-read Collection<int, CustomerReceiptAllocation> $allocations
@@ -35,6 +38,9 @@ class CustomerReceipt extends Model
         'received_at',
         'recorded_by_user_id',
         'idempotency_key',
+        'reversed_at',
+        'reversed_by_user_id',
+        'reversal_reason',
     ];
 
     protected function casts(): array
@@ -42,6 +48,7 @@ class CustomerReceipt extends Model
         return [
             'amount' => 'integer',
             'received_at' => 'datetime',
+            'reversed_at' => 'datetime',
         ];
     }
 
@@ -55,6 +62,16 @@ class CustomerReceipt extends Model
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by_user_id');
+    }
+
+    public function reversedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reversed_by_user_id');
+    }
+
+    public function isReversed(): bool
+    {
+        return $this->reversed_at !== null;
     }
 
     /** @return HasMany<CustomerReceiptAllocation, $this> */

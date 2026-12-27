@@ -193,6 +193,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/customers/{customer}/orders', [AdminCustomerController::class, 'orders']);
             Route::get('/customers/{customer}/receipts', [AdminCustomerReceiptController::class, 'index']);
             Route::post('/customers/{customer}/receipts', [AdminCustomerReceiptController::class, 'store']);
+            Route::post('/customers/{customer}/receipts/{receipt}/reverse', [AdminCustomerReceiptController::class, 'reverse']);
+            Route::get('/customers/{customer}/legacy-unreconciled', [AdminCustomerReceiptController::class, 'legacyUnreconciled']);
             Route::get('/customers/{customer}/snappfood-discount', [AdminSnappFoodDiscountController::class, 'customerActive']);
             Route::get('/snappfood-discounts', [AdminSnappFoodDiscountController::class, 'index']);
             Route::get('/discount-codes', [AdminDiscountCodeController::class, 'index']);

@@ -3,9 +3,12 @@ import { formatMoney, type MoneyUnit } from '../utils/currency';
 import {
   RECEIPT_TENDER_LABELS,
   listCustomerReceipts,
+  listLegacyUnreconciled,
   recordCustomerReceipt,
+  reverseCustomerReceipt,
   type ApiCustomerReceipt,
   type CustomerReceipt,
+  type LegacyUnreconciledItem,
 } from '../api/adminReceipts';
 
 interface ReceiptOrderOption {
@@ -36,6 +39,12 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [reversingId, setReversingId] = useState<number | null>(null);
+  const [legacy, setLegacy] = useState<{ items: LegacyUnreconciledItem[]; count: number; amount: number }>({
+    items: [],
+    count: 0,
+    amount: 0,
+  });
 
   const unpaidOrders = useMemo(
     () => orders.filter((order) => order.remaining > 0),
@@ -47,9 +56,13 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
     setLoading(true);
     setError(null);
     try {
-      const result = await listCustomerReceipts(customerId);
+      const [result, legacyResult] = await Promise.all([
+        listCustomerReceipts(customerId),
+        listLegacyUnreconciled(customerId),
+      ]);
       setReceipts(result.receipts);
       setUnallocatedCredit(result.unallocatedCredit);
+      setLegacy({ items: legacyResult.items, count: legacyResult.count, amount: legacyResult.amount });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'دریافت فهرست تسویه‌ها ناموفق بود.');
     } finally {
@@ -93,6 +106,27 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
     }
   };
 
+  const reverse = async (receipt: CustomerReceipt) => {
+    if (receipt.reversed || reversingId !== null) return;
+    const reason = window.prompt('دلیل برگشت این دریافت را بنویسید (حداقل ۳ نویسه):', '');
+    if (reason === null) return;
+    if (reason.trim().length < 3) {
+      setError('دلیل برگشت باید حداقل ۳ نویسه باشد.');
+      return;
+    }
+    setReversingId(receipt.id);
+    setError(null);
+    try {
+      await reverseCustomerReceipt(customerId, receipt.id, reason.trim());
+      await load();
+      onRecorded?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'برگشت دریافت ناموفق بود.');
+    } finally {
+      setReversingId(null);
+    }
+  };
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -111,18 +145,58 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
       ) : (
         <ul className="space-y-1.5 max-h-40 overflow-auto pl-1">
           {receipts.map((receipt) => (
-            <li key={receipt.id} className="rounded-lg bg-white border border-slate-100 px-2.5 py-1.5 text-[10px]">
+            <li
+              key={receipt.id}
+              className={`rounded-lg border px-2.5 py-1.5 text-[10px] ${
+                receipt.reversed ? 'bg-rose-50/60 border-rose-100' : 'bg-white border-slate-100'
+              }`}
+            >
               <div className="flex items-center justify-between font-bold text-slate-700">
-                <span>{formatMoney(receipt.amount, displayUnit)} · {RECEIPT_TENDER_LABELS[receipt.tender]}</span>
+                <span className={receipt.reversed ? 'line-through text-rose-700' : ''}>
+                  {formatMoney(receipt.amount, displayUnit)} · {RECEIPT_TENDER_LABELS[receipt.tender]}
+                </span>
                 <span className="text-slate-400 font-normal">{receipt.receivedAt}</span>
               </div>
               {receipt.reference && <div className="text-slate-500">مرجع: {receipt.reference}</div>}
-              <div className="text-slate-500">
-                تخصیص به {receipt.allocations.length.toLocaleString('fa-IR')} فاکتور
-              </div>
+              {receipt.reversed ? (
+                <div className="text-rose-700 font-bold">
+                  برگشت‌خورده{receipt.reversalReason ? ` · ${receipt.reversalReason}` : ''}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-slate-500">
+                  <span>تخصیص به {receipt.allocations.length.toLocaleString('fa-IR')} فاکتور</span>
+                  <button
+                    type="button"
+                    disabled={reversingId !== null}
+                    onClick={() => void reverse(receipt)}
+                    className="rounded-md border border-rose-200 bg-white px-2 py-0.5 font-bold text-rose-700 disabled:opacity-50"
+                  >
+                    {reversingId === receipt.id ? 'در حال برگشت…' : 'برگشت دریافت'}
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
+      )}
+
+      {legacy.count > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[10px] space-y-1">
+          <p className="font-extrabold text-amber-900">
+            سوابق قدیمی نامشخص: {legacy.count.toLocaleString('fa-IR')} فاکتور · {formatMoney(legacy.amount, displayUnit)}
+          </p>
+          <p className="text-amber-800 leading-relaxed">
+            این مبالغ نه بدهی قطعی و نه وصول قطعی هستند. فقط برای بررسی نمایش داده می‌شوند؛ هیچ ثبت خودکاری انجام نمی‌شود.
+          </p>
+          <ul className="max-h-24 overflow-auto space-y-0.5">
+            {legacy.items.map((item) => (
+              <li key={item.orderId} className="flex justify-between gap-2 text-amber-900">
+                <span>{item.orderNumber} · {item.createdAt ?? ''}</span>
+                <span className="font-bold">{formatMoney(item.totalAmount, displayUnit)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {unpaidOrders.length === 0 ? (

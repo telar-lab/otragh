@@ -119,13 +119,7 @@ final class CustomerReceiptService
                     ]);
                 }
 
-                CustomerReceiptAllocation::query()->create([
-                    'receipt_id' => $receipt->id,
-                    'order_id' => $order->id,
-                    'amount' => $row['amount'],
-                ]);
-
-                Payment::query()->create([
+                $payment = Payment::query()->create([
                     'order_id' => $order->id,
                     'active_order_id' => null,
                     'customer_id' => $customer->id,
@@ -137,6 +131,13 @@ final class CustomerReceiptService
                     'ref_id' => $input['reference'] ?? null,
                     'paid_at' => $receivedAt,
                     'version' => 1,
+                ]);
+
+                CustomerReceiptAllocation::query()->create([
+                    'receipt_id' => $receipt->id,
+                    'order_id' => $order->id,
+                    'amount' => $row['amount'],
+                    'payment_id' => $payment->id,
                 ]);
             }
 
@@ -181,6 +182,135 @@ final class CustomerReceiptService
     }
 
     /**
+     * Reverse a receipt without deleting it or its ledger rows.
+     *
+     * Each allocation keeps its row and gets `reversed_at`; the paid Payment row
+     * it created moves to the `reversed` status, so every existing paid-balance
+     * calculation (invoice, customer summary, reports) excludes it automatically.
+     *
+     * @return array{receipt: CustomerReceipt, reversed: bool}
+     */
+    public function reverse(CustomerReceipt $receipt, User $actor, string $reason): array
+    {
+        return DB::transaction(function () use ($receipt, $actor, $reason): array {
+            Customer::query()->whereKey($receipt->customer_id)->lockForUpdate()->firstOrFail();
+            /** @var CustomerReceipt $locked */
+            $locked = CustomerReceipt::query()->whereKey($receipt->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->reversed_at !== null) {
+                return ['receipt' => $locked->load('allocations'), 'reversed' => false];
+            }
+
+            $locked->load('allocations');
+            $now = Carbon::now('UTC');
+
+            foreach ($locked->allocations as $allocation) {
+                if ($allocation->reversed_at !== null) {
+                    continue;
+                }
+
+                $payment = $allocation->payment_id !== null
+                    ? Payment::query()->whereKey($allocation->payment_id)->first()
+                    : $this->findAllocationPayment($locked, $allocation);
+
+                if ($payment !== null && $payment->status === PaymentStatus::Paid) {
+                    // Status transition is the reversal event; amount and paid_at stay intact.
+                    Payment::query()
+                        ->whereKey($payment->id)
+                        ->where('status', PaymentStatus::Paid->value)
+                        ->update([
+                            'status' => PaymentStatus::Reversed->value,
+                            'version' => DB::raw('version + 1'),
+                            'updated_at' => $now,
+                        ]);
+                    $allocation->payment_id = $payment->id;
+                }
+
+                $allocation->reversed_at = $now;
+                $allocation->save();
+            }
+
+            $locked->forceFill([
+                'reversed_at' => $now,
+                'reversed_by_user_id' => $actor->id,
+                'reversal_reason' => $reason,
+            ])->save();
+
+            $this->auditLogger->record(
+                action: 'customer.receipt.reversed',
+                resourceType: 'customer_receipt',
+                resourceId: (string) $locked->id,
+                before: ['reversed_at' => null],
+                after: [
+                    'customer_id' => $locked->customer_id,
+                    'amount' => $locked->amount,
+                    'reversal_reason' => $reason,
+                ],
+                actor: $actor,
+            );
+
+            return ['receipt' => $locked->fresh('allocations'), 'reversed' => true];
+        });
+    }
+
+    /**
+     * Receipts created before allocations stored `payment_id` fall back to an
+     * exact match on order, provider, amount and paid time (one receipt -> one row).
+     */
+    private function findAllocationPayment(CustomerReceipt $receipt, CustomerReceiptAllocation $allocation): ?Payment
+    {
+        return Payment::query()
+            ->where('order_id', $allocation->order_id)
+            ->where('customer_id', $receipt->customer_id)
+            ->where('provider', 'manual_receipt')
+            ->where('status', PaymentStatus::Paid->value)
+            ->where('amount', $allocation->amount)
+            ->where('paid_at', $receipt->received_at)
+            ->orderBy('id')
+            ->first();
+    }
+
+    /**
+     * Read-only preview of historical POS tenders without a paid ledger row.
+     * No row is written and nothing is auto-reconciled; an operator must review
+     * the evidence and record a receipt explicitly.
+     *
+     * @return array{items: array<int, array<string, mixed>>, totals: array{count: int, amount: int}, read_only: true}
+     */
+    public function legacyUnreconciled(Customer $customer): array
+    {
+        $orders = Order::query()
+            ->where('customer_id', $customer->id)
+            ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
+            ->where('settlement_terms', 'immediate')
+            ->whereDoesntHave('payments', fn ($query) => $query->where('status', PaymentStatus::Paid->value))
+            ->with(['salesChannel:id,code', 'payments'])
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Order $order): bool => $order->hasUnreconciledLegacyPosTender())
+            ->values();
+
+        $items = $orders->map(fn (Order $order): array => [
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'created_at' => $order->created_at?->toIso8601String(),
+            'total_amount' => (int) $order->total_amount,
+            'payment_method' => $order->getRawOriginal('payment_method'),
+            'bucket' => 'legacy_pos_unreconciled',
+        ])->all();
+
+        return [
+            'items' => $items,
+            'totals' => [
+                'count' => count($items),
+                'amount' => (int) collect($items)->sum('total_amount'),
+            ],
+            'read_only' => true,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(CustomerReceipt $receipt): array
@@ -195,10 +325,15 @@ final class CustomerReceiptService
             'note' => $receipt->note,
             'received_at' => $receipt->received_at->toIso8601String(),
             'idempotency_key' => $receipt->idempotency_key,
+            'reversed_at' => $receipt->reversed_at?->toIso8601String(),
+            'reversal_reason' => $receipt->reversal_reason,
+            'reversed' => $receipt->reversed_at !== null,
             'allocations' => $receipt->allocations
                 ->map(fn (CustomerReceiptAllocation $allocation): array => [
                     'order_id' => $allocation->order_id,
                     'amount' => $allocation->amount,
+                    'payment_id' => $allocation->payment_id,
+                    'reversed_at' => $allocation->reversed_at?->toIso8601String(),
                 ])
                 ->values()
                 ->all(),

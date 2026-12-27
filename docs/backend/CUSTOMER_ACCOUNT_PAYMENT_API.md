@@ -27,6 +27,13 @@ Use existing routes/contracts and avoid a parallel payment architecture. Update 
 - A repeated `idempotency_key` for the same customer returns the existing receipt instead of creating a second one.
 - Partial receipts are allowed; the unallocated part is reported as customer credit and is not counted as paid invoice revenue.
 - `legacy_pos_unreconciled_amount`: historical POS cash/card-reader invoice value with no Payment ledger row. This is neither counted as verified paid revenue nor exposed as customer debt until separately reconciled.
+- `aging`: remaining balance of active invoices bucketed by invoice age (`age_0_30`, `age_31_60`, `age_61_90`, `over_90`). No due-date policy is approved, so this is an age report, not an overdue claim.
+
+### Receipt reversal and legacy preview
+
+- `POST /api/v1/admin/customers/{customer}/receipts/{receipt}/reverse` with `reason` (3..500) reverses a receipt without deleting it. The receipt and its allocations keep their rows and get `reversed_at`; the paid `manual_receipt` Payment rows move to `status=reversed`, so every paid-balance calculation excludes them. Repeating the call returns `reversed=false` and changes nothing.
+- The ledger is never rewritten: `amount` and `paid_at` stay unchanged, and the reversed status is the audit event together with the actor and reason.
+- `GET /api/v1/admin/customers/{customer}/legacy-unreconciled` is a read-only preview of POS cash/card-reader (and legacy Snappfood card-to-card) invoices without a paid Payment row. It returns `items`, `totals {count, amount}` and `read_only=true`. It does not backfill or mark anything paid or owed.
 
 `GET /orders` customer invoice summaries now include `payment_status`, `paid_amount`, `remaining_amount` and `payment_reconciliation_required`. For historical POS cash/card-reader orders with no Payment row, the status is `unknown`, remaining amount is null, and reconciliation is explicitly flagged. A payment method alone is never treated as proof of settlement.
 
