@@ -5,9 +5,14 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\LaunchDiscountCampaignRequest;
 use App\Http\Requests\Admin\PreviewDiscountCampaignRequest;
+use App\Http\Requests\Admin\StoreMarketingTemplateRequest;
+use App\Http\Requests\Admin\UpdateMarketingTemplateRequest;
+use App\Http\Resources\MarketingTemplateResource;
 use App\Http\Resources\SmsCampaignResource;
 use App\Http\Resources\SnappFoodDiscountResource;
 use App\Models\Coupon;
+use App\Models\MarketingTemplate;
+use App\Services\Audit\AuditLogger;
 use App\Services\Coupon\CouponCampaignService;
 use App\Services\Coupon\SnappFoodDiscountService;
 use App\Services\Idempotency\IdempotencyService;
@@ -70,5 +75,103 @@ final class DiscountCodeController extends Controller
                 ], status: 201);
             },
         );
+    }
+
+    public function templates(): JsonResponse
+    {
+        $this->authorize('viewAny', Coupon::class);
+
+        $templates = MarketingTemplate::query()
+            ->orderByDesc('is_builtin')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return ApiResponse::success(
+            MarketingTemplateResource::collection($templates)->resolve(),
+        );
+    }
+
+    public function storeTemplate(
+        StoreMarketingTemplateRequest $request,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $data = $request->validated();
+        $template = MarketingTemplate::query()->create([
+            'title' => trim((string) $data['title']),
+            'message' => (string) $data['message'],
+            'mode' => (string) ($data['mode'] ?? 'coupon'),
+            'discount_type' => $data['discount_type'] ?? null,
+            'discount_value' => $data['discount_value'] ?? null,
+            'valid_days' => $data['valid_days'] ?? null,
+            'segment' => $data['segment'] ?? 'all',
+            'is_builtin' => false,
+            'sort_order' => (int) MarketingTemplate::query()->max('sort_order') + 10,
+            'created_by_user_id' => $request->user()?->id,
+        ]);
+
+        $audit->record(
+            action: 'marketing_template.created',
+            resourceType: 'marketing_template',
+            resourceId: (string) $template->id,
+            after: ['title' => $template->title, 'mode' => $template->mode],
+            actor: $request->user(),
+        );
+
+        return ApiResponse::success(MarketingTemplateResource::make($template)->resolve(), status: 201);
+    }
+
+    public function updateTemplate(
+        UpdateMarketingTemplateRequest $request,
+        MarketingTemplate $template,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $data = $request->validated();
+        if (isset($data['title'])) {
+            $data['title'] = trim((string) $data['title']);
+        }
+        $template->fill($data);
+        if (! $template->is_builtin) {
+            $template->sort_order = $template->sort_order ?: 1000;
+        }
+        $template->save();
+
+        $audit->record(
+            action: 'marketing_template.updated',
+            resourceType: 'marketing_template',
+            resourceId: (string) $template->id,
+            after: ['title' => $template->title, 'mode' => $template->mode],
+            actor: $request->user(),
+        );
+
+        return ApiResponse::success(MarketingTemplateResource::make($template->fresh())->resolve());
+    }
+
+    public function destroyTemplate(
+        MarketingTemplate $template,
+        AuditLogger $audit,
+        Request $request,
+    ): JsonResponse {
+        $this->authorize('create', Coupon::class);
+
+        if ($template->is_builtin) {
+            throw ValidationException::withMessages([
+                'template' => ['قالب‌های پیش‌فرض قابل حذف نیستند؛ می‌توانید متن آن‌ها را ویرایش کنید.'],
+            ]);
+        }
+
+        $templateId = $template->id;
+        $title = $template->title;
+        $template->delete();
+
+        $audit->record(
+            action: 'marketing_template.deleted',
+            resourceType: 'marketing_template',
+            resourceId: (string) $templateId,
+            before: ['title' => $title],
+            actor: $request->user(),
+        );
+
+        return ApiResponse::success(['deleted' => true]);
     }
 }

@@ -23,6 +23,7 @@ class PreviewDiscountCampaignRequest extends FormRequest
             'target.customer_ids.*' => ['integer', 'distinct'],
             'target.gender' => ['sometimes', 'nullable', Rule::enum(CustomerGender::class)],
             'target.birthday_today' => ['sometimes', 'boolean'],
+            'target.segment' => ['sometimes', 'nullable', Rule::in(['all', 'birthday_today', 'loyal', 'inactive', 'churn'])],
         ];
     }
 }
