@@ -34,3 +34,5 @@ backend/bootstrap/cache/*.php
 # Local development database and uploaded media
 .data/
 
+
+backend/.phpstan-tmp/

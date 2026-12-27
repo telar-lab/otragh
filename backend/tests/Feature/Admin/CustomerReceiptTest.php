@@ -215,4 +215,149 @@ class CustomerReceiptTest extends ApiTestCase
             ->assertJsonPath('data.allocated_total', 100_000)
             ->assertJsonPath('data.unallocated_credit', 0);
     }
+
+    public function test_reversal_restores_outstanding_and_keeps_the_ledger_row_as_reversed(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $order = $this->deferredOrder($customer);
+
+        $receiptId = (int) $this->recordReceipt($admin, $customer, [
+            'amount' => 500_000,
+            'tender' => 'cash',
+            'allocations' => [['order_id' => $order->id, 'amount' => 500_000]],
+        ])->json('data.receipt.id');
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/admin/customers/'.$customer->id.'/receipts/'.$receiptId.'/reverse', [
+                'reason' => 'واریز اشتباه تکراری',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.reversed', true)
+            ->assertJsonPath('data.receipt.reversed', true)
+            ->assertJsonPath('data.receipt.reversal_reason', 'واریز اشتباه تکراری')
+            ->assertJsonPath('data.financial_summary.paid_amount', 0)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 500_000);
+
+        $this->assertDatabaseHas('customer_receipts', [
+            'id' => $receiptId,
+            'reversal_reason' => 'واریز اشتباه تکراری',
+        ]);
+        $this->assertNotNull(
+            \App\Models\CustomerReceipt::query()->findOrFail($receiptId)->reversed_at,
+        );
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'provider' => 'manual_receipt',
+            'status' => 'reversed',
+            'amount' => 500_000,
+        ]);
+        $this->assertDatabaseHas('customer_receipt_allocations', [
+            'receipt_id' => $receiptId,
+            'order_id' => $order->id,
+        ]);
+    }
+
+    public function test_reversal_is_idempotent_and_requires_a_reason(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $order = $this->deferredOrder($customer);
+        $receiptId = (int) $this->recordReceipt($admin, $customer, [
+            'amount' => 100_000,
+            'tender' => 'cash',
+            'allocations' => [['order_id' => $order->id, 'amount' => 100_000]],
+        ])->json('data.receipt.id');
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/admin/customers/'.$customer->id.'/receipts/'.$receiptId.'/reverse', [])
+            ->assertStatus(422);
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/admin/customers/'.$customer->id.'/receipts/'.$receiptId.'/reverse', ['reason' => 'اصلاح اشتباه'])
+            ->assertOk()
+            ->assertJsonPath('data.reversed', true);
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/admin/customers/'.$customer->id.'/receipts/'.$receiptId.'/reverse', ['reason' => 'تکرار'])
+            ->assertOk()
+            ->assertJsonPath('data.reversed', false)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 500_000);
+
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_receipt_of_another_customer_cannot_be_reversed_through_wrong_customer(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $other = Customer::factory()->create();
+        $order = $this->deferredOrder($customer);
+        $receiptId = (int) $this->recordReceipt($admin, $customer, [
+            'amount' => 100_000,
+            'tender' => 'cash',
+            'allocations' => [['order_id' => $order->id, 'amount' => 100_000]],
+        ])->json('data.receipt.id');
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/admin/customers/'.$other->id.'/receipts/'.$receiptId.'/reverse', ['reason' => 'تلاش غیرمجاز'])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('payments', ['order_id' => $order->id, 'status' => 'paid']);
+    }
+
+    public function test_debt_aging_uses_invoice_age_buckets(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $recent = $this->deferredOrder($customer, 200_000);
+        $old = $this->deferredOrder($customer, 300_000);
+        $old->forceFill(['created_at' => now('UTC')->subDays(45)])->save();
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/customers/'.$customer->id)
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.aging.age_0_30', 200_000)
+            ->assertJsonPath('data.financial_summary.aging.age_31_60', 300_000)
+            ->assertJsonPath('data.financial_summary.aging.age_61_90', 0)
+            ->assertJsonPath('data.financial_summary.aging.over_90', 0);
+    }
+
+    public function test_legacy_preview_is_read_only_and_lists_only_unreconciled_pos_tenders(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $legacy = Order::query()->create([
+            'order_number' => 'POS-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Confirmed,
+            'order_type' => OrderType::Immediate,
+            'payment_method' => PaymentMethod::Cash,
+            'settlement_terms' => 'immediate',
+            'subtotal' => 150_000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 150_000,
+            'delivery_address_snapshot' => ['label' => 'POS'],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'pos'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+        $this->deferredOrder($customer, 400_000);
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/customers/'.$customer->id.'/legacy-unreconciled')
+            ->assertOk()
+            ->assertJsonPath('data.read_only', true)
+            ->assertJsonPath('data.totals.count', 1)
+            ->assertJsonPath('data.totals.amount', 150_000)
+            ->assertJsonPath('data.items.0.order_id', $legacy->id)
+            ->assertJsonPath('data.items.0.bucket', 'legacy_pos_unreconciled');
+
+        $this->assertDatabaseCount('payments', 0);
+    }
 }
