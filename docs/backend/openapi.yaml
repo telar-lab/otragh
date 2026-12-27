@@ -1316,6 +1316,54 @@ paths:
           description: Receipt, created flag and updated financial_summary
         '422':
           description: Allocation exceeds the remaining balance or belongs to another customer
+  /admin/customers/{customer}/receipts/{receipt}/reverse:
+    post:
+      summary: Reverse a customer receipt without deleting it
+      description: >-
+        Admin-only and idempotent. Sets reversed_at, reversed_by_user_id and reversal_reason on the
+        receipt; each allocation keeps its row and receives reversed_at; the paid manual_receipt
+        Payment rows move to status=reversed so paid balances, outstanding amounts and reports
+        exclude them. Amounts and paid_at of ledger rows are never rewritten or deleted.
+      parameters:
+        - name: customer
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: receipt
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Reversed receipt (reversed=true) or the already reversed receipt (reversed=false)
+        '404':
+          description: The receipt does not belong to this customer
+        '422':
+          description: Missing or too short reason
+  /admin/customers/{customer}/legacy-unreconciled:
+    get:
+      summary: Read-only preview of historical unreconciled POS tenders
+      description: >-
+        Lists confirmed POS cash/card-reader and legacy Snappfood card-to-card invoices without a
+        paid Payment ledger row. Nothing is written or auto-reconciled; an operator must review the
+        evidence and record a receipt explicitly.
+      parameters:
+        - name: customer
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Items with read_only=true and totals {count, amount}
   /admin/sms/campaigns:
     get:
       summary: List SMS campaigns

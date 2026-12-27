@@ -11,7 +11,15 @@ export interface ApiCustomerReceipt {
   note: string | null;
   received_at: string;
   idempotency_key: string | null;
-  allocations: Array<{ order_id: number; amount: number }>;
+  reversed_at: string | null;
+  reversal_reason: string | null;
+  reversed: boolean;
+  allocations: Array<{
+    order_id: number;
+    amount: number;
+    payment_id: number | null;
+    reversed_at: string | null;
+  }>;
 }
 
 export interface CustomerReceipt {
@@ -22,6 +30,9 @@ export interface CustomerReceipt {
   reference: string | null;
   note: string | null;
   receivedAt: string;
+  reversedAt: string | null;
+  reversalReason: string | null;
+  reversed: boolean;
   allocations: Array<{ orderId: number; amount: number }>;
 }
 
@@ -41,6 +52,9 @@ function mapReceipt(r: ApiCustomerReceipt): CustomerReceipt {
     reference: r.reference,
     note: r.note,
     receivedAt: formatOrderDateTime(r.received_at) || r.received_at,
+    reversedAt: r.reversed_at ? (formatOrderDateTime(r.reversed_at) || r.reversed_at) : null,
+    reversalReason: r.reversal_reason,
+    reversed: Boolean(r.reversed),
     allocations: (r.allocations ?? []).map((a) => ({
       orderId: Number(a.order_id),
       amount: Number(a.amount),
@@ -95,4 +109,60 @@ export async function recordCustomerReceipt(
   );
 
   return mapReceipt(data.receipt);
+}
+
+export async function reverseCustomerReceipt(
+  customerId: number | string,
+  receiptId: number,
+  reason: string,
+): Promise<CustomerReceipt> {
+  await ensureCsrfCookie();
+  const data = await apiPost<{ receipt: ApiCustomerReceipt; reversed: boolean }>(
+    `/api/v1/admin/customers/${customerId}/receipts/${receiptId}/reverse`,
+    { reason },
+  );
+
+  return mapReceipt(data.receipt);
+}
+
+export interface LegacyUnreconciledItem {
+  orderId: number;
+  orderNumber: string;
+  createdAt: string | null;
+  totalAmount: number;
+  paymentMethod: string;
+  bucket: string;
+}
+
+export async function listLegacyUnreconciled(customerId: number | string): Promise<{
+  items: LegacyUnreconciledItem[];
+  count: number;
+  amount: number;
+}> {
+  await ensureCsrfCookie();
+  const data = await apiGet<{
+    items: Array<{
+      order_id: number;
+      order_number: string;
+      created_at: string | null;
+      total_amount: number;
+      payment_method: string;
+      bucket: string;
+    }>;
+    totals: { count: number; amount: number };
+    read_only: boolean;
+  }>(`/api/v1/admin/customers/${customerId}/legacy-unreconciled`);
+
+  return {
+    items: (data.items ?? []).map((item) => ({
+      orderId: Number(item.order_id),
+      orderNumber: item.order_number,
+      createdAt: item.created_at ? (formatOrderDateTime(item.created_at) || item.created_at) : null,
+      totalAmount: Number(item.total_amount),
+      paymentMethod: item.payment_method,
+      bucket: item.bucket,
+    })),
+    count: Number(data.totals?.count ?? 0),
+    amount: Number(data.totals?.amount ?? 0),
+  };
 }
