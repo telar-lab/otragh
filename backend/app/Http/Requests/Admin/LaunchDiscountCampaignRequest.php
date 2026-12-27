@@ -25,8 +25,9 @@ class LaunchDiscountCampaignRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:120'],
+            'include_coupon' => ['sometimes', 'boolean'],
             'type' => ['sometimes', Rule::enum(CouponType::class)],
-            'value' => ['required', 'integer', 'min:1'],
+            'value' => ['nullable', 'integer', 'min:1'],
             'valid_days' => ['sometimes', 'integer', 'min:1', 'max:90'],
             'message' => ['required', 'string', 'min:5', 'max:700'],
             'target' => ['required', 'array'],
@@ -35,12 +36,22 @@ class LaunchDiscountCampaignRequest extends FormRequest
             'target.customer_ids.*' => ['integer', 'distinct'],
             'target.gender' => ['sometimes', 'nullable', Rule::enum(CustomerGender::class)],
             'target.birthday_today' => ['sometimes', 'boolean'],
+            'target.segment' => ['sometimes', 'nullable', Rule::in(['all', 'birthday_today', 'loyal', 'inactive', 'churn'])],
         ];
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            $includeCoupon = filter_var($this->input('include_coupon', true), FILTER_VALIDATE_BOOLEAN);
+            if (! $includeCoupon) {
+                return;
+            }
+
+            if ($this->input('value') === null || $this->input('value') === '') {
+                $validator->errors()->add('value', 'مقدار تخفیف را وارد کنید.');
+            }
+
             $type = (string) $this->input('type', CouponType::Percent->value);
             $value = (int) $this->input('value', 0);
 

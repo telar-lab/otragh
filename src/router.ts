@@ -279,7 +279,7 @@ export function parseRoute(path: string): AppRoute {
     if (!ADMIN_DESTINATION.test(clean)) return { path: clean, view: 'public', adminTab: 'reports', showAuthModal: false, showAccountModal: false, accountTab: 'orders', invoiceNumber: null, paymentLinkToken: null, paymentCallback: null, returnTo: null, notFound: true };
     const parts = clean.split('/');
     const rawTabArg = parts[2] || 'reports';
-    const tabArg = rawTabArg === 'snappfood' ? 'coupons' : rawTabArg;
+    const tabArg = rawTabArg === 'snappfood' || rawTabArg === 'sms' ? 'coupons' : rawTabArg;
     const validTabs = ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'coupons', 'logs', 'settings'];
     const adminTab = validTabs.includes(tabArg)
       ? (tabArg as AppRoute['adminTab'])
