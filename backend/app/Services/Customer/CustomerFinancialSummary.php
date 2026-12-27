@@ -59,6 +59,37 @@ final class CustomerFinancialSummary
 
         $paidAmount = 'COALESCE(payment_totals.paid_amount, 0)';
 
+        // Aging uses the same single grouped query so a customer page still issues
+        // exactly one payments aggregate. Buckets are invoice-age, not due-date.
+        $agingLegacy = 'COALESCE(payment_totals.payment_count, 0) = 0 '.
+            'AND customer_channels.code = \'pos\' '.
+            'AND customer_orders.settlement_terms = \'immediate\' '.
+            'AND (customer_orders.payment_method IN (\'cash\', \'pos\') '.
+            'OR (customer_orders.payment_method = \'card_to_card\' AND customer_orders.is_snappfood = 1))';
+        $outstanding = 'CASE WHEN ('.$agingLegacy.') THEN 0 '.
+            'WHEN customer_orders.total_amount > ('.$paidAmount.') '.
+            'THEN customer_orders.total_amount - ('.$paidAmount.') ELSE 0 END';
+
+        $now = Carbon::now('UTC');
+        $boundaries = [
+            'aging_0_30' => [$now->copy()->subDays(30)->toDateTimeString(), null],
+            'aging_31_60' => [$now->copy()->subDays(60)->toDateTimeString(), $now->copy()->subDays(30)->toDateTimeString()],
+            'aging_61_90' => [$now->copy()->subDays(90)->toDateTimeString(), $now->copy()->subDays(60)->toDateTimeString()],
+            'aging_over_90' => [null, $now->copy()->subDays(90)->toDateTimeString()],
+        ];
+        $agingSelects = [];
+        foreach ($boundaries as $alias => [$from, $until]) {
+            $conditions = [];
+            if ($from !== null) {
+                $conditions[] = 'customer_orders.created_at >= \''.$from.'\'';
+            }
+            if ($until !== null) {
+                $conditions[] = 'customer_orders.created_at < \''.$until.'\'';
+            }
+            $agingSelects[] = 'COALESCE(SUM(CASE WHEN ('.$outstanding.') = 0 THEN 0 '.
+                'WHEN '.implode(' AND ', $conditions).' THEN ('.$outstanding.') ELSE 0 END), 0) as '.$alias;
+        }
+
         $rows = DB::table('orders as customer_orders')
             ->leftJoin('sales_channels as customer_channels', 'customer_channels.id', '=', 'customer_orders.sales_channel_id')
             ->leftJoinSub($paymentTotals, 'payment_totals', function (JoinClause $join): void {
@@ -78,7 +109,8 @@ final class CustomerFinancialSummary
                 'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN 0 '.
                 'WHEN customer_orders.total_amount > ('.$paidAmount.') '.
                 'THEN customer_orders.total_amount - ('.$paidAmount.') ELSE 0 END), 0) as outstanding_amount, '.
-                'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN customer_orders.total_amount ELSE 0 END), 0) as legacy_pos_unreconciled_amount',
+                'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN customer_orders.total_amount ELSE 0 END), 0) as legacy_pos_unreconciled_amount, '.
+                implode(', ', $agingSelects),
             )
             ->groupBy('customer_orders.customer_id')
             ->get();
@@ -92,83 +124,16 @@ final class CustomerFinancialSummary
                 'paid_amount' => (int) $row->paid_amount,
                 'outstanding_amount' => (int) $row->outstanding_amount,
                 'legacy_pos_unreconciled_amount' => (int) $row->legacy_pos_unreconciled_amount,
-                'aging' => $this->emptyAging(),
+                'aging' => [
+                    'age_0_30' => (int) $row->aging_0_30,
+                    'age_31_60' => (int) $row->aging_31_60,
+                    'age_61_90' => (int) $row->aging_61_90,
+                    'over_90' => (int) $row->aging_over_90,
+                ],
             ];
         }
 
-        $this->applyAging($summaries, $customerIds, $paymentTotals);
-
         return $summaries;
-    }
-
-    /**
-     * Age buckets use the invoice date of the remaining balance. A due-date policy
-     * is not approved, so this is an age report, not an overdue claim.
-     *
-     * @param  array<int, array{currency: string, order_count: int, order_value: int, paid_amount: int, outstanding_amount: int, legacy_pos_unreconciled_amount: int, aging: array{age_0_30: int, age_31_60: int, age_61_90: int, over_90: int}}>  $summaries
-     * @param  array<int, int>  $customerIds
-     */
-    private function applyAging(array &$summaries, array $customerIds, $paymentTotals): void
-    {
-        $agingPaidAmount = 'COALESCE(aging_payments.paid_amount, 0)';
-
-        $rows = DB::table('orders as aging_orders')
-            ->leftJoin('sales_channels as aging_channels', 'aging_channels.id', '=', 'aging_orders.sales_channel_id')
-            ->leftJoinSub($paymentTotals, 'aging_payments', function (JoinClause $join): void {
-                $join->on('aging_payments.order_id', '=', 'aging_orders.id')
-                    ->on('aging_payments.customer_id', '=', 'aging_orders.customer_id');
-            })
-            ->whereIn('aging_orders.customer_id', $customerIds)
-            ->whereNotIn('aging_orders.status', [
-                OrderStatus::Cancelled->value,
-                OrderStatus::Voided->value,
-            ])
-            ->select([
-                'aging_orders.customer_id',
-                'aging_orders.created_at',
-                'aging_orders.total_amount',
-                'aging_orders.payment_method',
-                'aging_orders.settlement_terms',
-                'aging_orders.is_snappfood',
-                'aging_channels.code as channel_code',
-            ])
-            ->selectRaw('COALESCE(aging_payments.payment_count, 0) as payment_count, '.$agingPaidAmount.' as paid_amount')
-            ->get();
-
-        $now = Carbon::now('UTC');
-
-        foreach ($rows as $row) {
-            $isManualTender = in_array($row->payment_method, ['cash', 'pos'], true)
-                || ($row->payment_method === 'card_to_card' && (bool) $row->is_snappfood);
-            $isLegacy = (int) $row->payment_count === 0
-                && $row->channel_code === 'pos'
-                && $row->settlement_terms === 'immediate'
-                && $isManualTender;
-
-            if ($isLegacy) {
-                continue;
-            }
-
-            $outstanding = max(0, (int) $row->total_amount - (int) $row->paid_amount);
-            if ($outstanding === 0) {
-                continue;
-            }
-
-            $createdAt = $row->created_at !== null ? Carbon::parse($row->created_at, 'UTC') : $now;
-            $ageDays = max(0, $createdAt->diffInDays($now));
-            $bucket = match (true) {
-                $ageDays <= 30 => 'age_0_30',
-                $ageDays <= 60 => 'age_31_60',
-                $ageDays <= 90 => 'age_61_90',
-                default => 'over_90',
-            };
-
-            $customerId = (int) $row->customer_id;
-            if (! isset($summaries[$customerId])) {
-                continue;
-            }
-            $summaries[$customerId]['aging'][$bucket] += $outstanding;
-        }
     }
 
     /**
