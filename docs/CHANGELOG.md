@@ -1,3 +1,13 @@
+## [Unreleased] — مدل نمونهٔ یکتای تب Workspace و جداسازی پیش‌نویس POS (#269، گام اول و دوم) — 2026-12-27
+
+- `adminPosDraftStorageKey`، `readAdminPosDraft`، `saveAdminPosDraft` و `clearAdminPosDraft` در `src/utils/posDraftStorage.ts` پارامتر اختیاری `instanceId` گرفتند تا هر نمونهٔ مستقل تب POS پیش‌نویس خودش را در `sessionStorage` نگه دارد. نمونهٔ پیش‌فرض همان کلید قدیمی `otragh:admin:pos-draft:v1:<admin>` را حفظ می‌کند.
+- ماژول جدید `src/api/adminWorkspaceTabs.ts` هویت تب را از «نوع بخش» به «نمونهٔ یکتا» می‌برد: `openSectionTab`، `focusSectionTab`، `closeTab`، `reorderTabs`، `tabLabel` با شمارهٔ فارسی، سقف ۱۲ تب و اعتبارسنجی شناسه (`pos-1`، `pos-2`). کلیک دوبارهٔ یک مسیر تب تکراری نمی‌سازد.
+- ۳ تست در `src/posDraftStorage.test.ts` و ۷ تست در `src/api/adminWorkspaceTabs.test.ts`؛ `npm test` = ۲۰۰ سبز / ۴۶ suite؛ `npm run lint` و `npm run build` سبز.
+- ادغام‌ها روی `develop`: PR #323 (squash) = `3d34e1201f9cdb442438d5f015f2d9c80d332e50`؛ PR #326 (squash) = `3d9591e9ab76050074478631a436d9fceb2a79e6`.
+- **رفتار فعلی پنل تغییر نکرده است:** مدل تب هنوز در `AdminDashboard.tsx` وصل نشده و state زندهٔ POS (سبد، مشتری، تخفیف، پرداخت، ارسال، کلید idempotency) به‌ازای نمونه جدا نشده؛ بدون آن دو تب POS همان سبد را نشان می‌دهند. باقی‌ماندهٔ #269 باز است.
+
+---
+
 ## [Unreleased] — اعتبارسنجی زنده کد تخفیف در POS، ادغام پنل پیامک با کدهای تخفیف و قالب‌های دستی — 2026-12-27
 
 - **صندوق (POS):** کد تخفیف مشتری اکنون هنگام تایپ و تغییر اقلام/مشتری به‌صورت زنده با `POST /api/v1/admin/coupons/validate` اعتبارسنجی می‌شود؛ علت رد یا تأیید کد زیر فیلد نمایش داده می‌شود، تخفیف کد به‌صورت ردیف جداگانه در «خلاصه اقلام سفارش» می‌آید و از «مبلغ نهایی فاکتور» کسر می‌شود. تا زمان معتبر بودن کد، ثبت نهایی غیرفعال است تا مبلغ نمایش‌داده‌شده با فاکتور صادرشده یکسان باشد.
