@@ -49,8 +49,11 @@ final class CustomerFinancialSummary
             ->whereIn('customer_id', $customerIds)
             ->groupBy('customer_id', 'order_id');
 
+        // Only historical immediate POS tenders are unknown. A new deferred (credit)
+        // invoice is an intentional outstanding balance, not a legacy unknown amount.
         $legacyPos = 'COALESCE(payment_totals.payment_count, 0) = 0 '.
             'AND customer_channels.code = \'pos\' '.
+            'AND customer_orders.settlement_terms = \'immediate\' '.
             'AND customer_orders.payment_method IN (\'cash\', \'pos\')';
 
         $paidAmount = 'COALESCE(payment_totals.paid_amount, 0)';

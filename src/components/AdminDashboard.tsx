@@ -62,6 +62,7 @@ import {
   updateAdminCustomer,
   type CustomerSegment,
 } from '../api/adminCustomers';
+import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
 import {
   createAdminOrder,
   fetchAdminOrder,
@@ -474,6 +475,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDiscountError, setPosDiscountError] = useState<string | null>(null);
   const [posDiscountPercent, setPosDiscountPercent] = useState<number>(() => initialPosDraft?.discountPercent ?? 0);
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>(() => initialPosDraft?.paymentMethod ?? 'pos');
+  const [posDeferredSettlement, setPosDeferredSettlement] = useState(false);
   const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(() => initialPosDraft?.isSnappfood ?? false);
   const [posCouponCode, setPosCouponCode] = useState<string>('');
   const [posCouponCheck, setPosCouponCheck] = useState<{
@@ -3325,6 +3327,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             quantity: it.quantity,
           })),
           payment_method: paymentMethod,
+          settlement_terms: posDeferredSettlement && !(SNAPFOOD_POS_ENABLED && posIsSnappfood) ? 'deferred' : 'immediate',
           is_snappfood: SNAPFOOD_POS_ENABLED ? posIsSnappfood : undefined,
           coupon_code: normalizedPosCouponCode || undefined,
           discount: totalPosDiscount || undefined,
@@ -5912,6 +5915,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   )}
 
+                  {/* Deferred (credit) invoice: no receipt is taken now; the operator
+                      records the receipt later from the customer profile. */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={posDeferredSettlement}
+                        onChange={(e) => setPosDeferredSettlement(e.target.checked)}
+                        disabled={SNAPFOOD_POS_ENABLED && posIsSnappfood}
+                        className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
+                      />
+                      <span className="text-[11px] font-bold text-slate-700">فروش نسیه (دریافت بعدی)</span>
+                    </label>
+                    {posDeferredSettlement && (
+                      <span className="text-[10px] text-amber-700 font-bold bg-amber-100/70 px-2 py-0.5 rounded-md">
+                        مانده بدهی ثبت می‌شود
+                      </span>
+                    )}
+                  </div>
+
                   {/* Customer next-order coupon code */}
                   <div className="space-y-2 p-3 bg-emerald-50/60 rounded-xl border border-emerald-200/70">
                     <span className="text-slate-700 block text-[11px] font-bold">کد تخفیف مشتری (اختیاری):</span>
@@ -8083,6 +8106,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       مبالغ قدیمی صندوق / کارت‌خوان که هنوز در دفتر پرداخت تطبیق داده نشده‌اند: {formatMoney(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0, displayUnit)}
                     </div>
                   )}
+                  <CustomerReceiptsPanel
+                    customerId={selectedCustomerDetail.id}
+                    displayUnit={displayUnit}
+                    orders={orders
+                      .filter((o) => (
+                        (o.customerId === selectedCustomerDetail.id || (!!selectedCustomerDetail.phone && o.customerPhone === selectedCustomerDetail.phone))
+                        && (o.remainingAmount ?? Math.max(0, o.totalAmount - (o.paidAmount ?? 0))) > 0
+                      ))
+                      .map((o) => ({
+                        id: o.id,
+                        label: `فاکتور #${o.orderNumber}`,
+                        remaining: o.remainingAmount ?? Math.max(0, o.totalAmount - (o.paidAmount ?? 0)),
+                      }))}
+                    onRecorded={() => {
+                      void refreshAllOrders({ silent: true });
+                      void fetchAdminCustomer(selectedCustomerDetail.id).then((fresh) => {
+                        setSelectedCustomerDetail((prev) => (prev && prev.id === fresh.id ? fresh : prev));
+                      });
+                    }}
+                  />
                   <div className="pt-2 text-[10px] text-slate-400 text-center">
                     تاریخ پیوستن: {formatIranDateTimeParts(selectedCustomerDetail.joinDate).date}
                   </div>

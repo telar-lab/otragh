@@ -10,6 +10,7 @@ export interface ApiAdminOrder {
   status: string;
   order_type?: string;
   payment_method: string;
+  settlement_terms?: 'immediate' | 'deferred';
   payment_status?: string;
   payment_reconciliation_required?: boolean;
   invoice_editable?: boolean;
@@ -164,6 +165,7 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     totalAmount: o.total_amount,
     status: mapStatus(o.status),
     paymentMethod: mapPaymentMethod(o.payment_method),
+    settlementTerms: o.settlement_terms === 'deferred' ? 'deferred' : 'immediate',
     paymentStatus: o.payment_status,
     paymentReconciliationRequired: o.payment_reconciliation_required,
     paidAmount: o.paid_amount,
@@ -298,6 +300,7 @@ export async function createAdminOrder(input: {
   customer_id: number;
   items: Array<{ menu_item_id: number; quantity: number }>;
   payment_method: 'online' | 'pos' | 'cash' | 'card_to_card';
+  settlement_terms?: 'immediate' | 'deferred';
   is_snappfood?: boolean;
   coupon_code?: string;
   discount?: number;
