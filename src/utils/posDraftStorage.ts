@@ -301,3 +301,27 @@ export function clearAdminPosDraft(
     // Ignore unavailable session storage.
   }
 }
+
+/**
+ * Logout and session switch must not leave any workspace instance draft
+ * behind for the next operator (#269).
+ */
+export function clearAllAdminPosDrafts(
+  adminUserId: string,
+  storage: Storage | null = typeof window === 'undefined' ? null : window.sessionStorage,
+): void {
+  if (!adminUserId || !storage) return;
+
+  const base = `${STORAGE_KEY_PREFIX}${encodeURIComponent(adminUserId)}`;
+  const staleKeys: string[] = [];
+
+  try {
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key && (key === base || key.startsWith(`${base}:`))) staleKeys.push(key);
+    }
+    for (const key of staleKeys) storage.removeItem(key);
+  } catch {
+    // Ignore unavailable session storage.
+  }
+}

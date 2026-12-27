@@ -16,6 +16,7 @@ export type AdminTabSection =
   | 'sms'
   | 'club'
   | 'logs'
+  | 'coupons'
   | 'settings';
 
 export interface AdminWorkspaceTab {
