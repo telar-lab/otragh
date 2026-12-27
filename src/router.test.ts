@@ -145,6 +145,11 @@ describe('complete customer protected-route coverage', () => {
     assert.equal(legacy.view, 'admin');
     assert.equal(legacy.adminTab, 'coupons');
     assert.equal(legacy.notFound, false);
+
+    const legacySms = parseRoute('/admin/sms');
+    assert.equal(legacySms.view, 'admin');
+    assert.equal(legacySms.adminTab, 'coupons');
+    assert.equal(legacySms.notFound, false);
   });
 });
 

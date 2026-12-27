@@ -7,10 +7,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ArchiveCouponRequest;
 use App\Http\Requests\Admin\StoreCouponRequest;
 use App\Http\Requests\Admin\UpdateCouponRequest;
+use App\Http\Requests\Admin\ValidateAdminCouponRequest;
 use App\Http\Resources\CouponResource;
 use App\Models\Coupon;
+use App\Models\Customer;
+use App\Models\MenuItem;
 use App\Services\Audit\AuditLogger;
+use App\Services\Coupon\CouponService;
 use App\Support\ApiResponse;
+use App\Support\Quantity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -62,6 +67,37 @@ final class CouponController extends Controller
         );
 
         return ApiResponse::success(CouponResource::make($coupon)->resolve(), status: 201);
+    }
+
+    public function validateForPos(ValidateAdminCouponRequest $request, CouponService $coupons): JsonResponse
+    {
+        $subtotal = 0;
+        foreach ($request->validated('items') as $row) {
+            $item = MenuItem::query()->find($row['menu_item_id']);
+            if ($item !== null) {
+                $quantity = $item->salesUnit()->normalizeOrderQuantity($row['quantity'], 'items.quantity');
+                $subtotal += Quantity::lineTotal((int) $item->price, $quantity);
+            }
+        }
+
+        $customer = Customer::query()->findOrFail($request->validated('customer_id'));
+        $result = $coupons->validate($request->validated('code'), $subtotal, $customer);
+        $coupon = $result['coupon'];
+
+        return ApiResponse::success([
+            'valid' => $result['valid'],
+            'subtotal' => $subtotal,
+            'discount_amount' => $result['discount_amount'],
+            'rejection_reason' => $result['rejection_reason'],
+            'free_delivery' => $result['free_delivery'],
+            'coupon' => $coupon === null ? null : [
+                'code' => $coupon->code,
+                'type' => $coupon->type->value,
+                'value' => $coupon->value,
+                'label' => $coupon->label,
+                'source' => $coupon->source,
+            ],
+        ]);
     }
 
     public function show(Coupon $coupon): JsonResponse

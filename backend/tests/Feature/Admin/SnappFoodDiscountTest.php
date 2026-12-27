@@ -47,7 +47,6 @@ class SnappFoodDiscountTest extends ApiTestCase
 
         $code = (string) $response->json('data.order.snappfood_discount.code');
         $this->assertMatchesRegularExpression('/^[A-HJ-NP-Z2-9]{8}$/', $code);
-        $this->assertStringStartsNotWith('SNP-', $code);
         $coupon = Coupon::query()->where('code', $code)->firstOrFail();
 
         $this->assertSame($customer->id, $coupon->customer_id);
@@ -64,7 +63,7 @@ class SnappFoodDiscountTest extends ApiTestCase
         [, $customer, $user] = $this->customerWithUser('09121230002', 'مشتری مالک کد');
         $item = $this->menuItem(200000);
         $coupon = Coupon::query()->create([
-            'code' => 'SNP-OWNER1',
+            'code' => 'OWNER123',
             'customer_id' => $customer->id,
             'source' => SnappFoodDiscountService::SOURCE,
             'type' => 'percent',
@@ -275,6 +274,58 @@ class SnappFoodDiscountTest extends ApiTestCase
             ->getJson("/api/v1/admin/customers/{$customer->id}/snappfood-discount")
             ->assertOk()
             ->assertJsonPath('data.discount.code', $code);
+    }
+
+    public function test_admin_can_validate_coupon_for_pos_before_creating_order(): void
+    {
+        [$admin, $customer, $user] = $this->customerWithUser('09121230008', 'مشتری صندوق');
+        $item = $this->menuItem(200000);
+        $coupon = Coupon::query()->create([
+            'code' => 'POSCHECK1',
+            'customer_id' => $customer->id,
+            'source' => SnappFoodDiscountService::SOURCE,
+            'type' => 'percent',
+            'value' => 15,
+            'starts_at' => now('UTC'),
+            'ends_at' => now('UTC')->addDays(7),
+            'is_active' => true,
+            'max_redemptions' => 1,
+            'max_redemptions_per_customer' => 1,
+        ]);
+
+        $this->actingAs($admin);
+        $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/coupons/validate', [
+                'code' => $coupon->code,
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.subtotal', 200000)
+            ->assertJsonPath('data.discount_amount', 30000)
+            ->assertJsonPath('data.coupon.code', 'POSCHECK1');
+
+        $other = Customer::factory()->create(['normalized_phone' => '09121230028']);
+        $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/coupons/validate', [
+                'code' => $coupon->code,
+                'customer_id' => $other->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.discount_amount', 0)
+            ->assertJsonPath('data.rejection_reason', 'این کد تخفیف مخصوص مشتری دیگری است.');
+
+        $this->actingAs($user);
+        $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/coupons/validate', [
+                'code' => $coupon->code,
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertForbidden();
     }
 
     /**

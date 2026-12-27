@@ -49,19 +49,40 @@ final class CouponCampaignService
 
             $query->whereIn('id', $ids);
         } elseif ($mode === 'filter') {
-            if (! empty($target['gender'])) {
-                $query->where('gender', (string) $target['gender']);
-            }
-
-            if (! empty($target['birthday_today'])) {
+            $segment = (string) ($target['segment'] ?? 'all');
+            if ($segment === 'birthday_today' || ! empty($target['birthday_today'])) {
                 $today = Carbon::now(config('otragh.timezone', 'Asia/Tehran'));
                 $query->whereNotNull('birth_date')
                     ->whereMonth('birth_date', $today->month)
                     ->whereDay('birth_date', $today->day);
+            } elseif ($segment === 'loyal') {
+                $query->where(
+                    'total_orders',
+                    '>=',
+                    (int) config('otragh.sms.campaign_loyal_min_orders', 5),
+                );
+            } elseif ($segment === 'inactive') {
+                $this->applyNoRecentOrders($query, (int) config('otragh.sms.campaign_inactive_days', 90));
+            } elseif ($segment === 'churn') {
+                $this->applyNoRecentOrders($query, (int) config('otragh.sms.campaign_churn_days', 180));
+            }
+
+            if (! empty($target['gender'])) {
+                $query->where('gender', (string) $target['gender']);
             }
         }
 
         return $query->orderBy('id');
+    }
+
+    /** @param Builder<Customer> $query */
+    private function applyNoRecentOrders(Builder $query, int $days): void
+    {
+        $cutoff = Carbon::now('UTC')->subDays($days);
+
+        $query->whereDoesntHave('orders', function (Builder $orders) use ($cutoff): void {
+            $orders->where('created_at', '>=', $cutoff);
+        });
     }
 
     /**
@@ -97,7 +118,8 @@ final class CouponCampaignService
      */
     public function launch(array $data, User $actor): array
     {
-        $recipients = $this->recipientsQuery((array) $data['target']);
+        $target = (array) $data['target'];
+        $recipients = $this->recipientsQuery($target);
         $count = (clone $recipients)->count();
 
         if ($count === 0) {
@@ -115,16 +137,18 @@ final class CouponCampaignService
 
         $title = trim((string) $data['title']);
         $bodyTemplate = (string) $data['message'];
-        $type = CouponType::from((string) ($data['type'] ?? CouponType::Percent->value));
-        $value = (int) $data['value'];
+        $includeCoupon = filter_var($data['include_coupon'] ?? true, FILTER_VALIDATE_BOOLEAN);
+        $type = $includeCoupon
+            ? CouponType::from((string) ($data['type'] ?? CouponType::Percent->value))
+            : null;
+        $value = $includeCoupon ? (int) ($data['value'] ?? 0) : 0;
         $days = max(1, (int) ($data['valid_days'] ?? 7));
-        $segment = ! empty($data['target']['birthday_today']) && ($data['target']['mode'] ?? '') === 'filter'
-            ? SmsCampaignSegment::BirthdayToday
-            : SmsCampaignSegment::All;
+        $segment = $this->resolveSegment($target);
         $estimatedCost = round($count * (float) config('otragh.sms.estimated_cost_per_message', 150), 2);
 
         [$campaign, $couponsCount] = DB::transaction(function () use (
-            $actor, $title, $bodyTemplate, $type, $value, $days, $segment, $count, $estimatedCost, $recipients, $data,
+            $actor, $title, $bodyTemplate, $includeCoupon, $type, $value, $days, $segment, $count,
+            $estimatedCost, $recipients, $target,
         ): array {
             $now = now('UTC');
 
@@ -147,46 +171,50 @@ final class CouponCampaignService
             $couponsCount = 0;
 
             (clone $recipients)
-                ->select(['id', 'normalized_phone', 'name', 'birth_date'])
+                ->select(['id', 'normalized_phone', 'name', 'birth_date', 'gender'])
                 ->orderBy('id')
                 ->chunkById(50, function ($customers) use (
-                    $campaign, $now, $title, $type, $value, $days, $bodyTemplate, &$couponsCount,
+                    $campaign, $now, $title, $includeCoupon, $type, $value, $days, $bodyTemplate, &$couponsCount,
                 ): void {
                     foreach ($customers as $customer) {
-                        $coupon = Coupon::query()->create([
-                            'code' => $this->codes->generateUnique(),
-                            'customer_id' => $customer->id,
-                            'source' => self::SOURCE,
-                            'label' => $title,
-                            'source_order_id' => null,
-                            'type' => $type,
-                            'value' => $value,
-                            'minimum_subtotal' => null,
-                            'starts_at' => $now,
-                            'ends_at' => $now->copy()->addDays($days),
-                            'is_active' => true,
-                            'stacking_policy' => 'exclusive',
-                            'cancellation_behavior' => 'release_on_cancel',
-                            'refund_behavior' => 'restore_eligibility',
-                            'max_redemptions' => 1,
-                            'max_redemptions_per_customer' => 1,
-                            'allowed_category_ids' => null,
-                            'allowed_menu_item_ids' => null,
-                            'allowed_customer_segments' => null,
-                            'version' => 1,
-                        ]);
+                        $coupon = null;
+
+                        if ($includeCoupon) {
+                            $coupon = Coupon::query()->create([
+                                'code' => $this->codes->generateUnique(),
+                                'customer_id' => $customer->id,
+                                'source' => self::SOURCE,
+                                'label' => $title,
+                                'source_order_id' => null,
+                                'type' => $type ?? CouponType::Percent,
+                                'value' => $value,
+                                'minimum_subtotal' => null,
+                                'starts_at' => $now,
+                                'ends_at' => $now->copy()->addDays($days),
+                                'is_active' => true,
+                                'stacking_policy' => 'exclusive',
+                                'cancellation_behavior' => 'release_on_cancel',
+                                'refund_behavior' => 'restore_eligibility',
+                                'max_redemptions' => 1,
+                                'max_redemptions_per_customer' => 1,
+                                'allowed_category_ids' => null,
+                                'allowed_menu_item_ids' => null,
+                                'allowed_customer_segments' => null,
+                                'version' => 1,
+                            ]);
+
+                            $couponsCount++;
+                        }
 
                         SmsMessage::query()->create([
                             'sms_campaign_id' => $campaign->id,
                             'customer_id' => $customer->id,
                             'order_id' => null,
-                            'coupon_id' => $coupon->id,
+                            'coupon_id' => $coupon?->id,
                             'normalized_phone' => $customer->normalized_phone,
                             'body' => $this->renderMessage($bodyTemplate, $customer, $coupon, $title, $days),
                             'status' => SmsMessageStatus::Pending,
                         ]);
-
-                        $couponsCount++;
                     }
                 });
 
@@ -196,11 +224,12 @@ final class CouponCampaignService
                 resourceId: (string) $campaign->id,
                 after: [
                     'title' => $title,
-                    'type' => $type->value,
+                    'include_coupon' => $includeCoupon,
+                    'type' => $type?->value,
                     'value' => $value,
-                    'valid_days' => $days,
+                    'valid_days' => $includeCoupon ? $days : null,
                     'recipients' => $count,
-                    'target' => $data['target'],
+                    'target' => $target,
                 ],
                 actor: $actor,
             );
@@ -216,10 +245,25 @@ final class CouponCampaignService
         ];
     }
 
+    /** @param array<string, mixed> $target */
+    private function resolveSegment(array $target): SmsCampaignSegment
+    {
+        if (($target['mode'] ?? 'all') !== 'filter') {
+            return SmsCampaignSegment::All;
+        }
+
+        $segment = (string) ($target['segment'] ?? 'all');
+        if ($segment === 'all' && ! empty($target['birthday_today'])) {
+            $segment = 'birthday_today';
+        }
+
+        return SmsCampaignSegment::tryFrom($segment) ?? SmsCampaignSegment::All;
+    }
+
     public function renderMessage(
         string $template,
         Customer $customer,
-        Coupon $coupon,
+        ?Coupon $coupon,
         string $title,
         int $days,
     ): string {
@@ -228,20 +272,34 @@ final class CouponCampaignService
             $name = 'مشتری';
         }
 
-        $expiresAt = $coupon->ends_at?->copy()->setTimezone(config('otragh.timezone', 'Asia/Tehran'))->format('Y/m/d') ?? '';
-        $expiresAt = PersianDigits::fromWestern($expiresAt);
-        $percent = $coupon->type === CouponType::Percent ? PersianDigits::integer((int) $coupon->value) : '';
-        $amount = $coupon->type === CouponType::Fixed ? PersianDigits::tomanAmount((int) $coupon->value) : '';
-        $daysFa = PersianDigits::integer($days);
+        $genderTitle = match ($customer->gender?->value) {
+            'male' => 'آقا',
+            'female' => 'خانم',
+            default => '',
+        };
+        $titledName = trim($genderTitle.' '.$name);
+
+        $expiresAt = $coupon?->ends_at
+            ? PersianDigits::fromWestern(
+                $coupon->ends_at->copy()->setTimezone(config('otragh.timezone', 'Asia/Tehran'))->format('Y/m/d'),
+            )
+            : '';
+        $percent = $coupon?->type === CouponType::Percent ? PersianDigits::integer((int) $coupon->value) : '';
+        $amount = $coupon?->type === CouponType::Fixed ? PersianDigits::tomanAmount((int) $coupon->value) : '';
+        $daysFa = $coupon !== null ? PersianDigits::integer($days) : '';
+        $code = $coupon !== null ? $coupon->code : '';
+        $birth = $customer->birth_date?->toDateString() ?? 'ثبت نشده';
 
         return str_replace(
             [
-                '{نام}', '{کد}', '{درصد}', '{مبلغ}', '{روز}', '{اعتبار_تا}', '{مناسبت}',
+                '{نام}', '{عنوان_نام}', '{عنوان}', '{جنسیت}', '{تلفن}', '{تاریخ_تولد}',
+                '{کد}', '{درصد}', '{مبلغ}', '{روز}', '{اعتبار_تا}', '{مناسبت}',
                 '#NAME#', '#CODE#', '#PERCENT#', '#AMOUNT#', '#DAYS#', '#DATE#', '#TITLE#',
             ],
             [
-                $name, $coupon->code, $percent, $amount, $daysFa, $expiresAt, $title,
-                $name, $coupon->code, $percent, $amount, $daysFa, $expiresAt, $title,
+                $name, $titledName, $genderTitle, $genderTitle, $customer->normalized_phone, $birth,
+                $code, $percent, $amount, $daysFa, $expiresAt, $title,
+                $name, $code, $percent, $amount, $daysFa, $expiresAt, $title,
             ],
             $template,
         );

@@ -473,6 +473,24 @@ export function mergeCustomerSearchResults<T extends { id: string }>(
   return Array.from(resultMap.values());
 }
 
+/**
+ * Caps a coupon discount to the remaining payable subtotal after a manual discount.
+ * The Admin POS order payload must show the same amount before and after submitting the order.
+ */
+export function resolvePosCouponDiscount(values: {
+  subtotal: number;
+  manualDiscount: number;
+  couponDiscount: number;
+  active: boolean;
+}): number {
+  if (!values.active || !Number.isFinite(values.couponDiscount) || values.couponDiscount <= 0) {
+    return 0;
+  }
+  const manual = Math.max(0, Number.isFinite(values.manualDiscount) ? values.manualDiscount : 0);
+  const subtotal = Math.max(0, Number.isFinite(values.subtotal) ? values.subtotal : 0);
+  return Math.min(values.couponDiscount, Math.max(0, subtotal - manual));
+}
+
 // Reusable order totals calculator (VAT/tax removed from system)
 export function calculateOrderTotals(
   items: OrderItem[],

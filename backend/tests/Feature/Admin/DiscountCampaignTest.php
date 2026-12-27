@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Jobs\ProcessSmsCampaignJob;
 use App\Models\Coupon;
 use App\Models\Customer;
+use App\Models\MarketingTemplate;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Coupon\CouponCampaignService;
@@ -103,7 +104,6 @@ class DiscountCampaignTest extends ApiTestCase
 
         foreach ($coupons as $coupon) {
             $this->assertMatchesRegularExpression('/^[A-HJ-NP-Z2-9]{8}$/', $coupon->code);
-            $this->assertStringStartsNotWith('SNP-', $coupon->code);
             $this->assertSame(20, $coupon->value);
             $this->assertSame(1, $coupon->max_redemptions);
             $this->assertSame(1, $coupon->max_redemptions_per_customer);
@@ -181,7 +181,7 @@ class DiscountCampaignTest extends ApiTestCase
         $this->actingAs($admin);
 
         Coupon::query()->create([
-            'code' => 'SNAP2345',
+            'code' => 'CODE2345',
             'customer_id' => $customer->id,
             'source' => SnappFoodDiscountService::SOURCE,
             'type' => 'percent',
@@ -218,13 +218,119 @@ class DiscountCampaignTest extends ApiTestCase
             ->getJson('/api/v1/admin/discount-codes?source=snappfood')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.code', 'SNAP2345');
+            ->assertJsonPath('data.0.code', 'CODE2345');
 
         $this->withHeaders($this->sessionHeaders())
             ->getJson('/api/v1/admin/discount-codes?search='.urlencode('یلدا'))
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.code', 'GIFT6789');
+    }
+
+    public function test_launch_sms_only_campaign_sends_messages_without_coupons(): void
+    {
+        $first = Customer::factory()->create(['name' => 'علی کریمی', 'normalized_phone' => '09121230201', 'gender' => 'male']);
+        $second = Customer::factory()->create(['name' => 'مریم کریمی', 'normalized_phone' => '09121230202', 'gender' => 'female']);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        Bus::fake();
+
+        $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/discount-codes/campaigns', [
+            'title' => 'تبریک تولد',
+            'include_coupon' => false,
+            'message' => '{عنوان_نام} عزیز، تولدت مبارک!',
+            'target' => ['mode' => 'selected', 'customer_ids' => [$first->id, $second->id]],
+        ])->assertCreated()
+            ->assertJsonPath('data.coupons_count', 0)
+            ->assertJsonPath('data.campaign.title', 'تبریک تولد');
+
+        $this->assertSame(0, Coupon::query()->where('source', CouponCampaignService::SOURCE)->count());
+        $messages = SmsMessage::query()->orderBy('id')->get();
+        $this->assertCount(2, $messages);
+        $this->assertNull($messages[0]->coupon_id);
+        $this->assertNull($messages[1]->coupon_id);
+        $this->assertStringContainsString('آقا علی کریمی', $messages[0]->body);
+        $this->assertStringContainsString('خانم مریم کریمی', $messages[1]->body);
+        Bus::assertDispatched(ProcessSmsCampaignJob::class);
+    }
+
+    public function test_preview_supports_customer_segments(): void
+    {
+        $loyal = Customer::factory()->create(['name' => 'مشتری وفادار', 'total_orders' => 7]);
+        Customer::factory()->create(['name' => 'مشتری تازه', 'total_orders' => 1]);
+        $today = Carbon::now(config('otragh.timezone', 'Asia/Tehran'));
+        Customer::factory()->create([
+            'name' => 'مشتری تولدی',
+            'birth_date' => $today->copy()->setYear(1991)->format('Y-m-d'),
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/discount-codes/campaign-preview', [
+                'target' => ['mode' => 'filter', 'segment' => 'loyal'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.count', 1)
+            ->assertJsonPath('data.customers.0.id', $loyal->id);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/discount-codes/campaign-preview', [
+                'target' => ['mode' => 'filter', 'segment' => 'birthday_today'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.count', 1)
+            ->assertJsonPath('data.customers.0.name', 'مشتری تولدی');
+    }
+
+    public function test_admin_can_manage_custom_marketing_templates(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $list = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/discount-codes/templates')
+            ->assertOk();
+        $this->assertGreaterThanOrEqual(8, count($list->json('data')));
+        $this->assertTrue((bool) $list->json('data.0.is_builtin'));
+
+        $created = $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/discount-codes/templates', [
+                'title' => 'عید غدیر',
+                'message' => 'سلام {نام}، کد تخفیف {کد} برای عید غدیر فعال شد.',
+                'mode' => 'coupon',
+                'discount_type' => 'percent',
+                'discount_value' => 25,
+                'valid_days' => 5,
+                'segment' => 'all',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.title', 'عید غدیر')
+            ->assertJsonPath('data.is_builtin', false);
+
+        $templateId = (int) $created->json('data.id');
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson("/api/v1/admin/discount-codes/templates/{$templateId}", [
+                'title' => 'عید غدیر خم',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'عید غدیر خم');
+
+        $this->withHeaders($this->sessionHeaders())
+            ->deleteJson("/api/v1/admin/discount-codes/templates/{$templateId}")
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+        $this->assertNull(MarketingTemplate::query()->find($templateId));
+
+        $builtin = MarketingTemplate::query()->where('is_builtin', true)->firstOrFail();
+        $this->withHeaders($this->sessionHeaders())
+            ->deleteJson("/api/v1/admin/discount-codes/templates/{$builtin->id}")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.template.0', 'قالب‌های پیش‌فرض قابل حذف نیستند؛ می‌توانید متن آن‌ها را ویرایش کنید.');
     }
 
     public function test_customer_cannot_access_discount_code_admin_endpoints(): void
@@ -248,5 +354,15 @@ class DiscountCampaignTest extends ApiTestCase
             'message' => 'کد تخفیف {کد}',
             'target' => ['mode' => 'all'],
         ])->assertForbidden();
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/discount-codes/templates')
+            ->assertForbidden();
+
+        $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/discount-codes/templates', [
+                'title' => 'تست',
+                'message' => 'متن تست قالب',
+            ])->assertForbidden();
     }
 }

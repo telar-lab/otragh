@@ -871,28 +871,71 @@ paths:
       responses:
         '200':
           description: Paginated discount codes
+  /admin/discount-codes/templates:
+    get:
+      summary: List marketing templates and custom titles
+      responses:
+        '200':
+          description: Built-in and custom templates
+    post:
+      summary: Create a custom marketing template or title
+      responses:
+        '201':
+          description: Template created
+  /admin/discount-codes/templates/{template}:
+    parameters:
+      - name: template
+        in: path
+        required: true
+        schema: { type: integer }
+    patch:
+      summary: Update a marketing template
+      responses:
+        '200':
+          description: Template updated
+    delete:
+      summary: Delete a custom marketing template
+      responses:
+        '200':
+          description: Template deleted
+        '422':
+          description: Built-in template cannot be deleted
   /admin/discount-codes/campaign-preview:
     post:
-      summary: Preview discount campaign recipients
+      summary: Preview campaign recipients
       description: >
-        Target modes: all, filter (gender and/or birthday_today using customer birth_date),
-        selected (customer_ids). Returns recipient count and up to 10 sample customers.
+        Target modes: all, filter (segment=all|birthday_today|loyal|inactive|churn, gender,
+        and/or birthday_today using customer birth_date), selected (customer_ids).
+        Returns recipient count and up to 10 sample customers.
       responses:
         '200':
           description: Recipient count and sample
   /admin/discount-codes/campaigns:
     post:
-      summary: Create occasion discount codes and queue SMS
+      summary: Create occasion discount codes and queue SMS (or SMS-only campaign)
       description: >
-        Requires Idempotency-Key. Creates one single-use coupon per targeted customer with a neutral
-        code (no source prefix) and queues one SMS per customer using the supplied message text.
-        Placeholders: {نام} {کد} {درصد} {مبلغ} {روز} {اعتبار_تا} {مناسبت} (also #NAME# #CODE#
-        #PERCENT# #AMOUNT# #DAYS# #DATE# #TITLE#). Campaign SMS uses the SMS.ir bulk line.
+        Requires Idempotency-Key. With include_coupon=true (default) creates one single-use coupon
+        per targeted customer with a neutral 8-character code and queues one SMS per customer using
+        the supplied message text. Placeholders: {نام} {عنوان_نام} {عنوان} {تلفن} {تاریخ_تولد}
+        {کد} {درصد} {مبلغ} {روز} {اعتبار_تا} {مناسبت} (also #NAME# #CODE# #PERCENT# #AMOUNT#
+        #DAYS# #DATE# #TITLE#). With include_coupon=false sends SMS only without coupons.
+        Campaign SMS uses the SMS.ir bulk line; no Verify template is needed.
       responses:
         '201':
           description: Campaign created with coupons_count
         '422':
           description: Validation error or empty recipient target
+  /admin/coupons/validate:
+    post:
+      summary: Validate a coupon live for POS order summary
+      description: >
+        Admin-only. Computes subtotal from menu item prices and validates the code for the selected
+        customer. Returns valid, subtotal, discount_amount, rejection_reason and coupon summary.
+      responses:
+        '200':
+          description: Validation result
+        '403':
+          description: Not an admin
   /admin/orders:
     get:
       summary: List admin orders

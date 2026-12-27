@@ -1,12 +1,15 @@
-import { apiGetWithMeta, apiPost, ensureCsrfCookie } from './client';
+import { apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
 import { mapSnappFoodDiscount, type ApiSnappFoodDiscount, type PageMeta } from './adminOrders';
 import type { SnappFoodDiscount } from '../types';
+
+export type DiscountCampaignSegment = 'all' | 'birthday_today' | 'loyal' | 'inactive' | 'churn';
 
 export interface DiscountCampaignTarget {
   mode: 'all' | 'filter' | 'selected';
   customer_ids?: number[];
   gender?: 'male' | 'female' | null;
   birthday_today?: boolean;
+  segment?: DiscountCampaignSegment | null;
 }
 
 export interface DiscountCampaignPreview {
@@ -18,6 +21,34 @@ export interface DiscountCampaignPreview {
     birth_date: string | null;
     gender: string | null;
   }>;
+}
+
+export interface MarketingTemplate {
+  id: number;
+  title: string;
+  message: string;
+  mode: 'coupon' | 'sms';
+  discount_type: 'percent' | 'fixed' | null;
+  discount_value: number | null;
+  valid_days: number | null;
+  segment: DiscountCampaignSegment | null;
+  is_builtin: boolean;
+  sort_order: number;
+}
+
+export interface AdminCouponValidation {
+  valid: boolean;
+  subtotal: number;
+  discount_amount: number;
+  rejection_reason: string | null;
+  free_delivery: boolean;
+  coupon: {
+    code: string;
+    type: string;
+    value: number;
+    label: string | null;
+    source: string | null;
+  } | null;
 }
 
 export async function fetchAdminDiscountCodes(params?: {
@@ -57,13 +88,14 @@ export async function previewDiscountCampaign(
 
 export async function launchDiscountCampaign(input: {
   title: string;
-  type: 'percent' | 'fixed';
-  value: number;
-  valid_days: number;
+  include_coupon?: boolean;
+  type?: 'percent' | 'fixed';
+  value?: number;
+  valid_days?: number;
   message: string;
   target: DiscountCampaignTarget;
   idempotencyKey: string;
-}): Promise<{ couponsCount: number; campaignTitle: string }> {
+}): Promise<{ couponsCount: number; campaignTitle: string; estimatedRecipients: number }> {
   await ensureCsrfCookie();
   const { idempotencyKey, ...body } = input;
   const data = await apiPost<{
@@ -75,5 +107,54 @@ export async function launchDiscountCampaign(input: {
   return {
     couponsCount: Number(data.coupons_count ?? 0),
     campaignTitle: data.campaign?.title ?? input.title,
+    estimatedRecipients: Number(data.campaign?.estimated_recipients ?? 0),
   };
+}
+
+export async function validateAdminCoupon(input: {
+  code: string;
+  customer_id: number;
+  items: Array<{ menu_item_id: number; quantity: number }>;
+}): Promise<AdminCouponValidation> {
+  await ensureCsrfCookie();
+  return apiPost<AdminCouponValidation>('/api/v1/admin/coupons/validate', input);
+}
+
+export async function fetchMarketingTemplates(): Promise<MarketingTemplate[]> {
+  await ensureCsrfCookie();
+  return apiGet<MarketingTemplate[]>('/api/v1/admin/discount-codes/templates');
+}
+
+export async function createMarketingTemplate(input: {
+  title: string;
+  message: string;
+  mode: 'coupon' | 'sms';
+  discount_type?: 'percent' | 'fixed' | null;
+  discount_value?: number | null;
+  valid_days?: number | null;
+  segment?: DiscountCampaignSegment | null;
+}): Promise<MarketingTemplate> {
+  await ensureCsrfCookie();
+  return apiPost<MarketingTemplate>('/api/v1/admin/discount-codes/templates', input);
+}
+
+export async function updateMarketingTemplate(
+  id: number,
+  input: Partial<{
+    title: string;
+    message: string;
+    mode: 'coupon' | 'sms';
+    discount_type: 'percent' | 'fixed' | null;
+    discount_value: number | null;
+    valid_days: number | null;
+    segment: DiscountCampaignSegment | null;
+  }>,
+): Promise<MarketingTemplate> {
+  await ensureCsrfCookie();
+  return apiPatch<MarketingTemplate>(`/api/v1/admin/discount-codes/templates/${id}`, input);
+}
+
+export async function deleteMarketingTemplate(id: number): Promise<void> {
+  await ensureCsrfCookie();
+  await apiDelete<{ deleted: boolean }>(`/api/v1/admin/discount-codes/templates/${id}`);
 }

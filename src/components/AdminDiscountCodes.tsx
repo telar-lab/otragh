@@ -1,77 +1,59 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  Clock,
   Filter,
   Gift,
+  History,
   RefreshCw,
+  Save,
   Search,
   Send,
   Smartphone,
   Sparkles,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { fetchAdminCustomers } from '../api/adminCustomers';
 import {
+  createMarketingTemplate,
+  deleteMarketingTemplate,
   fetchAdminDiscountCodes,
+  fetchMarketingTemplates,
   launchDiscountCampaign,
   previewDiscountCampaign,
+  updateMarketingTemplate,
   type DiscountCampaignPreview,
+  type DiscountCampaignSegment,
   type DiscountCampaignTarget,
+  type MarketingTemplate,
 } from '../api/discountCodes';
+import {
+  cancelSmsCampaign,
+  fetchSmsCampaigns,
+  fetchSmsMessages,
+} from '../api/adminOps';
 import { sendAdminSnappFoodDiscountSms } from '../api/adminOrders';
-import type { Customer, SnappFoodDiscount } from '../types';
+import type { Customer, SMSCampaign, SmsDelivery, SnappFoodDiscount } from '../types';
 import { formatOrderDateTime } from '../utils';
 
 interface AdminDiscountCodesProps {
   isApiConnected: boolean;
 }
 
-interface CampaignPreset {
-  key: string;
-  label: string;
-  title: string;
-  message: string;
-}
-
-const CAMPAIGN_PRESETS: CampaignPreset[] = [
-  {
-    key: 'mother',
-    label: 'روز مادر',
-    title: 'روز مادر',
-    message:
-      'مرغ بریان اتراق\n{نام} عزیز، به مناسبت روز مادر\nکد تخفیف {کد} برای شما فعال شد\n{درصد} درصد تخفیف تا {روز} روز\nسفارش آنلاین از سایت اتراق یا حضوری و تلفنی همین کد را اعلام کنید',
-  },
-  {
-    key: 'women',
-    label: 'روز زن',
-    title: 'روز زن',
-    message:
-      'مرغ بریان اتراق\n{نام} عزیز، روز زن مبارک\nکد تخفیف {کد} برای شما فعال شد\n{درصد} درصد تخفیف تا {روز} روز\nسفارش آنلاین از سایت اتراق یا حضوری و تلفنی همین کد را اعلام کنید',
-  },
-  {
-    key: 'yalda',
-    label: 'شب یلدا',
-    title: 'شب یلدا',
-    message:
-      'مرغ بریان اتراق\n{نام} عزیز، شب یلدا مبارک\nکد تخفیف {کد} برای شما فعال شد\n{درصد} درصد تخفیف تا {روز} روز\nسفارش آنلاین از سایت اتراق یا حضوری و تلفنی همین کد را اعلام کنید',
-  },
-  {
-    key: 'nowruz',
-    label: 'عید نوروز',
-    title: 'عید نوروز',
-    message:
-      'مرغ بریان اتراق\n{نام} عزیز، سال نو مبارک\nکد تخفیف {کد} برای شما فعال شد\n{درصد} درصد تخفیف تا {روز} روز\nسفارش آنلاین از سایت اتراق یا حضوری و تلفنی همین کد را اعلام کنید',
-  },
-  {
-    key: 'birthday',
-    label: 'تولد مشتری',
-    title: 'تولد مبارک',
-    message:
-      'مرغ بریان اتراق\n{نام} عزیز، تولدت مبارک\nکد تخفیف {کد} به مناسبت تولدت فعال شد\n{درصد} درصد تخفیف تا {روز} روز\nسفارش آنلاین از سایت اتراق یا حضوری و تلفنی همین کد را اعلام کنید',
-  },
+const SEGMENT_OPTIONS: Array<{ key: DiscountCampaignSegment; label: string }> = [
+  { key: 'all', label: 'همه مشتریان' },
+  { key: 'birthday_today', label: 'تولد امروز' },
+  { key: 'loyal', label: 'مشتریان وفادار (بیش از ۵ خرید)' },
+  { key: 'inactive', label: 'مشتریان کم‌فعالیت' },
+  { key: 'churn', label: 'بازگشت مشتری (بدون خرید اخیر)' },
 ];
+
+function segmentLabel(segment: string | null | undefined): string {
+  return SEGMENT_OPTIONS.find((item) => item.key === segment)?.label ?? 'همه مشتریان';
+}
 
 function statusLabel(status: SnappFoodDiscount['status']): string {
   if (status === 'used') return 'استفاده شده';
@@ -88,6 +70,23 @@ function smsStatusLabel(status?: string | null): string {
   if (status === 'failed') return 'خطای ارسال پیامک';
   if (status === 'cancelled') return 'لغو شده';
   return status;
+}
+
+function deliveryStatusFa(status: string): string {
+  if (status === 'pending') return 'در انتظار ارسال';
+  if (status === 'sent') return 'ارسال شد';
+  if (status === 'delivered') return 'تحویل شد';
+  if (status === 'failed') return 'ناموفق';
+  if (status === 'cancelled') return 'لغو شده';
+  return status;
+}
+
+function campaignStatusFa(status: SMSCampaign['status']): string {
+  if (status === 'preview') return 'پیش‌نمایش — ارسال نشده';
+  if (status === 'pending') return 'در صف ارسال';
+  if (status === 'failed') return 'ناموفق';
+  if (status === 'cancelled') return 'لغو شده';
+  return 'ارسال شده';
 }
 
 function sourceLabel(discount: SnappFoodDiscount): string {
@@ -122,15 +121,20 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
   const [rowMessages, setRowMessages] = useState<Record<number, { type: 'success' | 'error'; text: string }>>({});
   const [copiedCode, setCopiedCode] = useState('');
 
-  const [presetKey, setPresetKey] = useState('');
+  const [templates, setTemplates] = useState<MarketingTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const [templateResult, setTemplateResult] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [includeCoupon, setIncludeCoupon] = useState(true);
   const [title, setTitle] = useState('');
   const [discountType, setDiscountType] = useState<'percent' | 'fixed'>('percent');
   const [value, setValue] = useState('15');
   const [validDays, setValidDays] = useState('7');
-  const [message, setMessage] = useState(CAMPAIGN_PRESETS[0].message);
+  const [message, setMessage] = useState('');
   const [targetMode, setTargetMode] = useState<'all' | 'filter' | 'selected'>('all');
+  const [segment, setSegment] = useState<DiscountCampaignSegment>('all');
   const [gender, setGender] = useState<'' | 'male' | 'female'>('');
-  const [birthdayToday, setBirthdayToday] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerResults, setCustomerResults] = useState<Customer[]>([]);
   const [searchingCustomers, setSearchingCustomers] = useState(false);
@@ -141,6 +145,11 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
   const [submitting, setSubmitting] = useState(false);
   const [campaignResult, setCampaignResult] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const customerSearchAbort = useRef<AbortController | null>(null);
+
+  const [campaigns, setCampaigns] = useState<SMSCampaign[]>([]);
+  const [campaignsLoading, setCampaignsLoading] = useState(false);
+  const [expandedCampaignId, setExpandedCampaignId] = useState<string | null>(null);
+  const [campaignMessages, setCampaignMessages] = useState<Record<string, SmsDelivery[]>>({});
 
   const load = useCallback(async () => {
     if (!isApiConnected) return;
@@ -161,12 +170,40 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
     }
   }, [isApiConnected, status, source, search]);
 
+  const loadTemplates = useCallback(async () => {
+    if (!isApiConnected) return;
+    try {
+      const rows = await fetchMarketingTemplates();
+      setTemplates(rows);
+    } catch {
+      setTemplates([]);
+    }
+  }, [isApiConnected]);
+
+  const loadCampaigns = useCallback(async () => {
+    if (!isApiConnected) return;
+    setCampaignsLoading(true);
+    try {
+      const { campaigns: rows } = await fetchSmsCampaigns({ per_page: 50 });
+      setCampaigns(rows.filter((row) => !row.dryRun));
+    } catch {
+      setCampaigns([]);
+    } finally {
+      setCampaignsLoading(false);
+    }
+  }, [isApiConnected]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void load();
     }, 250);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useEffect(() => {
+    void loadTemplates();
+    void loadCampaigns();
+  }, [loadTemplates, loadCampaigns]);
 
   useEffect(() => {
     if (!isApiConnected || targetMode !== 'selected') return;
@@ -201,11 +238,12 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
       return {
         mode: 'filter',
         gender: gender || null,
-        birthday_today: birthdayToday,
+        segment,
+        birthday_today: segment === 'birthday_today',
       };
     }
     return { mode: 'all' };
-  }, [targetMode, selectedCustomers, gender, birthdayToday]);
+  }, [targetMode, selectedCustomers, gender, segment]);
 
   useEffect(() => {
     if (!isApiConnected) return;
@@ -267,10 +305,76 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
     }
   };
 
-  const applyPreset = (preset: CampaignPreset) => {
-    setPresetKey(preset.key);
-    setTitle(preset.title);
-    setMessage(preset.message);
+  const applyTemplate = (template: MarketingTemplate) => {
+    setSelectedTemplateId(template.id);
+    setIncludeCoupon(template.mode === 'coupon');
+    setTitle(template.title);
+    setMessage(template.message);
+    if (template.discount_type) setDiscountType(template.discount_type);
+    if (template.discount_value) setValue(String(template.discount_value));
+    if (template.valid_days) setValidDays(String(template.valid_days));
+    if (template.segment && template.segment !== 'all') {
+      setTargetMode('filter');
+      setSegment(template.segment);
+      setGender('');
+    } else if (template.segment === 'all') {
+      setTargetMode('all');
+      setSegment('all');
+    }
+    setCampaignResult(null);
+  };
+
+  const currentTemplatePayload = useMemo(() => {
+    const numericValue = Number(value);
+    const numericDays = Number(validDays);
+    return {
+      title: title.trim(),
+      message: message.trim(),
+      mode: includeCoupon ? ('coupon' as const) : ('sms' as const),
+      discount_type: includeCoupon ? discountType : null,
+      discount_value: includeCoupon && Number.isFinite(numericValue) ? numericValue : null,
+      valid_days: includeCoupon && Number.isFinite(numericDays) ? numericDays : null,
+      segment: targetMode === 'filter' ? segment : 'all',
+    };
+  }, [title, message, includeCoupon, discountType, value, validDays, segment, targetMode]);
+
+  const handleSaveTemplate = async (mode: 'update' | 'create') => {
+    setTemplateResult(null);
+    if (!title.trim() || message.trim().length < 5) {
+      setTemplateResult({ type: 'error', text: 'برای ذخیره قالب، عنوان و متن پیامک را کامل کنید.' });
+      return;
+    }
+    setTemplateBusy(true);
+    try {
+      if (mode === 'update' && selectedTemplateId !== null) {
+        const updated = await updateMarketingTemplate(selectedTemplateId, currentTemplatePayload);
+        setTemplates((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        setTemplateResult({ type: 'success', text: `قالب «${updated.title}» به‌روزرسانی شد.` });
+      } else {
+        const created = await createMarketingTemplate(currentTemplatePayload);
+        setTemplates((prev) => [...prev, created]);
+        setSelectedTemplateId(created.id);
+        setTemplateResult({ type: 'success', text: `قالب «${created.title}» به فهرست قالب‌ها اضافه شد.` });
+      }
+    } catch (err) {
+      setTemplateResult({ type: 'error', text: firstApiError(err, 'ذخیره قالب ناموفق بود.') });
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (template: MarketingTemplate) => {
+    if (template.is_builtin) return;
+    if (!confirm(`قالب «${template.title}» حذف شود؟`)) return;
+    setTemplateResult(null);
+    try {
+      await deleteMarketingTemplate(template.id);
+      setTemplates((prev) => prev.filter((item) => item.id !== template.id));
+      if (selectedTemplateId === template.id) setSelectedTemplateId(null);
+      setTemplateResult({ type: 'success', text: `قالب «${template.title}» حذف شد.` });
+    } catch (err) {
+      setTemplateResult({ type: 'error', text: firstApiError(err, 'حذف قالب ناموفق بود.') });
+    }
   };
 
   const toggleCustomer = (customer: Customer) => {
@@ -285,24 +389,26 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
     const numericValue = Number(value);
     const numericDays = Number(validDays);
     if (!title.trim()) {
-      setCampaignResult({ type: 'error', text: 'عنوان یا مناسبت کد تخفیف را وارد کنید.' });
+      setCampaignResult({ type: 'error', text: 'عنوان یا مناسبت را وارد کنید.' });
       return;
     }
-    if (!Number.isFinite(numericValue) || numericValue < 1) {
-      setCampaignResult({ type: 'error', text: 'مقدار تخفیف معتبر نیست.' });
+    if (message.trim().length < 5) {
+      setCampaignResult({ type: 'error', text: 'متن پیامک را کامل‌تر وارد کنید.' });
       return;
     }
-    if (discountType === 'percent' && numericValue > 100) {
-      setCampaignResult({ type: 'error', text: 'درصد تخفیف باید بین ۱ تا ۱۰۰ باشد.' });
-      return;
-    }
-    if (!Number.isFinite(numericDays) || numericDays < 1 || numericDays > 90) {
-      setCampaignResult({ type: 'error', text: 'مدت اعتبار باید بین ۱ تا ۹۰ روز باشد.' });
-      return;
-    }
-    if (!message.trim()) {
-      setCampaignResult({ type: 'error', text: 'متن پیامک را وارد کنید.' });
-      return;
+    if (includeCoupon) {
+      if (!Number.isFinite(numericValue) || numericValue < 1) {
+        setCampaignResult({ type: 'error', text: 'مقدار تخفیف معتبر نیست.' });
+        return;
+      }
+      if (discountType === 'percent' && numericValue > 100) {
+        setCampaignResult({ type: 'error', text: 'درصد تخفیف باید بین ۱ تا ۱۰۰ باشد.' });
+        return;
+      }
+      if (!Number.isFinite(numericDays) || numericDays < 1 || numericDays > 90) {
+        setCampaignResult({ type: 'error', text: 'مدت اعتبار باید بین ۱ تا ۹۰ روز باشد.' });
+        return;
+      }
     }
     if (targetMode === 'selected' && selectedCustomers.length === 0) {
       setCampaignResult({ type: 'error', text: 'حداقل یک مشتری را انتخاب کنید.' });
@@ -317,25 +423,52 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
     try {
       const result = await launchDiscountCampaign({
         title: title.trim(),
-        type: discountType,
-        value: numericValue,
-        valid_days: numericDays,
+        include_coupon: includeCoupon,
+        ...(includeCoupon ? { type: discountType, value: numericValue, valid_days: numericDays } : {}),
         message: message.trim(),
         target: targetPayload,
         idempotencyKey: crypto.randomUUID(),
       });
+      const recipientCount = result.estimatedRecipients || preview?.count || 0;
       setCampaignResult({
         type: 'success',
-        text: `برای ${result.couponsCount.toLocaleString('fa-IR')} مشتری کد تخفیف «${result.campaignTitle}» ساخته شد و پیامک در صف ارسال قرار گرفت.`,
+        text: includeCoupon
+          ? `برای ${result.couponsCount.toLocaleString('fa-IR')} مشتری کد تخفیف «${result.campaignTitle}» ساخته شد و پیامک برای ${recipientCount.toLocaleString('fa-IR')} گیرنده در صف ارسال قرار گرفت.`
+          : `پیامک «${result.campaignTitle}» برای ${recipientCount.toLocaleString('fa-IR')} گیرنده در صف ارسال قرار گرفت.`,
       });
-      await load();
+      await Promise.all([load(), loadCampaigns()]);
     } catch (err) {
       setCampaignResult({
         type: 'error',
-        text: firstApiError(err, 'ساخت و ارسال کد تخفیف ناموفق بود.'),
+        text: firstApiError(err, includeCoupon ? 'ساخت و ارسال کد تخفیف ناموفق بود.' : 'ارسال پیامک ناموفق بود.'),
       });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleToggleCampaignMessages = async (campaign: SMSCampaign) => {
+    if (expandedCampaignId === campaign.id) {
+      setExpandedCampaignId(null);
+      return;
+    }
+    setExpandedCampaignId(campaign.id);
+    if (!isApiConnected || campaignMessages[campaign.id]) return;
+    try {
+      const { messages } = await fetchSmsMessages({ campaignId: campaign.id, per_page: 50 });
+      setCampaignMessages((prev) => ({ ...prev, [campaign.id]: messages }));
+    } catch (err) {
+      setCampaignResult({ type: 'error', text: firstApiError(err, 'بارگذاری وضعیت گیرندگان ناموفق بود.') });
+    }
+  };
+
+  const handleCancelCampaign = async (campaign: SMSCampaign) => {
+    if (!isApiConnected) return;
+    try {
+      await cancelSmsCampaign(campaign.id, 'cancelled_from_admin_discount_codes');
+      await loadCampaigns();
+    } catch (err) {
+      setCampaignResult({ type: 'error', text: firstApiError(err, 'لغو کمپین ناموفق بود.') });
     }
   };
 
@@ -354,17 +487,18 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
           <div>
             <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
               <Gift className="w-4 h-4 text-orange-600" />
-              ساخت و ارسال کد تخفیف مناسبتی
+              مرکز کدهای تخفیف و پیامک تبلیغاتی
             </h3>
             <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-              برای مناسبت‌هایی مثل روز مادر، روز زن، شب یلدا، عید و تولد مشتری، کد تخفیف اختصاصی بسازید و با متن دلخواه
-              برای همه، گروه فیلترشده یا مشتریان انتخاب‌شده پیامک کنید. هر کد یک‌بار مصرف و مخصوص صاحب خودش است.
+              برای مناسبت‌هایی مثل روز مادر، روز زن، شب یلدا، عید، تولد مشتری، آفر آخر هفته و بازگشت مشتری، کد تخفیف اختصاصی
+              بسازید و پیامک کنید. برای اطلاع‌رسانی بدون کد تخفیف، تیک «همراه با کد تخفیف» را بردارید. هر کد یک‌بار مصرف و
+              مخصوص صاحب خودش است.
             </p>
           </div>
           <button
             type="button"
-            onClick={() => { void load(); }}
-            disabled={loading}
+            onClick={() => { void load(); void loadCampaigns(); }}
+            disabled={loading || campaignsLoading}
             className="shrink-0 h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border-none disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -372,85 +506,183 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {CAMPAIGN_PRESETS.map((preset) => (
+        <div className="space-y-2 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[10px] font-extrabold text-slate-500">قالب‌ها و عنوان‌های آماده (قابل ویرایش و افزودن عنوان دستی)</span>
+            {selectedTemplateId !== null && (
+              <button
+                type="button"
+                onClick={() => setSelectedTemplateId(null)}
+                className="text-[10px] text-slate-500 hover:text-slate-800 underline border-none bg-transparent cursor-pointer"
+              >
+                لغو انتخاب قالب
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {templates.map((template) => {
+              const active = selectedTemplateId === template.id;
+              return (
+                <span
+                  key={template.id}
+                  className={`inline-flex items-center gap-1 rounded-xl text-[11px] font-bold border ${
+                    active
+                      ? 'bg-orange-600 text-white border-orange-600'
+                      : 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate(template)}
+                    className="px-3 py-1.5 cursor-pointer border-none bg-transparent text-current font-bold"
+                    title={template.mode === 'sms' ? 'قالب پیامکی بدون کد تخفیف' : 'قالب کد تخفیف'}
+                  >
+                    {template.title}
+                    {template.mode === 'sms' && <span className="opacity-70 mr-1">(پیامکی)</span>}
+                  </button>
+                  {!template.is_builtin && (
+                    <button
+                      type="button"
+                      onClick={() => { void handleDeleteTemplate(template); }}
+                      aria-label={`حذف قالب ${template.title}`}
+                      className={`pl-1 pr-1.5 py-1 cursor-pointer border-none bg-transparent inline-flex ${
+                        active ? 'text-white/80 hover:text-white' : 'text-orange-500 hover:text-rose-600'
+                      }`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+            {templates.length === 0 && (
+              <span className="text-[10px] text-slate-400">قالبی ثبت نشده است؛ می‌توانید همان عنوان و متن فعلی را به‌عنوان قالب ذخیره کنید.</span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
             <button
-              key={preset.key}
               type="button"
-              onClick={() => applyPreset(preset)}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors ${
-                presetKey === preset.key
-                  ? 'bg-orange-600 text-white border-orange-600'
-                  : 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100'
+              disabled={templateBusy}
+              onClick={() => { void handleSaveTemplate('create'); }}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold inline-flex items-center gap-1.5 border-none cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3 h-3" />
+              ذخیره به‌عنوان قالب جدید
+            </button>
+            {selectedTemplateId !== null && (
+              <button
+                type="button"
+                disabled={templateBusy}
+                onClick={() => { void handleSaveTemplate('update'); }}
+                className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3 h-3" />
+                ذخیره تغییرات در قالب انتخاب‌شده
+              </button>
+            )}
+          </div>
+          {templateResult?.text && (
+            <div
+              className={`rounded-xl px-3 py-2 text-[11px] font-bold border ${
+                templateResult.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  : 'bg-rose-50 border-rose-200 text-rose-700'
               }`}
             >
-              {preset.label}
-            </button>
-          ))}
+              {templateResult.text}
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <div className="md:col-span-2">
+        <label className="flex items-start gap-2 bg-emerald-50/60 border border-emerald-200/70 rounded-xl px-3 py-2.5 text-[11px] text-emerald-900 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={includeCoupon}
+            onChange={(e) => setIncludeCoupon(e.target.checked)}
+            className="w-4 h-4 mt-0.5 rounded text-orange-600"
+          />
+          <span>
+            <span className="font-extrabold block">همراه با کد تخفیف اختصاصی برای هر مشتری</span>
+            <span className="text-[10px] text-emerald-700 block mt-0.5">
+              {includeCoupon
+                ? 'برای هر گیرنده یک کد یک‌بار مصرف ساخته می‌شود و متن پیامک برای همان مشتری شخصی‌سازی می‌شود.'
+                : 'پیامک اطلاع‌رسانی بدون کد تخفیف ارسال می‌شود؛ نیازی به تنظیم نوع و مقدار تخفیف نیست.'}
+            </span>
+          </span>
+        </label>
+
+        <div className={`grid grid-cols-1 gap-3 text-xs ${includeCoupon ? 'md:grid-cols-4' : 'md:grid-cols-2'}`}>
+          <div className={includeCoupon ? 'md:col-span-2' : ''}>
             <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">عنوان / مناسبت</label>
             <input
               type="text"
               value={title}
-              onChange={(e) => { setTitle(e.target.value); setPresetKey(''); }}
-              placeholder="مثلاً شب یلدا یا تولد مشتری"
+              onChange={(e) => { setTitle(e.target.value); }}
+              placeholder="مثلاً شب یلدا، تولد مشتری یا آفر آخر هفته"
               className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
             />
           </div>
-          <div>
-            <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">نوع تخفیف</label>
-            <select
-              value={discountType}
-              onChange={(e) => setDiscountType(e.target.value as 'percent' | 'fixed')}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
-            >
-              <option value="percent">درصدی</option>
-              <option value="fixed">مبلغ ثابت (تومان)</option>
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">
-                {discountType === 'percent' ? 'درصد' : 'مبلغ'}
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={discountType === 'percent' ? 100 : undefined}
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs outline-none focus:border-orange-500"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">اعتبار (روز)</label>
-              <input
-                type="number"
-                min={1}
-                max={90}
-                value={validDays}
-                onChange={(e) => setValidDays(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs outline-none focus:border-orange-500"
-              />
-            </div>
-          </div>
+          {includeCoupon && (
+            <>
+              <div>
+                <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">نوع تخفیف</label>
+                <select
+                  value={discountType}
+                  onChange={(e) => setDiscountType(e.target.value as 'percent' | 'fixed')}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
+                >
+                  <option value="percent">درصدی</option>
+                  <option value="fixed">مبلغ ثابت (تومان)</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">
+                    {discountType === 'percent' ? 'درصد' : 'مبلغ'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={discountType === 'percent' ? 100 : undefined}
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">اعتبار (روز)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={validDays}
+                    onChange={(e) => setValidDays(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs outline-none focus:border-orange-500"
+                  />
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="space-y-2">
           <label className="block text-[10px] font-extrabold text-slate-500">
-            متن پیامک (متغیرها: {'{نام}'} {'{کد}'} {'{درصد}'} {'{مبلغ}'} {'{روز}'} {'{اعتبار_تا}'} {'{مناسبت}'})
+            متن پیامک (متغیرها:{' '}
+            {includeCoupon
+              ? '{نام} {کد} {درصد} {مبلغ} {روز} {اعتبار_تا} {مناسبت} {عنوان_نام}'
+              : '{نام} {عنوان_نام} {عنوان} {تلفن} {تاریخ_تولد}'}
+            )
           </label>
           <textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={6}
+            placeholder="متن پیامک را اینجا بنویسید..."
             className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs leading-6 outline-none focus:border-orange-500 resize-y"
           />
           <p className="text-[10px] text-slate-400">
-            پیامک مناسبتی با خط پیامکی تبلیغاتی (Bulk) ارسال می‌شود و به قالب Verify نیاز ندارد؛ فقط کد {`{کد}`} برای هر مشتری متفاوت است.
+            پیامک کمپین با خط پیامکی تبلیغاتی SMS.ir (Bulk) و متن آزاد ارسال می‌شود و به قالب Verify نیاز ندارد. برای کد
+            تخفیف، فقط {`{کد}`} برای هر مشتری متفاوت است.
           </p>
         </div>
 
@@ -459,7 +691,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
             <span className="text-[11px] font-extrabold text-slate-700">گیرندگان:</span>
             {([
               { key: 'all', label: 'همه مشتریان', icon: Users },
-              { key: 'filter', label: 'فیلتر (جنسیت / تولد امروز)', icon: Filter },
+              { key: 'filter', label: 'گروه و فیلتر مشتریان', icon: Filter },
               { key: 'selected', label: 'جستجو و انتخاب مشتری', icon: Search },
             ] as const).map((item) => {
               const Icon = item.icon;
@@ -484,6 +716,18 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
           {targetMode === 'filter' && (
             <div className="flex flex-wrap items-end gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
               <div>
+                <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">گروه مشتریان</label>
+                <select
+                  value={segment}
+                  onChange={(e) => setSegment(e.target.value as DiscountCampaignSegment)}
+                  className="bg-white border border-slate-200 rounded-xl py-1.5 px-3 text-xs outline-none focus:border-orange-500"
+                >
+                  {SEGMENT_OPTIONS.map((item) => (
+                    <option key={item.key} value={item.key}>{item.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
                 <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">جنسیت</label>
                 <select
                   value={gender}
@@ -495,15 +739,6 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
                   <option value="male">آقا</option>
                 </select>
               </div>
-              <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer pb-1.5">
-                <input
-                  type="checkbox"
-                  checked={birthdayToday}
-                  onChange={(e) => setBirthdayToday(e.target.checked)}
-                  className="w-4 h-4 rounded text-orange-600"
-                />
-                فقط مشتریانی که امروز تولدشان است
-              </label>
             </div>
           )}
 
@@ -574,6 +809,9 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
               ) : preview ? (
                 <span>
                   <span className="font-black text-orange-700">{preview.count.toLocaleString('fa-IR')}</span> مشتری انتخاب شده
+                  {targetMode === 'filter' && (
+                    <span className="text-slate-500 mr-2">({segmentLabel(segment)})</span>
+                  )}
                   {preview.customers.length > 0 && (
                     <span className="text-slate-500 mr-2">
                       (نمونه: {preview.customers.slice(0, 3).map((c) => c.name || c.phone).join('، ')})
@@ -591,7 +829,9 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
               className="shrink-0 h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer border-none disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-              {submitting ? 'در حال ساخت و ارسال...' : 'ساخت کدها و ارسال پیامک'}
+              {submitting
+                ? (includeCoupon ? 'در حال ساخت و ارسال...' : 'در حال ارسال...')
+                : (includeCoupon ? 'ساخت کدها و ارسال پیامک' : 'ارسال پیامک')}
             </button>
           </div>
 
@@ -775,6 +1015,94 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200/60 p-5 shadow-xs space-y-4">
+        <div>
+          <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+            <History className="w-4 h-4 text-orange-600" />
+            سوابق کمپین‌های پیامکی
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-1">
+            وضعیت ارسال واقعی، تعداد ناموفق‌ها و وضعیت هر گیرنده در این بخش قابل پیگیری است.
+          </p>
+        </div>
+        {campaigns.length === 0 && (
+          <p className="text-[11px] text-slate-400 text-center py-6">
+            {campaignsLoading ? 'در حال دریافت...' : 'هنوز کمپینی ثبت نشده است.'}
+          </p>
+        )}
+        <div className="space-y-3">
+          {campaigns.map((campaign) => {
+            const expanded = expandedCampaignId === campaign.id;
+            const deliveries = campaignMessages[campaign.id] ?? [];
+            return (
+              <div key={campaign.id} className="p-4 rounded-xl border border-slate-150 space-y-2.5 bg-slate-50/50">
+                <div className="flex flex-wrap justify-between items-center gap-2 text-xs">
+                  <span className="font-extrabold text-slate-900">{campaign.title}</span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      campaign.status === 'pending'
+                        ? 'text-amber-800 bg-amber-50 border-amber-200'
+                        : campaign.status === 'failed'
+                          ? 'text-red-700 bg-red-50 border-red-200'
+                          : campaign.status === 'cancelled'
+                            ? 'text-slate-600 bg-slate-100 border-slate-200'
+                            : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                    }`}
+                  >
+                    <Clock className="w-3 h-3" />
+                    {campaignStatusFa(campaign.status)}
+                  </span>
+                </div>
+                <p className="text-slate-600 text-[11px] leading-relaxed whitespace-pre-wrap">{campaign.message}</p>
+                <div className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-100 pt-2 text-[10px] text-slate-400">
+                  <span>
+                    گیرندگان برآوردی: {campaign.recipientCount.toLocaleString('fa-IR')}
+                    {' · '}ارسال‌شده {campaign.sentCount.toLocaleString('fa-IR')}
+                    {campaign.failedCount ? ` · ناموفق ${campaign.failedCount.toLocaleString('fa-IR')}` : ''}
+                  </span>
+                  <span>گروه هدف: {segmentLabel(campaign.targetGroup)}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { void handleToggleCampaignMessages(campaign); }}
+                    className="text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-100 rounded-lg px-2 py-1 cursor-pointer"
+                  >
+                    {expanded ? 'بستن وضعیت گیرندگان' : 'وضعیت هر گیرنده'}
+                  </button>
+                  {campaign.status === 'pending' && (
+                    <button
+                      type="button"
+                      onClick={() => { void handleCancelCampaign(campaign); }}
+                      className="text-[10px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-100 rounded-lg px-2 py-1 cursor-pointer"
+                    >
+                      لغو کمپین
+                    </button>
+                  )}
+                </div>
+                {expanded && (
+                  <div className="bg-white border border-slate-100 rounded-lg divide-y divide-slate-50 max-h-48 overflow-y-auto">
+                    {deliveries.length === 0 && (
+                      <p className="text-[10px] text-slate-400 p-2">رکورد گیرنده‌ای برای این کمپین نیست.</p>
+                    )}
+                    {deliveries.map((msg) => (
+                      <div key={msg.id} className="px-2.5 py-1.5 text-[10px] flex justify-between gap-2">
+                        <span className="font-mono text-slate-700">{msg.phone}</span>
+                        <span className={msg.status === 'failed' ? 'text-red-600 font-bold text-left' : 'text-slate-500 text-left'}>
+                          {deliveryStatusFa(msg.status)}
+                          {msg.providerMessageId ? ` · SMS.ir ${msg.providerMessageId}` : ''}
+                          {msg.failureReason ? ` — ${msg.failureReason}` : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

@@ -172,6 +172,7 @@ Route::prefix('v1')->group(function (): void {
 
             Route::get('/coupons', [AdminCouponController::class, 'index']);
             Route::post('/coupons', [AdminCouponController::class, 'store']);
+            Route::post('/coupons/validate', [AdminCouponController::class, 'validateForPos']);
             Route::get('/coupons/{coupon}', [AdminCouponController::class, 'show']);
             Route::patch('/coupons/{coupon}', [AdminCouponController::class, 'update']);
             Route::delete('/coupons/{coupon}', [AdminCouponController::class, 'destroy']);
@@ -192,6 +193,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/customers/{customer}/snappfood-discount', [AdminSnappFoodDiscountController::class, 'customerActive']);
             Route::get('/snappfood-discounts', [AdminSnappFoodDiscountController::class, 'index']);
             Route::get('/discount-codes', [AdminDiscountCodeController::class, 'index']);
+            Route::get('/discount-codes/templates', [AdminDiscountCodeController::class, 'templates']);
+            Route::post('/discount-codes/templates', [AdminDiscountCodeController::class, 'storeTemplate']);
+            Route::patch('/discount-codes/templates/{template}', [AdminDiscountCodeController::class, 'updateTemplate']);
+            Route::delete('/discount-codes/templates/{template}', [AdminDiscountCodeController::class, 'destroyTemplate']);
             Route::post('/discount-codes/campaign-preview', [AdminDiscountCodeController::class, 'preview']);
             Route::post('/discount-codes/campaigns', [AdminDiscountCodeController::class, 'launch']);
 
