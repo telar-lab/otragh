@@ -34,12 +34,19 @@ async function openAdminTableRegion(page, { mobile, buttonName, regionLabel }) {
 
 async function verifyAdminTableScroller(page, browserName, viewportName, options) {
   const region = await openAdminTableRegion(page, options);
-  // Let the initial Admin data requests finish before injecting deterministic
-  // rows, otherwise a late data re-render can replace the tbody mid-check.
-  await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  // Wait for the first real data row so a late initial render cannot wipe the
+  // deterministic fixture rows while the scroll checks run.
+  await region.evaluate(async (element, label) => {
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      const rows = element.querySelectorAll('tbody tr:not([data-e2e-scroll-fixture="true"])');
+      if (rows.length > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }, options.regionLabel);
   let fixtureCount = 0;
-  for (let attempt = 0; attempt < 3 && fixtureCount < 80; attempt += 1) {
-    fixtureCount = await region.evaluate((element) => {
+  for (let attempt = 0; attempt < 4 && fixtureCount < 80; attempt += 1) {
+    await region.evaluate((element) => {
       const table = element.querySelector('table');
       if (!table) throw new Error('Admin table scroller does not contain a table.');
       const body = table.tBodies[0] || table.createTBody();
@@ -58,10 +65,11 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
         }
         body.appendChild(row);
       }
-
-      return body.querySelectorAll('tr[data-e2e-scroll-fixture="true"]').length;
     });
-    if (fixtureCount < 80) await page.waitForTimeout(250);
+    await page.waitForTimeout(150);
+    fixtureCount = await region.evaluate((element) =>
+      element.querySelectorAll('tr[data-e2e-scroll-fixture="true"]').length,
+    );
   }
   if (fixtureCount < 80) {
     throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} fixture rows were replaced before scrolling checks.`);
@@ -92,9 +100,18 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   const keyboard = await region.evaluate((element) => ({
     scrollTop: element.scrollTop,
     focused: document.activeElement === element,
+    activeTag: document.activeElement?.tagName ?? null,
+    activeLabel: document.activeElement?.getAttribute('aria-label') ?? null,
+    fixtures: element.querySelectorAll('tr[data-e2e-scroll-fixture="true"]').length,
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
   }));
   if (!keyboard.focused || keyboard.scrollTop <= 0) {
-    throw new Error(`${browserName}/${viewportName}: keyboard focus or ArrowDown scrolling failed for ${options.regionLabel}.`);
+    throw new Error(
+      `${browserName}/${viewportName}: keyboard focus or ArrowDown scrolling failed for ${options.regionLabel} `
+      + `(focused=${keyboard.focused}, active=${keyboard.activeTag}/${keyboard.activeLabel}, scrollTop=${keyboard.scrollTop}, `
+      + `fixtures=${keyboard.fixtures}, scrollHeight=${keyboard.scrollHeight}, clientHeight=${keyboard.clientHeight}).`,
+    );
   }
 
   await region.evaluate((element) => { element.scrollTop = 0; });
