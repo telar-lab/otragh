@@ -165,7 +165,10 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   if (wheelHorizontal <= 0) {
     throw new Error(`${browserName}/${viewportName}: horizontal wheel did not scroll ${options.regionLabel} in either direction.`);
   }
-  const topScrollbarSynced = await topScrollbar.evaluate((bar, regionElement) => Math.abs(bar.scrollLeft - regionElement.scrollLeft));
+  const topScrollbarSynced = await topScrollbar.evaluate(
+    (bar, regionElement) => Math.abs(bar.scrollLeft - regionElement.scrollLeft),
+    await region.elementHandle(),
+  );
   if (topScrollbarSynced > 1) {
     throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar is out of sync with ${options.regionLabel}.`);
   }
