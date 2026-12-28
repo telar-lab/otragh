@@ -34,26 +34,40 @@ async function openAdminTableRegion(page, { mobile, buttonName, regionLabel }) {
 
 async function verifyAdminTableScroller(page, browserName, viewportName, options) {
   const region = await openAdminTableRegion(page, options);
-  const initial = await region.evaluate((element) => {
-    const table = element.querySelector('table');
-    if (!table) throw new Error('Admin table scroller does not contain a table.');
-    const body = table.tBodies[0] || table.createTBody();
-    const columnCount = Math.max(1, table.tHead?.rows[0]?.cells.length || 9);
+  // Let the initial Admin data requests finish before injecting deterministic
+  // rows, otherwise a late data re-render can replace the tbody mid-check.
+  await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  let fixtureCount = 0;
+  for (let attempt = 0; attempt < 3 && fixtureCount < 80; attempt += 1) {
+    fixtureCount = await region.evaluate((element) => {
+      const table = element.querySelector('table');
+      if (!table) throw new Error('Admin table scroller does not contain a table.');
+      const body = table.tBodies[0] || table.createTBody();
+      const columnCount = Math.max(1, table.tHead?.rows[0]?.cells.length || 9);
 
-    // Deterministic DOM-only fixture: create enough rows to exercise real
-    // browser overflow without creating or changing any Staging records.
-    for (let rowIndex = 0; rowIndex < 80; rowIndex += 1) {
-      const row = document.createElement('tr');
-      row.dataset.e2eScrollFixture = 'true';
-      for (let columnIndex = 0; columnIndex < columnCount; columnIndex += 1) {
-        const cell = document.createElement('td');
-        cell.className = 'p-4';
-        cell.textContent = `fixture-${rowIndex}-${columnIndex}`;
-        row.appendChild(cell);
+      // Deterministic DOM-only fixture: create enough rows to exercise real
+      // browser overflow without creating or changing any Staging records.
+      for (let rowIndex = 0; rowIndex < 80; rowIndex += 1) {
+        const row = document.createElement('tr');
+        row.dataset.e2eScrollFixture = 'true';
+        for (let columnIndex = 0; columnIndex < columnCount; columnIndex += 1) {
+          const cell = document.createElement('td');
+          cell.className = 'p-4';
+          cell.textContent = `fixture-${rowIndex}-${columnIndex}`;
+          row.appendChild(cell);
+        }
+        body.appendChild(row);
       }
-      body.appendChild(row);
-    }
 
+      return body.querySelectorAll('tr[data-e2e-scroll-fixture="true"]').length;
+    });
+    if (fixtureCount < 80) await page.waitForTimeout(250);
+  }
+  if (fixtureCount < 80) {
+    throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} fixture rows were replaced before scrolling checks.`);
+  }
+
+  const initial = await region.evaluate((element) => {
     element.scrollTop = 0;
     element.scrollLeft = 0;
     const rect = element.getBoundingClientRect();
