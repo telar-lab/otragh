@@ -218,6 +218,89 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   }));
 }
 
+async function verifyWorkspaceTabNavigation(page, name) {
+  const readState = () => page.evaluate(() => ({
+    path: window.location.pathname,
+    notFound: document.body.innerText.includes('صفحه موردنظر پیدا نشد'),
+    tabs: [...document.querySelectorAll('[role="tab"]')].map((tab) => (tab.textContent || '').trim()),
+    active: (document.querySelector('[role="tab"][aria-selected="true"]')?.textContent || '').trim(),
+  }));
+  const assertSafe = (state, step) => {
+    if (state.notFound) {
+      throw new Error(`${name}/${step}: navigation landed on the SPA 404 page at ${state.path}.`);
+    }
+    if (!/^\/admin(?:\/[a-z]+)?$/.test(state.path)) {
+      throw new Error(`${name}/${step}: navigation produced invalid Admin path ${state.path}.`);
+    }
+  };
+
+  await page.evaluate(() => {
+    const button = [...document.querySelectorAll('aside button')].find((item) => item.textContent?.includes('ثبت سفارش جدید'));
+    if (!button) throw new Error('POS sidebar button not found.');
+    button.click();
+  });
+  await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 15000 });
+  assertSafe(await readState(), 'open pos');
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await page.evaluate(() => {
+      const plus = [...document.querySelectorAll('button')].find((item) => (item.getAttribute('aria-label') || '').includes('باز کردن بخش در تب جدید'));
+      if (!plus) throw new Error('New workspace tab button not found.');
+      plus.click();
+    });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {
+      const item = [...document.querySelectorAll('button')].find((candidate) => (candidate.textContent || '').trim().startsWith('ثبت سفارش جدید (POS)') && candidate.closest('.absolute'));
+      if (!item) throw new Error('POS picker item not found.');
+      item.click();
+    });
+    await page.waitForTimeout(400);
+  }
+
+  let state = await readState();
+  assertSafe(state, 'open duplicate pos tabs');
+  const posLabels = state.tabs.filter((label) => label.includes('ثبت سفارش جدید'));
+  if (posLabels.length < 3) {
+    throw new Error(`${name}: expected three independent POS workspace tabs, saw ${JSON.stringify(state.tabs)}.`);
+  }
+
+  for (const filter of ['داشبورد و گزارشات', '(۲)', '(۱)']) {
+    await page.evaluate((needle) => {
+      const tab = [...document.querySelectorAll('[role="tab"]')].find((candidate) => (candidate.textContent || '').includes(needle));
+      if (!tab) throw new Error(`Workspace tab not found: ${needle}`);
+      const button = tab.querySelector('button');
+      if (!button) throw new Error(`Workspace tab button not found: ${needle}`);
+      button.click();
+    }, filter);
+    await page.waitForTimeout(400);
+    state = await readState();
+    assertSafe(state, `switch tab ${filter}`);
+    if (!state.active.includes(filter === 'داشبورد و گزارشات' ? filter : filter)) {
+      throw new Error(`${name}: clicking workspace tab ${filter} did not activate it; active=${state.active}.`);
+    }
+  }
+
+  // Close the temporary POS tabs so later checks start from the dashboard only.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const closed = await page.evaluate(() => {
+      const close = [...document.querySelectorAll('button')].find((item) => (item.getAttribute('aria-label') || '').startsWith('بستن تب ثبت سفارش جدید'));
+      if (!close) return false;
+      close.click();
+      return true;
+    });
+    if (!closed) break;
+    await page.waitForTimeout(300);
+  }
+  await page.evaluate(() => { window.history.replaceState({}, '', '/admin'); });
+
+  console.log(JSON.stringify({
+    browser: name,
+    workspaceTabs: 'passed',
+    independentPosTabs: 3,
+    stripTabSwitchingWithout404: true,
+  }));
+}
+
 async function runBrowser(name, browserType) {
   const browser = await browserType.launch({ headless: true });
   const context = await browser.newContext();
@@ -257,6 +340,7 @@ async function runBrowser(name, browserType) {
     await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
     await usernameField.waitFor({ state: 'detached', timeout: 15000 });
 
+    await verifyWorkspaceTabNavigation(page, name);
 
     // Exercise both affected tables with deterministic DOM-only rows. The
     // proposed SPA is used with the read-only Staging API; no business data is written.

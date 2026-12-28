@@ -6,6 +6,7 @@ import {
   closeTab,
   countSectionTabs,
   focusSectionTab,
+  isAdminTabSection,
   isAdminWorkspaceTabId,
   openSectionTab,
   reorderTabs,
@@ -105,6 +106,15 @@ describe('admin workspace tabs', () => {
     assert.equal(tabLabel(tabs, tabs[0], titles), `${titles.pos} (۱)`);
     assert.equal(tabLabel(tabs, tabs[1], titles), `${titles.pos} (۲)`);
     assert.equal(tabLabel(tabs, tabs[2], titles), titles.reports);
+  });
+
+  it('accepts only registered section keys and rejects tab instance ids', () => {
+    for (const section of ['reports', 'pos', 'customers', 'history', 'menu', 'sms', 'club', 'logs', 'coupons', 'settings']) {
+      assert.equal(isAdminTabSection(section), true, section);
+    }
+    for (const invalid of ['pos-1', 'customers-1', 'pos-2', 'snappfood', '', 'settings-12']) {
+      assert.equal(isAdminTabSection(invalid), false, invalid);
+    }
   });
 
   it('caps the workspace and rejects malformed instance ids', () => {

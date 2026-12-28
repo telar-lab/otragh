@@ -28,6 +28,27 @@ export interface AdminWorkspaceTab {
 export const MAX_WORKSPACE_TABS = 12;
 const MAX_TAB_ID_LENGTH = 32;
 const TAB_ID_PATTERN = /^[a-z][a-z-]{0,15}-[1-9][0-9]{0,3}$/;
+const ADMIN_TAB_SECTIONS: readonly AdminTabSection[] = [
+  'reports',
+  'pos',
+  'customers',
+  'history',
+  'menu',
+  'sms',
+  'club',
+  'logs',
+  'coupons',
+  'settings',
+];
+
+/**
+ * Guards workspace navigation inputs. A tab instance id such as `pos-2` is
+ * not a section: using it as a route target produced `/admin/pos-2` and the
+ * SPA 404 page (#269 follow-up).
+ */
+export function isAdminTabSection(value: string): value is AdminTabSection {
+  return (ADMIN_TAB_SECTIONS as readonly string[]).includes(value);
+}
 
 export function isAdminWorkspaceTabId(value: string): boolean {
   return value.length <= MAX_TAB_ID_LENGTH && TAB_ID_PATTERN.test(value);

@@ -28,6 +28,7 @@ import { ADMIN_BROWSER_TAB_STRIP_CLASSES, formatBirthDateInput, formatNumericIde
 import {
   canOpenMoreTabs,
   closeTab,
+  isAdminTabSection,
   openSectionTab,
   reorderTabs,
   sectionOfTab,
@@ -384,6 +385,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [showNewTabPicker]);
 
   const openAdminBrowserTab = useCallback((section: AdminTab) => {
+    if (!isAdminTabSection(section)) return;
     const targetSection = normalizeAdminSection(section);
     if (!canOpenMoreTabs(workspaceTabs)) {
       setAdminToast({ message: 'حداکثر ۱۲ تب باز است؛ برای باز کردن تب جدید یکی را ببندید.', type: 'error' });
@@ -418,6 +420,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [activeTabId, isNewTabScreen, workspaceTabs]);
 
   const focusAdminBrowserTab = useCallback((section: AdminTab) => {
+    if (!isAdminTabSection(section)) return;
     const targetSection = normalizeAdminSection(section);
     const existing = workspaceTabs.find(tab => tab.section === targetSection);
     if (existing) {
@@ -3610,7 +3613,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           deliveryType: posDeliveryType,
           deliveryFee: posDeliveryFee,
           packagingType: posPackagingType,
-        });
+        }, Date.now(), undefined, posDraftInstanceId(activeTabId));
         const { order: newOrder } = await createAdminOrder({
           customer_id: customerIdNum,
           items: posCart.map((it) => ({
@@ -8075,7 +8078,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           )}
                           <button
                             type="button"
-                            onClick={() => focusAdminBrowserTab(tabKey)}
+                            onClick={() => focusWorkspaceTab(tabKey)}
                             className="flex items-center gap-2 min-w-0 bg-transparent border-none p-0 text-inherit font-inherit cursor-pointer text-right"
                           >
                             <span className={isActive ? 'text-orange-600 shrink-0' : 'text-slate-500 shrink-0'}>

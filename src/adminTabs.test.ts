@@ -69,6 +69,26 @@ describe('computeNextTabsAfterClose', () => {
   });
 });
 
+describe('Admin workspace tab strip navigation regression (#269 follow-up)', () => {
+  const source = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
+
+  it('focuses a strip tab by its instance id instead of opening /admin/<section>-<n>', () => {
+    assert.match(source, /onClick=\{\(\) => focusWorkspaceTab\(tabKey\)\}/);
+    assert.doesNotMatch(source, /onClick=\{\(\) => focusAdminBrowserTab\(tabKey\)\}/);
+  });
+
+  it('guards workspace tab opening and focusing against non-section values', () => {
+    const guards = source.match(/if \(!isAdminTabSection\(section\)\) return;/g) ?? [];
+    assert.ok(guards.length >= 2, 'openAdminBrowserTab and focusAdminBrowserTab must validate the section key');
+  });
+
+  it('saves the POS submit draft under the active tab instance key so sibling POS tabs keep their drafts', () => {
+    const submitIndex = source.indexOf('const { order: newOrder } = await createAdminOrder({');
+    const submitDraft = source.slice(source.lastIndexOf('saveAdminPosDraft(', submitIndex), submitIndex);
+    assert.match(submitDraft, /posDraftInstanceId\(activeTabId\)/);
+  });
+});
+
 describe('Admin workspace tab section aliases', () => {
   it('maps the legacy sms section to the coupons tab so returning to it never swaps tabs', () => {
     const source = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
