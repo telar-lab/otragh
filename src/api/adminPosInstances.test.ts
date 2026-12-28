@@ -41,6 +41,8 @@ describe('POS workspace instance isolation', () => {
       cart: [{ menuItemId: '20', name: 'نوشابه', price: 30000, quantity: 2, unit: 'count' }],
       discount: 15000,
       paymentMethod: 'cash',
+      deferredSettlement: true,
+      initialPayment: 20000,
       idempotencyKey: 'pos-second-key-0002',
     });
 
@@ -53,6 +55,10 @@ describe('POS workspace instance isolation', () => {
     assert.equal(getPosInstance(map, 'pos-2')?.cart[0].menuItemId, '20');
     assert.equal(getPosInstance(map, 'pos-1')?.discount, 0);
     assert.equal(getPosInstance(map, 'pos-2')?.discount, 15000);
+    assert.equal(getPosInstance(map, 'pos-1')?.initialPayment, 0);
+    assert.equal(getPosInstance(map, 'pos-2')?.initialPayment, 20000);
+    assert.equal(getPosInstance(map, 'pos-1')?.deferredSettlement, false);
+    assert.equal(getPosInstance(map, 'pos-2')?.deferredSettlement, true);
     assert.notEqual(
       getPosInstance(map, 'pos-1')?.idempotencyKey,
       getPosInstance(map, 'pos-2')?.idempotencyKey,

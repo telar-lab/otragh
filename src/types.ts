@@ -309,6 +309,12 @@ export interface Customer {
     paidAmount: number;
     outstandingAmount: number;
     legacyPosUnreconciledAmount: number;
+    aging?: {
+      age_0_30: number;
+      age_31_60: number;
+      age_61_90: number;
+      over_90: number;
+    };
   };
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)

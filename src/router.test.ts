@@ -1,6 +1,52 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { getRequiredAuthRole, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
+import { getCurrentPath, getRequiredAuthRole, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
+
+describe('hash fragments never become routes', () => {
+  it('ignores plain in-page anchors and keeps the pathname', () => {
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    try {
+      (globalThis as { window?: unknown }).window = {
+        location: { pathname: '/admin/pos', hash: '#menu-section', search: '' },
+      };
+      assert.equal(getCurrentPath(), '/admin/pos');
+
+      (globalThis as { window?: unknown }).window = {
+        location: { pathname: '/orders', hash: '#order-42', search: '' },
+      };
+      assert.equal(getCurrentPath(), '/orders');
+
+      (globalThis as { window?: unknown }).window = {
+        location: { pathname: '/', hash: '#faq', search: '' },
+      };
+      assert.equal(getCurrentPath(), '/');
+    } finally {
+      if (originalWindow === undefined) delete (globalThis as { window?: unknown }).window;
+      else (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  });
+
+  it('still accepts legacy hash routes on the root path', () => {
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    try {
+      (globalThis as { window?: unknown }).window = {
+        location: { pathname: '/', hash: '#/admin/pos', search: '' },
+      };
+      assert.equal(getCurrentPath(), '/admin/pos');
+      assert.equal(parseRoute(getCurrentPath()).adminTab, 'pos');
+    } finally {
+      if (originalWindow === undefined) delete (globalThis as { window?: unknown }).window;
+      else (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  });
+
+  it('treats /index.html as the storefront root instead of 404', () => {
+    const route = parseRoute('/index.html');
+    assert.equal(route.notFound, false);
+    assert.equal(route.path, '/');
+    assert.equal(route.view, 'public');
+  });
+});
 
 describe('invoice deep link', () => {
   it('accepts a numeric invoice id and rejects open-redirect shaped values', () => {

@@ -1018,7 +1018,7 @@ paths:
           description: Forbidden
     post:
       summary: Create POS order
-      description: Creates a POS order idempotently. The returned data.order.customer contains the Admin-only identity snapshot, including nullable customer_code and membership_code; public OrderResource remains unchanged. New Snappfood orders require is_snappfood=true and payment_method=online; the backend records one Paid Payment with provider Snappfood at order creation. POS card_to_card is rejected; public invoice-link receipt review is a separate flow. Cash and card-reader POS tenders retain their operator-confirmed behavior.
+      description: Creates a POS order idempotently. The returned data.order.customer contains the Admin-only identity snapshot, including nullable customer_code and membership_code; public OrderResource remains unchanged. New Snappfood orders require is_snappfood=true and payment_method=online; the backend records one Paid Payment with provider Snappfood at order creation. POS card_to_card is rejected; public invoice-link receipt review is a separate flow. Cash and card-reader POS tenders retain their operator-confirmed behavior. With settlement_terms=deferred the invoice is a credit invoice; initial_payment may record a partial or full amount received at creation while the remaining balance stays outstanding.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -1026,9 +1026,46 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, items, payment_method]
+              properties:
+                customer_id: { type: integer }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [menu_item_id, quantity]
+                    properties:
+                      menu_item_id: { type: integer }
+                      quantity: { type: number }
+                payment_method:
+                  type: string
+                  enum: [online, pos, cash]
+                settlement_terms:
+                  type: string
+                  enum: [immediate, deferred]
+                  default: immediate
+                  description: deferred creates a credit invoice whose balance is settled later through customer receipts.
+                initial_payment:
+                  type: integer
+                  minimum: 0
+                  description: Amount received at invoice creation in base currency units. Allowed only with settlement_terms=deferred, must not exceed total_amount, and is recorded as a paid Payment through the customer receipt ledger (provider manual_receipt) with an allocated receipt.
+                discount: { type: integer, minimum: 0 }
+                coupon_code: { type: string, maxLength: 64 }
+                delivery_fee: { type: integer, minimum: 0 }
+                is_snappfood: { type: boolean }
+                notes: { type: string, maxLength: 2000 }
       responses:
         '201':
           description: POS order and printable invoice
+        '422':
+          description: Validation error (for example initial_payment with an immediate invoice or above total_amount)
   /admin/orders/summary:
     get:
       summary: Admin order summary

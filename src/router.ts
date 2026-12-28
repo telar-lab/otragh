@@ -98,15 +98,15 @@ export function resolvePostLoginDestination(destination: string | null | undefin
 export function getCurrentPath(): string {
   if (typeof window === 'undefined') return '/';
 
-  // Check hash route e.g. #/admin/pos
-  if (window.location.hash) {
-    const hashPath = window.location.hash.replace(/^#/, '');
-    if (hashPath) {
-      return hashPath.startsWith('/') ? hashPath : '/' + hashPath;
-    }
+  const pathname = window.location.pathname || '/';
+  // Legacy hash routes only: `#/admin/pos`. Plain fragments such as
+  // `#menu-section` are in-page anchors. Parsing them as paths used to land
+  // users on the 404 page after navigating back to an anchor URL.
+  const hashPath = window.location.hash.replace(/^#/, '');
+  if (hashPath.startsWith('/') && (pathname === '/' || pathname === '/index.html')) {
+    return hashPath;
   }
 
-  const pathname = window.location.pathname || '/';
   return pathname;
 }
 
@@ -185,7 +185,11 @@ export function parseRoute(path: string): AppRoute {
     rawPath = rawPath.slice(0, -1);
   }
 
-  const clean = rawPath.toLowerCase();
+  let clean = rawPath.toLowerCase();
+  if (clean === '/index.html') {
+    rawPath = '/';
+    clean = '/';
+  }
   const invoiceNumber = parseInvoiceNumber(split.search);
   const returnToRaw = new URLSearchParams(split.search.startsWith('?') ? split.search.slice(1) : split.search).get('returnTo');
   const returnTo = resolvePostLoginDestination(returnToRaw, 'admin') ?? resolvePostLoginDestination(returnToRaw, 'customer');

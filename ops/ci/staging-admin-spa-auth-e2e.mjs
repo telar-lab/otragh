@@ -94,7 +94,28 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     throw new Error(`${browserName}/${viewportName}: vertical wheel did not scroll ${options.regionLabel}.`);
   }
 
+  const topScrollbar = region.locator('xpath=..').locator('.admin-table-top-scroll');
+  const topScrollbarGeometry = await topScrollbar.evaluate((bar, regionElement) => {
+    const barRect = bar.getBoundingClientRect();
+    const regionRect = regionElement.getBoundingClientRect();
+    return {
+      aboveRegion: barRect.bottom <= regionRect.top + 1,
+      scrollable: bar.scrollWidth > bar.clientWidth,
+    };
+  }, await region.elementHandle());
+  if (!topScrollbarGeometry.aboveRegion) {
+    throw new Error(`${browserName}/${viewportName}: horizontal scrollbar is not above ${options.regionLabel}.`);
+  }
+  if (!topScrollbarGeometry.scrollable) {
+    throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar for ${options.regionLabel} is not scrollable.`);
+  }
+
   await region.evaluate((element) => { element.scrollLeft = 0; });
+  const topScrollbarBox = await topScrollbar.boundingBox();
+  if (!topScrollbarBox) {
+    throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar for ${options.regionLabel} has no browser bounding box.`);
+  }
+  await page.mouse.move(topScrollbarBox.x + Math.min(topScrollbarBox.width / 2, 100), topScrollbarBox.y + Math.min(topScrollbarBox.height / 2, 4));
   await page.mouse.wheel(500, 0);
   await page.waitForTimeout(100);
   let wheelHorizontal = await region.evaluate((element) => Math.abs(element.scrollLeft));
@@ -105,6 +126,10 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   }
   if (wheelHorizontal <= 0) {
     throw new Error(`${browserName}/${viewportName}: horizontal wheel did not scroll ${options.regionLabel} in either direction.`);
+  }
+  const topScrollbarSynced = await topScrollbar.evaluate((bar, regionElement) => Math.abs(bar.scrollLeft - regionElement.scrollLeft));
+  if (topScrollbarSynced > 1) {
+    throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar is out of sync with ${options.regionLabel}.`);
   }
 
   const sticky = await region.evaluate((element) => {
@@ -182,6 +207,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     region: options.regionLabel,
     result: 'passed',
     horizontalOverflow: true,
+    topHorizontalScrollbar: true,
     verticalOverflow: true,
     keyboardScroll: true,
     wheelBothAxes: true,

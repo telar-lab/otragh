@@ -3,25 +3,40 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const dashboardSource = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
+const scrollerSource = readFileSync(new URL('./components/AdminTableScroller.tsx', import.meta.url), 'utf8');
 const stylesheet = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
 
 test('customer directory exposes a keyboard-accessible two-axis scroll region', () => {
-  assert.match(dashboardSource, /className="admin-data-table-scroll" role="region" aria-label="فهرست مشتریان" tabIndex=\{0\}>[\s\S]*?<table className="min-w-\[1000px\] w-full/);
+  assert.match(dashboardSource, /<AdminTableScroller ariaLabel="فهرست مشتریان">[\s\S]*?<table className="min-w-\[1000px\] w-full/);
 });
 
 test('sales history exposes a keyboard-accessible two-axis scroll region', () => {
-  assert.match(dashboardSource, /className="admin-data-table-scroll" role="region" aria-label="سوابق فروش و فاکتورها" tabIndex=\{0\}>[\s\S]*?<table className="min-w-\[1180px\] w-full/);
+  assert.match(dashboardSource, /<AdminTableScroller ariaLabel="سوابق فروش و فاکتورها">[\s\S]*?<table className="min-w-\[1180px\] w-full/);
+});
+
+test('wide admin tables render the horizontal scrollbar above the table region', () => {
+  assert.match(scrollerSource, /className="admin-table-top-scroll"/);
+  assert.match(scrollerSource, /className="admin-data-table-scroll"\s+role="region"\s+aria-label=\{ariaLabel\}\s+tabIndex=\{0\}/);
+  assert.ok(
+    scrollerSource.indexOf('admin-table-top-scroll') < scrollerSource.indexOf('admin-data-table-scroll'),
+    'the horizontal scrollbar must render before the table region',
+  );
+  assert.match(scrollerSource, /scroller\.scrollLeft = top\.scrollLeft/);
+  assert.match(scrollerSource, /top\.scrollLeft = scroller\.scrollLeft/);
+  assert.match(stylesheet, /\.admin-table-top-scroll\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.match(stylesheet, /\.admin-table-scroll-shell\s*\{[^}]*width:\s*100%/s);
 });
 
 test('admin data table scroller contains both axes and keeps headers visible', () => {
-  assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*overflow:\s*auto/s);
+  assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*overflow-x:\s*hidden/s);
   assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*overscroll-behavior:\s*contain/s);
   assert.match(stylesheet, /\.admin-data-table-scroll thead th\s*\{[^}]*position:\s*sticky/s);
   assert.match(stylesheet, /scrollbar-color:\s*#[0-9a-f]{6}\s+#[0-9a-f]{6}/i);
 });
 
 test('recent orders and daily Z-report print tables remain outside the new scroller', () => {
-  const scrollerUses = dashboardSource.match(/className="admin-data-table-scroll"/g) || [];
+  const scrollerUses = dashboardSource.match(/<AdminTableScroller /g) || [];
   assert.equal(scrollerUses.length, 2, 'only the customer directory and sales history should use the new scroller');
 
   assert.match(

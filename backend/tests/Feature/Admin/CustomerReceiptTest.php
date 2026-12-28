@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Order\OrderService;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\ApiTestCase;
 
 class CustomerReceiptTest extends ApiTestCase
@@ -360,5 +361,186 @@ class CustomerReceiptTest extends ApiTestCase
             ->assertJsonPath('data.items.0.bucket', 'legacy_pos_unreconciled');
 
         $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_pos_deferred_order_with_initial_payment_records_receipt_and_remaining_balance(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $item = MenuItem::factory()->create(['price' => 120_000]);
+
+        $order = app(OrderService::class)->createPosOrder([
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'payment_method' => 'pos',
+            'settlement_terms' => 'deferred',
+            'initial_payment' => 50_000,
+        ], $admin);
+
+        $this->assertSame('deferred', $order->settlement_terms);
+        $this->assertSame(50_000, $order->paidAmount());
+        $this->assertSame(70_000, $order->remainingAmount());
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'provider' => 'manual_receipt',
+            'status' => 'paid',
+            'amount' => 50_000,
+        ]);
+        $this->assertDatabaseCount('customer_receipts', 1);
+        $this->assertDatabaseHas('customer_receipt_allocations', [
+            'order_id' => $order->id,
+            'amount' => 50_000,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/customers/'.$customer->id)
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.order_value', 120_000)
+            ->assertJsonPath('data.financial_summary.paid_amount', 50_000)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 70_000)
+            ->assertJsonPath('data.financial_summary.legacy_pos_unreconciled_amount', 0);
+    }
+
+    public function test_pos_deferred_initial_payment_can_settle_the_whole_invoice(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $item = MenuItem::factory()->create(['price' => 90_000]);
+
+        $order = app(OrderService::class)->createPosOrder([
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'payment_method' => 'cash',
+            'settlement_terms' => 'deferred',
+            'initial_payment' => 90_000,
+        ], $admin);
+
+        $this->assertSame(90_000, $order->paidAmount());
+        $this->assertSame(0, $order->remainingAmount());
+    }
+
+    public function test_pos_deferred_initial_payment_above_invoice_total_is_rejected(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000]);
+
+        try {
+            app(OrderService::class)->createPosOrder([
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'payment_method' => 'pos',
+                'settlement_terms' => 'deferred',
+                'initial_payment' => 150_000,
+            ], $admin);
+            $this->fail('Expected validation exception for initial payment above total.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('initial_payment', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('customer_receipts', 0);
+    }
+
+    public function test_initial_payment_on_immediate_pos_order_is_rejected(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000]);
+
+        try {
+            app(OrderService::class)->createPosOrder([
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'payment_method' => 'cash',
+                'settlement_terms' => 'immediate',
+                'initial_payment' => 50_000,
+            ], $admin);
+            $this->fail('Expected validation exception for initial payment on immediate invoice.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('initial_payment', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_reversing_initial_payment_receipt_restores_full_deferred_balance(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $item = MenuItem::factory()->create(['price' => 200_000]);
+
+        $order = app(OrderService::class)->createPosOrder([
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'payment_method' => 'pos',
+            'settlement_terms' => 'deferred',
+            'initial_payment' => 80_000,
+        ], $admin);
+
+        $receiptId = (int) CustomerReceipt::query()->where('customer_id', $customer->id)->value('id');
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/admin/customers/'.$customer->id.'/receipts/'.$receiptId.'/reverse', [
+                'reason' => 'اصلاح دریافت اولیه',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.reversed', true)
+            ->assertJsonPath('data.financial_summary.paid_amount', 0)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 200_000);
+
+        $order->refresh()->load('payments');
+        $this->assertSame(0, $order->paidAmount());
+        $this->assertSame(200_000, $order->remainingAmount());
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'status' => 'reversed',
+            'amount' => 80_000,
+        ]);
+    }
+
+    public function test_api_rejects_initial_payment_for_immediate_invoice(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000]);
+
+        $this->actingAs($admin)->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'payment_method' => 'cash',
+            'settlement_terms' => 'immediate',
+            'initial_payment' => 50_000,
+        ], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['initial_payment']);
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_api_creates_deferred_invoice_with_initial_payment(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $item = MenuItem::factory()->create(['price' => 300_000]);
+
+        $this->actingAs($admin)->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'payment_method' => 'pos',
+            'settlement_terms' => 'deferred',
+            'initial_payment' => 100_000,
+        ], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertCreated()
+            ->assertJsonPath('data.order.settlement_terms', 'deferred')
+            ->assertJsonPath('data.order.paid_amount', 100_000)
+            ->assertJsonPath('data.order.remaining_amount', 200_000);
+
+        $this->assertDatabaseCount('customer_receipts', 1);
+        $this->assertDatabaseHas('payments', [
+            'provider' => 'manual_receipt',
+            'status' => 'paid',
+            'amount' => 100_000,
+        ]);
     }
 }
