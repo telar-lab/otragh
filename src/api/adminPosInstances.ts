@@ -26,6 +26,8 @@ export interface PosInstanceState {
   discountPercent: number;
   paymentMethod: PosPaymentMethod;
   deferredSettlement: boolean;
+  /** Amount received now on a deferred invoice, in base currency units. */
+  initialPayment: number;
   isSnappfood: boolean;
   couponCode: string;
   deliveryType: PosDeliveryType;
@@ -57,6 +59,7 @@ export function createEmptyPosInstance(idempotencyKey: string): PosInstanceState
     discountPercent: 0,
     paymentMethod: 'pos',
     deferredSettlement: false,
+    initialPayment: 0,
     isSnappfood: false,
     couponCode: '',
     deliveryType: 'pickup',

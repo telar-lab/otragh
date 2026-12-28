@@ -65,6 +65,7 @@ export function mapApiCustomer(customer: ApiCustomer): Customer {
       paidAmount: customer.financial_summary.paid_amount,
       outstandingAmount: customer.financial_summary.outstanding_amount,
       legacyPosUnreconciledAmount: customer.financial_summary.legacy_pos_unreconciled_amount ?? 0,
+      ...(customer.financial_summary.aging ? { aging: customer.financial_summary.aging } : {}),
     } : undefined,
     membershipCode: formatNumericIdentifier(customer.membership_code),
     customerCode: formatNumericIdentifier(customer.customer_code),

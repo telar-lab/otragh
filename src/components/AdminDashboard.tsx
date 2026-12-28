@@ -15,6 +15,7 @@ import {
 import { ThermalInvoice } from './ThermalInvoice';
 import { SalesQtyStepper } from './SalesQtyStepper';
 import { MotorcycleIcon } from './MotorcycleIcon';
+import { AdminTableScroller } from './AdminTableScroller';
 import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { AdminDiscountCodes } from './AdminDiscountCodes';
@@ -170,6 +171,11 @@ interface AdminDashboardProps {
 }
 
 type AdminTab = 'reports' | 'pos' | 'customers' | 'history' | 'menu' | 'sms' | 'club' | 'coupons' | 'logs' | 'settings';
+
+// The SMS panel is rendered inside the coupons tab; `/admin/sms` is an alias
+// for `/admin/coupons`. Without this mapping, opening the SMS menu created an
+// `sms` tab that the route effect immediately replaced with a `coupons` tab.
+const normalizeAdminSection = (section: AdminTab): AdminTab => (section === 'sms' ? 'coupons' : section);
 
 export const convertPersianDigitsToEnglish = (str: string | number | undefined | null): string => {
   if (str === null || str === undefined) return '';
@@ -378,21 +384,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [showNewTabPicker]);
 
   const openAdminBrowserTab = useCallback((section: AdminTab) => {
+    const targetSection = normalizeAdminSection(section);
     if (!canOpenMoreTabs(workspaceTabs)) {
       setAdminToast({ message: 'حداکثر ۱۲ تب باز است؛ برای باز کردن تب جدید یکی را ببندید.', type: 'error' });
       return;
     }
     capturePosStateRef.current();
-    const opened = openSectionTab(workspaceTabs, section);
+    const opened = openSectionTab(workspaceTabs, targetSection);
     setWorkspaceTabs(opened.tabs);
     setActiveTabId(opened.tabId);
-    setActiveTab(section);
+    setActiveTab(targetSection);
     setIsNewTabScreen(false);
     setShowNewTabPicker(false);
     setSelectedCustomerDetail(null);
     setMobileMenuOpen(false);
     restorePosStateRef.current(opened.tabId);
-    navigate('/admin/' + section);
+    navigate('/admin/' + targetSection);
   }, [workspaceTabs]);
 
   const focusWorkspaceTab = useCallback((tabId: string) => {
@@ -411,12 +418,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [activeTabId, isNewTabScreen, workspaceTabs]);
 
   const focusAdminBrowserTab = useCallback((section: AdminTab) => {
-    const existing = workspaceTabs.find(tab => tab.section === section);
+    const targetSection = normalizeAdminSection(section);
+    const existing = workspaceTabs.find(tab => tab.section === targetSection);
     if (existing) {
       focusWorkspaceTab(existing.id);
       return;
     }
-    openAdminBrowserTab(section);
+    openAdminBrowserTab(targetSection);
   }, [workspaceTabs, focusWorkspaceTab, openAdminBrowserTab]);
 
   const closeAdminBrowserTab = useCallback((tabId: string) => {
@@ -552,6 +560,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDiscountPercent, setPosDiscountPercent] = useState<number>(() => initialPosDraft?.discountPercent ?? 0);
   const [posPaymentMethod, setPosPaymentMethod] = useState<'cash' | 'pos' | 'online' | 'card_to_card'>(() => initialPosDraft?.paymentMethod ?? 'pos');
   const [posDeferredSettlement, setPosDeferredSettlement] = useState(false);
+  const [posInitialPayment, setPosInitialPayment] = useState(0);
+  const [posInitialPaymentInput, setPosInitialPaymentInput] = useState<string>('');
+  const [posInitialPaymentError, setPosInitialPaymentError] = useState<string | null>(null);
   const [posIsSnappfood, setPosIsSnappfood] = useState<boolean>(() => initialPosDraft?.isSnappfood ?? false);
   const [posCouponCode, setPosCouponCode] = useState<string>('');
   const [posCouponCheck, setPosCouponCheck] = useState<{
@@ -615,6 +626,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       discountPercent: posDiscountPercent,
       paymentMethod: posPaymentMethod,
       deferredSettlement: posDeferredSettlement,
+      initialPayment: posDeferredSettlement ? posInitialPayment : 0,
       isSnappfood: posIsSnappfood,
       couponCode: posCouponCode,
       deliveryType: posDeliveryType,
@@ -625,8 +637,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [
     activeTab, activeTabId, selectedCustomerId, selectedPosCustomer, posCart,
     posDiscountMode, posDiscount, posDiscountInput, posDiscountPercent,
-    posPaymentMethod, posDeferredSettlement, posIsSnappfood, posCouponCode,
-    posDeliveryType, posDeliveryFee, posPackagingType, posIdempotencyKey,
+          posPaymentMethod, posDeferredSettlement, posInitialPayment, posIsSnappfood, posCouponCode,
+      posDeliveryType, posDeliveryFee, posPackagingType, posIdempotencyKey,
   ]);
 
   const applyPosInstanceState = useCallback((tabId: string, state: PosInstanceState) => {
@@ -642,6 +654,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountError(null);
     setPosPaymentMethod(state.paymentMethod);
     setPosDeferredSettlement(state.deferredSettlement);
+    setPosInitialPayment(state.initialPayment ?? 0);
+    setPosInitialPaymentInput(state.initialPayment ? formatInputMoneyValue(state.initialPayment, displayUnit) : '');
+    setPosInitialPaymentError(null);
     setPosIsSnappfood(state.isSnappfood);
     setPosCouponCode(state.couponCode);
     setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
@@ -659,7 +674,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setTimeout(() => {
       applyingPosSnapshotRef.current = false;
     }, 0);
-  }, []);
+  }, [displayUnit]);
 
   const clearPosInstanceState = useCallback((tabId: string) => {
     if (!tabId.startsWith('pos-')) return;
@@ -781,6 +796,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const customerSearchAbortControllerRef = useRef<AbortController | null>(null);
   const crmSearchRequestIdRef = useRef<number>(0);
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<Customer | null>(null);
+  const [customerDossierTab, setCustomerDossierTab] = useState<'invoices' | 'settlement'>('invoices');
+  const [customerInvoiceFilter, setCustomerInvoiceFilter] = useState<'all' | 'open' | 'deferred' | 'cancelled'>('all');
+  const [customerInvoiceLimit, setCustomerInvoiceLimit] = useState(5);
+  const [expandedDossierOrderIds, setExpandedDossierOrderIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setCustomerDossierTab('invoices');
+    setCustomerInvoiceFilter('all');
+    setCustomerInvoiceLimit(5);
+    setExpandedDossierOrderIds({});
+  }, [selectedCustomerDetail?.id]);
 
   const selectedPosCustomerResolved = useMemo(() => {
     if (!selectedCustomerId) return null;
@@ -1955,6 +1981,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [historyPaymentFilter, setHistoryPaymentFilter] = useState<string>('all');
   const [historyChannelFilter, setHistoryChannelFilter] = useState<'all' | 'snappfood' | 'direct'>('all');
   const [historyPaymentStatusFilter, setHistoryPaymentStatusFilter] = useState<'all' | 'paid' | 'unpaid' | 'pending' | 'failed'>('all');
+  const [historyDebtFilter, setHistoryDebtFilter] = useState<'all' | 'open' | 'deferred' | 'paid'>('all');
   const [historyOrderTypeFilter, setHistoryOrderTypeFilter] = useState<'all' | 'normal' | 'preorder'>('all');
   const [historyInvoiceSmsFilter, setHistoryInvoiceSmsFilter] = useState<'all' | 'sent' | 'unsent'>('all');
   const [historySearchQuery, setHistorySearchQuery] = useState('');
@@ -2024,6 +2051,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         if (historyPaymentStatusFilter === 'failed' && normPayStatus !== 'failed' && normPayStatus !== 'cancelled' && normPayStatus !== 'expired') return false;
       }
 
+      // 3.4. Debt / settlement filter (uses the same paid/remaining definition as the ledger)
+      if (historyDebtFilter !== 'all') {
+        const remaining = order.remainingAmount ?? Math.max(0, order.totalAmount - (order.paidAmount ?? 0));
+        const isClosed = order.status === 'cancelled' || order.status === 'voided';
+        if (historyDebtFilter === 'open' && (isClosed || remaining <= 0)) return false;
+        if (historyDebtFilter === 'deferred' && order.settlementTerms !== 'deferred') return false;
+        if (historyDebtFilter === 'paid' && (isClosed || remaining > 0)) return false;
+      }
+
       // 3.5. Order Type Filter (Pre-Order vs Instant)
       if (historyOrderTypeFilter === 'preorder' && !order.isPreOrder) {
         return false;
@@ -2067,7 +2103,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return true;
     });
     return [...res].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [orders, customers, historyDateFilter, historyStartDate, historyEndDate, historyStatusFilter, historyPaymentFilter, historyChannelFilter, historyPaymentStatusFilter, historyOrderTypeFilter, historyInvoiceSmsFilter, hasInvoiceSmsData, historySearchQuery]);
+  }, [orders, customers, historyDateFilter, historyStartDate, historyEndDate, historyStatusFilter, historyPaymentFilter, historyChannelFilter, historyPaymentStatusFilter, historyDebtFilter, historyOrderTypeFilter, historyInvoiceSmsFilter, hasInvoiceSmsData, historySearchQuery]);
 
   // Totals for filtered history orders
   const filteredHistoryTotals = useMemo(() => {
@@ -2075,12 +2111,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     let totalDiscount = 0;
     let totalTax = 0;
     let totalDelivery = 0;
+    let totalOutstanding = 0;
     
     filteredHistoryOrders.filter(isValidSale).forEach(o => {
       totalSales += o.totalAmount;
       totalDiscount += o.discount;
       totalTax += o.tax;
       totalDelivery += o.deliveryFee;
+      if (o.status !== 'cancelled' && o.status !== 'voided') {
+        totalOutstanding += o.remainingAmount ?? Math.max(0, o.totalAmount - (o.paidAmount ?? 0));
+      }
     });
 
     return {
@@ -2088,7 +2128,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       totalSales,
       totalDiscount,
       totalTax,
-      totalDelivery
+      totalDelivery,
+      totalOutstanding
     };
   }, [filteredHistoryOrders]);
 
@@ -3469,9 +3510,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return calculateOrderTotals(posCart, totalPosDiscount, settings.taxPercent, deliveryFeeAmount, packagingFee);
   }, [posCart, totalPosDiscount, settings.taxPercent, posDeliveryType, posDeliveryFee, posPackagingType, packagingPrices]);
 
+  const isPosDeferred = posDeferredSettlement && !(SNAPFOOD_POS_ENABLED && posIsSnappfood);
+  const posInitialPaymentValue = isPosDeferred ? Math.min(Math.max(0, posInitialPayment), cartTotal) : 0;
+  const posInitialPaymentInvalid = isPosDeferred && (posInitialPayment > cartTotal || posInitialPaymentError !== null);
+  const posRemainingAfterInitial = Math.max(0, cartTotal - posInitialPaymentValue);
+
+  const updatePosInitialPaymentInput = (raw: string) => {
+    setPosInitialPaymentInput(raw);
+    const check = validateMoneyInput(raw, displayUnit, { allowEmptyAsZero: true });
+    if (!check.ok) {
+      setPosInitialPayment(0);
+      setPosInitialPaymentError(check.message || 'مبلغ پرداختی اولیه نامعتبر است.');
+      return;
+    }
+    if (check.apiAmount > cartTotal) {
+      setPosInitialPayment(0);
+      setPosInitialPaymentError('مبلغ پرداختی اولیه نمی‌تواند از مبلغ فاکتور بیشتر باشد.');
+      return;
+    }
+    setPosInitialPayment(check.apiAmount);
+    setPosInitialPaymentError(null);
+  };
+
+  const setPosInitialPaymentAmount = (amount: number) => {
+    const next = Math.max(0, Math.min(cartTotal, Math.round(amount)));
+    setPosInitialPayment(next);
+    setPosInitialPaymentInput(next > 0 ? formatInputMoneyValue(next, displayUnit) : '');
+    setPosInitialPaymentError(null);
+  };
+
   const { isLoading: isPlacingPosOrder, execute: handlePlaceOrder } = useAsyncAction(async () => {
     if (posDraftRestoreBlocked) {
       alert('پیش‌نویس شامل اقلامی است که دیگر در منو وجود ندارند. ابتدا سوابق فروش را بررسی و پیش‌نویس را پاک کنید.');
+      return;
+    }
+    if (isPosDeferred && posInitialPaymentInvalid) {
+      alert(posInitialPaymentError || 'مبلغ پرداختی اولیه نامعتبر است.');
       return;
     }
     if (!selectedCustomerId) {
@@ -3544,7 +3618,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             quantity: it.quantity,
           })),
           payment_method: paymentMethod,
-          settlement_terms: posDeferredSettlement && !(SNAPFOOD_POS_ENABLED && posIsSnappfood) ? 'deferred' : 'immediate',
+          settlement_terms: isPosDeferred ? 'deferred' : 'immediate',
+          initial_payment: isPosDeferred ? posInitialPaymentValue : undefined,
           is_snappfood: SNAPFOOD_POS_ENABLED ? posIsSnappfood : undefined,
           coupon_code: normalizedPosCouponCode || undefined,
           discount: totalPosDiscount || undefined,
@@ -3609,6 +3684,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setPosDeliveryFeeInput('0');
         setPosDeliveryFeeError(null);
         setPosPaymentMethod('pos');
+        setPosDeferredSettlement(false);
+        setPosInitialPayment(0);
+        setPosInitialPaymentInput('');
+        setPosInitialPaymentError(null);
         setPosIsSnappfood(false);
         setPosCouponCode('');
         setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
@@ -3707,6 +3786,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDeliveryFeeInput('0');
     setPosDeliveryFeeError(null);
     setPosPaymentMethod('pos');
+    setPosDeferredSettlement(false);
+    setPosInitialPayment(0);
+    setPosInitialPaymentInput('');
+    setPosInitialPaymentError(null);
     setPosIsSnappfood(false);
     setPosCouponCode('');
     setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
@@ -6136,23 +6219,92 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   )}
 
-                  {/* Deferred (credit) invoice: no receipt is taken now; the operator
-                      records the receipt later from the customer profile. */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={posDeferredSettlement}
-                        onChange={(e) => setPosDeferredSettlement(e.target.checked)}
-                        disabled={SNAPFOOD_POS_ENABLED && posIsSnappfood}
-                        className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
-                      />
-                      <span className="text-[11px] font-bold text-slate-700">فروش نسیه (دریافت بعدی)</span>
-                    </label>
-                    {posDeferredSettlement && (
-                      <span className="text-[10px] text-amber-700 font-bold bg-amber-100/70 px-2 py-0.5 rounded-md">
-                        مانده بدهی ثبت می‌شود
-                      </span>
+                  {/* Deferred (credit) invoice: the operator can take part of the amount
+                      now; the rest stays as the invoice balance and is recorded later
+                      from the customer profile. */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={posDeferredSettlement}
+                          onChange={(e) => {
+                            const next = e.target.checked;
+                            setPosDeferredSettlement(next);
+                            if (!next) {
+                              setPosInitialPayment(0);
+                              setPosInitialPaymentInput('');
+                              setPosInitialPaymentError(null);
+                            }
+                          }}
+                          disabled={SNAPFOOD_POS_ENABLED && posIsSnappfood}
+                          className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
+                        />
+                        <span className="text-[11px] font-bold text-slate-700">فروش نسیه (دریافت بعدی)</span>
+                      </label>
+                      {isPosDeferred && (
+                        <span className="text-[10px] text-amber-700 font-bold bg-amber-100/70 px-2 py-0.5 rounded-md">
+                          {posInitialPaymentValue > 0 ? 'دریافت اولیه + مانده بدهی' : 'مانده بدهی ثبت می‌شود'}
+                        </span>
+                      )}
+                    </div>
+                    {isPosDeferred && (
+                      <div className="space-y-2 pt-2 border-t border-slate-200/70">
+                        <label className="block text-[10px] font-extrabold text-slate-600">
+                          مبلغی که همین حالا از مشتری دریافت می‌شود (اختیاری):
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={posInitialPaymentInput}
+                          onChange={(e) => updatePosInitialPaymentInput(e.target.value)}
+                          placeholder="خالی یا ۰ = بدون دریافت فعلی"
+                          className="w-full bg-white border border-slate-200 focus:border-orange-500 rounded-xl py-2 px-3 font-mono font-bold text-slate-800 text-xs outline-none"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setPosInitialPaymentAmount(0)}
+                            className="rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 cursor-pointer"
+                          >
+                            بدون پرداخت
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPosInitialPaymentAmount(Math.round(cartTotal / 2))}
+                            className="rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 cursor-pointer"
+                          >
+                            ۵۰٪ فاکتور
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPosInitialPaymentAmount(cartTotal)}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-700 cursor-pointer"
+                          >
+                            پرداخت کامل
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5 text-center">
+                          <div className="rounded-lg bg-white border border-slate-200 p-1.5">
+                            <span className="block text-[9px] text-slate-400 font-bold">مبلغ فاکتور</span>
+                            <span className="block text-[10px] font-black text-slate-800">{formatMoney(cartTotal, displayUnit)}</span>
+                          </div>
+                          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-1.5">
+                            <span className="block text-[9px] text-emerald-700 font-bold">دریافت اولیه</span>
+                            <span className="block text-[10px] font-black text-emerald-800">{formatMoney(posInitialPaymentValue, displayUnit)}</span>
+                          </div>
+                          <div className={`rounded-lg border p-1.5 ${posRemainingAfterInitial > 0 ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'}`}>
+                            <span className={`block text-[9px] font-bold ${posRemainingAfterInitial > 0 ? 'text-amber-700' : 'text-slate-400'}`}>مانده بدهی</span>
+                            <span className={`block text-[10px] font-black ${posRemainingAfterInitial > 0 ? 'text-amber-900' : 'text-slate-800'}`}>{formatMoney(posRemainingAfterInitial, displayUnit)}</span>
+                          </div>
+                        </div>
+                        {posInitialPaymentError && (
+                          <p className="text-[10px] font-bold text-rose-600">{posInitialPaymentError}</p>
+                        )}
+                        <p className="text-[10px] text-slate-500 leading-relaxed">
+                          دریافت اولیه در سوابق تسویهٔ مشتری ثبت می‌شود و ماندهٔ فاکتور از همان‌جا قابل دریافت است.
+                        </p>
+                      </div>
                     )}
                   </div>
 
@@ -6457,7 +6609,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Full-width Client list table */}
-            <div className="admin-data-table-scroll" role="region" aria-label="فهرست مشتریان" tabIndex={0}>
+            <AdminTableScroller ariaLabel="فهرست مشتریان">
               <table className="min-w-[1000px] w-full text-right text-xs">
                 <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
                   <tr>
@@ -6662,7 +6814,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
                 </tbody>
               </table>
-            </div>
+            </AdminTableScroller>
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
@@ -6725,8 +6877,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             
             {/* Summary Statistics of Filtered Data */}
             {ordersLoading ? (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                {[1, 2, 3, 4].map(idx => (
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                {[1, 2, 3, 4, 5].map(idx => (
                   <div key={idx} className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2 min-h-[88px] animate-pulse">
                     <div className="space-y-2 flex-1">
                       <div className="h-3 bg-slate-200 rounded w-24"></div>
@@ -6741,7 +6893,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 بارگذاری کامل سفارش‌ها انجام نشد. صفحه را دوباره بارگذاری کن.
               </div>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
                 <div className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                   <div className="space-y-1">
                     <span className="text-slate-400 text-[10px] sm:text-[11px] font-bold">تعداد کل فاکتورها (فیلتر شده)</span>
@@ -6759,6 +6911,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                   <div className="p-2 sm:p-3 bg-emerald-50 text-emerald-600 rounded-xl shrink-0 self-start xs:self-auto">
                     <TrendingUp className="w-4 h-4 sm:w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
+                  <div className="space-y-1">
+                    <span className="text-slate-400 text-[10px] sm:text-[11px] font-bold">مانده بدهی و مطالبات باز</span>
+                    <p className="text-xs sm:text-lg font-black text-amber-700">{formatMoney(filteredHistoryTotals.totalOutstanding, displayUnit)}</p>
+                  </div>
+                  <div className="p-2 sm:p-3 bg-amber-50 text-amber-700 rounded-xl shrink-0 self-start xs:self-auto">
+                    <CreditCard className="w-4 h-4 sm:w-5 h-5" />
                   </div>
                 </div>
 
@@ -6801,6 +6963,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </span>
                   );
                 })()}
+              </div>
+
+              {/* Quick debt filters: most common operator views in one click */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {([
+                  { key: 'all', label: 'همه فاکتورها' },
+                  { key: 'open', label: 'فقط بدهکارها' },
+                  { key: 'deferred', label: 'فقط نسیه‌ها' },
+                  { key: 'paid', label: 'تسویه‌شده' },
+                ] as const).map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => { setHistoryDebtFilter(chip.key); setHistoryOrdersPage(1); }}
+                    className={`rounded-xl px-3 py-1.5 text-[11px] font-extrabold transition-all border cursor-pointer ${
+                      historyDebtFilter === chip.key
+                        ? 'bg-orange-600 text-white border-orange-700 shadow-xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
               </div>
 
               <div className="space-y-1.5">
@@ -6989,7 +7174,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Invoices List / Table */}
             <div className="bg-white rounded-2xl border border-slate-200/60 shadow-xs overflow-hidden">
-              <div className="admin-data-table-scroll" role="region" aria-label="سوابق فروش و فاکتورها" tabIndex={0}>
+              <AdminTableScroller ariaLabel="سوابق فروش و فاکتورها">
                 <table className="min-w-[1180px] w-full text-right text-xs">
                   <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
                     <tr>
@@ -7067,6 +7252,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <span className="text-[10px] text-orange-600 font-bold mt-0.5">کد: {code}</span>
                               ) : null;
                             })()}
+                            {(() => {
+                              const cust = customers.find(c =>
+                                (order.customerId && c.id === order.customerId)
+                                || (order.customerPhone && c.phone === order.customerPhone)
+                              );
+                              if (!cust) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenCustomerDetail(cust)}
+                                  className="text-[10px] text-orange-700 hover:text-orange-800 font-extrabold underline underline-offset-2 cursor-pointer bg-transparent border-none p-0 mt-0.5 w-fit"
+                                >
+                                  پرونده و فاکتورهای مشتری
+                                </button>
+                              );
+                            })()}
                           </div>
                         </td>
                         <td className="p-4 font-mono">{order.customerPhone}</td>
@@ -7116,13 +7317,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             )}
                           </div>
                         </td>
-                        <td className="p-4 font-black text-slate-900">{formatMoney(order.totalAmount, displayUnit)}</td>
+                        <td className="p-4">
+                          <div className="flex flex-col gap-1">
+                            <span className="font-black text-slate-900">{formatMoney(order.totalAmount, displayUnit)}</span>
+                            {(() => {
+                              if (order.status === 'cancelled' || order.status === 'voided') return null;
+                              const remaining = order.remainingAmount ?? Math.max(0, order.totalAmount - (order.paidAmount ?? 0));
+                              if (remaining <= 0) return null;
+                              return (
+                                <span className="text-[10px] font-black text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-md w-fit">
+                                  مانده: {formatMoney(remaining, displayUnit)}
+                                </span>
+                              );
+                            })()}
+                          </div>
+                        </td>
                         <td className="p-4 font-semibold text-slate-600">
                           <div className="flex flex-col items-start gap-1">
                             {order.paymentMethod === 'pos' && <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md text-[10px] font-bold">💳 کارتخوان</span>}
                             {order.paymentMethod === 'cash' && <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md text-[10px] font-bold">💵 نقدی</span>}
                             {order.paymentMethod === 'online' && <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md text-[10px] font-bold">🌐 آنلاین</span>}
                             {order.paymentMethod === 'card_to_card' && <span className="bg-purple-50 text-purple-700 px-2 py-0.5 rounded-md text-[10px] font-bold">💳 کارت به کارت</span>}
+                            {order.settlementTerms === 'deferred' && <span className="bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md text-[9px] font-extrabold">نسیه</span>}
                             {order.isSnappfood && <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-md text-[9px] font-extrabold">🛵 اسنپ‌فود</span>}
                             {PAYMENT_UI_ENABLED && order.paymentStatus && <PaymentStatusBadge status={order.paymentStatus} paymentMethod={order.paymentMethod} />}
                           </div>
@@ -7263,7 +7479,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     )}
                   </tbody>
                 </table>
-              </div>
+              </AdminTableScroller>
 
               {totalHistoryOrdersPages > 1 && (
                 <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 no-print">
@@ -8324,31 +8540,69 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span className="font-black text-rose-600 text-xs">{selectedCustomerDetail.financialSummary ? formatMoney(selectedCustomerDetail.financialSummary.outstandingAmount, displayUnit) : '—'}</span>
                     </div>
                   </div>
+                  {selectedCustomerDetail.financialSummary?.aging && selectedCustomerDetail.financialSummary.outstandingAmount > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
+                      {([
+                        ['age_0_30', '۰ تا ۳۰ روز', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+                        ['age_31_60', '۳۱ تا ۶۰ روز', 'bg-amber-50 text-amber-800 border-amber-200'],
+                        ['age_61_90', '۶۱ تا ۹۰ روز', 'bg-orange-50 text-orange-800 border-orange-200'],
+                        ['over_90', 'بیش از ۹۰ روز', 'bg-rose-50 text-rose-700 border-rose-200'],
+                      ] as const).map(([key, label, tone]) => (
+                        <div key={key} className={`rounded-lg border px-2 py-1.5 ${tone}`}>
+                          <span className="block text-[9px] font-bold">سن بدهی {label}</span>
+                          <span className="block text-[10px] font-black">{formatMoney(selectedCustomerDetail.financialSummary?.aging?.[key] ?? 0, displayUnit)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0) > 0 && (
-                    <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800">
                       مبالغ قدیمی صندوق / کارت‌خوان که هنوز در دفتر پرداخت تطبیق داده نشده‌اند: {formatMoney(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0, displayUnit)}
                     </div>
                   )}
-                  <CustomerReceiptsPanel
-                    customerId={selectedCustomerDetail.id}
-                    displayUnit={displayUnit}
-                    orders={orders
-                      .filter((o) => (
-                        (o.customerId === selectedCustomerDetail.id || (!!selectedCustomerDetail.phone && o.customerPhone === selectedCustomerDetail.phone))
-                        && (o.remainingAmount ?? Math.max(0, o.totalAmount - (o.paidAmount ?? 0))) > 0
-                      ))
-                      .map((o) => ({
-                        id: o.id,
-                        label: `فاکتور #${o.orderNumber}`,
-                        remaining: o.remainingAmount ?? Math.max(0, o.totalAmount - (o.paidAmount ?? 0)),
-                      }))}
-                    onRecorded={() => {
-                      void refreshAllOrders({ silent: true });
-                      void fetchAdminCustomer(selectedCustomerDetail.id).then((fresh) => {
-                        setSelectedCustomerDetail((prev) => (prev && prev.id === fresh.id ? fresh : prev));
-                      });
-                    }}
-                  />
+
+                  {/* Dossier tabs: keep invoices and settlement separate so a
+                      customer with many invoices stays readable. */}
+                  <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setCustomerDossierTab('invoices')}
+                      className={`rounded-lg py-2 text-[11px] font-extrabold transition-all border-none cursor-pointer ${customerDossierTab === 'invoices' ? 'bg-white text-slate-900 shadow-xs' : 'bg-transparent text-slate-500 hover:text-slate-800'}`}
+                    >
+                      فاکتورها و سوابق خرید
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerDossierTab('settlement')}
+                      className={`rounded-lg py-2 text-[11px] font-extrabold transition-all border-none cursor-pointer ${customerDossierTab === 'settlement' ? 'bg-white text-slate-900 shadow-xs' : 'bg-transparent text-slate-500 hover:text-slate-800'}`}
+                    >
+                      دریافت‌ها و تسویه
+                    </button>
+                  </div>
+                  {customerDossierTab === 'settlement' && (
+                    <>
+                      <CustomerReceiptsPanel
+                        customerId={selectedCustomerDetail.id}
+                        displayUnit={displayUnit}
+                        orders={orders
+                          .filter((o) => (
+                            (o.customerId === selectedCustomerDetail.id || (!!selectedCustomerDetail.phone && o.customerPhone === selectedCustomerDetail.phone))
+                            && (o.remainingAmount ?? Math.max(0, o.totalAmount - (o.paidAmount ?? 0))) > 0
+                          ))
+                          .map((o) => ({
+                            id: o.id,
+                            label: `فاکتور #${o.orderNumber}`,
+                            remaining: o.remainingAmount ?? Math.max(0, o.totalAmount - (o.paidAmount ?? 0)),
+                          }))}
+                        onRecorded={() => {
+                          void refreshAllOrders({ silent: true });
+                          void fetchAdminCustomer(selectedCustomerDetail.id).then((fresh) => {
+                            setSelectedCustomerDetail((prev) => (prev && prev.id === fresh.id ? fresh : prev));
+                          });
+                        }}
+                      />
+                    </>
+                  )}
                   <div className="pt-2 text-[10px] text-slate-400 text-center">
                     تاریخ پیوستن: {formatIranDateTimeParts(selectedCustomerDetail.joinDate).date}
                   </div>
@@ -8356,30 +8610,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Specific Purchase orders history */}
-              {(() => {
+              {customerDossierTab === 'invoices' && (() => {
                 const custId = selectedCustomerDetail.id;
                 const custPhone = selectedCustomerDetail.phone;
                 const customerOrders = orders.filter(
                   o => (custId && o.customerId === custId) || (custPhone && o.customerPhone === custPhone)
                 );
+                const sortedCustomerOrders = [...customerOrders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+                const remainingOf = (order: typeof customerOrders[number]) =>
+                  order.remainingAmount ?? Math.max(0, order.totalAmount - (order.paidAmount ?? 0));
+                const filteredCustomerOrders = sortedCustomerOrders.filter((order) => {
+                  if (customerInvoiceFilter === 'open') {
+                    return order.status !== 'cancelled' && order.status !== 'voided' && remainingOf(order) > 0;
+                  }
+                  if (customerInvoiceFilter === 'deferred') return order.settlementTerms === 'deferred';
+                  if (customerInvoiceFilter === 'cancelled') return order.status === 'cancelled' || order.status === 'voided';
+                  return true;
+                });
+                const visibleCustomerOrders = filteredCustomerOrders.slice(0, customerInvoiceLimit);
+                const filterChips: Array<{ key: typeof customerInvoiceFilter; label: string }> = [
+                  { key: 'all', label: `همه (${sortedCustomerOrders.length.toLocaleString('fa-IR')})` },
+                  { key: 'open', label: 'بدهکار' },
+                  { key: 'deferred', label: 'نسیه' },
+                  { key: 'cancelled', label: 'لغو/باطل' },
+                ];
 
                 return (
                   <div className="space-y-3.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <h5 className="font-black text-xs sm:text-sm text-slate-900 flex items-center gap-1.5">
                         <Award className="w-4 h-4 text-orange-600" />
-                        لیست کامل تراکنش‌ها و اقلام فاکتورها
+                        فاکتورها و سوابق خرید
                       </h5>
-                      <span className="bg-orange-50 text-orange-700 border border-orange-200/70 text-[11px] px-2.5 py-0.5 rounded-lg font-black font-mono">
-                        {customerOrders.length.toLocaleString('fa-IR')} فاکتور
-                      </span>
+                      <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl">
+                        {filterChips.map((chip) => (
+                          <button
+                            key={chip.key}
+                            type="button"
+                            onClick={() => { setCustomerInvoiceFilter(chip.key); setCustomerInvoiceLimit(5); }}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all border-none cursor-pointer ${customerInvoiceFilter === chip.key ? 'bg-white text-orange-700 shadow-xs' : 'bg-transparent text-slate-500 hover:text-slate-800'}`}
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
-                    <div className="space-y-3">
-                      {customerOrders.map(order => {
+                    <div className="space-y-2.5">
+                      {visibleCustomerOrders.map(order => {
                         const isLoadingItems = Boolean(loadingCustomerOrderIds[order.id]);
                         const items = Array.isArray(order.items) ? order.items : [];
                         const totalLineCount = items.length;
+                        const isExpanded = expandedDossierOrderIds[order.id] ?? (filteredCustomerOrders.length === 1);
+                        const orderRemaining = remainingOf(order);
+                        const isClosedOrder = order.status === 'cancelled' || order.status === 'voided';
 
                         return (
                           <div
@@ -8401,9 +8685,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                                 <OrderStatusBadge status={order.status} />
 
+                                {order.settlementTerms === 'deferred' && (
+                                  <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 shrink-0">نسیه</span>
+                                )}
+
                                 {order.paymentMethod && (
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 shrink-0">
                                     {order.paymentMethod === 'pos' ? '💳 کارتخوان' : order.paymentMethod === 'cash' ? '💵 نقدی' : order.paymentMethod === 'card_to_card' ? '💳 کارت به کارت' : '🌐 آنلاین'}
+                                  </span>
+                                )}
+                                {!isClosedOrder && orderRemaining > 0 && (
+                                  <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                                    مانده: {formatMoney(orderRemaining, displayUnit)}
                                   </span>
                                 )}
                               </div>
@@ -8418,6 +8711,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </div>
 
                                 <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedDossierOrderIds(prev => ({ ...prev, [order.id]: !isExpanded }))}
+                                    className="text-[11px] text-slate-700 hover:text-slate-900 font-bold bg-white hover:bg-slate-100 px-2.5 py-1.5 rounded-xl border border-slate-200 cursor-pointer flex items-center gap-1 transition-all whitespace-nowrap"
+                                    title="نمایش یا بستن اقلام فاکتور"
+                                  >
+                                    <ChevronRight className={`w-3 h-3 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+                                    <span>اقلام{totalLineCount > 0 ? ` (${totalLineCount.toLocaleString('fa-IR')})` : ''}</span>
+                                  </button>
                                   {PAYMENT_LINKS_ENABLED && !order.isSnappfood && order.status !== 'cancelled' && order.status !== 'voided' && (
                                     <button
                                       type="button"
@@ -8452,6 +8754,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
 
                             {/* Invoice Items Section */}
+                            {isExpanded && (
                             <div className="p-3 sm:p-3.5 space-y-2.5 bg-white">
                               <div className="flex items-center justify-between text-xs">
                                 <div className="flex items-center gap-2">
@@ -8551,14 +8854,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </div>
                               )}
                             </div>
+                            )}
                           </div>
                         );
                       })}
 
-                      {customerOrders.length === 0 && (
+                      {filteredCustomerOrders.length === 0 && (
                         <div className="text-center py-10 bg-slate-50 rounded-xl text-slate-400 text-xs font-bold border border-dashed border-slate-200">
-                          سوابقی یافت نشد (خرید آفلاین ثبت شده است).
+                          {sortedCustomerOrders.length === 0 ? 'سوابقی یافت نشد.' : 'فاکتوری با این فیلتر پیدا نشد.'}
                         </div>
+                      )}
+
+                      {filteredCustomerOrders.length > visibleCustomerOrders.length && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomerInvoiceLimit(prev => prev + 5)}
+                          className="w-full rounded-xl border border-slate-200 bg-white hover:bg-slate-50 py-2.5 text-[11px] font-extrabold text-slate-700 cursor-pointer"
+                        >
+                          نمایش ۵ فاکتور بیشتر (باقی‌مانده: {(filteredCustomerOrders.length - visibleCustomerOrders.length).toLocaleString('fa-IR')})
+                        </button>
                       )}
                     </div>
                   </div>

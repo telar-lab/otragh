@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { ADMIN_BROWSER_TAB_STRIP_CLASSES, computeNextTabsAfterClose } from './utils';
 
@@ -65,6 +66,14 @@ describe('computeNextTabsAfterClose', () => {
       nextIsNewTabScreen: true,
       shouldNavigateToActive: false,
     });
+  });
+});
+
+describe('Admin workspace tab section aliases', () => {
+  it('maps the legacy sms section to the coupons tab so returning to it never swaps tabs', () => {
+    const source = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    assert.match(source, /const normalizeAdminSection = \(section: AdminTab\): AdminTab => \(section === 'sms' \? 'coupons' : section\)/);
+    assert.match(source, /const targetSection = normalizeAdminSection\(section\);/);
   });
 });
 

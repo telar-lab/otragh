@@ -562,6 +562,65 @@ export const PublicView: React.FC<PublicViewProps> = ({
     }
   }, [isCartOpen]);
 
+  // The cart is an overlay, not a separate route. Give it one history entry so
+  // the mobile Back button closes the cart and stays on the catalog instead of
+  // leaving the storefront or landing on an unrelated URL.
+  const cartOverlayHistoryRef = useRef(false);
+  useEffect(() => {
+    if (!isCartOpen) return;
+    if (!cartOverlayHistoryRef.current) {
+      try {
+        window.history.pushState(
+          { ...(window.history.state || {}), otraghOverlay: 'cart' },
+          '',
+          window.location.href,
+        );
+        cartOverlayHistoryRef.current = true;
+      } catch {
+        // History may be unavailable in restricted browsers; the cart still works.
+      }
+    }
+    const handlePopState = () => {
+      if (cartOverlayHistoryRef.current) {
+        cartOverlayHistoryRef.current = false;
+        setIsCartOpen(false);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [isCartOpen]);
+
+  // Close from a button: consume the overlay history entry through Back so the
+  // history stack stays clean.
+  const closeCart = useCallback(() => {
+    if (
+      cartOverlayHistoryRef.current
+      && typeof window !== 'undefined'
+      && (window.history.state as { otraghOverlay?: string } | null)?.otraghOverlay === 'cart'
+    ) {
+      window.history.back();
+      return;
+    }
+    cartOverlayHistoryRef.current = false;
+    setIsCartOpen(false);
+  }, []);
+
+  // Close after a successful order: keep the overlay entry as a plain catalog
+  // entry so Back from the order page still returns to the catalog.
+  const dismissCart = useCallback(() => {
+    cartOverlayHistoryRef.current = false;
+    try {
+      if (typeof window !== 'undefined' && (window.history.state as { otraghOverlay?: string } | null)?.otraghOverlay === 'cart') {
+        const nextState = { ...(window.history.state || {}) };
+        delete (nextState as { otraghOverlay?: string }).otraghOverlay;
+        window.history.replaceState(nextState, '', window.location.href);
+      }
+    } catch {
+      // ignore history errors
+    }
+    setIsCartOpen(false);
+  }, []);
+
   // Reset customization options when selected detail item changes
   useEffect(() => {
     if (selectedDetailItem) {
@@ -1444,7 +1503,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
           setActiveCoupon('');
           setUseLoyaltyPoints(false);
           setTermsAccepted(false);
-          setIsCartOpen(false);
+          dismissCart();
           setCheckoutIdempotencyKey(newIdempotencyKey());
 
           try {
@@ -1494,7 +1553,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
             setActiveCoupon('');
             setUseLoyaltyPoints(false);
             setTermsAccepted(false);
-            setIsCartOpen(false);
+            dismissCart();
             setCheckoutIdempotencyKey(newIdempotencyKey());
             window.location.assign(redirectUrl);
             return;
@@ -1525,7 +1584,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
       setCouponSuccess('');
       setUseLoyaltyPoints(false);
       setTermsAccepted(false);
-      setIsCartOpen(false);
+      dismissCart();
       setCheckoutIdempotencyKey(newIdempotencyKey());
     } catch (err) {
       alert(formatCheckoutApiError(err));
@@ -2226,7 +2285,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                 
                 <button 
                   type="button"
-                  onClick={() => setIsCartOpen(false)}
+                  onClick={closeCart}
                   className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all cursor-pointer border-none bg-transparent"
                 >
                   <X className="w-5 h-5" />
@@ -2892,7 +2951,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                     <>
                       <button
                         type="button"
-                        onClick={() => setIsCartOpen(false)}
+                        onClick={closeCart}
                         className="flex-1 h-12 border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 font-bold rounded-xl text-xs cursor-pointer transition-all"
                       >
                         انصراف و بستن

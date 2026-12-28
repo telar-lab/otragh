@@ -301,6 +301,7 @@ export async function createAdminOrder(input: {
   items: Array<{ menu_item_id: number; quantity: number }>;
   payment_method: 'online' | 'pos' | 'cash' | 'card_to_card';
   settlement_terms?: 'immediate' | 'deferred';
+  initial_payment?: number;
   is_snappfood?: boolean;
   coupon_code?: string;
   discount?: number;
