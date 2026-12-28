@@ -216,9 +216,27 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     return { positions, hasScrollableAncestorRoom, overscrollY: getComputedStyle(element).overscrollBehaviorY };
   });
 
-  await page.mouse.move(box.x + Math.min(box.width / 2, 100), box.y + Math.min(box.height / 2, 80));
+  // Let Firefox sync the bottom scroll offset to its compositor before the
+  // synthetic wheel arrives, then aim with fresh coordinates.
+  await page.waitForTimeout(200);
+  const chainBox = (await region.boundingBox()) ?? box;
+  const chainPoint = {
+    x: chainBox.x + Math.min(chainBox.width / 2, 100),
+    y: chainBox.y + Math.min(chainBox.height / 2, 80),
+  };
+  const wheelTarget = await page.evaluate(({ x, y }) => {
+    const target = document.elementFromPoint(x, y);
+    return target
+      ? {
+          tag: target.tagName,
+          region: target.closest('[role="region"]')?.getAttribute('aria-label') ?? null,
+          insideRegion: target.closest('[role="region"]') === document.querySelector(`[role="region"][aria-label="${options.regionLabel}"]`),
+        }
+      : null;
+  }, chainPoint);
+  await page.mouse.move(chainPoint.x, chainPoint.y);
   await page.mouse.wheel(0, 600);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(150);
   const chainAfter = await region.evaluate((element) => {
     const positions = [];
     let ancestor = element.parentElement;
@@ -241,7 +259,12 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} does not configure vertical scroll containment.`);
   }
   if (chainBefore.hasScrollableAncestorRoom && ancestorMoved) {
-    throw new Error(`${browserName}/${viewportName}: wheel input escaped ${options.regionLabel} and moved an ancestor.`);
+    throw new Error(
+      `${browserName}/${viewportName}: wheel input escaped ${options.regionLabel} and moved an ancestor ` +
+        `(before=${JSON.stringify(chainBefore.positions)}, after=${JSON.stringify(chainAfter)}, ` +
+        `box=${JSON.stringify(chainBox)}, point=${JSON.stringify(chainPoint)}, wheelTarget=${JSON.stringify(wheelTarget)}, ` +
+        `overscrollY=${chainBefore.overscrollY}).`,
+    );
   }
 
   console.log(JSON.stringify({
