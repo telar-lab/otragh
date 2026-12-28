@@ -46,6 +46,28 @@ export function AdminTableScroller({ ariaLabel, children }: AdminTableScrollerPr
     };
   }, [syncWidth]);
 
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    // CSS overscroll-behavior is the first guard. Some engines still hand a
+    // boundary wheel to the page, so cancel vertical wheel events at the top
+    // or bottom edge with a non-passive listener as a safety net.
+    const keepVerticalWheelInside = (event: WheelEvent) => {
+      if (event.ctrlKey || event.deltaY === 0 || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return;
+      const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+      if (maxScroll <= 0) return;
+      const atTop = scroller.scrollTop <= 1;
+      const atBottom = scroller.scrollTop >= maxScroll - 1;
+      if ((event.deltaY < 0 && atTop) || (event.deltaY > 0 && atBottom)) {
+        event.preventDefault();
+      }
+    };
+
+    scroller.addEventListener('wheel', keepVerticalWheelInside, { passive: false });
+    return () => scroller.removeEventListener('wheel', keepVerticalWheelInside);
+  }, []);
+
   const handleTopScroll = () => {
     const top = topRef.current;
     const scroller = scrollerRef.current;
