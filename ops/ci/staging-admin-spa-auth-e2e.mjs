@@ -97,6 +97,13 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
 
   await region.focus();
   await region.press('ArrowDown');
+  // Let the browser apply the keyboard scroll before reading scrollTop.
+  await region.evaluate(async (element) => {
+    const deadline = Date.now() + 1000;
+    while (Date.now() < deadline && element.scrollTop <= 0) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  });
   const keyboard = await region.evaluate((element) => ({
     scrollTop: element.scrollTop,
     focused: document.activeElement === element,
