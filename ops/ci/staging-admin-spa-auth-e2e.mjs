@@ -431,11 +431,14 @@ async function runBrowser(name, browserType) {
       await route.continue();
     });
 
-    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForResponse(
+    // Attach the waiter before reload so a fast retry cannot finish before
+    // the listener starts (seen with Firefox against Staging).
+    const dashboardResponse = page.waitForResponse(
       (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
       { timeout: 30000 },
     );
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await dashboardResponse;
     await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
     await usernameField.waitFor({ state: 'detached', timeout: 15000 });
 
