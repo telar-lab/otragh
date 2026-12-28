@@ -26,6 +26,7 @@ class StoreAdminOrderRequest extends FormRequest
             'coupon_code' => ['sometimes', 'nullable', 'string', 'max:64'],
             'payment_method' => ['required', Rule::in(['online', 'pos', 'cash', 'card_to_card'])],
             'settlement_terms' => ['sometimes', Rule::in(['immediate', 'deferred'])],
+            'initial_payment' => ['sometimes', 'integer', 'min:0'],
             'is_snappfood' => ['sometimes', 'boolean'],
             'delivery_fee' => ['sometimes', 'integer', 'min:0'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -44,6 +45,11 @@ class StoreAdminOrderRequest extends FormRequest
 
             if ($isSnappfood && $this->input('settlement_terms') === 'deferred') {
                 $validator->errors()->add('settlement_terms', 'A Snappfood order cannot be created as a deferred invoice.');
+            }
+
+            $initialPayment = (int) $this->input('initial_payment', 0);
+            if ($initialPayment > 0 && $this->input('settlement_terms', 'immediate') !== 'deferred') {
+                $validator->errors()->add('initial_payment', 'مبلغ پرداختی اولیه فقط برای فاکتور نسیه (دریافت بعدی) قابل ثبت است.');
             }
 
             if ($method === 'card_to_card') {
