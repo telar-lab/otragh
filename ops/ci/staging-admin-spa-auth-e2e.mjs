@@ -259,7 +259,12 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} does not configure vertical scroll containment.`);
   }
   if (chainBefore.hasScrollableAncestorRoom && ancestorMoved) {
-    throw new Error(`${browserName}/${viewportName}: wheel input escaped ${options.regionLabel} and moved an ancestor.`);
+    throw new Error(
+      `${browserName}/${viewportName}: wheel input escaped ${options.regionLabel} and moved an ancestor ` +
+        `(before=${JSON.stringify(chainBefore.positions)}, after=${JSON.stringify(chainAfter)}, ` +
+        `box=${JSON.stringify(chainBox)}, point=${JSON.stringify(chainPoint)}, wheelTarget=${JSON.stringify(wheelTarget)}, ` +
+        `overscrollY=${chainBefore.overscrollY}).`,
+    );
   }
 
   console.log(JSON.stringify({
