@@ -433,12 +433,40 @@ async function runBrowser(name, browserType) {
 
     // Attach the waiter before reload so a fast retry cannot finish before
     // the listener starts (seen with Firefox against Staging).
+    const recoveryTrace = [];
+    const recordResponse = (response) => {
+      const url = response.url();
+      if (url.includes('/api/v1/') || url.includes('/sanctum/')) {
+        recoveryTrace.push(`${response.status()} ${new URL(url).pathname}`);
+      }
+    };
+    const recordFailed = (request) => {
+      const url = request.url();
+      if (url.includes('/api/v1/') || url.includes('/sanctum/')) {
+        recoveryTrace.push(`FAILED ${new URL(url).pathname} ${request.failure()?.errorText ?? ''}`);
+      }
+    };
+    page.on('response', recordResponse);
+    page.on('requestfailed', recordFailed);
     const dashboardResponse = page.waitForResponse(
       (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
       { timeout: 30000 },
     );
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-    await dashboardResponse;
+    try {
+      await dashboardResponse;
+    } catch (error) {
+      const bodyText = await page.locator('body').innerText({ timeout: 2000 }).catch(() => '');
+      throw new Error(
+        `${name}: dashboard 200 did not arrive after transient /me 401 ` +
+          `(path=${new URL(page.url()).pathname}, meRequests=${meRequestCount}, injected401=${injected401}, ` +
+          `trace=${JSON.stringify(recoveryTrace)}, pageErrors=${JSON.stringify(pageErrors)}, body=${JSON.stringify(bodyText.slice(0, 200))}).`,
+        { cause: error },
+      );
+    } finally {
+      page.off('response', recordResponse);
+      page.off('requestfailed', recordFailed);
+    }
     await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
     await usernameField.waitFor({ state: 'detached', timeout: 15000 });
 
