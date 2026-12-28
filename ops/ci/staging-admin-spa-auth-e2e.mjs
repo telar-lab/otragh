@@ -22,7 +22,9 @@ async function openAdminTableRegion(page, { mobile, buttonName, regionLabel }) {
     await menuToggle.click();
   }
 
-  const navButton = page.getByRole('button', { name: buttonName });
+  // Scope to the sidebar navigation so an already-open workspace tab with the
+  // same name (or its close button) cannot make the locator ambiguous.
+  const navButton = page.getByRole('navigation').getByRole('button', { name: buttonName, exact: true }).first();
   await navButton.waitFor({ state: 'visible', timeout: 10000 });
   await navButton.click();
 
