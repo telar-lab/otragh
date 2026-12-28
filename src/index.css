@@ -115,13 +115,56 @@
 }
 
 
+/* Wide admin tables: expose the horizontal scrollbar above the table, directly
+   under the section filters, instead of at the bottom of a long list. */
+.admin-table-scroll-shell {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-table-top-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #e2e8f0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-table-top-scroll-spacer {
+  height: 1px;
+}
+
+.admin-table-top-scroll::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+  height: 8px;
+}
+
+.admin-table-top-scroll::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+
+.admin-table-top-scroll::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border: 1px solid #e2e8f0;
+  border-radius: 9999px;
+}
+
+.admin-table-top-scroll::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
 /* Long admin data tables: contain both scroll axes and keep their column headers
-   available while operators browse large customer and sales-history datasets. */
+   available while operators browse large customer and sales-history datasets.
+   Horizontal overflow is clipped natively and driven by the top scrollbar. */
 .admin-data-table-scroll {
   width: 100%;
   min-width: 0;
   max-height: min(65vh, 42rem);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
