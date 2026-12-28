@@ -224,16 +224,16 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     x: chainBox.x + Math.min(chainBox.width / 2, 100),
     y: chainBox.y + Math.min(chainBox.height / 2, 80),
   };
-  const wheelTarget = await page.evaluate(({ x, y }) => {
+  const wheelTarget = await page.evaluate(({ x, y, regionLabel }) => {
     const target = document.elementFromPoint(x, y);
     return target
       ? {
           tag: target.tagName,
           region: target.closest('[role="region"]')?.getAttribute('aria-label') ?? null,
-          insideRegion: target.closest('[role="region"]') === document.querySelector(`[role="region"][aria-label="${options.regionLabel}"]`),
+          insideRegion: target.closest('[role="region"]') === document.querySelector(`[role="region"][aria-label="${regionLabel}"]`),
         }
       : null;
-  }, chainPoint);
+  }, { ...chainPoint, regionLabel: options.regionLabel });
   await page.mouse.move(chainPoint.x, chainPoint.y);
   await page.mouse.wheel(0, 600);
   await page.waitForTimeout(150);
