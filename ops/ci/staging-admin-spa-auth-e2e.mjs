@@ -431,6 +431,11 @@ async function runBrowser(name, browserType) {
       await route.continue();
     });
 
+    // The table checks above end on a section route (for example
+    // /admin/history). The reload below must boot the Admin root, which is the
+    // view that fetches the dashboard.
+    await page.evaluate(() => { window.history.replaceState({}, '', '/admin'); });
+
     // Attach the waiter before reload so a fast retry cannot finish before
     // the listener starts (seen with Firefox against Staging).
     const recoveryTrace = [];
