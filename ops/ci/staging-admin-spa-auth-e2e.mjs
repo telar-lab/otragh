@@ -216,9 +216,6 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     return { positions, hasScrollableAncestorRoom, overscrollY: getComputedStyle(element).overscrollBehaviorY };
   });
 
-  // Let Firefox sync the bottom scroll offset to its compositor before the
-  // synthetic wheel arrives, then aim with fresh coordinates.
-  await page.waitForTimeout(200);
   const chainBox = (await region.boundingBox()) ?? box;
   const chainPoint = {
     x: chainBox.x + Math.min(chainBox.width / 2, 100),
@@ -234,10 +231,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
         }
       : null;
   }, { ...chainPoint, regionLabel: options.regionLabel });
-  await page.mouse.move(chainPoint.x, chainPoint.y);
-  await page.mouse.wheel(0, 600);
-  await page.waitForTimeout(150);
-  const chainAfter = await region.evaluate((element) => {
+  const readAncestorPositions = () => region.evaluate((element) => {
     const positions = [];
     let ancestor = element.parentElement;
     while (ancestor) {
@@ -251,17 +245,49 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     if (root) positions.push(root.scrollTop);
     return positions;
   });
-  if (chainAfter.length !== chainBefore.positions.length) {
-    throw new Error(`${browserName}/${viewportName}: scrollable ancestor set changed during the scroll-chain check.`);
+
+  // Firefox may handle the first synthetic wheel in its compositor before the
+  // scroll frame is layerized (Mozilla bug 1425573). Restore ancestor offsets
+  // and retry; a real containment failure still fails every attempt.
+  let chainAfter = chainBefore.positions;
+  let ancestorMoved = true;
+  const chainAttempts = [];
+  for (let attempt = 0; attempt < 3 && ancestorMoved; attempt += 1) {
+    if (attempt > 0) {
+      await region.evaluate((element, positions) => {
+        let index = 0;
+        let ancestor = element.parentElement;
+        while (ancestor) {
+          const style = getComputedStyle(ancestor);
+          if (/(auto|scroll)/.test(style.overflowY) && ancestor.scrollHeight > ancestor.clientHeight) {
+            ancestor.scrollTop = positions[index] ?? 0;
+            index += 1;
+          }
+          ancestor = ancestor.parentElement;
+        }
+        const root = document.scrollingElement;
+        if (root) root.scrollTop = positions[index] ?? root.scrollTop;
+        element.scrollTop = element.scrollHeight;
+      }, chainBefore.positions);
+    }
+    await page.waitForTimeout(attempt === 0 ? 200 : 500);
+    await page.mouse.move(chainPoint.x, chainPoint.y);
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(150);
+    chainAfter = await readAncestorPositions();
+    if (chainAfter.length !== chainBefore.positions.length) {
+      throw new Error(`${browserName}/${viewportName}: scrollable ancestor set changed during the scroll-chain check.`);
+    }
+    ancestorMoved = chainBefore.positions.some((top, index) => Math.abs(chainAfter[index] - top) > 0);
+    chainAttempts.push(chainAfter);
   }
-  const ancestorMoved = chainBefore.positions.some((top, index) => Math.abs(chainAfter[index] - top) > 0);
   if (chainBefore.overscrollY !== 'contain') {
     throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} does not configure vertical scroll containment.`);
   }
   if (chainBefore.hasScrollableAncestorRoom && ancestorMoved) {
     throw new Error(
       `${browserName}/${viewportName}: wheel input escaped ${options.regionLabel} and moved an ancestor ` +
-        `(before=${JSON.stringify(chainBefore.positions)}, after=${JSON.stringify(chainAfter)}, ` +
+        `(before=${JSON.stringify(chainBefore.positions)}, attempts=${JSON.stringify(chainAttempts)}, ` +
         `box=${JSON.stringify(chainBox)}, point=${JSON.stringify(chainPoint)}, wheelTarget=${JSON.stringify(wheelTarget)}, ` +
         `overscrollY=${chainBefore.overscrollY}).`,
     );
