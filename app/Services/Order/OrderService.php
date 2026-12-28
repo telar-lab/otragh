@@ -32,6 +32,7 @@ use App\Services\Club\ClubReferralService;
 use App\Services\Club\ClubReviewService;
 use App\Services\Coupon\CouponService;
 use App\Services\Coupon\SnappFoodDiscountService;
+use App\Services\Customer\CustomerReceiptService;
 use App\Support\BusinessDate;
 use App\Support\PhoneNormalizer;
 use App\Support\Quantity;
@@ -51,6 +52,7 @@ final class OrderService
         private readonly ClubReviewService $clubReviews,
         private readonly CouponService $coupons,
         private readonly SnappFoodDiscountService $snappFoodDiscounts,
+        private readonly CustomerReceiptService $customerReceipts,
     ) {}
 
     /**
@@ -226,8 +228,16 @@ final class OrderService
         $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
         $paymentMethod = PaymentMethod::from($input['payment_method']);
         $couponCode = trim((string) ($input['coupon_code'] ?? ''));
+        $settlementTerms = ($input['settlement_terms'] ?? 'immediate') === 'deferred' ? 'deferred' : 'immediate';
+        $initialPayment = max(0, (int) ($input['initial_payment'] ?? 0));
 
-        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod, $couponCode, $isSnappfood): Order {
+        if ($initialPayment > 0 && $settlementTerms !== 'deferred') {
+            throw ValidationException::withMessages([
+                'initial_payment' => ['مبلغ پرداختی اولیه فقط برای فاکتور نسیه (دریافت بعدی) قابل ثبت است.'],
+            ]);
+        }
+
+        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod, $couponCode, $isSnappfood, $settlementTerms, $initialPayment): Order {
             $lines = [];
             $subtotal = 0;
             foreach ($input['items'] as $index => $row) {
@@ -266,6 +276,12 @@ final class OrderService
             $discount = min($subtotal, $manualDiscount + $couponDiscount);
             $total = max(0, $subtotal - $discount) + $deliveryFee;
 
+            if ($initialPayment > $total) {
+                throw ValidationException::withMessages([
+                    'initial_payment' => ['مبلغ پرداختی اولیه نمی‌تواند از مبلغ فاکتور بیشتر باشد.'],
+                ]);
+            }
+
             $order = Order::query()->create([
                 'order_number' => $this->nextOrderNumber(),
                 'customer_id' => $customer->id,
@@ -273,7 +289,7 @@ final class OrderService
                 'status' => OrderStatus::Confirmed,
                 'order_type' => OrderType::Immediate,
                 'payment_method' => $paymentMethod,
-                'settlement_terms' => ($input['settlement_terms'] ?? 'immediate') === 'deferred' ? 'deferred' : 'immediate',
+                'settlement_terms' => $settlementTerms,
                 'is_snappfood' => $isSnappfood,
                 'subtotal' => $subtotal,
                 'discount_amount' => $discount,
@@ -334,7 +350,15 @@ final class OrderService
 
             // Cash/card-reader are operator-confirmed POS tenders. Snappfood is
             // already paid by the customer on the platform and is recorded separately.
-            $this->recordPosPayment($order, $admin);
+            // A deferred invoice may still receive part of the amount now; the rest
+            // stays as the invoice balance in the customer receipt ledger.
+            if ($settlementTerms === 'deferred') {
+                if ($initialPayment > 0) {
+                    $this->recordDeferredInitialPayment($order, $customer, $admin, $initialPayment, $paymentMethod);
+                }
+            } else {
+                $this->recordPosPayment($order, $admin);
+            }
 
             $customer->forceFill([
                 'total_orders' => $customer->total_orders + 1,
@@ -350,6 +374,8 @@ final class OrderService
                     'total_amount' => $order->total_amount,
                     'is_snappfood' => $isSnappfood,
                     'coupon_code' => $coupon?->code,
+                    'settlement_terms' => $settlementTerms,
+                    'initial_payment' => $initialPayment,
                 ],
                 actor: $admin,
             );
@@ -360,7 +386,7 @@ final class OrderService
 
             $this->catalogCache->flush();
 
-            return $order->load(['items.options', 'customer', 'salesChannel', 'redemption', 'snappfoodDiscount']);
+            return $order->load(['items.options', 'customer', 'salesChannel', 'redemption', 'snappfoodDiscount', 'payments']);
         });
 
         // A paid POS sale is a successful order: qualify any pending friend referral.
@@ -690,6 +716,37 @@ final class OrderService
 
             return $order->fresh(['items.options', 'statusHistory', 'customer', 'salesChannel', 'payments']);
         });
+    }
+
+    /**
+     * Initial (partial or full) payment taken when a deferred POS invoice is created.
+     * Written through the customer receipt ledger so the invoice balance, receipts
+     * history and financial summary keep one definition of "paid".
+     */
+    private function recordDeferredInitialPayment(
+        Order $order,
+        Customer $customer,
+        User $actor,
+        int $amount,
+        PaymentMethod $method,
+    ): void {
+        $tender = match ($method) {
+            PaymentMethod::Cash => 'cash',
+            PaymentMethod::Pos => 'pos',
+            PaymentMethod::Online => 'online',
+            default => 'other',
+        };
+
+        $this->customerReceipts->record($customer, [
+            'amount' => $amount,
+            'tender' => $tender,
+            'reference' => null,
+            'note' => 'دریافت اولیه هنگام ثبت فاکتور نسیه #'.$order->order_number,
+            'idempotency_key' => 'pos-initial-'.$order->order_number,
+            'allocations' => [['order_id' => $order->id, 'amount' => $amount]],
+        ], $actor);
+
+        $order->unsetRelation('payments');
     }
 
     /**
