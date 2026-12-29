@@ -291,3 +291,19 @@ Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/
 ### 10.10 محدودیت شواهد بصری
 این ممیزی تا این مرحله مبتنی بر سورس، API/domain model، تست‌ها، workflowها و مستندات رسمی عمومی مرجع است. Screenshot/browser audit روی Admin زنده Staging هنوز انجام نشده است؛ برای ادعای تکمیل visual QA باید browser session مجاز یا screenshotهای واقعی و قابل انتساب به package SHA در اختیار باشد.
 
+
+
+---
+
+## چک‌پوینت برنامه اجرایی و وضعیت Sprintها — 2026-12-29
+
+برنامه جامع و dependency map در [Sprint Plan](../roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md) ثبت شده است.
+
+- Sprint 0: IN PROGRESS — PR #353 باز/Draft؛ اصلاحات تست و style در حال انجام؛ CI Frontend سبز، Backend quality gate هنوز Pint/style failure دارد.
+- Sprint 1: PLANNED — #364، #372، #360، #376، #363، #367، #373/#362، #368.
+- Sprint 2: PLANNED — #366، #374، #358، #359.
+- Sprint 3: PLANNED — #370، #369.
+- Sprint 4: PLANNED — #371.
+- Sprint 5: PLANNED — تکمیل #352، #192، #33 و Browser/Runtime acceptance.
+- Sprintهای پذیرفته‌شده روی Staging: 0. این عدد با درصد تکمیل کلی محصول اشتباه نشود.
+- هیچ Merge/Deploy Staging در این checkpoint انجام نشده؛ Production FROZEN / NO TOUCH.
