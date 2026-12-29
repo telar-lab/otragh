@@ -1,3 +1,11 @@
+### Sprint 0 follow-up — 2026-12-29
+
+- Reorder safety: draft جدید با وضعیت deferred/unpaid و بدون انتقال tender قبلی؛ options/fulfillment کامل در #378 پیگیری می‌شود.
+- Customer receipt idempotency: recheck داخل transaction، جلوگیری از reuse بین مشتریان و بازیابی replay بعد از unique-key race؛ منتظر CI exact-head.
+- این موارد همچنان Unreleased هستند؛ PR #353 هنوز Draft و Staging QC انجام نشده.
+
+---
+
 ## [Unreleased / In progress] — Sprint Plan و بسته اصلاحات Admin/Finance — 2026-12-29
 
 - برنامه اجرایی شش Sprint برای تثبیت پنل، سلامت مالی، CRM/Marketing، حسابداری/موجودی، آمادگی Business Platform و پذیرش نهایی ثبت شد: docs/roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md.
