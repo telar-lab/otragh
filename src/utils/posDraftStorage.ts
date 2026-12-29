@@ -11,6 +11,9 @@ export interface AdminPosDraft {
   idempotencyKey: string;
   paymentMethod: 'cash' | 'pos' | 'online' | 'card_to_card';
   isSnappfood: boolean;
+  deferredSettlement?: boolean;
+  initialPayment?: number;
+  couponCode?: string;
   discountMode: 'amount' | 'percent';
   discount: number;
   discountPercent: number;
@@ -146,6 +149,9 @@ export function readAdminPosDraft(
 
     const paymentMethod = parsed.paymentMethod;
     const isSnappfood = parsed.isSnappfood;
+    const deferredSettlement = parsed.deferredSettlement === undefined ? false : parsed.deferredSettlement;
+    const initialPayment = parsed.initialPayment === undefined ? 0 : parsed.initialPayment;
+    const couponCode = parsed.couponCode === undefined ? '' : parsed.couponCode;
     const discountMode = parsed.discountMode;
     const discount = parsed.discount;
     const discountPercent = parsed.discountPercent;
@@ -166,6 +172,9 @@ export function readAdminPosDraft(
       || typeof paymentMethod !== 'string'
       || !['cash', 'pos', 'online', 'card_to_card'].includes(paymentMethod)
       || typeof isSnappfood !== 'boolean'
+      || typeof deferredSettlement !== 'boolean'
+      || typeof initialPayment !== 'number' || !Number.isFinite(initialPayment) || initialPayment < 0
+      || typeof couponCode !== 'string' || couponCode.length > 64
       || typeof discountMode !== 'string'
       || !['amount', 'percent'].includes(discountMode)
       || typeof discount !== 'number'
@@ -249,6 +258,9 @@ export function saveAdminPosDraft(
     || !idempotencyKey
     || !validPaymentMethod
     || typeof draft.isSnappfood !== 'boolean'
+    || (draft.deferredSettlement !== undefined && typeof draft.deferredSettlement !== 'boolean')
+    || (draft.initialPayment !== undefined && (!Number.isFinite(draft.initialPayment) || (draft.initialPayment ?? 0) < 0))
+    || (draft.couponCode !== undefined && (typeof draft.couponCode !== 'string' || draft.couponCode.length > 64))
     || !validDiscountMode
     || !validDeliveryType
     || !validPackagingType
@@ -272,6 +284,9 @@ export function saveAdminPosDraft(
     idempotencyKey,
     paymentMethod: draft.paymentMethod,
     isSnappfood: draft.isSnappfood,
+    deferredSettlement: draft.deferredSettlement ?? false,
+    initialPayment: draft.initialPayment ?? 0,
+    couponCode: draft.couponCode ?? '',
     discountMode: draft.discountMode,
     discount: draft.discount,
     discountPercent: draft.discountPercent,
