@@ -21,6 +21,7 @@ describe('admin reorder context', () => {
       isSnappfood: true,
       couponCode: 'SAVE15',
       deliveryType: 'delivery',
+      fulfillmentRestorable: true,
       deliveryFee: 45000,
       packagingType: 'special',
     } as typeof base;
@@ -35,9 +36,20 @@ describe('admin reorder context', () => {
     });
   });
 
-  it('normalizes non-delivery channels to pickup and clears delivery fee', () => {
-    assert.equal(buildAdminReorderContext({ ...base, deliveryType: 'dine_in', deliveryFee: 50000 }).deliveryType, 'pickup');
-    assert.equal(buildAdminReorderContext({ ...base, deliveryType: 'takeaway', deliveryFee: 50000 }).deliveryFee, 0);
+  it('fails closed for unsupported fulfillment channels instead of silently converting them to pickup', () => {
+    const dineIn = buildAdminReorderContext({ ...base, deliveryType: 'dine_in', deliveryFee: 50000 });
+    const takeaway = buildAdminReorderContext({ ...base, deliveryType: 'takeaway', deliveryFee: 50000 });
+    assert.equal(dineIn.deliveryType, 'unknown');
+    assert.equal(dineIn.fulfillmentRestorable, false);
+    assert.equal(takeaway.deliveryType, 'unknown');
+    assert.equal(takeaway.fulfillmentRestorable, false);
+    assert.equal(takeaway.deliveryFee, 0);
+  });
+
+  it('blocks reorder when packaging snapshot is missing', () => {
+    const missingPackaging = buildAdminReorderContext({ ...base, packagingType: undefined });
+    assert.equal(missingPackaging.fulfillmentRestorable, false);
+    assert.equal(missingPackaging.packagingType, 'unknown');
   });
 
   it('does not carry invalid or negative delivery fees', () => {
