@@ -4,8 +4,8 @@ namespace App\Services\Club;
 
 use App\Models\Customer;
 use App\Models\SmsMessage;
-use App\Services\Sms\SmsProvider;
 use App\Services\Legal\MarketingConsentService;
+use App\Services\Sms\SmsProvider;
 use Throwable;
 
 final class ClubSmsService
@@ -13,11 +13,13 @@ final class ClubSmsService
     public function __construct(
         private readonly SmsProvider $provider,
         private readonly MarketingConsentService $marketingConsent,
-    ) {}
+     )
+    {
+    }
 
     public function canSendMarketing(Customer $customer): bool
     {
-        return ! $customer->isArchived()
+        return !$customer->isArchived()
             && $this->marketingConsent->hasActiveConsent($customer);
     }
 
