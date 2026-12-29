@@ -806,7 +806,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [quickCustPhone, setQuickCustPhone] = useState('');
   const [quickCustAddress, setQuickCustAddress] = useState('');
   const [quickCustBirthDate, setQuickCustBirthDate] = useState('');
-  const [quickCustGender, setQuickCustGender] = useState<'male' | 'female'>('male');
+  const [quickCustGender, setQuickCustGender] = useState<'male' | 'female' | ''>('');
   const [quickCustCode, setQuickCustCode] = useState('');
 
   // Customer Manager State (with isolated search & autocomplete)
@@ -2490,7 +2490,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setEditCustAddress(editingCustomer.address || '');
       setEditCustAddresses(editingCustomer.addresses || []);
       setEditCustBirthDate(editingCustomer.birthDate || '');
-      setEditCustGender((editingCustomer.gender as any) || 'male');
+      setEditCustGender(editingCustomer.gender === 'male' || editingCustomer.gender === 'female' ? editingCustomer.gender : '');
       setEditCustCode(formatNumericIdentifier(editingCustomer.customerCode || editingCustomer.membershipCode) || '');
       setEditCustIsSnappfood(editingCustomer.source === 'snappfood' || Boolean(editingCustomer.isSnappfood));
       setEditCustNotes(editingCustomer.notes || '');
@@ -3419,7 +3419,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           name: editCustName,
           phone: editCustPhone,
           birth_date: editCustBirthDate ? normalizeBirthDateForApi(editCustBirthDate) : null,
-          gender: editCustGender,
+          gender: editCustGender || null,
           customer_code: editCustResetToAuto ? null : trimmedCode,
           notes: SNAPFOOD_CUSTOMER_FIELDS_ENABLED ? (editCustNotes.trim() || null) : undefined,
           customer_source: SNAPFOOD_CUSTOMER_FIELDS_ENABLED ? (editCustIsSnappfood ? 'snappfood' : 'direct') : undefined,
@@ -6884,9 +6884,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <td className="p-4 text-xs">
                         <div className="flex flex-col gap-1 items-start">
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
-                            cust.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : 'bg-sky-50 text-sky-700 border border-sky-200'
+                            cust.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : cust.gender === 'male' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
                           }`}>
-                            {cust.gender === 'female' ? '👩 خانم' : '👨 آقا'}
+                            {cust.gender === 'female' ? '👩 خانم' : cust.gender === 'male' ? '👨 آقا' : '👤 ثبت‌نشده'}
                           </span>
                           {cust.birthDate && (
                             <span className="text-[10px] text-slate-500 font-mono font-bold flex items-center gap-1">
@@ -6913,7 +6913,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setEditCustAddress(cust.address);
                               setEditCustAddresses(cust.addresses || []);
                               setEditCustBirthDate(cust.birthDate || '');
-                              setEditCustGender((cust.gender as any) || 'male');
+                              setEditCustGender(cust.gender === 'male' || cust.gender === 'female' ? cust.gender : '');
                               setEditCustCode(formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '');
                               setEditCustResetToAuto(false);
                               setAdminNewAddressInput('');
@@ -8584,9 +8584,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {selectedCustomerDetail.name}
                       </h5>
                       <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
-                        selectedCustomerDetail.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : 'bg-sky-50 text-sky-700 border border-sky-200'
+                        selectedCustomerDetail.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : selectedCustomerDetail.gender === 'male' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
                       }`}>
-                        {selectedCustomerDetail.gender === 'female' ? '👩 خانم' : '👨 آقا'}
+                        {selectedCustomerDetail.gender === 'female' ? '👩 خانم' : selectedCustomerDetail.gender === 'male' ? '👨 آقا' : '👤 ثبت‌نشده'}
                       </span>
                       {SNAPFOOD_CUSTOMER_FIELDS_ENABLED && selectedCustomerDetail.isSnappfood && (
                         <span className="bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0">
@@ -8620,7 +8620,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setEditCustAddress(selectedCustomerDetail.address);
                         setEditCustAddresses(selectedCustomerDetail.addresses || []);
                         setEditCustBirthDate(selectedCustomerDetail.birthDate || '');
-                        setEditCustGender((selectedCustomerDetail.gender as any) || 'male');
+                        setEditCustGender(selectedCustomerDetail.gender === 'male' || selectedCustomerDetail.gender === 'female' ? selectedCustomerDetail.gender : '');
                         setEditCustCode(formatNumericIdentifier(selectedCustomerDetail.customerCode || selectedCustomerDetail.membershipCode) || '');
                         setEditCustIsSnappfood(Boolean(selectedCustomerDetail.isSnappfood));
                         setEditCustNotes(selectedCustomerDetail.notes || '');
@@ -10087,6 +10087,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }`}
                     >
                       👨 آقا
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditCustGender('')}
+                      className={`flex-1 py-2 px-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                        editCustGender === ''
+                          ? 'bg-slate-600 text-white border-slate-600 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      👤 ثبت‌نشده
                     </button>
                     <button
                       type="button"
