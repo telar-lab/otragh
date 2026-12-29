@@ -38,3 +38,8 @@ test('receipt panel validates display-unit input and submits the API-unit amount
   assert.match(panelSource, /amount: numericAmount/);
   assert.match(panelSource, /disabled=\{!canSubmit\}/);
 });
+
+test('receipt history uses the surrounding page scroll instead of nested vertical lists', () => {
+  assert.doesNotMatch(panelSource, /max-h-40 overflow-auto/);
+  assert.doesNotMatch(panelSource, /max-h-24 overflow-auto/);
+});
