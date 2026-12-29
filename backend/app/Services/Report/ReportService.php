@@ -69,13 +69,14 @@ final class ReportService
             $method = match (strtolower((string) $provider)) {
                 'cash' => 'cash',
                 'pos' => 'pos',
+                'card_to_card' => 'card_to_card',
                 'snappfood', 'zibal', 'fake' => 'online',
                 default => 'unclassified',
             };
             $paidByMethod[$method] += (int) $amount;
         }
 
-        // Customer receipts are the source of truth for manual cash/POS/card-to-card
+        // Customer receipts are the source of truth for manual cash/POS/online/other
         // collection. Exclude their companion Payment rows above to avoid double count.
         $receiptTotals = CustomerReceipt::query()
             ->whereNull('reversed_at')
