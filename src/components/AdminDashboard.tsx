@@ -3225,7 +3225,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     address: string,
     isQuick = false,
     birthDate = '',
-    _gender: 'male' | 'female' = 'male',
+    _gender: 'male' | 'female' | '' = '',
     customerCode = '',
     notes = '',
     isSnappfood = false,
@@ -3246,7 +3246,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           name: name.trim(),
           phone: convertPersianDigitsToEnglish(phone).trim(),
           birth_date: birthDate ? normalizeBirthDateForApi(birthDate) : null,
-          gender: _gender,
+          gender: _gender || null,
           customer_code: trimmedCode || undefined,
           notes: SNAPFOOD_CUSTOMER_FIELDS_ENABLED ? (notes.trim() || null) : undefined,
           customer_source: SNAPFOOD_CUSTOMER_FIELDS_ENABLED ? (isSnappfood ? 'snappfood' : 'direct') : undefined,
@@ -3362,7 +3362,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       newCustAddress,
       false,
       newCustBirthDate,
-      gender: newCustGender || null,
+      newCustGender,
       newCustCode,
       newCustNotes,
       newCustIsSnappfood,
@@ -8465,7 +8465,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setNewCustGender('female')
+                        onClick={() => setNewCustGender('female')}
                         className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
                           newCustGender === 'female'
                             ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
