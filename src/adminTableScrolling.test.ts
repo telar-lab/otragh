@@ -62,6 +62,6 @@ test('customer and sales history pages show ten rows before pagination', () => {
 });
 
 test('sales history does not duplicate the customer dossier link', () => {
-  const historyTable = dashboardSource.match(/<AdminTableScroller ariaLabel="سوابق فروش و فاکتورها">([\\s\\S]*?)<\\/AdminTableScroller>/)?.[1] ?? '';
+  const historyTable = dashboardSource.match(/<AdminTableScroller ariaLabel="سوابق فروش و فاکتورها">([\s\S]*?)<\/AdminTableScroller>/)?.[1] ?? '';
   assert.doesNotMatch(historyTable, /پرونده و فاکتورهای مشتری/);
 });
