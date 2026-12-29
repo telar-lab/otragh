@@ -307,3 +307,14 @@ Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/
 - Sprint 5: PLANNED — تکمیل #352، #192، #33 و Browser/Runtime acceptance.
 - Sprintهای پذیرفته‌شده روی Staging: 0. این عدد با درصد تکمیل کلی محصول اشتباه نشود.
 - هیچ Merge/Deploy Staging در این checkpoint انجام نشده؛ Production FROZEN / NO TOUCH.
+
+
+---
+
+## Addendum — Reorder و Receipt integrity — 2026-12-29
+
+- Reorder پایه در PR #353 اکنون Draft جدید deferred/unpaid می‌سازد و روش پرداخت/دریافت فاکتور مبدأ را کپی نمی‌کند.
+- بررسی قراردادها نشان داد options و delivery snapshot در AdminOrderResource موجودند اما mapper و POS create API آن‌ها را پشتیبانی نمی‌کنند؛ #378 زیرمجموعه #357 این gap را با validation سرور و E2E می‌بندد.
+- CustomerReceiptService در PR #353 idempotency key را داخل transaction بعد از lock مشتری recheck می‌کند؛ cross-customer key reuse با 422 رد می‌شود و unique-key race برای replay امن مدیریت می‌شود. تست cross-customer اضافه شده است.
+- Legacy online بدون Payment ledger همچنان Unreconciled Unknown است؛ هیچ backfill یا classification خودکار مجاز نیست.
+- CI دقیق SHA 8edbc057473746e6c814efab2697b804621fb927 در حال اجرا است؛ هیچ Merge/Deploy انجام نشده.
