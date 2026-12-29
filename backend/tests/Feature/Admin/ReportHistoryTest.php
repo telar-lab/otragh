@@ -167,3 +167,4 @@ class ReportHistoryTest extends ApiTestCase
             ->assertJsonMissingPath('data.payments.by_method.online');
     }
 }
+

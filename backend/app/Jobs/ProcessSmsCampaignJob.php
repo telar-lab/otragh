@@ -25,9 +25,7 @@ final class ProcessSmsCampaignJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public readonly int $smsCampaignId)
-    {
-    }
+    public function __construct(public readonly int $smsCampaignId) {}
 
     public function handle(SmsProvider $provider, MarketingConsentService $marketingConsent): void
     {

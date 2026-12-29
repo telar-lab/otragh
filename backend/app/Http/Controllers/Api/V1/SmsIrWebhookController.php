@@ -22,7 +22,7 @@ final class SmsIrWebhookController extends Controller
         }
 
         $provided = $request->header('X-Smsir-Signature') ?? $request->header('X-Webhook-Secret');
-        if (!is_string($provided) || ! hash_equals($secret, $provided)) {
+        if (! is_string($provided) || ! hash_equals($secret, $provided)) {
             return ApiResponse::error('Invalid webhook signature.', 'FORBIDDEN', 403);
         }
 
