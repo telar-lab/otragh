@@ -1,3 +1,14 @@
+## [Unreleased] — یافته‌های تکمیلی ممیزی مالی و Customer 360 — 2026-12-29
+
+- #367: گزارش وصول باید tender واقعی رسید را از روش اولیه فاکتور جدا کند؛ manual receiptها از CustomerReceipt.tender گروه‌بندی شوند.
+- #373: Z-Report فعلی full order totals را بر اساس payment_method به cash/POS/online نسبت می‌دهد، refunds=0 و net_sales=gross است؛ cash reconciliation باید از receipt/payment events واقعی ساخته شود.
+- #368: صورت‌حساب یکپارچه مشتری با running balance و export/print لازم است.
+- #372: UserRole فعلی فقط admin/customer است؛ RBAC نقش‌محور و separation of duties لازم است.
+- #364: StoreSettings singleton و defaultهای رستورانی؛ tenant/branch و inventory COGS/recipe/procurement در معماری عمومی لازم است.
+- #374: gender null به male تبدیل می‌شود؛ churn hard-coded و O(N×M)؛ financial_summary backend در جدول مشتریان استفاده نمی‌شود.
+- #269: tab registry و activeTabId POS persist نمی‌شوند، با وجود ذخیره draft هر instance.
+- Screenshot/browser audit واقعی Staging هنوز انجام نشده؛ سند audit کد-محور و preliminary است.
+
 ## [Unreleased] — ممیزی جامع پنل ادمین، کنترل کمپین پیامکی و نقشه حسابداری کامل (#352/#358/#364) — 2026-12-29
 
 - گزارش اولیه ممیزی و roadmap در [docs/audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md](audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md) ثبت شد؛ این گزارش preliminary است و تکمیل ممیزی تمام صفحات هنوز ادامه دارد.

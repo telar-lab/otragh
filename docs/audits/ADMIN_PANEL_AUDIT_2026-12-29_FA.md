@@ -239,3 +239,55 @@ Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/
 ---
 
 **یادداشت وضعیت:** این سند یافته‌های اولیه مبتنی بر سورس و تحقیق UX را ثبت می‌کند. ممیزی نهایی هر صفحه، تکمیل فیلدها/ستون‌ها و تغییرات اجرایی تا پایان تمام مراحل #352 هنوز انجام نشده است.
+
+
+## 10. یافته‌های تکمیلی ممیزی — 2026-12-29
+
+### 10.1 روش فاکتور در برابر روش دریافت واقعی — #367
+- CustomerReceiptService مقدار واقعی دریافت را در `customer_receipts.tender` نگه می‌دارد و برای allocation یک Payment با `provider=manual_receipt` می‌سازد.
+- DashboardService و ReportService Paymentهای paid را با `orders.payment_method` گروه‌بندی می‌کنند؛ در فاکتور نسیه که بعداً با POS یا ترکیب cash/POS دریافت می‌شود، مبلغ ممکن است به روش اولیه فاکتور نسبت داده شود.
+- مدل گزارش باید سه مفهوم را جدا کند: روش ثبت‌شده روی سفارش، tender واقعی هر دریافت و provider فنی پرداخت. Paymentهای manual_receipt باید از طریق allocation/payment_id به CustomerReceipt.tender متصل شوند؛ legacy allocation بدون payment_id unknown بماند.
+
+### 10.2 Z-Report و بستن صندوق — #373 (اولویت بسیار بالا)
+- ShiftService::close همه سفارش‌های بازه را به‌جز cancelled/voided می‌گیرد و cash/pos/online را از total_amount × orders.payment_method می‌سازد؛ paid status و CustomerReceipt.tender مبنا نیستند.
+- expectedCash از opening_cash + cash_sales محاسبه می‌شود؛ پس فاکتور نسیه/پرداخت‌نشده ممکن است پول نقد فرض شود.
+- refunds فعلاً hard-code برابر 0 و net_sales برابر gross است.
+- Z-report باید gross/discount/net/collected/refund/expected cash/variance را جدا کند. expected cash باید از cash receipts واقعی و cash refunds/withdrawals/adjustments محاسبه شود. دریافت فاکتور قدیمی در شیفت جاری باید در شیفت دریافت ثبت شود، نه شیفت ایجاد سفارش.
+
+### 10.3 صورت‌حساب یکپارچه مشتری — #368
+- CustomerPaymentHistory پرداخت‌ها را در سطح هر فاکتور و CustomerReceiptsPanel دریافت/تخصیص/برگشت را جدا نمایش می‌دهد.
+- CustomerFinancialSummary خلاصه paid/outstanding/legacy/aging را محاسبه می‌کند، اما statement زمانی یکپارچه با opening balance، بدهکار/بستانکار، running balance، drill-down و export/print وجود ندارد.
+- Customer 360 باید summary و statement یکپارچه داشته باشد و با دفتر دریافت و CustomerFinancialSummary reconcile شود؛ legacy unreconciled جدا بماند.
+
+### 10.4 نقش‌ها و دسترسی‌ها — #372
+- UserRole فقط admin/customer است؛ نقش accountant/cashier/manager/inventory/marketing/auditor وجود ندارد.
+- برای کار چندنفره، permission matrix باید در Backend enforced شود، default-deny، branch scope و separation of duties برای refund/adjustment، ارسال کمپین، تنظیمات و reset داشته باشد.
+
+### 10.5 کسب‌وکارهای مستقل و چندشعبه‌ای — #364
+- StoreSettingsService اولین StoreSetting را به‌عنوان singleton سراسری می‌خواند و در نبود آن defaultهای hard-coded رستوران اتراق را می‌سازد؛ business/tenant context وجود ندارد.
+- Business/Tenant، Branch، Membership و data isolation باید با ADR و migration plan طراحی شوند؛ tenant_id ad hoc به جدول‌ها اضافه نشود.
+
+### 10.6 بهای تمام‌شده و موجودی — #364
+- MenuItem قیمت فروش و ویژگی‌های availability/daily-stock دارد، اما cost price، SKU/barcode، tax profile، supplier و valuation ندارد.
+- DailyInventory فقط opening/reserved/sold quantity روزانه را نگه می‌دارد؛ Ingredient/Recipe/BOM/COGS یا purchase cost وجود ندارد.
+- برای رستوران، recipe/ingredient/yield/waste/COGS؛ برای کسب‌وکار عمومی product/service، warehouse stock، cost، units، supplier و valuation لازم است.
+
+### 10.7 فهرست مشتریان — #374
+- gender=null در جدول مشتریان با ternary فعلی به «آقا» تبدیل می‌شود؛ مقدار نامشخص باید «ثبت نشده» باشد.
+- churn-risk با شرط hard-coded بیش از ۳ سفارش و بیش از ۱۴ روز محاسبه و برای هر مشتری با filter/sort کل orders در Frontend دوباره محاسبه می‌شود.
+- Backend در فهرست مشتریان financial_summary شامل paid/outstanding/legacy/aging را attach می‌کند، ولی جدول فعلی عمدتاً total_orders و total_spent را نشان می‌دهد.
+- فهرست باید ستون‌های محدود کد/نام/تلفن/تعداد سفارش/فروش/مانده/آخرین خرید/وضعیت و quick filters داشته باشد؛ RFM/churn باید server-side و قابل تنظیم per business باشد.
+
+### 10.8 POS Workspace پس از Refresh — #269
+- workspaceTabs و activeTabId در AdminDashboard فقط in-memory مقداردهی می‌شوند؛ per-tab draft جداگانه در sessionStorage ذخیره می‌شود، اما registry تب‌ها persist/hydrate نمی‌شود.
+- پس از refresh، تب‌های دوم/سوم ناپدید و draftهایشان orphan می‌شوند. باید tab registry و activeTabId به‌صورت versioned/validated و scoped به adminUserId ذخیره شوند و E2E بازیابی ۲–۳ تب مستقل اجرا شود.
+
+### 10.9 وضعیت PR #353 و CI در زمان تکمیل appendix
+- آخرین head مشاهده‌شده در 2026-12-29 17:24 UTC: `c663a195ad6046446d5af2a1b3e3d1be92002ac4`؛ برای این SHA هنوز run کامل ثبت نشده و چند CI run قبلی به‌علت pushهای جدید لغو شده‌اند.
+- CI روی SHA قبلی #52573215297 بعد از typecheck به دو unit-test ساختاری/brittle برخورد کرد؛ یکی به دلیل generic type parameter جدید در paginateReportItems و دیگری به دلیل className width متفاوت در AdminTableScroller.
+- Fix TypeScript narrowing به‌صورت commit `6a45c431...` اعمال شد؛ exact-SHA run برای این commit از GitHub API ایجاد نشد و run معتبر باید با push عادی branch owner یا synchronize جدید اجرا شود.
+- Consent filter در branch همچنان فقط opt-out را بررسی می‌کند؛ positive consent شرط لازم است. Item options/delivery metadata در reorder هنوز باید حفظ شود. PR Draft باقی بماند.
+
+### 10.10 محدودیت شواهد بصری
+این ممیزی تا این مرحله مبتنی بر سورس، API/domain model، تست‌ها، workflowها و مستندات رسمی عمومی مرجع است. Screenshot/browser audit روی Admin زنده Staging هنوز انجام نشده است؛ برای ادعای تکمیل visual QA باید browser session مجاز یا screenshotهای واقعی و قابل انتساب به package SHA در اختیار باشد.
+
