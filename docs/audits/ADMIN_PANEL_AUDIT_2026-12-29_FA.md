@@ -1,0 +1,241 @@
+# ممیزی جامع پنل مدیریت Otragh و نقشه ارتقای تجربه مالی/عملیاتی
+
+- تاریخ شروع ممیزی: 2026-12-29
+- وضعیت: **PRELIMINARY AUDIT — IN PROGRESS**؛ این سند گزارش یافته‌های تأییدشده اولیه و چارچوب ممیزی است، نه اعلام تکمیل کل ممیزی.
+- مخزن: `telar-lab/otragh`
+- مرجع پیگیری: [Issue #352](https://github.com/telar-lab/otragh/issues/352)
+- معماری مالی بلندمدت: [Issue #364](https://github.com/telar-lab/otragh/issues/364)
+- بازاریابی و پیامک: [Issue #358](https://github.com/telar-lab/otragh/issues/358)
+- ثبت مجدد فاکتور: [Issue #357](https://github.com/telar-lab/otragh/issues/357)
+
+## 1. وضعیت نسخه‌ها و کنترل انتشار
+
+در زمان ثبت این سند:
+- `develop`: `213affba02802457b395f6a25ce57bb5f3871bbb`
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`
+- `deploy/production`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`
+- هر دو package branch به یک package commit اشاره دارند؛ manifest آن‌ها Source SHA قبلی `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` را ثبت می‌کند.
+- CI registry blocker با PR #361 رفع شد: registry host به Docker Hub رسمی تغییر کرد، اما digest دقیق MySQL 8.4 ثابت ماند. [Run #52571056626](https://github.com/telar-lab/otragh/actions/runs/52571056626) تمام مراحل Backend quality، frontend typecheck/tests/build، MySQL/InnoDB idempotency و concurrency و Admin session persistence را SUCCESS اجرا کرد.
+- بسته اول اصلاحات محصول در PR Draft [#353](https://github.com/telar-lab/otragh/pull/353) روی شاخه `fix/admin-ux-financial-entry-touch-scroll` در حال توسعه است؛ آخرین SHA هنگام ثبت سند: `e63d7bdee7c6edf53449f1154727992d3f1b4800`. تا پایان exact-SHA CI، تست‌های رفتاری و review مستقل، ادغام نشود.
+- **Staging و Production هنوز تغییر نکرده‌اند.** هیچ DB write، migration، backfill، SMS واقعی، پرداخت/Refund واقعی یا عملیات cPanel انجام نشده است. Production و `deploy/production` FROZEN / NO TOUCH هستند.
+
+## 2. نقشه ماژول‌های موجود
+
+### 2.1 رابط Admin
+
+هسته رابط در `src/components/AdminDashboard.tsx` است و بخش‌های اصلی فعلی:
+1. Dashboard / گزارش‌های روزانه و بازه‌ای
+2. POS / ثبت سفارش و فاکتور
+3. مدیریت مشتریان و پرونده مشتری
+4. سوابق و فیلتر فروش / فاکتورها
+5. منو و آیتم‌های غذا
+6. بازاریابی/کد تخفیف/پیامک (مسیر فعلی در UI با `coupons` شناخته می‌شود؛ `sms` alias قدیمی است)
+7. باشگاه مشتریان
+8. لاگ‌های فنی
+9. تنظیمات فروشگاه
+
+اجزای مستقل مهم:
+- `AdminTableScroller`
+- `CustomerReceiptsPanel`
+- `AdminDiscountCodes`
+- `AdminClubPanel`
+- `AdminDebugLogs`
+- مودال‌های فاکتور، مشتری، پرداخت کارت‌به‌کارت، لینک پرداخت، چاپ و POS Workspace
+
+### 2.2 دامنه Backend
+
+Controllerهای Admin شامل Account، AuditLog، Consent، Coupon، Customer، CustomerReceipt، Dashboard، DiscountCode، Inventory، LegalDocument، Media، MenuCategory، MenuItem، Order، PrelaunchReset، Report، RetentionPolicy، Shift، SmsCampaign، SnappFoodDiscount و StoreSetting هستند.
+
+Services اصلی شامل:
+- OrderService، CustomerFinancialSummary، CustomerReceiptService
+- PaymentService، PaymentLinkService، ZibalPaymentProvider
+- CouponCampaignService، SmsCampaignService، SmsIrProvider، InvoiceSmsService
+- InventoryService، MenuCatalogService، ShiftService، ReportService، DashboardService
+- ClubEnrollment/Referral/Voucher/Review/MenuAssistant
+- AuditLogger، LegalDocumentService، RetentionService
+
+## 3. یافته‌های قطعی و رگرسیون‌های گزارش‌شده
+
+### 3.1 اسکرول و جدول‌ها
+
+Develop فعلی در `src/index.css` برای `.admin-data-table-scroll` از `max-height: min(65vh, 42rem)`، `overflow-y: auto` و `overflow-x: hidden` استفاده می‌کند. این ساختار عمودی را در یک viewport داخلی حبس می‌کند و اسکرول افقی را به rail جداگانه بالای جدول محدود می‌سازد. روی موبایل swipe مستقیم روی خود جدول در دسترس نیست.
+
+اصلاح مورد انتظار:
+- vertical scrolling طبیعی در document؛ جدول نباید nested vertical scroller داشته باشد، مگر در dropdown/modal مشخص و با دلیل.
+- horizontal native pan روی خود جدول در موبایل، همراه با rail بالایی برای desktop.
+- page size شفاف ۱۰ ردیف در مشتریان، سوابق فروش و فهرست‌های گزارشاتی که ماهیتاً لیستی‌اند.
+- sticky header فقط در صورتی حفظ شود که با scroll container جدید رفتار درست داشته باشد.
+- touch gesture، wheel، keyboard، focus، RTL و صفحه‌بندی E2E جداگانه تست شوند.
+
+PR #353 در حال تغییر `AdminTableScroller`، ارتفاع جدول و page size است؛ تست‌های فعلی عمدتاً source/CSS assertions هستند و هنوز جای تست واقعی touch-drag در browser وجود دارد.
+
+### 3.2 سوابق فروش و پرونده مشتری
+
+- در جدول سوابق فروش لینک «پرونده و فاکتورهای مشتری» زیر نام مشتری تکراری است؛ پرونده مشتری باید محل اصلی تاریخچه کامل باشد و از سوابق فروش فقط deep-link کوتاه/دکمه اقدام لازم ارائه شود.
+- page size فعلی Develop مشتریان ۲۰ و سوابق فروش ۱۵ است؛ با انتظار مالک برای ۱۰ ردیف در هر صفحه سازگار نیست.
+- جدول سوابق فروش باید ستون‌های ضروری تصمیم روزانه را نگه دارد؛ اطلاعات جزئی مانند ریزاقلام، تخصیص دریافت و Audit در drawer/row expansion نمایش داده شود تا جدول عریض و غیرقابل استفاده نشود.
+- پرونده مشتری باید نمای 360 درجه باشد: اطلاعات هویتی و تماس، آدرس‌های متعدد، notes، رضایت بازاریابی، خلاصه خرید، فاکتورها، دریافت‌ها، مانده، سن بدهی، وفاداری و timeline.
+
+### 3.3 دفتر دریافت، تسویه و واحد پول
+
+CustomerReceiptService دریافت‌ها را immutable ثبت می‌کند، مبلغ را به فاکتور تخصیص می‌دهد و برگشت را با reversal ثبت می‌کند؛ رسید و تخصیص نباید حذف یا خاموش بازنویسی شوند.
+
+علت محتمل رگرسیون دکمه تأیید:
+- UI مبلغ را با واحد نمایشی ریال یا تومان دریافت می‌کند.
+- API و دفتر مالی مبلغ canonical را به تومان نگه می‌دارند.
+- مقایسه مبلغ نمایشی ریال با مانده API تومان باعث می‌شود مبلغ درست واردشده از مانده بیشتر تشخیص داده شود و دکمه غیرفعال بماند.
+- PR #353 تابع `parseCustomerReceiptAmount` را برای تبدیل واحد و پشتیبانی ارقام فارسی/عربی اضافه کرده است؛ تست‌های ۱۳۰۰۰ ریال → ۱۳۰۰ تومان و ورودی تومان لازم‌اند.
+- گزارش «Staging درست / Production نادرست» علاوه بر تبدیل واحد نیازمند مقایسه runtime/config و تست داده مصنوعی است؛ بدون mutation داده Production.
+
+### 3.4 ویرایش فاکتور تسویه‌شده
+
+`OrderService::adminUpdate()` تغییرات مالی را با `isInvoiceEditable()` محدود می‌کند؛ مسیر فعلی اصلاحات غیرمالی Auditدار را از تغییرات مالی جدا کرده است.
+
+قاعده نهایی:
+- تمام فاکتورها در هر وضعیت باید مسیر اصلاح اطلاعات غیرمالی با reason، optimistic version و audit داشته باشند.
+- تغییر مبلغ/اقلام فاکتور تسویه‌شده نباید Payment/Receipt/Allocation قبلی را بازنویسی کند.
+- اصلاح مالی از Adjustment، Credit Note یا Debit Note مستقل و immutable انجام شود؛ اثر آن روی مانده، سود، گزارش و دفترکل روشن باشد.
+- فاکتور void/cancelled/closed-period باید با مجوز و دلیل ویژه اصلاح شود؛ هیچ عملیات مالی بدون preview و audit انجام نشود.
+
+### 3.5 ثبت مجدد فاکتور و POS Workspace
+
+- ثبت مجدد باید از سفارش مبنا یک Draft مستقل بسازد؛ فاکتور قبلی، Payment، Receipt، Allocation، settlement و idempotency key قبلی نباید به سند جدید منتقل شوند.
+- PR #353 ترتیب focus کردن POS و سپس اعمال سبد را اصلاح می‌کند تا restore تب قدیمی، سبد تازه را overwrite نکند.
+- Review فعلی نشان داده mapping اولیه فقط menuItemId/name/price/quantity/unit را کپی می‌کند و delivery را به pickup، fee را صفر و packaging را none می‌کند. گزینه‌های هر آیتم، note، delivery type/address note و packaging باید در مدل فعلی بررسی شوند؛ هر داده عملیاتی معتبر باید حفظ و قیمت/موجودی دوباره اعتبارسنجی شود.
+- Issue #269 قبلاً جداسازی draft هر POS instance را پیاده کرده، اما بازگردانی فهرست تب‌ها و Draftهای دوم به بعد پس از Refresh هنوز پذیرش E2E لازم دارد. sessionStorage هر instance به‌تنهایی اثبات نمی‌کند که tab registry بعد از refresh بازیابی می‌شود.
+
+### 3.6 بازاریابی، کمپین، تخفیف و پیامک
+
+نام پیشنهادی ماژول سطح اول: **«بازاریابی و کمپین‌ها»**؛ بخش‌های داخلی:
+1. کمپین‌ها (SMS، پیشنهاد، پیام بدون کوپن یا با کوپن)
+2. کتابخانه قالب‌های پیام
+3. کدهای تخفیف و پیشنهادها
+4. تاریخچه ارسال و وضعیت تحویل
+
+Campaign Name و Template Name مستقل‌اند. قالب باید نام، دسته/مناسبت، متن، متغیرها، نوع استفاده، preview، وضعیت فعال/آرشیو و امکان ویرایش داشته باشد. کمپین باید wizard با هدف، مخاطب، کانال، کوپن اختیاری، preview، برآورد گیرنده/هزینه، ارسال آزمایشی، زمان‌بندی، تأیید و history باشد.
+
+#### مسیر فعلی SMS.ir
+- کمپین بازاریابی از SMS.ir Bulk با `SMSIR_LINE_NUMBER` و متن کامل استفاده می‌کند؛ برای این مسیر، Verify template لازم نیست.
+- OTP و پیامک فاکتور از SMS.ir Verify و Template ID مجزا استفاده می‌کنند.
+- پارامتر `smsirTemplateId` در مسیر bulk پذیرفته می‌شود ولی در payload bulk استفاده نمی‌شود؛ قالب داخلی Otragh معادل template تأییدشده SMS.ir نیست.
+- UI فعلی مسیر کمپین را «Bulk تبلیغاتی» می‌نامد، اما طبقه‌بندی واقعی خط باید از تنظیمات حساب SMS.ir تأیید شود؛ Secret یا شماره خصوصی در مستندات ثبت نشود.
+
+#### رضایت و لغو عضویت — blocker ارسال واقعی
+- Customer فیلدهای `sms_marketing_consent_at`، `sms_marketing_opt_out_at` و `sms_marketing_consent_source` دارد.
+- `ClubSmsService::canSendMarketing()` به‌درستی consent non-null و opt-out null را می‌خواهد.
+- `SmsCampaignService::recipientsQuery()` و `CouponCampaignService::recipientsQuery()` باید همین شرط مثبت رضایت را enforce کنند؛ فیلتر opt-out به‌تنهایی کافی نیست.
+- OrderService در checkout فقط `online_order_terms` را در CustomerConsent ثبت می‌کند؛ این به معنی رضایت پیامک بازاریابی نیست.
+- فرم‌های ساخت/ویرایش مشتری در Admin وضعیت رضایت/لغو را به‌صورت واضح نمایش نمی‌دهند.
+- هیچ SMS واقعی تا زمان اصلاح backend consent gate، opt-out suppression، history و تست سه حالت consented/no-consent/opt-out مجاز نیست.
+
+### 3.7 گزارش‌ها و Dashboard
+
+- Dashboard باید خلاصه تصمیم‌گیری باشد، نه محل تکرار تمام داده‌های عملیاتی.
+- هر KPI باید drill-down به گزارش و سند منبع داشته باشد.
+- فروش ناخالص، تخفیف، فروش خالص، مبلغ وصول‌شده، مانده مطالبات، برگشت، ابطال، روش پرداخت، کانال فروش و سود باید جدا باشند؛ «فروش» و «وصول» مترادف نیستند.
+- گزارش Top items باید ۱۰ ردیف در هر صفحه و فیلتر تاریخ/مرتب‌سازی پایدار داشته باشد.
+- feedback/reviews list فعلی یک nested scroll مستقل دارد و باید تعیین تکلیف شود (pagination یا ارتفاع طبیعی).
+- جدول recent orders از wrapper افقی جداگانه استفاده می‌کند؛ touch pan باید در موبایل تست شود.
+- گزارش‌های مالی و عملیاتی از هم تفکیک شوند: فروش/وصول/مطالبات/سود، موجودی/ضایعات، شیفت/صندوق، مشتری/وفاداری.
+
+### 3.8 منو، موجودی، باشگاه مشتریان، تنظیمات و لاگ
+
+- منو/آیتم‌ها: نام، دسته، قیمت، واحد، وضعیت فعال/ناموجود، تصویر، گزینه‌ها و تغییر قیمت باید با یک منبع داده واحد و اعتبارسنجی سمت سرور مدیریت شوند.
+- Inventory: موجودی، گردش، مصرف، ضایعات و تعدیل باید از فروش و خرید قابل ردیابی باشند؛ موجودی منفی و اختلاف شمارش باید سیاست روشن داشته باشند.
+- باشگاه مشتریان: enrollment، QR، referral، voucher، review request و offer در حال حاضر کنار Campaign/Coupon قرار دارند؛ مرز وفاداری در برابر بازاریابی باید در IA روشن شود.
+- تنظیمات فروشگاه: وضعیت سفارش‌گیری، نام، تلفن، ساعت، آدرس، واحد نمایش پول، بسته‌بندی و هزینه ارسال در یک فرم است؛ این‌ها به بخش‌های هویتی، سفارش‌گیری و قیمت‌گذاری تفکیک شوند.
+- Prelaunch Reset در UI تنظیمات دیده می‌شود؛ Backend آن را در Production مسدود می‌کند و به admin، تأیید RESET/ریست، backup acknowledgement و idempotency نیاز دارد. UI باید در Production غیرفعال/پنهان و scope محیط را شفاف کند.
+- Debug Logs برای کاربر عملیاتی/حسابدار نیست؛ به بخش تشخیص سیستم با مجوز محدود منتقل شود.
+- Audit Log، Consent، Retention و Legal Documents در Backend وجود دارند؛ باید مشخص شود چه بخشی از UI برای مالک/مدیر مجاز و چه بخشی صرفاً فنی است.
+
+## 4. شکاف «حسابداری کامل» در برابر امکانات فعلی
+
+Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/OrderItem، Payment/PaymentAttempt، PaymentLink، CustomerReceipt/CustomerReceiptAllocation، CustomerFinancialSummary، Coupon/Redemption، InventoryMovement/DailyInventory، RegisterShift و ZReport است.
+
+در inventory فعلی، هسته‌های مستقل زیر دیده نشدند:
+- Chart of Accounts / Account / JournalEntry / GeneralLedger
+- Supplier / PurchaseOrder / GoodsReceipt / SupplierBill / AccountsPayable
+- Expense / PettyCash / CashBankAccount / BankReconciliation
+- Tax/VAT rules و FiscalPeriod close/lock
+- تراز آزمایشی، ترازنامه و سود و زیان مبتنی بر دفترکل
+
+بنابراین وضعیت درست محصول فعلی **POS + CRM + فروش/فاکتور + پرداخت/دریافت مشتری و مطالبات + موجودی/شیفت + گزارش فروش/عملیات** است، نه حسابداری کامل. Issue #364 معماری و roadmap دفترکل دوطرفه، خرید/تأمین‌کننده، هزینه، صندوق/بانک، مالیات، ارزش‌گذاری موجودی و گزارش‌های رسمی را دنبال می‌کند. این فاز بعد از تثبیت #97/#270 و تکمیل #352 شروع می‌شود.
+
+## 5. معماری اطلاعات پیشنهادی
+
+- **خانه / نمای مدیریتی:** KPI، هشدارهای مهم و میانبر اقدام؛ بدون جدول‌های بلند.
+- **فروش:** POS، سفارش‌ها، فاکتورها و سوابق فروش؛ جستجو و فیلترهای قوی، صفحه‌بندی ۱۰تایی و actions متناسب با وضعیت.
+- **مشتریان:** پرونده 360 درجه، ارتباطات، آدرس، notes، consent، تاریخچه سفارش/فاکتور/دریافت، مانده و وفاداری.
+- **مالی:** دریافت‌ها، تخصیص، مانده، اصلاحات/برگشت‌ها، هزینه، صندوق/بانک و گزارش مالی؛ با راهنمایی ساده برای غیرحسابدار.
+- **کالا و موجودی:** کاتالوگ، دسته، گزینه‌ها، قیمت، موجودی، ورود/خروج، ضایعات و بهای تمام‌شده.
+- **بازاریابی و وفاداری:** کمپین، قالب، کوپن، باشگاه، referral، review و تاریخچه ارسال؛ با consent gate.
+- **گزارش‌ها:** فروش/وصول، مشتری، آیتم/دسته، موجودی، شیفت/صندوق، مالی و حسابداری؛ هر گزارش دارای تعریف شاخص و drill-down.
+- **مدیریت سیستم:** کاربران/نقش‌ها، تنظیمات فروشگاه، Audit، Consent، Retention، diagnostics و عملیات پرخطر.
+
+## 6. معیارهای ممیزی هر صفحه
+
+برای هر صفحه/مودال/جدول باید ثبت شود:
+- هدف و نقش کاربر (مالک، مدیر، صندوق‌دار، حسابدار، اپراتور)
+- تصمیم یا کار اصلی کاربر
+- منبع داده و endpoint/API
+- فیلدهای ضروری، اختیاری، تکراری و حذف‌شدنی
+- ستون‌های اصلی، ستون‌های جزئیات و امکان انتخاب/ذخیره view
+- جستجو، فیلتر، sort، page size و pagination
+- عملیات مجاز بر اساس وضعیت سند و نقش
+- loading/empty/error/success states و متن خطا
+- mobile/tablet/desktop، RTL، touch، keyboard و screen reader
+- audit، privacy، consent، idempotency و concurrency
+- تست واحد، integration، API contract و browser E2E
+- عملکرد: تعداد درخواست، payload، query count، زمان render و scroll
+
+## 7. اصول مالی و ایمنی
+
+1. Invoice، Payment، Receipt، Allocation، Refund، Adjustment، Credit Note و Debit Note رویدادهای جدا هستند.
+2. سند مالی posted حذف یا بازنویسی خاموش نمی‌شود؛ reversal و audit حفظ می‌شود.
+3. مانده مشتری از دفتر دریافت و تخصیص محاسبه می‌شود، نه از وضعیت دستی.
+4. Legacy unreconciled POS cash/card نباید بدون شواهد به بدهی یا وصول قطعی تبدیل شود.
+5. هر تغییر فاکتور تسویه‌شده preview اثر مالی، reason، version، permission و audit دارد.
+6. ارسال SMS، پرداخت، Refund، backfill و migration پرخطر فقط با مجوز مشخص و محیط آزمایشی/داده مصنوعی انجام می‌شود.
+7. Production FROZEN / NO TOUCH؛ Staging فقط با package-scoped owner approval و QC کامل.
+
+## 8. الگوهای مرجع UX
+
+- Square Marketing: کمپین مرحله‌ای با هدف، طراحی از قالب، audience، review و Send Now/Schedule. https://squareup.com/help/us/en/article/8412-create-marketing-campaigns
+- Square SMS Marketing: تأیید شماره فرستنده، opt-in صریح مشتری و انتخاب audience پیش از ارسال/زمان‌بندی. https://squareup.com/help/us/en/article/7199-get-started-with-text-message-marketing
+- Square Customer Directory: تاریخچه تعامل، visit، preference، خریدهای پرتکرار، loyalty و notes در پرونده مشتری. https://squareup.com/help/us/en/article/5498-manage-your-customer-directory-online
+- QuickBooks Credit Memo: سند مستقل اعتبار مشتری که می‌تواند به فاکتور تخصیص یابد بدون تغییر سوابق فاکتور اصلی؛ الگوی مناسب برای اصلاح مالی. https://quickbooks.intuit.com/learn-support/en-us/help-article/customer-refunds-credits/create-apply-credit-memos-delayed-credits-online/L5kne9EiI_US_en_US?uid=ln154la6
+
+## 9. Roadmap و Definition of Done
+
+### مرحله 1 — تثبیت رگرسیون‌های گزارش‌شده
+- PR #353: touch/table scroll، ۱۰ ردیف، حذف لینک تکراری، تبدیل واحد مبلغ دریافت، اصلاح ترتیب POS reorder و اصلاح reversed receipt totals.
+- تکمیل touch-drag و reorder behavioral E2E؛ حفظ metadata/option/delivery semantics؛ explicit consent filter مثبت؛ exact-SHA CI سبز.
+
+### مرحله 2 — مالی و مشتری
+- #97: ویرایش همه فاکتورها با مسیر metadata correction و financial adjustment.
+- #270: legacy reconciliation، دریافت/تخصیص/برگشت و سن بدهی؛ بدون backfill حدسی.
+- پرونده مشتری 360 و نمایش رضایت/لغو پیامک.
+
+### مرحله 3 — بازاریابی/کمپین
+- #358: ادغام APIهای موازی کمپین، template library مستقل، campaign wizard، consent gate، preview، scheduling، dry-run، delivery history.
+- هیچ ارسال واقعی تا تست و مجوز جداگانه.
+
+### مرحله 4 — ممیزی سایر ماژول‌ها
+- Dashboard، POS، menu/inventory، club/loyalty، reports، shift/Z-report، settings، logs، roles/permissions و performance.
+- ماتریس فیلدها/ستون‌ها/اقدام‌ها و مستندات تصمیم‌گیری کامل.
+
+### مرحله 5 — حسابداری کامل
+- #364: ADR/domain model دفترکل، سپس AR/AP، هزینه، صندوق/بانک، خرید، مالیات، inventory valuation، دوره مالی و گزارش‌های رسمی.
+- هر مرحله با migration additive، invariant tests، reconciliation و audit.
+
+### Definition of Done کل برنامه
+- تمام ماژول‌ها با ماتریس نقش/صفحه/داده/فیلد/ستون/اقدام/فیلتر/حالت/ریسپانسیو ممیزی شوند.
+- هر باگ با تست بازتولیدکننده قبل از اصلاح بسته شود.
+- Frontend unit/typecheck/lint/build و Backend PHPUnit/quality، MySQL/InnoDB، API contract و browser E2E روی exact SHA سبز باشند.
+- رفتار واقعی Staging روی همان package SHA با QC ماتریسی تأیید شود.
+- مستندات GitHub، Notion، CHANGELOG، AI_CONTEXT، ADR/API/Runbook و handoff همگام باشند.
+- Production فقط با مجوز جداگانه و پس از Staging PASS؛ هیچ تغییر Production در این برنامه به‌صورت ضمنی مجاز نیست.
+
+---
+
+**یادداشت وضعیت:** این سند یافته‌های اولیه مبتنی بر سورس و تحقیق UX را ثبت می‌کند. ممیزی نهایی هر صفحه، تکمیل فیلدها/ستون‌ها و تغییرات اجرایی تا پایان تمام مراحل #352 هنوز انجام نشده است.
