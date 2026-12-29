@@ -6,8 +6,8 @@ use App\Enums\SmsCampaignStatus;
 use App\Enums\SmsMessageStatus;
 use App\Models\SmsCampaign;
 use App\Models\SmsMessage;
-use App\Services\Sms\SmsProvider;
 use App\Services\Legal\MarketingConsentService;
+use App\Services\Sms\SmsProvider;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,7 +25,9 @@ final class ProcessSmsCampaignJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public readonly int $smsCampaignId) {}
+    public function __construct(public readonly int $smsCampaignId)
+    {
+    }
 
     public function handle(SmsProvider $provider, MarketingConsentService $marketingConsent): void
     {
@@ -84,7 +86,7 @@ final class ProcessSmsCampaignJob implements ShouldQueue
         if (
             $customer === null
             || $customer->archived_at !== null
-            || ! $marketingConsent->hasActiveConsent($customer)
+            || !$marketingConsent->hasActiveConsent($customer)
             || $customer->normalized_phone !== $message->normalized_phone
         ) {
             $message->forceFill([
