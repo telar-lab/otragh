@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney, type MoneyUnit } from '../utils/currency';
-import { clearReceiptAttempt, persistReceiptAttempt, restoreReceiptAttempt, resolveReceiptAttempt } from '../api/adminReceiptIdempotency';
+import {
+  clearReceiptAttempt,
+  persistReceiptAttempt,
+  restoreReceiptAttempt,
+  resolveReceiptAttempt,
+} from '../api/adminReceiptIdempotency';
 import {
   RECEIPT_TENDER_LABELS,
   listCustomerReceipts,
@@ -97,14 +102,22 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
     const signature = JSON.stringify([customerId, receiptPayload]);
     const storageKey = `otragh:customer-receipt-attempt:${customerId}`;
     if (!receiptAttemptRef.current || receiptAttemptRef.current.signature !== signature) {
-      const restored = typeof window !== 'undefined'
-        ? restoreReceiptAttempt(window.sessionStorage, storageKey, signature, createKey)
-        : null;
-      receiptAttemptRef.current = restored
-        ?? resolveReceiptAttempt(receiptAttemptRef.current, signature, createKey);
+      try {
+        const restored = typeof window !== 'undefined'
+          ? restoreReceiptAttempt(window.sessionStorage, storageKey, signature, createKey)
+          : null;
+        receiptAttemptRef.current = restored
+          ?? resolveReceiptAttempt(receiptAttemptRef.current, signature, createKey);
+      } catch {
+        receiptAttemptRef.current = resolveReceiptAttempt(receiptAttemptRef.current, signature, createKey);
+      }
     }
     if (typeof window !== 'undefined') {
-      persistReceiptAttempt(window.sessionStorage, storageKey, receiptAttemptRef.current);
+      try {
+        persistReceiptAttempt(window.sessionStorage, storageKey, receiptAttemptRef.current);
+      } catch {
+        // sessionStorage can be blocked by browser privacy settings.
+      }
     }
 
     setSubmitting(true);
@@ -115,7 +128,13 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
         idempotencyKey: receiptAttemptRef.current.key,
       });
       receiptAttemptRef.current = null;
-      if (typeof window !== 'undefined') clearReceiptAttempt(window.sessionStorage, storageKey);
+      if (typeof window !== 'undefined') {
+        try {
+          clearReceiptAttempt(window.sessionStorage, storageKey);
+        } catch {
+          // Best-effort cleanup when sessionStorage is restricted.
+        }
+      }
       setAmount('');
       setReference('');
       setNote('');
