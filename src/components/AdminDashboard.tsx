@@ -2907,8 +2907,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountPercent(0);
     // A reissued invoice is a new transaction: never inherit the old tender.
     // Start unpaid and require the operator to choose/confirm a new settlement.
-    setPosPaymentMethod('pos');
-    setPosDeferredSettlement(true);
+    setPosPaymentMethod(reorderContext.isSnappfood ? 'online' : 'pos');
+    setPosDeferredSettlement(!reorderContext.isSnappfood);
     setPosInitialPayment(0);
     setPosInitialPaymentInput('');
     setPosInitialPaymentError(null);
@@ -2925,7 +2925,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosIdempotencyKey(createIdempotencyKey('pos'));
 
     const reorderNotices = [
-      'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت و تخصیص‌های فاکتور قبلی منتقل نشده‌اند؛ وضعیت تسویه و روش پرداخت را دوباره بررسی و تأیید کنید.',
+      'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت و تخصیص‌های فاکتور قبلی منتقل نشده‌اند؛ وضعیت تسویه و روش پرداخت را دوباره بررسی و تأیید کنید. قیمت گزینه‌ها هنگام ثبت با قیمت جاری منو دوباره محاسبه می‌شود.',
     ];
     if (unavailable.length > 0) {
       reorderNotices.push(`برخی اقلام به دلیل تغییر موجودی، در دسترس نبودن کالا یا قابل‌بازیابی نبودن گزینه‌های تاریخی منتقل نشدند: ${unavailable.join('، ')}`);
