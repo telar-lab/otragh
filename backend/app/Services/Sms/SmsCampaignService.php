@@ -12,6 +12,7 @@ use App\Models\SmsCampaign;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Legal\MarketingConsentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ final class SmsCampaignService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly MarketingConsentService $marketingConsent,
     ) {}
 
     /**
