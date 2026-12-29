@@ -1183,3 +1183,10 @@ The same runner_id=0 / steps=[] failure is also observed on central engineering-
 - PR #383 is merged; #353 is closed without merge; #380 remains an older documentation PR and is not the current source of truth.
 - Overall tracked remediation estimate: 47.5% implementation across 12 issues; evidence-backed acceptance about 40%. Per-issue and per-PR estimates and all outstanding acceptance criteria are in the canonical report.
 - Production is frozen. No real SMS/payment/refund, Production data mutation, or deployment is allowed for this audit. Staging-authenticated browser E2E and physical-device gesture tests remain outstanding.
+
+
+## Latest correction — 2026-12-30
+- This addendum supersedes earlier same-day percentage snapshots: overall implementation is now **46.7%** across 12 tracked workstreams; evidence-backed acceptance remains about **40%**.
+- #374 is **50%** after the demo-mode unknown-gender reset and regression test. #378 is **45%** after discovering missing API/DB round-trip for delivery type, packaging and address/schedule; reorder now fails closed when fulfillment metadata is unknown.
+- Latest exact assessed code SHA `55a5a98ed47c758ff57dc488d2c596e69890d978`: Backend quality run #52630745161 PASS 22/22. SPA harness syntax run #52630745195 PASS; authenticated Staging Chromium/Firefox E2E SKIPPED.
+- Canonical current report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`. Documentation-only follow-up advances PR head; always recheck CI on latest exact SHA.
