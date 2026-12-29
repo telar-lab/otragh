@@ -731,6 +731,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       discountInput: draft.discountInput,
       paymentMethod: draft.paymentMethod,
       isSnappfood: draft.isSnappfood,
+      deferredSettlement: draft.deferredSettlement ?? false,
+      initialPayment: draft.initialPayment ?? 0,
+      couponCode: draft.couponCode ?? '',
       deliveryType: draft.deliveryType,
       deliveryFee: draft.deliveryFee,
       packagingType: draft.packagingType,
@@ -755,6 +758,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   useEffect(() => {
     clearPosInstanceStateRef.current = clearPosInstanceState;
   }, [clearPosInstanceState]);
+
+  useEffect(() => {
+    if (!isNewTabScreen && activeTab === 'pos') restorePosStateRef.current(activeTabId);
+    // Initial workspace hydration only; subsequent tab changes restore in their handlers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   useEffect(() => {
     setPackagingPriceInputs({
@@ -1885,6 +1895,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [adminToast]);
 
   useEffect(() => {
+    if (activeTabId !== 'pos-1') {
+      setPosDraftRestorePending(false);
+      return;
+    }
     if (!posDraftRestorePending || !initialPosDraft) return;
     if (activeTabId !== 'pos-1') return;
     // Wait for the server catalog before hydrating IDs into current product names/prices.
@@ -1936,6 +1950,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       idempotencyKey: posIdempotencyKey,
       paymentMethod: posPaymentMethod,
       isSnappfood: posIsSnappfood,
+      deferredSettlement: posDeferredSettlement,
+      initialPayment: posDeferredSettlement ? posInitialPayment : 0,
+      couponCode: posCouponCode,
       discountMode: posDiscountMode,
       discount: posDiscount,
       discountPercent: posDiscountPercent,
@@ -1944,7 +1961,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       deliveryFee: posDeliveryFee,
       packagingType: posPackagingType,
     }, Date.now(), undefined, posDraftInstanceId(activeTabId));
-  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
+  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDeferredSettlement, posInitialPayment, posCouponCode, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
 
   const restoredCustomerLookupRef = useRef<string | null>(null);
   useEffect(() => {
