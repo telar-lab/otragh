@@ -38,6 +38,7 @@ final class CouponCampaignService
             ->whereNull('archived_at')
             ->whereNotNull('normalized_phone')
             ->where('normalized_phone', '!=', '')
+            ->whereNotNull('sms_marketing_consent_at')
             ->whereNull('sms_marketing_opt_out_at');
 
         $mode = (string) ($target['mode'] ?? 'all');
