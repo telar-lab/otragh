@@ -3029,7 +3029,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return dashboardOrdersToShow.slice(startIndex, startIndex + dashboardOrdersPageSize);
   }, [dashboardOrdersToShow, activeDashboardOrdersPage]);
 
-  const historyOrdersPageSize = 15;
+  const historyOrdersPageSize = 10;
   const totalHistoryOrdersPages = Math.ceil(filteredHistoryOrders.length / historyOrdersPageSize);
   const activeHistoryOrdersPage = Math.max(1, Math.min(historyOrdersPage, totalHistoryOrdersPages));
 
@@ -4345,7 +4345,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return list;
   }, [filteredCustomers, customerSortField, customerSortOrder]);
 
-  const customerPageSize = 20;
+  const customerPageSize = 10;
   const totalPages = Math.ceil(sortedCustomers.length / customerPageSize);
   const activePage = Math.max(1, Math.min(customerPage, totalPages));
 
@@ -7254,22 +7254,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               return code ? (
                                 <span className="text-[10px] text-orange-600 font-bold mt-0.5">کد: {code}</span>
                               ) : null;
-                            })()}
-                            {(() => {
-                              const cust = customers.find(c =>
-                                (order.customerId && c.id === order.customerId)
-                                || (order.customerPhone && c.phone === order.customerPhone)
-                              );
-                              if (!cust) return null;
-                              return (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenCustomerDetail(cust)}
-                                  className="text-[10px] text-orange-700 hover:text-orange-800 font-extrabold underline underline-offset-2 cursor-pointer bg-transparent border-none p-0 mt-0.5 w-fit"
-                                >
-                                  پرونده و فاکتورهای مشتری
-                                </button>
-                              );
                             })()}
                           </div>
                         </td>
