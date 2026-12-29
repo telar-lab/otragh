@@ -6798,8 +6798,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </td>
                       <td className="p-4 font-mono">{cust.phone}</td>
                       <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} فاکتور</td>
-                      <td className="p-4 font-bold text-slate-900">{formatMoney(cust.financialSummary?.orderValue ?? 0, displayUnit)}</td>
                       <td className="p-4 font-bold text-emerald-700">{formatMoney(cust.financialSummary?.paidAmount ?? cust.totalSpent, displayUnit)}</td>
+                      <td className="p-4 font-bold text-slate-900">{formatMoney(cust.financialSummary?.orderValue ?? 0, displayUnit)}</td>
                       <td className="p-4 font-bold text-amber-700">{formatMoney(cust.financialSummary?.outstandingAmount ?? 0, displayUnit)}</td>
                       <td className="p-4 text-xs">
                         <div className="flex flex-col gap-1 items-start">
