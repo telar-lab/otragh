@@ -112,6 +112,35 @@ class CustomerReceiptTest extends ApiTestCase
             ->assertJsonPath('data.financial_summary.paid_amount', 500_000);
     }
 
+    public function test_one_receipt_can_be_allocated_across_multiple_customer_invoices(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $first = $this->deferredOrder($customer, 300_000);
+        $second = $this->deferredOrder($customer, 200_000);
+
+        $this->recordReceipt($admin, $customer, [
+            'amount' => 400_000,
+            'tender' => 'pos',
+            'allocations' => [
+                ['order_id' => $first->id, 'amount' => 250_000],
+                ['order_id' => $second->id, 'amount' => 150_000],
+            ],
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertCreated()
+            ->assertJsonPath('data.receipt.amount', 400_000)
+            ->assertJsonCount(2, 'data.receipt.allocations')
+            ->assertJsonPath('data.financial_summary.paid_amount', 400_000)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 100_000);
+
+        $this->assertDatabaseCount('customer_receipts', 1);
+        $this->assertDatabaseCount('customer_receipt_allocations', 2);
+        $this->assertDatabaseCount('payments', 2);
+        $this->assertDatabaseHas('payments', ['order_id' => $first->id, 'amount' => 250_000, 'provider' => 'manual_receipt']);
+        $this->assertDatabaseHas('payments', ['order_id' => $second->id, 'amount' => 150_000, 'provider' => 'manual_receipt']);
+    }
+
+
     public function test_allocation_above_remaining_balance_is_rejected(): void
     {
         $admin = User::factory()->admin()->create();
