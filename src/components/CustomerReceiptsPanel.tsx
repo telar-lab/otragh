@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney, type MoneyUnit } from '../utils/currency';
 import {
   RECEIPT_TENDER_LABELS,
@@ -39,6 +39,9 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Keep the same key when a request may have committed but its response was lost.
+  // A changed payload gets a new key; a successful request clears the attempt.
+  const receiptAttemptRef = useRef<{ signature: string; key: string } | null>(null);
   const [reversingId, setReversingId] = useState<number | null>(null);
   const [legacy, setLegacy] = useState<{ items: LegacyUnreconciledItem[]; count: number; amount: number }>({
     items: [],
@@ -83,17 +86,26 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
 
   const submit = async () => {
     if (!canSubmit || selectedOrder === null) return;
+    const receiptPayload = {
+      amount: numericAmount,
+      tender,
+      reference: reference.trim(),
+      note: note.trim(),
+      allocations: [{ orderId: Number(selectedOrder.id), amount: numericAmount }],
+    };
+    const signature = JSON.stringify([customerId, receiptPayload]);
+    if (!receiptAttemptRef.current || receiptAttemptRef.current.signature !== signature) {
+      receiptAttemptRef.current = { signature, key: createKey() };
+    }
+
     setSubmitting(true);
     setError(null);
     try {
       await recordCustomerReceipt(customerId, {
-        amount: numericAmount,
-        tender,
-        reference,
-        note,
-        idempotencyKey: createKey(),
-        allocations: [{ orderId: Number(selectedOrder.id), amount: numericAmount }],
+        ...receiptPayload,
+        idempotencyKey: receiptAttemptRef.current.key,
       });
+      receiptAttemptRef.current = null;
       setAmount('');
       setReference('');
       setNote('');
