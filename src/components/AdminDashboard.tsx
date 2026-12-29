@@ -1933,7 +1933,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       deliveryFee: posDeliveryFee,
       packagingType: posPackagingType,
     }, Date.now(), undefined, posDraftInstanceId(activeTabId));
-  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
+  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDeferredSettlement, posInitialPayment, posCouponCode, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
 
   const restoredCustomerLookupRef = useRef<string | null>(null);
   useEffect(() => {
