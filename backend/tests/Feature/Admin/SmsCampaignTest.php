@@ -176,5 +176,4 @@ class SmsCampaignTest extends ApiTestCase
             'failed_count' => 0,
         ]);
     }
-
 }
