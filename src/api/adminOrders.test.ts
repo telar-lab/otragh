@@ -55,7 +55,7 @@ describe('mapAdminOrder item option snapshots', () => {
       }],
       version: 1,
       created_at: '2026-12-19T10:00:00Z',
-    } as ApiAdminOrder);
+    } as unknown as ApiAdminOrder);
 
     assert.equal(order.items[0].options?.length, 0);
     assert.equal(order.items[0].unrestorableOptionsCount, 1);
@@ -86,7 +86,7 @@ describe('mapAdminOrder item option snapshots', () => {
       }],
       version: 1,
       created_at: '2026-12-19T10:00:00Z',
-    } as ApiAdminOrder);
+    } as unknown as ApiAdminOrder);
 
     assert.deepEqual(order.items[0].options, [
       { optionId: 5, valueId: 11, optionKey: 'sauce', optionName: 'سس', valueName: 'تند', priceDelta: 20000 },
