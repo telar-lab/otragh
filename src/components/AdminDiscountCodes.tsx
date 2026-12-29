@@ -343,7 +343,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
   const handleSaveTemplate = async (mode: 'update' | 'create') => {
     setTemplateResult(null);
     if (!templateName.trim() || message.trim().length < 5) {
-      setTemplateResult({ type: 'error', text: 'برای ذخیره قالب، نام قالب و متن پیامک را کامل کنید.' });
+      setTemplateResult({ type: 'error', text: 'برای ذخیره متن آماده، نام آن و متن پیامک را کامل کنید.' });
       return;
     }
     setTemplateBusy(true);
@@ -352,13 +352,13 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
         const updated = await updateMarketingTemplate(selectedTemplateId, currentTemplatePayload);
         setTemplates((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
         setTemplateName(updated.title);
-        setTemplateResult({ type: 'success', text: `قالب «${updated.title}» به‌روزرسانی شد.` });
+        setTemplateResult({ type: 'success', text: `متن آماده «${updated.title}» به‌روزرسانی شد.` });
       } else {
         const created = await createMarketingTemplate(currentTemplatePayload);
         setTemplates((prev) => [...prev, created]);
         setSelectedTemplateId(created.id);
         setTemplateName(created.title);
-        setTemplateResult({ type: 'success', text: `قالب «${created.title}» به فهرست قالب‌ها اضافه شد.` });
+        setTemplateResult({ type: 'success', text: `متن آماده «${created.title}» به کتابخانه اضافه شد.` });
       }
     } catch (err) {
       setTemplateResult({ type: 'error', text: firstApiError(err, 'ذخیره قالب ناموفق بود.') });
@@ -369,13 +369,13 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
 
   const handleDeleteTemplate = async (template: MarketingTemplate) => {
     if (template.is_builtin) return;
-    if (!confirm(`قالب «${template.title}» حذف شود؟`)) return;
+    if (!confirm(`متن آماده «${template.title}» حذف شود؟`)) return;
     setTemplateResult(null);
     try {
       await deleteMarketingTemplate(template.id);
       setTemplates((prev) => prev.filter((item) => item.id !== template.id));
       if (selectedTemplateId === template.id) { setSelectedTemplateId(null); setTemplateName(''); }
-      setTemplateResult({ type: 'success', text: `قالب «${template.title}» حذف شد.` });
+      setTemplateResult({ type: 'success', text: `متن آماده «${template.title}» حذف شد.` });
     } catch (err) {
       setTemplateResult({ type: 'error', text: firstApiError(err, 'حذف قالب ناموفق بود.') });
     }
@@ -512,14 +512,14 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
 
         <div className="space-y-2 border-t border-slate-100 pt-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-[10px] font-extrabold text-slate-500">کتابخانه قالب‌های پیام</span>
+            <span className="text-[10px] font-extrabold text-slate-500">کتابخانه متن‌های آماده</span>
             {selectedTemplateId !== null && (
               <button
                 type="button"
                 onClick={() => { setSelectedTemplateId(null); setTemplateName(''); }}
                 className="text-[10px] text-slate-500 hover:text-slate-800 underline border-none bg-transparent cursor-pointer"
               >
-                لغو انتخاب قالب
+                لغو انتخاب متن آماده
               </button>
             )}
           </div>
@@ -539,7 +539,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
                     type="button"
                     onClick={() => applyTemplate(template)}
                     className="px-3 py-1.5 cursor-pointer border-none bg-transparent text-current font-bold"
-                    title={template.mode === 'sms' ? 'قالب پیامکی بدون کد تخفیف' : 'قالب کد تخفیف'}
+                    title={template.mode === 'sms' ? 'متن آماده پیامکی بدون کد تخفیف' : 'متن آماده کد تخفیف'}
                   >
                     {template.title}
                     {template.mode === 'sms' && <span className="opacity-70 mr-1">(پیامکی)</span>}
@@ -548,7 +548,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
                     <button
                       type="button"
                       onClick={() => { void handleDeleteTemplate(template); }}
-                      aria-label={`حذف قالب ${template.title}`}
+                      aria-label={`حذف متن آماده ${template.title}`}
                       className={`pl-1 pr-1.5 py-1 cursor-pointer border-none bg-transparent inline-flex ${
                         active ? 'text-white/80 hover:text-white' : 'text-orange-500 hover:text-rose-600'
                       }`}
@@ -560,11 +560,11 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
               );
             })}
             {templates.length === 0 && (
-              <span className="text-[10px] text-slate-400">قالبی ثبت نشده است؛ می‌توانید همان عنوان و متن فعلی را به‌عنوان قالب ذخیره کنید.</span>
+              <span className="text-[10px] text-slate-400">متن آماده‌ای ثبت نشده است؛ نام و متن دلخواهتان را وارد کنید و آن را به کتابخانه اضافه کنید.</span>
             )}
           </div>
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-            <label className="block text-[10px] font-extrabold text-slate-600 mb-1.5">نام قالب در کتابخانه</label>
+            <label className="block text-[10px] font-extrabold text-slate-600 mb-1.5">نام متن آماده</label>
             <input
               type="text"
               value={templateName}
@@ -572,7 +572,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
               placeholder="مثلاً پیام تبریک تولد مشتری"
               className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
             />
-            <p className="text-[10px] text-slate-400 mt-1">نام قالب مستقل از نام کمپین است؛ تغییر یکی، دیگری را تغییر نمی‌دهد.</p>
+            <p className="text-[10px] text-slate-400 mt-1">این نام فقط برای پیدا کردن متن در کتابخانه است؛ نام کمپین هنگام ارسال جداگانه تعیین می‌شود.</p>
           </div>
           <div className="flex flex-wrap gap-2 pt-1">
             <button
@@ -582,7 +582,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
               className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold inline-flex items-center gap-1.5 border-none cursor-pointer disabled:opacity-50"
             >
               <Save className="w-3 h-3" />
-              ذخیره قالب جدید
+              افزودن متن آماده
             </button>
             {selectedTemplateId !== null && (
               <button
@@ -592,7 +592,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
                 className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3 h-3" />
-                ذخیره تغییرات قالب
+                ذخیره تغییرات متن آماده
               </button>
             )}
           </div>
