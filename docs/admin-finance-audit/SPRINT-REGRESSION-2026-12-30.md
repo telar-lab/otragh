@@ -1,0 +1,114 @@
+# Otragh Admin & Finance Audit — Sprint / Regression Report
+
+**Snapshot:** 2026-12-30  
+**Repository:** `telar-lab/otragh`  
+**Active PR:** [#387](https://github.com/telar-lab/otragh/pull/387)  
+**Base:** `develop`  
+**PR head:** `c535f3496aaa35c5c513252e52edd26c247f2ca3`  
+**Develop base:** `1c01447c70feec621f14e3c7c315daecfb8f50a1`
+
+## Executive status
+
+- Overall remediation progress across the 12 tracked workstreams: **47.5% implementation progress (estimated, equally weighted by issue)**.
+- Evidence-backed acceptance progress is lower: **approximately 38–40%**. Code present is not equivalent to user-acceptance completion; staging/browser/device evidence remains outstanding.
+- PR #387 is **OPEN / DRAFT / unmerged**, 72 changed files, 53 commits.
+- Current exact-head Backend quality workflow on `c535f3496aaa35c5c513252e52edd26c247f2ca3`: **PASS**. All 22 quality steps passed, including frontend type-check, unit tests, production build, backend quality, MySQL/InnoDB idempotency/replay, payment concurrency, Admin session persistence, and dependency audit.
+- Current exact-head Staging Admin SPA workflow: E2E harness syntax validation **PASS**; authenticated Chromium/Firefox against Staging **SKIPPED** because the pull-request workflow has no Staging credentials. This is not a browser E2E pass.
+- A previous Backend quality run (#52614621913) failed at an older head `5db12fc18b2de9c8ffb96d966cf7569422019887` with TypeScript parser errors. It is superseded by the successful exact-current-head run #52617793703; do not report the old failure as current.
+- No merge, Staging deployment, Production deployment, real SMS, real payment/refund, or Production data mutation was performed in this snapshot.
+
+## Workstream progress
+
+Percentages are conservative implementation estimates against the tracked acceptance scope. “Acceptance evidence” is separate and remains incomplete unless explicitly stated.
+
+| Issue | Workstream | Implementation | Acceptance / regression status | Current truth |
+|---|---|---:|---|---|
+| #269 | Multiple independent Admin/POS workspace tabs | 75% | Partial; real authenticated refresh E2E not yet run | Versioned user-scoped tab registry and active tab persistence added; per-tab POS drafts remain isolated. Need real refresh test with 2–3 tabs, close/logout cleanup and corruption/expiry cases. |
+| #270 | Customer receipt allocation / invoice financial ledger | 65% | Partial | Multi-invoice allocation UI and amount normalization are in the bundle; legacy invoices without authoritative Payment/Receipt evidence still require safe classification/reconciliation. Reversed receipt/allocation and partial-payment semantics require dedicated closure. |
+| #358 | Marketing campaign / SMS template information architecture | 70% | Partial | Campaign title and template name separation is included. Provider-specific promotional vs service-line/template requirements and end-to-end send preview remain to verify; no real SMS test. |
+| #360 | Editing settled invoices with adjustment ledger | 0% | Not started | Must implement auditable debit/credit adjustments and customer credit; never rewrite historical settlement silently. |
+| #367 | Actual tender method in financial reports | 60% | Partial | Report logic uses actual Payment/CustomerReceipt events in the bundle. Needs post-merge reconciliation tests across partial payments, unknown providers, reversals, refunds and date boundaries. |
+| #372 | Role-based access control | 0% | Not started | Owner, manager, accountant, cashier and operator permissions remain open; backend authorization must be authoritative, not UI-only. |
+| #373 | Shift / Z-report based on actual collections | 15% | Not implemented | Design/audit groundwork only. Shift/register identity and immutable financial-event reconciliation are still required. |
+| #374 | Customer directory, unknown gender, churn and financial columns | 45% | Partial | Unknown gender handling and some directory/report pagination changes are included. Churn definitions, cohort/summary metrics and accountant-grade customer financial views remain. |
+| #376 | Refund versus void and immutable refund ledger | 15% | Not implemented | Audit/design groundwork only. Refund must be a separate financial event with provider evidence and linkage; void must not masquerade as refund. |
+| #378 | Faithful reorder of options and fulfillment data | 60% | Partial | Option snapshots, backend ownership/required/max-selection validation and current catalog pricing are included. Delivery address/date/slot/notes/packaging fidelity and real POS acceptance still need completion. Prior payment must never be copied. |
+| #381 | Scroll/touch behavior and browser regression | 65% | Partial | CSS touch-pan and source-level regression coverage are included. Actual Chromium/Firefox and iOS/Android touch/drag validation is still required; harness syntax success is not gesture validation. |
+| #382 | Customer receipt idempotency on retry | 100% | Merged / CI passed | Implemented and merged via PR #383. Stable idempotency across retry/refresh in the same tab and multi-invoice allocation groundwork are in develop. |
+
+**Calculation:** arithmetic mean of the 12 implementation estimates above = **47.5%**. This is a planning indicator, not a measured percentage of lines or tests. Evidence-backed acceptance is estimated at 38–40% because multiple flows have not been exercised against Staging or physical mobile devices.
+
+## Pull request register
+
+| PR | State | Current assessment |
+|---|---|---|
+| #383 | MERGED | Receipt idempotency / multi-allocation tranche merged. |
+| #353 | CLOSED, not merged | Superseded/conflicting path; do not count as delivered. |
+| #380 | OPEN | Sprint 0 documentation PR remains unmerged; reconcile its content with this current snapshot before merge. |
+| #387 | OPEN / DRAFT | Consolidated implementation PR; exact-head Backend quality PASS; Staging-auth browser E2E skipped; remains unmerged. |
+
+## Sprint plan
+
+### Sprint 0 — Stabilize Admin entry and safe financial operations
+**Status: implementation in progress; not accepted.**
+
+- [x] Receipt idempotency/retry foundation merged (#382 / PR #383).
+- [x] Multi-invoice allocation implementation added to PR #387.
+- [x] Touch-scroll CSS/source regression coverage added to PR #387.
+- [x] Versioned workspace registry and per-tab draft restoration added to PR #387.
+- [x] Option snapshot mapping and server-side validation added to PR #387.
+- [ ] Verify legacy invoice classification and full-amount receipt submission without Production writes.
+- [ ] Complete reorder fulfillment fidelity (address, delivery date/slot, notes, packaging and channel); never copy prior payment.
+- [ ] Run authenticated Staging Admin E2E and real desktop/mobile interaction tests.
+- [ ] Merge only after exact-head checks, review, evidence and release gates are green.
+
+### Sprint 1 — Finance integrity and accountant-grade controls
+- [ ] #360: settled-invoice Adjustment/Credit/Debit ledger with audit trail.
+- [ ] #376: separate immutable refund and void events; provider evidence and reversal accounting.
+- [ ] #367: reconcile tender reporting to immutable payment/receipt/refund events.
+- [ ] #373: shift/register model and Z-report from actual tender events.
+- [ ] #270: complete legacy classification, reversed allocation behavior and customer debt/credit ledger.
+
+### Sprint 2 — Roles, customer intelligence and marketing operations
+- [ ] #372: backend-enforced RBAC and role-specific capabilities.
+- [ ] #374: customer directory, unknown gender, churn/cohort logic and financial summaries.
+- [ ] #358: finish campaign/template UX and verify SMS.ir service/promotional line constraints without sending real SMS in tests.
+
+## Regression matrix — mandatory before acceptance
+
+1. **Workspace/POS:** open 2–3 POS tabs with different customers, products, options, discounts and payment modes; refresh; verify each tab and active tab restore independently; close one; refresh; verify it remains closed; logout/user switch; expired/corrupt storage fallback.
+2. **Reorder:** reorder old orders with options and all fulfillment variants; verify options are either faithfully restored or explicitly blocked; validate required/max selections and current price on backend; verify address/date/slot/notes/packaging; verify old payment, receipt, refund and invalid coupon are not copied.
+3. **Receipts:** Persian/Arabic/English digits; Rial/Toman configuration; exact full amount and partial amount; multi-invoice allocation; over-allocation rejection; timeout/retry/refresh with same idempotency key; duplicate click; cross-customer isolation; reversed receipt/allocation excluded from active balance.
+4. **Legacy invoices:** classify missing financial evidence as Unknown, never infer Paid from legacy payment_method; verify allowed reconciliation and receipt behavior in isolated Staging fixtures only. No Production mutation/backfill.
+5. **Reports:** cash/card/online/provider-unknown/mixed tender; payment and receipt timestamps; partial payment; reversed allocation; refund/void; date and shift boundaries; no duplicate manual_receipt aggregation.
+6. **Marketing/SMS:** campaign title independent from template name; preview exact payload; provider line/template eligibility; fake provider only in CI; never send real SMS in tests.
+7. **Tables/scroll:** vertical document scroll, horizontal table pan, touch momentum, drag, sticky headers, top-scroll synchronization, pagination counts; Chromium/Firefox desktop and mobile viewport; physical iOS/Android verification remains a manual gate.
+8. **RBAC:** direct API authorization tests for every role and forbidden action; UI visibility is not a security boundary.
+9. **Financial integrity:** immutable ledger, audit history, idempotency, concurrent requests, decimal/unit normalization, no silent mutation of settled invoices.
+
+## Next execution order
+
+1. Keep PR #387 Draft while reviewing current exact-head diff and all acceptance gaps.
+2. Complete #269/#270/#358/#367/#374/#378/#381 implementation and add missing tests; re-run all workflows on the new exact head.
+3. Resolve the legacy receipt / reversed allocation / partial payment findings before claiming financial correctness.
+4. Split or sequence #360/#376/#373/#372 into independently reviewable PRs with schema, migration, API, authorization, UI, tests and rollback evidence.
+5. Run authenticated Staging E2E and smoke only after CI passes; deploy Staging only. Production remains frozen.
+6. Merge to develop only after required gates pass; deploy Staging via the authorized cPanel workflow and record deployed package SHA. Never treat a skipped deployment/E2E as PASS.
+
+## Standing reporting rule for every subsequent task prompt
+
+At the **end of every next execution prompt/mission**, include a section titled **Sprint & Regression Snapshot** with:
+- current sprint and task scope;
+- overall implementation and evidence-backed acceptance percentages;
+- percentage per affected Issue and PR;
+- completed / in-progress / blocked / not-started items;
+- exact current branch, PR, head SHA, CI run IDs and pass/fail/skipped status;
+- regression tests run, not run, and results;
+- staging/production safety status;
+- next ordered tasks and dependencies.
+
+At the end of each work session, update this report, GitHub Issues/PR descriptions or comments, the relevant repository docs, and the Otragh Notion Execution Control & Continuity Log. Do not mark an item complete without evidence.
+
+## Safety boundary
+
+Production must remain untouched. No real SMS, payment, refund, settlement, data backfill or operational mutation may be used for tests. Use isolated CI fixtures and authorized Staging only.
