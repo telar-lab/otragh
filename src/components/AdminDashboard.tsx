@@ -2872,8 +2872,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountInput('');
     setPosDiscountError(null);
     setPosDiscountPercent(0);
-    setPosPaymentMethod(sourceOrder.paymentMethod);
-    setPosDeferredSettlement(false);
+    // A reissued invoice is a new transaction: never inherit the old tender.
+    // Start unpaid and require the operator to choose/confirm a new settlement.
+    setPosPaymentMethod('pos');
+    setPosDeferredSettlement(true);
     setPosInitialPayment(0);
     setPosInitialPaymentInput('');
     setPosInitialPaymentError(null);
@@ -2888,9 +2890,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosPackagingType('none');
     setPosIdempotencyKey(createIdempotencyKey('pos'));
 
+    const reorderNotices = [
+      'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت و تخصیص‌های فاکتور قبلی منتقل نشده‌اند؛ وضعیت تسویه و روش پرداخت را دوباره بررسی و تأیید کنید.',
+    ];
     if (unavailable.length > 0) {
-      alert(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
+      reorderNotices.push(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
     }
+    alert(reorderNotices.join('\n'));
   };
 
   // Today's EOD data calculated from active in-memory orders
