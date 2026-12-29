@@ -8,7 +8,7 @@ export interface AdminReorderContext {
   deliveryType: 'pickup' | 'delivery' | 'unknown';
   fulfillmentRestorable: boolean;
   deliveryFee: number;
-  packagingType: 'none' | 'simple' | 'special';
+  packagingType: 'none' | 'simple' | 'special' | 'unknown';
 }
 
 /** Copy safe customer/order-entry context only; never carry historical payment state. */
