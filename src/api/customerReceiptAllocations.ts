@@ -18,7 +18,7 @@ function parseAmount(raw: string): number {
   const normalized = raw
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
     .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-    .replace(/[^\\d]/g, '');
+    .replace(/[^\d]/g, '');
   return normalized === '' ? 0 : Number(normalized);
 }
 
@@ -33,7 +33,7 @@ export function buildReceiptAllocations(
   for (const order of orders) {
     const raw = enteredAmounts[order.id];
     if (raw === undefined || raw.trim() === '') continue;
-    const amount = Number(raw.replace(/[^\d]/g, ''));
+    const amount = parseAmount(raw);
     const orderId = Number(order.id);
     if (!Number.isSafeInteger(orderId) || orderId <= 0
       || !Number.isFinite(order.remaining) || order.remaining <= 0
