@@ -2867,6 +2867,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const unavailable: string[] = [];
     const reordered = sourceOrder.items.flatMap((item) => {
+      if ((item.unrestorableOptionsCount ?? 0) > 0) {
+        unavailable.push(`${item.name} (گزینه‌های قدیمی قابل بازیابی نیستند)`);
+        return [];
+      }
       const menuItem = menuItems.find((candidate) => candidate.id === item.menuItemId);
       if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
         unavailable.push(item.name);
