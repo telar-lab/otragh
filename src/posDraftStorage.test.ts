@@ -73,7 +73,7 @@ describe('admin POS draft session storage', () => {
       version: 1,
       updatedAt: now,
       customerId: 'customer-38',
-      items: [{ menuItemId: '22', quantity: 2.5 }],
+      items: [{ menuItemId: '22', quantity: 2.5, options: [{ optionId: 7, valueId: 11, optionKey: 'sauce', optionName: 'سس', valueName: 'تند', priceDelta: 15000 }] }],
       idempotencyKey: 'pos-123e4567-e89b-12d3-a456-426614174000',
       paymentMethod: 'online',
       isSnappfood: true,
