@@ -714,12 +714,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         missingItems.push(draftItem.menuItemId);
         continue;
       }
+      const options = draftItem.options ?? [];
+      const optionDelta = options.reduce((sum, option) => sum + option.priceDelta, 0);
       restoredItems.push({
         menuItemId: menuItem.id,
         name: menuItem.name,
-        price: menuItem.price,
+        price: menuItem.price + optionDelta,
         quantity: draftItem.quantity,
         unit: menuItem.unit,
+        options,
       });
     }
     applyPosInstanceState(tabId, {
@@ -3704,7 +3707,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         // network response retries with the same payload and idempotency key.
         saveAdminPosDraft(adminUserId, {
           customerId: selectedCustomerId,
-          items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+          items: posCart.map(({ menuItemId, quantity, options }) => ({ menuItemId, quantity, options })),
           idempotencyKey: currentIdemKey,
           paymentMethod: posPaymentMethod,
           isSnappfood: posIsSnappfood,
