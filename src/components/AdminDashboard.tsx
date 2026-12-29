@@ -2905,6 +2905,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountInput('');
     setPosDiscountError(null);
     setPosDiscountPercent(0);
+    const preserveSnappfood = reorderContext.isSnappfood && SNAPFOOD_POS_ENABLED;
     // A reissued invoice is a new transaction: never inherit the old tender.
     // Start unpaid and require the operator to choose/confirm a new settlement.
     setPosPaymentMethod(preserveSnappfood ? 'online' : 'pos');
@@ -2912,7 +2913,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosInitialPayment(0);
     setPosInitialPaymentInput('');
     setPosInitialPaymentError(null);
-    const preserveSnappfood = reorderContext.isSnappfood && SNAPFOOD_POS_ENABLED;
     setPosIsSnappfood(preserveSnappfood);
     // Discounts/coupons must be revalidated for the new invoice; never copy the old financial adjustment.
     setPosCouponCode('');
