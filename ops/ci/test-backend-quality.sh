@@ -133,7 +133,7 @@ echo "Approved /255 QR landing page source checks passed"
   cd "$backend_dir"
 
   echo "Running Pint"
-  php vendor/bin/pint --test
+  php vendor/bin/pint --test -v
 
   echo "Running PHPStan (Larastan)"
   php vendor/bin/phpstan analyse --memory-limit=512M --no-progress
