@@ -27,3 +27,12 @@ test('report pagination clamps out-of-range pages and handles empty data', () =>
   assert.equal(empty.start, 0);
   assert.equal(empty.end, 0);
 });
+
+import { readFileSync } from 'node:fs';
+
+const dashboardSource = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
+
+test('dashboard sold-item report uses ten-row pagination and no nested vertical scroll', () => {
+  assert.match(dashboardSource, /paginateReportItems\(reportItems, soldItemsPage, 10\)/);
+  assert.doesNotMatch(dashboardSource, /max-h-\[420px\] overflow-y-auto/);
+});
