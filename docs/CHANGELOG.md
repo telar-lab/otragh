@@ -1,3 +1,14 @@
+## [Unreleased] — Admin panel re-audit — 2026-12-29 23:55 +03:30
+
+- Re-audit confirmed original owner requirements are not all complete. PR #353 exact-head CI passed 22/22 but remains Draft/unmerged; Staging and Production package refs remain unchanged.
+- Confirmed partial code changes: 10-row pagination for customer/history lists, duplicate customer profile link removal, receipt currency parser, per-instance POS drafts.
+- Confirmed outstanding: paid invoice financial edit still blocked (#360); campaign/template names share state and module naming unresolved (#358); reorder drops options and resets delivery/packaging (#378); POS tab registry not persisted (#269); report tender/date logic still wrong (#367); Z-report still counts full invoice totals and zero refunds (#373); unknown customer gender maps to male and churn logic needs work (#374).
+- Added #381 for stale scroll E2E contract and #382 for receipt idempotency key rotating across retries.
+- Repository inventory is 757 blobs (25 components, 33 API modules, 35 frontend tests, 22 Admin controllers, 52 services, 47 models, 48 migrations, 3 route files). Full line-by-line audit and browser runtime QA remain IN PROGRESS.
+- Research references added for Square Marketing, QuickBooks credit/refund model and WCAG 2.2.
+
+---
+
 ## [Unreleased] — Admin/Finance CI checkpoint — 2026-12-29
 
 - PR #353 exact head `cbb338aafd0189368c43c3f2acc6e1d03d63ed44` passed the full quality workflow: Run #52597584410, all 22 steps successful (frontend typecheck/unit/build, backend quality, MySQL/InnoDB gates, security and dependency audit).
