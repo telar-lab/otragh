@@ -6,13 +6,15 @@ use App\Enums\SmsMessageStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\SmsMessage;
+use App\Services\Legal\MarketingConsentService;
+use App\Support\PhoneNormalizer;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 final class SmsIrWebhookController extends Controller
 {
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, MarketingConsentService $consents): JsonResponse
     {
         $secret = config('services.smsir.webhook_secret');
         if (is_string($secret) && $secret !== '') {
@@ -48,19 +50,20 @@ final class SmsIrWebhookController extends Controller
 
         $incomingText = trim((string) ($request->input('message') ?? $request->input('text') ?? $request->input('body') ?? ''));
         $incomingPhone = (string) ($request->input('mobile') ?? $request->input('phone') ?? $request->input('number') ?? '');
-        $optOutKeywords = ['لغو', 'لغو11', '11', 'stop', 'unsubscribe'];
+        $normalizedText = mb_strtolower(str_replace([" ", "\\u{200c}", "\\u{200f}"], '', $incomingText), 'UTF-8');
+        $optOutKeywords = ['لغو', 'لغو11', '11', 'stop', 'unsubscribe', 'لغواشتراک', 'لغوپیامک', 'لغوتبلیغات'];
 
-        if ($incomingPhone !== '' && in_array(mb_strtolower($incomingText), $optOutKeywords, true)) {
-            $normalized = preg_replace('/\D+/', '', $incomingPhone);
+        if ($incomingPhone !== '' && in_array($normalizedText, $optOutKeywords, true)) {
+            $normalized = PhoneNormalizer::normalize($incomingPhone);
             if (is_string($normalized) && $normalized !== '') {
-                Customer::query()
+                $customers = Customer::query()
                     ->where('normalized_phone', $normalized)
                     ->whereNull('archived_at')
-                    ->update([
-                        'sms_marketing_opt_out_at' => now('UTC'),
-                        'sms_marketing_consent_source' => 'sms_keyword',
-                        'updated_at' => now('UTC'),
-                    ]);
+                    ->get();
+
+                foreach ($customers as $customer) {
+                    $consents->withdraw($customer, $request, 'sms_keyword');
+                }
             }
         }
 
