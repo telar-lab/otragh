@@ -82,6 +82,7 @@ import {
   updateAdminCustomer,
   type CustomerSegment,
 } from '../api/adminCustomers';
+import { buildAdminReorderContext } from '../api/adminReorderDraft';
 import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
 import {
   createAdminOrder,
@@ -2822,8 +2823,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     // Focus the destination workspace first: focusing an existing POS tab
     // restores its snapshot, so the reordered order must be applied afterwards.
     focusAdminBrowserTab('pos');
-    const reorderCust = customers.find(c => c.id === sourceOrder.customerId) ?? null;
-    setSelectedCustomerId(sourceOrder.customerId);
+    const reorderContext = buildAdminReorderContext(sourceOrder);
+    const reorderCust = customers.find(c => c.id === reorderContext.customerId) ?? null;
+    setSelectedCustomerId(reorderContext.customerId);
     setSelectedPosCustomer(reorderCust);
     setPosCart(reordered);
     // Keep the original commercial context where it is safe to carry forward.
@@ -2833,14 +2835,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountInput('');
     setPosDiscountError(null);
     setPosDiscountPercent(0);
-    setPosPaymentMethod(sourceOrder.paymentMethod);
+    setPosPaymentMethod(reorderContext.paymentMethod);
     setPosDeferredSettlement(false);
     setPosInitialPayment(0);
-    setPosCouponCode(sourceOrder.couponCode ?? '');
-    setPosIsSnappfood(Boolean(sourceOrder.isSnappfood));
-    setPosDeliveryType(sourceOrder.deliveryType === 'delivery' ? 'delivery' : 'pickup');
-    setPosDeliveryFee(sourceOrder.deliveryType === 'delivery' ? sourceOrder.deliveryFee : 0);
-    setPosPackagingType(sourceOrder.packagingType ?? 'none');
+    setPosCouponCode(reorderContext.couponCode);
+    setPosIsSnappfood(reorderContext.isSnappfood);
+    setPosDeliveryType(reorderContext.deliveryType);
+    setPosDeliveryFee(reorderContext.deliveryFee);
+    setPosPackagingType(reorderContext.packagingType);
     if (unavailable.length > 0) {
       alert(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
     }
