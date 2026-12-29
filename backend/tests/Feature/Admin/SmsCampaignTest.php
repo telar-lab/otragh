@@ -14,7 +14,9 @@ class SmsCampaignTest extends ApiTestCase
 {
     public function test_admin_can_create_dry_run_campaign(): void
     {
-        Customer::factory()->count(2)->create();
+        Customer::factory()->create();
+        Customer::factory()->create(['sms_marketing_opt_out_at' => now('UTC')]);
+        Customer::factory()->create(['normalized_phone' => null]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         Bus::fake();
@@ -32,7 +34,7 @@ class SmsCampaignTest extends ApiTestCase
         $response->assertCreated()
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.dry_run', true)
-            ->assertJsonPath('data.estimated_recipients', 2);
+            ->assertJsonPath('data.estimated_recipients', 1);
 
         $this->assertDatabaseCount('sms_messages', 0);
         Bus::assertNothingDispatched();
