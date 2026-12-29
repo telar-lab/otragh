@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney, type MoneyUnit } from '../utils/currency';
-import { resolveReceiptAttempt } from '../api/adminReceiptIdempotency';
+import { clearReceiptAttempt, persistReceiptAttempt, restoreReceiptAttempt, resolveReceiptAttempt } from '../api/adminReceiptIdempotency';
 import {
   RECEIPT_TENDER_LABELS,
   listCustomerReceipts,
@@ -95,8 +95,16 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
       allocations: [{ orderId: Number(selectedOrder.id), amount: numericAmount }],
     };
     const signature = JSON.stringify([customerId, receiptPayload]);
+    const storageKey = `otragh:customer-receipt-attempt:${customerId}`;
     if (!receiptAttemptRef.current || receiptAttemptRef.current.signature !== signature) {
-      receiptAttemptRef.current = resolveReceiptAttempt(receiptAttemptRef.current, signature, createKey);
+      const restored = typeof window !== 'undefined'
+        ? restoreReceiptAttempt(window.sessionStorage, storageKey, signature, createKey)
+        : null;
+      receiptAttemptRef.current = restored
+        ?? resolveReceiptAttempt(receiptAttemptRef.current, signature, createKey);
+    }
+    if (typeof window !== 'undefined') {
+      persistReceiptAttempt(window.sessionStorage, storageKey, receiptAttemptRef.current);
     }
 
     setSubmitting(true);
@@ -107,6 +115,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
         idempotencyKey: receiptAttemptRef.current.key,
       });
       receiptAttemptRef.current = null;
+      if (typeof window !== 'undefined') clearReceiptAttempt(window.sessionStorage, storageKey);
       setAmount('');
       setReference('');
       setNote('');
