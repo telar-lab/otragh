@@ -128,13 +128,12 @@ final class SmsIrProvider implements SmsProvider
     }
 
     /**
-     * Campaign sends use the bulk API with the configured line number. Template IDs only
-     * apply to the verify endpoint on SMS.ir, so $smsirTemplateId is accepted for interface
-     * parity but not used by this driver.
+     * Marketing campaigns use SMS.ir Bulk with the configured advertising line.
+     * This is intentionally separate from sendVerify(), used for OTP and invoice messages.
      *
      * @return array{provider_message_id:?string,cost:?float}
      */
-    public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array
+    public function sendCampaignBulk(string $normalizedPhone, string $message): array
     {
         if ($this->apiKey === null || $this->apiKey === '') {
             throw new RuntimeException('SMS.ir credentials are not configured.');
