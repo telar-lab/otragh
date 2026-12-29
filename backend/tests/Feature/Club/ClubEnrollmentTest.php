@@ -3,12 +3,15 @@
 namespace Tests\Feature\Club;
 
 use App\Enums\ClubVoucherStatus;
+use App\Enums\LegalDocumentType;
 use App\Models\ClubQrCode;
 use App\Models\ClubSetting;
 use App\Models\ClubVoucher;
+use App\Models\CustomerConsent;
 use App\Models\Customer;
 use App\Models\User;
 use App\Services\Coupon\CouponService;
+use Database\Seeders\LegalDocumentsSeeder;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
 
@@ -215,19 +218,29 @@ class ClubEnrollmentTest extends ApiTestCase
             ->assertStatus(409);
     }
 
-    public function test_consent_can_be_granted_and_revoked(): void
+    public function test_consent_can_be_granted_and_revoked_with_document_version_evidence(): void
     {
         $this->enableClub();
+        $this->seed(LegalDocumentsSeeder::class);
         $customer = Customer::factory()->claimed()->create();
 
         $this->actingAs($customer->user)
             ->withHeaders($this->sessionHeaders())
             ->postJson('/api/v1/club/me/consent', ['accepted' => true])
             ->assertOk()
-            ->assertJsonPath('data.opt_out_at', null);
+            ->assertJsonPath('data.opt_out_at', null)
+            ->assertJsonPath('data.consent_document_version', 1);
 
         $customer->refresh();
         $this->assertNotNull($customer->sms_marketing_consent_at);
+        $consent = CustomerConsent::query()
+            ->where('customer_id', $customer->id)
+            ->where('document_type', LegalDocumentType::MarketingConsent->value)
+            ->firstOrFail();
+        $this->assertNotNull($consent->legal_document_id);
+        $this->assertSame(1, $consent->document_version);
+        $this->assertNotSame('', $consent->content_hash);
+        $this->assertSame('profile', $consent->source->value);
 
         $this->actingAs($customer->user)
             ->withHeaders($this->sessionHeaders())
@@ -235,7 +248,11 @@ class ClubEnrollmentTest extends ApiTestCase
             ->assertOk();
 
         $customer->refresh();
+        $consent->refresh();
         $this->assertNotNull($customer->sms_marketing_opt_out_at);
+        $this->assertNotNull($consent->withdrawn_at);
+        $this->assertSame('club_profile', $consent->withdrawal_source);
+        $this->assertSame('profile', $customer->sms_marketing_consent_source);
     }
 
     public function test_enrollment_does_not_leak_another_customers_data(): void
