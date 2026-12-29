@@ -141,9 +141,8 @@ final class SmsCampaignService
         $query = Customer::query()
             ->whereNull('archived_at')
             ->whereNotNull('normalized_phone')
-            ->where('normalized_phone', '!=', '')
-            ->whereNotNull('sms_marketing_consent_at')
-            ->whereNull('sms_marketing_opt_out_at');
+            ->where('normalized_phone', '!=', '');
+        $this->marketingConsent->applyToQuery($query);
 
         return match ($segment) {
             SmsCampaignSegment::All => $query,
