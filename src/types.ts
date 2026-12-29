@@ -331,12 +331,22 @@ export interface Customer {
   version?: number;
 }
 
+export interface OrderItemOptionSnapshot {
+  optionId: number;
+  valueId: number;
+  optionKey: string;
+  optionName: string;
+  valueName: string;
+  priceDelta: number;
+}
+
 export interface OrderItem {
   menuItemId: string;
   name: string;
   price: number;
   quantity: number;
   unit?: SalesUnit | string;
+  options?: OrderItemOptionSnapshot[];
 }
 
 export interface SnappFoodDiscount {
