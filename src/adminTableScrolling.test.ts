@@ -28,7 +28,8 @@ test('wide admin tables render the horizontal scrollbar above the table region',
 });
 
 test('admin data table scroller contains both axes and keeps headers visible', () => {
-  assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*overflow-y:\s*visible/s);
+  assert.match(stylesheet, /@media\s*\(min-width:\s*768px\)[\s\S]*?\.admin-data-table-scroll\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*touch-action:\s*pan-x pan-y/s);
   assert.match(stylesheet, /\.admin-data-table-scroll\s*\{[^}]*overscroll-behavior:\s*contain/s);
