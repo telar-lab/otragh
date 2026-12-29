@@ -223,3 +223,10 @@ PR #353 را از Draft خارج و با Develop همگام کنید؛ سپس ex
 
 ### Updated Sprint 0 exit criteria
 Do not accept Sprint 0 until #353 is Ready/synced/reviewed/merged; #381 trusted mobile/desktop E2E passes; #269 refresh restoration, #378 faithful reorder and #382 safe receipt retry pass; outstanding financial blockers affecting invoice balance/collections are triaged and their scope is explicit; post-merge Develop CI and official Staging Runtime QC are green with evidence.
+
+
+## وضعیت اجرایی به‌روزشده
+- PR #383 با CI سبز ادغام شد و قابلیت دریافت چندفاکتوری/idempotency در develop قرار گرفت.
+- بستهٔ اصلی اصلاحات Admin در PR #387 روی develop فعلی تجمیع شده و در انتظار CI exact-SHA است.
+- PR #353 به‌عنوان مسیر قدیمی تعارض‌دار بسته شد؛ PRهای #384–#386 نیز به‌دلیل ادغام تغییراتشان در بستهٔ تجمیعی بسته شدند.
+- هیچ deploy/staging یا deploy/production جدیدی انجام نشده است.
