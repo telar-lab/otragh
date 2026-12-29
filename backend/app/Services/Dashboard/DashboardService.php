@@ -56,7 +56,6 @@ final class DashboardService
                 ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]))
             ->groupBy('name')
             ->orderByDesc('quantity')
-            ->when($range !== 'all', static fn ($query) => $query->limit(10))
             ->get()
             ->map(fn ($row) => [
                 'name' => (string) $row->name,
