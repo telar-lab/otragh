@@ -10,7 +10,7 @@ test('dashboard sends applied custom dates to the server report API', () => {
   assert.match(opsSource, /fetchAdminDashboard\(range\?: string, from\?: string, to\?: string\)/);
   assert.match(opsSource, /params\.set\('from', from\)/);
   assert.match(opsSource, /params\.set\('to', to\)/);
-  assert.match(dashboardSource, /fetchAdminDashboard\(rangeParam, fromParam, toParam\)/);
+  assert.match(dashboardSource, /fetchAdminDashboard\\(rangeParam,\\s*fromParam\\s*\\?\\?\\s*undefined,\\s*toParam\\s*\\?\\?\\s*undefined\\)/);
   assert.match(dashboardSource, /appliedDashboardStartDate/);
   assert.match(dashboardSource, /appliedDashboardEndDate/);
 });
