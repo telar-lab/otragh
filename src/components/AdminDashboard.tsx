@@ -6174,11 +6174,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
 
                   {/* Cart items list */}
-                  <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                  <div className="space-y-2 pr-1">
                     {posCart.map((item) => (
                       <div key={item.menuItemId} className="flex items-center justify-between py-2 text-xs border-b border-slate-100">
                         <div className="space-y-1">
                           <p className="font-bold text-slate-800">{item.name}</p>
+                          {item.options && item.options.length > 0 && (
+                            <p className="text-[10px] text-slate-600">
+                              {item.options.map((option) => `${option.optionName}: ${option.valueName}`).join('، ')}
+                            </p>
+                          )}
                           <p className="text-[10px] text-slate-500">مقدار: {formatSalesQty(item.quantity, item.unit ?? menuItems.find(m => m.id === item.menuItemId)?.unit)}</p>
                           <p className="text-[10px] text-slate-400">فی: {formatMoney(item.price, displayUnit)}</p>
                         </div>
