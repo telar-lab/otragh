@@ -696,7 +696,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
             className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs leading-6 outline-none focus:border-orange-500 resize-y"
           />
           <p className="text-[10px] text-slate-400">
-            پیامک کمپین با API انبوه SMS.ir و خط تبلیغاتی تنظیم‌شده ارسال می‌شود؛ متن آزاد است و قالب Verify لازم ندارد. Verify فقط برای OTP و پیامک‌های تراکنشی مثل فاکتور استفاده می‌شود.
+            پیامک کمپین و باشگاه با API انبوه SMS.ir و خط تبلیغاتی تنظیم‌شده ارسال می‌شود؛ متن آزاد است و قالب Verify لازم ندارد. OTP و پیامک فاکتور از Verify/خط خدماتی استفاده می‌کنند؛ پیامک اختصاصی تخفیف اسنپ‌فود نیز مسیر Verify و قالب جداگانه دارد.
             <span className="block mt-1 text-emerald-700 font-bold">فقط مشتریان دارای رضایت فعال و بدون لغو عضویت وارد ارسال می‌شوند.</span> برای کد تخفیف، فقط {`{کد}`} برای هر مشتری متفاوت است.
           </p>
         </div>
