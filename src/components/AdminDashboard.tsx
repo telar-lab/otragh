@@ -919,6 +919,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [soldItemsPage, setSoldItemsPage] = useState(1);
   const [customerFilter, setCustomerFilter] = useState<'all' | 'churn'>('all');
   const [feedbackStarFilter, setFeedbackStarFilter] = useState<'all' | 'low' | 'high'>('all');
+  const [feedbackPage, setFeedbackPage] = useState(1);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileShowCart, setMobileShowCart] = useState(false);
   const [isAddingCustomer, setIsAddingCustomer] = useState(false);
@@ -3054,6 +3055,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     appliedDashboardStartDate,
     appliedDashboardEndDate,
   ]);
+
+  const filteredFeedbacks = useMemo(() => orders
+    .filter((order) => order.rating)
+    .filter((order) => {
+      if (feedbackStarFilter === 'low') return (order.rating || 0) <= 3;
+      if (feedbackStarFilter === 'high') return (order.rating || 0) >= 4;
+      return true;
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  [orders, feedbackStarFilter]);
+  const feedbackPageData = paginateReportItems(filteredFeedbacks, feedbackPage, 10);
+
+  useEffect(() => {
+    setFeedbackPage(1);
+  }, [feedbackStarFilter, filteredFeedbacks.length]);
 
   // --- DASHBOARD ORDERS TO SHOW: sales and active kitchen orders within the committed date window ---
   const dashboardOrdersToShow = useMemo(() => getDashboardOrdersForDisplay<Order>(
@@ -5515,65 +5531,79 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[350px] overflow-y-auto pr-1">
-                {(() => {
-                  const filteredFeedbacks = orders.filter(o => o.rating).filter(o => {
-                    if (feedbackStarFilter === 'low') return (o.rating || 0) <= 3;
-                    if (feedbackStarFilter === 'high') return (o.rating || 0) >= 4;
-                    return true;
-                  });
-
-                  if (filteredFeedbacks.length === 0) {
-                    return (
-                      <div className="col-span-2 text-center py-10 text-slate-400 font-bold text-xs">
-                        {feedbackStarFilter === 'low'
-                          ? 'خوشبختانه هیچ نظری با امتیاز پایین ثبت نشده است! 🎉'
-                          : 'هیچ نظری در این دسته‌بندی یافت نشد.'}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pr-1">
+                {filteredFeedbacks.length === 0 ? (
+                  <div className="col-span-2 text-center py-10 text-slate-400 font-bold text-xs">
+                    {feedbackStarFilter === 'low'
+                      ? 'خوشبختانه هیچ نظری با امتیاز پایین ثبت نشده است! 🎉'
+                      : 'هیچ نظری در این دسته‌بندی یافت نشد.'}
+                  </div>
+                ) : feedbackPageData.items.map((rOrder) => (
+                  <div key={rOrder.id} className={`p-4 rounded-xl border space-y-2 text-right transition-all ${
+                    (rOrder.rating || 0) <= 3
+                      ? 'bg-rose-50/40 border-rose-100/80 shadow-xs shadow-rose-500/5 hover:border-rose-200'
+                      : 'bg-slate-50 border-slate-200/60 hover:bg-slate-100/50'
+                  }`}>
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <span className="font-extrabold text-xs text-slate-900 block flex items-center gap-1">
+                          {rOrder.customerName}
+                          {(rOrder.rating || 0) <= 3 && (
+                            <span className="text-[8px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-black">نیاز به پیگیری</span>
+                          )}
+                        </span>
+                        <span className="text-[9px] text-slate-400 font-mono">{rOrder.createdAt} (فاکتور: {formatNumericIdentifier(rOrder.orderNumber)})</span>
                       </div>
-                    );
-                  }
-
-                  return filteredFeedbacks.map((rOrder) => (
-                    <div key={rOrder.id} className={`p-4 rounded-xl border space-y-2 text-right transition-all ${
-                      (rOrder.rating || 0) <= 3
-                        ? 'bg-rose-50/40 border-rose-100/80 shadow-xs shadow-rose-500/5 hover:border-rose-200'
-                        : 'bg-slate-50 border-slate-200/60 hover:bg-slate-100/50'
-                    }`}>
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <span className="font-extrabold text-xs text-slate-900 block flex items-center gap-1">
-                            {rOrder.customerName}
-                            {(rOrder.rating || 0) <= 3 && (
-                              <span className="text-[8px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-black">نیاز به پیگیری</span>
-                            )}
-                          </span>
-                          <span className="text-[9px] text-slate-400 font-mono">{rOrder.createdAt} (فاکتور: {formatNumericIdentifier(rOrder.orderNumber)})</span>
-                        </div>
-                        <div className="flex gap-0.5 text-amber-500">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <span key={i} className="text-sm">
-                              {i < (rOrder.rating || 0) ? '★' : '☆'}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      
-                      <div className="text-[11px] text-slate-600 leading-relaxed font-semibold bg-white p-2.5 rounded-lg border border-slate-100">
-                        {rOrder.feedback || 'فقط امتیاز داده شده است.'}
-                      </div>
-
-                      <div className="text-[9px] text-slate-400 flex flex-wrap gap-1 items-center">
-                        <span className="font-bold">اقلام سفارش:</span>
-                        {rOrder.items.map((it, idx) => (
-                          <span key={idx} className="bg-slate-200/70 text-slate-700 px-1.5 py-0.5 rounded text-[8px] font-bold">
-                            {it.name}
+                      <div className="flex gap-0.5 text-amber-500">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <span key={i} className="text-sm">
+                            {i < (rOrder.rating || 0) ? '★' : '☆'}
                           </span>
                         ))}
                       </div>
                     </div>
-                  ));
-                })()}
+                    <div className="text-[11px] text-slate-600 leading-relaxed font-semibold bg-white p-2.5 rounded-lg border border-slate-100">
+                      {rOrder.feedback || 'فقط امتیاز داده شده است.'}
+                    </div>
+                    <div className="text-[9px] text-slate-400 flex flex-wrap gap-1 items-center">
+                      <span className="font-bold">اقلام سفارش:</span>
+                      {rOrder.items.map((it, idx) => (
+                        <span key={idx} className="bg-slate-200/70 text-slate-700 px-1.5 py-0.5 rounded text-[8px] font-bold">
+                          {it.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
+              {feedbackPageData.totalPages > 1 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                  <span className="text-[10px] text-slate-500 font-bold">
+                    نمایش {feedbackPageData.start.toLocaleString('fa-IR')} تا {feedbackPageData.end.toLocaleString('fa-IR')} از {feedbackPageData.total.toLocaleString('fa-IR')} نظر
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={feedbackPageData.page === 1}
+                      onClick={() => setFeedbackPage((page) => Math.max(1, page - 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      قبلی
+                    </button>
+                    <span className="text-[10px] font-extrabold text-slate-600">
+                      {feedbackPageData.page.toLocaleString('fa-IR')} از {feedbackPageData.totalPages.toLocaleString('fa-IR')}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={feedbackPageData.page === feedbackPageData.totalPages}
+                      onClick={() => setFeedbackPage((page) => Math.min(feedbackPageData.totalPages, page + 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      بعدی
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
           </div>
