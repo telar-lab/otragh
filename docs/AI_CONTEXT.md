@@ -1,3 +1,16 @@
+## Snapshot اجرای جاری Admin/Finance — 2026-12-29
+
+Sprint Plan به‌روزشده: docs/roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md
+
+- Sprint 0 در جریان؛ PR #353 باز/Draft.
+- Reorder با Draft جدید unpaid/deferred و بدون tender قبلی؛ fidelity کامل options/fulfillment در #357/#378 باقی است.
+- CustomerReceipt idempotency race و customer-scoped replay در شاخه PR اصلاح شده؛ تست cross-customer اضافه شده.
+- #270 legacy online/unreconciled هنوز نیازمند reconciliation کنترل‌شده است؛ هیچ روش پرداخت تاریخی به‌تنهایی اثبات وصول نیست.
+- آخرین PR #353 SHA: 8edbc057473746e6c814efab2697b804621fb927؛ Run #52588215087 در حال اجرا است. Exact-head green هنوز وجود ندارد.
+- 0 Sprint پذیرفته‌شده روی Staging؛ ممیزی Browser کامل نشده؛ Production FROZEN / NO TOUCH.
+
+---
+
 ## Snapshot جاری برنامه اصلاحات Admin/Finance — 2026-12-29
 
 برنامه اجرایی و وابستگی‌های کار در [Sprint Plan جامع](roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md) ثبت شده است. این برنامه به شش Sprint وابسته تقسیم شده؛ Sprint 0 در جریان و Sprintهای بعدی Planned هستند. هیچ Sprint هنوز با Staging QC بسته نشده است.
