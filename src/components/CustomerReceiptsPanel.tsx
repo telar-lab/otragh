@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney, type MoneyUnit } from '../utils/currency';
+import { buildReceiptAllocations } from '../api/customerReceiptAllocations';
 import {
   clearReceiptAttempt,
   persistReceiptAttempt,
@@ -39,9 +40,8 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
   const [unallocatedCredit, setUnallocatedCredit] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [amount, setAmount] = useState('');
   const [tender, setTender] = useState<ApiCustomerReceipt['tender']>('cash');
-  const [orderId, setOrderId] = useState('');
+  const [allocationAmounts, setAllocationAmounts] = useState<Record<string, string>>({});
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -83,21 +83,24 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
     void load();
   }, [load]);
 
-  const selectedOrder = unpaidOrders.find((order) => order.id === orderId) ?? null;
-  const numericAmount = Number(amount.replace(/[^\d]/g, ''));
-  const canSubmit = numericAmount > 0
-    && selectedOrder !== null
-    && numericAmount <= selectedOrder.remaining
+  const allocationSummary = useMemo(
+    () => buildReceiptAllocations(unpaidOrders, allocationAmounts),
+    [unpaidOrders, allocationAmounts],
+  );
+  const numericAmount = allocationSummary.total;
+  const canSubmit = allocationSummary.allocations.length > 0
+    && allocationSummary.invalidOrderIds.length === 0
+    && numericAmount > 0
     && !submitting;
 
   const submit = async () => {
-    if (!canSubmit || selectedOrder === null) return;
+    if (!canSubmit) return;
     const receiptPayload = {
       amount: numericAmount,
       tender,
       reference: reference.trim(),
       note: note.trim(),
-      allocations: [{ orderId: Number(selectedOrder.id), amount: numericAmount }],
+      allocations: allocationSummary.allocations,
     };
     const signature = JSON.stringify([customerId, receiptPayload]);
     const storageKey = `otragh:customer-receipt-attempt:${customerId}`;
@@ -135,7 +138,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
           // Best-effort cleanup when sessionStorage is restricted.
         }
       }
-      setAmount('');
+      setAllocationAmounts({});
       setReference('');
       setNote('');
       await load();
@@ -241,29 +244,33 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
       )}
 
       {unpaidOrders.length === 0 ? (
-        <p className="text-[10px] font-bold text-emerald-700">فاتور پرداخت‌نشده‌ای برای این مشتری نیست.</p>
+        <p className="text-[10px] font-bold text-emerald-700">فاکتور پرداخت‌نشده‌ای برای این مشتری نیست.</p>
       ) : (
         <div className="space-y-2">
-          <select
-            value={orderId}
-            onChange={(e) => setOrderId(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
-          >
-            <option value="">انتخاب فاکتور بدهکار…</option>
+          <p className="text-[10px] font-bold text-slate-600">مبلغی را که از این دریافت به هر فاکتور اختصاص می‌دهید وارد کنید. یک دریافت می‌تواند بین چند فاکتور تقسیم شود.</p>
+          <div className="max-h-48 overflow-y-auto space-y-1.5">
             {unpaidOrders.map((order) => (
-              <option key={order.id} value={order.id}>
-                {order.label} · مانده {formatMoney(order.remaining, displayUnit)}
-              </option>
+              <label key={order.id} className="grid grid-cols-[minmax(0,1fr)_112px] items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
+                <span className="min-w-0">
+                  <span className="block truncate text-[10px] font-bold text-slate-700">{order.label}</span>
+                  <span className="block text-[9px] text-slate-400">مانده: {formatMoney(order.remaining, displayUnit)}</span>
+                </span>
+                <input
+                  value={allocationAmounts[order.id] ?? ''}
+                  onChange={(e) => setAllocationAmounts((previous) => ({ ...previous, [order.id]: e.target.value }))}
+                  inputMode="numeric"
+                  aria-label={`مبلغ تخصیص برای ${order.label}`}
+                  placeholder="تخصیص"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
+                />
+              </label>
             ))}
-          </select>
+          </div>
           <div className="grid grid-cols-2 gap-2">
-            <input
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              inputMode="numeric"
-              placeholder="مبلغ دریافت"
-              className="bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
-            />
+            <div className="rounded-lg bg-white border border-slate-200 px-2 py-2 text-[10px]">
+              <span className="block text-slate-400">جمع تخصیص دریافت</span>
+              <strong className="text-slate-800">{formatMoney(numericAmount, displayUnit)}</strong>
+            </div>
             <select
               value={tender}
               onChange={(e) => setTender(e.target.value as ApiCustomerReceipt['tender'])}
@@ -286,8 +293,8 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
             placeholder="توضیح (اختیاری)"
             className="w-full bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px]"
           />
-          {numericAmount > 0 && selectedOrder !== null && numericAmount > selectedOrder.remaining && (
-            <p className="text-[10px] font-bold text-rose-600">مبلغ از مانده فاکتور بیشتر است.</p>
+          {allocationSummary.invalidOrderIds.length > 0 && (
+            <p className="text-[10px] font-bold text-rose-600">مبلغ تخصیص هر فاکتور باید مثبت و از مانده همان فاکتور بیشتر نباشد.</p>
           )}
           {error && <p className="text-[10px] font-bold text-rose-600">{error}</p>}
           <button
