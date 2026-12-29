@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney, type MoneyUnit } from '../utils/currency';
+import { resolveReceiptAttempt } from '../api/adminReceiptIdempotency';
 import {
   RECEIPT_TENDER_LABELS,
   listCustomerReceipts,
@@ -95,7 +96,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
     };
     const signature = JSON.stringify([customerId, receiptPayload]);
     if (!receiptAttemptRef.current || receiptAttemptRef.current.signature !== signature) {
-      receiptAttemptRef.current = { signature, key: createKey() };
+      receiptAttemptRef.current = resolveReceiptAttempt(receiptAttemptRef.current, signature, createKey);
     }
 
     setSubmitting(true);
