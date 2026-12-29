@@ -5172,8 +5172,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {(() => {
                   const hasOrdersWithoutItems = stats.totalOrdersCount > 0 && stats.topItems.every(i => i.quantity === 0);
-                  const reportItems = soldItemsViewMode === 'top5' ? stats.topItems.slice(0, 5) : stats.topItems;
-                  const reportPage = paginateReportItems(reportItems, soldItemsPage, 10);
+                  const reportItems = (soldItemsViewMode === 'top5' ? stats.topItems.slice(0, 5) : stats.topItems) as Array<{
+                    name: string;
+                    quantity: number;
+                    revenue: number;
+                    unit?: SalesUnit;
+                  }>;
+                  const reportPage = paginateReportItems<typeof reportItems[number]>(reportItems, soldItemsPage, 10);
                   const visibleItems = reportPage.items;
                   const totalItemsRevenue = stats.topItems.reduce((sum, i) => sum + (i.revenue || 0), 0);
 
