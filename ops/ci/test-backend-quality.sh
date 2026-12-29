@@ -132,6 +132,7 @@ echo "Approved /255 QR landing page source checks passed"
 (
   cd "$backend_dir"
 
+  # Verbose output keeps the exact fixer diagnostics visible when the gate fails.
   echo "Running Pint"
   php vendor/bin/pint --test -v
 
