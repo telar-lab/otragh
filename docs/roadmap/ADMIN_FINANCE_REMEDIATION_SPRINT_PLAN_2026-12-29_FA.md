@@ -210,3 +210,12 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 - Backend quality exact assessed head: #52617793703، ۲۲/۲۲ PASS. Staging-authenticated Admin SPA E2E در #52617793589 به‌دلیل نبود secrets در PR context اجرا نشده است؛ فقط syntax harness PASS است.
 - هیچ Production mutation، real SMS/payment/refund، یا deployment مجاز نیست. Production FROZEN / NO TOUCH.
 - هر مأموریت بعدی باید در انتهای متن تسک، Sprint & Regression Snapshot شامل درصد کل و تک‌Issue/PR، SHA دقیق، run IDها، وضعیت PASS/FAIL/SKIPPED، تست‌های اجرا/نشده، ایمنی، blockerها و ترتیب کارهای بعدی را درج کند.
+
+
+### اصلاح درصد و Regression — 2026-12-30
+
+- پیشرفت کل پیاده‌سازی: **۴۶٫۷٪**؛ پذیرش مبتنی بر شواهد حدود **۴۰٪**. مقدار قبلی ۴۷٫۵٪ superseded است.
+- #374: ۵۰٪ پس از اصلاح reset جنسیت نامشخص در مسیر demo و افزودن regression test.
+- #378: ۴۵٪؛ یافته جدید نشان می‌دهد API/backend هنوز delivery type، packaging، address و schedule را کامل round-trip نمی‌کنند. Reorder برای metadata نامشخص fail-closed است.
+- Exact assessed SHA `55a5a98ed47c758ff57dc488d2c596e69890d978`: quality #52630745161 با ۲۲/۲۲ PASS؛ SPA harness #52630745195 syntax PASS؛ Staging-authenticated E2E SKIPPED.
+- گزارش canonical: [SPRINT-REGRESSION-2026-12-30.md](../admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md).
