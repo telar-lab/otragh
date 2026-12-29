@@ -206,7 +206,6 @@ class ReportHistoryTest extends ApiTestCase
         $this->assertSame($sales['totals']['paid_amount'], $sales['totals']['collected_amount']);
     }
 
-
     public function test_collection_report_uses_receipt_tender_and_excludes_reversed_receipts(): void
     {
         $admin = User::factory()->admin()->create();
@@ -251,6 +250,4 @@ class ReportHistoryTest extends ApiTestCase
         $reversed = $reports->sales(['from' => $today, 'to' => $today]);
         $this->assertSame(0, $reversed['totals']['paid_amount']);
     }
-
-
 }
