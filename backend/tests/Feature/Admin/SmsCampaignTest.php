@@ -10,20 +10,24 @@ use App\Models\SmsCampaign;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Sms\SmsProvider;
+use App\Services\Legal\MarketingConsentService;
 use Illuminate\Support\Facades\Bus;
 use Mockery;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
+use Tests\Support\CreatesMarketingConsent;
 
 class SmsCampaignTest extends ApiTestCase
 {
+    use CreatesMarketingConsent;
+
     public function test_admin_can_create_dry_run_campaign(): void
     {
-        Customer::factory()->create(['sms_marketing_consent_at' => now('UTC')]);
-        Customer::factory()->create([
-            'sms_marketing_consent_at' => now('UTC'),
-            'sms_marketing_opt_out_at' => now('UTC'),
-        ]);
+        $consented = Customer::factory()->create();
+        $this->grantMarketingConsent($consented);
+        $optedOut = Customer::factory()->create();
+        $this->grantMarketingConsent($optedOut);
+        $optedOut->forceFill(['sms_marketing_opt_out_at' => now('UTC')])->save();
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         Bus::fake();
@@ -49,7 +53,8 @@ class SmsCampaignTest extends ApiTestCase
 
     public function test_loyal_segment_counts_repeat_customers_and_personalizes_body(): void
     {
-        Customer::factory()->create(['name' => 'علی محمدی', 'total_orders' => 5, 'sms_marketing_consent_at' => now('UTC')]);
+        $loyalCustomer = Customer::factory()->create(['name' => 'علی محمدی', 'total_orders' => 5]);
+        $this->grantMarketingConsent($loyalCustomer);
         Customer::factory()->create(['name' => 'One order', 'total_orders' => 1]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
@@ -88,7 +93,8 @@ class SmsCampaignTest extends ApiTestCase
 
     public function test_admin_can_create_and_cancel_campaign(): void
     {
-        Customer::factory()->create(['sms_marketing_consent_at' => now('UTC')]);
+        $customer = Customer::factory()->create();
+        $this->grantMarketingConsent($customer);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
 
@@ -131,7 +137,8 @@ class SmsCampaignTest extends ApiTestCase
     }
     public function test_campaign_job_skips_a_customer_who_opts_out_after_queueing(): void
     {
-        $customer = Customer::factory()->create(['sms_marketing_consent_at' => now('UTC')]);
+        $customer = Customer::factory()->create();
+        $this->grantMarketingConsent($customer);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         Bus::fake();
@@ -156,7 +163,7 @@ class SmsCampaignTest extends ApiTestCase
         $provider = Mockery::mock(SmsProvider::class);
         $provider->shouldNotReceive('sendCampaignBulk');
 
-        (new ProcessSmsCampaignJob($campaignId))->handle($provider);
+        (new ProcessSmsCampaignJob($campaignId))->handle($provider, app(MarketingConsentService::class));
 
         $this->assertDatabaseHas('sms_messages', [
             'id' => $message->id,
