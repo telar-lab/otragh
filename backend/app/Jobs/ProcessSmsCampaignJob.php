@@ -86,7 +86,7 @@ final class ProcessSmsCampaignJob implements ShouldQueue
         if (
             $customer === null
             || $customer->archived_at !== null
-            || !$marketingConsent->hasActiveConsent($customer)
+            || ! $marketingConsent->hasActiveConsent($customer)
             || $customer->normalized_phone !== $message->normalized_phone
         ) {
             $message->forceFill([
