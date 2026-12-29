@@ -3,11 +3,13 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\Customer;
+use App\Models\CustomerReceipt;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\Customer\CustomerReceiptService;
 use App\Services\Report\ReportService;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Carbon;
@@ -20,6 +22,88 @@ class ReportHistoryTest extends ApiTestCase
     {
         parent::setUp();
         $this->seed(SalesChannelSeeder::class);
+    }
+
+    public function test_collection_report_includes_old_invoices_paid_inside_the_selected_period(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => 'report-old-invoice-'.Str::uuid(),
+            ])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertCreated();
+        $order = Order::query()->findOrFail($response->json('data.order.id'));
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        $oldDate = Carbon::now('UTC')->subMonths(6);
+        Order::query()->whereKey($order->id)->update(['created_at' => $oldDate, 'updated_at' => $oldDate]);
+        Payment::query()->whereKey($payment->id)->update([
+            'paid_at' => Carbon::now('UTC'),
+            'updated_at' => Carbon::now('UTC'),
+        ]);
+
+        $today = Carbon::now('Asia/Tehran')->toDateString();
+        $sales = app(ReportService::class)->sales(['from' => $today, 'to' => $today]);
+
+        $this->assertSame(0, $sales['totals']['orders_count']);
+        $this->assertSame((int) $order->total_amount, $sales['totals']['paid_amount']);
+        $this->assertSame((int) $order->total_amount, $sales['totals']['paid_by_method']['cash']);
+        $this->assertSame($sales['totals']['paid_amount'], $sales['totals']['collected_amount']);
+    }
+
+    public function test_collection_report_uses_receipt_tender_and_excludes_reversed_receipts(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 150_000]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => 'report-receipt-tender-'.Str::uuid(),
+            ])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'online',
+            ]);
+
+        $response->assertCreated();
+        $order = Order::query()->findOrFail($response->json('data.order.id'));
+        $receiptResult = app(CustomerReceiptService::class)->record($customer, [
+            'amount' => (int) $order->total_amount,
+            'tender' => 'cash',
+            'reference' => null,
+            'note' => 'report tender test',
+            'idempotency_key' => 'report-receipt-'.Str::uuid(),
+            'allocations' => [['order_id' => $order->id, 'amount' => (int) $order->total_amount]],
+        ], $admin);
+
+        $today = Carbon::now('Asia/Tehran')->toDateString();
+        $reports = app(ReportService::class);
+        $sales = $reports->sales(['from' => $today, 'to' => $today]);
+
+        $this->assertSame((int) $order->total_amount, $sales['totals']['paid_amount']);
+        $this->assertSame((int) $order->total_amount, $sales['totals']['paid_by_method']['cash']);
+        $this->assertArrayNotHasKey('online', $sales['totals']['paid_by_method']);
+
+        CustomerReceipt::query()->whereKey($receiptResult['receipt']->id)->update([
+            'reversed_at' => Carbon::now('UTC'),
+            'reversal_reason' => 'test reversal',
+        ]);
+        $reversed = $reports->sales(['from' => $today, 'to' => $today]);
+        $this->assertSame(0, $reversed['totals']['paid_amount']);
     }
 
     public function test_unfiltered_reports_include_records_from_the_first_business_day(): void
