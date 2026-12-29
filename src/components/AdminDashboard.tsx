@@ -2819,17 +2819,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       alert(`هیچ‌یک از اقلام سفارش «${sourceOrder.orderNumber}» در حال حاضر قابل سفارش نیست.`);
       return;
     }
-    const reorderCust = customers.find(c => c.id === order.customerId) ?? null;
-    setSelectedCustomerId(order.customerId);
+    // Focus the destination workspace first: focusing an existing POS tab
+    // restores its snapshot, so the reordered order must be applied afterwards.
+    focusAdminBrowserTab('pos');
+    const reorderCust = customers.find(c => c.id === sourceOrder.customerId) ?? null;
+    setSelectedCustomerId(sourceOrder.customerId);
     setSelectedPosCustomer(reorderCust);
     setPosCart(reordered);
+    // Keep the original commercial context where it is safe to carry forward.
+    // The new order is still a fresh unpaid draft; no payment is replayed.
     setPosDiscountMode('amount');
     setPosDiscount(0);
     setPosDiscountInput('');
     setPosDiscountError(null);
     setPosDiscountPercent(0);
-    setPosPaymentMethod(order.paymentMethod);
-    focusAdminBrowserTab('pos');
+    setPosPaymentMethod(sourceOrder.paymentMethod);
+    setPosDeferredSettlement(false);
+    setPosInitialPayment(0);
+    setPosCouponCode(sourceOrder.couponCode ?? '');
+    setPosIsSnappfood(Boolean(sourceOrder.isSnappfood));
+    setPosDeliveryType(sourceOrder.deliveryType === 'delivery' ? 'delivery' : 'pickup');
+    setPosDeliveryFee(sourceOrder.deliveryType === 'delivery' ? sourceOrder.deliveryFee : 0);
+    setPosPackagingType(sourceOrder.packagingType ?? 'none');
     if (unavailable.length > 0) {
       alert(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
     }
