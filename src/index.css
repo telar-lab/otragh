@@ -126,7 +126,8 @@
   width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
   touch-action: pan-x pan-y;
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 #e2e8f0;
