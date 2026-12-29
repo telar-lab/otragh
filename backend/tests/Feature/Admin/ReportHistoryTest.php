@@ -81,4 +81,48 @@ class ReportHistoryTest extends ApiTestCase
         $todayOnly = $reports->sales(['from' => $today, 'to' => $today]);
         $this->assertSame(0, $todayOnly['totals']['orders_count']);
     }
+    public function test_dashboard_custom_range_separates_invoice_date_from_cash_receipt_date(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 125000]);
+
+        $created = $this->actingAs($admin)
+            ->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => 'dashboard-cashflow-'.Str::uuid(),
+            ])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $created->assertCreated();
+        $order = Order::query()->findOrFail($created->json('data.order.id'));
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+
+        $receiptDate = Carbon::now('Asia/Tehran')->subDays(3)->startOfDay()->addHours(12);
+        $oldInvoiceDate = $receiptDate->copy()->subDays(60);
+
+        Order::query()->whereKey($order->id)->update([
+            'created_at' => $oldInvoiceDate->copy()->utc(),
+            'updated_at' => $oldInvoiceDate->copy()->utc(),
+        ]);
+        Payment::query()->whereKey($payment->id)->update([
+            'paid_at' => $receiptDate->copy()->utc(),
+            'updated_at' => $receiptDate->copy()->utc(),
+        ]);
+
+        $date = $receiptDate->toDateString();
+        $dashboard = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/dashboard?range=custom&from='.$date.'&to='.$date);
+
+        $dashboard->assertOk()
+            ->assertJsonPath('data.sales.total_amount', 0)
+            ->assertJsonPath('data.payments.paid_amount', (int) $order->total_amount)
+            ->assertJsonPath('data.payments.by_method.cash', (int) $order->total_amount);
+    }
+
 }
