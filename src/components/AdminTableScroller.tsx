@@ -8,11 +8,9 @@ interface AdminTableScrollerProps {
 /**
  * Scroll region for wide admin tables.
  *
- * Vertical scrolling and the sticky header stay inside the table region.
- * Horizontal scrolling is exposed as a native scrollbar above the table,
- * directly under the section filters, so operators do not have to scroll to
- * the bottom of a long table to reach it. The top bar mirrors the region's
- * horizontal scroll position in both directions.
+ * Touch-sized screens use natural document scrolling vertically and native
+ * horizontal pan on the table surface. Desktop keeps the bounded sticky-header
+ * region. A mirrored horizontal rail stays above the table for precise control.
  */
 export function AdminTableScroller({ ariaLabel, children }: AdminTableScrollerProps) {
   const topRef = useRef<HTMLDivElement>(null);
