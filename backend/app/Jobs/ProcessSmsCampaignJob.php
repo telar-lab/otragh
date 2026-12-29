@@ -36,18 +36,17 @@ final class ProcessSmsCampaignJob implements ShouldQueue
         $campaign->forceFill(['status' => SmsCampaignStatus::Sending])->save();
 
         $chunkSize = (int) config('otragh.sms.campaign_chunk_size', 50);
-        $smsirTemplateId = $campaign->smsir_template_id !== null ? (int) $campaign->smsir_template_id : null;
-
         SmsMessage::query()
             ->where('sms_campaign_id', $campaign->id)
             ->where('status', SmsMessageStatus::Pending->value)
-            ->chunkById($chunkSize, function (Collection $messages) use ($provider, $campaign, $smsirTemplateId): void {
+            ->with('customer')
+            ->chunkById($chunkSize, function (Collection $messages) use ($provider, $campaign): void {
                 if ($campaign->fresh()?->status === SmsCampaignStatus::Cancelled) {
                     return;
                 }
 
                 foreach ($messages as $message) {
-                    $this->sendOne($message, $provider, $campaign->message, $smsirTemplateId);
+                    $this->sendOne($message, $provider, $campaign->message);
                 }
             });
 
@@ -78,12 +77,27 @@ final class ProcessSmsCampaignJob implements ShouldQueue
         $campaign->save();
     }
 
-    private function sendOne(SmsMessage $message, SmsProvider $provider, ?string $campaignMessage, ?int $smsirTemplateId): void
+    private function sendOne(SmsMessage $message, SmsProvider $provider, ?string $campaignMessage): void
     {
+        $customer = $message->customer;
+        if (
+            $customer === null
+            || $customer->archived_at !== null
+            || $customer->sms_marketing_opt_out_at !== null
+            || $customer->normalized_phone !== $message->normalized_phone
+        ) {
+            $message->forceFill([
+                'status' => SmsMessageStatus::Cancelled,
+                'failure_reason' => 'recipient_not_eligible_at_dispatch',
+            ])->save();
+
+            return;
+        }
+
         $body = $message->body ?? $campaignMessage ?? '';
 
         try {
-            $result = $provider->sendTransactional($message->normalized_phone, $body, $smsirTemplateId);
+            $result = $provider->sendCampaignBulk($message->normalized_phone, $body);
 
             $message->forceFill([
                 'status' => SmsMessageStatus::Sent,
