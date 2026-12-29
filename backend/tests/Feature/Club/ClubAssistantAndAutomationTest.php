@@ -46,7 +46,7 @@ class ClubAssistantAndAutomationTest extends ApiTestCase
         $customer = Customer::factory()->claimed()->create($attributes);
         $this->grantMarketingConsent($customer);
 
-        return $customer->fresh();
+        return $customer->refresh();
     }
 
     private function orderFor(Customer $customer): Order
