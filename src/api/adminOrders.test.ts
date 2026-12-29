@@ -24,7 +24,7 @@ describe('mapAdminOrder customer identity snapshot', () => {
       },
       version: 1,
       created_at: '2026-12-19T10:00:00Z',
-    } as ApiAdminOrder);
+    } as unknown as ApiAdminOrder);
 
     assert.equal(order.customerCode, '7001');
     assert.equal(order.membershipCode, '8001');
