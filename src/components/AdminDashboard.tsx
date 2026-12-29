@@ -331,7 +331,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Persist the complete workspace registry independently from POS drafts.
   // POS draft payloads remain keyed by admin user + stable tab instance id.
   useEffect(() => {
-    saveAdminWorkspace(adminUserId, { tabs: workspaceTabs, activeTabId, isNewTabScreen });
+    saveAdminWorkspace(adminUserId, { tabs: workspaceTabs, activeTabId: workspaceTabs.length === 0 && isNewTabScreen ? '' : activeTabId, isNewTabScreen });
   }, [adminUserId, workspaceTabs, activeTabId, isNewTabScreen]);
 
   const [draggedTab, setDraggedTab] = useState<string | null>(null);
