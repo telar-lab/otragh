@@ -50,7 +50,7 @@ describe('admin POS draft session storage', () => {
     saveAdminPosDraft('admin-7', {
       ...validDraft,
       customerId: 'customer-38',
-      items: [{ menuItemId: '22', quantity: 2.5 }],
+      items: [{ menuItemId: '22', quantity: 2.5, options: [{ optionId: 7, valueId: 11, optionKey: 'sauce', optionName: 'سس', valueName: 'تند', priceDelta: 15000 }] }],
       paymentMethod: 'online',
       isSnappfood: true,
       deferredSettlement: true,
@@ -68,7 +68,7 @@ describe('admin POS draft session storage', () => {
     const raw = storage.getItem(adminPosDraftStorageKey('admin-7'));
     assert.ok(raw);
     assert.equal(raw.includes('phone'), false);
-    assert.equal(raw.includes('name'), false);
+    assert.equal(raw.includes('customerName'), false);
     assert.deepEqual(readAdminPosDraft('admin-7', now, storage), {
       version: 1,
       updatedAt: now,
@@ -145,6 +145,16 @@ describe('admin POS draft session storage', () => {
 
     assert.equal(readAdminPosDraft('admin-7', 1000, storage), null);
     assert.equal(storage.getItem(key), null);
+  });
+
+  it('rejects malformed option snapshots instead of restoring partial item data', () => {
+    const storage = new MemoryStorage();
+    saveAdminPosDraft('admin-7', {
+      ...validDraft,
+      customerId: 'customer-38',
+      items: [{ menuItemId: '22', quantity: 1, options: [{ optionId: -1, valueId: 11, optionKey: 'sauce', optionName: 'سس', valueName: 'تند', priceDelta: 0 }] }],
+    }, 1000, storage);
+    assert.equal(readAdminPosDraft('admin-7', 1001, storage), null);
   });
 
   it('clears only the requested admin draft', () => {
