@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatMoney, type MoneyUnit } from '../utils/currency';
+import { currencyLabel, formatMoney, type MoneyUnit } from '../utils/currency';
+import { parseCustomerReceiptAmount } from '../customerReceiptAmount';
 import {
   RECEIPT_TENDER_LABELS,
   listCustomerReceipts,
@@ -75,8 +76,11 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
   }, [load]);
 
   const selectedOrder = unpaidOrders.find((order) => order.id === orderId) ?? null;
-  const numericAmount = Number(amount.replace(/[^\d]/g, ''));
-  const canSubmit = numericAmount > 0
+  const parsedAmount = parseCustomerReceiptAmount(amount, displayUnit);
+  // The API stores Toman; compare and submit only the normalized API-unit amount.
+  const numericAmount = parsedAmount.ok ? parsedAmount.apiAmount : 0;
+  const canSubmit = parsedAmount.ok
+    && numericAmount > 0
     && selectedOrder !== null
     && numericAmount <= selectedOrder.remaining
     && !submitting;
@@ -220,7 +224,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               inputMode="numeric"
-              placeholder="مبلغ دریافت"
+              placeholder={`مبلغ دریافت (${currencyLabel(displayUnit)})`}
               className="bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
             />
             <select
@@ -245,7 +249,10 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
             placeholder="توضیح (اختیاری)"
             className="w-full bg-white border border-slate-200 rounded-lg py-2 px-2 text-[11px]"
           />
-          {numericAmount > 0 && selectedOrder !== null && numericAmount > selectedOrder.remaining && (
+          {amount.trim() !== '' && !parsedAmount.ok && (
+            <p className="text-[10px] font-bold text-rose-600">{parsedAmount.message}</p>
+          )}
+          {parsedAmount.ok && selectedOrder !== null && numericAmount > selectedOrder.remaining && (
             <p className="text-[10px] font-bold text-rose-600">مبلغ از مانده فاکتور بیشتر است.</p>
           )}
           {error && <p className="text-[10px] font-bold text-rose-600">{error}</p>}
