@@ -1,11 +1,23 @@
-## [Unreleased / In progress] — Sprint Plan و بسته اصلاحات Admin/Finance — 2026-12-29
+## [Unreleased] — یافته‌های تکمیلی ممیزی مالی و Customer 360 — 2026-12-29
 
-- برنامه اجرایی شش Sprint برای تثبیت پنل، سلامت مالی، CRM/Marketing، حسابداری/موجودی، آمادگی Business Platform و پذیرش نهایی ثبت شد: docs/roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md.
-- PR #353 هنوز در حال توسعه و منتظر CI کامل روی SHA نهایی است؛ این یادداشت اعلام انتشار یا تکمیل قابلیت نیست.
-- اصلاحات شاخه PR شامل اسکرول/صفحه‌بندی، تبدیل مبلغ دریافت، تفکیک تاریخ فاکتور از تاریخ وصول در Dashboard، گیت رضایت پیامک و ثبت تاریخچه Consent است. همه موارد تا Merge و Staging QC در وضعیت Unreleased باقی می‌مانند.
+- #367: گزارش وصول باید tender واقعی رسید را از روش اولیه فاکتور جدا کند؛ manual receiptها از CustomerReceipt.tender گروه‌بندی شوند.
+- #373: Z-Report فعلی full order totals را بر اساس payment_method به cash/POS/online نسبت می‌دهد، refunds=0 و net_sales=gross است؛ cash reconciliation باید از receipt/payment events واقعی ساخته شود.
+- #368: صورت‌حساب یکپارچه مشتری با running balance و export/print لازم است.
+- #372: UserRole فعلی فقط admin/customer است؛ RBAC نقش‌محور و separation of duties لازم است.
+- #364: StoreSettings singleton و defaultهای رستورانی؛ tenant/branch و inventory COGS/recipe/procurement در معماری عمومی لازم است.
+- #374: gender null به male تبدیل می‌شود؛ churn hard-coded و O(N×M)؛ financial_summary backend در جدول مشتریان استفاده نمی‌شود.
+- #269: tab registry و activeTabId POS persist نمی‌شوند، با وجود ذخیره draft هر instance.
+- Screenshot/browser audit واقعی Staging هنوز انجام نشده؛ سند audit کد-محور و preliminary است.
 
+## [Unreleased] — ممیزی جامع پنل ادمین، کنترل کمپین پیامکی و نقشه حسابداری کامل (#352/#358/#364) — 2026-12-29
 
----
+- گزارش اولیه ممیزی و roadmap در [docs/audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md](audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md) ثبت شد؛ این گزارش preliminary است و تکمیل ممیزی تمام صفحات هنوز ادامه دارد.
+- Issue مادر #352 مرجع واحد تثبیت و ممیزی پنل است؛ Issueهای #357 (ثبت مجدد فاکتور)، #358 (بازاریابی/SMS/قالب‌ها/رضایت) و #364 (شکاف حسابداری کامل) به آن مرتبط‌اند.
+- CI MySQL registry blocker با PR #361 رفع شد: registry host به Docker Hub رسمی تغییر کرد و digest دقیق MySQL 8.4 ثابت ماند؛ exact-SHA run #52571056626 تمام frontend/backend/MySQL/InnoDB gates را SUCCESS اجرا کرد. Merge commit Develop: `213affba02802457b395f6a25ce57bb5f3871bbb`.
+- PR Draft #353 بسته اول اصلاحات touch scrolling، ارتفاع/صفحه‌بندی جدول، حذف لینک تکراری مشتری، تبدیل ریال/تومان در دریافت، ثبت مجدد سفارش و اصلاح محاسبه اعتبار رسیدهای برگشتی را دنبال می‌کند. هنوز به exact-head full CI، touch-drag/reorder E2E و review نهایی نیاز دارد.
+- یافته مهم SMS: مسیر کمپین از Bulk و شماره خط تنظیم‌شده استفاده می‌کند؛ پیامک فاکتور/OTP از Verify و Template ID جداست. recipient query باید consent مثبت و opt-out suppression را در Backend اعمال کند؛ صرفاً opt-out null کافی نیست. ارسال واقعی SMS مجاز نیست.
+- inventory فعلی محصول POS/CRM/receivables/operations است و هنوز General Ledger، AP/Procurement، Expenses، Cash/Bank reconciliation و Tax/period close کامل ندارد؛ این gap در #364 ثبت شد.
+- هیچ Staging/Production deployment، DB write، backfill، SMS واقعی، پرداخت یا Refund انجام نشده است. Production FROZEN / NO TOUCH.
 
 ## [Unreleased] — رفع ریشه‌ای ۴۰۴ ناوبری بین تب‌های پنل و چند POS هم‌زمان (#269) — 2026-12-28
 
