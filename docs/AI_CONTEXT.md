@@ -1,3 +1,16 @@
+# Snapshot تکمیلی — 2026-12-29 (ممیزی مالی و PR جاری)
+
+- Current Develop HEAD هنگام ثبت: `0295d1f574c88d424e1bbc00118b6e97313dabe8`.
+- Current PR #353 branch: `fix/admin-ux-financial-entry-touch-scroll`; آخرین SHA مشاهده‌شده `f0b11dd...`. چند run به‌علت pushهای جدید cancel شدند؛ آخرین full workflow روی SHA قدیمی #52573215297 بعد از typecheck در دو structural frontend tests fail شد. Exact head فعلی هنوز full CI PASS ندارد.
+- TypeScript narrowing fix در commit `6a45c431...` اعمال شد، اما Actions run برای آن commit از GitHub API trigger نشد؛ نیازمند push عادی/synchronize.
+- Merge blockers PR #353: explicit positive SMS consent (not only opt-out), preserving OrderItem options/delivery/packaging in reorder, touch-drag/reorder behavioral E2E, full exact-head CI.
+- Critical financial findings: #367 (actual tender vs invoice method), #373 (Z-report expected cash incorrectly uses full order totals and refunds=0), #368 (customer running statement).
+- Product architecture gaps: #372 RBAC; #364 tenant/branch, ledger/AP/expenses/cash-bank/tax/COGS.
+- Customer list issue: #374 gender null, hard-coded churn/O(N×M), missing use of financial_summary. POS tab registry refresh root cause in #269.
+- Production and deploy/production FROZEN / NO TOUCH. No staging deploy, database writes, backfill, real SMS, payment or refund.
+
+---
+
 # وضعیت جاری و Handoff مرجع — Snapshot مورخ 2026-12-29
 
 > این بخش مرجع جاری است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد. SHAها و وضعیت‌ها را در هر نشست از GitHub refresh کنید.
