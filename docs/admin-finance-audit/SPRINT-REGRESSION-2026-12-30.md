@@ -9,7 +9,7 @@
 
 ## Executive status
 
-- Overall remediation progress across the 12 tracked workstreams: **47.5% implementation progress (estimated, equally weighted by issue)**.
+- Overall remediation progress across the 12 tracked workstreams: **46.7% implementation progress (estimated, equally weighted by issue)**.
 - Evidence-backed acceptance progress is lower: **approximately 38–40%**. Code present is not equivalent to user-acceptance completion; staging/browser/device evidence remains outstanding.
 - PR #387 is **OPEN / DRAFT / unmerged**, 72 changed files, 53 commits.
 - Current exact-head Backend quality workflow on `c535f3496aaa35c5c513252e52edd26c247f2ca3`: **PASS**. All 22 quality steps passed, including frontend type-check, unit tests, production build, backend quality, MySQL/InnoDB idempotency/replay, payment concurrency, Admin session persistence, and dependency audit.
@@ -30,13 +30,13 @@ Percentages are conservative implementation estimates against the tracked accept
 | #367 | Actual tender method in financial reports | 60% | Partial | Report logic uses actual Payment/CustomerReceipt events in the bundle. Needs post-merge reconciliation tests across partial payments, unknown providers, reversals, refunds and date boundaries. |
 | #372 | Role-based access control | 0% | Not started | Owner, manager, accountant, cashier and operator permissions remain open; backend authorization must be authoritative, not UI-only. |
 | #373 | Shift / Z-report based on actual collections | 15% | Not implemented | Design/audit groundwork only. Shift/register identity and immutable financial-event reconciliation are still required. |
-| #374 | Customer directory, unknown gender, churn and financial columns | 45% | Partial | Unknown gender handling and some directory/report pagination changes are included. Churn definitions, cohort/summary metrics and accountant-grade customer financial views remain. |
+| #374 | Customer directory, unknown gender, churn and financial columns | 50% | Partial | Unknown gender handling and some directory/report pagination changes are included. Churn definitions, cohort/summary metrics and accountant-grade customer financial views remain. |
 | #376 | Refund versus void and immutable refund ledger | 15% | Not implemented | Audit/design groundwork only. Refund must be a separate financial event with provider evidence and linkage; void must not masquerade as refund. |
-| #378 | Faithful reorder of options and fulfillment data | 60% | Partial | Option snapshots, backend ownership/required/max-selection validation and current catalog pricing are included. Delivery address/date/slot/notes/packaging fidelity and real POS acceptance still need completion. Prior payment must never be copied. |
+| #378 | Faithful reorder of options and fulfillment data | 45% | Partial / fail-closed safety guard added | Option snapshots, backend ownership/required/max-selection validation and current catalog pricing are included. Reorder now blocks when delivery type or packaging snapshots are unknown instead of silently converting to pickup. API mapping/persistence for delivery type, packaging, address/date/slot and real POS acceptance still need completion. Prior payment must never be copied. |
 | #381 | Scroll/touch behavior and browser regression | 65% | Partial | CSS touch-pan and source-level regression coverage are included. Actual Chromium/Firefox and iOS/Android touch/drag validation is still required; harness syntax success is not gesture validation. |
 | #382 | Customer receipt idempotency on retry | 100% | Merged / CI passed | Implemented and merged via PR #383. Stable idempotency across retry/refresh in the same tab and multi-invoice allocation groundwork are in develop. |
 
-**Calculation:** arithmetic mean of the 12 implementation estimates above = **47.5%**. This is a planning indicator, not a measured percentage of lines or tests. Evidence-backed acceptance is estimated at 38–40% because multiple flows have not been exercised against Staging or physical mobile devices.
+**Calculation:** arithmetic mean of the 12 implementation estimates above = **46.7%**. This is a planning indicator, not a measured percentage of lines or tests. Evidence-backed acceptance is estimated at 38–40% because multiple flows have not been exercised against Staging or physical mobile devices.
 
 ## Pull request register
 
@@ -128,3 +128,14 @@ Production must remain untouched. No real SMS, payment, refund, settlement, data
 - Backend quality run [#52629063030](https://github.com/telar-lab/otragh/actions/runs/52629063030): **PASS, all 22 steps**. The completed steps include frontend type-check, unit tests, production build, backend quality, MySQL/InnoDB idempotency/replay, payment reservation concurrency, Admin session cookie persistence and dependency audit.
 - Staging Admin SPA run [#52629063019](https://github.com/telar-lab/otragh/actions/runs/52629063019): harness syntax validation **PASS**; authenticated Chromium/Firefox Staging E2E **SKIPPED** because Staging credentials are unavailable in pull_request context.
 - This is the latest exact-head result at the time of this update. Any subsequent code or documentation commit changes the head and requires a fresh exact-SHA check.
+
+
+## Latest code + exact-head regression update — 2026-12-30 (supersedes earlier same-day snapshot)
+
+- Latest PR head: `55a5a98ed47c758ff57dc488d2c596e69890d978`.
+- Backend quality run [#52630745161](https://github.com/telar-lab/otragh/actions/runs/52630745161): **PASS, all 22 steps**. Frontend type-check, unit tests, production build, backend quality, MySQL/InnoDB idempotency/replay, payment concurrency, Admin session persistence and dependency audit all passed.
+- Staging Admin SPA run [#52630745195](https://github.com/telar-lab/otragh/actions/runs/52630745195): E2E harness syntax **PASS**; authenticated Chromium/Firefox Staging E2E **SKIPPED** because the pull_request workflow has no Staging credentials. No claim of authenticated Staging browser acceptance.
+- #374 advanced to **50% implementation** after fixing the demo-mode customer form to reset gender to unknown, with regression coverage for API and demo creation paths.
+- #378 revised to **45% implementation** after source inspection found the Admin API mapper/create contract and backend POS service do not fully round-trip delivery type, packaging, address and schedule metadata. Reorder now fails closed if delivery type or packaging cannot be restored; full persistence/mapping remains open.
+- Recalculated overall implementation across the 12 tracked workstreams: **46.7%** (equal-weight conservative estimates). Evidence-backed acceptance remains approximately **40%** because authenticated Staging E2E and physical-device regression are outstanding.
+- Current branch refs verified: `develop=1c01447c70feec621f14e3c7c315daecfb8f50a1`; `deploy/staging=3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; `deploy/production=3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. No merge or deployment occurred; Production untouched.
