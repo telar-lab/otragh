@@ -14,6 +14,14 @@ export interface ReceiptAllocationSummary {
   invalidOrderIds: string[];
 }
 
+function parseAmount(raw: string): number {
+  const normalized = raw
+    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[^\\d]/g, '');
+  return normalized === '' ? 0 : Number(normalized);
+}
+
 export function buildReceiptAllocations(
   orders: ReceiptAllocationOrder[],
   enteredAmounts: Readonly<Record<string, string>>,
