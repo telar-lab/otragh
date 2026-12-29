@@ -1,3 +1,12 @@
+## [Unreleased / In progress] — Sprint Plan و بسته اصلاحات Admin/Finance — 2026-12-29
+
+- برنامه اجرایی شش Sprint برای تثبیت پنل، سلامت مالی، CRM/Marketing، حسابداری/موجودی، آمادگی Business Platform و پذیرش نهایی ثبت شد: docs/roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md.
+- PR #353 هنوز در حال توسعه و منتظر CI کامل روی SHA نهایی است؛ این یادداشت اعلام انتشار یا تکمیل قابلیت نیست.
+- اصلاحات شاخه PR شامل اسکرول/صفحه‌بندی، تبدیل مبلغ دریافت، تفکیک تاریخ فاکتور از تاریخ وصول در Dashboard، گیت رضایت پیامک و ثبت تاریخچه Consent است. همه موارد تا Merge و Staging QC در وضعیت Unreleased باقی می‌مانند.
+
+
+---
+
 ## [Unreleased] — یافته‌های تکمیلی ممیزی مالی و Customer 360 — 2026-12-29
 
 - #367: گزارش وصول باید tender واقعی رسید را از روش اولیه فاکتور جدا کند؛ manual receiptها از CustomerReceipt.tender گروه‌بندی شوند.

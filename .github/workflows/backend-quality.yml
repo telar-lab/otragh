@@ -9,6 +9,7 @@ on:
     paths:
       - 'backend/**'
       - 'ops/**'
+      - 'docs/**'
       - 'docs/operations/**'
       - '.github/workflows/**'
       - 'package.json'
