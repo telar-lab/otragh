@@ -135,7 +135,11 @@ final class SmsCampaignService
     /** @return Builder<Customer> */
     public function recipientsQuery(SmsCampaignSegment $segment): Builder
     {
-        $query = Customer::query()->whereNull('archived_at');
+        $query = Customer::query()
+            ->whereNull('archived_at')
+            ->whereNotNull('normalized_phone')
+            ->where('normalized_phone', '!=', '')
+            ->whereNull('sms_marketing_opt_out_at');
 
         return match ($segment) {
             SmsCampaignSegment::All => $query,
