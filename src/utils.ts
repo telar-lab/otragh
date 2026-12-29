@@ -246,6 +246,49 @@ export function normalizeSolarDate(str: string | null | undefined): string | nul
 }
 
 /**
+ * Converts a validated Solar Hijri date to Gregorian ISO (YYYY-MM-DD).
+ * The server report API accepts Gregorian dates; UI inputs remain Solar Hijri.
+ */
+export function solarDateToGregorianISO(input: string | null | undefined): string | null {
+  const normalized = normalizeSolarDate(input);
+  if (!normalized) return null;
+
+  const [yearText, monthText, dayText] = normalized.split('/');
+  const targetYear = Number(yearText);
+  const targetMonth = Number(monthText);
+  const targetDay = Number(dayText);
+
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', {
+      calendar: 'persian',
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const start = Date.UTC(targetYear + 621, 2, 15);
+    const end = Date.UTC(targetYear + 622, 2, 15);
+
+    for (let timestamp = start; timestamp <= end; timestamp += 86_400_000) {
+      const parts = Object.fromEntries(
+        formatter.formatToParts(new Date(timestamp)).map((part) => [part.type, part.value]),
+      );
+      if (
+        Number(parts.year) === targetYear
+        && Number(parts.month) === targetMonth
+        && Number(parts.day) === targetDay
+      ) {
+        return new Date(timestamp).toISOString().slice(0, 10);
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+/**
  * Extracts and normalizes the Solar date (YYYY/MM/DD) from an order's createdAt string.
  * Strictly applies Asia/Tehran (UTC+3:30) timezone for ISO datetime strings and supports Persian Solar dates.
  */
