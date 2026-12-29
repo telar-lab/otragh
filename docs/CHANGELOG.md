@@ -1830,3 +1830,12 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+
+## [Unreleased] — Admin/Finance Sprint & Regression update — 2026-12-30
+- Added canonical progress and regression report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`.
+- Tracked 12 Admin/Finance workstreams with an estimated 47.5% overall implementation progress; evidence-backed acceptance is approximately 40%, not complete.
+- PR #383 merged receipt idempotency foundation. PR #387 is the active consolidated implementation (OPEN/DRAFT); #353 is closed without merge; #380 remains an older unmerged documentation snapshot.
+- Exact-head Backend quality run #52617793703 passed all 22 steps on assessed code SHA `c535f3496aaa35c5c513252e52edd26c247f2ca3`. Staging Admin SPA harness syntax passed in #52617793589, but authenticated Staging Chromium/Firefox E2E was SKIPPED.
+- Remaining major work: settled invoice adjustment ledger (#360), RBAC (#372), shift/Z-report (#373), refund-vs-void ledger (#376), legacy receipt reconciliation and completion of customer, campaign, reorder, workspace and scroll acceptance.
+- No merge or deployment is claimed. Production remains frozen; no real SMS, payment, refund or Production data mutation was performed.
