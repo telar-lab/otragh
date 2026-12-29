@@ -8761,6 +8761,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {customerDossierTab === 'settlement' && (
                     <>
                       <CustomerReceiptsPanel
+                        adminUserId={adminUserId}
                         customerId={selectedCustomerDetail.id}
                         displayUnit={displayUnit}
                         orders={orders
