@@ -6731,7 +6731,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Full-width Client list table */}
             <AdminTableScroller ariaLabel="فهرست مشتریان">
-              <table className="min-w-[1280px] w-full text-right text-xs">
+              <table className="min-w-[1440px] w-full text-right text-xs">
                 <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
                   <tr>
                     <th className="p-4 font-bold">
@@ -6755,6 +6755,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     </th>
                     <th className="p-4 font-bold">شماره تلفن</th>
+                    <th className="p-4 font-bold text-slate-500 text-xs">وضعیت پیامک</th>
                     <th className="p-4 font-bold">
                       <button
                         type="button"
@@ -6834,6 +6835,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
                         </td>
                       <td className="p-4 font-mono">{cust.phone}</td>
+                      <td className="p-4">
+                        {cust.smsMarketingOptOutAt ? (
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-extrabold">لغو عضویت</span>
+                        ) : cust.smsMarketingConsentAt ? (
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">رضایت فعال</span>
+                        ) : (
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-bold">رضایت ثبت نشده</span>
+                        )}
+                      </td>
                       <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} فاکتور</td>
                       <td className="p-4 font-bold text-emerald-700">{formatMoney(cust.financialSummary?.paidAmount ?? cust.totalSpent, displayUnit)}</td>
                       <td className="p-4 font-bold text-slate-900">{formatMoney(cust.financialSummary?.orderValue ?? 0, displayUnit)}</td>
@@ -6895,7 +6905,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   })}
                   {sortedCustomers.length === 0 && (
                     <tr>
-                      <td colSpan={10} className="p-8 text-center text-slate-400">
+                      <td colSpan={11} className="p-8 text-center text-slate-400">
                         {isCrmSearching ? (
                           <div className="flex items-center justify-center gap-2 text-slate-500 font-medium">
                             <Loader2 className="w-4 h-4 text-orange-500 animate-spin" />
