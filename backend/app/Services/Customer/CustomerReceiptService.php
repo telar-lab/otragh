@@ -45,124 +45,124 @@ final class CustomerReceiptService
 
         try {
             return DB::transaction(function () use ($customer, $input, $actor, $amount, $receivedAt, $idempotencyKey): array {
-            // Serialize receipts for one customer so two operators cannot over-allocate
-            // the same invoice balance at the same time.
-            Customer::query()->whereKey($customer->id)->lockForUpdate()->firstOrFail();
+                // Serialize receipts for one customer so two operators cannot over-allocate
+                // the same invoice balance at the same time.
+                Customer::query()->whereKey($customer->id)->lockForUpdate()->firstOrFail();
 
-            if ($idempotencyKey !== null) {
-                $existing = CustomerReceipt::query()
-                    ->where('idempotency_key', $idempotencyKey)
+                if ($idempotencyKey !== null) {
+                    $existing = CustomerReceipt::query()
+                        ->where('idempotency_key', $idempotencyKey)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($existing !== null) {
+                        if ((int) $existing->customer_id !== (int) $customer->id) {
+                            throw ValidationException::withMessages([
+                                'idempotency_key' => ['کلید تکرار قبلاً برای مشتری دیگری استفاده شده است.'],
+                            ]);
+                        }
+
+                        return ['receipt' => $existing->load('allocations'), 'created' => false];
+                    }
+                }
+
+                $allocations = collect($input['allocations'])
+                    ->map(fn (array $row): array => [
+                        'order_id' => (int) $row['order_id'],
+                        'amount' => (int) $row['amount'],
+                    ])
+                    ->sortBy('order_id')
+                    ->values();
+
+                $allocatedTotal = (int) $allocations->sum('amount');
+                if ($allocatedTotal > $amount) {
+                    throw ValidationException::withMessages([
+                        'allocations' => ['مجموع تخصیص‌ها نمی‌تواند از مبلغ رسید بیشتر باشد.'],
+                    ]);
+                }
+
+                $orders = Order::query()
+                    ->whereIn('id', $allocations->pluck('order_id')->all())
                     ->lockForUpdate()
-                    ->first();
+                    ->get()
+                    ->keyBy('id');
 
-                if ($existing !== null) {
-                    if ((int) $existing->customer_id !== (int) $customer->id) {
+                $receipt = CustomerReceipt::query()->create([
+                    'customer_id' => $customer->id,
+                    'amount' => $amount,
+                    'currency' => 'IRT',
+                    'tender' => (string) $input['tender'],
+                    'reference' => $input['reference'] ?? null,
+                    'note' => $input['note'] ?? null,
+                    'received_at' => $receivedAt,
+                    'recorded_by_user_id' => $actor->id,
+                    'idempotency_key' => $idempotencyKey,
+                ]);
+
+                foreach ($allocations as $row) {
+                    /** @var Order|null $order */
+                    $order = $orders->get($row['order_id']);
+
+                    if ($order === null || (int) $order->customer_id !== (int) $customer->id) {
                         throw ValidationException::withMessages([
-                            'idempotency_key' => ['کلید تکرار قبلاً برای مشتری دیگری استفاده شده است.'],
+                            'allocations' => ['فاکتور انتخاب‌شده به این مشتری تعلق ندارد.'],
                         ]);
                     }
 
-                    return ['receipt' => $existing->load('allocations'), 'created' => false];
-                }
-            }
+                    if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
+                        throw ValidationException::withMessages([
+                            'allocations' => ['برای فاکتور لغوشده یا باطل‌شده نمی‌توان دریافت ثبت کرد.'],
+                        ]);
+                    }
 
-            $allocations = collect($input['allocations'])
-                ->map(fn (array $row): array => [
-                    'order_id' => (int) $row['order_id'],
-                    'amount' => (int) $row['amount'],
-                ])
-                ->sortBy('order_id')
-                ->values();
+                    $paid = (int) Payment::query()
+                        ->where('order_id', $order->id)
+                        ->where('status', PaymentStatus::Paid)
+                        ->sum('amount');
+                    $remaining = max(0, (int) $order->total_amount - $paid);
 
-            $allocatedTotal = (int) $allocations->sum('amount');
-            if ($allocatedTotal > $amount) {
-                throw ValidationException::withMessages([
-                    'allocations' => ['مجموع تخصیص‌ها نمی‌تواند از مبلغ رسید بیشتر باشد.'],
-                ]);
-            }
+                    if ($row['amount'] > $remaining) {
+                        throw ValidationException::withMessages([
+                            'allocations' => ['مبلغ تخصیص از مانده فاکتور بیشتر است.'],
+                        ]);
+                    }
 
-            $orders = Order::query()
-                ->whereIn('id', $allocations->pluck('order_id')->all())
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+                    $payment = Payment::query()->create([
+                        'order_id' => $order->id,
+                        'active_order_id' => null,
+                        'customer_id' => $customer->id,
+                        'provider' => 'manual_receipt',
+                        'status' => PaymentStatus::Paid,
+                        'request_state' => 'terminal',
+                        'amount' => $row['amount'],
+                        'currency' => 'IRT',
+                        'ref_id' => $input['reference'] ?? null,
+                        'paid_at' => $receivedAt,
+                        'version' => 1,
+                    ]);
 
-            $receipt = CustomerReceipt::query()->create([
-                'customer_id' => $customer->id,
-                'amount' => $amount,
-                'currency' => 'IRT',
-                'tender' => (string) $input['tender'],
-                'reference' => $input['reference'] ?? null,
-                'note' => $input['note'] ?? null,
-                'received_at' => $receivedAt,
-                'recorded_by_user_id' => $actor->id,
-                'idempotency_key' => $idempotencyKey,
-            ]);
-
-            foreach ($allocations as $row) {
-                /** @var Order|null $order */
-                $order = $orders->get($row['order_id']);
-
-                if ($order === null || (int) $order->customer_id !== (int) $customer->id) {
-                    throw ValidationException::withMessages([
-                        'allocations' => ['فاکتور انتخاب‌شده به این مشتری تعلق ندارد.'],
+                    CustomerReceiptAllocation::query()->create([
+                        'receipt_id' => $receipt->id,
+                        'order_id' => $order->id,
+                        'amount' => $row['amount'],
+                        'payment_id' => $payment->id,
                     ]);
                 }
 
-                if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)) {
-                    throw ValidationException::withMessages([
-                        'allocations' => ['برای فاکتور لغوشده یا باطل‌شده نمی‌توان دریافت ثبت کرد.'],
-                    ]);
-                }
+                $this->auditLogger->record(
+                    action: 'customer.receipt.recorded',
+                    resourceType: 'customer_receipt',
+                    resourceId: (string) $receipt->id,
+                    after: [
+                        'customer_id' => $customer->id,
+                        'amount' => $amount,
+                        'tender' => $input['tender'],
+                        'allocated_total' => $allocatedTotal,
+                    ],
+                    actor: $actor,
+                );
 
-                $paid = (int) Payment::query()
-                    ->where('order_id', $order->id)
-                    ->where('status', PaymentStatus::Paid)
-                    ->sum('amount');
-                $remaining = max(0, (int) $order->total_amount - $paid);
-
-                if ($row['amount'] > $remaining) {
-                    throw ValidationException::withMessages([
-                        'allocations' => ['مبلغ تخصیص از مانده فاکتور بیشتر است.'],
-                    ]);
-                }
-
-                $payment = Payment::query()->create([
-                    'order_id' => $order->id,
-                    'active_order_id' => null,
-                    'customer_id' => $customer->id,
-                    'provider' => 'manual_receipt',
-                    'status' => PaymentStatus::Paid,
-                    'request_state' => 'terminal',
-                    'amount' => $row['amount'],
-                    'currency' => 'IRT',
-                    'ref_id' => $input['reference'] ?? null,
-                    'paid_at' => $receivedAt,
-                    'version' => 1,
-                ]);
-
-                CustomerReceiptAllocation::query()->create([
-                    'receipt_id' => $receipt->id,
-                    'order_id' => $order->id,
-                    'amount' => $row['amount'],
-                    'payment_id' => $payment->id,
-                ]);
-            }
-
-            $this->auditLogger->record(
-                action: 'customer.receipt.recorded',
-                resourceType: 'customer_receipt',
-                resourceId: (string) $receipt->id,
-                after: [
-                    'customer_id' => $customer->id,
-                    'amount' => $amount,
-                    'tender' => $input['tender'],
-                    'allocated_total' => $allocatedTotal,
-                ],
-                actor: $actor,
-            );
-
-            return ['receipt' => $receipt->load('allocations'), 'created' => true];
+                return ['receipt' => $receipt->load('allocations'), 'created' => true];
             });
         } catch (QueryException $exception) {
             if ($idempotencyKey === null || ! $this->isIdempotencyUniqueViolation($exception)) {
