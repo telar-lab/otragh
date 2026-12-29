@@ -1,3 +1,23 @@
+## آخرین وضعیت اجرایی Admin/Finance — 2026-12-29 23:15 +03:30
+
+- Repository: `telar-lab/otragh`.
+- Develop HEAD در زمان بررسی: `1cd366769ed3a573c9ca51e68cd52089fd90a0ed`.
+- PR محصولی #353، شاخه `fix/admin-ux-financial-entry-touch-scroll`، HEAD برابر `cbb338aafd0189368c43c3f2acc6e1d03d63ed44`؛ PR همچنان OPEN / DRAFT / unmerged است.
+- اجرای دقیق CI روی همین SHA: [Run #52597584410](https://github.com/telar-lab/otragh/actions/runs/52597584410)، Job #162754822151 — SUCCESS. هر 22 Step با conclusion=success پایان یافته‌اند؛ شامل runner policy، fail-closed staging gate، secret scan، MySQL service، frontend typecheck/unit/build، backend quality، MySQL/InnoDB idempotency/replay، payment concurrency، database-backed admin session persistence و npm audit.
+- مقایسه HEAD فعلی develop با PR: PR برابر 168 commit جلو و 1 commit عقب است؛ GitHub در لحظه بررسی mergeable=true و mergeable_state=clean گزارش کرده است. یک commit عقب‌ماندگی باید پیش از merge در نظر گرفته شود؛ PR هنوز Draft است و ابزار متصل امکان تبدیل Draft به Ready یا Update Branch را در اختیار نمی‌گذارد.
+- فایل‌های PR: 56 فایل؛ تغییرات شامل اسکرول و pagination، تبدیل مبلغ دریافت، تاریخ Dashboard، CustomerReceipt idempotency، consent/marketing SMS و تست‌های مربوط است. تغییرات order options/fulfillment در #378 هنوز مسیر مستقل پذیرش دارد.
+- PRهای مستنداتی #377 و #379 ادغام شده‌اند؛ #379 با merge commit `1cd366769ed3a573c9ca51e68cd52089fd90a0ed` در Develop دیده می‌شود.
+- `deploy/staging` همچنان روی `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` است؛ هیچ package یا deploy جدیدی منتشر نشده است.
+- Workflow رسمی `.github/workflows/backend-cpanel.yml` فقط با workflow_dispatch از ref دقیق `develop` اجرا می‌شود و پیش از package/publish، وجود quality run کامل روی exact source SHA را الزام می‌کند. ابزار GitHub متصل در این نشست امکان dispatch workflow را ندارد؛ کنترل cPanel Staging poller نیز در این محیط در دسترس نیست. بنابراین deploy و Runtime QC انجام‌شده تلقی نمی‌شوند.
+- Staging E2E امن Admin SPA فقط روی push به Develop یا workflow_dispatch اجرا می‌شود؛ اجرای PR صرفاً harness syntax را بررسی می‌کند. پس از Merge باید Run مستقل Develop بررسی شود.
+- Sprint 0 همچنان IN PROGRESS؛ تعداد Sprintهای پذیرفته‌شده روی Staging برابر 0 است. #352 باز می‌ماند. #357/#378، #269، #270 و پذیرش‌های #192/#33 همچنان در مسیر خروج Sprint 0 هستند.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH. هیچ داده زنده، پرداخت/Refund واقعی، SMS واقعی، backfill یا migration دستی انجام نشده است.
+
+### گام بعدی واحد
+PR #353 باید از Draft خارج و با آخرین Develop همگام شود؛ سپس exact-head CI و مرور نهایی diff تأیید شود. پس از Merge، Post-merge quality و Staging SPA E2E روی Develop بررسی شود؛ تنها بعد از آن، مالک باید Backend Staging workflow را از GitHub Actions روی Develop dispatch کند و Package SHA را برای Preflight/approval/QC ثبت کند.
+
+---
+
 ## Snapshot اجرای جاری Admin/Finance — 2026-12-29
 
 Sprint Plan به‌روزشده: docs/roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md
