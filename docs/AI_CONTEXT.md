@@ -1,7 +1,7 @@
 # Snapshot تکمیلی — 2026-12-29 (ممیزی مالی و PR جاری)
 
 - Current Develop HEAD هنگام ثبت: `0295d1f574c88d424e1bbc00118b6e97313dabe8`.
-- Current PR #353 branch: `fix/admin-ux-financial-entry-touch-scroll`; آخرین SHA مشاهده‌شده `f0b11dd...`. چند run به‌علت pushهای جدید cancel شدند؛ آخرین full workflow روی SHA قدیمی #52573215297 بعد از typecheck در دو structural frontend tests fail شد. Exact head فعلی هنوز full CI PASS ندارد.
+- Current PR #353 branch: `fix/admin-ux-financial-entry-touch-scroll`; آخرین SHA مشاهده‌شده در 2026-12-29 17:24 UTC `c663a195ad6046446d5af2a1b3e3d1be92002ac4`. برای این exact head هنوز run کامل ثبت نشده؛ آخرین full workflow run #52573215297 روی SHA `e826a4816e87bf951658194342a221aa92687b42` بعد از typecheck در دو structural frontend tests fail شد. Exact head فعلی هنوز full CI PASS ندارد.
 - TypeScript narrowing fix در commit `6a45c431...` اعمال شد، اما Actions run برای آن commit از GitHub API trigger نشد؛ نیازمند push عادی/synchronize.
 - Merge blockers PR #353: explicit positive SMS consent (not only opt-out), preserving OrderItem options/delivery/packaging in reorder, touch-drag/reorder behavioral E2E, full exact-head CI.
 - Critical financial findings: #367 (actual tender vs invoice method), #373 (Z-report expected cash incorrectly uses full order totals and refunds=0), #368 (customer running statement).
