@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const dashboardSource = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
+
+test('customer metrics preserve server financial summary instead of replacing paid amount with invoice value', () => {
+  assert.match(dashboardSource, /cust\.financialSummary\?\.paidAmount/);
+  assert.match(dashboardSource, /cust\.financialSummary\?\.orderValue/);
+  assert.match(dashboardSource, /cust\.financialSummary\?\.outstandingAmount/);
+});
+
+test('customer list distinguishes invoiced value, collected amount and outstanding balance', () => {
+  assert.match(dashboardSource, /ارزش فاکتورها/);
+  assert.match(dashboardSource, /وصول‌شده/);
+  assert.match(dashboardSource, /مانده بدهی/);
+});
