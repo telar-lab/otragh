@@ -24,3 +24,10 @@ test('dashboard payment method cards use server-confirmed receipts for every dat
 test('dashboard API returns the complete item set for frontend pagination', () => {
   assert.doesNotMatch(dashboardServiceSource, /when\(\$range !== 'all',[\s\S]*?limit\(10\)/);
 });
+
+test('dashboard labels distinguish invoiced value, new customers and cash receipts', () => {
+  assert.match(dashboardSource, /جمع مبلغ فاکتورهای صادرشده/);
+  assert.match(dashboardSource, /مشتریان جدید ثبت‌شده در بازه/);
+  assert.match(dashboardSource, /تفکیک مبالغ وصول‌شده/);
+  assert.match(dashboardSource, /روش ثبت اولیه/);
+});
