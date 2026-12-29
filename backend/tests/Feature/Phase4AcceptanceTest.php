@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Str;
 use Mockery;
 use Tests\ApiTestCase;
+use Tests\Support\CreatesMarketingConsent;
 
 /**
  * End-to-end Phase 4 acceptance: SMS, payments, admin orders/customers/ops.
@@ -28,6 +29,8 @@ use Tests\ApiTestCase;
  */
 class Phase4AcceptanceTest extends ApiTestCase
 {
+    use CreatesMarketingConsent;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -233,8 +236,8 @@ class Phase4AcceptanceTest extends ApiTestCase
             ->assertJsonPath('data.sales.total_amount', 30000)
             ->assertJsonPath('data.orders.completed_count', 2)
             ->assertJsonPath('data.orders.pending_count', 0)
-            ->assertJsonPath('data.payments.paid_amount', 10000)
-            ->assertJsonPath('data.payments.by_method.cash', 10000)
+            ->assertJsonPath('data.payments.paid_amount', 15000)
+            ->assertJsonPath('data.payments.by_method.cash', 15000)
             ->assertJsonCount(11, 'data.top_items');
     }
 
@@ -317,7 +320,7 @@ class Phase4AcceptanceTest extends ApiTestCase
     public function test_phase4_sms_campaign_dry_run(): void
     {
         Bus::fake();
-        Customer::factory()->count(2)->create();
+        Customer::factory()->count(2)->create()->each(fn (Customer $customer) => $this->grantMarketingConsent($customer));
 
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);

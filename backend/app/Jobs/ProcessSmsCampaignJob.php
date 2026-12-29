@@ -6,6 +6,7 @@ use App\Enums\SmsCampaignStatus;
 use App\Enums\SmsMessageStatus;
 use App\Models\SmsCampaign;
 use App\Models\SmsMessage;
+use App\Services\Legal\MarketingConsentService;
 use App\Services\Sms\SmsProvider;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -26,7 +27,7 @@ final class ProcessSmsCampaignJob implements ShouldQueue
 
     public function __construct(public readonly int $smsCampaignId) {}
 
-    public function handle(SmsProvider $provider): void
+    public function handle(SmsProvider $provider, MarketingConsentService $marketingConsent): void
     {
         $campaign = SmsCampaign::query()->find($this->smsCampaignId);
         if ($campaign === null || $campaign->status === SmsCampaignStatus::Cancelled) {
@@ -36,18 +37,17 @@ final class ProcessSmsCampaignJob implements ShouldQueue
         $campaign->forceFill(['status' => SmsCampaignStatus::Sending])->save();
 
         $chunkSize = (int) config('otragh.sms.campaign_chunk_size', 50);
-        $smsirTemplateId = $campaign->smsir_template_id !== null ? (int) $campaign->smsir_template_id : null;
-
         SmsMessage::query()
             ->where('sms_campaign_id', $campaign->id)
             ->where('status', SmsMessageStatus::Pending->value)
-            ->chunkById($chunkSize, function (Collection $messages) use ($provider, $campaign, $smsirTemplateId): void {
+            ->with('customer')
+            ->chunkById($chunkSize, function (Collection $messages) use ($provider, $campaign, $marketingConsent): void {
                 if ($campaign->fresh()?->status === SmsCampaignStatus::Cancelled) {
                     return;
                 }
 
                 foreach ($messages as $message) {
-                    $this->sendOne($message, $provider, $campaign->message, $smsirTemplateId);
+                    $this->sendOne($message, $provider, $campaign->message, $marketingConsent);
                 }
             });
 
@@ -78,12 +78,27 @@ final class ProcessSmsCampaignJob implements ShouldQueue
         $campaign->save();
     }
 
-    private function sendOne(SmsMessage $message, SmsProvider $provider, ?string $campaignMessage, ?int $smsirTemplateId): void
+    private function sendOne(SmsMessage $message, SmsProvider $provider, ?string $campaignMessage, MarketingConsentService $marketingConsent): void
     {
+        $customer = $message->customer;
+        if (
+            $customer === null
+            || $customer->archived_at !== null
+            || ! $marketingConsent->hasActiveConsent($customer)
+            || $customer->normalized_phone !== $message->normalized_phone
+        ) {
+            $message->forceFill([
+                'status' => SmsMessageStatus::Cancelled,
+                'failure_reason' => 'recipient_not_eligible_at_dispatch',
+            ])->save();
+
+            return;
+        }
+
         $body = $message->body ?? $campaignMessage ?? '';
 
         try {
-            $result = $provider->sendTransactional($message->normalized_phone, $body, $smsirTemplateId);
+            $result = $provider->sendCampaignBulk($message->normalized_phone, $body);
 
             $message->forceFill([
                 'status' => SmsMessageStatus::Sent,

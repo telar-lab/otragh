@@ -122,7 +122,7 @@ class SmsIrProviderTest extends TestCase
         ]);
 
         $provider = new SmsIrProvider('test-api-key', '100000', 'CODE', ' 30004007500085 ');
-        $result = $provider->sendTransactional('09120001111', 'invoice');
+        $result = $provider->sendCampaignBulk('09120001111', 'invoice');
 
         $this->assertSame('99', $result['provider_message_id']);
         Http::assertSent(function ($request) {
@@ -146,7 +146,7 @@ class SmsIrProviderTest extends TestCase
         $this->expectExceptionMessage('messageIds=0');
 
         (new SmsIrProvider('key', '1', 'CODE', '30004007500085'))
-            ->sendTransactional('09120001111', 'invoice');
+            ->sendCampaignBulk('09120001111', 'invoice');
     }
 
     public function test_bulk_send_rejects_delivery_state_blacklist(): void
@@ -168,6 +168,6 @@ class SmsIrProviderTest extends TestCase
         $this->expectExceptionMessage('لیست سیاه');
 
         (new SmsIrProvider('key', '1', 'CODE', '30004007500085'))
-            ->sendTransactional('09120001111', 'invoice');
+            ->sendCampaignBulk('09120001111', 'invoice');
     }
 }

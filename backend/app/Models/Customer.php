@@ -117,6 +117,12 @@ class Customer extends Model
         return $this->hasMany(CustomerAddress::class);
     }
 
+    /** @return HasMany<CustomerConsent, $this> */
+    public function consents(): HasMany
+    {
+        return $this->hasMany(CustomerConsent::class);
+    }
+
     /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {

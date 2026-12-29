@@ -91,9 +91,13 @@ export function mapSmsDelivery(m: ApiSmsMessage): SmsDelivery {
   };
 }
 
-export async function fetchAdminDashboard(range?: string): Promise<AdminDashboardData> {
+export async function fetchAdminDashboard(range?: string, from?: string, to?: string): Promise<AdminDashboardData> {
   await ensureCsrfCookie();
-  const suffix = range ? `?range=${encodeURIComponent(range)}` : '';
+  const params = new URLSearchParams();
+  if (range) params.set('range', range);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  const suffix = params.toString() ? `?${params.toString()}` : '';
   return apiGet<AdminDashboardData>(`/api/v1/admin/dashboard${suffix}`);
 }
 

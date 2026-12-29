@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatMoney, type MoneyUnit } from '../utils/currency';
+import { currencyLabel, formatMoney, type MoneyUnit } from '../utils/currency';
 import { buildReceiptAllocations } from '../api/customerReceiptAllocations';
 import {
   clearReceiptAttempt,
@@ -84,7 +84,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
   }, [load]);
 
   const allocationSummary = useMemo(
-    () => buildReceiptAllocations(unpaidOrders, allocationAmounts),
+    () => buildReceiptAllocations(unpaidOrders, allocationAmounts, displayUnit),
     [unpaidOrders, allocationAmounts],
   );
   const numericAmount = allocationSummary.total;
@@ -260,7 +260,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
                   onChange={(e) => setAllocationAmounts((previous) => ({ ...previous, [order.id]: e.target.value }))}
                   inputMode="numeric"
                   aria-label={`مبلغ تخصیص برای ${order.label}`}
-                  placeholder="تخصیص"
+                  placeholder={`تخصیص (${currencyLabel(displayUnit)})`}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
                 />
               </label>

@@ -85,7 +85,6 @@ final class ClubSendBirthdayOffers extends Command
                     $sms->sendMarketing(
                         $customer,
                         'اتراق جان! تولدت مبارک 🎂 هدیه تولد تو: '.$voucher->public_code.' تا '.$voucher->expires_at->timezone('Asia/Tehran')->format('Y/m/d').'. همین حالا سفارش بده.',
-                        null,
                         ['voucher_id' => $voucher->id, 'kind' => 'birthday'],
                     );
                     $texts++;

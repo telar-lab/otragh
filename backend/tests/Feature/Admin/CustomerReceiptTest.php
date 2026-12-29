@@ -140,6 +140,7 @@ class CustomerReceiptTest extends ApiTestCase
         $this->assertDatabaseHas('payments', ['order_id' => $second->id, 'amount' => 150_000, 'provider' => 'manual_receipt']);
     }
 
+
     public function test_allocation_above_remaining_balance_is_rejected(): void
     {
         $admin = User::factory()->admin()->create();
@@ -172,6 +173,34 @@ class CustomerReceiptTest extends ApiTestCase
         $this->recordReceipt($admin, $customer, $payload)->assertCreated();
         $this->recordReceipt($admin, $customer, $payload)->assertCreated()
             ->assertJsonPath('data.receipt.idempotency_key', $key);
+
+        $this->assertDatabaseCount('customer_receipts', 1);
+        $this->assertDatabaseCount('customer_receipt_allocations', 1);
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_idempotency_key_cannot_be_reused_for_another_customer(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $otherCustomer = Customer::factory()->create();
+        $order = $this->deferredOrder($customer);
+        $otherOrder = $this->deferredOrder($otherCustomer);
+        $key = (string) Str::uuid();
+
+        $this->recordReceipt($admin, $customer, [
+            'amount' => 500_000,
+            'tender' => 'cash',
+            'allocations' => [['order_id' => $order->id, 'amount' => 500_000]],
+            'idempotency_key' => $key,
+        ])->assertCreated();
+
+        $this->recordReceipt($admin, $otherCustomer, [
+            'amount' => 500_000,
+            'tender' => 'cash',
+            'allocations' => [['order_id' => $otherOrder->id, 'amount' => 500_000]],
+            'idempotency_key' => $key,
+        ])->assertStatus(422);
 
         $this->assertDatabaseCount('customer_receipts', 1);
         $this->assertDatabaseCount('customer_receipt_allocations', 1);
@@ -268,6 +297,12 @@ class CustomerReceiptTest extends ApiTestCase
             ->assertJsonPath('data.receipt.reversal_reason', 'واریز اشتباه تکراری')
             ->assertJsonPath('data.financial_summary.paid_amount', 0)
             ->assertJsonPath('data.financial_summary.outstanding_amount', 500_000);
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/customers/'.$customer->id.'/receipts')
+            ->assertOk()
+            ->assertJsonPath('data.allocated_total', 0)
+            ->assertJsonPath('data.unallocated_credit', 0);
 
         $this->assertDatabaseHas('customer_receipts', [
             'id' => $receiptId,

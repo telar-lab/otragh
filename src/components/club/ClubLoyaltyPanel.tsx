@@ -3,15 +3,18 @@ import { Cake, Check, Copy, Gift, Loader2, Share2, Ticket, Users } from 'lucide-
 import {
   enrollInClub,
   fetchClubMe,
+  fetchMarketingConsentDocument,
   updateClubBirthDate,
   updateClubConsent,
   type ClubMe,
   type ClubVoucherPayload,
+  type LegalDocumentPayload,
 } from '../../api/club';
 import { clubVoucherSourceLabel, clubVoucherStatusLabel, formatClubCountdown } from '../../club';
 
 export const ClubLoyaltyPanel: React.FC = () => {
   const [me, setMe] = useState<ClubMe | null>(null);
+  const [marketingConsentDocument, setMarketingConsentDocument] = useState<LegalDocumentPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,8 +25,12 @@ export const ClubLoyaltyPanel: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const data = await fetchClubMe();
+      const [data, consentDocument] = await Promise.all([
+        fetchClubMe(),
+        fetchMarketingConsentDocument().catch(() => null),
+      ]);
       setMe(data);
+      setMarketingConsentDocument(consentDocument);
       setBirthDate(data.birth_date ?? '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'بارگذاری باشگاه انجام نشد.');
@@ -251,15 +258,36 @@ export const ClubLoyaltyPanel: React.FC = () => {
           <label className="flex items-start gap-2 text-[11px] text-slate-600 leading-relaxed cursor-pointer">
             <input
               type="checkbox"
-              checked={me.sms_marketing.consent_at !== null && me.sms_marketing.opt_out_at === null}
+              checked={Boolean(
+                marketingConsentDocument
+                && me.sms_marketing.consent_at !== null
+                && me.sms_marketing.opt_out_at === null
+                && me.sms_marketing.consent_document_version === marketingConsentDocument.version
+              )}
               onChange={(event) => void handleConsent(event.target.checked)}
-              disabled={busy}
+              disabled={busy || !marketingConsentDocument}
               className="mt-0.5 accent-orange-600"
             />
             <span>
-              می‌خواهم پیام‌های مناسبتی و هدیه‌های باشگاه را با پیامک دریافت کنم. هر زمان بخواهم می‌توانم لغو کنم.
+              می‌خواهم پیام‌های مناسبتی و پیشنهادهای باشگاه را با پیامک دریافت کنم. هر زمان بخواهم می‌توانم لغو کنم.
             </span>
           </label>
+          {marketingConsentDocument ? (
+            <details className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[10px] text-slate-600 leading-relaxed">
+              <summary className="font-extrabold cursor-pointer">
+                مشاهده متن رضایت‌نامه «{marketingConsentDocument.title}» · نسخه {marketingConsentDocument.version.toLocaleString('fa-IR')}
+              </summary>
+              <p className="mt-2 whitespace-pre-wrap">{marketingConsentDocument.body}</p>
+            </details>
+          ) : (
+            <p className="text-[10px] text-amber-700">متن رسمی رضایت پیامک فعلاً در دسترس نیست؛ تا زمان انتشار آن امکان فعال‌سازی پیامک وجود ندارد.</p>
+          )}
+          {marketingConsentDocument
+            && me.sms_marketing.consent_at !== null
+            && me.sms_marketing.opt_out_at === null
+            && me.sms_marketing.consent_document_version !== marketingConsentDocument.version && (
+              <p className="text-[10px] text-amber-700 font-bold">نسخه جدید رضایت‌نامه منتشر شده است؛ برای ادامه دریافت پیامک باید نسخه فعلی را دوباره تأیید کنی.</p>
+            )}
           {me.sms_marketing.opt_out_at && (
             <p className="text-[10px] text-slate-400">پیامک بازاریابی برای حساب تو غیرفعال است.</p>
           )}

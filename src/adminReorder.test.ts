@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const dashboardSource = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
+const start = dashboardSource.indexOf('const handleAdminReorder = async (order: Order) => {');
+const end = dashboardSource.indexOf('// Today\'s EOD data calculated from active in-memory orders', start);
+const handler = dashboardSource.slice(start, end);
+
+test('reorder focuses the destination POS tab before applying the restored invoice draft', () => {
+  assert.ok(start >= 0 && end > start, 'the reorder handler must remain discoverable');
+  assert.ok(
+    handler.indexOf("focusAdminBrowserTab('pos')") < handler.indexOf('setPosCart(reordered)'),
+    'POS tab restoration must happen before the copied customer and cart are applied',
+  );
+});
+
+test('reorder starts a fresh POS invoice and does not inherit old settlement or campaign state', () => {
+  assert.match(handler, /setPosIdempotencyKey\(createIdempotencyKey\('pos'\)\)/);
+  assert.match(handler, /setPosPaymentMethod\('pos'\)/);
+  assert.match(handler, /setPosDeferredSettlement\(true\)/);
+  assert.doesNotMatch(handler, /setPosPaymentMethod\(sourceOrder\.paymentMethod\)/);
+  assert.match(handler, /setPosInitialPayment\(0\)/);
+  assert.match(handler, /setPosCouponCode\(''\)/);
+  assert.match(handler, /setPosIsSnappfood\(reorderContext\.isSnappfood\)/);
+  assert.match(handler, /setPosDeliveryType\(reorderContext\.deliveryType\)/);
+  assert.match(handler, /setPosDeliveryFee\(reorderContext\.deliveryFee\)/);
+  assert.match(handler, /setPosPackagingType\(reorderContext\.packagingType\)/);
+});

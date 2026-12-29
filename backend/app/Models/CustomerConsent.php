@@ -20,6 +20,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $user_agent
  * @property ConsentSource $source
  * @property Carbon|null $withdrawn_at
+ * @property string|null $withdrawal_source
+ * @property string|null $withdrawal_ip_address
+ * @property string|null $withdrawal_user_agent
  * @property int|null $order_id
  */
 class CustomerConsent extends Model
@@ -35,6 +38,9 @@ class CustomerConsent extends Model
         'user_agent',
         'source',
         'withdrawn_at',
+        'withdrawal_source',
+        'withdrawal_ip_address',
+        'withdrawal_user_agent',
         'order_id',
     ];
 

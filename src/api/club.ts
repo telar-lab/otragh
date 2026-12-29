@@ -41,8 +41,25 @@ export interface ClubMe {
   referral_url: string;
   referrals: { pending: number; qualified: number; rewarded: number; total: number };
   birth_date: string | null;
-  sms_marketing: { consent_at: string | null; opt_out_at: string | null };
+  sms_marketing: {
+    consent_at: string | null;
+    opt_out_at: string | null;
+    consent_document_version: number | null;
+    consent_source: string | null;
+  };
   vouchers: ClubVoucherPayload[];
+}
+
+export interface LegalDocumentPayload {
+  id: number;
+  type: string;
+  version: number;
+  title: string;
+  body: string;
+  status: string;
+  content_hash: string;
+  effective_at: string | null;
+  published_at: string | null;
 }
 
 export interface ClubEnrollmentResult {
@@ -101,7 +118,15 @@ export function fetchClubMe(): Promise<ClubMe> {
   return apiGet<ClubMe>('/api/v1/club/me');
 }
 
-export function updateClubConsent(accepted: boolean): Promise<{ consent_at: string | null; opt_out_at: string | null }> {
+export function fetchMarketingConsentDocument(): Promise<LegalDocumentPayload> {
+  return apiGet<LegalDocumentPayload>('/api/v1/legal/documents/marketing_consent/current');
+}
+
+export function updateClubConsent(accepted: boolean): Promise<{
+  consent_at: string | null;
+  opt_out_at: string | null;
+  consent_document_version: number | null;
+}> {
   return apiPost('/api/v1/club/me/consent', { accepted });
 }
 

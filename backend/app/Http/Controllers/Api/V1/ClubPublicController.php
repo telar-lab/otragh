@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ClubVoucherStatus;
+use App\Enums\LegalDocumentType;
 use App\Http\Controllers\Controller;
 use App\Models\ClubOffer;
 use App\Models\ClubQrCode;
@@ -11,10 +12,12 @@ use App\Models\ClubReviewRequest;
 use App\Models\ClubSetting;
 use App\Models\ClubVoucher;
 use App\Models\Customer;
+use App\Models\CustomerConsent;
 use App\Models\User;
 use App\Services\Club\ClubEnrollmentService;
 use App\Services\Club\ClubMenuAssistantService;
 use App\Services\Club\ClubReviewService;
+use App\Services\Legal\MarketingConsentService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -103,6 +106,12 @@ final class ClubPublicController extends Controller
             ->selectRaw('status, COUNT(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
+        $latestMarketingConsent = CustomerConsent::query()
+            ->where('customer_id', $customer->id)
+            ->where('document_type', LegalDocumentType::MarketingConsent->value)
+            ->orderByDesc('accepted_at')
+            ->orderByDesc('id')
+            ->first();
 
         return ApiResponse::success([
             'enabled' => $settings->is_enabled,
@@ -118,35 +127,34 @@ final class ClubPublicController extends Controller
             'sms_marketing' => [
                 'consent_at' => $customer->sms_marketing_consent_at?->toIso8601String(),
                 'opt_out_at' => $customer->sms_marketing_opt_out_at?->toIso8601String(),
+                'consent_document_version' => $latestMarketingConsent?->document_version,
+                'consent_source' => $customer->sms_marketing_consent_source,
             ],
             'vouchers' => $vouchers->map(fn (ClubVoucher $voucher): array => $this->voucherPayload($voucher))->all(),
         ]);
     }
 
-    public function consent(Request $request): JsonResponse
+    public function consent(Request $request, MarketingConsentService $consents): JsonResponse
     {
         $validated = $request->validate([
             'accepted' => ['required', 'boolean'],
         ]);
 
         $customer = $this->customer($request);
+        $consent = null;
 
         if ($validated['accepted']) {
-            $customer->forceFill([
-                'sms_marketing_consent_at' => now('UTC'),
-                'sms_marketing_opt_out_at' => null,
-                'sms_marketing_consent_source' => 'club',
-            ])->save();
+            $consent = $consents->grant($customer, $request);
         } else {
-            $customer->forceFill([
-                'sms_marketing_opt_out_at' => now('UTC'),
-                'sms_marketing_consent_source' => 'club',
-            ])->save();
+            $consents->withdraw($customer, $request, 'club_profile');
         }
+
+        $customer->refresh();
 
         return ApiResponse::success([
             'consent_at' => $customer->sms_marketing_consent_at?->toIso8601String(),
             'opt_out_at' => $customer->sms_marketing_opt_out_at?->toIso8601String(),
+            'consent_document_version' => $consent?->document_version,
         ]);
     }
 
