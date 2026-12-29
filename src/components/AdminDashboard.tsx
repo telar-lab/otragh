@@ -84,6 +84,7 @@ import {
   updateAdminCustomer,
   type CustomerSegment,
 } from '../api/adminCustomers';
+import { buildAdminReorderContext } from '../api/adminReorderDraft';
 import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
 import {
   createAdminOrder,
@@ -2880,13 +2881,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
-    const reorderCust = customers.find(c => c.id === sourceOrder.customerId) ?? null;
+    const reorderContext = buildAdminReorderContext(sourceOrder);
+    const reorderCust = customers.find(c => c.id === reorderContext.customerId) ?? null;
 
     // Focus/restore the destination workspace first. Restoring it after setting
     // the copied order used to overwrite the new cart with that tab's stale draft.
     focusAdminBrowserTab('pos');
 
-    setSelectedCustomerId(sourceOrder.customerId);
+    setSelectedCustomerId(reorderContext.customerId);
     setSelectedPosCustomer(reorderCust);
     setPosCart(reordered);
     setPosDiscountMode('amount');
@@ -2901,15 +2903,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosInitialPayment(0);
     setPosInitialPaymentInput('');
     setPosInitialPaymentError(null);
-    setPosIsSnappfood(false);
+    setPosIsSnappfood(reorderContext.isSnappfood);
+    // Discounts/coupons must be revalidated for the new invoice; never copy the old financial adjustment.
     setPosCouponCode('');
     setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
     setPosCustomerActiveDiscount(null);
-    setPosDeliveryType('pickup');
-    setPosDeliveryFee(0);
-    setPosDeliveryFeeInput('0');
+    setPosDeliveryType(reorderContext.deliveryType);
+    setPosDeliveryFee(reorderContext.deliveryFee);
+    setPosDeliveryFeeInput(String(reorderContext.deliveryFee));
     setPosDeliveryFeeError(null);
-    setPosPackagingType('none');
+    setPosPackagingType(reorderContext.packagingType);
     setPosIdempotencyKey(createIdempotencyKey('pos'));
 
     const reorderNotices = [
