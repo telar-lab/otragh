@@ -187,6 +187,37 @@ class AdminOrderManagementTest extends ApiTestCase
         ]);
     }
 
+    public function test_pos_order_rejects_missing_required_item_options(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000]);
+        MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'سس',
+            'key' => 'sauce',
+            'selection_type' => 'single',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 1,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-required-option-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.options']);
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
     public function test_admin_order_identity_snapshot_includes_customer_codes_across_create_list_update_and_detail(): void
     {
         $admin = User::factory()->admin()->create();
