@@ -16,6 +16,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { SalesQtyStepper } from './SalesQtyStepper';
 import { MotorcycleIcon } from './MotorcycleIcon';
 import { AdminTableScroller } from './AdminTableScroller';
+import { paginateReportItems } from '../utils/paginateReportItems';
 import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { AdminDiscountCodes } from './AdminDiscountCodes';
@@ -914,6 +915,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [appliedDashboardEndDate, setAppliedDashboardEndDate] = useState<string>(() => getTehranTodayDate());
   const [soldItemsViewMode, setSoldItemsViewMode] = useState<'all' | 'top5'>('all');
   const [soldItemsSortBy, setSoldItemsSortBy] = useState<'quantity' | 'revenue'>('quantity');
+  const [soldItemsPage, setSoldItemsPage] = useState(1);
   const [customerFilter, setCustomerFilter] = useState<'all' | 'churn'>('all');
   const [feedbackStarFilter, setFeedbackStarFilter] = useState<'all' | 'low' | 'high'>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -3021,6 +3023,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         : (localStats.topItems.length > 0 ? localStats.topItems : fallbackApiItems),
     };
   }, [dashboardApi, localStats, dashboardDateFilter, soldItemsSortBy, customers.length, orders.length]);
+
+  useEffect(() => {
+    setSoldItemsPage(1);
+  }, [
+    soldItemsViewMode,
+    soldItemsSortBy,
+    dashboardDateFilter,
+    appliedDashboardSingleDate,
+    appliedDashboardStartDate,
+    appliedDashboardEndDate,
+  ]);
 
   // --- DASHBOARD ORDERS TO SHOW: sales and active kitchen orders within the committed date window ---
   const dashboardOrdersToShow = useMemo(() => getDashboardOrdersForDisplay<Order>(
@@ -5159,7 +5172,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {(() => {
                   const hasOrdersWithoutItems = stats.totalOrdersCount > 0 && stats.topItems.every(i => i.quantity === 0);
-                  const visibleItems = soldItemsViewMode === 'top5' ? stats.topItems.slice(0, 5) : stats.topItems;
+                  const reportItems = soldItemsViewMode === 'top5' ? stats.topItems.slice(0, 5) : stats.topItems;
+                  const reportPage = paginateReportItems(reportItems, soldItemsPage, 10);
+                  const visibleItems = reportPage.items;
                   const totalItemsRevenue = stats.topItems.reduce((sum, i) => sum + (i.revenue || 0), 0);
 
                   return (
@@ -5169,14 +5184,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           اطلاعات اقلام کامل نیست
                         </div>
                       )}
-                      <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto pr-1">
+                      <div className="divide-y divide-slate-100 pr-1">
                         {visibleItems.map((item, index) => {
                           const revenuePct = totalItemsRevenue > 0 ? Math.round((item.revenue / totalItemsRevenue) * 1000) / 10 : 0;
                           return (
                             <div key={`${item.name}-${index}`} className="py-3 flex items-center justify-between text-xs gap-2">
                               <div className="flex items-center gap-3 min-w-0">
                                 <span className="w-6 h-6 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-[10px] shrink-0">
-                                  {(index + 1).toLocaleString('fa-IR')}
+                                  {(reportPage.start + index).toLocaleString('fa-IR')}
                                 </span>
                                 <div className="min-w-0">
                                   <p className="font-bold text-slate-800 truncate">{item.name}</p>
@@ -5199,6 +5214,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div className="py-6 text-center text-slate-400">هیچ خریدی انجام نشده است.</div>
                         )}
                       </div>
+                      {reportPage.totalPages > 1 && (
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                          <span className="text-[10px] text-slate-500 font-bold">
+                            نمایش {reportPage.start.toLocaleString('fa-IR')} تا {reportPage.end.toLocaleString('fa-IR')} از {reportPage.total.toLocaleString('fa-IR')} قلم
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={reportPage.page === 1}
+                              onClick={() => setSoldItemsPage((page) => Math.max(1, page - 1))}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              قبلی
+                            </button>
+                            <span className="text-[10px] font-extrabold text-slate-600">
+                              {reportPage.page.toLocaleString('fa-IR')} از {reportPage.totalPages.toLocaleString('fa-IR')}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={reportPage.page === reportPage.totalPages}
+                              onClick={() => setSoldItemsPage((page) => Math.min(reportPage.totalPages, page + 1))}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              بعدی
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
