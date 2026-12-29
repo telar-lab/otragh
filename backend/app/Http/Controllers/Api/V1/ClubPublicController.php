@@ -11,8 +11,8 @@ use App\Models\ClubReferral;
 use App\Models\ClubReviewRequest;
 use App\Models\ClubSetting;
 use App\Models\ClubVoucher;
-use App\Models\CustomerConsent;
 use App\Models\Customer;
+use App\Models\CustomerConsent;
 use App\Models\User;
 use App\Services\Club\ClubEnrollmentService;
 use App\Services\Club\ClubMenuAssistantService;
@@ -44,7 +44,7 @@ final class ClubPublicController extends Controller
     public function qr(string $token): JsonResponse
     {
         $settings = ClubSetting::current();
-        if (! $settings->is_enabled) {
+        if (!$settings->is_enabled) {
             abort(404);
         }
 
