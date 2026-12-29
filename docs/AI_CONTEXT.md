@@ -1,3 +1,18 @@
+## Snapshot جاری برنامه اصلاحات Admin/Finance — 2026-12-29
+
+برنامه اجرایی و وابستگی‌های کار در [Sprint Plan جامع](roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md) ثبت شده است. این برنامه به شش Sprint وابسته تقسیم شده؛ Sprint 0 در جریان و Sprintهای بعدی Planned هستند. هیچ Sprint هنوز با Staging QC بسته نشده است.
+
+- Parent: Issue #352؛ PR فعال: #353؛ معماری مالی: #364.
+- وضعیت ممیزی: PRELIMINARY / IN PROGRESS؛ ممیزی Browser واقعی هنوز کامل نشده است.
+- وضعیت پذیرش: 0 Sprint پذیرفته‌شده روی Staging.
+- PR #353 هنوز باز و Draft است؛ CI اخیر Frontend typecheck/unit/build را سبز کرده، اما Backend quality gate در Pint/style fail شده است. تا سبز شدن exact-head CI و تکمیل تست‌های رفتاری Merge/Deploy انجام نمی‌شود.
+- پنج شاخه Canonical باید در هر handoff از GitHub Refresh شوند. Snapshot برنامه در سند Sprint Plan ثبت شده است.
+- Production و deploy/production همچنان FROZEN / NO TOUCH هستند. هیچ پیامک واقعی، پرداخت/Refund واقعی یا mutation داده Production مجاز نیست.
+- Release Staging نیازمند Workflow رسمی، package/manifest دقیق، preflight و approval خصوصی مقید به Package SHA و Runtime QC است. ابزار متصل dispatch workflow و cPanel poller control را انجام نمی‌دهد؛ در صورت باقی‌ماندن این محدودیت، اقدام UI مشخص از مالک لازم خواهد بود.
+
+
+---
+
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.
