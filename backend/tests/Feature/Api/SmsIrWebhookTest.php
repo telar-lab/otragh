@@ -39,7 +39,7 @@ class SmsIrWebhookTest extends ApiTestCase
         $this->withHeaders(['X-Webhook-Secret' => 'webhook-secret'])
             ->postJson('/api/v1/webhooks/sms/smsir', [
                 'mobile' => '+989121234567',
-                'message' => 'لغو اشتراک',
+                'message' => 'لغو‌اشتراک',
             ])
             ->assertOk()
             ->assertJsonPath('data.accepted', true);
@@ -52,6 +52,18 @@ class SmsIrWebhookTest extends ApiTestCase
         $this->assertNotNull($consent->withdrawn_at);
         $this->assertSame('sms_keyword', $consent->withdrawal_source);
         $this->assertNotNull($consent->withdrawal_ip_address);
+
+        $withdrawnAt = $consent->withdrawn_at?->toIso8601String();
+        $this->withHeaders(['X-Webhook-Secret' => 'webhook-secret'])
+            ->postJson('/api/v1/webhooks/sms/smsir', [
+                'mobile' => '00989121234567',
+                'message' => 'لغو اشتراک',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.accepted', true);
+
+        $this->assertSame(1, CustomerConsent::query()->where('customer_id', $customer->id)->count());
+        $this->assertSame($withdrawnAt, $consent->fresh()->withdrawn_at?->toIso8601String());
     }
 
     public function test_webhook_rejects_an_invalid_secret(): void
