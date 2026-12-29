@@ -486,5 +486,4 @@ class AdminCustomerManagementTest extends ApiTestCase
 
         $this->assertNotNull($response->json('data.0.sms_marketing_consent_at'));
     }
-
 }
