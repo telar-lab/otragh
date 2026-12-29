@@ -134,10 +134,10 @@ class AdminOrderManagementTest extends ApiTestCase
             'menu_item_id' => $item->id,
             'name' => 'سس',
             'key' => 'sauce',
-            'selection_type' => 'single',
-            'is_required' => false,
-            'min_selections' => 0,
-            'max_selections' => 1,
+            'selection_type' => 'multiple',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 2,
             'sort_order' => 0,
             'version' => 1,
         ]);
@@ -149,6 +149,14 @@ class AdminOrderManagementTest extends ApiTestCase
             'is_available' => true,
             'sort_order' => 0,
         ]);
+        $secondValue = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'دودی',
+            'price_delta' => 15_000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 1,
+        ]);
 
         $response = $this->actingAs($admin)
             ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-option-'.Str::uuid()])
@@ -157,17 +165,18 @@ class AdminOrderManagementTest extends ApiTestCase
                 'items' => [[
                     'menu_item_id' => $item->id,
                     'quantity' => 1,
-                    'options' => [['value_id' => $value->id]],
+                    'options' => [['value_id' => $value->id], ['value_id' => $secondValue->id]],
                 ]],
                 'discount' => 0,
                 'payment_method' => 'cash',
             ]);
 
         $response->assertCreated()
-            ->assertJsonPath('data.order.total_amount', 120_000)
+            ->assertJsonPath('data.order.total_amount', 135_000)
             ->assertJsonPath('data.order.items.0.options.0.option_id', $option->id)
             ->assertJsonPath('data.order.items.0.options.0.value_id', $value->id)
-            ->assertJsonPath('data.order.items.0.options.0.price_delta', 20_000);
+            ->assertJsonPath('data.order.items.0.options.0.price_delta', 20_000)
+            ->assertJsonCount(2, 'data.order.items.0.options');
 
         $order = Order::query()->findOrFail($response->json('data.order.id'));
         $this->assertDatabaseHas('order_item_options', [
