@@ -310,6 +310,11 @@ class PaymentLinkTest extends ApiTestCase
             {
                 throw new RuntimeException('Payment-link SMS must use Verify.');
             }
+
+            public function sendCampaignBulk(string $normalizedPhone, string $message): array
+            {
+                throw new RuntimeException('Payment-link SMS must not use bulk send.');
+            }
         };
         $this->app->instance(SmsProvider::class, $provider);
 
