@@ -1175,3 +1175,11 @@ The same runner_id=0 / steps=[] failure is also observed on central engineering-
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+
+## Current Admin/Finance execution snapshot — 2026-12-30
+- Canonical live execution report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`. This is the current snapshot; older dated sections below/above remain historical evidence and must not override it.
+- Active code PR #387 is OPEN / DRAFT. Latest assessed implementation head before documentation-only follow-ups: `c535f3496aaa35c5c513252e52edd26c247f2ca3`; its 22-step Backend quality run #52617793703 passed. The report file and subsequent docs commits advance the PR head; always verify CI against the newest exact SHA before merge.
+- PR #383 is merged; #353 is closed without merge; #380 remains an older documentation PR and is not the current source of truth.
+- Overall tracked remediation estimate: 47.5% implementation across 12 issues; evidence-backed acceptance about 40%. Per-issue and per-PR estimates and all outstanding acceptance criteria are in the canonical report.
+- Production is frozen. No real SMS/payment/refund, Production data mutation, or deployment is allowed for this audit. Staging-authenticated browser E2E and physical-device gesture tests remain outstanding.
