@@ -112,3 +112,19 @@ At the end of each work session, update this report, GitHub Issues/PR descriptio
 ## Safety boundary
 
 Production must remain untouched. No real SMS, payment, refund, settlement, data backfill or operational mutation may be used for tests. Use isolated CI fixtures and authorized Staging only.
+
+## PR-level progress register (2026-12-30)
+
+| PR | Progress | State / interpretation |
+|---|---:|---|
+| #383 | 100% | Merged; receipt idempotency tranche delivered to develop. |
+| #353 | 0% delivered by this PR | Closed without merge; superseded path. Its intended surviving work is tracked in #387 and must not be double-counted. |
+| #380 | 65% | Documentation tranche is present in its branch but remains OPEN/unmerged and its snapshot is stale relative to current #387. Do not treat it as current source of truth. |
+| #387 | 75% implementation | Consolidated Admin/Finance code and tests are present; exact-head CI is green, but Staging-authenticated E2E, manual browser/device QA, several feature gaps and merge/deploy gates remain. |
+
+## Latest exact-head CI after report commit
+
+- PR head after adding this report: `d997edf71f7cd3c4a07c36a0312c1b9c37b633c7`.
+- Backend quality run [#52629063030](https://github.com/telar-lab/otragh/actions/runs/52629063030): **PASS, all 22 steps**. The completed steps include frontend type-check, unit tests, production build, backend quality, MySQL/InnoDB idempotency/replay, payment reservation concurrency, Admin session cookie persistence and dependency audit.
+- Staging Admin SPA run [#52629063019](https://github.com/telar-lab/otragh/actions/runs/52629063019): harness syntax validation **PASS**; authenticated Chromium/Firefox Staging E2E **SKIPPED** because Staging credentials are unavailable in pull_request context.
+- This is the latest exact-head result at the time of this update. Any subsequent code or documentation commit changes the head and requires a fresh exact-SHA check.
