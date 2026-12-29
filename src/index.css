@@ -127,6 +127,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 #e2e8f0;
   -webkit-overflow-scrolling: touch;
@@ -156,20 +157,28 @@
   background: #64748b;
 }
 
-/* Long admin data tables: contain both scroll axes and keep their column headers
-   available while operators browse large customer and sales-history datasets.
-   Horizontal overflow is clipped natively and driven by the top scrollbar. */
+/* Wide tables stay naturally tall on touch-sized screens so the document scrolls
+   vertically; both the table surface and the mirrored top rail support native pan. */
 .admin-data-table-scroll {
   width: 100%;
   min-width: 0;
-  max-height: min(65vh, 42rem);
-  overflow-y: auto;
-  overflow-x: hidden;
+  max-height: none;
+  overflow-y: visible;
+  overflow-x: auto;
   overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 #e2e8f0;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Desktop keeps a bounded vertical region and sticky headers; mobile uses page scroll. */
+@media (min-width: 768px) {
+  .admin-data-table-scroll {
+    max-height: min(65vh, 42rem);
+    overflow-y: auto;
+  }
 }
 
 .admin-data-table-scroll:focus-visible {
