@@ -1,3 +1,20 @@
+# وضعیت جاری و Handoff مرجع — Snapshot مورخ 2026-12-29
+
+> این بخش مرجع جاری است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد. SHAها و وضعیت‌ها را در هر نشست از GitHub refresh کنید.
+
+- Repository: `telar-lab/otragh`.
+- Develop HEAD: `213affba02802457b395f6a25ce57bb5f3871bbb` (PR #361؛ تغییر فقط registry image و حفظ digest MySQL 8.4).
+- `deploy/staging` و `deploy/production`: هر دو `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ manifest source قبل از PR #361 برابر `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`. Deploy جدید انجام نشده است.
+- CI recovery: PR #361 merged؛ exact-SHA run [#52571056626](https://github.com/telar-lab/otragh/actions/runs/52571056626) SUCCESS؛ frontend typecheck/unit/build، backend quality، MySQL/InnoDB idempotency/replay، payment concurrency و Admin session persistence کامل اجرا شدند.
+- Issue مادر جاری: [#352](https://github.com/telar-lab/otragh/issues/352). PR محصولی Draft: [#353](https://github.com/telar-lab/otragh/pull/353)، branch `fix/admin-ux-financial-entry-touch-scroll`; head هنگام ثبت snapshot `e63d7bdee7c6edf53449f1154727992d3f1b4800` (همیشه قبل از ادامه refresh شود).
+- Issueهای فرعی: #357 ثبت مجدد فاکتور، #358 کمپین/پیامک/رضایت، #364 معماری حسابداری کامل.
+- Audit report: [docs/audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md](audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md). Notion continuity log: https://www.notion.so/422b73a448ec81f2a8a6fbc8e5d9efd9
+- PR #353 هنوز merge/deploy نشده؛ touch-drag و reorder behavioral E2E، فیلتر مثبت `sms_marketing_consent_at` و `sms_marketing_opt_out_at`، حفظ item options/notes/delivery semantics، و exact-head CI/review لازم‌اند.
+- Production و `deploy/production` FROZEN / NO TOUCH. Staging deployment فقط پس از تکمیل کد، exact-SHA CI، read-only preflight، package-scoped owner approval و QC کامل.
+- هیچ real SMS، payment/Refund، DB write، backfill، migration یا cPanel/Cron/env change بدون مجوز مستقل انجام نشود.
+
+---
+
 # آخرین Snapshot اجرایی — خاتمه Handoff در 2026-12-10
 
 > این بخش، وضعیت ثبت‌شده در زمان خاتمه Handoff را نشان می‌دهد. در نشست‌های بعدی، HEADها و وضعیت‌های جاری را از GitHub Refresh کنید.
