@@ -319,6 +319,9 @@ export interface Customer {
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)
   customerCodeIsManual?: boolean; // Whether the customer code was manually assigned by admin
+  smsMarketingConsentAt?: string | null;
+  smsMarketingOptOutAt?: string | null;
+  smsMarketingConsentSource?: string | null;
   gender?: 'male' | 'female' | string; // 'male' (آقا) or 'female' (خانم)
   birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵)
   notes?: string | null; // Customer administrative notes (max 500 chars, admin-only)
