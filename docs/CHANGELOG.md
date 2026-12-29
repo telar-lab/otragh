@@ -1,3 +1,12 @@
+## [Unreleased] — Admin/Finance CI checkpoint — 2026-12-29
+
+- PR #353 exact head `cbb338aafd0189368c43c3f2acc6e1d03d63ed44` passed the full quality workflow: Run #52597584410, all 22 steps successful (frontend typecheck/unit/build, backend quality, MySQL/InnoDB gates, security and dependency audit).
+- PR #353 remains OPEN / DRAFT; it is 168 commits ahead and 1 commit behind current Develop `1cd366769ed3a573c9ca51e68cd52089fd90a0ed`. No merge or Staging release is claimed.
+- `deploy/staging` remains at the previous package SHA `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. Trusted Develop Staging E2E and the official cPanel package workflow remain post-merge gates.
+- Production remains FROZEN / NO TOUCH. No live SMS, payment/refund, database mutation or manual migration was performed.
+
+---
+
 ### Sprint 0 follow-up — 2026-12-29
 
 - Reorder safety: draft جدید با وضعیت deferred/unpaid و بدون انتقال tender قبلی؛ options/fulfillment کامل در #378 پیگیری می‌شود.
