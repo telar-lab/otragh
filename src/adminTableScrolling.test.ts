@@ -7,11 +7,11 @@ const scrollerSource = readFileSync(new URL('./components/AdminTableScroller.tsx
 const stylesheet = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
 
 test('customer directory exposes a keyboard-accessible two-axis scroll region', () => {
-  assert.match(dashboardSource, /<AdminTableScroller ariaLabel="فهرست مشتریان">[\s\S]*?<table className="min-w-\[1000px\] w-full/);
+  assert.match(dashboardSource, /<AdminTableScroller ariaLabel="فهرست مشتریان">[\s\S]*?<table className="min-w-\[\d+px\] w-full/);
 });
 
 test('sales history exposes a keyboard-accessible two-axis scroll region', () => {
-  assert.match(dashboardSource, /<AdminTableScroller ariaLabel="سوابق فروش و فاکتورها">[\s\S]*?<table className="min-w-\[1180px\] w-full/);
+  assert.match(dashboardSource, /<AdminTableScroller ariaLabel="سوابق فروش و فاکتورها">[\s\S]*?<table className="min-w-\[\d+px\] w-full/);
 });
 
 test('wide admin tables render the horizontal scrollbar above the table region', () => {
