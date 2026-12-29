@@ -309,7 +309,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
   const applyTemplate = (template: MarketingTemplate) => {
     setSelectedTemplateId(template.id);
     setIncludeCoupon(template.mode === 'coupon');
-    setCampaignTitle(template.title);
+    // A reusable template name is not the title of the campaign being composed.
     setTemplateName(template.title);
     setMessage(template.message);
     if (template.discount_type) setDiscountType(template.discount_type);
