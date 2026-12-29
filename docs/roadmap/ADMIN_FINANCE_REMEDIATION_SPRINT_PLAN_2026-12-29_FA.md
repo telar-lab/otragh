@@ -43,7 +43,7 @@
 | ترتیب | Issue/PR | کار | وابستگی | خروجی قابل پذیرش |
 |---|---|---|---|---|
 | 0.1 | PR #353 | اسکرول دو محوره، صفحه‌بندی، لینک تکراری، تبدیل واحد دریافت، تاریخ Dashboard، نام‌گذاری اولیه کمپین، رضایت پیامک | فعال | Frontend/Backend CI سبز و تست رفتاری |
-| 0.2 | #357 | ثبت مجدد فاکتور از روی سفارش مبدأ | #353 | Draft مستقل با اقلام/گزینه‌ها/مشتری؛ بدون انتقال پرداخت قبلی |
+| 0.2 | #357، #378 | ثبت مجدد فاکتور و حفظ options/fulfillment | #353 | Draft مستقل؛ بدون انتقال Payment/Receipt؛ گزینه/تحویل معتبر یا توقف صریح با هشدار |
 | 0.3 | #269 | Workspaceهای مستقل و بازیابی تب‌ها/Draftها بعد از Refresh | #353، #357 | دو/سه POS مستقل، persistence و isolation در E2E |
 | 0.4 | #270 | دفتر دریافت و تطبیق فاکتورهای قدیمی | #353 و مدل‌های مالی موجود | سناریوهای داده مصنوعی، حفظ Unknown و عدم double count |
 | 0.5 | #192، #33 | E2E مسیرهای حیاتی و ماتریس QC | 0.1 تا 0.4 | شواهد Browser/Runtime و Release Gate |
@@ -59,7 +59,7 @@
 | 1.2 | #372 | Permission matrix و RBAC حداقل لازم برای عملیات مالی حساس | #364 | Backend default-deny، تست endpointها و UI permission manifest |
 | 1.3 | #360 | ویرایش تمام فاکتورها و Adjustment Ledger | #364، #372 | metadata correction برای همه وضعیت‌ها؛ اصلاح مالی با سند immutable |
 | 1.4 | #376 | Refund مستقل از Void و Customer Credit | #364، #372 | full/partial refund، idempotency، tender/provider، audit و linkage |
-| 1.5 | #363 | تطبیق دریافت، تخصیص، مانده، اعتبار و وضعیت تسویه | #364، #360، #376 | reconciliation قابل تکرار و جلوگیری از double count |
+| 1.5 | #363 | تطبیق دریافت، تخصیص، مانده، اعتبار و وضعیت تسویه؛ idempotency race-safe و customer-scoped | #364، #360، #376 | reconciliation قابل تکرار، unique key، replay امن و جلوگیری از double count/cross-customer replay |
 | 1.6 | #367 | گزارش روش واقعی دریافت بر اساس Payment/Receipt event | #363 | تفکیک cash/POS/online/manual receipt و تاریخ وصول |
 | 1.7 | #373، #362 | Shift/Z-Report و KPIهای فروش/وصول/Refund | #367، #376 | expected cash از tender واقعی، variance و drill-down |
 | 1.8 | #368 | صورت‌حساب مشتری: Activity، Outstanding/Open Items، Balance Forward | #360، #363، #376 | مانده اول دوره، گردش، بدهی باز و اعتبار تخصیص‌نیافته |
@@ -107,7 +107,7 @@
 
 ## 4. Dependency Map
 
-Sprint 0 PR #353 → #357 / #269 / #270 → #364 Finance Domain ADR → #372 RBAC → #360 Adjustments و #376 Refunds → #363 Reconciliation → #367 Tender reporting → #373/#362 Shift & Reports و #368 Customer Statements → #366 Customer 360 → #374 Customer list/RFM.
+Sprint 0 PR #353 → #357/#378 / #269 / #270 → #364 Finance Domain ADR → #372 RBAC → #360 Adjustments و #376 Refunds → #363 Reconciliation → #367 Tender reporting → #373/#362 Shift & Reports و #368 Customer Statements → #366 Customer 360 → #374 Customer list/RFM.
 
 مسیر بازاریابی مستقل اما مرتبط است: #358 Marketing IA → #359 Consent & campaign safety.
 
@@ -127,8 +127,8 @@ Sprint 0 PR #353 → #357 / #269 / #270 → #364 Finance Domain ADR → #372 RBA
 
 ### وضعیت CI/کد در این Snapshot
 - develop: dc40f53ea54c5d75c4840ad88514d894b04bd726
-- PR #353 branch: باید در هر handoff از GitHub Refresh شود؛ SHA این سند Snapshot است و مرجع زنده نیست.
-- اجرای CI اخیر نشان داده TypeScript، Frontend unit tests و production build موفق بوده‌اند؛ Backend quality gate به Pint/style failures رسیده است. این شکست باید با اصلاح واقعی formatting حل شود، نه حذف تست یا کاهش quality gate.
+- PR #353 branch در آخرین بررسی: 8edbc057473746e6c814efab2697b804621fb927؛ Run #52588215087 در حال اجرا/صف است. SHA در هر handoff باید Refresh شود.
+- Frontend typecheck/unit/build در آخرین اجرای کامل قبلی PASS شده‌اند؛ Backend gate آخرین بار پس از اصلاح Pint/PHPStan وارد PHPUnit شده و به خطاهای fixture/formatting رسید. در آخرین SHA اصلاحات اعمال شده و exact-head run #52588215087 هنوز نتیجه نهایی ندارد. هیچ تستی حذف یا Skip نشده است.
 - هیچ Merge به Develop و هیچ Release Staging در این Snapshot انجام نشده است.
 
 ### پنج شاخه Canonical
@@ -189,3 +189,11 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 - docs/CHANGELOG/AI_CONTEXT و این سند به اندازه تغییرات اصلاح شوند.
 - Notion Execution Control & Continuity Log گزارش تاریخ‌دار و گام بعدی واحد دریافت کند.
 - Prompt آماده ادامه کار شامل context، فایل‌ها، AC، تست‌ها، non-goals، release gates و expected evidence ثبت شود.
+
+
+
+### Addendum — Reorder و Receipt integrity — 2026-12-29
+- #353 برای جلوگیری از paid شدن کاذب، Reorder را با Draft جدید deferred/unpaid و بدون انتقال tender قبلی آغاز می‌کند.
+- حفظ کامل options و fulfillment در #378 زیرمجموعه #357 است؛ تا وقتی API POS optionها و delivery snapshot را حفظ/اعتبارسنجی نکند، حذف خاموش گزینه یا تبدیل delivery به pickup پذیرفته نیست.
+- #363: idempotency key رسید باید داخل transaction بعد از lock مشتری دوباره بررسی شود؛ reuse همان key برای مشتری دیگر رد شود؛ unique-key race باید به replay امن یا conflict کنترل‌شده تبدیل شود.
+- #270: payment_method تاریخی، مخصوصاً online بدون Payment ledger، اثبات پرداخت نیست؛ Legacy Unknown از بدهی و وصول قطعی جدا می‌ماند تا reconciliation مستند شود.
