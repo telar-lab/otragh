@@ -77,4 +77,3 @@ class SmsIrWebhookTest extends ApiTestCase
             ->assertJsonPath('code', 'WEBHOOK_AUTH_NOT_CONFIGURED');
     }
 }
-
