@@ -27,3 +27,11 @@ test('reorder starts a fresh POS invoice and does not inherit old settlement or 
   assert.match(handler, /setPosDeliveryFee\(reorderContext\.deliveryFee\)/);
   assert.match(handler, /setPosPackagingType\(reorderContext\.packagingType\)/);
 });
+
+
+test('reorder and POS draft preserve item option snapshots through the API boundary', () => {
+  assert.match(handler, /const options = item\.options \?\? \[\]/);
+  assert.match(handler, /price: menuItem\.price \+ optionDelta/);
+  assert.match(dashboardSource, /items: posCart\.map\(\(\{ menuItemId, quantity, options \}\) => \(\{ menuItemId, quantity, options \}\)\)/);
+  assert.match(dashboardSource, /options: \(it\.options \?\? \[\]\)\.map\(\(option\) => \(\{ value_id: option\.valueId \}\)\)/);
+});
