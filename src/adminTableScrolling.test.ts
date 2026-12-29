@@ -38,6 +38,11 @@ test('admin data tables use page-level vertical scrolling and direct horizontal 
   assert.match(stylesheet, /scrollbar-color:\s*#[0-9a-f]{6}\s+#[0-9a-f]{6}/i);
 });
 
+test('all native overflow containers support direct touch panning on mobile', () => {
+  assert.match(stylesheet, /\.overflow-y-auto,[\s\S]*?\.overflow-x-auto,[\s\S]*?\.overflow-auto\s*\{[^}]*-webkit-overflow-scrolling:\s*touch/s);
+  assert.match(stylesheet, /\.overflow-y-auto,[\s\S]*?touch-action:\s*pan-x pan-y/s);
+});
+
 test('recent orders and daily Z-report print tables remain outside the new scroller', () => {
   const scrollerUses = dashboardSource.match(/<AdminTableScroller /g) || [];
   assert.equal(scrollerUses.length, 2, 'only the customer directory and sales history should use the new scroller');
