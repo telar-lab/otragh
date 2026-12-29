@@ -82,6 +82,7 @@ class ReportHistoryTest extends ApiTestCase
         $todayOnly = $reports->sales(['from' => $today, 'to' => $today]);
         $this->assertSame(0, $todayOnly['totals']['orders_count']);
     }
+
     public function test_dashboard_custom_range_separates_invoice_date_from_cash_receipt_date(): void
     {
         $admin = User::factory()->admin()->create();
