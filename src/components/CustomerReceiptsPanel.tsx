@@ -77,7 +77,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
 
   const selectedOrder = unpaidOrders.find((order) => order.id === orderId) ?? null;
   const parsedAmount = parseCustomerReceiptAmount(amount, displayUnit);
-  const amountErrorMessage = parsedAmount.ok ? null : parsedAmount.message;
+  const amountErrorMessage = 'message' in parsedAmount ? parsedAmount.message : null;
   // The API stores Toman; compare and submit only the normalized API-unit amount.
   const numericAmount = parsedAmount.ok ? parsedAmount.apiAmount : 0;
   const canSubmit = parsedAmount.ok
