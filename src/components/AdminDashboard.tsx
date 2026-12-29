@@ -4932,7 +4932,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
                   <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
-                    {dashboardDateFilter === 'all' ? 'کل درآمد ناخالص (موفق)' : 'درآمد ناخالص در بازه'}
+                    {dashboardDateFilter === 'all' ? 'جمع مبلغ فاکتورهای صادرشده' : 'جمع مبلغ فاکتورها در بازه'}
                   </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">
                     {dashboardDateFilter === 'all' && isApiConnected && ordersLoading
@@ -4968,7 +4968,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
                   <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
-                    {dashboardDateFilter === 'all' ? 'تعداد کل مشتریان ثبت‌شده' : 'مشتریان فعال در بازه'}
+                    {dashboardDateFilter === 'all' ? 'تعداد کل مشتریان ثبت‌شده' : 'مشتریان جدید ثبت‌شده در بازه'}
                   </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">
                     {dashboardDateFilter === 'all' && isApiConnected && ordersLoading
@@ -5084,8 +5084,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* Sales Distribution Chart by Payment Method */}
               <div className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs lg:col-span-1 space-y-6">
                 <div>
-                  <h3 className="font-extrabold text-sm text-slate-900">تفکیک درگاه‌های پرداختی</h3>
-                  <p className="text-slate-400 text-[11px] mt-0.5">درآمدهای ثبت شده بر اساس روش تسویه فاکتور</p>
+                  <h3 className="font-extrabold text-sm text-slate-900">تفکیک مبالغ وصول‌شده</h3>
+                  <p className="text-slate-400 text-[11px] mt-0.5">بر اساس تاریخ دریافت وجه و روش واقعی دریافت؛ مستقل از تاریخ صدور فاکتور</p>
                 </div>
 
                 {(() => {
@@ -7191,7 +7191,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Payment Filter */}
                 <div className="w-full">
-                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">روش پرداخت:</label>
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">روش ثبت اولیه:</label>
                   <select
                     value={historyPaymentFilter}
                     onChange={(e) => setHistoryPaymentFilter(e.target.value)}
@@ -7309,7 +7309,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th className="p-4 font-extrabold">اقلام سفارش</th>
                       <th className="p-4 font-extrabold">تاریخ و زمان ثبت</th>
                       <th className="p-4 font-extrabold">مبلغ کل فاکتور</th>
-                      <th className="p-4 font-extrabold">روش پرداخت</th>
+                      <th className="p-4 font-extrabold">روش ثبت اولیه</th>
                       <th className="p-4 font-extrabold">وضعیت سفارش</th>
                       <th className="p-4 font-extrabold text-center">عملیات مدیریت</th>
                     </tr>
