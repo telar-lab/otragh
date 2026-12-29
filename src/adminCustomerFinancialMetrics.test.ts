@@ -19,7 +19,9 @@ test('customer list distinguishes invoiced value, collected amount and outstandi
 test('customer directory exposes active consent, missing consent and opt-out states', () => {
   assert.match(dashboardSource, /smsMarketingOptOutAt/);
   assert.match(dashboardSource, /smsMarketingConsentAt/);
-  assert.match(dashboardSource, /رضایت فعال/);
+  assert.match(dashboardSource, /رضایت معتبر/);
   assert.match(dashboardSource, /رضایت ثبت نشده/);
+  assert.match(dashboardSource, /نیازمند تأیید/);
+  assert.match(dashboardSource, /smsMarketingConsentIsCurrent/);
   assert.match(dashboardSource, /لغو عضویت/);
 });
