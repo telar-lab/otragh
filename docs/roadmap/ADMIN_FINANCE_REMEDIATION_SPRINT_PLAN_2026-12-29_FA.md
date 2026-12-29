@@ -197,3 +197,16 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 - حفظ کامل options و fulfillment در #378 زیرمجموعه #357 است؛ تا وقتی API POS optionها و delivery snapshot را حفظ/اعتبارسنجی نکند، حذف خاموش گزینه یا تبدیل delivery به pickup پذیرفته نیست.
 - #363: idempotency key رسید باید داخل transaction بعد از lock مشتری دوباره بررسی شود؛ reuse همان key برای مشتری دیگر رد شود؛ unique-key race باید به replay امن یا conflict کنترل‌شده تبدیل شود.
 - #270: payment_method تاریخی، مخصوصاً online بدون Payment ledger، اثبات پرداخت نیست؛ Legacy Unknown از بدهی و وصول قطعی جدا می‌ماند تا reconciliation مستند شود.
+
+
+## آخرین چک‌پوینت اجرایی — 2026-12-29 23:15 +03:30
+
+- PR #353 روی SHA `cbb338aafd0189368c43c3f2acc6e1d03d63ed44` اجرای کامل [CI #52597584410](https://github.com/telar-lab/otragh/actions/runs/52597584410) را با موفقیت گذراند؛ هر 22 Step موفق شدند.
+- این Run شامل Frontend typecheck/unit/build، Backend quality، MySQL/InnoDB idempotency/replay، payment concurrency، Admin session persistence، secret scan و dependency audit بوده است.
+- PR #353 همچنان OPEN / DRAFT است؛ در مقایسه با Develop HEAD `1cd366769ed3a573c9ca51e68cd52089fd90a0ed`، تعداد 168 commit جلو و 1 commit عقب است. GitHub در لحظه بررسی mergeable=true گزارش کرده؛ بااین‌حال تا خارج‌شدن از Draft، sync و review، ادغام انجام نشده است.
+- `deploy/staging` همچنان روی `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` است. Package/deploy جدید و Staging Runtime QC انجام نشده؛ صفر Sprint پذیرفته‌شده روی Staging.
+- Workflow رسمی Backend Staging نیازمند workflow_dispatch از Develop و exact-SHA quality run است. ابزار متصل امکان dispatch یا کنترل cPanel poller را ندارد؛ این دو مرحله به اقدام اجرایی از GitHub Actions UI و Runbook نیاز دارند.
+- Production و `deploy/production` FROZEN / NO TOUCH باقی می‌مانند.
+
+### Next action
+PR #353 را از Draft خارج و با Develop همگام کنید؛ سپس exact-head CI و review را تأیید کنید. بعد از Merge، Post-merge quality و trusted Staging SPA E2E را بررسی کرده و فقط پس از PASS، Backend Staging workflow را روی Develop dispatch کنید.
