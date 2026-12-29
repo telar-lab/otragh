@@ -33,8 +33,8 @@ test('rejects empty, zero, invalid and non-representable Rial amounts', () => {
 
 const panelSource = readFileSync(new URL('./components/CustomerReceiptsPanel.tsx', import.meta.url), 'utf8');
 
-test('receipt panel validates display-unit input and submits the API-unit amount', () => {
-  assert.match(panelSource, /parseCustomerReceiptAmount\(amount, displayUnit\)/);
+test('receipt panel validates each display-unit allocation and submits canonical API amounts', () => {
+  assert.match(panelSource, /buildReceiptAllocations\(unpaidOrders, allocationAmounts, displayUnit\)/);
   assert.match(panelSource, /amount: numericAmount/);
   assert.match(panelSource, /disabled=\{!canSubmit\}/);
 });
