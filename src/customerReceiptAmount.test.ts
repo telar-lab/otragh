@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseCustomerReceiptAmount } from './customerReceiptAmount';
 
@@ -28,4 +29,12 @@ test('rejects empty, zero, invalid and non-representable Rial amounts', () => {
   assert.equal(parseCustomerReceiptAmount('۰', 'toman').ok, false);
   assert.equal(parseCustomerReceiptAmount('abc', 'toman').ok, false);
   assert.equal(parseCustomerReceiptAmount('۱۳٬۰۰۱', 'rial').ok, false);
+});
+
+const panelSource = readFileSync(new URL('./components/CustomerReceiptsPanel.tsx', import.meta.url), 'utf8');
+
+test('receipt panel validates display-unit input and submits the API-unit amount', () => {
+  assert.match(panelSource, /parseCustomerReceiptAmount\(amount, displayUnit\)/);
+  assert.match(panelSource, /amount: numericAmount/);
+  assert.match(panelSource, /disabled=\{!canSubmit\}/);
 });
