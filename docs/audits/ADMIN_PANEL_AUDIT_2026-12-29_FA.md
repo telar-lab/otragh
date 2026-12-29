@@ -387,3 +387,7 @@ Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/
 - PR #353: CI سبز روی SHA مشخص، اما Draft، یک commit عقب، بدون merge.
 - PR #380: مستندات ممیزی/چک‌پوینت؛ CI exact-head سبز.
 - Staging/Production: بدون تغییر؛ Production FROZEN / NO TOUCH.
+
+
+## وضعیت تجمیع نهایی
+بستهٔ اجرایی Admin/Finance از PR #353 به PR #387 منتقل شد تا مبنای آن HEAD جاری develop باشد و تعارض ادغام رفع شود. PR #387 شامل اصلاحات دریافت چندفاکتوری، idempotency، POS workspace، reorder، اسکرول، CRM و کمپین است. CI exact-SHA در حال اجرا است؛ انتشار Staging هنوز انجام نشده است.
