@@ -1614,7 +1614,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       last30: '30d',
     };
     const usesSolarDateRange = dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom';
-    const rangeParam = usesSolarDateRange ? 'custom' : rangeMap[dashboardDateFilter];
+    const rangeParam = dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom'
+      ? 'custom'
+      : rangeMap[dashboardDateFilter];
     const fromParam = dashboardDateFilter === 'single_day'
       ? solarDateToGregorianISO(appliedDashboardSingleDate)
       : dashboardDateFilter === 'custom'
