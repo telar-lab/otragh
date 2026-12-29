@@ -27,6 +27,7 @@ class DiscountCampaignTest extends ApiTestCase
             'name' => 'پسر تولدی',
             'gender' => 'male',
             'birth_date' => $birthday,
+            'sms_marketing_consent_at' => now('UTC'),
         ]);
         Customer::factory()->create([
             'name' => 'دختر تولدی',
@@ -37,12 +38,14 @@ class DiscountCampaignTest extends ApiTestCase
             'name' => 'پسر غیرتولدی',
             'gender' => 'male',
             'birth_date' => $otherDay,
+            'sms_marketing_consent_at' => now('UTC'),
         ]);
         Customer::factory()->create([
             'name' => 'بایگانی',
             'gender' => 'male',
             'birth_date' => $birthday,
             'archived_at' => now('UTC'),
+            'sms_marketing_consent_at' => now('UTC'),
         ]);
 
         $admin = User::factory()->admin()->create();
@@ -68,11 +71,12 @@ class DiscountCampaignTest extends ApiTestCase
 
     public function test_launch_campaign_issues_unique_single_use_coupons_and_personalized_sms(): void
     {
-        $first = Customer::factory()->create(['name' => 'زهرا محمدی', 'normalized_phone' => '09121230101']);
-        $second = Customer::factory()->create(['name' => 'سارا رضایی', 'normalized_phone' => '09121230102']);
+        $first = Customer::factory()->create(['name' => 'زهرا محمدی', 'normalized_phone' => '09121230101', 'sms_marketing_consent_at' => now('UTC')]);
+        $second = Customer::factory()->create(['name' => 'سارا رضایی', 'normalized_phone' => '09121230102', 'sms_marketing_consent_at' => now('UTC')]);
         $optedOut = Customer::factory()->create([
             'name' => 'مشتری لغو عضویت کرده',
             'normalized_phone' => '09121230103',
+            'sms_marketing_consent_at' => now('UTC'),
             'sms_marketing_opt_out_at' => now('UTC'),
         ]);
 
@@ -172,7 +176,7 @@ class DiscountCampaignTest extends ApiTestCase
 
     public function test_launch_campaign_requires_idempotency_key(): void
     {
-        Customer::factory()->create();
+        Customer::factory()->create(['sms_marketing_consent_at' => now('UTC')]);
         $this->actingAs(User::factory()->admin()->create());
 
         $this->withHeaders($this->sessionHeaders())
@@ -240,8 +244,8 @@ class DiscountCampaignTest extends ApiTestCase
 
     public function test_launch_sms_only_campaign_sends_messages_without_coupons(): void
     {
-        $first = Customer::factory()->create(['name' => 'علی کریمی', 'normalized_phone' => '09121230201', 'gender' => 'male']);
-        $second = Customer::factory()->create(['name' => 'مریم کریمی', 'normalized_phone' => '09121230202', 'gender' => 'female']);
+        $first = Customer::factory()->create(['name' => 'علی کریمی', 'normalized_phone' => '09121230201', 'gender' => 'male', 'sms_marketing_consent_at' => now('UTC')]);
+        $second = Customer::factory()->create(['name' => 'مریم کریمی', 'normalized_phone' => '09121230202', 'gender' => 'female', 'sms_marketing_consent_at' => now('UTC')]);
 
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
@@ -271,12 +275,13 @@ class DiscountCampaignTest extends ApiTestCase
 
     public function test_preview_supports_customer_segments(): void
     {
-        $loyal = Customer::factory()->create(['name' => 'مشتری وفادار', 'total_orders' => 7]);
-        Customer::factory()->create(['name' => 'مشتری تازه', 'total_orders' => 1]);
+        $loyal = Customer::factory()->create(['name' => 'مشتری وفادار', 'total_orders' => 7, 'sms_marketing_consent_at' => now('UTC')]);
+        Customer::factory()->create(['name' => 'مشتری تازه', 'total_orders' => 1, 'sms_marketing_consent_at' => now('UTC')]);
         $today = Carbon::now(config('otragh.timezone', 'Asia/Tehran'));
         Customer::factory()->create([
             'name' => 'مشتری تولدی',
             'birth_date' => $today->copy()->setYear(1991)->format('Y-m-d'),
+            'sms_marketing_consent_at' => now('UTC'),
         ]);
 
         $this->actingAs(User::factory()->admin()->create());
