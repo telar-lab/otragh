@@ -241,6 +241,12 @@ class CustomerReceiptTest extends ApiTestCase
             ->assertJsonPath('data.financial_summary.paid_amount', 0)
             ->assertJsonPath('data.financial_summary.outstanding_amount', 500_000);
 
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/customers/'.$customer->id.'/receipts')
+            ->assertOk()
+            ->assertJsonPath('data.allocated_total', 0)
+            ->assertJsonPath('data.unallocated_credit', 0);
+
         $this->assertDatabaseHas('customer_receipts', [
             'id' => $receiptId,
             'reversal_reason' => 'واریز اشتباه تکراری',
