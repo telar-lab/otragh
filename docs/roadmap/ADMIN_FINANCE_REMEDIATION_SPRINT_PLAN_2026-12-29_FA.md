@@ -197,3 +197,16 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 - حفظ کامل options و fulfillment در #378 زیرمجموعه #357 است؛ تا وقتی API POS optionها و delivery snapshot را حفظ/اعتبارسنجی نکند، حذف خاموش گزینه یا تبدیل delivery به pickup پذیرفته نیست.
 - #363: idempotency key رسید باید داخل transaction بعد از lock مشتری دوباره بررسی شود؛ reuse همان key برای مشتری دیگر رد شود؛ unique-key race باید به replay امن یا conflict کنترل‌شده تبدیل شود.
 - #270: payment_method تاریخی، مخصوصاً online بدون Payment ledger، اثبات پرداخت نیست؛ Legacy Unknown از بدهی و وصول قطعی جدا می‌ماند تا reconciliation مستند شود.
+
+
+---
+
+## Snapshot اجرای Sprint و Regression — 2026-12-30
+
+- پیشرفت تخمینی پیاده‌سازی ۱۲ Issue: **۴۷٫۵٪**؛ پذیرش مبتنی بر شواهد: حدود **۴۰٪**. breakdown و acceptance gates در [گزارش جامع Sprint/Regression](../admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md) ثبت شده است.
+- Sprint 0 هنوز در حال اجرا و پذیرفته‌نشده است: #269/#270/#358/#367/#374/#378/#381 باید از کد تا Staging/browser acceptance تکمیل شوند؛ #382 با PR #383 ادغام شده است.
+- Sprint 1: #360 adjustment ledger، #376 refund/void ledger، تکمیل #367 و #373 shift/Z-report.
+- Sprint 2: #372 RBAC و تکمیل #374 و #358.
+- Backend quality exact assessed head: #52617793703، ۲۲/۲۲ PASS. Staging-authenticated Admin SPA E2E در #52617793589 به‌دلیل نبود secrets در PR context اجرا نشده است؛ فقط syntax harness PASS است.
+- هیچ Production mutation، real SMS/payment/refund، یا deployment مجاز نیست. Production FROZEN / NO TOUCH.
+- هر مأموریت بعدی باید در انتهای متن تسک، Sprint & Regression Snapshot شامل درصد کل و تک‌Issue/PR، SHA دقیق، run IDها، وضعیت PASS/FAIL/SKIPPED، تست‌های اجرا/نشده، ایمنی، blockerها و ترتیب کارهای بعدی را درج کند.
