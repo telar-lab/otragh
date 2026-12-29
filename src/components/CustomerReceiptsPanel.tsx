@@ -187,7 +187,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
       ) : receipts.length === 0 ? (
         <p className="text-[10px] text-slate-400">هنوز دریافتی برای این مشتری ثبت نشده است.</p>
       ) : (
-        <ul className="space-y-1.5 max-h-40 overflow-auto pl-1">
+        <ul className="space-y-1.5 pl-1">
           {receipts.map((receipt) => (
             <li
               key={receipt.id}
@@ -232,7 +232,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
           <p className="text-amber-800 leading-relaxed">
             این مبالغ نه بدهی قطعی و نه وصول قطعی هستند. فقط برای بررسی نمایش داده می‌شوند؛ هیچ ثبت خودکاری انجام نمی‌شود.
           </p>
-          <ul className="max-h-24 overflow-auto space-y-0.5">
+          <ul className="space-y-0.5">
             {legacy.items.map((item) => (
               <li key={item.orderId} className="flex justify-between gap-2 text-amber-900">
                 <span>{item.orderNumber} · {item.createdAt ?? ''}</span>
