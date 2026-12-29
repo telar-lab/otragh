@@ -19,8 +19,11 @@ class SmsCampaignTest extends ApiTestCase
 {
     public function test_admin_can_create_dry_run_campaign(): void
     {
-        Customer::factory()->create();
-        Customer::factory()->create(['sms_marketing_opt_out_at' => now('UTC')]);
+        Customer::factory()->create(['sms_marketing_consent_at' => now('UTC')]);
+        Customer::factory()->create([
+            'sms_marketing_consent_at' => now('UTC'),
+            'sms_marketing_opt_out_at' => now('UTC'),
+        ]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         Bus::fake();
@@ -46,7 +49,7 @@ class SmsCampaignTest extends ApiTestCase
 
     public function test_loyal_segment_counts_repeat_customers_and_personalizes_body(): void
     {
-        Customer::factory()->create(['name' => 'علی محمدی', 'total_orders' => 5]);
+        Customer::factory()->create(['name' => 'علی محمدی', 'total_orders' => 5, 'sms_marketing_consent_at' => now('UTC')]);
         Customer::factory()->create(['name' => 'One order', 'total_orders' => 1]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
@@ -85,7 +88,7 @@ class SmsCampaignTest extends ApiTestCase
 
     public function test_admin_can_create_and_cancel_campaign(): void
     {
-        Customer::factory()->create();
+        Customer::factory()->create(['sms_marketing_consent_at' => now('UTC')]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
 
@@ -128,7 +131,7 @@ class SmsCampaignTest extends ApiTestCase
     }
     public function test_campaign_job_skips_a_customer_who_opts_out_after_queueing(): void
     {
-        $customer = Customer::factory()->create();
+        $customer = Customer::factory()->create(['sms_marketing_consent_at' => now('UTC')]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         Bus::fake();
