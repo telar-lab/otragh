@@ -4712,7 +4712,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {activeTab === 'history' && 'سوابق کل فروش و فیلتر زمانی'}
                     {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
                     {activeTab === 'club' && 'باشگاه مشتریان، کیوآر و پیشنهادهای ویژه'}
-                    {activeTab === 'coupons' && 'کدهای تخفیف و ارسال پیامک مناسبتی'}
+                    {activeTab === 'coupons' && 'مدیریت کمپین‌های بازاریابی، پیامک و کدهای تخفیف'}
                     {activeTab === 'logs' && 'لاگ‌های دیباگ سرور (staging)'}
                     {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
                   </>
