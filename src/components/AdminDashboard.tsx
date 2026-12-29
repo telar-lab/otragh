@@ -1947,7 +1947,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     saveAdminPosDraft(adminUserId, {
       customerId: selectedCustomerId,
-      items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+      items: posCart.map(({ menuItemId, quantity, options }) => ({ menuItemId, quantity, options })),
       idempotencyKey: posIdempotencyKey,
       paymentMethod: posPaymentMethod,
       isSnappfood: posIsSnappfood,
@@ -2873,7 +2873,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ? Math.min(item.quantity, menuItem.dailyStock)
         : item.quantity;
       if (quantity < item.quantity) unavailable.push(`${item.name} (موجودی کافی نیست)`);
-      return [{ menuItemId: menuItem.id, name: menuItem.name, price: menuItem.price, quantity, unit: menuItem.unit }];
+      const options = item.options ?? [];
+      const optionDelta = options.reduce((sum, option) => sum + option.priceDelta, 0);
+      return [{ menuItemId: menuItem.id, name: menuItem.name, price: menuItem.price + optionDelta, quantity, unit: menuItem.unit, options }];
     });
 
     if (reordered.length === 0) {
@@ -3719,6 +3721,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           items: posCart.map((it) => ({
             menu_item_id: Number(it.menuItemId),
             quantity: it.quantity,
+            options: (it.options ?? []).map((option) => ({ value_id: option.valueId })),
           })),
           payment_method: paymentMethod,
           settlement_terms: isPosDeferred ? 'deferred' : 'immediate',
