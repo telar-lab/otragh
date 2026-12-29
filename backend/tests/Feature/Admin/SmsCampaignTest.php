@@ -9,11 +9,11 @@ use App\Models\Customer;
 use App\Models\SmsCampaign;
 use App\Models\SmsMessage;
 use App\Models\User;
-use App\Services\Sms\SmsProvider;
 use App\Services\Legal\MarketingConsentService;
+use App\Services\Sms\SmsProvider;
 use Illuminate\Support\Facades\Bus;
-use Mockery;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\ApiTestCase;
 use Tests\Support\CreatesMarketingConsent;
 
@@ -135,6 +135,7 @@ class SmsCampaignTest extends ApiTestCase
             ->getJson('/api/v1/admin/sms/campaigns')
             ->assertForbidden();
     }
+
     public function test_campaign_job_skips_a_customer_who_opts_out_after_queueing(): void
     {
         $customer = Customer::factory()->create();
