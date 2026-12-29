@@ -332,3 +332,12 @@ Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/
 - خطای TypeScript در run #52614621913 مربوط به SHA قدیمی `5db12fc18b2de9c8ffb96d966cf7569422019887` است و نباید به‌عنوان وضعیت head فعلی گزارش شود.
 - موارد باز اصلی: #360، #372، #373، #376؛ تکمیل پذیرش #269، #270، #358، #367، #374، #378 و #381.
 - هیچ Merge/Deploy یا تغییر Production، ارسال واقعی SMS، پرداخت یا refund انجام نشده است.
+
+
+### اصلاح snapshot و یافته‌های تکمیلی — 2026-12-30
+
+- برآورد کل ۱۲ workstream به **۴۶٫۷٪** اصلاح شد؛ snapshot قبلی ۴۷٫۵٪ superseded است. پذیرش مبتنی بر شواهد حدود ۴۰٪ است.
+- #374: **۵۰٪**؛ مسیر demo-mode نیز بعد از ثبت مشتری جنسیت را نامشخص نگه می‌دارد و تست رگرسیون دارد.
+- #378: **۴۵٪**؛ mapper/API/backend هنوز delivery type، packaging، آدرس و schedule را کامل round-trip نمی‌کنند. Reorder در صورت نامشخص بودن نوع تحویل یا packaging اکنون fail-closed متوقف می‌شود تا pickup اشتباه ساخته نشود.
+- آخرین SHA ارزیابی‌شده: `55a5a98ed47c758ff57dc488d2c596e69890d978`. Backend quality #52630745161: ۲۲/۲۲ PASS. SPA harness #52630745195: syntax PASS؛ authenticated Staging E2E: SKIPPED.
+- جزئیات و جدول کامل: [گزارش Sprint/Regression](../admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md).
