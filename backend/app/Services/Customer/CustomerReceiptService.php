@@ -12,6 +12,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -37,26 +38,33 @@ final class CustomerReceiptService
             ? (string) $input['idempotency_key']
             : null;
 
-        if ($idempotencyKey !== null) {
-            $existing = CustomerReceipt::query()
-                ->where('customer_id', $customer->id)
-                ->where('idempotency_key', $idempotencyKey)
-                ->first();
-
-            if ($existing !== null) {
-                return ['receipt' => $existing->load('allocations'), 'created' => false];
-            }
-        }
-
         $amount = (int) $input['amount'];
         $receivedAt = isset($input['received_at'])
             ? Carbon::parse($input['received_at'], 'UTC')
             : Carbon::now('UTC');
 
-        return DB::transaction(function () use ($customer, $input, $actor, $amount, $receivedAt, $idempotencyKey): array {
+        try {
+            return DB::transaction(function () use ($customer, $input, $actor, $amount, $receivedAt, $idempotencyKey): array {
             // Serialize receipts for one customer so two operators cannot over-allocate
             // the same invoice balance at the same time.
             Customer::query()->whereKey($customer->id)->lockForUpdate()->firstOrFail();
+
+            if ($idempotencyKey !== null) {
+                $existing = CustomerReceipt::query()
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing !== null) {
+                    if ((int) $existing->customer_id !== (int) $customer->id) {
+                        throw ValidationException::withMessages([
+                            'idempotency_key' => ['کلید تکرار قبلاً برای مشتری دیگری استفاده شده است.'],
+                        ]);
+                    }
+
+                    return ['receipt' => $existing->load('allocations'), 'created' => false];
+                }
+            }
 
             $allocations = collect($input['allocations'])
                 ->map(fn (array $row): array => [
@@ -155,7 +163,35 @@ final class CustomerReceiptService
             );
 
             return ['receipt' => $receipt->load('allocations'), 'created' => true];
-        });
+            });
+        } catch (QueryException $exception) {
+            if ($idempotencyKey === null || ! $this->isIdempotencyUniqueViolation($exception)) {
+                throw $exception;
+            }
+
+            // A concurrent request with the same key may win the unique index
+            // after our transaction's first lookup. Resolve it as an idempotent replay.
+            $existing = CustomerReceipt::query()->where('idempotency_key', $idempotencyKey)->first();
+            if ($existing === null) {
+                throw $exception;
+            }
+
+            if ((int) $existing->customer_id !== (int) $customer->id) {
+                throw ValidationException::withMessages([
+                    'idempotency_key' => ['کلید تکرار قبلاً برای مشتری دیگری استفاده شده است.'],
+                ]);
+            }
+
+            return ['receipt' => $existing->load('allocations'), 'created' => false];
+        }
+    }
+
+    private function isIdempotencyUniqueViolation(QueryException $exception): bool
+    {
+        $message = strtolower($exception->getMessage());
+
+        return str_contains($message, 'customer_receipts_idempotency_key_unique')
+            || str_contains($message, 'customer_receipts.idempotency_key');
     }
 
     /**
