@@ -322,6 +322,7 @@ export interface Customer {
   smsMarketingConsentAt?: string | null;
   smsMarketingOptOutAt?: string | null;
   smsMarketingConsentSource?: string | null;
+  smsMarketingConsentIsCurrent?: boolean;
   gender?: 'male' | 'female' | string; // 'male' (آقا) or 'female' (خانم)
   birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵)
   notes?: string | null; // Customer administrative notes (max 500 chars, admin-only)
