@@ -8,9 +8,9 @@ interface AdminTableScrollerProps {
 /**
  * Scroll region for wide admin tables.
  *
- * Touch-sized screens use natural document scrolling vertically and native
- * horizontal pan on the table surface. Desktop keeps the bounded sticky-header
- * region. A mirrored horizontal rail stays above the table for precise control.
+ * Every viewport uses natural document scrolling vertically and native horizontal
+ * pan on the table surface. A mirrored horizontal rail stays above the table for
+ * precise control without trapping the operator inside a nested vertical scroller.
  */
 export function AdminTableScroller({ ariaLabel, children }: AdminTableScrollerProps) {
   const topRef = useRef<HTMLDivElement>(null);
