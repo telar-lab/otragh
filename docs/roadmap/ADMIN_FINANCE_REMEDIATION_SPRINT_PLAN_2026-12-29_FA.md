@@ -210,3 +210,16 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 
 ### Next action
 PR #353 را از Draft خارج و با Develop همگام کنید؛ سپس exact-head CI و review را تأیید کنید. بعد از Merge، Post-merge quality و trusted Staging SPA E2E را بررسی کرده و فقط پس از PASS، Backend Staging workflow را روی Develop dispatch کنید.
+
+
+## Re-audit checkpoint — 2026-12-29 23:55 +03:30
+
+- Re-audit confirms Sprint 0 is not accepted. PR #353 CI #52597584410 passed 22/22 on exact head cbb338aafd0189368c43c3f2acc6e1d03d63ed44, but PR remains OPEN/DRAFT, 168 commits ahead and 1 behind Develop 1cd366769ed3a573c9ca51e68cd52089fd90a0ed.
+- New blockers: #381 stale scroll E2E vs document-scroll CSS; #382 receipt idempotency key rotates on each submit; #378 reorder drops options/fulfillment; #269 workspace tab registry not persisted; #360 paid invoice financial edit still blocked; #367 ReportService still uses invoice method/order date for collection breakdown; #373 Z-report still uses full order totals and refunds=0.
+- Confirmed partial fixes: customer and sales-history pagination 10/page; duplicate customer profile link removed; receipt unit parser; customer receipt UI remains one invoice allocation at a time.
+- Marketing UX #358 remains unresolved: UI naming is still coupon/SMS blend and campaign/template title share state. Customer issue #374 remains unresolved for null gender, churn and financial columns.
+- Full repository tree: 757 blobs; 25 components, 33 API modules, 35 frontend tests, 22 Admin controllers, 52 services, 47 models, 48 migrations, 3 route files. This is inventory only; line-by-line audit and browser screenshot/runtime QA remain IN PROGRESS.
+- PR #380 exact-head CI #52599613222 SUCCESS. deploy/staging and deploy/production remain at 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0; no new release. Production FROZEN / NO TOUCH.
+
+### Updated Sprint 0 exit criteria
+Do not accept Sprint 0 until #353 is Ready/synced/reviewed/merged; #381 trusted mobile/desktop E2E passes; #269 refresh restoration, #378 faithful reorder and #382 safe receipt retry pass; outstanding financial blockers affecting invoice balance/collections are triaged and their scope is explicit; post-merge Develop CI and official Staging Runtime QC are green with evidence.
