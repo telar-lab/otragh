@@ -7,6 +7,7 @@ use App\Enums\SmsMessageStatus;
 use App\Models\SmsCampaign;
 use App\Models\SmsMessage;
 use App\Services\Sms\SmsProvider;
+use App\Services\Legal\MarketingConsentService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
@@ -26,7 +27,7 @@ final class ProcessSmsCampaignJob implements ShouldQueue
 
     public function __construct(public readonly int $smsCampaignId) {}
 
-    public function handle(SmsProvider $provider): void
+    public function handle(SmsProvider $provider, MarketingConsentService $marketingConsent): void
     {
         $campaign = SmsCampaign::query()->find($this->smsCampaignId);
         if ($campaign === null || $campaign->status === SmsCampaignStatus::Cancelled) {
@@ -40,13 +41,13 @@ final class ProcessSmsCampaignJob implements ShouldQueue
             ->where('sms_campaign_id', $campaign->id)
             ->where('status', SmsMessageStatus::Pending->value)
             ->with('customer')
-            ->chunkById($chunkSize, function (Collection $messages) use ($provider, $campaign): void {
+            ->chunkById($chunkSize, function (Collection $messages) use ($provider, $campaign, $marketingConsent): void {
                 if ($campaign->fresh()?->status === SmsCampaignStatus::Cancelled) {
                     return;
                 }
 
                 foreach ($messages as $message) {
-                    $this->sendOne($message, $provider, $campaign->message);
+                    $this->sendOne($message, $provider, $campaign->message, $marketingConsent);
                 }
             });
 
@@ -77,14 +78,13 @@ final class ProcessSmsCampaignJob implements ShouldQueue
         $campaign->save();
     }
 
-    private function sendOne(SmsMessage $message, SmsProvider $provider, ?string $campaignMessage): void
+    private function sendOne(SmsMessage $message, SmsProvider $provider, ?string $campaignMessage, MarketingConsentService $marketingConsent): void
     {
         $customer = $message->customer;
         if (
             $customer === null
             || $customer->archived_at !== null
-            || $customer->sms_marketing_consent_at === null
-            || $customer->sms_marketing_opt_out_at !== null
+            || ! $marketingConsent->hasActiveConsent($customer)
             || $customer->normalized_phone !== $message->normalized_phone
         ) {
             $message->forceFill([
