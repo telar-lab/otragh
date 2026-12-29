@@ -1,3 +1,12 @@
+## [Unreleased / In progress] — Sprint Plan و بسته اصلاحات Admin/Finance — 2026-12-29
+
+- برنامه اجرایی شش Sprint برای تثبیت پنل، سلامت مالی، CRM/Marketing، حسابداری/موجودی، آمادگی Business Platform و پذیرش نهایی ثبت شد: docs/roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md.
+- PR #353 هنوز در حال توسعه و منتظر CI کامل روی SHA نهایی است؛ این یادداشت اعلام انتشار یا تکمیل قابلیت نیست.
+- اصلاحات شاخه PR شامل اسکرول/صفحه‌بندی، تبدیل مبلغ دریافت، تفکیک تاریخ فاکتور از تاریخ وصول در Dashboard، گیت رضایت پیامک و ثبت تاریخچه Consent است. همه موارد تا Merge و Staging QC در وضعیت Unreleased باقی می‌مانند.
+
+
+---
+
 ## [Unreleased] — رفع ریشه‌ای ۴۰۴ ناوبری بین تب‌های پنل و چند POS هم‌زمان (#269) — 2026-12-28
 
 - **به‌روزرسانی امنیتی:** advisory تازهٔ `masterminds/html5` (`PKSA-6wck-thwd-6py1`) با ارتقای `2.13.0` به `2.13.1` و advisoryهای `egulias/email-validator` (`PKSA-q5t3-8g8c-p7t9` و `PKSA-vkg8-98zx-4wms`) با ارتقای `4.0.5` به `4.0.7` در `backend/composer.lock` رفع شدند؛ `composer audit` پاک است.
