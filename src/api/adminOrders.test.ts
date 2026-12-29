@@ -30,3 +30,39 @@ describe('mapAdminOrder customer identity snapshot', () => {
     assert.equal(order.membershipCode, '8001');
   });
 });
+
+
+describe('mapAdminOrder item option snapshots', () => {
+  it('preserves option and value IDs with their display snapshots for safe reorder', () => {
+    const order = mapAdminOrder({
+      id: 43,
+      order_number: '10043',
+      status: 'confirmed',
+      payment_method: 'cash',
+      subtotal: 135000,
+      discount_amount: 0,
+      tax_amount: 0,
+      delivery_fee: 0,
+      total_amount: 135000,
+      customer_id: 7,
+      items: [{
+        id: 9,
+        menu_item_id: 22,
+        name: 'غذای آزمایشی',
+        unit_price: 135000,
+        quantity: 1,
+        options: [
+          { option_id: 5, value_id: 11, option_key: 'sauce', option_name: 'سس', value_name: 'تند', price_delta: 20000 },
+          { option_id: 5, value_id: 12, option_key: 'sauce', option_name: 'سس', value_name: 'دودی', price_delta: 15000 },
+        ],
+      }],
+      version: 1,
+      created_at: '2026-12-19T10:00:00Z',
+    } as ApiAdminOrder);
+
+    assert.deepEqual(order.items[0].options, [
+      { optionId: 5, valueId: 11, optionKey: 'sauce', optionName: 'سس', valueName: 'تند', priceDelta: 20000 },
+      { optionId: 5, valueId: 12, optionKey: 'sauce', optionName: 'سس', valueName: 'دودی', priceDelta: 15000 },
+    ]);
+  });
+});
