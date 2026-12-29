@@ -464,4 +464,26 @@ class AdminCustomerManagementTest extends ApiTestCase
 
         return $order->fresh();
     }
+    public function test_admin_customer_resource_exposes_marketing_consent_and_opt_out_status(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create([
+            'name' => 'مشتری رضایت‌داده',
+            'sms_marketing_consent_at' => now('UTC'),
+            'sms_marketing_consent_source' => 'profile',
+            'sms_marketing_opt_out_at' => null,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers');
+
+        $response->assertOk()
+            ->assertJsonPath('data.0.id', $customer->id)
+            ->assertJsonPath('data.0.sms_marketing_consent_source', 'profile')
+            ->assertJsonPath('data.0.sms_marketing_opt_out_at', null);
+
+        $this->assertNotNull($response->json('data.0.sms_marketing_consent_at'));
+    }
+
 }
