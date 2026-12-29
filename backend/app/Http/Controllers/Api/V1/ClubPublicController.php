@@ -44,7 +44,7 @@ final class ClubPublicController extends Controller
     public function qr(string $token): JsonResponse
     {
         $settings = ClubSetting::current();
-        if (!$settings->is_enabled) {
+        if (! $settings->is_enabled) {
             abort(404);
         }
 
