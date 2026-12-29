@@ -2891,6 +2891,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     const reorderContext = buildAdminReorderContext(sourceOrder);
+    if (!reorderContext.fulfillmentRestorable) {
+      alert('نوع تحویل یا بسته‌بندی این فاکتور از اطلاعات فعلی سرور قابل بازیابی نیست. برای جلوگیری از ثبت سفارش با تنظیمات اشتباه، سفارش مجدد متوقف شد.');
+      return;
+    }
     const reorderCust = customers.find(c => c.id === reorderContext.customerId) ?? null;
 
     // Focus/restore the destination workspace first. Restoring it after setting
