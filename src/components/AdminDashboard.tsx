@@ -36,6 +36,7 @@ import {
   tabLabel,
   type AdminWorkspaceTab,
 } from '../api/adminWorkspaceTabs';
+import { readAdminWorkspace, saveAdminWorkspace } from '../api/adminWorkspaceStorage';
 import {
   createEmptyPosInstance,
   deletePosInstance,
@@ -317,19 +318,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   );
   const displayUnit = resolveDisplayMoneyUnit(settings);
   const initialAdminSection: AdminTab = route.adminTab || 'reports';
-  const [activeTab, setActiveTab] = useState<AdminTab>(initialAdminSection);
+  const [initialWorkspaceSnapshot] = useState(() => readAdminWorkspace(adminUserId, initialAdminSection));
+  const initialWorkspaceSection = sectionOfTab(initialWorkspaceSnapshot.tabs, initialWorkspaceSnapshot.activeTabId) ?? initialAdminSection;
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialWorkspaceSection);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
   const [dashboardApi, setDashboardApi] = useState<AdminDashboardData | null>(null);
   const [dashboardApiFailed, setDashboardApiFailed] = useState(false);
 
   // Browser-style Multi-Tab Workspace state. A tab is a unique instance, not a
   // section, so several POS workspaces can stay open side by side (#269).
-  const [workspaceTabs, setWorkspaceTabs] = useState<AdminWorkspaceTab[]>(() => [
-    { id: `${initialAdminSection}-1`, section: initialAdminSection },
-  ]);
-  const [activeTabId, setActiveTabId] = useState<string>(() => `${initialAdminSection}-1`);
-  const [isNewTabScreen, setIsNewTabScreen] = useState<boolean>(false);
+  const [workspaceTabs, setWorkspaceTabs] = useState<AdminWorkspaceTab[]>(() => initialWorkspaceSnapshot.tabs);
+  const [activeTabId, setActiveTabId] = useState<string>(() => initialWorkspaceSnapshot.activeTabId);
+  const [isNewTabScreen, setIsNewTabScreen] = useState<boolean>(() => initialWorkspaceSnapshot.isNewTabScreen);
   const [showNewTabPicker, setShowNewTabPicker] = useState<boolean>(false);
+  useEffect(() => {
+    saveAdminWorkspace(adminUserId, { tabs: workspaceTabs, activeTabId: workspaceTabs.length === 0 && isNewTabScreen ? '' : activeTabId, isNewTabScreen });
+  }, [adminUserId, workspaceTabs, activeTabId, isNewTabScreen]);
+
   const [draggedTab, setDraggedTab] = useState<string | null>(null);
   const [dragOverTab, setDragOverTab] = useState<string | null>(null);
   const newTabPickerRef = useRef<HTMLDivElement | null>(null);
