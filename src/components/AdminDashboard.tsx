@@ -4127,7 +4127,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const getGenderTitle = (gender?: string): string => {
     if (gender === 'female') return 'خانم';
     if (gender === 'male') return 'آقا';
-    return 'آقا/خانم';
+    return 'مشتری';
   };
 
   const formatSmsTextForCustomer = (template: string, customer: Partial<Customer>): string => {
