@@ -92,11 +92,6 @@ final class ReportService
             $paidByMethod[$method] += (int) $amount;
         }
 
-        if (! empty($filters['payment_method'])) {
-            $selectedMethod = (string) $filters['payment_method'];
-            $paidByMethod = [$selectedMethod => $paidByMethod[$selectedMethod] ?? 0];
-        }
-
         $paidByMethod = array_filter($paidByMethod, static fn (int $amount): bool => $amount > 0);
 
         $totals = [
