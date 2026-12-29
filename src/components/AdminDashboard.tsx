@@ -2819,8 +2819,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       alert(`هیچ‌یک از اقلام سفارش «${sourceOrder.orderNumber}» در حال حاضر قابل سفارش نیست.`);
       return;
     }
-    const reorderCust = customers.find(c => c.id === order.customerId) ?? null;
-    setSelectedCustomerId(order.customerId);
+
+    const reorderCust = customers.find(c => c.id === sourceOrder.customerId) ?? null;
+
+    // Focus/restore the destination workspace first. Restoring it after setting
+    // the copied order used to overwrite the new cart with that tab's stale draft.
+    focusAdminBrowserTab('pos');
+
+    setSelectedCustomerId(sourceOrder.customerId);
     setSelectedPosCustomer(reorderCust);
     setPosCart(reordered);
     setPosDiscountMode('amount');
@@ -2828,8 +2834,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountInput('');
     setPosDiscountError(null);
     setPosDiscountPercent(0);
-    setPosPaymentMethod(order.paymentMethod);
-    focusAdminBrowserTab('pos');
+    setPosPaymentMethod(sourceOrder.paymentMethod);
+    setPosDeferredSettlement(false);
+    setPosInitialPayment(0);
+    setPosInitialPaymentInput('');
+    setPosInitialPaymentError(null);
+    setPosIsSnappfood(false);
+    setPosCouponCode('');
+    setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
+    setPosCustomerActiveDiscount(null);
+    setPosDeliveryType('pickup');
+    setPosDeliveryFee(0);
+    setPosDeliveryFeeInput('0');
+    setPosDeliveryFeeError(null);
+    setPosPackagingType('none');
+    setPosIdempotencyKey(createIdempotencyKey('pos'));
+
     if (unavailable.length > 0) {
       alert(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
     }
