@@ -70,11 +70,22 @@ class DiscountCampaignTest extends ApiTestCase
     {
         $first = Customer::factory()->create(['name' => 'زهرا محمدی', 'normalized_phone' => '09121230101']);
         $second = Customer::factory()->create(['name' => 'سارا رضایی', 'normalized_phone' => '09121230102']);
-        Customer::factory()->create(['name' => 'مشتری خارج لیست', 'normalized_phone' => '09121230103']);
+        $optedOut = Customer::factory()->create([
+            'name' => 'مشتری لغو عضویت کرده',
+            'normalized_phone' => '09121230103',
+            'sms_marketing_opt_out_at' => now('UTC'),
+        ]);
 
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         Bus::fake();
+
+        $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/discount-codes/campaign-preview', [
+                'target' => ['mode' => 'selected', 'customer_ids' => [$first->id, $second->id, $optedOut->id]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.count', 2);
 
         $response = $this->withHeaders([
             ...$this->sessionHeaders(),
@@ -87,7 +98,7 @@ class DiscountCampaignTest extends ApiTestCase
             'message' => 'سلام {نام}، کد {کد} با {درصد} درصد تخفیف تا {روز} روز اعتبار دارد. اعتبار تا {اعتبار_تا} - {مناسبت}',
             'target' => [
                 'mode' => 'selected',
-                'customer_ids' => [$first->id, $second->id],
+                'customer_ids' => [$first->id, $second->id, $optedOut->id],
             ],
         ]);
 
