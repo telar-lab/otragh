@@ -109,6 +109,7 @@ import { validateAdminCoupon } from '../api/discountCodes';
 import {
   isValidSale,
   normalizeSolarDate,
+  solarDateToGregorianISO,
   extractOrderSolarDate,
   computeDailyReportData,
   getTehranTodayDate,
@@ -1602,11 +1603,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     if (!isApiConnected || !isReportsViewActive) return;
-    if (dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
-      setDashboardApi(null);
-      setDashboardApiFailed(false);
-      return;
-    }
     let cancelled = false;
     setDashboardApi(null);
     setDashboardApiFailed(false);
@@ -1617,10 +1613,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       last7: '7d',
       last30: '30d',
     };
+    const usesSolarDateRange = dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom';
+    const rangeParam = usesSolarDateRange ? 'custom' : rangeMap[dashboardDateFilter];
+    const fromParam = dashboardDateFilter === 'single_day'
+      ? solarDateToGregorianISO(appliedDashboardSingleDate)
+      : dashboardDateFilter === 'custom'
+        ? solarDateToGregorianISO(appliedDashboardStartDate)
+        : undefined;
+    const toParam = dashboardDateFilter === 'single_day'
+      ? fromParam
+      : dashboardDateFilter === 'custom'
+        ? solarDateToGregorianISO(appliedDashboardEndDate)
+        : undefined;
+
+    if (usesSolarDateRange && (!fromParam || !toParam)) {
+      setDashboardApiFailed(true);
+      return;
+    }
+
     (async () => {
       try {
-        const rangeParam = rangeMap[dashboardDateFilter];
-        const data = await fetchAdminDashboard(rangeParam);
+        const data = await fetchAdminDashboard(rangeParam, fromParam ?? undefined, toParam ?? undefined);
         if (!cancelled) setDashboardApi(data);
       } catch {
         if (!cancelled) {
@@ -1630,7 +1643,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, [isApiConnected, isReportsViewActive, dashboardDateFilter]);
+  }, [
+    isApiConnected,
+    isReportsViewActive,
+    dashboardDateFilter,
+    appliedDashboardSingleDate,
+    appliedDashboardStartDate,
+    appliedDashboardEndDate,
+  ]);
 
   const { isLoading: isAddingCategory, execute: handleAddCategory } = useAsyncAction(async () => {
     const name = newCategoryNameInput.trim();
@@ -2990,21 +3010,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const stats = useMemo(() => {
     if (!dashboardApi) return localStats;
 
-    if (dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
-      return localStats;
-    }
-
-    const isAllTime = dashboardDateFilter === 'all';
     const apiSales = dashboardApi.sales?.total_amount ?? 0;
     const apiOrders = dashboardApi.sales?.orders_count ?? 0;
-    const effectiveSales = isAllTime ? apiSales : apiSales > 0 ? apiSales : localStats.totalSales;
-    const effectiveOrders = isAllTime ? apiOrders : apiOrders > 0 ? apiOrders : localStats.totalOrdersCount;
-    const effectiveAvg = isAllTime
-      ? (dashboardApi.sales?.average_ticket ?? 0)
-      : (dashboardApi.sales?.average_ticket && dashboardApi.sales.average_ticket > 0
-        ? dashboardApi.sales.average_ticket
-        : (effectiveOrders > 0 ? Math.round(effectiveSales / effectiveOrders) : localStats.averageTicket));
-
     const fallbackApiItems = (dashboardApi.top_items || []).map((t) => ({
       menuItemId: String(t.menu_item_id ?? t.name),
       name: t.name,
@@ -3019,23 +3026,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     return {
       ...localStats,
-      totalSales: effectiveSales,
-      totalOrdersCount: effectiveOrders,
-      salesCash: isAllTime ? (dashboardApi.payments?.by_method?.cash ?? 0) : localStats.salesCash,
-      salesPOS: isAllTime ? (dashboardApi.payments?.by_method?.pos ?? 0) : localStats.salesPOS,
-      salesOnline: isAllTime ? (dashboardApi.payments?.by_method?.online ?? 0) : localStats.salesOnline,
-      salesCardToCard: isAllTime ? (dashboardApi.payments?.by_method?.card_to_card ?? 0) : localStats.salesCardToCard,
-      completedOrdersCount: isAllTime ? (dashboardApi.orders?.completed_count ?? 0) : localStats.completedOrdersCount,
-      pendingOrdersCount: isAllTime ? (dashboardApi.orders?.pending_count ?? 0) : localStats.pendingOrdersCount,
-      averageTicket: effectiveAvg,
-      totalCustomersCount: isAllTime
-        ? (dashboardApi.customers?.new_count ?? 0)
-        : (dashboardApi.customers?.new_count || localStats.totalCustomersCount),
-      topItems: isAllTime
-        ? fallbackApiItems
-        : (localStats.topItems.length > 0 ? localStats.topItems : fallbackApiItems),
+      totalSales: apiSales,
+      totalOrdersCount: apiOrders,
+      // These totals come from confirmed Payment rows filtered by paid_at,
+      // not from an invoice's payment_method × total_amount.
+      salesCash: dashboardApi.payments?.by_method?.cash ?? 0,
+      salesPOS: dashboardApi.payments?.by_method?.pos ?? 0,
+      salesOnline: dashboardApi.payments?.by_method?.online ?? 0,
+      salesCardToCard: dashboardApi.payments?.by_method?.card_to_card ?? 0,
+      completedOrdersCount: dashboardApi.orders?.completed_count ?? 0,
+      pendingOrdersCount: dashboardApi.orders?.pending_count ?? 0,
+      averageTicket: dashboardApi.sales?.average_ticket ?? 0,
+      totalCustomersCount: dashboardApi.customers?.new_count ?? 0,
+      topItems: fallbackApiItems,
     };
-  }, [dashboardApi, localStats, dashboardDateFilter, soldItemsSortBy, customers.length, orders.length]);
+  }, [dashboardApi, localStats, soldItemsSortBy]);
 
   useEffect(() => {
     setSoldItemsPage(1);
