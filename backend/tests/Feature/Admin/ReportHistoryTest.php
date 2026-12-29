@@ -142,7 +142,7 @@ class ReportHistoryTest extends ApiTestCase
             ]);
         $receiptResponse->assertCreated();
 
-        $receiptPayment = Payment::query()->where('order_id', $deferredOrder->id)->firstOrFail();
+        $receiptPayment = Payment::query()->where('order_id', $deferredOrder->id)->where('provider', 'manual_receipt')->firstOrFail();
         $oldInvoiceDate = $receiptDate->copy()->subDays(60);
         Order::query()->whereKey($deferredOrder->id)->update([
             'created_at' => $oldInvoiceDate->copy()->utc(),
@@ -163,7 +163,7 @@ class ReportHistoryTest extends ApiTestCase
             ->assertJsonPath('data.sales.total_amount', 0)
             ->assertJsonPath('data.payments.paid_amount', $expectedCollected)
             ->assertJsonPath('data.payments.by_method.cash', $expectedCollected)
-            ->assertJsonPath('data.payments.by_method.online', 0);
+            ->assertJsonMissingPath('data.payments.by_method.online');
     }
 
 }
