@@ -4,16 +4,16 @@
 **Repository:** `telar-lab/otragh`  
 **Active PR:** [#387](https://github.com/telar-lab/otragh/pull/387)  
 **Base:** `develop`  
-**PR head:** `c535f3496aaa35c5c513252e52edd26c247f2ca3`  
+**Initial code baseline head:** `c535f3496aaa35c5c513252e52edd26c247f2ca3`  
 **Develop base:** `1c01447c70feec621f14e3c7c315daecfb8f50a1`
 
 ## Executive status
 
 - Overall remediation progress across the 12 tracked workstreams: **46.7% implementation progress (estimated, equally weighted by issue)**.
 - Evidence-backed acceptance progress is lower: **approximately 38–40%**. Code present is not equivalent to user-acceptance completion; staging/browser/device evidence remains outstanding.
-- PR #387 is **OPEN / DRAFT / unmerged**, 72 changed files, 53 commits.
-- Current exact-head Backend quality workflow on `c535f3496aaa35c5c513252e52edd26c247f2ca3`: **PASS**. All 22 quality steps passed, including frontend type-check, unit tests, production build, backend quality, MySQL/InnoDB idempotency/replay, payment concurrency, Admin session persistence, and dependency audit.
-- Current exact-head Staging Admin SPA workflow: E2E harness syntax validation **PASS**; authenticated Chromium/Firefox against Staging **SKIPPED** because the pull-request workflow has no Staging credentials. This is not a browser E2E pass.
+- PR #387 is **OPEN / DRAFT / unmerged**, 77 changed files, 73 commits.
+- Initial code-baseline Backend quality workflow on `c535f3496aaa35c5c513252e52edd26c247f2ca3`: **PASS**. All 22 quality steps passed, including frontend type-check, unit tests, production build, backend quality, MySQL/InnoDB idempotency/replay, payment concurrency, Admin session persistence, and dependency audit.
+- Initial code-baseline Staging Admin SPA workflow: E2E harness syntax validation **PASS**; authenticated Chromium/Firefox against Staging **SKIPPED** because the pull-request workflow has no Staging credentials. This is not a browser E2E pass.
 - A previous Backend quality run (#52614621913) failed at an older head `5db12fc18b2de9c8ffb96d966cf7569422019887` with TypeScript parser errors. It is superseded by the successful exact-current-head run #52617793703; do not report the old failure as current.
 - No merge, Staging deployment, Production deployment, real SMS, real payment/refund, or Production data mutation was performed in this snapshot.
 
@@ -139,3 +139,11 @@ Production must remain untouched. No real SMS, payment, refund, settlement, data
 - #378 revised to **45% implementation** after source inspection found the Admin API mapper/create contract and backend POS service do not fully round-trip delivery type, packaging, address and schedule metadata. Reorder now fails closed if delivery type or packaging cannot be restored; full persistence/mapping remains open.
 - Recalculated overall implementation across the 12 tracked workstreams: **46.7%** (equal-weight conservative estimates). Evidence-backed acceptance remains approximately **40%** because authenticated Staging E2E and physical-device regression are outstanding.
 - Current branch refs verified: `develop=1c01447c70feec621f14e3c7c315daecfb8f50a1`; `deploy/staging=3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; `deploy/production=3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. No merge or deployment occurred; Production untouched.
+
+
+## Latest PR head verification before this report synchronization — 2026-12-30
+
+- PR #387 head: `9ef6809c50ceab3c2ca81cf67ff7cc6efc1e018a`; 77 changed files, 73 commits (2,830 additions / 720 deletions). State: OPEN / DRAFT / unmerged.
+- Exact-head Backend quality [#52631279771](https://github.com/telar-lab/otragh/actions/runs/52631279771): **PASS, all 22 steps**. This exact PR head passed type-check, unit tests, production build, backend quality, MySQL idempotency/replay, payment concurrency, Admin session persistence and dependency audit.
+- Exact-head Staging Admin SPA [#52631279762](https://github.com/telar-lab/otragh/actions/runs/52631279762): workflow **SUCCESS**; E2E harness syntax **PASS**; authenticated Chromium/Firefox Staging E2E **SKIPPED** (no Staging credentials in pull_request context).
+- This report synchronization itself advances the PR head; the new report-only head must receive its own exact-SHA CI check before merge. No code change is implied by this report-only commit.
