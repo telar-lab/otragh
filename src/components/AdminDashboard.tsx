@@ -347,7 +347,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     menu: 'مدیریت منوی غذاها',
     sms: 'پنل پیامک تبلیغاتی',
     club: 'باشگاه مشتریان',
-    coupons: 'کدهای تخفیف',
+    coupons: 'بازاریابی و کمپین‌ها',
     logs: 'لاگ‌های دیباگ',
     settings: 'تنظیمات فروشگاه',
   };
