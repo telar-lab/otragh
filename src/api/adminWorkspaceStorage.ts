@@ -18,7 +18,7 @@ export function adminWorkspaceStorageKey(adminUserId: string): string {
 }
 
 function validTabs(value: unknown): AdminWorkspaceTab[] | null {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 12) return null;
+  if (!Array.isArray(value) || value.length > 12) return null;
   const ids = new Set<string>();
   const tabs: AdminWorkspaceTab[] = [];
   for (const candidate of value) {
@@ -58,8 +58,8 @@ export function readAdminWorkspace(
       || !Number.isFinite(item.updatedAt) || item.updatedAt > now + 300000
       || now - item.updatedAt > ADMIN_WORKSPACE_TTL_MS || !tabs
       || typeof item.activeTabId !== 'string'
-      || !tabs.some(tab => tab.id === item.activeTabId)
-      || typeof item.isNewTabScreen !== 'boolean') return fallback;
+      || typeof item.isNewTabScreen !== 'boolean'
+      || (tabs.length === 0 ? (!item.isNewTabScreen || item.activeTabId !== '') : !tabs.some(tab => tab.id === item.activeTabId))) return fallback;
     return { version: 1, updatedAt: item.updatedAt, tabs, activeTabId: item.activeTabId, isNewTabScreen: item.isNewTabScreen };
   } catch { return fallback; }
 }
@@ -74,7 +74,7 @@ export function saveAdminWorkspace(
 ): void {
   if (!adminUserId || !storage) return;
   const tabs = validTabs(snapshot.tabs);
-  if (!tabs || !tabs.some(tab => tab.id === snapshot.activeTabId)) return;
+  if (!tabs || (tabs.length === 0 ? (!snapshot.isNewTabScreen || snapshot.activeTabId !== '') : !tabs.some(tab => tab.id === snapshot.activeTabId))) return;
   try {
     storage.setItem(adminWorkspaceStorageKey(adminUserId), JSON.stringify({
       version: 1, updatedAt: now, tabs, activeTabId: snapshot.activeTabId,
