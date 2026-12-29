@@ -2928,7 +2928,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت و تخصیص‌های فاکتور قبلی منتقل نشده‌اند؛ وضعیت تسویه و روش پرداخت را دوباره بررسی و تأیید کنید.',
     ];
     if (unavailable.length > 0) {
-      reorderNotices.push(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
+      reorderNotices.push(`برخی اقلام به دلیل تغییر موجودی، در دسترس نبودن کالا یا قابل‌بازیابی نبودن گزینه‌های تاریخی منتقل نشدند: ${unavailable.join('، ')}`);
     }
     alert(reorderNotices.join('\n'));
   };
