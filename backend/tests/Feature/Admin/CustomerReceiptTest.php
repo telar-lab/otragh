@@ -140,7 +140,6 @@ class CustomerReceiptTest extends ApiTestCase
         $this->assertDatabaseHas('payments', ['order_id' => $second->id, 'amount' => 150_000, 'provider' => 'manual_receipt']);
     }
 
-
     public function test_allocation_above_remaining_balance_is_rejected(): void
     {
         $admin = User::factory()->admin()->create();
