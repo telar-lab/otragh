@@ -6838,8 +6838,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <td className="p-4">
                         {cust.smsMarketingOptOutAt ? (
                           <span className="inline-flex px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-extrabold">لغو عضویت</span>
+                        ) : cust.smsMarketingConsentIsCurrent ? (
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">رضایت معتبر</span>
                         ) : cust.smsMarketingConsentAt ? (
-                          <span className="inline-flex px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">رضایت فعال</span>
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-extrabold">نیازمند تأیید</span>
                         ) : (
                           <span className="inline-flex px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-bold">رضایت ثبت نشده</span>
                         )}
