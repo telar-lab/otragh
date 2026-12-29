@@ -1,14 +1,3 @@
-> ## اولویت جاری محصول — Admin/Finance remediation — 2026-12-29
->
-> برنامه اجرایی و Sprintها در [Sprint Plan جامع پنل و هسته مالی](roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md) ثبت شده است. ترتیب فعلی: Sprint 0 تثبیت باگ‌های Release اخیر؛ Sprint 1 سلامت مالی و اسناد دوطرفه؛ Sprint 2 مشتری و بازاریابی؛ Sprint 3 حسابداری/موجودی/COGS؛ Sprint 4 آمادگی Business Platform؛ Sprint 5 ممیزی UX و پذیرش Staging.
->
-> وضعیت مبنا: Sprint 0 در جریان (PR #353 باز/Draft و Backend Pint هنوز fail)، Sprintهای 1 تا 5 برنامه‌ریزی‌شده و شروع‌نشده، 0 Sprint پذیرفته‌شده روی Staging. ممیزی Browser کامل نشده است.
->
-> این اولویت جدید، ترتیب قدیمی فازهای پایین سند را برای این مأموریت supersede می‌کند. Production و deploy/production همچنان FROZEN / NO TOUCH هستند؛ هیچ Release یا QC از روی برنامه به‌تنهایی استنتاج نمی‌شود.
-
-
----
-
 > ## اولویت اجرایی تأییدشده — 2026-12-03
 >
 > **P0 — Release Integrity / Staging Gate (بدون انتشار یا Migration غیرمجاز):**
