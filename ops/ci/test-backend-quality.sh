@@ -132,7 +132,7 @@ echo "Approved /255 QR landing page source checks passed"
 (
   cd "$backend_dir"
 
-  # Verbose output keeps the exact fixer diagnostics visible when the gate fails.
+  # Verbose output keeps exact fixer diffs visible; CI remains read-only and never auto-fixes code.
   echo "Running Pint"
   php vendor/bin/pint --test -v
 
