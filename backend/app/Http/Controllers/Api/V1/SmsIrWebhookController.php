@@ -17,7 +17,7 @@ final class SmsIrWebhookController extends Controller
     public function __invoke(Request $request, MarketingConsentService $consents): JsonResponse
     {
         $secret = config('services.smsir.webhook_secret');
-        if (!is_string($secret) || $secret === '') {
+        if (! is_string($secret) || $secret === '') {
             return ApiResponse::error('SMS.ir webhook authentication is not configured.', 'WEBHOOK_AUTH_NOT_CONFIGURED', 503);
         }
 
