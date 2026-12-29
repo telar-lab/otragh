@@ -113,6 +113,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   if (options.mobile) {
     if (browserName !== 'chromium') throw new Error('Touch drag validation is configured for Chromium mobile only.');
     const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     await session.send('Input.dispatchTouchEvent', {
       type: 'touchStart', touchPoints: [{ x: startX, y: pointY, id: 1 }],
     });
@@ -120,6 +121,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
       type: 'touchMove', touchPoints: [{ x: startX - 180, y: pointY, id: 1 }],
     });
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await session.detach();
   } else {
     await page.mouse.move(startX, pointY);
