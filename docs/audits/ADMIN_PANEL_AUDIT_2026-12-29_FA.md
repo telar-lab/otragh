@@ -283,7 +283,7 @@ Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/
 - پس از refresh، تب‌های دوم/سوم ناپدید و draftهایشان orphan می‌شوند. باید tab registry و activeTabId به‌صورت versioned/validated و scoped به adminUserId ذخیره شوند و E2E بازیابی ۲–۳ تب مستقل اجرا شود.
 
 ### 10.9 وضعیت PR #353 و CI در زمان تکمیل appendix
-- آخرین head مشاهده‌شده: `f0b11dd...`; چند CI run به‌علت pushهای جدید لغو شده‌اند.
+- آخرین head مشاهده‌شده در 2026-12-29 17:24 UTC: `c663a195ad6046446d5af2a1b3e3d1be92002ac4`؛ برای این SHA هنوز run کامل ثبت نشده و چند CI run قبلی به‌علت pushهای جدید لغو شده‌اند.
 - CI روی SHA قبلی #52573215297 بعد از typecheck به دو unit-test ساختاری/brittle برخورد کرد؛ یکی به دلیل generic type parameter جدید در paginateReportItems و دیگری به دلیل className width متفاوت در AdminTableScroller.
 - Fix TypeScript narrowing به‌صورت commit `6a45c431...` اعمال شد؛ exact-SHA run برای این commit از GitHub API ایجاد نشد و run معتبر باید با push عادی branch owner یا synchronize جدید اجرا شود.
 - Consent filter در branch همچنان فقط opt-out را بررسی می‌کند؛ positive consent شرط لازم است. Item options/delivery metadata در reorder هنوز باید حفظ شود. PR Draft باقی بماند.
