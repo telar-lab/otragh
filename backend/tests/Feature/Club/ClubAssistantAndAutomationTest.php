@@ -23,9 +23,12 @@ use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
+use Tests\Support\CreatesMarketingConsent;
 
 class ClubAssistantAndAutomationTest extends ApiTestCase
 {
+    use CreatesMarketingConsent;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -40,11 +43,10 @@ class ClubAssistantAndAutomationTest extends ApiTestCase
 
     private function consentedCustomer(array $attributes = []): Customer
     {
-        return Customer::factory()->claimed()->create([
-            'sms_marketing_consent_at' => now('UTC'),
-            'sms_marketing_consent_source' => 'club',
-            ...$attributes,
-        ]);
+        $customer = Customer::factory()->claimed()->create($attributes);
+        $this->grantMarketingConsent($customer);
+
+        return $customer->fresh();
     }
 
     private function orderFor(Customer $customer): Order
@@ -182,9 +184,11 @@ class ClubAssistantAndAutomationTest extends ApiTestCase
 
     public function test_sms_webhook_opt_out_keyword_stops_marketing(): void
     {
+        config(['services.smsir.webhook_secret' => 'webhook-secret']);
         $customer = $this->consentedCustomer();
 
-        $this->postJson('/api/v1/webhooks/sms/smsir', [
+        $this->withHeaders(['X-Webhook-Secret' => 'webhook-secret'])
+            ->postJson('/api/v1/webhooks/sms/smsir', [
             'mobile' => $customer->normalized_phone,
             'message' => 'لغو',
         ])->assertOk();
