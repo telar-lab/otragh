@@ -25,6 +25,11 @@ describe('customer receipt multi-invoice allocations', () => {
     });
   });
 
+  it('normalizes Persian and Arabic numerals before validating amounts', () => {
+    assert.equal(buildReceiptAllocations(orders, { '101': '۱۲۳٬۰۰۰' }).total, 123000);
+    assert.equal(buildReceiptAllocations(orders, { '102': '٢٥٠٠٠' }).total, 25000);
+  });
+
   it('rejects allocations above an invoice remaining balance', () => {
     assert.deepEqual(buildReceiptAllocations(orders, { '102': '250001' }), {
       allocations: [],
