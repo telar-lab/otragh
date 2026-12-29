@@ -34,20 +34,21 @@ final class SmsCampaignService
             ? Carbon::parse($data['scheduled_at'])->utc()
             : null;
 
-        [$message, $smsirTemplateId] = $this->resolveContent($data);
+        $message = $this->resolveContent($data);
 
         $query = $this->recipientsQuery($segment);
         $recipientCount = (clone $query)->count();
         $estimatedCost = round($recipientCount * (float) config('otragh.sms.estimated_cost_per_message', 150), 2);
 
         $campaign = DB::transaction(function () use (
-            $data, $actor, $segment, $dryRun, $message, $smsirTemplateId,
+            $data, $actor, $segment, $dryRun, $message,
             $scheduledAt, $query, $recipientCount, $estimatedCost,
         ): SmsCampaign {
             $campaign = SmsCampaign::query()->create([
                 'title' => $data['title'],
                 'message' => $message,
-                'smsir_template_id' => $smsirTemplateId,
+                // Campaign text uses the Bulk API; SMS.ir Verify template IDs are not applicable.
+                'smsir_template_id' => null,
                 'segment' => $segment,
                 'status' => $dryRun ? SmsCampaignStatus::Completed : SmsCampaignStatus::Queued,
                 'scheduled_at' => $scheduledAt,
@@ -155,21 +156,21 @@ final class SmsCampaignService
     }
 
     /**
+     * Resolve an app-owned reusable message template. SMS.ir Verify template IDs
+     * are intentionally not part of marketing campaign content.
+     *
      * @param  array<string, mixed>  $data
-     * @return array{0: ?string, 1: ?string}
      */
-    private function resolveContent(array $data): array
+    private function resolveContent(array $data): ?string
     {
         $message = $data['message'] ?? null;
-        $smsirTemplateId = isset($data['smsir_template_id']) ? (string) $data['smsir_template_id'] : null;
 
         if (! empty($data['notification_template_id'])) {
             $template = NotificationTemplate::query()->findOrFail($data['notification_template_id']);
             $message ??= $template->body;
-            $smsirTemplateId ??= $template->smsir_template_id;
         }
 
-        return [$message, $smsirTemplateId];
+        return $message;
     }
 
     /** @param  Builder<Customer>  $query */
