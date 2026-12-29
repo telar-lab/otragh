@@ -943,7 +943,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newCustPhone, setNewCustPhone] = useState('');
   const [newCustAddress, setNewCustAddress] = useState('');
   const [newCustBirthDate, setNewCustBirthDate] = useState('');
-  const [newCustGender, setNewCustGender] = useState<'male' | 'female'>('male');
+  const [newCustGender, setNewCustGender] = useState<'male' | 'female' | ''>('');
   const [newCustCode, setNewCustCode] = useState('');
   const [newCustIsSnappfood, setNewCustIsSnappfood] = useState(false);
   const [newCustNotes, setNewCustNotes] = useState('');
@@ -3262,7 +3262,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           setNewCustPhone('');
           setNewCustAddress('');
           setNewCustBirthDate('');
-          setNewCustGender('male');
+          setNewCustGender('');
           setNewCustCode('');
           setNewCustNotes('');
           setNewCustIsSnappfood(false);
@@ -3352,7 +3352,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       newCustAddress,
       false,
       newCustBirthDate,
-      newCustGender,
+      gender: newCustGender || null,
       newCustCode,
       newCustNotes,
       newCustIsSnappfood,
@@ -8438,7 +8438,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setNewCustGender('female')}
+                        onClick={() => setNewCustGender('')}
+                        className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                          newCustGender === ''
+                            ? 'bg-slate-600 text-white border-slate-600 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        👤 ثبت‌نشده
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewCustGender('female')
                         className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
                           newCustGender === 'female'
                             ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
