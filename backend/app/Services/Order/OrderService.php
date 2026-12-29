@@ -250,7 +250,8 @@ final class OrderService
                 $qty = $item->salesUnit()->normalizeOrderQuantity($row['quantity'], "items.{$index}.quantity");
                 $optionSnapshots = [];
                 $optionDelta = 0;
-                $selectedOptionIds = [];
+                $selectedValueIds = [];
+                $selectedOptionCounts = [];
                 foreach ($row['options'] ?? [] as $optionIndex => $optionRow) {
                     $value = MenuItemOptionValue::query()
                         ->with('option')
@@ -266,12 +267,18 @@ final class OrderService
                             "items.{$index}.options.{$optionIndex}.value_id" => ['گزینهٔ انتخاب‌شده دیگر در دسترس نیست.'],
                         ]);
                     }
-                    if (in_array($value->menu_item_option_id, $selectedOptionIds, true)) {
+                    if (in_array($value->id, $selectedValueIds, true)) {
                         throw ValidationException::withMessages([
-                            "items.{$index}.options.{$optionIndex}.value_id" => ['برای هر گروه گزینه فقط یک مقدار قابل انتخاب است.'],
+                            "items.{$index}.options.{$optionIndex}.value_id" => ['یک مقدار گزینه نمی‌تواند دوبار انتخاب شود.'],
                         ]);
                     }
-                    $selectedOptionIds[] = $value->menu_item_option_id;
+                    $selectedValueIds[] = $value->id;
+                    $selectedOptionCounts[$value->menu_item_option_id] = ($selectedOptionCounts[$value->menu_item_option_id] ?? 0) + 1;
+                    if ($selectedOptionCounts[$value->menu_item_option_id] > (int) $value->option->max_selections) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.options.{$optionIndex}.value_id" => ['تعداد مقادیر انتخاب‌شده برای این گروه گزینه بیش از حد مجاز است.'],
+                        ]);
+                    }
                     $optionDelta += (int) $value->price_delta;
                     $optionSnapshots[] = [
                         'option_id' => $value->menu_item_option_id,
@@ -282,6 +289,18 @@ final class OrderService
                         'price_delta' => (int) $value->price_delta,
                     ];
                 }
+                foreach ($item->options as $optionDefinition) {
+                    $selectedCount = $selectedOptionCounts[$optionDefinition->id] ?? 0;
+                    $minimum = $optionDefinition->is_required
+                        ? max(1, (int) $optionDefinition->min_selections)
+                        : (int) $optionDefinition->min_selections;
+                    if ($selectedCount < $minimum) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.options" => ["انتخاب گزینهٔ «{$optionDefinition->name}» الزامی است."],
+                        ]);
+                    }
+                }
+
                 $unit = (int) $item->price + $optionDelta;
                 $lineSubtotal = Quantity::lineTotal($unit, $qty);
                 $subtotal += $lineSubtotal;
