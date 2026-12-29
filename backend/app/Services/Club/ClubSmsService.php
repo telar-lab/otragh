@@ -25,7 +25,7 @@ final class ClubSmsService
      *
      * @param  array<string, mixed>  $context
      */
-    public function sendMarketing(Customer $customer, string $body, ?int $smsirTemplateId = null, array $context = []): ?SmsMessage
+    public function sendMarketing(Customer $customer, string $body, array $context = []): ?SmsMessage
     {
         if (! $this->canSendMarketing($customer)) {
             return null;
@@ -40,7 +40,7 @@ final class ClubSmsService
         ]);
 
         try {
-            $result = $this->provider->sendTransactional($customer->normalized_phone, $body, $smsirTemplateId);
+            $result = $this->provider->sendCampaignBulk($customer->normalized_phone, $body);
             $message->forceFill([
                 'status' => 'sent',
                 'provider_message_id' => $result['provider_message_id'] ?? null,
