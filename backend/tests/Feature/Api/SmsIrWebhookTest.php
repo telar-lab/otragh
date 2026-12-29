@@ -64,4 +64,15 @@ class SmsIrWebhookTest extends ApiTestCase
             ])
             ->assertForbidden();
     }
+    public function test_webhook_fails_closed_when_secret_is_not_configured(): void
+    {
+        config(['services.smsir.webhook_secret' => null]);
+
+        $this->postJson('/api/v1/webhooks/sms/smsir', [
+            'mobile' => '09121234567',
+            'message' => 'لغو',
+        ])->assertStatus(503)
+            ->assertJsonPath('error.code', 'WEBHOOK_AUTH_NOT_CONFIGURED');
+    }
+
 }
