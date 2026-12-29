@@ -116,14 +116,54 @@ class ReportHistoryTest extends ApiTestCase
             'updated_at' => $receiptDate->copy()->utc(),
         ]);
 
+        // A deferred invoice can be collected later through a different tender.
+        $deferredResponse = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => 'dashboard-deferred-'.Str::uuid(),
+        ])->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'discount' => 0,
+            'payment_method' => 'online',
+            'settlement_type' => 'deferred',
+        ]);
+        $deferredResponse->assertCreated();
+        $deferredOrder = Order::query()->findOrFail($deferredResponse->json('data.order.id'));
+
+        $receiptResponse = $this->withHeaders($this->sessionHeaders())
+            ->postJson('/api/v1/admin/customers/'.$customer->id.'/receipts', [
+                'amount' => (int) $deferredOrder->total_amount,
+                'tender' => 'cash',
+                'allocations' => [[
+                    'order_id' => $deferredOrder->id,
+                    'amount' => (int) $deferredOrder->total_amount,
+                ]],
+                'idempotency_key' => (string) Str::uuid(),
+            ]);
+        $receiptResponse->assertCreated();
+
+        $receiptPayment = Payment::query()->where('order_id', $deferredOrder->id)->firstOrFail();
+        $oldInvoiceDate = $receiptDate->copy()->subDays(60);
+        Order::query()->whereKey($deferredOrder->id)->update([
+            'created_at' => $oldInvoiceDate->copy()->utc(),
+            'updated_at' => $oldInvoiceDate->copy()->utc(),
+            'status' => 'voided',
+        ]);
+        Payment::query()->whereKey($receiptPayment->id)->update([
+            'paid_at' => $receiptDate->copy()->utc(),
+            'updated_at' => $receiptDate->copy()->utc(),
+        ]);
+
         $date = $receiptDate->toDateString();
         $dashboard = $this->withHeaders($this->sessionHeaders())
             ->getJson('/api/v1/admin/dashboard?range=custom&from='.$date.'&to='.$date);
 
+        $expectedCollected = (int) $order->total_amount + (int) $deferredOrder->total_amount;
         $dashboard->assertOk()
             ->assertJsonPath('data.sales.total_amount', 0)
-            ->assertJsonPath('data.payments.paid_amount', (int) $order->total_amount)
-            ->assertJsonPath('data.payments.by_method.cash', (int) $order->total_amount);
+            ->assertJsonPath('data.payments.paid_amount', $expectedCollected)
+            ->assertJsonPath('data.payments.by_method.cash', $expectedCollected)
+            ->assertJsonPath('data.payments.by_method.online', 0);
     }
 
 }
