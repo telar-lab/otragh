@@ -36,260 +36,129 @@ async function openAdminTableRegion(page, { mobile, buttonName, regionLabel }) {
 
 async function verifyAdminTableScroller(page, browserName, viewportName, options) {
   const region = await openAdminTableRegion(page, options);
-  // Wait for the first real data row so a late initial render cannot wipe the
-  // deterministic fixture rows while the scroll checks run.
-  await region.evaluate(async (element, label) => {
+  await region.evaluate(async (element) => {
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
-      const rows = element.querySelectorAll('tbody tr:not([data-e2e-scroll-fixture="true"])');
-      if (rows.length > 0) return;
+      if (element.querySelectorAll('tbody tr').length > 0) return;
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-  }, options.regionLabel);
-  let fixtureCount = 0;
-  for (let attempt = 0; attempt < 4 && fixtureCount < 80; attempt += 1) {
-    await region.evaluate((element) => {
-      const table = element.querySelector('table');
-      if (!table) throw new Error('Admin table scroller does not contain a table.');
-      const body = table.tBodies[0] || table.createTBody();
-      const columnCount = Math.max(1, table.tHead?.rows[0]?.cells.length || 9);
+  });
 
-      // Deterministic DOM-only fixture: create enough rows to exercise real
-      // browser overflow without creating or changing any Staging records.
-      for (let rowIndex = 0; rowIndex < 80; rowIndex += 1) {
-        const row = document.createElement('tr');
-        row.dataset.e2eScrollFixture = 'true';
-        for (let columnIndex = 0; columnIndex < columnCount; columnIndex += 1) {
-          const cell = document.createElement('td');
-          cell.className = 'p-4';
-          cell.textContent = `fixture-${rowIndex}-${columnIndex}`;
-          row.appendChild(cell);
-        }
-        body.appendChild(row);
+  // DOM-only fixture: create horizontal and document-level vertical overflow
+  // without creating or changing any Staging business records.
+  await region.evaluate((element) => {
+    const table = element.querySelector('table');
+    if (!table) throw new Error('Admin table scroller does not contain a table.');
+    const body = table.tBodies[0] || table.createTBody();
+    const columns = Math.max(12, table.tHead?.rows[0]?.cells.length || 12);
+    for (let rowIndex = 0; rowIndex < 80; rowIndex += 1) {
+      const row = document.createElement('tr');
+      row.dataset.e2eScrollFixture = 'true';
+      for (let columnIndex = 0; columnIndex < columns; columnIndex += 1) {
+        const cell = document.createElement('td');
+        cell.className = 'p-4';
+        cell.style.minWidth = '160px';
+        cell.textContent = `fixture-${rowIndex}-${columnIndex}`;
+        row.appendChild(cell);
       }
-    });
-    await page.waitForTimeout(150);
-    fixtureCount = await region.evaluate((element) =>
-      element.querySelectorAll('tr[data-e2e-scroll-fixture="true"]').length,
-    );
-  }
-  if (fixtureCount < 80) {
-    throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} fixture rows were replaced before scrolling checks.`);
-  }
+      body.appendChild(row);
+    }
+  });
 
-  const initial = await region.evaluate((element) => {
-    element.scrollTop = 0;
-    element.scrollLeft = 0;
-    const rect = element.getBoundingClientRect();
+  const geometry = await region.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const header = element.querySelector('thead th');
     return {
       clientWidth: element.clientWidth,
       scrollWidth: element.scrollWidth,
       clientHeight: element.clientHeight,
       scrollHeight: element.scrollHeight,
-      rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      overflowY: style.overflowY,
+      maxHeight: style.maxHeight,
+      touchAction: style.touchAction,
+      headerPosition: header ? getComputedStyle(header).position : null,
     };
   });
-
-  if (initial.scrollWidth <= initial.clientWidth) {
+  if (geometry.scrollWidth <= geometry.clientWidth) {
     throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} has no horizontal overflow.`);
   }
-  if (initial.scrollHeight <= initial.clientHeight) {
-    throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} has no vertical overflow.`);
-  }
-
-  await region.focus();
-  await region.press('ArrowDown');
-  // Let the browser apply the keyboard scroll before reading scrollTop.
-  await region.evaluate(async (element) => {
-    const deadline = Date.now() + 1000;
-    while (Date.now() < deadline && element.scrollTop <= 0) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  });
-  const keyboard = await region.evaluate((element) => ({
-    scrollTop: element.scrollTop,
-    focused: document.activeElement === element,
-    activeTag: document.activeElement?.tagName ?? null,
-    activeLabel: document.activeElement?.getAttribute('aria-label') ?? null,
-    fixtures: element.querySelectorAll('tr[data-e2e-scroll-fixture="true"]').length,
-    scrollHeight: element.scrollHeight,
-    clientHeight: element.clientHeight,
-  }));
-  if (!keyboard.focused || keyboard.scrollTop <= 0) {
+  if (geometry.scrollHeight > geometry.clientHeight + 1 || geometry.overflowY !== 'visible' || geometry.maxHeight !== 'none') {
     throw new Error(
-      `${browserName}/${viewportName}: keyboard focus or ArrowDown scrolling failed for ${options.regionLabel} `
-      + `(focused=${keyboard.focused}, active=${keyboard.activeTag}/${keyboard.activeLabel}, scrollTop=${keyboard.scrollTop}, `
-      + `fixtures=${keyboard.fixtures}, scrollHeight=${keyboard.scrollHeight}, clientHeight=${keyboard.clientHeight}).`,
+      `${browserName}/${viewportName}: ${options.regionLabel} still creates a nested vertical scroller `
+      + `(scrollHeight=${geometry.scrollHeight}, clientHeight=${geometry.clientHeight}, overflowY=${geometry.overflowY}, maxHeight=${geometry.maxHeight}).`,
     );
   }
-
-  await region.evaluate((element) => { element.scrollTop = 0; });
-  const box = await region.boundingBox();
-  if (!box) throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} has no browser bounding box.`);
-  await page.mouse.move(box.x + Math.min(box.width / 2, 100), box.y + Math.min(box.height / 2, 80));
-  await page.mouse.wheel(0, 500);
-  await page.waitForTimeout(100);
-  const wheelVertical = await region.evaluate((element) => element.scrollTop);
-  if (wheelVertical <= 0) {
-    throw new Error(`${browserName}/${viewportName}: vertical wheel did not scroll ${options.regionLabel}.`);
+  if (geometry.headerPosition !== 'static') {
+    throw new Error(`${browserName}/${viewportName}: table header must follow document scrolling, not remain sticky.`);
+  }
+  if (options.mobile && !geometry.touchAction.includes('pan-x')) {
+    throw new Error(`${browserName}/${viewportName}: table does not expose native horizontal touch panning.`);
   }
 
   const topScrollbar = region.locator('xpath=..').locator('.admin-table-top-scroll');
-  const topScrollbarGeometry = await topScrollbar.evaluate((bar, regionElement) => {
-    const barRect = bar.getBoundingClientRect();
-    const regionRect = regionElement.getBoundingClientRect();
-    return {
-      aboveRegion: barRect.bottom <= regionRect.top + 1,
-      scrollable: bar.scrollWidth > bar.clientWidth,
-    };
-  }, await region.elementHandle());
-  if (!topScrollbarGeometry.aboveRegion) {
-    throw new Error(`${browserName}/${viewportName}: horizontal scrollbar is not above ${options.regionLabel}.`);
-  }
-  if (!topScrollbarGeometry.scrollable) {
-    throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar for ${options.regionLabel} is not scrollable.`);
+  const topGeometry = await topScrollbar.evaluate((bar, element) => ({
+    above: bar.getBoundingClientRect().bottom <= element.getBoundingClientRect().top + 1,
+    scrollable: bar.scrollWidth > bar.clientWidth,
+  }), await region.elementHandle());
+  if (!topGeometry.above || !topGeometry.scrollable) {
+    throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar is missing or not scrollable.`);
   }
 
   await region.evaluate((element) => { element.scrollLeft = 0; });
-  const topScrollbarBox = await topScrollbar.boundingBox();
-  if (!topScrollbarBox) {
-    throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar for ${options.regionLabel} has no browser bounding box.`);
+  const regionBox = await region.boundingBox();
+  if (!regionBox) throw new Error(`${browserName}/${viewportName}: table region has no bounding box.`);
+  const startX = regionBox.x + Math.min(regionBox.width - 30, Math.max(30, regionBox.width * 0.75));
+  const pointY = regionBox.y + Math.min(60, Math.max(20, regionBox.height / 2));
+
+  if (options.mobile) {
+    if (browserName !== 'chromium') throw new Error('Touch drag validation is configured for Chromium mobile only.');
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: startX, y: pointY, id: 1 }],
+    });
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: startX - 180, y: pointY, id: 1 }],
+    });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await session.detach();
+  } else {
+    await page.mouse.move(startX, pointY);
+    await page.mouse.down();
+    await page.mouse.move(startX - 180, pointY, { steps: 8 });
+    await page.mouse.up();
   }
-  await page.mouse.move(topScrollbarBox.x + Math.min(topScrollbarBox.width / 2, 100), topScrollbarBox.y + Math.min(topScrollbarBox.height / 2, 4));
-  await page.mouse.wheel(500, 0);
-  await page.waitForTimeout(100);
-  let wheelHorizontal = await region.evaluate((element) => Math.abs(element.scrollLeft));
-  if (wheelHorizontal <= 0) {
-    await page.mouse.wheel(-1000, 0);
-    await page.waitForTimeout(100);
-    wheelHorizontal = await region.evaluate((element) => Math.abs(element.scrollLeft));
+  await page.waitForTimeout(150);
+  const horizontal = await region.evaluate((element) => ({
+    left: Math.abs(element.scrollLeft),
+    top: element.scrollTop,
+  }));
+  if (horizontal.left <= 0) {
+    throw new Error(`${browserName}/${viewportName}: horizontal drag did not pan ${options.regionLabel}.`);
   }
-  if (wheelHorizontal <= 0) {
-    throw new Error(`${browserName}/${viewportName}: horizontal wheel did not scroll ${options.regionLabel} in either direction.`);
-  }
-  const topScrollbarSynced = await topScrollbar.evaluate(
-    (bar, regionElement) => Math.abs(bar.scrollLeft - regionElement.scrollLeft),
-    await region.elementHandle(),
-  );
-  if (topScrollbarSynced > 1) {
-    throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar is out of sync with ${options.regionLabel}.`);
+  const synced = await topScrollbar.evaluate((bar, element) => Math.abs(bar.scrollLeft - element.scrollLeft), await region.elementHandle());
+  if (synced > 1) {
+    throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar is out of sync after drag.`);
   }
 
-  const sticky = await region.evaluate((element) => {
-    element.scrollTop = 320;
-    const header = element.querySelector('thead th');
-    if (!header) return { found: false };
-    const regionTop = element.getBoundingClientRect().top;
-    const headerTop = header.getBoundingClientRect().top;
-    return {
-      found: true,
-      position: getComputedStyle(header).position,
-      offset: Math.abs(headerTop - regionTop),
-    };
-  });
-  if (!sticky.found || sticky.position !== 'sticky' || sticky.offset > 3) {
-    throw new Error(`${browserName}/${viewportName}: sticky header did not remain at the top of ${options.regionLabel}.`);
-  }
-
-  const chainBefore = await region.evaluate((element) => {
-    const positions = [];
-    let ancestor = element.parentElement;
-    let hasScrollableAncestorRoom = false;
-    while (ancestor) {
-      const style = getComputedStyle(ancestor);
-      if (/(auto|scroll)/.test(style.overflowY) && ancestor.scrollHeight > ancestor.clientHeight) {
-        positions.push(ancestor.scrollTop);
-        if (ancestor.scrollTop < ancestor.scrollHeight - ancestor.clientHeight - 1) {
-          hasScrollableAncestorRoom = true;
-        }
-      }
-      ancestor = ancestor.parentElement;
-    }
+  // Vertical input over the table must move the document/root, not a nested
+  // table element. The fixture guarantees enough document height for this.
+  const rootBefore = await page.evaluate(() => {
     const root = document.scrollingElement;
-    if (root) {
-      positions.push(root.scrollTop);
-      if (root.scrollTop < root.scrollHeight - root.clientHeight - 1) {
-        hasScrollableAncestorRoom = true;
-      }
-    }
-    element.scrollTop = element.scrollHeight;
-    return { positions, hasScrollableAncestorRoom, overscrollY: getComputedStyle(element).overscrollBehaviorY };
+    if (!root) return 0;
+    root.scrollTop = 0;
+    return root.scrollTop;
   });
-
-  const chainBox = (await region.boundingBox()) ?? box;
-  const chainPoint = {
-    x: chainBox.x + Math.min(chainBox.width / 2, 100),
-    y: chainBox.y + Math.min(chainBox.height / 2, 80),
-  };
-  const wheelTarget = await page.evaluate(({ x, y, regionLabel }) => {
-    const target = document.elementFromPoint(x, y);
-    return target
-      ? {
-          tag: target.tagName,
-          region: target.closest('[role="region"]')?.getAttribute('aria-label') ?? null,
-          insideRegion: target.closest('[role="region"]') === document.querySelector(`[role="region"][aria-label="${regionLabel}"]`),
-        }
-      : null;
-  }, { ...chainPoint, regionLabel: options.regionLabel });
-  const readAncestorPositions = () => region.evaluate((element) => {
-    const positions = [];
-    let ancestor = element.parentElement;
-    while (ancestor) {
-      const style = getComputedStyle(ancestor);
-      if (/(auto|scroll)/.test(style.overflowY) && ancestor.scrollHeight > ancestor.clientHeight) {
-        positions.push(ancestor.scrollTop);
-      }
-      ancestor = ancestor.parentElement;
-    }
-    const root = document.scrollingElement;
-    if (root) positions.push(root.scrollTop);
-    return positions;
-  });
-
-  // Firefox may handle the first synthetic wheel in its compositor before the
-  // scroll frame is layerized (Mozilla bug 1425573). Restore ancestor offsets
-  // and retry; a real containment failure still fails every attempt.
-  let chainAfter = chainBefore.positions;
-  let ancestorMoved = true;
-  const chainAttempts = [];
-  for (let attempt = 0; attempt < 3 && ancestorMoved; attempt += 1) {
-    if (attempt > 0) {
-      await region.evaluate((element, positions) => {
-        let index = 0;
-        let ancestor = element.parentElement;
-        while (ancestor) {
-          const style = getComputedStyle(ancestor);
-          if (/(auto|scroll)/.test(style.overflowY) && ancestor.scrollHeight > ancestor.clientHeight) {
-            ancestor.scrollTop = positions[index] ?? 0;
-            index += 1;
-          }
-          ancestor = ancestor.parentElement;
-        }
-        const root = document.scrollingElement;
-        if (root) root.scrollTop = positions[index] ?? root.scrollTop;
-        element.scrollTop = element.scrollHeight;
-      }, chainBefore.positions);
-    }
-    await page.waitForTimeout(attempt === 0 ? 200 : 500);
-    await page.mouse.move(chainPoint.x, chainPoint.y);
-    await page.mouse.wheel(0, 600);
-    await page.waitForTimeout(150);
-    chainAfter = await readAncestorPositions();
-    if (chainAfter.length !== chainBefore.positions.length) {
-      throw new Error(`${browserName}/${viewportName}: scrollable ancestor set changed during the scroll-chain check.`);
-    }
-    ancestorMoved = chainBefore.positions.some((top, index) => Math.abs(chainAfter[index] - top) > 0);
-    chainAttempts.push(chainAfter);
-  }
-  if (chainBefore.overscrollY !== 'contain') {
-    throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} does not configure vertical scroll containment.`);
-  }
-  if (chainBefore.hasScrollableAncestorRoom && ancestorMoved) {
+  await page.mouse.move(regionBox.x + Math.min(50, regionBox.width / 2), regionBox.y + Math.min(90, regionBox.height / 2));
+  await page.mouse.wheel(0, 500);
+  await page.waitForTimeout(150);
+  const vertical = await page.evaluate(() => ({
+    root: document.scrollingElement?.scrollTop ?? 0,
+    nested: [...document.querySelectorAll('.admin-data-table-scroll')].map((element) => element.scrollTop),
+  }));
+  if (vertical.root <= rootBefore || vertical.nested.some((top) => top !== 0)) {
     throw new Error(
-      `${browserName}/${viewportName}: wheel input escaped ${options.regionLabel} and moved an ancestor ` +
-        `(before=${JSON.stringify(chainBefore.positions)}, attempts=${JSON.stringify(chainAttempts)}, ` +
-        `box=${JSON.stringify(chainBox)}, point=${JSON.stringify(chainPoint)}, wheelTarget=${JSON.stringify(wheelTarget)}, ` +
-        `overscrollY=${chainBefore.overscrollY}).`,
+      `${browserName}/${viewportName}: vertical wheel did not scroll the document exclusively `
+      + `(root=${vertical.root}, nested=${JSON.stringify(vertical.nested)}).`,
     );
   }
 
@@ -299,17 +168,13 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     region: options.regionLabel,
     result: 'passed',
     horizontalOverflow: true,
-    topHorizontalScrollbar: true,
-    verticalOverflow: true,
-    keyboardScroll: true,
-    wheelBothAxes: true,
-    stickyHeader: true,
-    scrollChainContainmentConfigured: chainBefore.overscrollY === 'contain',
-    ancestorHadScrollRoom: chainBefore.hasScrollableAncestorRoom,
-    scrollableAncestorsUnchanged: !ancestorMoved,
+    nativeHorizontalDrag: true,
+    topScrollbarSynced: true,
+    documentVerticalScroll: true,
+    noNestedVerticalScroll: true,
+    nonStickyHeader: true,
   }));
 }
-
 async function verifyWorkspaceTabNavigation(page, name) {
   const readState = () => page.evaluate(() => ({
     path: window.location.pathname,
