@@ -37,6 +37,14 @@ describe('admin workspace persistence', () => {
     assert.equal(readAdminWorkspace('admin-1', 'reports', 1001, storage).activeTabId, 'reports-1');
   });
 
+  it('persists the new-tab screen after the last workspace tab is closed', () => {
+    const storage = memoryStorage();
+    saveAdminWorkspace('admin-1', { tabs: [], activeTabId: '', isNewTabScreen: true }, 1000, storage);
+    assert.deepEqual(readAdminWorkspace('admin-1', 'reports', 1001, storage), {
+      version: 1, updatedAt: 1000, tabs: [], activeTabId: '', isNewTabScreen: true,
+    });
+  });
+
   it('clears only the selected admin workspace', () => {
     const storage = memoryStorage();
     saveAdminWorkspace('admin-1', { tabs: [{ id: 'pos-1', section: 'pos' }], activeTabId: 'pos-1', isNewTabScreen: false }, 1000, storage);
