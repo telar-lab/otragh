@@ -1266,3 +1266,7 @@ The same runner_id=0 / steps=[] failure is also observed on central engineering-
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+
+## Current execution checkpoint — 2026-12-29
+The consolidated Admin/Finance implementation is now tracked in PR #387 at SHA `f39026a217c24049af0167f5ef33744bb3b96f5b`, based directly on the current `develop` head after PR #383 was merged. PR #353 and the superseded #384–#386 branches are closed to avoid parallel conflicting paths. Exact-SHA CI is running; Staging and Production deployment branches remain unchanged.
