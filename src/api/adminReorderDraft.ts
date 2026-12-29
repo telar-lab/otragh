@@ -1,15 +1,25 @@
 import type { Order } from '../types';
 
-export interface AdminReorderContext {
+interface AdminReorderContextBase {
   customerId: string;
   paymentMethod: Order['paymentMethod'];
   isSnappfood: boolean;
   couponCode: string;
-  deliveryType: 'pickup' | 'delivery' | 'unknown';
-  fulfillmentRestorable: boolean;
   deliveryFee: number;
-  packagingType: 'none' | 'simple' | 'special' | 'unknown';
 }
+
+/** Context that can be safely restored to the current POS form. */
+export type AdminReorderContext =
+  | (AdminReorderContextBase & {
+      fulfillmentRestorable: true;
+      deliveryType: 'pickup' | 'delivery';
+      packagingType: 'none' | 'simple' | 'special';
+    })
+  | (AdminReorderContextBase & {
+      fulfillmentRestorable: false;
+      deliveryType: 'pickup' | 'delivery' | 'unknown';
+      packagingType: 'none' | 'simple' | 'special' | 'unknown';
+    });
 
 /** Copy safe customer/order-entry context only; never carry historical payment state. */
 export function buildAdminReorderContext(order: Pick<Order,
@@ -23,14 +33,17 @@ export function buildAdminReorderContext(order: Pick<Order,
   const packagingType = order.packagingType === 'none' || order.packagingType === 'simple' || order.packagingType === 'special'
     ? order.packagingType
     : 'unknown';
-  return {
+  const base = {
     customerId: order.customerId,
     paymentMethod: order.paymentMethod,
     isSnappfood: Boolean(order.isSnappfood),
     couponCode: order.couponCode ?? '',
-    deliveryType,
-    fulfillmentRestorable: deliveryType !== 'unknown' && packagingType !== 'unknown',
     deliveryFee: deliveryType === 'delivery' && Number.isFinite(order.deliveryFee) ? Math.max(0, order.deliveryFee) : 0,
-    packagingType,
   };
+
+  if (deliveryType !== 'unknown' && packagingType !== 'unknown') {
+    return { ...base, fulfillmentRestorable: true, deliveryType, packagingType };
+  }
+
+  return { ...base, fulfillmentRestorable: false, deliveryType, packagingType };
 }
