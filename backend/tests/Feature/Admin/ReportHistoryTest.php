@@ -38,6 +38,7 @@ class ReportHistoryTest extends ApiTestCase
                 'items' => [['menu_item_id' => $item->id, 'quantity' => 2]],
                 'discount' => 0,
                 'payment_method' => 'cash',
+                'settlement_type' => 'immediate',
             ]);
 
         $response->assertCreated();
