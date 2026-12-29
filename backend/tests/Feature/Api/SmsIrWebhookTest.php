@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\LegalDocumentType;
 use App\Models\Customer;
 use App\Models\CustomerConsent;
+use App\Services\Legal\LegalDocumentService;
 use Database\Seeders\LegalDocumentsSeeder;
 use Tests\ApiTestCase;
 
@@ -64,6 +65,7 @@ class SmsIrWebhookTest extends ApiTestCase
             ])
             ->assertForbidden();
     }
+
     public function test_webhook_fails_closed_when_secret_is_not_configured(): void
     {
         config(['services.smsir.webhook_secret' => null]);
