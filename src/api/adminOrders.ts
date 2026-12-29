@@ -142,7 +142,8 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
         ? o.lines
         : [];
   const items: OrderItem[] = rawItems.map((it: any) => {
-    const options: OrderItemOptionSnapshot[] = (Array.isArray(it.options) ? it.options : [])
+    const rawOptions = Array.isArray(it.options) ? it.options : [];
+    const options: OrderItemOptionSnapshot[] = rawOptions
       .map((option: any) => ({
         optionId: Number(option.option_id ?? option.menu_item_option_id),
         valueId: Number(option.value_id ?? option.menu_item_option_value_id),
@@ -161,6 +162,7 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
       quantity: Number(it.quantity ?? 1),
       unit: it.unit ?? it.sales_unit,
       options,
+      unrestorableOptionsCount: rawOptions.length - options.length,
     };
   });
   return {
