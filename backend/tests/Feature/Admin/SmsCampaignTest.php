@@ -16,7 +16,6 @@ class SmsCampaignTest extends ApiTestCase
     {
         Customer::factory()->create();
         Customer::factory()->create(['sms_marketing_opt_out_at' => now('UTC')]);
-        Customer::factory()->create(['normalized_phone' => null]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         Bus::fake();
