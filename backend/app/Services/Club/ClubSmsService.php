@@ -13,13 +13,12 @@ final class ClubSmsService
     public function __construct(
         private readonly SmsProvider $provider,
         private readonly MarketingConsentService $marketingConsent,
-     )
-    {
+    ) {
     }
 
     public function canSendMarketing(Customer $customer): bool
     {
-        return !$customer->isArchived()
+        return ! $customer->isArchived()
             && $this->marketingConsent->hasActiveConsent($customer);
     }
 
