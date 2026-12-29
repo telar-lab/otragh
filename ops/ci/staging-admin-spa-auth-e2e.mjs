@@ -239,6 +239,26 @@ async function verifyWorkspaceTabNavigation(page, name) {
     }
   }
 
+  // Refresh while the second POS instance is active. The complete tab
+  // registry and active instance must survive the reload in the same session.
+  await page.evaluate(() => {
+    const tab = [...document.querySelectorAll('[role="tab"]')].find((candidate) => (candidate.textContent || '').includes('(۲)'));
+    const button = tab?.querySelector('button');
+    if (!button) throw new Error('Second POS workspace tab was not found before refresh.');
+    button.click();
+  });
+  await page.waitForTimeout(300);
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll('[role="tab"]').length >= 3, null, { timeout: 20000 });
+  state = await readState();
+  assertSafe(state, 'restore workspace after refresh');
+  const restoredPosLabels = state.tabs.filter((label) => label.includes('ثبت سفارش جدید'));
+  if (restoredPosLabels.length < 3 || !state.active.includes('(۲)')) {
+    throw new Error(
+      `${name}: workspace tabs/active POS instance did not survive refresh; tabs=${JSON.stringify(state.tabs)}, active=${state.active}.`,
+    );
+  }
+
   // Close the temporary POS tabs so later checks start from the dashboard only.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const closed = await page.evaluate(() => {
