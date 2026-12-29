@@ -33,6 +33,34 @@ describe('mapAdminOrder customer identity snapshot', () => {
 
 
 describe('mapAdminOrder item option snapshots', () => {
+  it('marks orphaned option snapshots as non-replayable instead of silently dropping them', () => {
+    const order = mapAdminOrder({
+      id: 44,
+      order_number: '10044',
+      status: 'confirmed',
+      payment_method: 'cash',
+      subtotal: 100000,
+      discount_amount: 0,
+      tax_amount: 0,
+      delivery_fee: 0,
+      total_amount: 100000,
+      customer_id: 7,
+      items: [{
+        id: 10,
+        menu_item_id: 23,
+        name: 'غذای آزمایشی',
+        unit_price: 100000,
+        quantity: 1,
+        options: [{ option_id: null, value_id: null, option_key: 'old', option_name: 'قدیمی', value_name: 'حذف‌شده', price_delta: 0 }],
+      }],
+      version: 1,
+      created_at: '2026-12-19T10:00:00Z',
+    } as ApiAdminOrder);
+
+    assert.equal(order.items[0].options?.length, 0);
+    assert.equal(order.items[0].unrestorableOptionsCount, 1);
+  });
+
   it('preserves option and value IDs with their display snapshots for safe reorder', () => {
     const order = mapAdminOrder({
       id: 43,
