@@ -3,10 +3,15 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\SmsCampaignStatus;
+use App\Enums\SmsMessageStatus;
+use App\Jobs\ProcessSmsCampaignJob;
 use App\Models\Customer;
 use App\Models\SmsCampaign;
+use App\Models\SmsMessage;
 use App\Models\User;
+use App\Services\Sms\SmsProvider;
 use Illuminate\Support\Facades\Bus;
+use Mockery;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
 
@@ -121,4 +126,44 @@ class SmsCampaignTest extends ApiTestCase
             ->getJson('/api/v1/admin/sms/campaigns')
             ->assertForbidden();
     }
+    public function test_campaign_job_skips_a_customer_who_opts_out_after_queueing(): void
+    {
+        $customer = Customer::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        Bus::fake();
+
+        $create = $this->withHeaders([
+            ...$this->sessionHeaders(),
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->postJson('/api/v1/admin/sms/campaigns', [
+            'title' => 'Queued promo',
+            'message' => 'Hello',
+            'segment' => 'all',
+            'dry_run' => false,
+            'scheduled_at' => now('UTC')->addDay()->toIso8601String(),
+        ]);
+
+        $create->assertCreated();
+        $campaignId = (int) $create->json('data.id');
+        $message = SmsMessage::query()->where('sms_campaign_id', $campaignId)->firstOrFail();
+
+        $customer->forceFill(['sms_marketing_opt_out_at' => now('UTC')])->save();
+
+        $provider = Mockery::mock(SmsProvider::class);
+        $provider->shouldNotReceive('sendCampaignBulk');
+
+        (new ProcessSmsCampaignJob($campaignId))->handle($provider);
+
+        $this->assertDatabaseHas('sms_messages', [
+            'id' => $message->id,
+            'status' => SmsMessageStatus::Cancelled->value,
+        ]);
+        $this->assertDatabaseHas('sms_campaigns', [
+            'id' => $campaignId,
+            'sent_count' => 0,
+            'failed_count' => 0,
+        ]);
+    }
+
 }
