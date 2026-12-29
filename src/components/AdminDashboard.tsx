@@ -35,6 +35,7 @@ import {
   tabLabel,
   type AdminWorkspaceTab,
 } from '../api/adminWorkspaceTabs';
+import { readAdminWorkspace, saveAdminWorkspace } from '../api/adminWorkspaceStorage';
 import {
   createEmptyPosInstance,
   deletePosInstance,
@@ -322,12 +323,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Browser-style Multi-Tab Workspace state. A tab is a unique instance, not a
   // section, so several POS workspaces can stay open side by side (#269).
-  const [workspaceTabs, setWorkspaceTabs] = useState<AdminWorkspaceTab[]>(() => [
-    { id: `${initialAdminSection}-1`, section: initialAdminSection },
-  ]);
-  const [activeTabId, setActiveTabId] = useState<string>(() => `${initialAdminSection}-1`);
-  const [isNewTabScreen, setIsNewTabScreen] = useState<boolean>(false);
+  const [initialWorkspaceSnapshot] = useState(() => readAdminWorkspace(adminUserId, initialAdminSection));
+  const [workspaceTabs, setWorkspaceTabs] = useState<AdminWorkspaceTab[]>(() => initialWorkspaceSnapshot.tabs);
+  const [activeTabId, setActiveTabId] = useState<string>(() => initialWorkspaceSnapshot.activeTabId);
+  const [isNewTabScreen, setIsNewTabScreen] = useState<boolean>(() => initialWorkspaceSnapshot.isNewTabScreen);
   const [showNewTabPicker, setShowNewTabPicker] = useState<boolean>(false);
+  // Persist the complete workspace registry independently from POS drafts.
+  // POS draft payloads remain keyed by admin user + stable tab instance id.
+  useEffect(() => {
+    saveAdminWorkspace(adminUserId, { tabs: workspaceTabs, activeTabId, isNewTabScreen });
+  }, [adminUserId, workspaceTabs, activeTabId, isNewTabScreen]);
+
   const [draggedTab, setDraggedTab] = useState<string | null>(null);
   const [dragOverTab, setDragOverTab] = useState<string | null>(null);
   const newTabPickerRef = useRef<HTMLDivElement | null>(null);
