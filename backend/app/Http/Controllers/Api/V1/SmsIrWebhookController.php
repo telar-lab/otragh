@@ -7,8 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\SmsMessage;
 use App\Services\Legal\MarketingConsentService;
-use App\Support\PhoneNormalizer;
 use App\Support\ApiResponse;
+use App\Support\PhoneNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,12 +17,12 @@ final class SmsIrWebhookController extends Controller
     public function __invoke(Request $request, MarketingConsentService $consents): JsonResponse
     {
         $secret = config('services.smsir.webhook_secret');
-        if (! is_string($secret) || $secret === '') {
+        if (!is_string($secret) || $secret === '') {
             return ApiResponse::error('SMS.ir webhook authentication is not configured.', 'WEBHOOK_AUTH_NOT_CONFIGURED', 503);
         }
 
         $provided = $request->header('X-Smsir-Signature') ?? $request->header('X-Webhook-Secret');
-        if (! is_string($provided) || ! hash_equals($secret, $provided)) {
+        if (!is_string($provided) || ! hash_equals($secret, $provided)) {
             return ApiResponse::error('Invalid webhook signature.', 'FORBIDDEN', 403);
         }
 
@@ -52,7 +52,7 @@ final class SmsIrWebhookController extends Controller
 
         $incomingText = trim((string) ($request->input('message') ?? $request->input('text') ?? $request->input('body') ?? ''));
         $incomingPhone = (string) ($request->input('mobile') ?? $request->input('phone') ?? $request->input('number') ?? '');
-        $normalizedText = mb_strtolower(str_replace([" ", "\\u{200c}", "\\u{200f}"], '', $incomingText), 'UTF-8');
+        $normalizedText = mb_strtolower(str_replace([' ', "\u{200c}", "\u{200f}"], '', $incomingText), 'UTF-8');
         $optOutKeywords = ['لغو', 'لغو11', '11', 'stop', 'unsubscribe', 'لغواشتراک', 'لغوپیامک', 'لغوتبلیغات'];
 
         if ($incomingPhone !== '' && in_array($normalizedText, $optOutKeywords, true)) {
