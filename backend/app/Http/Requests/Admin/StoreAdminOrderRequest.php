@@ -23,7 +23,7 @@ class StoreAdminOrderRequest extends FormRequest
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:100'],
             'items.*.options' => ['sometimes', 'array', 'max:20'],
-            'items.*.options.*.value_id' => ['required_with:items.*.options', 'integer', 'exists:menu_item_option_values,id'],
+            'items.*.options.*.value_id' => ['required', 'integer', 'exists:menu_item_option_values,id'],
             'discount' => ['sometimes', 'integer', 'min:0'],
             'coupon_code' => ['sometimes', 'nullable', 'string', 'max:64'],
             'payment_method' => ['required', Rule::in(['online', 'pos', 'cash', 'card_to_card'])],
