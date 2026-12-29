@@ -25,6 +25,7 @@ interface ReceiptOrderOption {
 }
 
 interface Props {
+  adminUserId: string;
   customerId: number | string;
   orders: ReceiptOrderOption[];
   displayUnit: MoneyUnit;
@@ -35,7 +36,7 @@ function createKey(): string {
   return `receipt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecorded }: Props) {
+export function CustomerReceiptsPanel({ adminUserId, customerId, orders, displayUnit, onRecorded }: Props) {
   const [receipts, setReceipts] = useState<CustomerReceipt[]>([]);
   const [unallocatedCredit, setUnallocatedCredit] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -103,7 +104,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
       allocations: allocationSummary.allocations,
     };
     const signature = JSON.stringify([customerId, receiptPayload]);
-    const storageKey = `otragh:customer-receipt-attempt:${customerId}`;
+    const storageKey = `otragh:customer-receipt-attempt:${encodeURIComponent(adminUserId)}:${customerId}`;
     if (!receiptAttemptRef.current || receiptAttemptRef.current.signature !== signature) {
       try {
         const restored = typeof window !== 'undefined'
