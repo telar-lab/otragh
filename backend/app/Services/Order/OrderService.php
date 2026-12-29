@@ -382,7 +382,7 @@ final class OrderService
                     'line_subtotal' => $line['line_subtotal'],
                     'sort_order' => $index,
                 ]);
-                foreach ($line['options'] ?? [] as $option) {
+                foreach ($line['options'] as $option) {
                     $orderItem->options()->create([
                         'menu_item_option_id' => $option['option_id'],
                         'menu_item_option_value_id' => $option['value_id'],
