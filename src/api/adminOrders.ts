@@ -1,5 +1,5 @@
 import { ApiError, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureCsrfCookie } from './client';
-import type { Order, OrderItem, SnappFoodDiscount } from '../types';
+import type { Order, OrderItem, OrderItemOptionSnapshot, SnappFoodDiscount } from '../types';
 import { formatNumericIdentifier, formatOrderDateTime } from '../utils';
 import { SNAPFOOD_POS_ENABLED } from '../config/features';
 import { collectCursorPages } from './orderPagination';
@@ -141,13 +141,28 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
       : (Array.isArray(o.lines) && o.lines.length > 0)
         ? o.lines
         : [];
-  const items: OrderItem[] = rawItems.map((it: any) => ({
-    menuItemId: String(it.menu_item_id ?? it.menuItemId ?? it.id ?? ''),
-    name: it.name ?? '',
-    price: Number(it.unit_price ?? it.price ?? 0),
-    quantity: Number(it.quantity ?? 1),
-    unit: it.unit ?? it.sales_unit,
-  }));
+  const items: OrderItem[] = rawItems.map((it: any) => {
+    const options: OrderItemOptionSnapshot[] = (Array.isArray(it.options) ? it.options : [])
+      .map((option: any) => ({
+        optionId: Number(option.option_id ?? option.menu_item_option_id),
+        valueId: Number(option.value_id ?? option.menu_item_option_value_id),
+        optionKey: String(option.option_key ?? ''),
+        optionName: String(option.option_name ?? ''),
+        valueName: String(option.value_name ?? ''),
+        priceDelta: Number(option.price_delta ?? 0),
+      }))
+      .filter((option: OrderItemOptionSnapshot) =>
+        Number.isSafeInteger(option.optionId) && option.optionId > 0
+        && Number.isSafeInteger(option.valueId) && option.valueId > 0);
+    return {
+      menuItemId: String(it.menu_item_id ?? it.menuItemId ?? it.id ?? ''),
+      name: it.name ?? '',
+      price: Number(it.unit_price ?? it.price ?? 0),
+      quantity: Number(it.quantity ?? 1),
+      unit: it.unit ?? it.sales_unit,
+      options,
+    };
+  });
   return {
     id: String(o.id),
     orderNumber: formatNumericIdentifier(o.order_number),
@@ -298,7 +313,7 @@ export async function fetchAllAdminOrders(perPage = 100): Promise<{ orders: Orde
 
 export async function createAdminOrder(input: {
   customer_id: number;
-  items: Array<{ menu_item_id: number; quantity: number }>;
+  items: Array<{ menu_item_id: number; quantity: number; options?: Array<{ value_id: number }> }>;
   payment_method: 'online' | 'pos' | 'cash' | 'card_to_card';
   settlement_terms?: 'immediate' | 'deferred';
   initial_payment?: number;
