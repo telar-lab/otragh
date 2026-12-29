@@ -84,3 +84,6 @@ No line-by-line full repository audit, no live Production/Staging account inspec
 ### وضعیت انتشار
 
 در این مرحله هیچ تغییر یا انتشار جدیدی روی deploy/staging یا deploy/production انجام نشده است. Production دست‌نخورده باقی مانده است. انتشار Staging فقط پس از ادغام و موفقیت گیت‌های exact-SHA مجاز است.
+
+## اصلاح مسیر تجمیع — ۲۹ دسامبر ۲۰۲۶
+PR #353 به‌دلیل تعارض merge ناشی از تغییر هم‌زمان CustomerReceiptTest و CustomerReceiptsPanel با develop بسته شد. تمام تغییرات نهایی آن، شامل اصلاحات تکمیلی پس از merge شدن PR #383، در PR #387 روی HEAD فعلی develop تجمیع شده‌اند. SHA بسته: `f39026a217c24049af0167f5ef33744bb3b96f5b`. CI exact-SHA در حال اجرا است؛ تا سبز شدن کامل، ادغام و انتشار Staging انجام نمی‌شود. PR #380 فقط مستندات است و پس از همین اصلاح نهایی ادغام خواهد شد.
