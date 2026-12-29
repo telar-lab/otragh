@@ -170,14 +170,23 @@ final class CustomerReceiptService
             ->orderByDesc('id')
             ->get();
 
-        $allocatedTotal = (int) CustomerReceiptAllocation::query()
-            ->whereIn('receipt_id', $receipts->modelKeys())
-            ->sum('amount');
+        // Keep reversed receipts visible in history, but exclude them (and their
+        // reversed allocations) from the active customer-credit totals.
+        $activeReceipts = $receipts->filter(static fn (CustomerReceipt $receipt): bool => $receipt->reversed_at === null);
+        $activeReceiptIds = $activeReceipts->modelKeys();
+
+        $allocatedTotal = $activeReceiptIds === []
+            ? 0
+            : (int) CustomerReceiptAllocation::query()
+                ->whereIn('receipt_id', $activeReceiptIds)
+                ->whereNull('reversed_at')
+                ->sum('amount');
 
         return [
             'receipts' => $receipts->map(fn (CustomerReceipt $receipt): array => $this->toArray($receipt))->all(),
             'allocated_total' => $allocatedTotal,
-            'unallocated_credit' => max(0, (int) $receipts->sum('amount') - $allocatedTotal),
+            'unallocated_credit' => max(0, (int) $activeReceipts->sum('amount') - $allocatedTotal),
+            'reversed_total' => (int) $receipts->whereNotNull('reversed_at')->sum('amount'),
         ];
     }
 
