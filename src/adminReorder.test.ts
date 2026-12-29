@@ -22,7 +22,7 @@ test('reorder starts a fresh POS invoice and does not inherit old settlement or 
   assert.doesNotMatch(handler, /setPosPaymentMethod\(sourceOrder\.paymentMethod\)/);
   assert.match(handler, /setPosInitialPayment\(0\)/);
   assert.match(handler, /setPosCouponCode\(''\)/);
-  assert.match(handler, /setPosIsSnappfood\(reorderContext\.isSnappfood\)/);
+  assert.match(handler, /setPosIsSnappfood\(preserveSnappfood\)/);
   assert.match(handler, /setPosDeliveryType\(reorderContext\.deliveryType\)/);
   assert.match(handler, /setPosDeliveryFee\(reorderContext\.deliveryFee\)/);
   assert.match(handler, /setPosPackagingType\(reorderContext\.packagingType\)/);
