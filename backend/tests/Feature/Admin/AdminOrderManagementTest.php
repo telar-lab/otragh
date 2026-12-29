@@ -192,6 +192,7 @@ class AdminOrderManagementTest extends ApiTestCase
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->claimed()->create();
         $item = MenuItem::factory()->create(['price' => 100_000]);
+        $ordersBefore = Order::query()->count();
         MenuItemOption::query()->create([
             'menu_item_id' => $item->id,
             'name' => 'سس',
@@ -215,7 +216,7 @@ class AdminOrderManagementTest extends ApiTestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items.0.options']);
 
-        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame($ordersBefore, Order::query()->count());
     }
 
     public function test_admin_order_identity_snapshot_includes_customer_codes_across_create_list_update_and_detail(): void
