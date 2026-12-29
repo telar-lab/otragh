@@ -43,7 +43,7 @@ final class FakeSmsProvider implements SmsProvider
     public function sendCampaignBulk(string $normalizedPhone, string $message): array
     {
         if (! app()->environment('production')) {
-            Log::info('Fake SMS transactional message dispatched', [
+            Log::info('Fake SMS campaign Bulk dispatched', [
                 'phone' => PhoneNormalizer::mask($normalizedPhone),
                 'channel' => 'campaign_bulk',
                 'length' => strlen($message),
