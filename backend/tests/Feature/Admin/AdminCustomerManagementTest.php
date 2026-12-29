@@ -11,10 +11,10 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\SalesChannel;
 use App\Models\User;
-use Tests\Support\CreatesMarketingConsent;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
+use Tests\Support\CreatesMarketingConsent;
 
 class AdminCustomerManagementTest extends ApiTestCase
 {
@@ -467,6 +467,7 @@ class AdminCustomerManagementTest extends ApiTestCase
 
         return $order->fresh();
     }
+
     public function test_admin_customer_resource_exposes_marketing_consent_and_opt_out_status(): void
     {
         $admin = User::factory()->admin()->create();
