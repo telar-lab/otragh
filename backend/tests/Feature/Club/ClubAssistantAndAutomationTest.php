@@ -189,9 +189,9 @@ class ClubAssistantAndAutomationTest extends ApiTestCase
 
         $this->withHeaders(['X-Webhook-Secret' => 'webhook-secret'])
             ->postJson('/api/v1/webhooks/sms/smsir', [
-            'mobile' => $customer->normalized_phone,
-            'message' => 'لغو',
-        ])->assertOk();
+                'mobile' => $customer->normalized_phone,
+                'message' => 'لغو',
+            ])->assertOk();
 
         $this->assertNotNull($customer->fresh()?->sms_marketing_opt_out_at);
         $this->assertNull(app(ClubSmsService::class)->sendMarketing($customer->fresh(), 'test'));
