@@ -64,3 +64,14 @@ test('sales history does not duplicate the customer dossier link', () => {
   const historyTable = dashboardSource.match(/<AdminTableScroller ariaLabel="سوابق فروش و فاکتورها">([\s\S]*?)<\/AdminTableScroller>/)?.[1] ?? '';
   assert.doesNotMatch(historyTable, /پرونده و فاکتورهای مشتری/);
 });
+
+
+test('POS cart uses document scrolling and keeps restored item options visible', () => {
+  const cartStart = dashboardSource.indexOf('{/* Cart items list */}');
+  const cartEnd = dashboardSource.indexOf('<SalesQtyStepper', cartStart);
+  assert.ok(cartStart >= 0 && cartEnd > cartStart, 'POS cart list must remain discoverable');
+  const cartMarkup = dashboardSource.slice(cartStart, cartEnd);
+  assert.doesNotMatch(cartMarkup, /max-h-\[\d+px\].*overflow-y-auto/);
+  assert.match(cartMarkup, /item\.options && item\.options\.length > 0/);
+  assert.match(cartMarkup, /option\.optionName.*option\.valueName/);
+});
