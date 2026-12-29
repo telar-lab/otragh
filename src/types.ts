@@ -347,6 +347,7 @@ export interface OrderItem {
   quantity: number;
   unit?: SalesUnit | string;
   options?: OrderItemOptionSnapshot[];
+  unrestorableOptionsCount?: number;
 }
 
 export interface SnappFoodDiscount {
