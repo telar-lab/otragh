@@ -127,7 +127,8 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
   const [templateResult, setTemplateResult] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [includeCoupon, setIncludeCoupon] = useState(true);
-  const [title, setTitle] = useState('');
+  const [campaignTitle, setCampaignTitle] = useState('');
+  const [templateTitle, setTemplateTitle] = useState('');
   const [discountType, setDiscountType] = useState<'percent' | 'fixed'>('percent');
   const [value, setValue] = useState('15');
   const [validDays, setValidDays] = useState('7');
@@ -308,7 +309,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
   const applyTemplate = (template: MarketingTemplate) => {
     setSelectedTemplateId(template.id);
     setIncludeCoupon(template.mode === 'coupon');
-    setTitle(template.title);
+    setTemplateTitle(template.title);
     setMessage(template.message);
     if (template.discount_type) setDiscountType(template.discount_type);
     if (template.discount_value) setValue(String(template.discount_value));
@@ -328,7 +329,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
     const numericValue = Number(value);
     const numericDays = Number(validDays);
     return {
-      title: title.trim(),
+      title: templateTitle.trim(),
       message: message.trim(),
       mode: includeCoupon ? ('coupon' as const) : ('sms' as const),
       discount_type: includeCoupon ? discountType : null,
@@ -336,11 +337,11 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
       valid_days: includeCoupon && Number.isFinite(numericDays) ? numericDays : null,
       segment: targetMode === 'filter' ? segment : 'all',
     };
-  }, [title, message, includeCoupon, discountType, value, validDays, segment, targetMode]);
+  }, [templateTitle, message, includeCoupon, discountType, value, validDays, segment, targetMode]);
 
   const handleSaveTemplate = async (mode: 'update' | 'create') => {
     setTemplateResult(null);
-    if (!title.trim() || message.trim().length < 5) {
+    if (!templateTitle.trim() || message.trim().length < 5) {
       setTemplateResult({ type: 'error', text: 'برای ذخیره قالب، عنوان و متن پیامک را کامل کنید.' });
       return;
     }
@@ -388,7 +389,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
     setCampaignResult(null);
     const numericValue = Number(value);
     const numericDays = Number(validDays);
-    if (!title.trim()) {
+    if (!campaignTitle.trim()) {
       setCampaignResult({ type: 'error', text: 'عنوان یا مناسبت را وارد کنید.' });
       return;
     }
@@ -422,7 +423,7 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
     setSubmitting(true);
     try {
       const result = await launchDiscountCampaign({
-        title: title.trim(),
+        title: campaignTitle.trim(),
         include_coupon: includeCoupon,
         ...(includeCoupon ? { type: discountType, value: numericValue, valid_days: numericDays } : {}),
         message: message.trim(),
@@ -518,6 +519,16 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
                 لغو انتخاب قالب
               </button>
             )}
+          </div>
+          <div>
+            <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">نام مستقل قالب پیام (برای مدیریت و استفادهٔ مجدد)</label>
+            <input
+              type="text"
+              value={templateTitle}
+              onChange={(e) => setTemplateTitle(e.target.value)}
+              placeholder="مثلاً قالب پیام تبریک مناسبتی"
+              className="w-full max-w-xl bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
+            />
           </div>
           <div className="flex flex-wrap gap-2">
             {templates.map((template) => {
@@ -616,8 +627,8 @@ export const AdminDiscountCodes: React.FC<AdminDiscountCodesProps> = ({ isApiCon
             <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">عنوان / مناسبت</label>
             <input
               type="text"
-              value={title}
-              onChange={(e) => { setTitle(e.target.value); }}
+              value={campaignTitle}
+              onChange={(e) => { setCampaignTitle(e.target.value); }}
               placeholder="مثلاً شب یلدا، تولد مشتری یا آفر آخر هفته"
               className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:border-orange-500"
             />
