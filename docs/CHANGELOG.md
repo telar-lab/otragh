@@ -1,3 +1,13 @@
+## [Unreleased] — ممیزی جامع پنل ادمین، کنترل کمپین پیامکی و نقشه حسابداری کامل (#352/#358/#364) — 2026-12-29
+
+- گزارش اولیه ممیزی و roadmap در [docs/audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md](audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md) ثبت شد؛ این گزارش preliminary است و تکمیل ممیزی تمام صفحات هنوز ادامه دارد.
+- Issue مادر #352 مرجع واحد تثبیت و ممیزی پنل است؛ Issueهای #357 (ثبت مجدد فاکتور)، #358 (بازاریابی/SMS/قالب‌ها/رضایت) و #364 (شکاف حسابداری کامل) به آن مرتبط‌اند.
+- CI MySQL registry blocker با PR #361 رفع شد: registry host به Docker Hub رسمی تغییر کرد و digest دقیق MySQL 8.4 ثابت ماند؛ exact-SHA run #52571056626 تمام frontend/backend/MySQL/InnoDB gates را SUCCESS اجرا کرد. Merge commit Develop: `213affba02802457b395f6a25ce57bb5f3871bbb`.
+- PR Draft #353 بسته اول اصلاحات touch scrolling، ارتفاع/صفحه‌بندی جدول، حذف لینک تکراری مشتری، تبدیل ریال/تومان در دریافت، ثبت مجدد سفارش و اصلاح محاسبه اعتبار رسیدهای برگشتی را دنبال می‌کند. هنوز به exact-head full CI، touch-drag/reorder E2E و review نهایی نیاز دارد.
+- یافته مهم SMS: مسیر کمپین از Bulk و شماره خط تنظیم‌شده استفاده می‌کند؛ پیامک فاکتور/OTP از Verify و Template ID جداست. recipient query باید consent مثبت و opt-out suppression را در Backend اعمال کند؛ صرفاً opt-out null کافی نیست. ارسال واقعی SMS مجاز نیست.
+- inventory فعلی محصول POS/CRM/receivables/operations است و هنوز General Ledger، AP/Procurement، Expenses، Cash/Bank reconciliation و Tax/period close کامل ندارد؛ این gap در #364 ثبت شد.
+- هیچ Staging/Production deployment، DB write، backfill، SMS واقعی، پرداخت یا Refund انجام نشده است. Production FROZEN / NO TOUCH.
+
 ## [Unreleased] — رفع ریشه‌ای ۴۰۴ ناوبری بین تب‌های پنل و چند POS هم‌زمان (#269) — 2026-12-28
 
 - **به‌روزرسانی امنیتی:** advisory تازهٔ `masterminds/html5` (`PKSA-6wck-thwd-6py1`) با ارتقای `2.13.0` به `2.13.1` و advisoryهای `egulias/email-validator` (`PKSA-q5t3-8g8c-p7t9` و `PKSA-vkg8-98zx-4wms`) با ارتقای `4.0.5` به `4.0.7` در `backend/composer.lock` رفع شدند؛ `composer audit` پاک است.
