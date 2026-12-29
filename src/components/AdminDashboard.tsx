@@ -1871,6 +1871,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [adminToast]);
 
   useEffect(() => {
+    if (activeTabId !== 'pos-1') {
+      setPosDraftRestorePending(false);
+      return;
+    }
     if (!posDraftRestorePending || !initialPosDraft) return;
     if (activeTabId !== 'pos-1') return;
     // Wait for the server catalog before hydrating IDs into current product names/prices.
