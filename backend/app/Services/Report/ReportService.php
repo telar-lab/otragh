@@ -50,14 +50,11 @@ final class ReportService
         // reliable proxies: an old invoice may be paid today, and a receipt tender
         // can differ from the original invoice's intended payment method.
         $paymentTotals = Payment::query()
-            ->join('orders', 'orders.id', '=', 'payments.order_id')
-            ->where('payments.status', PaymentStatus::Paid->value)
-            ->where('payments.provider', '!=', 'manual_receipt')
-            ->whereBetween('payments.paid_at', [$from, $to])
-            ->whereNotIn('orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
-            ->when(! empty($filters['status']), fn ($q) => $q->where('orders.status', $filters['status']))
-            ->selectRaw('payments.provider as provider, SUM(payments.amount) as paid_amount')
-            ->groupBy('payments.provider')
+            ->where('status', PaymentStatus::Paid->value)
+            ->where('provider', '!=', 'manual_receipt')
+            ->whereBetween('paid_at', [$from, $to])
+            ->selectRaw('provider, SUM(amount) as paid_amount')
+            ->groupBy('provider')
             ->pluck('paid_amount', 'provider');
 
         $paidByMethod = [
