@@ -35,3 +35,9 @@ test('reorder and POS draft preserve item option snapshots through the API bound
   assert.match(dashboardSource, /items: posCart\.map\(\(\{ menuItemId, quantity, options \}\) => \(\{ menuItemId, quantity, options \}\)\)/);
   assert.match(dashboardSource, /options: \(it\.options \?\? \[\]\)\.map\(\(option\) => \(\{ value_id: option\.valueId \}\)\)/);
 });
+
+
+test('reorder refuses to silently omit deleted or non-replayable option snapshots', () => {
+  assert.match(handler, /item\.unrestorableOptionsCount \?\? 0/);
+  assert.match(handler, /گزینه‌های قدیمی قابل بازیابی نیستند/);
+});
