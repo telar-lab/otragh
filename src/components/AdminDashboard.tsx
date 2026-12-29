@@ -1847,7 +1847,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editCustAddress, setEditCustAddress] = useState('');
   const [editCustAddresses, setEditCustAddresses] = useState<string[]>([]);
   const [editCustBirthDate, setEditCustBirthDate] = useState('');
-  const [editCustGender, setEditCustGender] = useState<'male' | 'female'>('male');
+  const [editCustGender, setEditCustGender] = useState<'male' | 'female' | ''>('');
   const [editCustCode, setEditCustCode] = useState('');
   const [editCustResetToAuto, setEditCustResetToAuto] = useState(false);
   const [adminNewAddressInput, setAdminNewAddressInput] = useState('');
@@ -3472,7 +3472,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             address: editCustAddress,
             addresses: editCustAddresses,
             birthDate: editCustBirthDate ? formatBirthDateInput(editCustBirthDate.trim()) : undefined,
-            gender: editCustGender,
+            gender: editCustGender || null,
             customerCode: assignedCode,
             membershipCode: assignedCode,
             customerCodeIsManual: assignedManual,
