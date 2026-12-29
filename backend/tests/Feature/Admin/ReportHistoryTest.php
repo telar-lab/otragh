@@ -166,5 +166,4 @@ class ReportHistoryTest extends ApiTestCase
             ->assertJsonPath('data.payments.by_method.cash', $expectedCollected)
             ->assertJsonMissingPath('data.payments.by_method.online');
     }
-
 }
