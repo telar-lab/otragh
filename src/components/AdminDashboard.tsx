@@ -3339,7 +3339,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setNewCustPhone('');
       setNewCustAddress('');
       setNewCustBirthDate('');
-      setNewCustGender('male');
+      setNewCustGender('');
       setNewCustCode('');
       setNewCustNotes('');
       setNewCustIsSnappfood(false);
