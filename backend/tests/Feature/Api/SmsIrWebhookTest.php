@@ -22,7 +22,7 @@ class SmsIrWebhookTest extends ApiTestCase
             'sms_marketing_consent_source' => 'profile',
             'sms_marketing_opt_out_at' => null,
         ]);
-        $document = app(\App\Services\Legal\LegalDocumentService::class)
+        $document = app(LegalDocumentService::class)
             ->current(LegalDocumentType::MarketingConsent);
         $this->assertNotNull($document);
 
