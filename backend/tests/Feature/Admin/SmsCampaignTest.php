@@ -177,4 +177,3 @@ class SmsCampaignTest extends ApiTestCase
         ]);
     }
 }
-
