@@ -54,7 +54,6 @@ final class ClubRemindExpiringVouchers extends Command
                     $sms->sendMarketing(
                         $customer,
                         'یادآوری اتراق: ووچر '.$voucher->public_code.' تا '.$voucher->expires_at->timezone('Asia/Tehran')->format('Y/m/d').' اعتبار دارد. قبل از انقضا استفاده کن.',
-                        null,
                         ['voucher_id' => $voucher->id, 'kind' => 'voucher_reminder'],
                     );
 
