@@ -1850,3 +1850,10 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+
+## 2026-12-29 — Admin/Finance consolidation
+- Merged PR #383 after all 22 CI gates passed; receipt retry idempotency and multi-invoice allocation are now in `develop`.
+- Consolidated the full Admin audit batch in PR #387 on the current `develop` head to eliminate merge conflicts from overlapping receipt files.
+- PR #353 and duplicate PRs #384–#386 were closed as superseded; PR #387 is the sole code integration path for this batch.
+- Staging has not been deployed; Production remains untouched. PR #387 exact-SHA CI is pending.
