@@ -1,15 +1,30 @@
-## Snapshot جاری برنامه اصلاحات Admin/Finance — 2026-12-29
+# Snapshot تکمیلی — 2026-12-29 (ممیزی مالی و PR جاری)
 
-برنامه اجرایی و وابستگی‌های کار در [Sprint Plan جامع](roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md) ثبت شده است. این برنامه به شش Sprint وابسته تقسیم شده؛ Sprint 0 در جریان و Sprintهای بعدی Planned هستند. هیچ Sprint هنوز با Staging QC بسته نشده است.
+- Current Develop HEAD هنگام ثبت: `0295d1f574c88d424e1bbc00118b6e97313dabe8`.
+- Current PR #353 branch: `fix/admin-ux-financial-entry-touch-scroll`; آخرین SHA مشاهده‌شده در 2026-12-29 17:24 UTC `c663a195ad6046446d5af2a1b3e3d1be92002ac4`. برای این exact head هنوز run کامل ثبت نشده؛ آخرین full workflow run #52573215297 روی SHA `e826a4816e87bf951658194342a221aa92687b42` بعد از typecheck در دو structural frontend tests fail شد. Exact head فعلی هنوز full CI PASS ندارد.
+- TypeScript narrowing fix در commit `6a45c431...` اعمال شد، اما Actions run برای آن commit از GitHub API trigger نشد؛ نیازمند push عادی/synchronize.
+- Merge blockers PR #353: explicit positive SMS consent (not only opt-out), preserving OrderItem options/delivery/packaging in reorder, touch-drag/reorder behavioral E2E, full exact-head CI.
+- Critical financial findings: #367 (actual tender vs invoice method), #373 (Z-report expected cash incorrectly uses full order totals and refunds=0), #368 (customer running statement).
+- Product architecture gaps: #372 RBAC; #364 tenant/branch, ledger/AP/expenses/cash-bank/tax/COGS.
+- Customer list issue: #374 gender null, hard-coded churn/O(N×M), missing use of financial_summary. POS tab registry refresh root cause in #269.
+- Production and deploy/production FROZEN / NO TOUCH. No staging deploy, database writes, backfill, real SMS, payment or refund.
 
-- Parent: Issue #352؛ PR فعال: #353؛ معماری مالی: #364.
-- وضعیت ممیزی: PRELIMINARY / IN PROGRESS؛ ممیزی Browser واقعی هنوز کامل نشده است.
-- وضعیت پذیرش: 0 Sprint پذیرفته‌شده روی Staging.
-- PR #353 هنوز باز و Draft است؛ CI اخیر Frontend typecheck/unit/build را سبز کرده، اما Backend quality gate در Pint/style fail شده است. تا سبز شدن exact-head CI و تکمیل تست‌های رفتاری Merge/Deploy انجام نمی‌شود.
-- پنج شاخه Canonical باید در هر handoff از GitHub Refresh شوند. Snapshot برنامه در سند Sprint Plan ثبت شده است.
-- Production و deploy/production همچنان FROZEN / NO TOUCH هستند. هیچ پیامک واقعی، پرداخت/Refund واقعی یا mutation داده Production مجاز نیست.
-- Release Staging نیازمند Workflow رسمی، package/manifest دقیق، preflight و approval خصوصی مقید به Package SHA و Runtime QC است. ابزار متصل dispatch workflow و cPanel poller control را انجام نمی‌دهد؛ در صورت باقی‌ماندن این محدودیت، اقدام UI مشخص از مالک لازم خواهد بود.
+---
 
+# وضعیت جاری و Handoff مرجع — Snapshot مورخ 2026-12-29
+
+> این بخش مرجع جاری است و بر Snapshotهای تاریخی پایین‌تر اولویت دارد. SHAها و وضعیت‌ها را در هر نشست از GitHub refresh کنید.
+
+- Repository: `telar-lab/otragh`.
+- Develop HEAD: `213affba02802457b395f6a25ce57bb5f3871bbb` (PR #361؛ تغییر فقط registry image و حفظ digest MySQL 8.4).
+- `deploy/staging` و `deploy/production`: هر دو `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ manifest source قبل از PR #361 برابر `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`. Deploy جدید انجام نشده است.
+- CI recovery: PR #361 merged؛ exact-SHA run [#52571056626](https://github.com/telar-lab/otragh/actions/runs/52571056626) SUCCESS؛ frontend typecheck/unit/build، backend quality، MySQL/InnoDB idempotency/replay، payment concurrency و Admin session persistence کامل اجرا شدند.
+- Issue مادر جاری: [#352](https://github.com/telar-lab/otragh/issues/352). PR محصولی Draft: [#353](https://github.com/telar-lab/otragh/pull/353)، branch `fix/admin-ux-financial-entry-touch-scroll`; head هنگام ثبت snapshot `e63d7bdee7c6edf53449f1154727992d3f1b4800` (همیشه قبل از ادامه refresh شود).
+- Issueهای فرعی: #357 ثبت مجدد فاکتور، #358 کمپین/پیامک/رضایت، #364 معماری حسابداری کامل.
+- Audit report: [docs/audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md](audits/ADMIN_PANEL_AUDIT_2026-12-29_FA.md). Notion continuity log: https://www.notion.so/422b73a448ec81f2a8a6fbc8e5d9efd9
+- PR #353 هنوز merge/deploy نشده؛ touch-drag و reorder behavioral E2E، فیلتر مثبت `sms_marketing_consent_at` و `sms_marketing_opt_out_at`، حفظ item options/notes/delivery semantics، و exact-head CI/review لازم‌اند.
+- Production و `deploy/production` FROZEN / NO TOUCH. Staging deployment فقط پس از تکمیل کد، exact-SHA CI، read-only preflight، package-scoped owner approval و QC کامل.
+- هیچ real SMS، payment/Refund، DB write، backfill، migration یا cPanel/Cron/env change بدون مجوز مستقل انجام نشود.
 
 ---
 
