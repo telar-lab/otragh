@@ -31,6 +31,7 @@ describe('admin reorder context', () => {
       isSnappfood: true,
       couponCode: 'SAVE15',
       deliveryType: 'delivery',
+      fulfillmentRestorable: true,
       deliveryFee: 45000,
       packagingType: 'special',
     });
