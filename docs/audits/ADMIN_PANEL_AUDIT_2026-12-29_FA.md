@@ -318,3 +318,72 @@ Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/
 - CustomerReceiptService در PR #353 idempotency key را داخل transaction بعد از lock مشتری recheck می‌کند؛ cross-customer key reuse با 422 رد می‌شود و unique-key race برای replay امن مدیریت می‌شود. تست cross-customer اضافه شده است.
 - Legacy online بدون Payment ledger همچنان Unreconciled Unknown است؛ هیچ backfill یا classification خودکار مجاز نیست.
 - CI دقیق SHA 8edbc057473746e6c814efab2697b804621fb927 در حال اجرا است؛ هیچ Merge/Deploy انجام نشده.
+
+
+---
+
+## بازبینی مجدد کد و وضعیت واقعی خواسته‌های مالک — 2026-12-29 23:55 +03:30
+
+> این بخش حاصل بازبینی مجدد سورس Develop و شاخه PR #353 است. ممیزی همچنان PRELIMINARY / IN PROGRESS است؛ هیچ ادعای بررسی خط‌به‌خط همه 757 فایل یا پذیرش Staging وجود ندارد.
+
+### Snapshot معتبر Git
+- Develop HEAD: 1cd366769ed3a573c9ca51e68cd52089fd90a0ed.
+- PR #353 exact head: cbb338aafd0189368c43c3f2acc6e1d03d63ed44؛ OPEN / DRAFT / unmerged.
+- مقایسه PR #353 با Develop: 168 commit جلو، 1 commit عقب؛ GitHub در snapshot بررسی mergeable=true گزارش کرده است.
+- Full quality run روی exact head PR #353: [#52597584410](https://github.com/telar-lab/otragh/actions/runs/52597584410) — 22/22 Step موفق؛ شامل Frontend typecheck/unit/build، Backend quality، MySQL/InnoDB idempotency/replay، payment concurrency، session persistence، secret scan و dependency audit.
+- PR مستنداتی #380: exact-head CI [#52599613222](https://github.com/telar-lab/otragh/actions/runs/52599613222) SUCCESS.
+- deploy/staging و deploy/production: هر دو هنوز 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0. هیچ انتشار تازه‌ای رخ نداده است.
+
+### Inventory دامنه ممیزی
+درخت Git با recursive tree و بدون truncation بررسی شد: 757 فایل در repository.
+- 25 فایل در src/components/؛ شامل AdminDashboard.tsx با 11,294 خط.
+- 33 فایل در src/api/.
+- 7 فایل در src/utils/.
+- 35 فایل تست در src/.
+- 22 Admin API Controller.
+- 52 Backend Service.
+- 47 Model.
+- 48 Migration.
+- 3 Route file.
+این اعداد نقشه پوشش ممیزی هستند، نه ادعای خواندن خط‌به‌خط همه این فایل‌ها. بررسی فعلی عمیق و هدفمند روی AdminDashboard، AdminTableScroller، CustomerReceiptsPanel، CustomerPaymentHistory، AdminDiscountCodes، AdminWorkspaceTabs، POS draft storage، Order/Receipt/FinancialSummary/Dashboard/Report/Shift/SMS services انجام شده است. سایر اجزا، مدل‌ها، migrations، controllerها، routeها، testها و screenshot/browser runtime هنوز باید مرحله‌ای بازبینی شوند.
+
+### تطبیق خواسته‌های اولیه با شواهد سورس
+
+| خواسته مالک | وضعیت فعلی سورس | نتیجه |
+|---|---|---|
+| اسکرول عمودی طبیعی + swipe افقی موبایل | PR #353 CSS را از nested vertical scroll به document scroll و native horizontal overflow تغییر می‌دهد؛ Browser touch-drag هنوز تست نشده | PARTIAL |
+| حذف لینک تکراری پرونده مشتری از سوابق فروش | لینک زیر نام مشتری در جدول history حذف شده؛ کد مشتری باقی است | CODE CHANGE PRESENT؛ E2E pending |
+| ثبت دریافت فاکتور قدیمی و فعال‌شدن دکمه تأیید | parser ریال/تومان و تست‌های واحد اضافه شده؛ تفاوت Staging/Production و Runtime config/data هنوز بررسی نشده | PARTIAL |
+| ویرایش فاکتور تسویه‌شده | modal باز می‌شود، اما completed + paid همچنان تغییر مالی را رد می‌کند؛ Adjustment ledger هنوز وجود ندارد | NOT DONE |
+| نام‌گذاری و تفکیک کمپین/پیامک/کد تخفیف | عنوان UI همچنان «مرکز کدهای تخفیف و پیامک تبلیغاتی» است؛ title مشترک بین campaign و template است | NOT DONE؛ #358 |
+| ساخت و ویرایش قالب‌های دلخواه | CRUD قالب وجود دارد، اما نام قالب و نام کمپین مستقل نیست و تجربه wizard/preview نیازمند بازطراحی است | PARTIAL |
+| ۱۰ ردیف در صفحه مشتریان و سوابق فروش | page size در شاخه PR برای هر دو 10 است؛ Dashboard recent list نیز 10 | CODE CHANGE PRESENT؛ سایر گزارش‌ها/E2E pending |
+| ثبت مجدد همان فاکتور با اقلام/گزینه‌ها/تحویل | Draft جدید unpaid/deferred ساخته می‌شود؛ options حذف و fulfillment به pickup/fee=0/packaging=none reset می‌شود | NOT DONE؛ #378 |
+| حفظ تب‌های دوم/سوم POS بعد از Refresh | Draftهای instance مجزا وجود دارند، اما workspaceTabs و activeTabId در حافظه React هستند و registry persist/restore نشده | NOT DONE؛ #269 |
+| گزارش مالی قابل اعتماد | Dashboard fallback برای legacy بدون payment_id ممکن است tender فاکتور را حدس بزند؛ ReportService همچنان بر اساس orders.payment_method و order.created_at گروه‌بندی می‌کند | NOT DONE؛ #367 |
+| صندوق و Z-report | ShiftService همچنان total فاکتور را به cash/POS/online نسبت می‌دهد، refunds=0 و net_sales=gross | NOT DONE؛ #373 |
+| Refund واقعی مستقل از Void | Payment/Refund domain کامل و Refund event مستقل هنوز لازم است | NOT DONE؛ #376 |
+| RBAC حسابدار/صندوقدار/مدیر | UserRole فعلی فقط admin/customer است | NOT DONE؛ #372 |
+
+### یافته‌های جدید ثبت‌شده
+1. [#381](https://github.com/telar-lab/otragh/issues/381): تست Staging E2E در Develop هنوز scrollTop داخلی و sticky header قدیمی را انتظار دارد، درحالی‌که CSS PR #353 document scroll و static header است. تست باید به document scroll + touch/pointer pan بازنویسی شود.
+2. [#382](https://github.com/telar-lab/otragh/issues/382): UI در هر submit دریافت، idempotency key جدید می‌سازد. اگر سرور commit کند ولی پاسخ گم شود، retry با key جدید ممکن است رسید دوم ایجاد کند. کلید باید تا نتیجه قطعی برای همان payload ثابت بماند.
+3. [#270](https://github.com/telar-lab/otragh/issues/270): CustomerReceiptsPanel فعلاً فقط یک فاکتور را در هر رسید انتخاب و یک allocation می‌فرستد؛ UI تخصیص یک دریافت به چند فاکتور را ندارد.
+4. [#367](https://github.com/telar-lab/otragh/issues/367): علاوه بر Dashboard، ReportService نیز تاریخ ایجاد سفارش را با تاریخ وصول در یک بازه مخلوط می‌کند و روش وصول را از payment_method فاکتور می‌گیرد.
+5. [#360](https://github.com/telar-lab/otragh/issues/360): قفل تغییرات مالی فاکتور completed+paid در UI هنوز صریحاً فعال است؛ ورود به modal به معنی برآورده‌شدن درخواست ویرایش نیست.
+6. [#358](https://github.com/telar-lab/otragh/issues/358): Campaign title و Template title هنوز state مشترک دارند؛ عنوان/مناسبت و کتابخانه قالب از هم تفکیک نشده‌اند.
+7. [#374](https://github.com/telar-lab/otragh/issues/374): gender=null هنوز در پروفایل به «آقا» تبدیل می‌شود؛ churn rule ثابت و محاسبات frontend و عدم نمایش کامل financial_summary همچنان باید اصلاح شوند.
+8. [#378](https://github.com/telar-lab/otragh/issues/378): reorder، options، delivery address/date/slot و fulfillment را حفظ نمی‌کند.
+
+### تحقیق تطبیقی و اصول طراحی استخراج‌شده
+- Square Marketing، ساخت کمپین پیامکی را زیر Customer Marketing قرار می‌دهد و Audience، Sender، Campaign setup و schedule/send را از مدیریت کد تخفیف تفکیک می‌کند. مراجع: https://squareup.com/help/us/en/article/7199-get-started-with-text-message-marketing و https://squareup.com/help/us/en/article/8412-create-marketing-campaigns
+- QuickBooks بین Credit Memo، اعتبار قابل اعمال به فاکتور، و Refund واقعی تفکیک می‌کند؛ Refund paid invoice یک سند مالی و هزینه بازپرداخت مستقل و قابل لینک دارد. مراجع: https://quickbooks.intuit.com/learn-support/en-us/help-article/customer-refunds-credits/record-customer-refund-quickbooks-online/L5PbCkJk8_US_en_US و https://quickbooks.intuit.com/learn-support/en-us/help-article/customer-refunds-credits/create-apply-credit-memos-delayed-credits-online/L5kne9EiI_US_en_US
+- W3C WCAG 2.2 معیار 2.5.8 حداقل اندازه هدف pointer برابر 24×24 CSS px و معیار 2.5.7 برای قابلیت‌های drag، جایگزین تک-pointer بدون drag را توصیه/الزام می‌کند. مراجع: https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum و https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements
+- SMS.ir در پیاده‌سازی فعلی Otragh: کمپین از Bulk API و خط تنظیم‌شده استفاده می‌کند؛ OTP/فاکتور از Verify و Template ID. این تفاوت مسیر API را اثبات می‌کند، نه نوع/فعال‌بودن خط واقعی حساب. تأیید خط و وضعیت خدماتی بودن آن نیازمند مشاهده تنظیمات حساب مالک است؛ هیچ secret یا شماره خصوصی در repo ثبت نشود.
+
+### وضعیت نتیجه
+- ممیزی جامع: IN PROGRESS؛ هنوز بررسی خط‌به‌خط 757 فایل، تمام componentها، تمام testها، تمام migrationها و browser screenshot/runtime audit انجام نشده است.
+- Sprint 0: IN PROGRESS؛ 0 Sprint پذیرفته‌شده روی Staging.
+- PR #353: CI سبز روی SHA مشخص، اما Draft، یک commit عقب، بدون merge.
+- PR #380: مستندات ممیزی/چک‌پوینت؛ CI exact-head سبز.
+- Staging/Production: بدون تغییر؛ Production FROZEN / NO TOUCH.
