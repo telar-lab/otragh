@@ -11,6 +11,9 @@ export interface ApiAdminCustomer {
   membership_code: string;
   customer_code: string;
   customer_code_is_manual?: boolean;
+  sms_marketing_consent_at?: string | null;
+  sms_marketing_opt_out_at?: string | null;
+  sms_marketing_consent_source?: string | null;
   birth_date: string | null;
   gender?: 'male' | 'female' | null;
   notes?: string | null;
@@ -87,6 +90,9 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
     membershipCode: formatNumericIdentifier(c.membership_code),
     customerCode: formatNumericIdentifier(c.customer_code),
     customerCodeIsManual: Boolean(c.customer_code_is_manual),
+    smsMarketingConsentAt: c.sms_marketing_consent_at ?? null,
+    smsMarketingOptOutAt: c.sms_marketing_opt_out_at ?? null,
+    smsMarketingConsentSource: c.sms_marketing_consent_source ?? null,
     birthDate: c.birth_date ?? undefined,
     gender: c.gender ?? undefined,
     notes: c.notes ? c.notes : undefined,
