@@ -28,6 +28,6 @@ test('customer directory exposes active consent, missing consent and opt-out sta
 
 
 test('new customer form resets gender to unknown after both API and demo creation', () => {
-  const resets = dashboardSource.match(/setNewCustBirthDate\(''\);\\s*setNewCustGender\(''\);/g) ?? [];
+  const resets = dashboardSource.match(/setNewCustBirthDate\(''\);\s*setNewCustGender\(''\);/g) ?? [];
   assert.ok(resets.length >= 2, 'both creation paths must reset to the unknown gender state');
 });
