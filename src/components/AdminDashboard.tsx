@@ -3065,7 +3065,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   [orders, feedbackStarFilter]);
-  const feedbackPageData = paginateReportItems(filteredFeedbacks, feedbackPage, 10);
+  const feedbackPageData = paginateReportItems<Order>(filteredFeedbacks, feedbackPage, 10);
 
   useEffect(() => {
     setFeedbackPage(1);
