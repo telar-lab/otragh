@@ -17,11 +17,13 @@ final class SmsIrWebhookController extends Controller
     public function __invoke(Request $request, MarketingConsentService $consents): JsonResponse
     {
         $secret = config('services.smsir.webhook_secret');
-        if (is_string($secret) && $secret !== '') {
-            $provided = $request->header('X-Smsir-Signature') ?? $request->header('X-Webhook-Secret');
-            if (! is_string($provided) || ! hash_equals($secret, $provided)) {
-                return ApiResponse::error('Invalid webhook signature.', 'FORBIDDEN', 403);
-            }
+        if (! is_string($secret) || $secret === '') {
+            return ApiResponse::error('SMS.ir webhook authentication is not configured.', 'WEBHOOK_AUTH_NOT_CONFIGURED', 503);
+        }
+
+        $provided = $request->header('X-Smsir-Signature') ?? $request->header('X-Webhook-Secret');
+        if (! is_string($provided) || ! hash_equals($secret, $provided)) {
+            return ApiResponse::error('Invalid webhook signature.', 'FORBIDDEN', 403);
         }
 
         $messageId = $request->input('messageId') ?? $request->input('message_id');
