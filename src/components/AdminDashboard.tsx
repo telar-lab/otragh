@@ -755,6 +755,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     clearPosInstanceStateRef.current = clearPosInstanceState;
   }, [clearPosInstanceState]);
 
+  // Rehydrate the active POS instance after the tab registry has been restored.
+  useEffect(() => {
+    if (!isNewTabScreen && activeTab === 'pos') restorePosStateRef.current(activeTabId);
+    // Initial hydration only; later tab changes are handled by the tab actions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     setPackagingPriceInputs({
       none: formatInputMoneyValue(packagingPrices.none, displayUnit),
