@@ -1968,12 +1968,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const idMatch = o.customerId && cust.id && o.customerId === cust.id;
         return (idMatch || phoneMatch) && isValidSale(o);
       });
-      const totalOrders = customerOrders.length;
-      const totalSpent = customerOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      const fallbackOrderValue = customerOrders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
+      const fallbackPaidAmount = customerOrders.reduce(
+        (sum, order) => sum + (order.paidAmount ?? (order.paymentStatus === 'paid' ? order.totalAmount : 0)),
+        0,
+      );
+      const fallbackOutstanding = customerOrders.reduce((sum, order) => sum + (order.remainingAmount || 0), 0);
+      const financialSummary = cust.financialSummary ?? {
+        currency: 'IRT',
+        orderCount: customerOrders.length,
+        orderValue: fallbackOrderValue,
+        paidAmount: fallbackPaidAmount,
+        outstandingAmount: fallbackOutstanding,
+        legacyPosUnreconciledAmount: 0,
+      };
       return {
         ...cust,
-        totalOrders,
-        totalSpent
+        totalOrders: financialSummary.orderCount,
+        totalSpent: financialSummary.paidAmount,
+        financialSummary,
       };
     });
   };
@@ -6681,7 +6694,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Full-width Client list table */}
             <AdminTableScroller ariaLabel="فهرست مشتریان">
-              <table className="min-w-[1000px] w-full text-right text-xs">
+              <table className="min-w-[1280px] w-full text-right text-xs">
                 <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
                   <tr>
                     <th className="p-4 font-bold">
@@ -6711,7 +6724,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => toggleCustomerSort('totalOrders')}
                         className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
                       >
-                        <span>تعداد کل خرید</span>
+                        <span>تعداد فاکتور</span>
                         <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'totalOrders' ? 'text-orange-600' : 'text-slate-300'}`} />
                       </button>
                     </th>
@@ -6721,10 +6734,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => toggleCustomerSort('totalSpent')}
                         className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
                       >
-                        <span>جمع کل هزینه</span>
+                        <span>وصول‌شده</span>
                         <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'totalSpent' ? 'text-orange-600' : 'text-slate-300'}`} />
                       </button>
                     </th>
+                    <th className="p-4 font-bold text-slate-500 text-xs">ارزش فاکتورها</th>
+                    <th className="p-4 font-bold text-slate-500 text-xs">مانده بدهی</th>
                     <th className="p-4 font-bold text-slate-500 text-xs">جنسیت / تاریخ تولد</th>
                     <th className="p-4 font-bold">
                       <button
@@ -6782,8 +6797,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
                         </td>
                       <td className="p-4 font-mono">{cust.phone}</td>
-                      <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} بار سفارش</td>
-                      <td className="p-4 font-bold text-slate-900">{formatMoney(cust.totalSpent, displayUnit)}</td>
+                      <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} فاکتور</td>
+                      <td className="p-4 font-bold text-slate-900">{formatMoney(cust.financialSummary?.orderValue ?? 0, displayUnit)}</td>
+                      <td className="p-4 font-bold text-emerald-700">{formatMoney(cust.financialSummary?.paidAmount ?? cust.totalSpent, displayUnit)}</td>
+                      <td className="p-4 font-bold text-amber-700">{formatMoney(cust.financialSummary?.outstandingAmount ?? 0, displayUnit)}</td>
                       <td className="p-4 text-xs">
                         <div className="flex flex-col gap-1 items-start">
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
@@ -6841,7 +6858,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   })}
                   {sortedCustomers.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-400">
+                      <td colSpan={10} className="p-8 text-center text-slate-400">
                         {isCrmSearching ? (
                           <div className="flex items-center justify-center gap-2 text-slate-500 font-medium">
                             <Loader2 className="w-4 h-4 text-orange-500 animate-spin" />
