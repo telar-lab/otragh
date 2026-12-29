@@ -17,7 +17,9 @@ test('reorder focuses the destination POS tab before applying the restored invoi
 
 test('reorder starts a fresh POS invoice and does not inherit old settlement or campaign state', () => {
   assert.match(handler, /setPosIdempotencyKey\(createIdempotencyKey\('pos'\)\)/);
-  assert.match(handler, /setPosDeferredSettlement\(false\)/);
+  assert.match(handler, /setPosPaymentMethod\('pos'\)/);
+  assert.match(handler, /setPosDeferredSettlement\(true\)/);
+  assert.doesNotMatch(handler, /setPosPaymentMethod\(sourceOrder\.paymentMethod\)/);
   assert.match(handler, /setPosInitialPayment\(0\)/);
   assert.match(handler, /setPosCouponCode\(''\)/);
   assert.match(handler, /setPosIsSnappfood\(false\)/);
