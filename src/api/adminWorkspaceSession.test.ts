@@ -26,6 +26,10 @@ class MemorySessionStorage implements PosDraftStorage {
   removeItem(key: string): void {
     this.values.delete(key);
   }
+
+  clear(): void {
+    this.values.clear();
+  }
 }
 
 const draft = (customerId: string) => ({
