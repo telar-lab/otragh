@@ -1,4 +1,4 @@
-import type { Order } from '../types';
+import type { Order, OrderItemOptionSnapshot } from '../types';
 
 interface AdminReorderContextBase {
   customerId: string;
@@ -55,10 +55,12 @@ export function buildAdminReorderContext(order: Pick<Order,
 
 export interface CurrentReorderOptionGroup {
   id: number | string;
+  name: string;
+  key: string;
   is_required: boolean;
   min_selections: number;
   max_selections: number;
-  values: Array<{ id: number | string; is_available: boolean }>;
+  values: Array<{ id: number | string; name: string; is_available: boolean; price_delta: number }>;
 }
 
 export interface ReorderOptionSnapshot {
@@ -107,4 +109,29 @@ export function validateReorderOptionSelection(
   }
 
   return errors;
+}
+
+/** Resolve the selected IDs to current server-authored labels and price deltas. */
+export function reconcileReorderOptionSelection(
+  snapshots: ReorderOptionSnapshot[],
+  currentGroups: CurrentReorderOptionGroup[],
+): { errors: string[]; options: OrderItemOptionSnapshot[] } {
+  const errors = validateReorderOptionSelection(snapshots, currentGroups);
+  if (errors.length > 0) return { errors, options: [] };
+
+  return {
+    errors: [],
+    options: snapshots.map((snapshot) => {
+      const group = currentGroups.find((candidate) => Number(candidate.id) === snapshot.optionId)!;
+      const value = group.values.find((candidate) => Number(candidate.id) === snapshot.valueId)!;
+      return {
+        optionId: snapshot.optionId,
+        valueId: snapshot.valueId,
+        optionKey: group.key,
+        optionName: group.name,
+        valueName: value.name,
+        priceDelta: Number(value.price_delta),
+      };
+    }),
+  };
 }
