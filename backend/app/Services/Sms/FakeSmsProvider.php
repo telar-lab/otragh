@@ -14,7 +14,7 @@ final class FakeSmsProvider implements SmsProvider
             Log::info('Fake SMS OTP dispatched', [
                 'phone' => substr($normalizedPhone, 0, 4).'***',
                 'purpose' => $purpose,
-                ]);
+            ]);
         }
     }
 
