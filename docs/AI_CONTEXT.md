@@ -1353,3 +1353,13 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - PR #430 Backend Quality run #52758029991 و Local Browser run #52758029598 روی head #430 هستند؛ Backend quality به گیت‌های MySQL/InnoDB رسیده است، اما E2E شکست ثبت‌شده دارد.
 - PR #432 docs branch head `8775f3d5d03c992c38bf14a07e28d3be61fb0a1b`; run #52758279196 در حال اجراست.
 - هیچ Staging deployment یا Production operation انجام نشده است. Production FROZEN / NO TOUCH.
+
+
+## اصلاح MySQL در RBAC و وضعیت Runهای جدید — 2026-12-30 13:24 UTC
+
+- Run #52758462625 روی PR #433 head `134ee154a3c63759825fddb6e81f1f713157ba6d`، بعد از 482 تست / 3,198 assertion موفق، در MySQL idempotency gate به علت نام شاخص بیش از حد طولانی در pivot `business_membership_roles` شکست خورد.
+- Migration اصلاح شد و نام constraint به `bm_role_unique` تغییر یافت؛ commit `5818f92003427cf7b887f16e5c74948807a35ded`. Exact-head run #52758943987 برای همین SHA در حال اجراست؛ تا نتیجه نهایی ادغام نشود.
+- PR #436 / #378: branch head اکنون `11741684a097cc7f1623982c1c50875fb105c2e3`; run #52758900340 در حال اجراست. این head supersedes commit اولیه `ec42a397...`; نتیجه فقط روی head جاری معتبر است.
+- PR #430 / #192: head `b826334ed777a5fe088a2e92f2e90243481f015e`; Local E2E #52758762942 و Backend Quality #52758762919 در حال اجرا هستند. Run قبلی #52758029598 شکست Reorder را بازتولید کرد و ریشه‌یابی/اصلاح آن در #436 ثبت شده است.
+- PR #432: docs head `d480c208021438b4f4d48af95a8614880cb134a5`; Backend Quality #52758869125 در حال اجراست.
+- هیچ Staging/Production release یا mutation انجام نشده؛ Production FROZEN / NO TOUCH.
