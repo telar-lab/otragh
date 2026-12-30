@@ -1518,3 +1518,37 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - #192 is still a foundation only; customer/invoice/catalog/checkout/payment-link/SMS-mock flows remain in its acceptance matrix.
 - After #192/#372 gates: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368; then Sprint 2 #366/#374 and #358/#359, Sprint 3 #370/#369, Sprint 4 #371, Sprint 5 #352 and final #192/#33 acceptance.
 - Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment/QC. Production remains FROZEN / NO TOUCH.
+
+
+## Durable handoff — 2026-12-30 14:00 UTC
+
+### Merged and verified
+- PR #430 merged to Develop at `a9925b18aab320f1d9712708e16a29c88bd5aac6`. Exact head `8b9746745f5af8a249f3cb10e233b85b2dcee7bd`: Local Admin SPA Browser E2E #52764127695 PASS in Chromium and Firefox; Backend Quality #52764127696 PASS; protected Staging Auth syntax/policy #52764127669 PASS; hosted-runner policy #52764127583 PASS. It is an isolated local harness with ephemeral MySQL and fake payment/SMS only.
+- PR #443 merged at `54fc5f6af9b86520aa94c4854e8c807e24e7fec3`; exact-head Backend Quality #52762624822 PASS. Prevents duplicate Admin login success callbacks from replacing an active POS route.
+- PR #436 merged at `fd49e3b3b4b0e1d318aae6a394449c223b2b4cb6`; exact-head Backend Quality #52759346843 PASS. Fixes first-POS hydration race during Reorder.
+- PR #437 merged at `952f94541d044543b8c54fad35abf727e648d259`; exact-head Backend Quality #52760094575 PASS. Registers SPA route listener in layout effect.
+- PR #438 merged at `8bc506e562fb6fe7f5259a53790e9bfa37825b53`; business-scoped permission middleware/alias foundation. No current Admin route has been switched to it.
+- PR #433 merged at `64586dff238a6d85a1fbaf483e89d86282f66a00`; exact-head Backend Quality #52759857831 PASS. Typed permission catalog + initial role matrix.
+- PR #441 merged at `a46ff119a470350f5a0346f16ab7fc037e3d218b`; exact-head Backend Quality #52762912777 PASS. Scoped read permission keys and narrow role defaults; proposed redacted projection routes remain unimplemented.
+- PR #432 docs merged at `c5bafb61a6297a54729f472bdc735f8ac76a9d61`; exact-head Backend Quality #52763483979 PASS.
+
+### Active PR / next exact gate
+- PR #440 / #372 audited role management + explicit Owner bootstrap. Current head `21bafd91a08b504ee5a5801f5ffd3439ba721a9e`; Backend Quality #52764527242 running. It now locks the shared Business row before role mutations, has a sequential last-Owner retention test, and a dedicated MySQL/InnoDB two-process concurrent revocation test. Bootstrap is dry-run by default, requires explicit confirmation/reason/user ID, and has NOT been executed. Merge only after exact-head full quality and MySQL concurrency gate pass.
+- PR #440 earlier failures are superseded: Pint unused import fixed; duplicate Business model import fixed; current head must be checked, not historical runs.
+- The next RBAC work after #440: implement dedicated redacted customer/order projection endpoints and record/register/business scope checks; only then map narrow permissions to routes. Add separation-of-duties checks and append-only grant/revoke audit. No current broad Admin route should be granted to narrow roles.
+
+### Open issue and sprint state
+- #270 CLOSED / completed.
+- #269 OPEN / reopened: multi-POS E2E foundation passes, but owner acceptance for submit-success draft cleanup, cap/TTL/warnings, broader section duplication and full Staging QC remains.
+- #378 OPEN: local Chromium/Firefox Reorder acceptance passes; Staging version-aligned QC remains required by issue acceptance.
+- #382 OPEN: PR #424 and Backend Quality passed; mock/Staging end-to-end retry acceptance remains.
+- #372 OPEN: Phase 1 registry/middleware/matrix and Phase 2A narrow-read defaults merged; Phase 2B PR #440 active; route/projection/audit/separation-of-duties not complete.
+- #192 OPEN: E2E foundation merged; remaining invoice/customer/catalog/checkout/payment-link/sandbox callback/idempotency/SMS mock and warm-profile Firefox release-transition workflows remain.
+- #33 OPEN: Staging release/QC gate; no Staging deployment has occurred in this work. Production FROZEN / NO TOUCH.
+
+### Execution order
+1. Finish PR #440 exact-head Backend Quality + MySQL last-Owner concurrency test; merge only on pass.
+2. Complete #372 narrow projection DTOs, scope enforcement, route-by-route allow/deny tests, separation-of-duties and audited lifecycle.
+3. Extend #192 independent critical workflow E2E coverage and integrate it into Develop/Staging release gates.
+4. Execute version-aligned Staging acceptance for #378 and #382 using synthetic fixtures and fake providers.
+5. Only after all #33 preflight checks pass, run protected Staging deployment and post-deploy QC. Production remains frozen.
