@@ -78,8 +78,12 @@ describe('Admin workspace tab strip navigation regression (#269 follow-up)', () 
   });
 
   it('guards workspace tab opening and focusing against non-section values', () => {
-    const guards = source.match(/if \(!isAdminTabSection\(section\)\) return;/g) ?? [];
-    assert.ok(guards.length >= 2, 'openAdminBrowserTab and focusAdminBrowserTab must validate the section key');
+    const guards = source.match(/if \(!isAdminTabSection\(section\)\) return null;/g) ?? [];
+    assert.ok(guards.length >= 2, 'openAdminBrowserTab and focusAdminBrowserTab must reject invalid sections');
+    assert.match(source, /const openAdminBrowserTab = useCallback\(\(section: AdminTab\): string \| null =>/);
+    assert.match(source, /const focusWorkspaceTab = useCallback\(\(tabId: string\): string \| null =>/);
+    assert.match(source, /if \(existing\) return focusWorkspaceTab\(existing\.id\);/);
+    assert.match(source, /return openAdminBrowserTab\(targetSection\);/);
   });
 
   it('saves the POS submit draft under the active tab instance key so sibling POS tabs keep their drafts', () => {
