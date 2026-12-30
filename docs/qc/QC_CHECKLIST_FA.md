@@ -171,6 +171,23 @@
 
 ---
 
+## INV-SMS-01 — Admin Invoice SMS via Fake Provider (Local CI only)
+
+**Gate:** این سناریو فقط روی MySQL ایزوله Local CI و با `APP_ENV=testing` و `OTRAGH_SMS_DRIVER=fake` اجرا می‌شود. اجرای آن روی Staging/Production یا استفاده از SMS.ir/Provider واقعی ممنوع است.
+
+| ID | تست | نتیجه مورد انتظار | محدودیت |
+|---|---|---|---|
+| INV-SMS-01A | ایجاد مشتری و فاکتور مصنوعی مستقل در هر مرورگر | فاکتور به مشتری و شماره ساختگی همان fixture متصل باشد | فقط Local CI |
+| INV-SMS-01B | ارسال پیامک از پیش‌نمایش فاکتور Admin | HTTP 200؛ status و invoice_sms_status برابر sent؛ count=1 | FakeSmsProvider |
+| INV-SMS-01C | بررسی Provider و هزینه | شناسه پیام با `fake-` شروع شود؛ cost=0؛ sms_campaign_id=null | بدون SMS واقعی و بدون Bulk/Campaign |
+| INV-SMS-01D | بررسی متن و UI | شماره فاکتور، مبلغ و کد اشتراک در متن؛ نام اقلام/اطلاعات داخلی افشا نشود؛ UI موفقیت را نشان دهد | فقط داده مصنوعی |
+| INV-SMS-01E | void کردن فاکتور مصنوعی و reload پیش‌نمایش | CTA پیامک برای فاکتور voided نمایش داده نشود | فقط fixture محلی |
+| INV-SMS-01F | بررسی guard سمت سرور برای Cancelled/Voided | Backend ارسال را رد کند؛ تست Feature مربوطه سبز بماند | بدون mutation Staging |
+
+**Evidence:** PR #469، Merge SHA `89a2d0a86b8d658890be94f2992d533ef90f2385`؛ Post-merge Backend Quality #52846029866، Local Browser E2E #52846029882 و Staging Admin Auth #52846029951 همگی PASS. سناریوی INV-SMS-01 در Chromium و Firefox PASS شد. Staging Auth فقط احراز هویت است و به معنی Staging business/payment QC نیست.
+
+---
+
 ## گزارش پایان اجرای QC
 
 ```text

@@ -1,3 +1,12 @@
+# Admin invoice SMS guard and FakeSmsProvider Browser E2E — PR #469
+- Added Local CI-only Browser E2E coverage for invoice SMS through the Admin UI and FakeSmsProvider in Chromium and Firefox.
+- Verified `status=sent`, invoice SMS state/count, zero cost, `fake-*` provider message ID, no campaign association, safe invoice body, and visible success state.
+- Fixed Admin invoice preview to hide the SMS action for `cancelled` and `voided` invoices; after voiding a synthetic order, both browsers confirmed the CTA is absent after reload.
+- Playwright customer checkout context now uses `Asia/Tehran`, matching the app/server timezone and preventing a false pre-order horizon failure on UTC-hosted runners. Backend validation was not weakened.
+- PR #469 merged at `89a2d0a86b8d658890be94f2992d533ef90f2385`; Issue #468 closed.
+- Exact post-merge checks: Backend Quality #52846029866 PASS; Local Browser E2E #52846029882 PASS; Staging Admin Auth #52846029951 PASS (authentication only).
+- No real SMS/provider, payment, Staging business mutation/deployment, migration, Cron change or Production operation.
+
 # Changelog — 2026-12-31
 
 ## Revalidation of Sprint 0 and Staging release gate

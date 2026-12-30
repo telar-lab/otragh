@@ -1,3 +1,28 @@
+# Authoritative Sprint 0 update — 2026-12-31 01:55 +03:30
+
+## Latest merged implementation and exact-SHA evidence
+- Current `develop` HEAD: `89a2d0a86b8d658890be94f2992d533ef90f2385` (PR #469). Post-merge Backend Quality #52846029866 PASS; Local Admin SPA Browser E2E #52846029882 PASS in Chromium and Firefox; Staging Admin SPA Auth E2E #52846029951 PASS (authentication only, not Staging business/payment QC).
+- PR #469 merged: [fix(admin): guard invoice SMS on voided orders and cover fake provider E2E](https://github.com/telar-lab/otragh/pull/469). Issue #468 CLOSED / COMPLETED. Parent #192 remains OPEN.
+- New `invoice-sms-fake-provider` Browser scenario passed in both Chromium and Firefox: synthetic customer/order, UI invoice SMS action, `status=sent`, `invoice_sms_status=sent`, count=1, zero cost, `fake-*` provider message ID, `sms_campaign_id=null`, invoice-safe body and visible success state. It then voids the synthetic invoice, reloads the dossier and confirms the SMS CTA is hidden. No real SMS provider was used.
+- Customer checkout/profile and checkout idempotency passed in both browsers. Playwright customer checkout uses `Asia/Tehran` to match product/server timezone; the prior UTC mismatch was correctly rejected by backend pre-order horizon validation. No backend validation was weakened.
+- PR #467 docs closeout merged at `1697b2406b560568ae2d43fafe3ed4e22de86ea5`.
+
+## Current Develop/Staging version gate
+- `develop`: `89a2d0a86b8d658890be94f2992d533ef90f2385`.
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Fresh read-only compare: DIVERGED, Develop 982 commits ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. Do not merge these histories or broad-cherry-pick.
+- #378 local Reorder remains PASS; Staging acceptance remains pending version-aligned runtime + deterministic synthetic fixture. Prior Staging attempt was inconclusive and did not commit an order.
+- #382 local lost-response retry remains PASS with same key and exactly one Receipt + active Allocation; Staging mock-data acceptance remains pending.
+- #357 remains OPEN for Reorder contract/edge-case acceptance. #192 remains OPEN for remaining critical workflow coverage; child #468 is complete. #33 remains OPEN for official Staging release/QC.
+
+## Release gates and safety
+- Before any Staging release dispatch, the owner gate in #33 still requires a fresh cPanel screenshot showing the exact Staging backend poll/deploy Cron command and original schedule. Existing Cron inventory is historical. No Cron change.
+- Release only through the official exact-SHA `workflow_dispatch` package path after all release gates and approval. No dispatch, package publication, Staging deployment, migration, business/payment mutation, real payment/SMS or Production operation occurred in this work.
+- Production and `deploy/production` remain FROZEN / NO TOUCH.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED until remaining critical E2E, approved Staging package identity/runtime checks and behavioral QC are complete.
+
+---
+
 # Sprint 0 authoritative status — 2026-12-31 00:46 +03:30
 
 ## Revalidation after PR #466

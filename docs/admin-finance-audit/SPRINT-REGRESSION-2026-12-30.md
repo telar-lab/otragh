@@ -1,3 +1,29 @@
+## Regression snapshot — 2026-12-31 01:55 +03:30
+
+**Develop:** `89a2d0a86b8d658890be94f2992d533ef90f2385`  
+**Deploy/Staging:** `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`  
+**Compare:** DIVERGED; 982 ahead / 143 behind; merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+
+### Exact post-merge evidence for PR #469
+- Backend Quality #52846029866 PASS.
+- Local Admin SPA Browser E2E #52846029882 PASS in Chromium and Firefox.
+- Staging Admin SPA Auth E2E #52846029951 PASS; scope is authentication only.
+- Invoice SMS FakeSmsProvider scenario passed in both browsers: HTTP 200, sent state, count 1, zero cost, fake provider ID, no campaign association, safe message body, visible UI success.
+- After voiding the synthetic invoice, the reloaded invoice preview did not expose the SMS action in either browser.
+- Customer checkout/profile and checkout idempotency passed; Playwright customer checkout timezone is `Asia/Tehran` to match the product/server timezone.
+- PR #469 merged at `89a2d0a86b8d658890be94f2992d533ef90f2385`; Issue #468 closed. #192 remains open.
+
+### Remaining release/acceptance gaps
+- #378: Local Reorder PASS; Staging version alignment and deterministic synthetic QC pending.
+- #382: Local lost-response retry PASS with same idempotency key and exactly one Receipt + active Allocation; Staging mock-data acceptance pending.
+- #357: remaining Reorder contract/edge cases open.
+- #192: remaining critical workflow matrix open.
+- #33: official Staging release/QC open; fresh owner cPanel Cron screenshot is required before dispatch.
+
+No Staging package dispatch/deployment, migration, business/payment mutation, real SMS/payment or Production operation. Production FROZEN / NO TOUCH.
+
+---
+
 ## Snapshot معتبر — 2026-12-31 00:46 +03:30 — Version gate و E2E revalidation
 
 **Develop HEAD:** `57100fbc86699a9c9af62e24cfa9257697113023`  
