@@ -266,6 +266,84 @@ async function verifyWorkspaceTabNavigation(page, name) {
     }
   }
 
+  // Use three distinct existing Staging identities and catalog items to
+  // seed isolated POS drafts. No order is submitted by this workspace check.
+  const me = await stagingApi(page, 'GET', '/api/v1/me');
+  const adminUserId = String(me.user?.id ?? me.id ?? '');
+  const customerResponse = await stagingApi(page, 'GET', '/api/v1/admin/customers?per_page=100&page=1');
+  const menuResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
+  const draftCustomers = (Array.isArray(customerResponse) ? customerResponse : [])
+    .filter((customer) => customer?.id && customer?.name);
+  const draftItems = (Array.isArray(menuResponse) ? menuResponse : [])
+    .filter((item) => item?.id && item?.name);
+  const uniqueCustomers = [...new Map(draftCustomers.map((customer) => [String(customer.id), customer])).values()].slice(0, 3);
+  const uniqueItems = [...new Map(draftItems.map((item) => [String(item.id), item])).values()].slice(0, 3);
+  if (!adminUserId || uniqueCustomers.length !== 3 || uniqueItems.length !== 3) {
+    throw new Error(`${name}: workspace draft isolation requires an authenticated Admin and three distinct customer/catalog records.`);
+  }
+
+  const workspaceDrafts = [
+    { tabId: 'pos-1', customer: uniqueCustomers[0], item: uniqueItems[0], quantity: 1, packagingType: 'none', deliveryType: 'pickup' },
+    { tabId: 'pos-2', customer: uniqueCustomers[1], item: uniqueItems[1], quantity: 2, packagingType: 'simple', deliveryType: 'delivery' },
+    { tabId: 'pos-3', customer: uniqueCustomers[2], item: uniqueItems[2], quantity: 3, packagingType: 'special', deliveryType: 'pickup' },
+  ];
+  const draftTimestamp = Date.now();
+  await page.evaluate(({ adminUserId, workspaceDrafts, draftTimestamp }) => {
+    const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+    for (const draft of workspaceDrafts) {
+      const key = draft.tabId === 'pos-1' ? baseKey : `${baseKey}:${draft.tabId}`;
+      window.sessionStorage.setItem(key, JSON.stringify({
+        version: 1,
+        updatedAt: draftTimestamp,
+        customerId: String(draft.customer.id),
+        items: [{ menuItemId: String(draft.item.id), quantity: draft.quantity, options: [] }],
+        idempotencyKey: `pos-e2e-workspace-${draft.tabId}-${draftTimestamp}`,
+        paymentMethod: 'pos',
+        isSnappfood: false,
+        deferredSettlement: false,
+        initialPayment: 0,
+        couponCode: '',
+        discountMode: 'amount',
+        discount: 0,
+        discountPercent: 0,
+        discountInput: '',
+        deliveryType: draft.deliveryType,
+        deliveryFee: 0,
+        packagingType: draft.packagingType,
+      }));
+    }
+  }, { adminUserId, workspaceDrafts, draftTimestamp });
+
+  const assertRestoredDraft = async (draft, step) => {
+    await page.waitForFunction(({ customerName, itemName }) => {
+      const body = document.body.innerText;
+      return body.includes(customerName) && [...document.querySelectorAll('p')].some((node) =>
+        node.textContent?.trim() === itemName && node.parentElement?.innerText.includes('مقدار:'),
+      );
+    }, { customerName: draft.customer.name, itemName: draft.item.name }, { timeout: 15000 });
+    const result = await page.evaluate(({ customerName, itemName, packagingLabel, deliveryLabel }) => {
+      const packagingButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === packagingLabel);
+      const deliveryButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === deliveryLabel);
+      const cartItem = [...document.querySelectorAll('p')].find((node) =>
+        node.textContent?.trim() === itemName && node.parentElement?.innerText.includes('مقدار:'),
+      );
+      return {
+        customerRestored: document.body.innerText.includes(customerName),
+        distinctCartItemRestored: Boolean(cartItem),
+        packagingRestored: Boolean(packagingButton?.className.includes('bg-orange-600')),
+        deliveryRestored: Boolean(deliveryButton?.className.includes('bg-orange-600')),
+      };
+    }, {
+      customerName: draft.customer.name,
+      itemName: draft.item.name,
+      packagingLabel: draft.packagingType === 'none' ? 'بدون بسته' : draft.packagingType === 'simple' ? 'بسته ساده' : 'بسته ویژه',
+      deliveryLabel: draft.deliveryType === 'delivery' ? 'ارسال با پیک' : 'تحویل حضوری',
+    });
+    if (Object.values(result).some((value) => value !== true)) {
+      throw new Error(`${name}/${step}: POS instance draft was not restored independently: ${JSON.stringify(result)}`);
+    }
+  };
+
   // Refresh while the second POS instance is active. The complete tab
   // registry and active instance must survive the reload in the same session.
   await page.evaluate(() => {
@@ -285,6 +363,18 @@ async function verifyWorkspaceTabNavigation(page, name) {
       `${name}: workspace tabs/active POS instance did not survive refresh; tabs=${JSON.stringify(state.tabs)}, active=${state.active}.`,
     );
   }
+  await assertRestoredDraft(workspaceDrafts[1], 'restore second POS draft after refresh');
+
+  for (const draft of [workspaceDrafts[0], workspaceDrafts[2]]) {
+    await page.evaluate((needle) => {
+      const tab = [...document.querySelectorAll('[role="tab"]')].find((candidate) => (candidate.textContent || '').includes(needle));
+      const button = tab?.querySelector('button');
+      if (!button) throw new Error(`Workspace tab not found for draft ${needle}.`);
+      button.click();
+    }, draft.tabId === 'pos-1' ? '(۱)' : '(۳)');
+    await page.waitForTimeout(300);
+    await assertRestoredDraft(draft, `switch to ${draft.tabId}`);
+  }
 
   // Close the temporary POS tabs so later checks start from the dashboard only.
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -298,11 +388,20 @@ async function verifyWorkspaceTabNavigation(page, name) {
     await page.waitForTimeout(300);
   }
   await page.evaluate(() => { window.history.replaceState({}, '', '/admin'); });
+  const leftoverDrafts = await page.evaluate((adminUserId) => {
+    const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+    return [baseKey, `${baseKey}:pos-2`, `${baseKey}:pos-3`].filter((key) => window.sessionStorage.getItem(key) !== null);
+  }, adminUserId);
+  if (leftoverDrafts.length > 0) {
+    throw new Error(`${name}: closing all POS workspace tabs left persisted drafts behind.`);
+  }
 
   console.log(JSON.stringify({
     browser: name,
     workspaceTabs: 'passed',
     independentPosTabs: 3,
+    independentPosDraftRestore: 'passed',
+    closedTabDraftCleanup: 'passed',
     stripTabSwitchingWithout404: true,
   }));
 }
