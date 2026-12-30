@@ -2321,7 +2321,7 @@ components:
           $ref: '#/components/schemas/MenuCategory'
     StoreSettings:
       type: object
-      required: [store_name, delivery_fee, packaging_prices, display_money_unit, version]
+      required: [store_name, delivery_fee, packaging_prices, display_money_unit, customer_churn_days, version]
       properties:
         store_name: { type: string }
         phone: { type: string, nullable: true }
