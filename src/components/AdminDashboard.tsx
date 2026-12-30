@@ -638,6 +638,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Per-tab POS snapshots (#269). The visible form belongs to activeTabId; a
   // tab switch captures the current values and restores the target tab.
   const posInstancesRef = useRef<PosInstanceStateMap>({});
+  const initialPosWorkspaceHydratedRef = useRef(false);
   const posStateTabIdRef = useRef<string>(activeTabId);
   const applyingPosSnapshotRef = useRef(false);
 
@@ -781,10 +782,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [clearPosInstanceState]);
 
   useEffect(() => {
-    if (!isNewTabScreen && activeTab === 'pos') restorePosStateRef.current(activeTabId);
-    // Initial workspace hydration only; subsequent tab changes restore in their handlers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (initialPosWorkspaceHydratedRef.current || isNewTabScreen || activeTab !== 'pos') return;
+    // A persisted POS draft cannot be reconstructed until the menu catalogue is
+    // available. On a cold reload the first render may run before the async
+    // catalogue fetch completes; defer initial hydration rather than restoring
+    // an empty cart and permanently treating the draft's item IDs as missing.
+    if (menuItems.length === 0) return;
+
+    initialPosWorkspaceHydratedRef.current = true;
+    restorePosStateRef.current(activeTabId);
+  }, [activeTab, activeTabId, isNewTabScreen, menuItems.length]);
 
 
   useEffect(() => {
