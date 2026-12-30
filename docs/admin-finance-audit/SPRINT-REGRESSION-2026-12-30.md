@@ -278,7 +278,7 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - Develop HEAD: `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`.
 - PR #424 merged: [receipt idempotency payload binding](https://github.com/telar-lab/otragh/pull/424).
 - Exact PR head `54eeece400e60ceb925c889599930e5522578bc1`, Backend Quality run [#52750169505](https://github.com/telar-lab/otragh/actions/runs/52750169505) SUCCESS. All 23 job steps passed, including frontend typecheck/unit/build, backend tests, MySQL idempotency/replay, dedicated two-process receipt concurrency, payment reservation concurrency, Admin session persistence and dependency audit.
-- Post-merge Develop run [#52752546813](https://github.com/telar-lab/otragh/actions/runs/52752546813) IN PROGRESS. The backend quality job has completed frontend and backend gates; MySQL idempotency/replay is currently running, with receipt concurrency/payment/session/dependency steps pending.
+- Post-merge Develop run [#52752546813](https://github.com/telar-lab/otragh/actions/runs/52752546813) SUCCESS; all required steps 1–23 passed, including MySQL receipt concurrency, payment reservation concurrency, Admin session persistence and dependency audit.
 - No Staging release/deployment or Production activity.
 
 ### Issue state and ordered work
