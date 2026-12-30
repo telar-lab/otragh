@@ -547,3 +547,31 @@ No dependent financial implementation is started ahead of its accepted event/aut
   4. Run Staging version-aligned QC for #378 and #382 using synthetic fixtures.
   5. Release through #33 protected Staging gate only after all preflight checks pass; Production stays FROZEN / NO TOUCH.
 - #270 CLOSED; #269/#378/#382/#372/#192/#33 OPEN for their distinct remaining acceptance criteria.
+---
+
+## آخرین Snapshot اجرایی — 2026-12-30 15:31 UTC
+
+- Develop HEAD: f16002cfc132c54b02e93b50e67d9f385e009be2 پس از ادغام PR #448.
+- PR #448 exact-head #52779986519 Backend Quality PASS، #52779986488 Local Browser E2E PASS در Chromium/Firefox، #52779986501 Staging Auth harness PASS و #52779986611 runner policy PASS.
+- Post-merge Develop: #52780737185 Backend Quality PASS، #52780737070 Local Browser E2E PASS در Chromium/Firefox، #52780737183 Staging Auth harness PASS و #52780737192 runner policy PASS.
+- Backend: 508 تست / 3,292 assertions؛ گیت‌های مستقل MySQL/InnoDB برای storage/replay، receipt concurrency، payment reservation، آخرین Owner و session persistence همگی PASS.
+- PR #448 سه شکاف را بست: تفکیک profile کامل Local از Staging Auth، انتظار برای پاسخ واقعی POST retry قبل از Assertion، و انتخاب دقیق ردیف Reorder با شماره فاکتور + مشتری + کالا. تست‌های Chromium/Firefox هر دو lost-response retry و exactly-one active receipt/allocation را PASS کردند.
+- PR #447 در GitHub زنده هنوز OPEN/DRAFT بود؛ به‌عنوان superseded بسته شد و merge نشد.
+- #269 OPEN؛ Local workspace/POS foundation PASS اما submit-success draft cleanup، cap/TTL/warnings، workspace sectionهای غیر-POS و Staging QC باقی است.
+- #270 CLOSED؛ #367 CLOSED و پس از #363 نیازمند revalidation؛ #374 CLOSED؛ #381 CLOSED.
+- #378 OPEN: Local Reorder در هر دو مرورگر PASS؛ Staging version-aligned acceptance هنوز باقی است.
+- #382 OPEN: backend request fingerprint و MySQL concurrency implementation در Develop؛ Browser retry هر دو مرورگر PASS؛ post-merge CI PASS؛ Mock/Staging acceptance باقی است.
+- #192 OPEN: Browser foundation PASS؛ customer login، guest-cart merge، checkout exactly-once، payment-link/callback Sandbox، SMS Mock و warm-profile Firefox transition باقی است.
+- #372 OPEN: Phase 1/2/2A/3/4A merged؛ write path ownership، scoped projections، route/service enforcement، multi-branch/register scope، SoD و UI business context باقی است. Owner bootstrap اجرا نشده و dry-run remains.
+- #364 CLOSED به‌عنوان ADR-020 design baseline؛ این به معنی ledger runtime نیست.
+- Progress audit برای همان 12 Workstream canonical: implementation 67.5%، evidence-backed acceptance 55.8% (equal-weight mean؛ تخمین محافظه‌کارانه، نه خطوط کد/PR count و نه کل محصول Otragh). Breakdown: #269 75/65، #270 100/100، #358 70/30، #360 0/0، #367 100/85، #372 70/40، #373 15/0، #374 100/100، #376 0/0، #378 90/75، #381 100/100، #382 90/75.
+- پنج شاخه: main 6667cbd6a646752f4693eef88d5e6910615ce863؛ develop f16002cfc132c54b02e93b50e67d9f385e009be2؛ deploy/frontend eaf49a524fa6bbfb6c2e0cd4daf842338d518150؛ deploy/staging و deploy/production 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0. Develop با Staging/Production: 964 ahead / 143 behind؛ diverged. main با develop: 839 ahead / 30 behind؛ diverged. deploy/frontend با develop common ancestor ندارد. هیچ merge/sync مستقیم انجام نشود.
+- Staging manifest هنوز source d00fe3924e74dfe21c14129ae89a64cd772fa9f2 / build #52346956274 است. هیچ dispatch، deploy، migration یا behavioral QC انجام نشده. Production و deploy/production FROZEN / NO TOUCH.
+
+### ترتیب ادامه
+1. #192 full customer/invoice/catalog/checkout/payment-link/SMS-mock coverage.
+2. #372 ownership write propagation، scoped projections، route/service allow/deny، business/branch/register scope، SoD و UI context.
+3. سپس #360 → #376 → #363 → #367 revalidation → #373/#362 → #368.
+4. Sprint 2 #366 → #374 و #358 → #359؛ Sprint 3 #370 → #369؛ Sprint 4 #371؛ Sprint 5 #352 و final #192/#33.
+5. Staging فقط از Gate #33 پس از package SHA/preflight/owner approval/QC؛ Production فقط با دستور صریح جداگانه.
+
