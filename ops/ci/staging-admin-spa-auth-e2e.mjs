@@ -82,9 +82,12 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   if (geometry.scrollWidth <= geometry.clientWidth) {
     throw new Error(`${browserName}/${viewportName}: ${options.regionLabel} has no horizontal overflow.`);
   }
-  if (geometry.scrollHeight > geometry.clientHeight + 1 || geometry.overflowY !== 'visible' || geometry.maxHeight !== 'none') {
+  // CSS computes overflow-y: visible to auto when overflow-x is auto (CSS Overflow
+  // axis coupling). That computed value alone does not create a nested scroller:
+  // the region must have no constrained max-height and no vertical overflow.
+  if (geometry.scrollHeight > geometry.clientHeight + 1 || geometry.maxHeight !== 'none') {
     throw new Error(
-      `${browserName}/${viewportName}: ${options.regionLabel} still creates a nested vertical scroller `
+      `${browserName}/${viewportName}: ${options.regionLabel} creates a constrained vertical scroller `
       + `(scrollHeight=${geometry.scrollHeight}, clientHeight=${geometry.clientHeight}, overflowY=${geometry.overflowY}, maxHeight=${geometry.maxHeight}).`,
     );
   }
