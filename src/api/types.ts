@@ -107,6 +107,7 @@ export interface ApiStoreSettings {
   address?: string | null;
   working_hours?: string | null;
   delivery_fee: number;
+  packaging_prices?: { none: number; simple: number; special: number };
   is_open: boolean;
   online_ordering_enabled: boolean;
   daily_capacity?: number | null;
