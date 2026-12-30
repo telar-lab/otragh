@@ -1258,6 +1258,104 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
   }
 }
 
+
+async function verifyCustomerOtpLogin(browserName, browserType) {
+  const phone = browserName === 'chromium' ? '09110000001' : '09110000002';
+  const debugToken = process.env.E2E_DEBUG_TOKEN;
+  if (!debugToken) throw new Error('Customer OTP E2E debug token is not configured.');
+
+  const browser = await browserType.launch({ headless: true });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
+
+  try {
+    await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const phoneInput = page.locator('input[name="username"]');
+    await phoneInput.waitFor({ state: 'visible', timeout: 20000 });
+    await phoneInput.fill(phone);
+
+    const requestPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/auth/customer/otp/request')
+        && response.request().method() === 'POST',
+      { timeout: 20000 },
+    );
+    await page.getByRole('button', { name: 'دریافت کد تأیید و ادامه', exact: true }).click();
+    const requestResponse = await requestPromise;
+    if (requestResponse.status() !== 200) {
+      throw new Error(`${browserName}: customer OTP request returned HTTP ${requestResponse.status()}.`);
+    }
+
+    const requestPayload = await requestResponse.json();
+    const challengeId = requestPayload?.data?.challenge_id;
+    if (typeof challengeId !== 'string' || challengeId.length < 20) {
+      throw new Error(`${browserName}: customer OTP response did not contain a valid challenge identifier.`);
+    }
+
+    await page.getByRole('heading', { name: 'ورود با کد تأیید یکبارمصرف', exact: true })
+      .waitFor({ state: 'visible', timeout: 10000 });
+
+    const otpFixture = await page.evaluate(async ({ id, token }) => {
+      const response = await fetch(`/api/v1/_debug/otp-test/${encodeURIComponent(id)}`, {
+        headers: { Accept: 'application/json', 'X-Debug-Token': token },
+        credentials: 'same-origin',
+      });
+      if (!response.ok) return { status: response.status };
+      const body = await response.json();
+      return { status: response.status, challengeId: body.challenge_id, code: body.code };
+    }, { id: challengeId, token: debugToken });
+
+    if (
+      otpFixture.status !== 200
+      || otpFixture.challengeId !== challengeId
+      || typeof otpFixture.code !== 'string'
+      || !/^\d{6}$/.test(otpFixture.code)
+    ) {
+      throw new Error(`${browserName}: isolated OTP fixture endpoint failed its local-only contract (HTTP ${otpFixture.status}).`);
+    }
+
+    const verifyPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/auth/customer/otp/verify')
+        && response.request().method() === 'POST',
+      { timeout: 20000 },
+    );
+    await page.locator('#customer-otp').fill(otpFixture.code);
+    const verifyResponse = await verifyPromise;
+    if (verifyResponse.status() !== 200) {
+      throw new Error(`${browserName}: customer OTP verification returned HTTP ${verifyResponse.status()}.`);
+    }
+
+    const meResponse = await page.waitForResponse(
+      (response) => response.url().includes('/api/v1/me') && response.status() === 200,
+      { timeout: 20000 },
+    );
+    const mePayload = await meResponse.json();
+    if (mePayload?.data?.role !== 'customer' || !mePayload?.data?.user?.id) {
+      throw new Error(`${browserName}: confirmed session did not resolve to the expected customer role.`);
+    }
+
+    await page.locator('.fixed.inset-0.z-50').waitFor({ state: 'detached', timeout: 15000 });
+    if (pageErrors.length > 0) {
+      throw new Error(`${browserName}: customer OTP flow emitted an uncaught page error.`);
+    }
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'customer-otp-login',
+      result: 'passed',
+      requestAccepted: true,
+      otpRetrievedFromLocalDebugFixture: true,
+      verificationAccepted: true,
+      serverConfirmedCustomerSession: true,
+      noOtpOrSessionSecretsLogged: true,
+    }));
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+}
+
 async function captureFailureScreenshot(page, browserName) {
   if (!captureFailureScreenshots) return;
   await mkdir('artifacts/e2e', { recursive: true });
@@ -1505,6 +1603,9 @@ const independentScenarioErrors = [];
 for (const [name, browserType] of browserTypes) {
   const scenarioErrors = await runBrowser(name, browserType);
   if (Array.isArray(scenarioErrors)) independentScenarioErrors.push(...scenarioErrors);
+}
+for (const [name, browserType] of browserTypes) {
+  await verifyCustomerOtpLogin(name, browserType);
 }
 
 if (independentScenarioErrors.length > 0) {

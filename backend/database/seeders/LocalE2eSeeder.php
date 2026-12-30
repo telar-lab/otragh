@@ -22,5 +22,14 @@ class LocalE2eSeeder extends Seeder
             ->adminCreated()
             ->count(3)
             ->create();
+
+        foreach (['09110000001', '09110000002'] as $phone) {
+            Customer::factory()
+                ->adminCreated()
+                ->create([
+                    'normalized_phone' => $phone,
+                    'name' => 'Local E2E Customer',
+                ]);
+        }
     }
 }
