@@ -66,6 +66,8 @@ final class AdminRolePermissionMatrix
                 AdminPermission::DiscountsView,
                 AdminPermission::DiscountsManage,
                 AdminPermission::LegalView,
+                AdminPermission::AccountSelfManage,
+                AdminPermission::AccountSessionsRevoke,
             ],
 
             AdminRole::Accountant->value => [
@@ -98,11 +100,13 @@ final class AdminRolePermissionMatrix
                 AdminPermission::PaymentsLinksView,
                 AdminPermission::PaymentsSubmissionsView,
                 AdminPermission::PaymentsSubmissionsReview,
+                AdminPermission::AccountSelfManage,
+                AdminPermission::AccountSessionsRevoke,
             ],
 
             AdminRole::Cashier->value => [
                 AdminPermission::DashboardView,
-                AdminPermission::OrdersView,
+                AdminPermission::OrdersCurrentShiftView,
                 AdminPermission::InvoicesView,
                 AdminPermission::CommunicationsInvoiceSend,
                 AdminPermission::OrdersCreate,
@@ -113,7 +117,7 @@ final class AdminRolePermissionMatrix
                 AdminPermission::RegisterView,
                 AdminPermission::RegisterOpen,
                 AdminPermission::RegisterClose,
-                AdminPermission::CustomersView,
+                AdminPermission::CustomersPosLookupView,
                 AdminPermission::CustomersCreate,
                 AdminPermission::CustomersUpdate,
                 AdminPermission::ReceiptsView,
@@ -127,8 +131,7 @@ final class AdminRolePermissionMatrix
 
             AdminRole::CustomerService->value => [
                 AdminPermission::DashboardView,
-                AdminPermission::OrdersView,
-                AdminPermission::CustomersView,
+                AdminPermission::OrdersSupportView,
                 AdminPermission::CustomersSupportView,
                 AdminPermission::CustomersCreate,
                 AdminPermission::CustomersUpdate,
@@ -141,7 +144,7 @@ final class AdminRolePermissionMatrix
             AdminRole::InventoryPurchasing->value => [
                 AdminPermission::DashboardView,
                 AdminPermission::ReportsOperationalView,
-                AdminPermission::OrdersView,
+                AdminPermission::OrdersFulfilmentView,
                 AdminPermission::CatalogView,
                 AdminPermission::CatalogManage,
                 AdminPermission::InventoryView,
@@ -158,7 +161,6 @@ final class AdminRolePermissionMatrix
             AdminRole::Marketing->value => [
                 AdminPermission::DashboardView,
                 AdminPermission::ReportsOperationalView,
-                AdminPermission::CustomersView,
                 AdminPermission::MarketingConsentView,
                 AdminPermission::MarketingTemplatesView,
                 AdminPermission::MarketingTemplatesManage,
@@ -196,6 +198,8 @@ final class AdminRolePermissionMatrix
                 AdminPermission::DiscountsView,
                 AdminPermission::PaymentsLinksView,
                 AdminPermission::PaymentsSubmissionsView,
+                AdminPermission::AccountSelfManage,
+                AdminPermission::AccountSessionsRevoke,
             ],
         ];
     }
