@@ -1,3 +1,7 @@
+## Unreleased — Redact public Payment Link tokens from Browser E2E diagnostics — 2026-12-30
+
+- Follow-up PR #463 now redacts opaque tokens from both `/api/v1/payment-links/{token}` and `/pay/{token}` paths before writing browser traces or current-path diagnostics. This closes a test-log privacy gap found while inspecting the post-merge failure; no token value is retained in documentation.
+
 ## Unreleased — Post-merge Fake Payment Link E2E assertion correction — 2026-12-30
 
 - PR #460 is merged at Develop SHA `96263c123b320db8bb1082e016fdc7200d93a6b5`. Post-merge Backend Quality #52822789962 passed; Staging Admin SPA Auth #52822790035 passed its PR-safe/auth harness (credentialed Staging job was not run).
