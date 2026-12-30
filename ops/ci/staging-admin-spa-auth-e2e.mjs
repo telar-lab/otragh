@@ -1734,6 +1734,8 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
 
     if (customerId) {
       try {
+        const currentCustomer = await adminApi(page, 'GET', '/api/v1/admin/customers/' + customerId);
+        customerVersion = Number(currentCustomer?.version ?? customerVersion);
         await adminApi(page, 'DELETE', '/api/v1/admin/customers/' + customerId, {
           version: customerVersion,
           reason: 'Local CI E2E cleanup — synthetic POS UI customer only',
