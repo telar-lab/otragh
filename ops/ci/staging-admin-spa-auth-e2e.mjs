@@ -397,6 +397,31 @@ async function verifyWorkspaceTabNavigation(page, name) {
 
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => document.querySelectorAll('[role="tab"]').length >= 3, null, { timeout: 20000 });
+  // Give the initial React effects a chance to run, then verify the persisted
+  // drafts were not overwritten by an empty pre-hydration POS form.
+  await page.waitForTimeout(150);
+  const draftPersistence = await page.evaluate(({ adminUserId, expectedDrafts }) => {
+    const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+    return expectedDrafts.map(({ tabId, itemId }) => {
+      const key = tabId === 'pos-1' ? baseKey : `${baseKey}:${tabId}`;
+      const raw = window.sessionStorage.getItem(key);
+      let draft = null;
+      try { draft = raw ? JSON.parse(raw) : null; } catch { /* diagnostic only */ }
+      const items = Array.isArray(draft?.items) ? draft.items : [];
+      return {
+        tabId,
+        present: raw !== null,
+        itemCount: items.length,
+        expectedItemPresent: items.some((item) => String(item.menuItemId) === String(itemId)),
+      };
+    });
+  }, {
+    adminUserId,
+    expectedDrafts: workspaceDrafts.map(({ tabId, item }) => ({ tabId, itemId: String(item.id) })),
+  });
+  if (draftPersistence.some((draft) => !draft.present || draft.itemCount === 0 || !draft.expectedItemPresent)) {
+    throw new Error(`${name}: POS drafts were overwritten before hydration completed: ${JSON.stringify(draftPersistence)}.`);
+  }
   state = await readState();
   assertSafe(state, 'restore workspace after refresh');
   const restoredPosLabels = state.tabs.filter((label) => label.includes('ثبت سفارش جدید'));
