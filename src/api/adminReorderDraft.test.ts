@@ -11,7 +11,10 @@ const base = {
   deliveryType: 'pickup',
   deliveryFee: 0,
   packagingType: 'none',
-} as Pick<Order, 'customerId' | 'paymentMethod' | 'isSnappfood' | 'couponCode' | 'deliveryType' | 'deliveryFee' | 'packagingType'>;
+  preOrderTargetDate: undefined,
+  preOrderTargetSlot: undefined,
+  notes: undefined,
+} as Pick<Order, 'customerId' | 'paymentMethod' | 'isSnappfood' | 'couponCode' | 'deliveryType' | 'deliveryFee' | 'packagingType' | 'preOrderTargetDate' | 'preOrderTargetSlot' | 'notes'>;
 
 describe('admin reorder context', () => {
   it('preserves delivery, coupon, source, payment intent and packaging without carrying paid status', () => {
@@ -34,6 +37,7 @@ describe('admin reorder context', () => {
       fulfillmentRestorable: true,
       deliveryFee: 45000,
       packagingType: 'special',
+      unsupportedContextFields: [],
     });
   });
 
@@ -56,5 +60,18 @@ describe('admin reorder context', () => {
   it('does not carry invalid or negative delivery fees', () => {
     assert.equal(buildAdminReorderContext({ ...base, deliveryType: 'delivery', deliveryFee: -1 }).deliveryFee, 0);
     assert.equal(buildAdminReorderContext({ ...base, deliveryType: 'delivery', deliveryFee: Number.NaN }).deliveryFee, 0);
+  });
+});
+
+
+describe('unsupported reorder metadata', () => {
+  it('fails closed when the source order has a schedule the POS cannot restore', () => {
+    const context = buildAdminReorderContext({ ...base, preOrderTargetDate: '2026-12-31', preOrderTargetSlot: 'slot-2' });
+    assert.deepEqual(context.unsupportedContextFields, ['schedule']);
+  });
+
+  it('fails closed when the source order has notes the POS cannot restore', () => {
+    const context = buildAdminReorderContext({ ...base, notes: 'تحویل با تماس قبلی' });
+    assert.deepEqual(context.unsupportedContextFields, ['notes']);
   });
 });
