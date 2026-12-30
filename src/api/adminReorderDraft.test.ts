@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildAdminReorderContext } from './adminReorderDraft';
+import { buildAdminReorderContext, validateReorderOptionSelection } from './adminReorderDraft';
 import type { Order } from '../types';
 
 const base = {
@@ -73,5 +73,58 @@ describe('unsupported reorder metadata', () => {
   it('fails closed when the source order has notes the POS cannot restore', () => {
     const context = buildAdminReorderContext({ ...base, notes: 'تحویل با تماس قبلی' });
     assert.deepEqual(context.unsupportedContextFields, ['notes']);
+  });
+});
+
+describe('reorder option snapshot validation', () => {
+  const groups = [
+    {
+      id: 10,
+      is_required: true,
+      min_selections: 1,
+      max_selections: 1,
+      values: [{ id: 101, is_available: true }, { id: 102, is_available: false }],
+    },
+    {
+      id: 20,
+      is_required: false,
+      min_selections: 0,
+      max_selections: 2,
+      values: [{ id: 201, is_available: true }, { id: 202, is_available: true }],
+    },
+  ];
+
+  it('accepts a still-available historical selection and a valid current optional selection', () => {
+    assert.deepEqual(validateReorderOptionSelection([
+      { optionId: 10, valueId: 101 },
+      { optionId: 20, valueId: 201 },
+    ], groups), []);
+  });
+
+  it('rejects a value that was removed or disabled after the source order', () => {
+    assert.deepEqual(
+      validateReorderOptionSelection([{ optionId: 10, valueId: 102 }], groups),
+      ['option-value-102-unavailable'],
+    );
+  });
+
+  it('rejects missing groups and values moved to a different option group', () => {
+    const errors = validateReorderOptionSelection([
+      { optionId: 999, valueId: 101 },
+      { optionId: 10, valueId: 201 },
+    ], groups);
+    assert.deepEqual(errors, ['option-group-999-missing', 'option-value-201-unavailable', 'option-group-10-below-minimum']);
+  });
+
+  it('enforces current required/minimum and maximum selection counts', () => {
+    const errors = validateReorderOptionSelection([
+      { optionId: 10, valueId: 101 },
+      { optionId: 20, valueId: 201 },
+      { optionId: 20, valueId: 202 },
+      { optionId: 20, valueId: 203 },
+    ], groups);
+    assert.ok(errors.includes('option-value-203-unavailable'));
+    assert.ok(errors.includes('option-group-20-above-maximum'));
+    assert.ok(validateReorderOptionSelection([], groups).includes('option-group-10-below-minimum'));
   });
 });
