@@ -113,7 +113,7 @@ final class MarketingConsentService
         }
 
         return $query->withExists([
-            'consents as sms_marketing_consent_is_current' => static function (Builder $consents) use ($document): void {
+            'consents as current_marketing_consent_record_exists' => static function (Builder $consents) use ($document): void {
                 $consents
                     ->where('legal_document_id', $document->id)
                     ->where('document_type', LegalDocumentType::MarketingConsent->value)
