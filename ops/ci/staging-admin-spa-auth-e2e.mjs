@@ -409,6 +409,35 @@ async function verifyWorkspaceTabNavigation(page, name) {
     throw new Error(`${name}: closing all POS workspace tabs left persisted drafts behind.`);
   }
 
+  // Verify the real logout/session-boundary integration clears the Admin's
+  // workspace registry and every per-tab draft. These are browser-only
+  // fixtures; the logout request has no order/payment/SMS side effects.
+  const seededSessionKeys = await page.evaluate((adminUserId) => {
+    const encodedId = encodeURIComponent(adminUserId);
+    const workspaceKey = `otragh:admin:workspace:v1:${encodedId}`;
+    const draftPrefix = `otragh:admin:pos-draft:v1:${encodedId}`;
+    window.sessionStorage.setItem(workspaceKey, JSON.stringify({
+      version: 1,
+      updatedAt: Date.now(),
+      tabs: [{ id: 'pos-1', section: 'pos' }, { id: 'pos-2', section: 'pos' }],
+      activeTabId: 'pos-2',
+      isNewTabScreen: false,
+    }));
+    window.sessionStorage.setItem(draftPrefix, JSON.stringify({ fixture: 'logout-cleanup-default' }));
+    window.sessionStorage.setItem(`${draftPrefix}:pos-2`, JSON.stringify({ fixture: 'logout-cleanup-secondary' }));
+    return [workspaceKey, draftPrefix, `${draftPrefix}:pos-2`];
+  }, adminUserId);
+
+  const logoutButton = page.getByRole('button', { name: 'خروج از پنل مدیریت', exact: true });
+  await logoutButton.waitFor({ state: 'visible', timeout: 10000 });
+  await logoutButton.click();
+  await logoutButton.waitFor({ state: 'detached', timeout: 15000 });
+  const retainedSessionKeys = await page.evaluate((keys) =>
+    keys.filter((key) => window.sessionStorage.getItem(key) !== null), seededSessionKeys);
+  if (retainedSessionKeys.length > 0) {
+    throw new Error(`${name}: Admin logout left workspace session state behind: ${JSON.stringify(retainedSessionKeys)}.`);
+  }
+
   console.log(JSON.stringify({
     browser: name,
     workspaceTabs: 'passed',
