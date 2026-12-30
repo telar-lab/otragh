@@ -468,6 +468,7 @@ async function verifyPosReorder(page, browserName) {
     });
   }
 
+  const sourceTotalBeforeReorder = Number(sourceOrder.total_amount);
   const before = await stagingApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
   const beforeCount = Array.isArray(before) ? before.length : 0;
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
