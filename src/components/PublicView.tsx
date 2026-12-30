@@ -695,7 +695,10 @@ export const PublicView: React.FC<PublicViewProps> = ({
           addresses = loadedAddresses;
           setAccountAddresses(addresses);
           const defaultAddr = addresses.find((a) => a.is_default) ?? addresses[0];
-          setProfileAddress(defaultAddr?.address_line || '');
+          // Do not let a late address response overwrite edits already made in the profile form.
+          setProfileAddress((current) => (
+            current === (currentUser.address || '') ? (defaultAddr?.address_line || '') : current
+          ));
           setProfileAddresses(addresses.filter((a) => a.id !== defaultAddr?.id).map((a) => a.address_line));
           if (defaultAddr?.address_line) {
             setDeliveryAddress((prev) => prev.trim() ? prev : defaultAddr.address_line);
@@ -717,9 +720,16 @@ export const PublicView: React.FC<PublicViewProps> = ({
           if (cancelled) return;
           setProfileVersion(profile.version ?? null);
           setAccountFinancialSummary(profile.financialSummary ?? null);
-          setProfileName(profile.name || currentUser.name || '');
-          setProfilePhone(profile.phone || currentUser.phone || '');
-          setProfileBirthDate(profile.birthDate || '');
+          // Profile data may resolve after the customer starts editing. Only hydrate untouched fields.
+          setProfileName((current) => (
+            current === (currentUser.name || '') ? (profile.name || current) : current
+          ));
+          setProfilePhone((current) => (
+            current === (currentUser.phone || '') ? (profile.phone || current) : current
+          ));
+          setProfileBirthDate((current) => (
+            current === (currentUser.birthDate || '') ? (profile.birthDate || current) : current
+          ));
           setCurrentUser((prev) => prev ? {
             ...prev,
             name: profile.name || prev.name,

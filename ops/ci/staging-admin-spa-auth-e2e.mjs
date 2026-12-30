@@ -1268,7 +1268,38 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];
-  page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
+  const accountApiResponses = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 240)));
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname;
+    if (
+      path === '/api/v1/me'
+      || path === '/api/v1/customer/profile'
+      || path === '/api/v1/customer/addresses'
+      || path.startsWith('/api/v1/auth/customer/otp/')
+    ) {
+      accountApiResponses.push({
+        path,
+        method: response.request().method(),
+        status: response.status(),
+      });
+    }
+  });
+  page.on('requestfailed', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      path === '/api/v1/me'
+      || path === '/api/v1/customer/profile'
+      || path === '/api/v1/customer/addresses'
+      || path.startsWith('/api/v1/auth/customer/otp/')
+    ) {
+      accountApiResponses.push({
+        path,
+        method: request.method(),
+        failure: request.failure()?.errorText || 'request-failed',
+      });
+    }
+  });
 
   try {
     await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -1336,20 +1367,218 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
     }
 
     await page.locator('.fixed.inset-0.z-50').waitFor({ state: 'detached', timeout: 15000 });
+
+    let profileSaveDialogMessage = null;
+    page.on('dialog', async (dialog) => {
+      profileSaveDialogMessage = dialog.message();
+      await dialog.accept();
+    });
+
+    const readFreshCustomerAccountSnapshot = async () => page.evaluate(async () => {
+      const read = async (path) => {
+        const response = await fetch(path, {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/json',
+            'Cache-Control': 'no-cache',
+          },
+        });
+        const body = response.ok ? await response.json() : null;
+        return { status: response.status, body };
+      };
+      const [me, profile, addresses] = await Promise.all([
+        read('/api/v1/me'),
+        read('/api/v1/customer/profile'),
+        read('/api/v1/customer/addresses'),
+      ]);
+      return {
+        meStatus: me.status,
+        customerRole: me.body?.data?.role === 'customer' && Boolean(me.body?.data?.user?.id),
+        profileStatus: profile.status,
+        profileName: profile.body?.data?.name ?? null,
+        profilePhone: profile.body?.data?.phone ?? null,
+        addressesStatus: addresses.status,
+        addresses: Array.isArray(addresses.body?.data)
+          ? addresses.body.data.map((address) => ({
+            addressLine: address.address_line,
+            isDefault: address.is_default === true,
+          }))
+          : null,
+      };
+    });
+
+    const initialProfileLoadPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/profile')
+        && response.request().method() === 'GET',
+      { timeout: 20000 },
+    );
+    const initialAddressesLoadPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/addresses')
+        && response.request().method() === 'GET',
+      { timeout: 20000 },
+    );
+    await page.goto(`${baseUrl}/account`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const profileNameInput = page.locator('input[placeholder="مثال: سینا الطافی"]');
+    const profilePhoneInput = page.locator('input[placeholder="مثال: 09117400281"]');
+    const profileAddressInput = page.locator('textarea[placeholder="خیابان مهدیه، کوچه..."]');
+    await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
+    await Promise.all([initialProfileLoadPromise, initialAddressesLoadPromise]);
+    const initialAccountSnapshot = await readFreshCustomerAccountSnapshot();
+    if (
+      initialAccountSnapshot.meStatus !== 200
+      || !initialAccountSnapshot.customerRole
+      || initialAccountSnapshot.profileStatus !== 200
+      || initialAccountSnapshot.addressesStatus !== 200
+      || initialAccountSnapshot.profileName !== 'Local E2E Customer'
+      || initialAccountSnapshot.profilePhone !== phone
+    ) {
+      throw new Error(`${browserName}: fresh customer account snapshot failed (me=${initialAccountSnapshot.meStatus}, customerRole=${initialAccountSnapshot.customerRole}, profile=${initialAccountSnapshot.profileStatus}, addresses=${initialAccountSnapshot.addressesStatus}, profileFixtureMatches=${initialAccountSnapshot.profileName === 'Local E2E Customer'}, phoneFixtureMatches=${initialAccountSnapshot.profilePhone === phone}).`);
+    }
+    await page.waitForFunction(({ expectedPhone }) => {
+      const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
+      const phoneInput = document.querySelector('input[placeholder="مثال: 09117400281"]');
+      return name instanceof HTMLInputElement
+        && name.value === 'Local E2E Customer'
+        && phoneInput instanceof HTMLInputElement
+        && phoneInput.value === expectedPhone;
+    }, { expectedPhone: phone }, { timeout: 15000 });
+
+    const updatedProfileName = 'Local E2E Customer Verified';
+    const syntheticAddress = `Local E2E synthetic address - ${browserName}`;
+    await profileNameInput.fill(updatedProfileName);
+    await profileAddressInput.fill(syntheticAddress);
+    const submittedNameMatches = (await profileNameInput.inputValue()) === updatedProfileName;
+    const submittedAddressMatches = (await profileAddressInput.inputValue()) === syntheticAddress;
+    if (!submittedNameMatches || !submittedAddressMatches) {
+      throw new Error(`${browserName}: controlled customer profile inputs did not retain the synthetic values before submit (name=${submittedNameMatches}, address=${submittedAddressMatches}).`);
+    }
+
+    const profileUpdatePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/profile')
+        && response.request().method() === 'PATCH',
+      { timeout: 20000 },
+    );
+    const addressSavePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/addresses')
+        && ['POST', 'PATCH'].includes(response.request().method()),
+      { timeout: 20000 },
+    );
+    await page.getByRole('button', { name: 'ذخیره تغییرات', exact: true }).click();
+    const [profileUpdateResponse, addressSaveResponse] = await Promise.all([
+      profileUpdatePromise,
+      addressSavePromise,
+    ]);
+    const addressSaveExpectedStatus = addressSaveResponse.request().method() === 'POST' ? 201 : 200;
+    if (profileUpdateResponse.status() !== 200 || addressSaveResponse.status() !== addressSaveExpectedStatus) {
+      throw new Error(`${browserName}: customer profile/address save did not return the expected success statuses (address method: ${addressSaveResponse.request().method()}).`);
+    }
+
+    const profileUpdatePayload = await profileUpdateResponse.json();
+    const updateResponseNameMatches = profileUpdatePayload?.data?.name === updatedProfileName;
+
+    await page.waitForFunction(() => window.location.pathname === '/', { timeout: 15000 });
+    if (profileSaveDialogMessage !== 'تغییرات مشخصات و آدرس‌های شما با موفقیت ثبت شد!') {
+      throw new Error(`${browserName}: customer profile save did not show the expected success confirmation.`);
+    }
+
+    const profileLoadPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/profile')
+        && response.request().method() === 'GET',
+      { timeout: 20000 },
+    );
+    const addressesLoadPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/addresses')
+        && response.request().method() === 'GET',
+      { timeout: 20000 },
+    );
+    await page.goto(`${baseUrl}/account`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
+    await Promise.all([profileLoadPromise, addressesLoadPromise]);
+    const reloadedAccountSnapshot = await readFreshCustomerAccountSnapshot();
+    const backendProfileNameMatches = reloadedAccountSnapshot.profileName === updatedProfileName;
+    const backendProfilePhoneMatches = reloadedAccountSnapshot.profilePhone === phone;
+    const backendDefaultAddressMatches = Array.isArray(reloadedAccountSnapshot.addresses)
+      && reloadedAccountSnapshot.addresses.some((address) => address.addressLine === syntheticAddress && address.isDefault);
+    if (
+      reloadedAccountSnapshot.meStatus !== 200
+      || !reloadedAccountSnapshot.customerRole
+      || reloadedAccountSnapshot.profileStatus !== 200
+      || reloadedAccountSnapshot.addressesStatus !== 200
+    ) {
+      throw new Error(`${browserName}: fresh customer account reload failed (me=${reloadedAccountSnapshot.meStatus}, customerRole=${reloadedAccountSnapshot.customerRole}, profile=${reloadedAccountSnapshot.profileStatus}, addresses=${reloadedAccountSnapshot.addressesStatus}).`);
+    }
+
+    await page.waitForFunction(({ expectedName, expectedPhone, expectedAddress }) => {
+      const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
+      const phoneInput = document.querySelector('input[placeholder="مثال: 09117400281"]');
+      const address = document.querySelector('textarea[placeholder="خیابان مهدیه، کوچه..."]');
+      return name instanceof HTMLInputElement
+        && name.value === expectedName
+        && phoneInput instanceof HTMLInputElement
+        && phoneInput.value === expectedPhone
+        && address instanceof HTMLTextAreaElement
+        && address.value === expectedAddress;
+    }, {
+      expectedName: updatedProfileName,
+      expectedPhone: phone,
+      expectedAddress: syntheticAddress,
+    }, { timeout: 5000 }).catch(async () => {
+      const uiState = await page.evaluate(() => {
+        const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
+        const phoneInput = document.querySelector('input[placeholder="مثال: 09117400281"]');
+        const address = document.querySelector('textarea[placeholder="خیابان مهدیه، کوچه..."]');
+        return {
+          nameInputPresent: name instanceof HTMLInputElement,
+          phoneInputPresent: phoneInput instanceof HTMLInputElement,
+          addressInputPresent: address instanceof HTMLTextAreaElement,
+          nameHasValue: name instanceof HTMLInputElement && name.value.length > 0,
+          phoneHasValue: phoneInput instanceof HTMLInputElement && phoneInput.value.length > 0,
+          addressHasValue: address instanceof HTMLTextAreaElement && address.value.length > 0,
+        };
+      });
+      throw new Error(`${browserName}: account reload mismatch; backendName=${backendProfileNameMatches}, backendPhone=${backendProfilePhoneMatches}, backendDefaultAddress=${backendDefaultAddressMatches}, ui=${JSON.stringify(uiState)}.`);
+    });
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'customer-account-profile-persistence-diagnostics',
+      submittedNameMatches,
+      submittedAddressMatches,
+      updateResponseNameMatches,
+      reloadResponseNameMatches: backendProfileNameMatches,
+      reloadResponsePhoneMatches: backendProfilePhoneMatches,
+      reloadDefaultAddressMatches: backendDefaultAddressMatches,
+    }));
+    if (!backendProfileNameMatches || !backendProfilePhoneMatches || !backendDefaultAddressMatches) {
+      throw new Error(`${browserName}: account UI loaded but backend profile/address persistence did not match the saved synthetic values (updateResponseName=${updateResponseNameMatches}).`);
+    }
+
     if (pageErrors.length > 0) {
-      throw new Error(`${browserName}: customer OTP flow emitted an uncaught page error.`);
+      throw new Error(`${browserName}: customer OTP/account flow emitted an uncaught page error.`);
     }
 
     console.log(JSON.stringify({
       browser: browserName,
-      scenario: 'customer-otp-login',
+      scenario: 'customer-otp-login-and-account-profile',
       result: 'passed',
       requestAccepted: true,
       otpRetrievedFromLocalDebugFixture: true,
       verificationAccepted: true,
       serverConfirmedCustomerSession: true,
-      noOtpOrSessionSecretsLogged: true,
+      profileLoadedAfterFullNavigation: true,
+      profileUpdatePersisted: true,
+      defaultAddressPersisted: true,
+      noOtpOrSessionSecretsOrCustomerDataLogged: true,
     }));
+  } catch (error) {
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'customer-account-flow-network-diagnostics',
+      apiResponses: accountApiResponses.slice(-30),
+    }));
+    throw error;
   } finally {
     await context.close();
     await browser.close();
@@ -1380,7 +1609,7 @@ async function runBrowser(name, browserType) {
     }
   };
 
-  page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
+  page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 240)));
 
   try {
     // Open the protected route directly; the SPA must preserve the requested
@@ -1571,7 +1800,21 @@ async function runBrowser(name, browserType) {
       throw new Error(`${name}: transient /me 401 was not followed by a confirmation request.`);
     }
     if (pageErrors.length > 0) {
-      throw new Error(`${name}: SPA emitted an uncaught page error.`);
+      const categories = pageErrors.map((message) => {
+        if (/failed to fetch|networkerror|net::err/i.test(message)) return 'network';
+        if (/chunkloaderror|loading chunk|dynamically imported module/i.test(message)) return 'chunk-load';
+        if (/resizeobserver/i.test(message)) return 'resize-observer';
+        if (/referenceerror/i.test(message)) return 'reference-error';
+        if (/typeerror|cannot read properties/i.test(message)) return 'type-error';
+        return 'other-runtime-error';
+      });
+      console.log(JSON.stringify({
+        browser: name,
+        scenario: 'uncaught-page-error',
+        count: pageErrors.length,
+        categories,
+      }));
+      throw new Error(`${name}: SPA emitted uncaught page errors.`);
     }
 
     if (independentScenarioErrors.length > 0) {
