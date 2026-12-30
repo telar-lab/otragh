@@ -1327,3 +1327,17 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - Canonical order: finish #192 Browser E2E foundation → finish #372 RBAC route/service enforcement and direct API tests → #360 → #376 → #363 → #367 revalidation → #373/#362 → #368. Then Sprint 2 #366/#374 and #358/#359; Sprint 3 #370/#369; Sprint 4 #371; Sprint 5 #352/#192/#33 acceptance.
 - PR #432 is the docs-only continuity update. Refresh its exact-head CI after this snapshot.
 - Staging release manifest remains source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build #52346956274; no staging dispatch/deploy/QC. Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+
+## Snapshot اجرایی جدید — 2026-12-30 13:20 UTC
+
+**این Snapshot بر تمام وضعیت‌های تاریخی پایین‌تر تقدم دارد.**
+
+- PR #433 / Issue #372: اولین فاز اجرایی RBAC در شاخه `feat/372-rbac-permission-catalog` است. پس از شکست exact-head run #52757571836، تنها blocker مشاهده‌شده Pint بود: import order در `User.php` و import کامل‌شده در `RbacRegistryTest.php`. اصلاح style انجام شد؛ head فعلی `4aa92ad55d5e18fd9125929f3d3eb7306c4a13bc` و run جدید #52758007400 در صف است. هنوز PASS/merge نیست.
+- دامنه PR #433 محدود به typed permission/role registry، role matrix، schema additive، seeder idempotent و resolver صریح membership است. هیچ legacy Admin خودکار Owner نمی‌شود؛ route middleware، user assignment، role grants عملیاتی، UI capability manifest و route-by-route enforcement هنوز انجام نشده‌اند. #372 باز می‌ماند.
+- PR #430 / Issue #192: شاخه `test/192-local-admin-spa-e2e-foundation` روی head `410dbda756d5ab6a75fa41e380074ee0e050018e` است. run #52758029598 (Local Admin SPA Browser E2E) و #52758029991 (Backend Quality) روی همین SHA در حال اجرا هستند؛ PR-safe Staging auth syntax run #52758029651 و hosted-runner policy #52758029635 موفق‌اند. این دو موفقیت، PASS مرورگر محلی نیستند.
+- اجرای قبلی Local E2E روی SHAهای قدیمی به‌علت concurrency supersede/cancel شد؛ هیچ شکست تستی از آن runهای لغوشده استنتاج نشود.
+- PR #432 مستندات Sprint/RBAC handoff در head `0abd9c7bf685919ab45e21ce7003541d6d71c2c8` بوده و CI #52757704885 در حال اجراست؛ پس از ثبت Snapshot جدید، exact-head CI تازه لازم است.
+- Sprint 0 هنوز پذیرفته نشده است. #378 همچنان به Staging version gate وابسته است؛ #270 implementation merged اما reconciliation/acceptance باز است؛ #192 coverage foundation در حال ساخت است؛ #33 release/QC بعد از تکمیل Sprint 0 و گیت exact-SHA باقی می‌ماند.
+- ترتیب Sprint 1 بدون تغییر: #364 → #372 → #360 → #376 → #363 → #367 → #373/#362 → #368. PR #433 فقط فاز اول #372 است و پایان Issue محسوب نمی‌شود.
+- هیچ Staging dispatch/deployment، Production mutation، real payment/refund یا SMS واقعی انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
