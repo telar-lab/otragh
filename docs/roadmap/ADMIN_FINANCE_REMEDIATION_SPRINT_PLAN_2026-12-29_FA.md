@@ -316,3 +316,11 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 
 - Staging remains on source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274, package branch commit `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; Develop is far ahead. No Staging dispatch, package approval, deployment, migration, poller/Cron modification or behavioral QC occurred.
 - Production and `deploy/production` remain FROZEN / NO TOUCH. No real payment/refund, SMS/campaign send, historical backfill or Production mutation.
+
+
+## Correction — Finance UX protocol merge and latest local E2E checkpoint — 2026-12-30 13:09 UTC
+
+- PR #431 / Issue #428 protocol merged at `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`; exact-head Backend Quality #52755799325 SUCCESS. This is a research protocol only. No human sessions/findings exist; #428 remains open for participant walkthroughs.
+- PR #430 / #192 latest observed head `5f8a490e81b3cb50ad905d3784101d4800f28059`: Local Admin SPA E2E #52756541129 IN_PROGRESS; Backend Quality #52756541208 IN_PROGRESS; Staging harness #52756541157 SUCCESS; runner policy #52756541149 SUCCESS. A prior local run on #52755864037 failed with HTTP 500 from Admin login; the next workflow revisions added local API exception/diagnostic output. The current head's local E2E result is not yet known.
+- PR #433 / #372 permission catalog tranche latest head `a13dc74c87ba18a946090bbb8bb051ac46e61a32`; Backend Quality #52756672581 IN_PROGRESS. It adds typed permission/role enums, default role matrix, explicit Owner-only list and unit tests. Do not merge until the exact latest head passes.
+- PR #432 docs handoff exact head `64b6782e0ffd52b9e70e367c003bd4dede536336`; Backend Quality #52756240059 SUCCESS. This correction is included in a follow-up commit so the canonical docs reflect the #431 merge and current #430/#433 state.
