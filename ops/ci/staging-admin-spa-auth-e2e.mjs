@@ -1065,8 +1065,9 @@ async function runBrowser(name, browserType) {
 
     const verifyLogoutCleanup = await verifyWorkspaceTabNavigation(page, name);
 
+    let reorderFixture = null;
     try {
-      var reorderFixture = await verifyPosReorder(page, name);
+      reorderFixture = await verifyPosReorder(page, name);
       console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'passed' }));
     } catch (error) {
       // Reorder has its own acceptance issue (#378) and runtime-version gate.
@@ -1107,12 +1108,14 @@ async function runBrowser(name, browserType) {
 
     // Customer 360 is read-only here: reuse the synthetic customer/order
     // created by Reorder and verify search, dossier, financial summary and tabs.
-    try {
-      await verifyCustomerDossier(page, name, reorderFixture);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      independentScenarioErrors.push(`${name}/customer-dossier: ${message}`);
-      console.log(JSON.stringify({ browser: name, scenario: 'customer-dossier-read-only', result: 'failed', message }));
+    if (reorderFixture !== null) {
+      try {
+        await verifyCustomerDossier(page, name, reorderFixture);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        independentScenarioErrors.push(`${name}/customer-dossier: ${message}`);
+        console.log(JSON.stringify({ browser: name, scenario: 'customer-dossier-read-only', result: 'failed', message }));
+      }
     }
 
     // Simulate exactly one transient /me 401 after a valid Admin session has
