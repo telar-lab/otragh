@@ -126,6 +126,13 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await session.detach();
+  } else if (browserName === 'firefox') {
+    // Firefox does not consistently synthesize native overflow panning from
+    // mouse drag events. Exercise its real horizontal wheel path instead;
+    // Chromium desktop retains pointer-drag coverage and Chromium mobile
+    // above retains CDP touch-drag coverage.
+    await page.mouse.move(startX, pointY);
+    await page.mouse.wheel(-500, 0);
   } else {
     await page.mouse.move(startX, pointY);
     await page.mouse.down();
