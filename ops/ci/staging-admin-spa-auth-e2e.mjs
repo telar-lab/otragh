@@ -936,12 +936,18 @@ async function verifyPosReorder(page, browserName) {
 }
 
 async function verifyCustomerDossier(page, browserName, fixture) {
-  const customersNavigation = page.getByRole('navigation').getByRole('button', {
+  const navigation = page.getByRole('navigation').first();
+  const customersNavigation = navigation.getByRole('button', {
     name: 'مدیریت مشتریان',
     exact: true,
   });
   await customersNavigation.waitFor({ state: 'visible', timeout: 15000 });
-  await customersNavigation.click();
+  // Customer navigation sits below the first viewport in the narrow sidebar.
+  // Scroll the navigation container itself rather than asking Playwright to
+  // scroll the document behind the fixed Admin shell.
+  await navigation.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await customersNavigation.scrollIntoViewIfNeeded();
+  await customersNavigation.click({ timeout: 15000 });
   await page.waitForFunction(() => window.location.pathname === '/admin/customers', null, { timeout: 15000 });
 
   const search = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...', { exact: true });
