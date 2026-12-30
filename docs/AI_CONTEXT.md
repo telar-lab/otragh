@@ -1,3 +1,11 @@
+## تکمیل Hardening لاگ‌های Browser E2E — 2026-12-30 19:38 UTC
+
+- در بررسی failure قبلی مشخص شد trace مرورگر، opaque token لینک پرداخت را در pathname لاگ می‌کرد؛ این یک شکاف privacy در diagnostics تست بود، نه افشای runtime credential.
+- در شاخه PR #463، helper `redactPaymentLinkPath()` مسیرهای `/api/v1/payment-links/{token}` و `/pay/{token}` را پیش از ثبت trace/error به `[redacted]` تبدیل می‌کند. currentPath تشخیصی نیز از همین helper عبور می‌کند.
+- هیچ مقدار token در مستندات یا گزارش جدید کپی نشده است. PR #463 باید پس از CI روی head نهایی، عدم رگرسیون پرداخت و عدم ثبت token را نیز اثبات کند.
+
+---
+
 ## اصلاحیه پس از ادغام Fake Payment Link — 2026-12-30 19:30 UTC
 
 - Develop HEAD فعلی: `96263c123b320db8bb1082e016fdc7200d93a6b5`؛ PR #460 ادغام شده و PR #458 هنوز OPEN است.
