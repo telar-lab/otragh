@@ -144,6 +144,9 @@ class ReportHistoryTest extends ApiTestCase
                 'idempotency_key' => (string) Str::uuid(),
             ]);
         $receiptResponse->assertCreated();
+        CustomerReceipt::query()->whereKey($receiptResponse->json('data.receipt.id'))->update([
+            'received_at' => $receiptDate->copy()->utc(),
+        ]);
 
         $receiptPayment = Payment::query()->where('order_id', $deferredOrder->id)->where('provider', 'manual_receipt')->firstOrFail();
         $oldInvoiceDate = $receiptDate->copy()->subDays(60);
