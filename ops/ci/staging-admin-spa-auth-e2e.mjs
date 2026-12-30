@@ -1343,6 +1343,12 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
       await dialog.accept();
     });
 
+    const initialMePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/me')
+        && response.request().method() === 'GET'
+        && response.status() === 200,
+      { timeout: 20000 },
+    );
     const initialProfileLoadPromise = page.waitForResponse(
       (response) => response.url().includes('/api/v1/customer/profile')
         && response.request().method() === 'GET',
@@ -1358,12 +1364,18 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
     const profilePhoneInput = page.locator('input[placeholder="مثال: 09117400281"]');
     const profileAddressInput = page.locator('textarea[placeholder="خیابان مهدیه، کوچه..."]');
     await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
-    const [initialProfileResponse, initialAddressesResponse] = await Promise.all([
+    const [initialMeResponse, initialProfileResponse, initialAddressesResponse] = await Promise.all([
+      initialMePromise,
       initialProfileLoadPromise,
       initialAddressesLoadPromise,
     ]);
-    if (initialProfileResponse.status() !== 200 || initialAddressesResponse.status() !== 200) {
-      throw new Error(`${browserName}: initial customer account hydration did not return successful profile and address responses.`);
+    const initialMePayload = await initialMeResponse.json();
+    if (
+      initialProfileResponse.status() !== 200
+      || initialAddressesResponse.status() !== 200
+      || initialMePayload?.data?.role !== 'customer'
+    ) {
+      throw new Error(`${browserName}: customer session/account hydration failed (me=${initialMeResponse.status()}, customerRole=${initialMePayload?.data?.role === 'customer'}, profile=${initialProfileResponse.status()}, addresses=${initialAddressesResponse.status()}).`);
     }
     const initialProfilePayload = await initialProfileResponse.json();
     if (
