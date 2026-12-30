@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\CustomerSearchNormalizer;
@@ -71,7 +72,13 @@ final class AdminCustomerService
             });
         }
 
-        $this->applySegment($query, (string) ($filters['segment'] ?? 'all'));
+        $churnDays = (int) (StoreSetting::query()->value('customer_churn_days') ?? 90);
+        $query->withMax([
+            'orders as last_purchase_at' => fn (Builder $ordersQuery) => $ordersQuery
+                ->where('status', OrderStatus::Completed->value),
+        ], 'created_at');
+
+        $this->applySegment($query, (string) ($filters['segment'] ?? 'all'), $churnDays);
 
         if (empty($filters['from']) === false) {
             $query->where('created_at', '>=', $filters['from']);
@@ -81,7 +88,7 @@ final class AdminCustomerService
             $query->where('created_at', '<=', $filters['to']);
         }
 
-        $sort = in_array($filters['sort'] ?? null, ['created_at', 'name', 'total_orders', 'total_spent'], true)
+        $sort = in_array($filters['sort'] ?? null, ['created_at', 'name', 'total_orders', 'total_spent', 'last_purchase_at'], true)
             ? $filters['sort']
             : 'created_at';
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
@@ -111,8 +118,14 @@ final class AdminCustomerService
         $paginator = $query->with('addresses')->paginate($perPage);
         $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->pluck('id')->all());
 
+        $churnThreshold = Carbon::now('UTC')->subDays($churnDays);
         foreach ($paginator->getCollection() as $customer) {
             $customer->setAttribute('financial_summary', $summaries[(int) $customer->id]);
+            $lastPurchaseAt = $customer->getAttribute('last_purchase_at');
+            $customer->setAttribute(
+                'is_churn_risk',
+                $lastPurchaseAt !== null && Carbon::parse($lastPurchaseAt, 'UTC')->lt($churnThreshold),
+            );
         }
 
         return $paginator;
@@ -507,12 +520,12 @@ final class AdminCustomerService
     /**
      * @param  Builder<Customer>  $query
      */
-    private function applySegment(Builder $query, string $segment): void
+    private function applySegment(Builder $query, string $segment, int $churnDays): void
     {
         match ($segment) {
             'birthday_today' => $this->applyBirthdayToday($query),
             'inactive' => $this->applyInactivity($query, self::INACTIVE_DAYS),
-            'churn' => $this->applyInactivity($query, self::CHURN_DAYS),
+            'churn' => $this->applyInactivity($query, $churnDays),
             default => null,
         };
     }
@@ -536,9 +549,11 @@ final class AdminCustomerService
     {
         $threshold = Carbon::now('UTC')->subDays($days);
 
-        $query->whereHas('orders')
-            ->whereDoesntHave('orders', function (Builder $ordersQuery) use ($threshold): void {
-                $ordersQuery->where('created_at', '>=', $threshold);
-            });
+        $query->whereHas('orders', function (Builder $ordersQuery): void {
+            $ordersQuery->where('status', OrderStatus::Completed->value);
+        })->whereDoesntHave('orders', function (Builder $ordersQuery) use ($threshold): void {
+            $ordersQuery->where('status', OrderStatus::Completed->value)
+                ->where('created_at', '>=', $threshold);
+        });
     }
 }
