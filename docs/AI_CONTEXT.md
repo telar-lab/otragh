@@ -1383,3 +1383,14 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - #192 / PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; Local Browser E2E #52759080660 و Backend Quality #52759080595 در حال اجرا. Run #52758029598 یک Reorder regression واقعی را نشان داد؛ follow-up #436 در جریان است. #192 همچنان فقط با پوشش کامل invoice/customer/catalog/checkout/payment-link/SMS و release transition پذیرفته می‌شود.
 - #432 docs PR current head `8ac9b4abbbbdce87cc302463d0b2322b60f2e9ca`; exact-head CI #52759244895 in progress.
 - Sprint 0 هنوز NOT ACCEPTED؛ #33 release/QC هنوز باز است. هیچ Staging deployment انجام نشده؛ Production FROZEN / NO TOUCH.
+
+
+## Firefox first-POS navigation diagnostic — 2026-12-30 13:29 UTC
+
+- PR #430 run #52759080660 completed FAILURE. Chromium: workspace tabs, draft restore/cleanup, Reorder (including option/address/delivery/packaging/unpaid draft), desktop/mobile scrolling and logout cleanup all PASS. The previous #378 hydration race is no longer reproduced in Chromium on this head.
+- Firefox failed at the first sidebar activation of POS: tab registry contained Dashboard + POS, but active tab/path remained Dashboard at `/admin`. This is a separate navigation/state activation regression from the Reorder hydration race.
+- Diagnostic-only update committed to PR #430 branch: `a96b24eff2cce362a08b0e3219bb01c449f10157`. It traces same-origin `history.pushState`, `replaceState`, `approutechange` and `popstate`, plus sanitized sidebar button state when first POS navigation fails. No assertions were relaxed and no PII/session data is logged.
+- A new exact-head PR #430 run must execute on the diagnostic commit; only its trace can distinguish missed click, missing route event or subsequent state reset. Do not patch navigation speculatively.
+- PR #436 current head remains `ccf02e5c0e1d059d480526bbd57b800dfe2fb4d1`; Backend Quality #52759346843 running.
+- PR #433 current head `f92733c922c027db9c207e3e57c3c9f7f17d7f22`; Backend Quality #52759461170 running.
+- #270 is CLOSED; #382 remains OPEN for Staging retry acceptance; #378 and #192 remain OPEN. No Staging deploy. Production FROZEN / NO TOUCH.
