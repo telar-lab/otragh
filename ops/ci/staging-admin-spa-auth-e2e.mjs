@@ -933,8 +933,11 @@ async function verifyPosReorder(page, browserName) {
   await closeButton.click().catch(() => {});
 
   return {
+    customerId: Number(customer.id),
     customerName,
     customerPhone,
+    menuItemId: Number(candidate.id),
+    optionValueIds,
     orderNumber: rawOrderNumber,
   };
 }
