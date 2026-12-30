@@ -1069,6 +1069,10 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
     return;
   }
 
+  // Earlier responsive table checks leave Chromium at the mobile viewport.
+  // The catalog workflow is a desktop Admin interaction and must not inherit that state.
+  await page.setViewportSize({ width: 1024, height: 768 });
+
   const suffix = browserName + '-' + randomInt(100000, 999999);
   const categoryName = 'Local E2E Catalog ' + suffix;
   const renamedCategoryName = categoryName + ' Updated';
@@ -1115,7 +1119,7 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
     });
     await menuNavigation.waitFor({ state: 'visible', timeout: 15000 });
     await menuNavigation.click();
-    await page.getByText('اصلاح و بارگذاری آیتم‌های منو', { exact: true }).waitFor({
+    await page.getByRole('heading', { level: 1, name: 'اصلاح و بارگذاری آیتم‌های منو', exact: true }).waitFor({
       state: 'visible',
       timeout: 20000,
     });
@@ -1125,6 +1129,7 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
     const categoryNameInput = categoryModal.locator('input[placeholder^="نام دسته"]');
     await categoryNameInput.waitFor({ state: 'visible', timeout: 10000 });
     await categoryNameInput.fill(categoryName);
+    await categoryModal.locator('input[type="number"]').fill('777');
 
     const createdCategoryPayload = await waitForMutation(
       'POST',
@@ -1165,7 +1170,11 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
     const persistedCategories = await adminApi(page, 'GET', '/api/v1/admin/menu/categories?per_page=100&page=1');
     const persistedCategory = (Array.isArray(persistedCategories) ? persistedCategories : [])
       .find((category) => Number(category.id) === categoryId);
-    if (!persistedCategory || persistedCategory.name !== renamedCategoryName) {
+    if (
+      !persistedCategory
+      || persistedCategory.name !== renamedCategoryName
+      || Number(persistedCategory.sort_order) !== 777
+    ) {
       throw new Error(browserName + ': renamed category did not persist in the Admin API.');
     }
     await categoryModal.getByRole('button', { name: 'بستن', exact: true }).click();
@@ -1309,36 +1318,52 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
     scenarioError = error;
     throw error;
   } finally {
-    try {
-      if (!itemId) {
-        const possibleItems = await readAdminItems(itemName).catch(() => []);
-        const recoveredItem = possibleItems.find((item) => item?.id);
-        if (recoveredItem) itemId = Number(recoveredItem.id);
-      }
-      if (!categoryId) {
-        const possibleCategories = await adminApi(page, 'GET', '/api/v1/admin/menu/categories?per_page=100&page=1').catch(() => []);
-        const recoveredCategory = (Array.isArray(possibleCategories) ? possibleCategories : [])
-          .find((category) => category?.name === categoryName || category?.name === renamedCategoryName);
-        if (recoveredCategory) categoryId = Number(recoveredCategory.id);
-      }
-      if (itemId) {
-        await adminApi(page, 'DELETE', '/api/v1/admin/menu/items/' + itemId, {
+    if (!itemId) {
+      const possibleItems = await readAdminItems(itemName).catch(() => []);
+      const recoveredItem = possibleItems.find((item) => item?.id);
+      if (recoveredItem) itemId = Number(recoveredItem.id);
+    }
+    if (!categoryId) {
+      const possibleCategories = await adminApi(page, 'GET', '/api/v1/admin/menu/categories?per_page=100&page=1').catch(() => []);
+      const recoveredCategory = (Array.isArray(possibleCategories) ? possibleCategories : [])
+        .find((category) => category?.name === categoryName || category?.name === renamedCategoryName);
+      if (recoveredCategory) categoryId = Number(recoveredCategory.id);
+    }
+
+    // Attempt each archive independently so one cleanup failure never suppresses
+    // the second attempt. Category archival may correctly reject while an item remains active.
+    if (itemId) {
+      try {
+        const archivedItem = await adminApi(page, 'DELETE', '/api/v1/admin/menu/items/' + itemId, {
           reason: 'Local CI E2E cleanup — synthetic catalog browser fixture',
         });
+        if (archivedItem?.archived !== true && archivedItem?.data?.archived !== true) {
+          throw new Error('Item archive endpoint did not confirm archived=true.');
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        cleanupErrors.push('item: ' + message.slice(0, 250));
       }
-      if (categoryId) {
-        await adminApi(page, 'DELETE', '/api/v1/admin/menu/categories/' + categoryId, {
+    }
+    if (categoryId) {
+      try {
+        const archivedCategory = await adminApi(page, 'DELETE', '/api/v1/admin/menu/categories/' + categoryId, {
           reason: 'Local CI E2E cleanup — synthetic catalog browser fixture',
         });
+        if (archivedCategory?.archived !== true && archivedCategory?.data?.archived !== true) {
+          throw new Error('Category archive endpoint did not confirm archived=true.');
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        cleanupErrors.push('category: ' + message.slice(0, 250));
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      cleanupErrors.push(message.slice(0, 300));
+    }
+    if (cleanupErrors.length > 0) {
       console.error(JSON.stringify({
         browser: browserName,
         scenario: 'admin-catalog-crud-availability',
         cleanup: 'failed',
-        error: message.slice(0, 300),
+        errors: cleanupErrors,
       }));
     }
 
