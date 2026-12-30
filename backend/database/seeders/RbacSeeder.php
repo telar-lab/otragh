@@ -58,7 +58,7 @@ class RbacSeeder extends Seeder
                 }
             }
 
-            $role->permissions()->syncWithoutDetaching($ids);
+            $role->permissions()->sync($ids);
         }
     }
 }
