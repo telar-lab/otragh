@@ -3738,7 +3738,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           return;
         }
         const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
-        const packagingFee = packagingPrices[posPackagingType] || 0;
         const currentIdemKey = posIdempotencyKey || createIdempotencyKey('pos');
         // Persist synchronously before the request so a refresh during an uncertain
         // network response retries with the same payload and idempotency key.
@@ -3796,7 +3795,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           newOrder.deliveryFee = deliveryFeeAmount;
         }
         newOrder.packagingType = posPackagingType;
-        newOrder.packagingFee = packagingFee;
 
         knownOrderIdsRef.current.add(newOrder.id);
         recordLocalMutation();
