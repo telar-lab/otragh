@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AdaptSessionCookiesForLocalVite;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnsureBusinessPermission;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\LogFailedApiResponse;
 use App\Http\Middleware\SuppressUnauthenticatedSessionCookie;
@@ -47,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->alias([
             'role' => EnsureUserRole::class,
+            'business.permission' => EnsureBusinessPermission::class,
             'monitoring' => VerifyMonitoringToken::class,
         ]);
         $middleware->throttleApi();
