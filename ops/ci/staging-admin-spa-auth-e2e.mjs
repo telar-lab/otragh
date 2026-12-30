@@ -1029,44 +1029,63 @@ async function verifyCustomerDossier(page, browserName, fixture) {
 }
 
 async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture) {
-  const reference = `E2E-receipt-retry-${browserName}-${fixture.customerId}`;
-  const createKey = `e2e-receipt-order-${browserName}-${fixture.customerId}`;
-  const createResult = await adminApi(page, 'POST', '/api/v1/admin/orders', {
-    customer_id: fixture.customerId,
-    items: [{
-      menu_item_id: fixture.menuItemId,
-      quantity: 1,
-      options: fixture.optionValueIds.map((value_id) => ({ value_id })),
-    }],
-    payment_method: 'pos',
-    settlement_terms: 'deferred',
-    initial_payment: 0,
-    delivery_type: 'delivery',
-    delivery_fee: 0,
-    packaging_type: 'simple',
-    delivery_address: {
+  const receiptCustomerName = `Otragh Receipt Retry E2E ${browserName}`;
+  const receiptCustomerPhone = `0998${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const receiptCustomer = await adminApi(page, 'POST', '/api/v1/admin/customers', {
+    name: receiptCustomerName,
+    phone: receiptCustomerPhone,
+    address: {
       label: 'E2E',
-      recipient_name: fixture.customerName,
-      recipient_phone: fixture.customerPhone,
-      address_line: `Synthetic receipt retry fixture — ${browserName}`,
+      recipient_name: receiptCustomerName,
+      recipient_phone: receiptCustomerPhone,
+      address_line: `Synthetic receipt retry customer — ${browserName}`,
     },
-  }, createKey);
-  const receiptOrder = createResult.order ?? createResult;
-  if (!receiptOrder?.id) {
-    throw new Error(`${browserName}: could not create the synthetic unpaid invoice for receipt retry.`);
+  });
+  if (!receiptCustomer?.id) {
+    throw new Error(`${browserName}: could not create the isolated synthetic receipt customer.`);
   }
 
-  const receiptEndpoint = `**/api/v1/admin/customers/${fixture.customerId}/receipts`;
+  const customerId = Number(receiptCustomer.id);
+  const reference = `E2E-receipt-retry-${browserName}-${customerId}`;
+  const createKey = `e2e-receipt-order-${browserName}-${customerId}`;
+  const receiptEndpoint = `**/api/v1/admin/customers/${customerId}/receipts`;
   const receiptKeys = [];
   let firstResponseLost = false;
+  let receiptOrder = null;
   let receiptId = null;
 
   try {
-    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(() => /^\/admin(?:\/[a-z]+)?$/.test(window.location.pathname), null, { timeout: 20000 });
+    const createResult = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+      customer_id: customerId,
+      items: [{
+        menu_item_id: fixture.menuItemId,
+        quantity: 1,
+        options: fixture.optionValueIds.map((value_id) => ({ value_id })),
+      }],
+      payment_method: 'pos',
+      settlement_terms: 'deferred',
+      initial_payment: 0,
+      delivery_type: 'delivery',
+      delivery_fee: 0,
+      packaging_type: 'simple',
+      delivery_address: {
+        label: 'E2E',
+        recipient_name: receiptCustomerName,
+        recipient_phone: receiptCustomerPhone,
+        address_line: `Synthetic receipt retry invoice — ${browserName}`,
+      },
+    }, createKey);
+    receiptOrder = createResult.order ?? createResult;
+    if (!receiptOrder?.id) {
+      throw new Error(`${browserName}: could not create the isolated synthetic unpaid invoice for receipt retry.`);
+    }
 
-    // Open the customer dossier from the real Admin navigation. This test
-    // starts before the table-scroller scenarios, so the shell is at the top.
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => /^\\/admin(?:\\/[a-z]+)?$/.test(window.location.pathname), null, { timeout: 20000 });
+
+    // Open a dedicated synthetic customer, not the Reorder fixture customer.
+    // This prevents one browser's receipt invoice from becoming the next
+    // browser's latest Reorder source order in the shared ephemeral database.
     const customerNavigation = page.getByRole('navigation').first().getByRole('button', {
       name: 'مدیریت مشتریان',
       exact: true,
@@ -1076,8 +1095,8 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
 
     const search = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...', { exact: true });
     await search.waitFor({ state: 'visible', timeout: 15000 });
-    await search.fill(fixture.customerName);
-    const customerRow = page.locator('tr').filter({ hasText: fixture.customerName }).first();
+    await search.fill(receiptCustomerName);
+    const customerRow = page.locator('tr').filter({ hasText: receiptCustomerName }).first();
     await customerRow.waitFor({ state: 'visible', timeout: 20000 });
     await customerRow.getByRole('button', { name: 'مشاهده سوابق و فاکتورها', exact: true }).click();
 
@@ -1104,6 +1123,12 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
         if (!upstream.ok()) {
           throw new Error(`${browserName}: synthetic receipt first attempt did not commit; HTTP ${upstream.status()}.`);
         }
+        console.log(JSON.stringify({
+          browser: browserName,
+          scenario: 'customer-receipt-lost-response-retry',
+          event: 'first-attempt-committed-response-dropped',
+          upstreamStatus: upstream.status(),
+        }));
         await route.fulfill({
           status: 504,
           contentType: 'application/json',
@@ -1112,6 +1137,12 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
         return;
       }
 
+      console.log(JSON.stringify({
+        browser: browserName,
+        scenario: 'customer-receipt-lost-response-retry',
+        event: 'retry-forwarded',
+        attempt: receiptKeys.length,
+      }));
       await route.continue();
     });
 
@@ -1121,14 +1152,13 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
       .waitFor({ state: 'visible', timeout: 15000 });
     await submitReceipt.click();
 
-    await page.getByText(reference, { exact: true }).waitFor({ state: 'visible', timeout: 20000 });
-
-    const list = await adminApi(page, 'GET', `/api/v1/admin/customers/${fixture.customerId}/receipts`);
-    const matchingReceipts = (Array.isArray(list.receipts) ? list.receipts : [])
-      .filter((receipt) => receipt.reference === reference);
-    if (receiptKeys.length !== 2 || !receiptKeys[0] || receiptKeys[0] !== receiptKeys[1]) {
+    if (!firstResponseLost || receiptKeys.length !== 2 || !receiptKeys[0] || receiptKeys[0] !== receiptKeys[1]) {
       throw new Error(`${browserName}: receipt retry did not reuse the exact same idempotency key: ${JSON.stringify(receiptKeys)}.`);
     }
+
+    const list = await adminApi(page, 'GET', `/api/v1/admin/customers/${customerId}/receipts`);
+    const matchingReceipts = (Array.isArray(list.receipts) ? list.receipts : [])
+      .filter((receipt) => receipt.reference === reference);
     if (matchingReceipts.length !== 1) {
       throw new Error(`${browserName}: expected exactly one committed receipt after lost-response retry, found ${matchingReceipts.length}.`);
     }
@@ -1146,7 +1176,13 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
       || Number(activeAllocations[0].amount) !== 50000
       || !activeAllocations[0].payment_id
     ) {
-      throw new Error(`${browserName}: expected exactly one active 50,000 allocation to the synthetic invoice, found ${JSON.stringify(activeAllocations)}.`);
+      throw new Error(`${browserName}: expected exactly one active 50,000 allocation with a Payment link to the synthetic invoice, found ${JSON.stringify(activeAllocations)}.`);
+    }
+
+    try {
+      await page.getByText(reference, { exact: false }).waitFor({ state: 'visible', timeout: 20000 });
+    } catch {
+      throw new Error(`${browserName}: backend persisted exactly one receipt, but CustomerReceiptsPanel did not render its reference after retry.`);
     }
 
     console.log(JSON.stringify({
@@ -1156,24 +1192,26 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
       firstResponseLostAfterCommit: true,
       sameIdempotencyKeyReused: true,
       singleReceiptPersisted: true,
+      singleActiveAllocationWithPayment: true,
       receiptId,
-      noDuplicateAllocation: true,
     }));
   } finally {
     await page.unroute(receiptEndpoint).catch(() => {});
-    const cleanupList = await adminApi(page, 'GET', `/api/v1/admin/customers/${fixture.customerId}/receipts`).catch(() => null);
+    const cleanupList = await adminApi(page, 'GET', `/api/v1/admin/customers/${customerId}/receipts`).catch(() => null);
     const cleanupReceipt = (Array.isArray(cleanupList?.receipts) ? cleanupList.receipts : [])
       .find((receipt) => receipt.reference === reference);
     receiptId = receiptId ?? (cleanupReceipt ? Number(cleanupReceipt.id) : null);
     if (receiptId && cleanupReceipt?.reversed !== true) {
-      await adminApi(page, 'POST', `/api/v1/admin/customers/${fixture.customerId}/receipts/${receiptId}/reverse`, {
+      await adminApi(page, 'POST', `/api/v1/admin/customers/${customerId}/receipts/${receiptId}/reverse`, {
         reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic receipt retry`,
       }).catch(() => {});
     }
-    await adminApi(page, 'POST', `/api/v1/admin/orders/${receiptOrder.id}/transitions`, {
-      to_status: 'cancelled',
-      reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic unpaid receipt retry order`,
-    }).catch(() => {});
+    if (receiptOrder?.id) {
+      await adminApi(page, 'POST', `/api/v1/admin/orders/${receiptOrder.id}/transitions`, {
+        to_status: 'cancelled',
+        reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic unpaid receipt retry order`,
+      }).catch(() => {});
+    }
     const dossier = page.locator('div.fixed.inset-0').filter({
       has: page.getByRole('heading', { name: 'سوابق خرید و پرونده مشتری', exact: true }),
     }).last();
