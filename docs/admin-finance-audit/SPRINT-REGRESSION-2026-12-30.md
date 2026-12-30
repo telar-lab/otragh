@@ -383,3 +383,13 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - Follow-up PR #436, head `ec42a3974d8cdae91664e267b77ed08f527aa9d9`, marks initial hydration complete and enables draft persistence before programmatic POS navigation. Exact-head Backend Quality #52758751968 is running.
 - Required proof: merge only after exact-head quality passes, then rerun PR #430 against the updated Develop SHA and require Reorder PASS in Chromium and Firefox. #378/#192 remain open.
 - No payment, receipt, refund, SMS, Staging deployment or Production mutation occurred.
+
+
+## RBAC MySQL migration fix and current exact-head runs — 2026-12-30 13:24 UTC
+
+- PR #433 run #52758462625 failed only after the backend suite passed 482 tests / 3,198 assertions; MySQL rejected the generated unique index name for `business_membership_roles` (identifier >64 chars).
+- The migration now names the pivot unique index `bm_role_unique`; commit `5818f92003427cf7b887f16e5c74948807a35ded`. Exact-head run #52758943987 is in progress.
+- PR #436 current head `11741684a097cc7f1623982c1c50875fb105c2e3`; exact-head Backend Quality #52758900340 is in progress.
+- PR #430 current head `b826334ed777a5fe088a2e92f2e90243481f015e`; Local Browser E2E #52758762942 and Backend Quality #52758762919 are in progress. Previous Local E2E #52758029598 failed the Reorder hydration scenario and supplied the root-cause evidence recorded above.
+- PR #432 docs head `797a87ed0e83d055811712ce3bb59f7310eea85c`; exact-head Backend Quality run must be refreshed after this documentation commit.
+- No Staging/Production release or real financial/SMS action.
