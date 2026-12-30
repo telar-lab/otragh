@@ -1,6 +1,6 @@
 # ADR-020 — Financial Core Domain, Event Lifecycle and Ledger Boundaries
 
-**Status:** Proposed — design baseline for #364; implementation is gated by dependent ADR review  
+**Status:** Accepted design baseline — #364 architecture phase complete; implementation remains separately gated  
 **Date:** 2026-12-30  
 **Target:** Otragh / current single-store deployment, with a migration path to multi-business operation  
 **Related:** #352, #364, #270, #372, #360, #376, #363, #367, #373, #362, #368
@@ -376,4 +376,4 @@ The following baseline decisions are recommended for implementation planning. St
 
 ## 13. Acceptance and release boundary
 
-This ADR is a design proposal, not a deployed accounting implementation. It is accepted only after source mapping, domain diagrams, API/DB contracts, migration/rollback plan and test invariants are reviewed and linked from #364. All implementation PRs require exact-head quality and post-merge CI. Staging acceptance is separate. Production and `deploy/production` remain FROZEN / NO TOUCH.
+This ADR is the accepted design baseline for #364. The source mapping, domain/event diagrams, logical API/DB inventory, migration/rollback strategy, KPI dictionary and regression invariants have been reviewed and recorded. Acceptance approves the architecture direction only; it does not mean an accounting ledger, refund workflow, adjustment service, RBAC or register attribution is implemented or deployed. Statutory tax treatment, provider-specific refund capability and any new currency/scale behavior require specialist validation before their respective implementation. Every implementation tranche requires its own issue/PR, exact-head quality, post-merge CI and Staging acceptance. Production and `deploy/production` remain FROZEN / NO TOUCH.
