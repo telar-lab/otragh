@@ -276,7 +276,19 @@ async function verifyWorkspaceTabNavigation(page, name) {
     });
   });
 
-  const posSidebarButton = page.locator('aside').getByRole('button', { name: 'ثبت سفارش جدید', exact: true }).first();
+  const sidebar = page.locator('aside').first();
+  await sidebar.waitFor({ state: 'visible', timeout: 15000 });
+  const posSidebarButton = sidebar.getByRole('button', { name: 'ثبت سفارش جدید', exact: true }).first();
+  if (await posSidebarButton.count() !== 1) {
+    const sidebarButtons = await sidebar.locator('button').evaluateAll((buttons) =>
+      buttons.map((button) => ({
+        text: (button.textContent || '').trim(),
+        ariaLabel: button.getAttribute('aria-label'),
+        title: button.getAttribute('title'),
+      })),
+    );
+    throw new Error(`${name}/open pos: exact POS sidebar control not found; buttons=${JSON.stringify(sidebarButtons)}`);
+  }
   await posSidebarButton.waitFor({ state: 'visible', timeout: 15000 });
   await posSidebarButton.click();
 
