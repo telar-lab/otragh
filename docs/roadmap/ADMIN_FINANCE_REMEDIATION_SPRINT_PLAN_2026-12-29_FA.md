@@ -1,3 +1,11 @@
+## تکمیل کنترل Privacy برای Browser E2E — 2026-12-30 19:38 UTC
+
+- ممیزی post-merge E2E یک شکاف diagnostics را آشکار کرد: URL path عمومی Payment Link می‌تواند حاوی opaque token باشد و در failure trace ثبت شود.
+- PR #463 مسیرهای `/api/v1/payment-links/{token}` و `/pay/{token}` را پیش از ثبت trace/currentPath به `[redacted]` تبدیل می‌کند. این کنترل باید با اجرای exact-head E2E تأیید شود.
+- هیچ token، cookie، session، OTP، Authorization header یا PII نباید در log/artifact ثبت شود. Sprint 0 تا PASS کامل CI و QC موردنیاز همچنان NOT ACCEPTED است.
+
+---
+
 ## Superseding execution snapshot — 2026-12-30 19:30 UTC
 
 - Develop HEAD: `96263c123b320db8bb1082e016fdc7200d93a6b5`; PR #460 merged.
