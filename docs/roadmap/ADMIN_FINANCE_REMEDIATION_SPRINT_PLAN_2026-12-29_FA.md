@@ -404,3 +404,13 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - #192 / PR #430: head `18820028916fb1da770067e5686cf9048cbe3969`, Local Browser E2E #52759080660 و Backend Quality #52759080595 در حال اجرا.
 - PR #432 مستندات head `814adeb0fe6b5d9a630263d928d70764f7c434bd`, run #52759093691 در حال اجرا.
 - هیچ‌یک از این اجراها هنوز نتیجه نهایی ندارند؛ هیچ Issue/ Sprint به‌خاطر صرفاً شروع workflow بسته نمی‌شود.
+
+
+### Reconciliation of completed and remaining work — 2026-12-30 13:27 UTC
+
+- #270 is now **CLOSED / completed** in GitHub after PR #420; older snapshots that still list it as open are historical.
+- #382 remains **OPEN** after PR #424 merged; exact-head and post-merge Backend Quality passed. Remaining scope is end-to-end retry acceptance with mock/Staging evidence, not duplicate code implementation.
+- #378 remains OPEN because the newly discovered first-POS hydration race is being fixed in PR #436 (current head `ccf02e5c0e1d059d480526bbd57b800dfe2fb4d1`; run #52759346843 running).
+- #372 PR #433 current head `f92733c922c027db9c207e3e57c3c9f7f17d7f22`; run #52759461170 running after MySQL index and Pint corrections.
+- #192 PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; local E2E #52759080660 and backend quality #52759080595 running. Full suite scope remains wider than this foundation PR.
+- #33 is still a separate release gate; no Staging dispatch/deploy has occurred.
