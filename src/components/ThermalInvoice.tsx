@@ -317,7 +317,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
               <Printer className="w-4 h-4" />
               چاپ فاکتور
             </button>
-            {onSendSMS && (
+            {onSendSMS && order.status !== 'cancelled' && order.status !== 'voided' && (
               <button
                 onClick={handleSendSMS}
                 disabled={smsBusy}
