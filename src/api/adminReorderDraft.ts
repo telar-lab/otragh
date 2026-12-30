@@ -52,3 +52,59 @@ export function buildAdminReorderContext(order: Pick<Order,
 
   return { ...base, fulfillmentRestorable: false, deliveryType, packagingType };
 }
+
+export interface CurrentReorderOptionGroup {
+  id: number | string;
+  is_required: boolean;
+  min_selections: number;
+  max_selections: number;
+  values: Array<{ id: number | string; is_available: boolean }>;
+}
+
+export interface ReorderOptionSnapshot {
+  optionId: number;
+  valueId: number;
+}
+
+/**
+ * Validate the historical selection against the live menu definition.
+ * A reorder is blocked instead of silently dropping a removed value or
+ * producing a draft that cannot pass the server's current option rules.
+ */
+export function validateReorderOptionSelection(
+  snapshots: ReorderOptionSnapshot[],
+  currentGroups: CurrentReorderOptionGroup[],
+): string[] {
+  const errors: string[] = [];
+  const selectedByGroup = new Map<number, Set<number>>();
+
+  for (const snapshot of snapshots) {
+    const group = currentGroups.find((candidate) => Number(candidate.id) === snapshot.optionId);
+    if (!group) {
+      errors.push(`option-group-${snapshot.optionId}-missing`);
+      continue;
+    }
+    const value = group.values.find((candidate) => Number(candidate.id) === snapshot.valueId);
+    if (!value || !value.is_available) {
+      errors.push(`option-value-${snapshot.valueId}-unavailable`);
+      continue;
+    }
+    const selected = selectedByGroup.get(snapshot.optionId) ?? new Set<number>();
+    if (selected.has(snapshot.valueId)) {
+      errors.push(`option-value-${snapshot.valueId}-duplicated`);
+      continue;
+    }
+    selected.add(snapshot.valueId);
+    selectedByGroup.set(snapshot.optionId, selected);
+  }
+
+  for (const group of currentGroups) {
+    const count = selectedByGroup.get(Number(group.id))?.size ?? 0;
+    const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
+    const maximum = Number(group.max_selections);
+    if (count < minimum) errors.push(`option-group-${group.id}-below-minimum`);
+    if (count > maximum) errors.push(`option-group-${group.id}-above-maximum`);
+  }
+
+  return errors;
+}
