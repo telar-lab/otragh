@@ -41,6 +41,8 @@ class CustomerResource extends JsonResource
             'total_orders' => (int) ($financialSummary['order_count'] ?? 0),
             'total_spent' => (int) ($financialSummary['paid_amount'] ?? 0),
             'financial_summary' => $financialSummary,
+            'last_purchase_at' => $this->last_purchase_at ? \Illuminate\Support\Carbon::parse($this->last_purchase_at, 'UTC')->toIso8601String() : null,
+            'is_churn_risk' => (bool) ($this->is_churn_risk ?? false),
             'archived_at' => $this->archived_at?->toIso8601String(),
             'version' => $this->version,
             'created_at' => $this->created_at?->toIso8601String(),
