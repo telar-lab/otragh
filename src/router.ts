@@ -95,6 +95,24 @@ export function resolvePostLoginDestination(destination: string | null | undefin
   return getRequiredAuthRole(pathname) === role ? safeDestination : null;
 }
 
+/**
+ * A late Admin login callback must not replace a more specific Admin route
+ * that the user has already opened after the session became authenticated.
+ */
+export function resolveAdminAuthSuccessDestination(
+  currentPath: string,
+  returnTo: string | null | undefined,
+): string {
+  const safeCurrentPath = normalizeReturnDestination(currentPath);
+  const currentPathname = safeCurrentPath?.split('?')[0] ?? '';
+
+  if (currentPathname.startsWith('/admin/')) {
+    return safeCurrentPath!;
+  }
+
+  return resolvePostLoginDestination(returnTo, 'admin') ?? '/admin';
+}
+
 export function getCurrentPath(): string {
   if (typeof window === 'undefined') return '/';
 
