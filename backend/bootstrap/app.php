@@ -51,7 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'business.permission' => EnsureBusinessPermission::class,
             'monitoring' => VerifyMonitoringToken::class,
         ]);
-        $middleware->throttleApi(max(1, (int) env('OTRAGH_API_RATE_LIMIT_PER_MINUTE', 60)));
+        $middleware->throttleApi(max(1, (int) config('otragh.api.rate_limit_per_minute', 120)));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
