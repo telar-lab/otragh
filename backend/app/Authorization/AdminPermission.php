@@ -16,6 +16,9 @@ enum AdminPermission: string
     case ReportsShiftView = 'reports.shift.view';
 
     case OrdersView = 'orders.view';
+    case OrdersCurrentShiftView = 'orders.current_shift.view';
+    case OrdersSupportView = 'orders.support.view';
+    case OrdersFulfilmentView = 'orders.fulfilment.view';
     case OrdersCreate = 'orders.create';
     case OrdersUpdateUnsettled = 'orders.update_unsettled';
     case OrdersCancel = 'orders.cancel';
@@ -34,6 +37,7 @@ enum AdminPermission: string
     case RegisterCashAdjust = 'register.cash_adjust';
 
     case CustomersView = 'customers.view';
+    case CustomersPosLookupView = 'customers.pos_lookup.view';
     case CustomersSupportView = 'customers.support.view';
     case CustomersFinancialView = 'customers.financial.view';
     case FinanceReconciliationView = 'finance.reconciliation.view';
