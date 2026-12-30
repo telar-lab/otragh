@@ -1,3 +1,70 @@
+## Snapshot معتبر — 2026-12-30 15:31 UTC (پس از ادغام PR #448)
+
+**Develop HEAD:** f16002cfc132c54b02e93b50e67d9f385e009be2
+**PR #448:** MERGED؛ exact-head ee6caba10b921548e9d21e9e19654499da85c43f.
+**Post-merge Develop:** Backend Quality #52780737185 PASS؛ Local Admin SPA Browser E2E #52780737070 PASS در Chromium/Firefox؛ Staging Auth harness #52780737183 PASS؛ hosted-runner policy #52780737192 PASS.
+**Staging/Production:** هیچ dispatch/deploy/migration/QC انجام نشده؛ Production FROZEN / NO TOUCH.
+
+### نتیجه دقیق regression
+
+- Exact-head Backend Quality #52779986519 PASS: 508 tests / 3,292 assertions؛ dedicated MySQL/InnoDB gates PASS برای idempotency storage/replay (4 tests/22 assertions)، receipt concurrency (1/11)، payment reservation (1/9)، last-Owner revocation (1/5)، session persistence (2/14). مجموع این مجموعه‌ها: 517 tests / 3,353 assertions.
+- Exact-head Local Browser E2E #52779986488 و post-merge #52780737070: Chromium و Firefox هر دو PASS؛ صفر failure مستقل.
+- Staging Auth harness #52779986501 و post-merge #52780737183 PASS در syntax/policy validation؛ authenticated Staging Chromium/Firefox در PR context عمداً SKIPPED و این SKIPPED هرگز PASS رفتاری محسوب نمی‌شود.
+- Runner policy #52779986611 و post-merge #52780737192 PASS.
+- Reorder در هر دو مرورگر: option snapshot، delivery type، packaging، address، deferred settlement و new unsubmitted Draft حفظ شدند؛ source invoice unchanged/cancelled only in isolated fixture.
+- Customer 360: identity، financial summary، invoice history، thermal preview و settlement/invoice tab navigation PASS؛ no customer/financial mutation.
+- Receipt retry در هر دو مرورگر: first POST upstream 201 commit و response loss مصنوعی، POST دوم واقعی، همان idempotency key، دقیقاً یک Receipt و یک Allocation فعال با Payment معتبر.
+- Workspace: سه POS tab مستقل، Draft recovery، session /me transient 401 recovery و logout cleanup PASS.
+- Scroll: Chromium desktop pointer-drag و mobile touch-drag؛ Firefox desktop horizontal wheel؛ top scrollbar sync، document vertical scroll و no nested vertical scroll PASS.
+
+### ریشه‌یابی شکست‌های superseded
+
+- شکست retry در head اولیه ناشی از Race تست بود؛ تست پیش از مشاهده POST دوم، کلیدها را assert می‌کرد. اکنون منتظر پاسخ واقعی retry است.
+- شکست Firefox Reorder ناشی از selector مبهم تست بود؛ شماره فاکتور به‌تنهایی یکتا نبود و تست ردیف مشتری دیگر را انتخاب می‌کرد. selector اکنون شماره فاکتور + نام مشتری + نام کالا را می‌سنجد و فقط یک ردیف یکتا را کلیک می‌کند. رفتار محصول تغییر نکرد.
+- PR #447 در GitHub زنده OPEN/DRAFT بود؛ به‌عنوان مسیر جایگزین‌شده بسته شد، بدون merge. PR #448 مسیر canonical و merged است.
+
+### Progress audit — 12 Admin/Finance workstreams
+
+روش: میانگین حسابی هم‌وزن ۱۲ Issue canonical، برآورد محافظه‌کارانه بر اساس scope و Acceptance. این شاخص نه line coverage است و نه درصد کل محصول Otragh.
+
+| Issue | پیاده‌سازی | پذیرش مبتنی بر شواهد | وضعیت |
+|---|---:|---:|---|
+| #269 | 75% | 65% | OPEN؛ submit-success draft cleanup، cap/TTL/warnings، non-POS workspace sections، corruption/expiry و Staging QC باقی |
+| #270 | 100% | 100% | CLOSED؛ legacy online در legacy_online_unreconciled؛ بدون backfill |
+| #358 | 70% | 30% | OPEN؛ IA/UX و provider/consent/mock acceptance باقی |
+| #360 | 0% | 0% | OPEN؛ Adjustment/Credit/Debit ledger شروع نشده |
+| #367 | 100% | 85% | CLOSED؛ پس از #363 revalidation semantics لازم |
+| #372 | 70% | 40% | OPEN؛ Phase 1/2/2A/3/4A merged؛ write propagation، scoped DTO، route enforcement، branch/register scope، SoD و UI context باقی |
+| #373 | 15% | 0% | OPEN؛ Shift/Z-report هنوز invoice total/payment_method را مبنا می‌گیرد |
+| #374 | 100% | 100% | CLOSED |
+| #376 | 0% | 0% | OPEN؛ Refund/Void immutable ledger شروع نشده |
+| #378 | 90% | 75% | OPEN؛ Local Reorder PASS دو مرورگر؛ Staging version/migration gate باقی |
+| #381 | 100% | 100% | CLOSED؛ browser scroll evidence |
+| #382 | 90% | 75% | OPEN؛ backend fingerprint + MySQL concurrency و Local browser retry PASS؛ Mock/Staging acceptance باقی |
+
+- **میانگین پیاده‌سازی: 67.5%.**
+- **میانگین پذیرش مبتنی بر شواهد: 55.8%.**
+- این پیشرفت Admin/Finance است، نه کل Otragh storefront/Academy/commerce. Sprint 0 هنوز NOT ACCEPTED چون full #192 coverage، #378/#382 Staging acceptance و #33 release/QC gate باقی است.
+
+### وضعیت شاخه‌ها و release identity
+
+- main: 6667cbd6a646752f4693eef88d5e6910615ce863
+- develop: f16002cfc132c54b02e93b50e67d9f385e009be2
+- deploy/frontend: eaf49a524fa6bbfb6c2e0cd4daf842338d518150
+- deploy/staging و deploy/production: 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0
+- Develop در قیاس با Staging/Production: 964 ahead / 143 behind، diverged؛ main در قیاس با develop: 839 ahead / 30 behind، diverged؛ deploy/frontend با develop common ancestor ندارد. هیچ sync/merge مستقیم انجام نشود.
+- Staging manifest source: d00fe3924e74dfe21c14129ae89a64cd772fa9f2، build #52346956274، built_at 2026-12-28T17:25:37Z. Release candidate فعلی Develop هنوز به Staging منتشر نشده.
+- Branch protection روی شاخه‌های canonical غیرفعال است؛ governance exception ثبت شود و ادعای enforcement نشود.
+
+### ترتیب بعدی
+
+1. #192: customer login، guest cart merge، checkout exactly-once، payment-link/callback Sandbox، SMS Mock و warm-profile Firefox.
+2. #372: write path business ownership، scoped customer/order projections، route/service allow/deny، branch/register scope، SoD و UI business context.
+3. سپس #360 → #376 → #363 → #367 revalidation → #373/#362 → #368.
+4. Sprint 2 #366 → #374 و #358 → #359؛ Sprint 3 #370 → #369؛ Sprint 4 #371؛ Sprint 5 #352 و final #192/#33.
+5. Staging فقط از Gate #33 پس از package identity، exact-SHA preflight، مجوز مالک و QC. Production همچنان FROZEN / NO TOUCH.
+
+---
 ## Snapshot معتبر — 2026-12-30 12:20 UTC (پس از PR #420/#421/#422 و بازگشایی #382)
 
 **Develop HEAD:** `c1e878c13a89512067738184c85042bf67ca5dce`  

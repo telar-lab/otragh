@@ -1,3 +1,14 @@
+## Unreleased — PR #448 merged; Admin browser regression and post-merge CI passed — 2026-12-30
+
+- PR #448 merged to develop at f16002cfc132c54b02e93b50e67d9f385e009be2.
+- Exact-head Backend Quality #52779986519, Local Admin SPA Browser E2E #52779986488 (Chromium + Firefox), Staging Auth harness #52779986501 and hosted-runner policy #52779986611 passed.
+- Post-merge Develop Backend Quality #52780737185, Local Browser E2E #52780737070 (Chromium + Firefox), Staging Auth harness #52780737183 and hosted-runner policy #52780737192 passed.
+- Backend suite: 508 tests / 3,292 assertions; dedicated MySQL/InnoDB gates passed for idempotency storage/replay, receipt concurrency, payment reservation, last-Owner revocation and session persistence.
+- Browser regression passed: independent POS tabs/Drafts, exact Reorder row selection by invoice + customer + item, option/fulfillment restoration, customer 360 dossier, thermal invoice preview, lost-response receipt retry with the same idempotency key and exactly one active Receipt/Allocation, scroll and session recovery/cleanup.
+- The Firefox Reorder failure was traced to an ambiguous E2E selector that matched invoice number without customer/item identity; the test now requires one exact row. No product behavior was weakened or changed for this correction.
+- PR #447 was found still OPEN/DRAFT in live GitHub despite a stale prior snapshot; it was closed unmerged as superseded by #448. No commit from #447 entered Develop.
+- #192/#269/#378/#382 remain open for their distinct remaining acceptance criteria. Authenticated Staging E2E was intentionally skipped in PR context; no Staging deployment/QC, real payment/SMS, historical backfill or Production mutation occurred. Production remains FROZEN / NO TOUCH.
+
 
 ## Unreleased — Finance UX protocol and E2E diagnostics update (2026-12-30)
 
