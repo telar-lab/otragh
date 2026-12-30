@@ -1817,3 +1817,53 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 3. Extend #192 independent critical workflow E2E coverage and integrate it into Develop/Staging release gates.
 4. Execute version-aligned Staging acceptance for #378 and #382 using synthetic fixtures and fake providers.
 5. Only after all #33 preflight checks pass, run protected Staging deployment and post-deploy QC. Production remains frozen.
+
+## Authoritative handoff — 2026-12-31 02:55 +03:30 (supersedes older status snapshots)
+
+### Canonical repository state
+- Repository: `telar-lab/otragh`.
+- Develop HEAD at documentation refresh start: `c6184cece2df249405443a433a3a8a5f5455bffa` (PR #475 docs closeout).
+- deploy/staging HEAD: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Read-only compare: DIVERGED, Develop 986 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. Do not merge branch histories or broad-cherry-pick.
+- Current code-bearing PR #476 is OPEN/DRAFT, head `5dea3c0b66706c494798601882d14af1a8727c31`, base Develop `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`. Do not assume its tests passed.
+
+### Latest authoritative workstream status
+- #458 Payment Link Fake Callback: CLOSED after PR #463 and post-merge CI; local fake callback, server verification, replay, amount mismatch, state consistency and diagnostics redaction are covered.
+- #468 Invoice SMS FakeSmsProvider: CLOSED after PR #469; post-merge Backend Quality, Local Browser E2E Chromium/Firefox and Staging Auth harness passed. No real SMS.
+- #471 Catalog CRUD/availability: CLOSED after PR #472/#473; category create/rename/sort order, item create/edit, availability/storefront visibility, reload persistence and archive cleanup passed in Chromium/Firefox. Develop evidence SHA `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`; runs #52853111644, #52853111613, #52853111666 PASS. Staging Auth is authentication-only.
+- #474 POS UI invoice/draft path: OPEN; implementation PR #476 OPEN/DRAFT. Scenario covers Quick Customer UI, POS customer/item selection, deferred draft persistence after reload, UI invoice creation, same-key replay and no receipt/payment link; only synthetic Local CI.
+- PR #476 exact-head Backend Quality #52856231084 FAILED at production frontend dependency audit: npm reports 1 high severity vulnerability. Earlier steps (runner policy, fail-closed gate, secrets scan, PHP/Node setup, frontend typecheck/unit/build, backend quality, MySQL idempotency/concurrency/session gates) passed. This is a dependency-security gate failure, not a PHP/test failure. Do not run blanket `npm audit fix`; identify the exact vulnerable production dependency and compatible remediation first.
+- PR #476 Local Browser E2E #52856231065 was IN_PROGRESS at last read; no browser PASS/FAIL is claimed. Staging Admin Auth #52856231073 PASS is auth harness only and does not establish behavioral Staging QC.
+- #192 parent E2E matrix remains OPEN.
+- #357 Reorder contract remains OPEN: preserve/validate options, address, delivery type/date/slot, packaging and notes in a new draft; do not copy old payment/receipt/allocation/coupon/discount or settled status. Local proof exists; remaining contract and acceptance must be tracked separately from Staging gate #378.
+- #378 Reorder and #382 receipt lost-response retry: Local Chromium/Firefox evidence is PASS, but both remain OPEN pending version-aligned Staging acceptance.
+- #33 Staging release/QC remains OPEN/BLOCKED. Owner gate still requires fresh cPanel screenshot of exact live Staging backend poll/deploy Cron command and original schedule. Do not edit Cron, dispatch workflow, publish package, migrate or deploy before required gate and explicit owner authorization.
+- #352 comprehensive Admin/Finance audit remains OPEN. Other finance backlog includes #360, #362, #363, #367, #368, #373, #376; #372 RBAC remains OPEN; #269 Workspace remains OPEN. Consult issue bodies and dependency map before taking work.
+- #364 architecture decision is complete; it is not implementation of a full double-entry ledger.
+
+### Sprint / regression disposition
+- Sprint 0: IN PROGRESS / NOT ACCEPTED. Catalog, Invoice SMS and Payment Link local children are closed; POS Quick Customer → Draft Restore → Invoice UI (#474/#476) is current active local child. Reorder (#357/#378), receipt retry (#382), remaining parent matrix (#192), and official release/QC (#33) remain gates.
+- Sprint 1: RBAC/business ownership foundation is partially implemented; #372 still requires redacted projection DTOs, write propagation, record/register/business scoping, route-by-route allow/deny tests, separation of duties and append-only grant/revoke audit. No Owner bootstrap/backfill was executed.
+- Sprint 2: Customer 360/marketing; proceed only after Sprint 1 dependencies and current finance integrity sequence are resolved.
+- Sprint 3: Accounting operations, shift/Z-report, refunds/void and inventory/costing.
+- Sprint 4: Business platform readiness.
+- Sprint 5: Admin UX completion, comprehensive audit and release acceptance.
+- Historical percentage snapshots are superseded. Do not repeat 67.5%/55.8% as current; there is no freshly approved weighting model. Report status by workstream and acceptance evidence, and label any future percentages with formula and denominator.
+
+### Required continuation order
+1. Resolve PR #476 dependency audit finding and wait for Local Browser E2E; fix the root cause without weakening tests. Re-run exact-head gates.
+2. Complete #474/#476; only close #474 after exact-head quality + Chromium/Firefox E2E + cleanup all pass and post-merge checks pass if merged.
+3. Continue #192 only with uncovered workflows; maintain a scenario-to-evidence matrix to prevent duplicate work.
+4. Finish #357 Reorder options/fulfillment contract in Develop and Local E2E; keep #378 open until version-aligned Staging QC.
+5. Keep #382 Local PASS / Staging pending; do not repeat already-green local retry tests without a code change.
+6. Continue #372 RBAC scope/projection/audit work in its dependency order.
+7. Only then complete financial work in existing dependency order (#360 → #376 → #363 → #367 revalidation → #373/#362 → #368), and Sprint 2–5 per the canonical plan.
+8. Resolve #33 owner/release gates, then official Staging package, deploy and full QC; Production remains separately frozen.
+
+### Standing safety boundary
+- Production and `deploy/production`: FROZEN / NO TOUCH.
+- No Staging business/payment mutation, migration, Cron/secret/config change, package dispatch or deployment without the release gate and explicit owner authorization.
+- Use only Local CI ephemeral MySQL + synthetic fixtures + fake providers for current E2E work.
+- Never claim Staging Auth PASS as behavioral/payment/financial QC.
+- No issue/PR complete without exact-head required tests, cleanup, and post-merge evidence where applicable.
+- Branch protection is disabled on canonical branches (GitHub Free constraint); do not assume protected-branch enforcement.
