@@ -98,6 +98,32 @@ final class MarketingConsentService
         });
     }
 
+    /**
+     * Add the current published marketing-consent state to a customer list query
+     * so serializing a page does not issue one consent query per customer.
+     *
+     * @param  Builder<Customer>  $query
+     * @return Builder<Customer>
+     */
+    public function withCurrentConsentExists(Builder $query): Builder
+    {
+        $document = $this->documents->current(LegalDocumentType::MarketingConsent);
+        if ($document === null) {
+            return $query->addSelect(DB::raw('0 as sms_marketing_consent_is_current'));
+        }
+
+        return $query->withExists([
+            'consents as sms_marketing_consent_is_current' => static function (Builder $consents) use ($document): void {
+                $consents
+                    ->where('legal_document_id', $document->id)
+                    ->where('document_type', LegalDocumentType::MarketingConsent->value)
+                    ->where('document_version', $document->version)
+                    ->where('content_hash', $document->content_hash)
+                    ->whereNull('withdrawn_at');
+            },
+        ]);
+    }
+
     public function hasActiveConsent(Customer $customer): bool
     {
         $document = $this->documents->current(LegalDocumentType::MarketingConsent);
