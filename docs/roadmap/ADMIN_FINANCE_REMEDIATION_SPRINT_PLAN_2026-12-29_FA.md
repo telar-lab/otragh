@@ -779,3 +779,49 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - Develop نسبت به Staging/Production: 975 ahead / 143 behind؛ نسبت به main: 850 ahead / 30 behind؛ diverged. هیچ sync/merge مستقیم انجام نشود.
 - هیچ Staging deployment/QC/migration یا Production action انجام نشده است. Production FROZEN / NO TOUCH.
 
+## وضعیت معتبر و نقشه ادامه — 2026-12-31 02:55 +03:30
+
+این بخش snapshot معتبرتر از همه snapshotهای قدیمی‌تر همین فایل است؛ سوابق قبلی برای traceability حذف نشده‌اند.
+
+### وضعیت جاری Sprint 0
+- **IN PROGRESS / NOT ACCEPTED**؛ هیچ پذیرش نهایی یا Release Staging اعلام نمی‌شود.
+- تکمیل‌شده در Develop/Local: Payment Link Fake Callback (#458/#463)، Invoice SMS FakeSmsProvider (#468/#469)، Catalog CRUD/availability (#471/#472/#473).
+- در حال انجام: #474 از طریق PR #476، مسیر واقعی Quick Customer modal → انتخاب مشتری/کالا در POS → ذخیره Draft نسیه → reload/restore → صدور فاکتور از UI → replay با همان idempotency key.
+- مانع جدید PR #476: Backend Quality run #52856231084 در مرحله production frontend dependency audit شکست خورد؛ npm یک high severity vulnerability گزارش کرده است. سایر مراحل قبل از audit شامل frontend typecheck/unit/build، backend quality و MySQL/InnoDB gates موفق بودند. نام dependency هنوز از شواهد قابل مشاهده تأیید نشده؛ حدس یا blanket update ممنوع.
+- Local Browser run #52856231065 هنگام آخرین بررسی هنوز در حال اجرا بود. تا تکمیل آن هیچ PASS یا FAIL برای Browser scenario اعلام نکن.
+- Staging Auth run #52856231073 فقط harness احراز هویت است؛ business/payment QC نیست.
+
+### وضعیت childها و خروجی‌ها
+| Issue | وضعیت | خروجی/گیت باقیمانده |
+|---|---|---|
+| #458 | CLOSED | Fake callback، server verification، replay و mismatch؛ Local CI |
+| #468 | CLOSED | Fake invoice SMS؛ Local CI؛ بدون SMS واقعی |
+| #471 | CLOSED | Catalog CRUD/availability/reload/cleanup؛ Local CI |
+| #474 | OPEN | POS Quick Customer/Draft/Invoice UI؛ PR #476 و exact-head gates |
+| #357 | OPEN | Reorder باید options و fulfillment snapshot را حفظ و validate کند |
+| #378 | OPEN | Local PASS؛ Staging version-aligned deterministic QC لازم |
+| #382 | OPEN | Local lost-response retry PASS؛ Staging mock-data QC لازم |
+| #192 | OPEN | ماتریس مادر E2E؛ فقط سناریوهای پوشش‌نداده‌شده باقی بمانند |
+| #33 | OPEN/BLOCKED | package/version alignment، owner Cron evidence، preflight و official Staging QC |
+
+### Sprint 1 تا 5 — حفظ مرزبندی دامنه
+- **Sprint 1 — Financial Integrity Foundation / RBAC:** #372 هنوز کامل نیست. باقیمانده: redacted projection DTO، write propagation، business/record/register scope، route-by-route allow/deny tests، separation of duties، append-only audit. Owner bootstrap فقط dry-run و بدون اجرا باقی بماند.
+- **Sprint 2 — Customer 360 & Marketing:** تکمیل گردش مالی قابل فهم مشتری، segmentation/churn با تعریف و پیکربندی قابل دفاع، campaign/template separation و automation؛ وابسته به داده و مجوزهای صحیح Sprint 1.
+- **Sprint 3 — Accounting Operations, Inventory & Costing:** #360 adjustment ledger برای فاکتورهای پرداخت‌شده/جزئی، #376 refund مستقل از void، #363 وضعیت partial/reversal/credit، #367 گزارش tender واقعی (revalidation)، #373/#362 شیفت و Z-report از ledger واقعی، #368 صورت‌حساب زمانی مشتری. هیچ تغییر داده تاریخی یا backfill بدون preview و مجوز مستقل.
+- **Sprint 4 — Business Platform Readiness:** تکمیل multi-business/branch/register context، امنیت، عملیات، مقیاس‌پذیری و آماده‌سازی پلتفرم.
+- **Sprint 5 — Admin UX Completion & Release Acceptance:** ممیزی جامع #352، رفع شکاف‌های باقی‌مانده، پذیرش end-to-end و QC رسمی.
+- #364 تصمیم معماری است، نه پیاده‌سازی کامل double-entry ledger. هیچ درصد اجرایی 100% برای Accounting مجاز نیست.
+
+### ترتیب اجرایی الزام‌آور و ضدتکرار
+1. #476: حل dependency audit (تعیین package/advisory/version/path و کمترین fix امن)، سپس انتظار برای Browser E2E؛ exact-head Backend Quality + Chromium/Firefox Browser E2E باید PASS شود.
+2. #474 را فقط پس از تکمیل acceptance و cleanup ببند؛ سپس #192 را با ماتریس سناریوهای باقی‌مانده ادامه بده.
+3. #357: تکمیل options + fulfillment round-trip و تست‌های contract؛ با #378 به‌عنوان گیت Staging هماهنگ شود.
+4. #382: از تکرار تست سبز Local خودداری؛ فقط آماده‌سازی Staging mock-data acceptance پس از نسخه هم‌تراز.
+5. #372: ادامه projection/scope/route enforcement/audit در شاخه Develop، مستقل از عملیات Staging.
+6. پس از گیت‌های فوق: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368.
+7. سپس Sprint 2، Sprint 3 تکمیلی، Sprint 4 و ممیزی/پذیرش Sprint 5 طبق dependency map؛ #33 فقط بعد از آماده بودن release candidate و مجوز مالک.
+
+### معیار درصد و گزارش
+- درصدهای قدیمی 67.5% implementation / 55.8% evidence acceptance مربوط به snapshot قبلی‌اند و **current metric نیستند**.
+- تا تعریف weighting و denominator به‌روز برای همه workstreamها، پیشرفت با سه محور گزارش شود: (1) implementation, (2) automated evidence, (3) environment acceptance. هر درصد باید denominator و تاریخ داشته باشد.
+- Sprint 0 تا PASS شدن childهای لازم، version-aligned Staging QC و #33 NOT ACCEPTED می‌ماند.
