@@ -1,3 +1,15 @@
+## پذیرش Exact-code CI برای اصلاح Fake Payment Link E2E — 2026-12-30 19:43 UTC
+
+- PR #463: `https://github.com/telar-lab/otragh/pull/463`; کد/test baseline دقیق `1a0704d0bcc5c35e281c4fa487118ae113c5253a`.
+- Backend Quality #52825347027: PASS، 28/28 steps.
+- Local Admin SPA Browser E2E #52825346887: PASS در Chromium و Firefox. در هر دو مرورگر سناریوی `payment-link-fake-callback` با callbackVerified، paymentLinkSettled، publicAndAdminStateMatched و replayDidNotDuplicatePayment موفق شد؛ سناریوی `payment-link-amount-changed` نیز PASS شد.
+- Staging Admin SPA Auth #52825346866: PASS برای harness/auth؛ job دارای credential برای Staging عمداً اجرا نشد. این نتیجه Staging business/payment QC یا deployment نیست.
+- گیت `Enforce GitHub-hosted runner policy` در Browser job PASS شد؛ هیچ فایل workflow در PR تغییر نکرده است.
+- Browser diagnostics مسیرهای `/api/v1/payment-links/{token}` و `/pay/{token}` را پیش از log به `[redacted]` تبدیل می‌کند.
+- کد روی SHA بالا تأیید شده است؛ اگر صرفاً مستندات این PR تغییر کند، باید exact final PR head نیز دوباره CI شود. هیچ Merge/Release/Deploy انجام نشده؛ Issue #458 تا post-merge Develop CI باز می‌ماند و Sprint 0 هنوز NOT ACCEPTED است.
+
+---
+
 ## تکمیل Hardening لاگ‌های Browser E2E — 2026-12-30 19:38 UTC
 
 - در بررسی failure قبلی مشخص شد trace مرورگر، opaque token لینک پرداخت را در pathname لاگ می‌کرد؛ این یک شکاف privacy در diagnostics تست بود، نه افشای runtime credential.
