@@ -503,7 +503,8 @@ class AdminCustomerManagementTest extends ApiTestCase
                 'customer_churn_min_orders' => 2,
             ])
             ->assertOk()
-            ->assertJsonPath('data.customer_churn_days', 60);
+            ->assertJsonPath('data.customer_churn_days', 60)
+            ->assertJsonPath('data.customer_churn_min_orders', 2);
 
         $recent = Customer::factory()->create(['name' => 'Recent lifecycle customer']);
         $stale75 = Customer::factory()->create(['name' => 'Stale seventy five days']);
