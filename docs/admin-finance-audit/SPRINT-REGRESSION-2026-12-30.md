@@ -1,4 +1,4 @@
-## وضعیت اجرایی معتبر — 2026-12-30 (پس از ادغام PR #402)
+## وضعیت اجرایی معتبر — 2026-12-30 (پس از ادغام PR #402؛ اصلاح بعدی #404 در انتظار CI)
 
 **Develop head:** `7c6cfa92fd544888e15abd70746e28f44f43bd05`  
 **Sprint 0:** در حال اجرا؛ هنوز پذیرفته نشده است.  
@@ -12,22 +12,23 @@
 
 ### PRهای مهم
 - ادغام‌شده: **#383، #387، #389، #391، #392، #395، #396، #397، #398، #399، #400، #402**.
+- **#404 OPEN:** اصلاح واقعی hydration مشتری در Reorder؛ اگر مشتری در صفحهٔ فعلی collection/pagination نیست، با ID از API خوانده می‌شود و در صورت شکست، Reorder متوقف می‌شود. Exact-head frontend/backend quality در حال اجرا؛ E2E harness PASS.
 - #401 و #394 به‌عنوان مسیرهای superseded بسته شدند؛ #380 نیز مسیر مستنداتی قدیمی و superseded است؛ #353 بدون merge بسته شده است.
-- شاخهٔ مستندات جاری: `docs/otragh-execution-snapshot-2026-12-30-final`؛ PR مستندات هنوز ساخته/ادغام نشده است.
 
 ### شواهد و رگرسیون
 - #381: run #52703839904 — SUCCESS.
 - #396: exact-head run #52704750971 — SUCCESS؛ post-merge backend run #52705177978 — SUCCESS.
 - #398: exact-head run #52705845186 — SUCCESS؛ post-merge run #52706243273 — SUCCESS.
 - #400: exact-head run #52707583164 — SUCCESS؛ post-merge run #52707983328 — SUCCESS.
-- #399: exact-head CI #52708108580 — SUCCESS؛ اولین trusted Staging E2E run #52708909776 به‌دلیل نبود menu item قابل‌فروش با option فعال در Staging متوقف شد. Workspace tabs PASS بود و **هیچ سفارش/پرداختی در آن اجرای ناموفق ساخته نشد**.
+- #399: exact-head CI #52708108580 — SUCCESS؛ اولین trusted Staging E2E run #52708909776 به‌دلیل نبود menu item قابل‌فروش با option فعال در Staging متوقف شد. Workspace tabs PASS بود و هیچ سفارش/پرداختی در آن اجرا ساخته نشد.
 - #402: exact-head Backend quality #52709624424 — SUCCESS؛ E2E harness #52709624425 — SUCCESS؛ PR ادغام شد.
-- پس از #402، trusted Backend quality #52710056049 و trusted Staging Admin SPA E2E #52710056059 در حال اجرا هستند. نتیجهٔ E2E واقعی Reorder هنوز اعلام نشده است.
+- Trusted run پس از #402، یعنی #52710056059، workspace tabs را PASS کرد و fixture مصنوعی مشتری/کالا و یک سفارش unpaid را ساخت و لغو کرد؛ سپس در انتظار نمایش مشتری در collection فعلی UI timeout شد. **هیچ پرداخت، SMS یا refund اجرا نشد.** این شکست نشان‌دهندهٔ یک شکاف واقعی pagination/hydration بود، نه شکست داده یا پرداخت.
+- #404 برای رفع همین شکاف ثبت شده است. Trusted E2E باید پس از ادغام #404 دوباره اجرا شود؛ نتیجهٔ Reorder هنوز پذیرش نشده است.
 
 ### مرز انتشار و داده
 - **Staging release/deployment نهایی انجام نشده و تا تکمیل همه Issueها، Sprintها و PRهای لازم متوقف است.**
 - Production دست‌نخورده و FROZEN است.
-- هیچ پرداخت واقعی، SMS، refund یا تغییر دادهٔ Production برای این تست‌ها انجام نشده است. E2E از یک مشتری/کالای مصنوعی پایدار و یک سفارش unpaid/cancelled در Staging استفاده می‌کند؛ پیش‌نویس Reorder قبل از Submit نباید سفارش دوم ایجاد کند.
+- Staging fixtureهای مصنوعی شامل یک مشتری، یک MenuItem با option اجباری و یک سفارش unpaid/cancelled هستند؛ Reorder باید فقط Draft بسازد و تا Submit سفارش دوم ایجاد نکند.
 
 > این Snapshot بر هر جدول/وضعیت تاریخی پایین‌تر در همین سند اولویت دارد؛ بخش‌های بعدی سابقهٔ ممیزی و برنامهٔ پایه را حفظ می‌کنند و نباید به‌عنوان وضعیت امروز تفسیر شوند.
 
