@@ -1,5 +1,6 @@
 import { chromium, firefox } from 'playwright';
 import { mkdir } from 'node:fs/promises';
+import { randomInt } from 'node:crypto';
 
 const baseUrl = process.env.SPA_E2E_BASE_URL || 'http://127.0.0.1:3000';
 const apiTargetLabel = process.env.E2E_API_TARGET || 'Staging';
@@ -598,8 +599,8 @@ async function verifyPosReorder(page, browserName) {
   let customer = (Array.isArray(customerSearch) ? customerSearch : []).find((item) => item.name === customerName);
   if (!customer) {
     let customerPhone = '';
-    for (let candidate = 1; candidate <= 50; candidate += 1) {
-      const phone = `0999${String(candidate).padStart(7, '0')}`;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const phone = `0999${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
       const collision = await adminApi(
         page,
         'GET',
@@ -610,7 +611,7 @@ async function verifyPosReorder(page, browserName) {
         break;
       }
     }
-    if (!customerPhone) throw new Error(`${apiTargetLabel} E2E could not allocate a unique synthetic customer phone.`);
+    if (!customerPhone) throw new Error(`${apiTargetLabel} E2E could not allocate a unique synthetic customer phone after three collision checks.`);
     customer = await adminApi(page, 'POST', '/api/v1/admin/customers', {
       name: customerName,
       phone: customerPhone,
@@ -730,6 +731,16 @@ async function verifyPosReorder(page, browserName) {
 
   const currentOrderResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
   sourceOrder = currentOrderResponse.order ?? currentOrderResponse;
+  console.log(JSON.stringify({
+    browser: browserName,
+    scenario: 'pos-reorder-source-snapshot',
+    deliveryType: sourceOrder.delivery_type ?? null,
+    packagingType: sourceOrder.packaging_type ?? null,
+    deliveryAddressPresent: Boolean(sourceOrder.delivery_address?.address_line),
+    settlementTerms: sourceOrder.settlement_terms ?? null,
+    itemCount: sourceOrder.items?.length ?? 0,
+    optionSnapshotCount: sourceOrder.items?.reduce((total, item) => total + (item.options?.length ?? 0), 0) ?? 0,
+  }));
   if (sourceOrder.status !== 'cancelled' && sourceOrder.status !== 'voided') {
     await adminApi(page, 'POST', `/api/v1/admin/orders/${sourceOrder.id}/transitions`, {
       to_status: 'cancelled',
