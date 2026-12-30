@@ -2321,7 +2321,7 @@ components:
           $ref: '#/components/schemas/MenuCategory'
     StoreSettings:
       type: object
-      required: [store_name, delivery_fee, packaging_prices, display_money_unit, customer_churn_days, version]
+      required: [store_name, delivery_fee, packaging_prices, display_money_unit, customer_churn_days, customer_churn_min_orders, version]
       properties:
         store_name: { type: string }
         phone: { type: string, nullable: true }
@@ -2346,6 +2346,7 @@ components:
         preorder_enabled: { type: boolean }
         preorder_horizon_days: { type: integer }
         customer_churn_days: { type: integer, minimum: 14, maximum: 365, default: 90, description: Store-specific completed-purchase inactivity threshold for churn segmentation }
+        customer_churn_min_orders: { type: integer, minimum: 1, maximum: 100, default: 3, description: Minimum number of completed purchases required before churn classification }
         preorder_slots:
           type: array
           items: { type: string }
