@@ -1687,7 +1687,21 @@ async function runBrowser(name, browserType) {
       throw new Error(`${name}: transient /me 401 was not followed by a confirmation request.`);
     }
     if (pageErrors.length > 0) {
-      throw new Error(`${name}: SPA emitted uncaught page errors: ${JSON.stringify(pageErrors)}.`);
+      const categories = pageErrors.map((message) => {
+        if (/failed to fetch|networkerror|net::err/i.test(message)) return 'network';
+        if (/chunkloaderror|loading chunk|dynamically imported module/i.test(message)) return 'chunk-load';
+        if (/resizeobserver/i.test(message)) return 'resize-observer';
+        if (/referenceerror/i.test(message)) return 'reference-error';
+        if (/typeerror|cannot read properties/i.test(message)) return 'type-error';
+        return 'other-runtime-error';
+      });
+      console.log(JSON.stringify({
+        browser: name,
+        scenario: 'uncaught-page-error',
+        count: pageErrors.length,
+        categories,
+      }));
+      throw new Error(`${name}: SPA emitted uncaught page errors.`);
     }
 
     if (independentScenarioErrors.length > 0) {
