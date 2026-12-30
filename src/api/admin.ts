@@ -182,6 +182,23 @@ export async function fetchAdminMenuItems(): Promise<MenuItem[]> {
   return items.map(mapApiMenuItem);
 }
 
+/**
+ * Fetches one current Admin catalog item including its authoritative option groups.
+ * Reorder uses this endpoint to reject snapshots that reference removed/disabled
+ * values or no longer satisfy the current required selection rules.
+ */
+export async function fetchAdminMenuItemDetails(id: string): Promise<ApiMenuItem & { option_groups: ApiMenuItemOptionGroup[] }> {
+  await ensureCsrfCookie();
+  const response = await apiGet<ApiMenuItem | { item?: ApiMenuItem }>(
+    `/api/v1/admin/menu/items/${encodeURIComponent(id)}`,
+  );
+  const item = 'item' in response ? response.item : response;
+  if (!item || !Array.isArray(item.option_groups)) {
+    throw new Error('اطلاعات گزینه‌های فعلی کالا از سرور قابل دریافت نیست.');
+  }
+  return item as ApiMenuItem & { option_groups: ApiMenuItemOptionGroup[] };
+}
+
 export async function fetchAdminSettings(): Promise<StoreSettings> {
   await ensureCsrfCookie();
   const data = await apiGet<ApiStoreSettings>('/api/v1/admin/settings');
