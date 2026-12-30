@@ -1200,3 +1200,12 @@ PR #387 (`fix/admin-panel-audit-consolidated-2026-12-29`) exact head `f1339d6f45
 - PR #387 remains OPEN/DRAFT/unmerged. Sprint 0 remains unaccepted. No Staging/Production deployment; Production FROZEN / NO TOUCH.
 
 Continuation priority is #378 fulfillment contract/persistence round-trip (address, delivery date/slot, order type, packaging, fee and notes), then #269 independent POS-draft behavioral E2E, then #270/#367 financial reconciliation. Keep payment/receipt/refund history out of reorder drafts. Any new commit requires exact-head CI.
+
+
+## 2026-12-30 — Latest Otragh execution continuity
+
+- PR #390 merged to develop at `56df3725c2e0861827957762fe5a83abfbf3e722` after exact-head Backend quality run #52701856853 passed. POS delivery/packaging snapshots and packaging fee in server total are now in develop.
+- #378 remains open: API-level create/persistence coverage is being added in PR #392; reorder E2E and authoritative packaging-price configuration are still unaccepted.
+- #381 post-merge E2E run #52701275588 failed because the test checked document.scrollingElement while the actual page-level scroll owner is Admin <main>. PR #391 fixes the target and reacquires the table geometry after resetting the shell.
+- PR #391 exact head `c55e97204614f9880340dadb7c75ceef8723d677` passed Backend quality #52702478930 and merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. PR #392 exact-head Backend quality #52702346037 passed and merged at `f52fa382a795be1d660368be27b91dacf8ef796f`. Post-merge trusted Develop Backend quality #52702880867 and Staging Admin SPA E2E #52702880862 are in progress. PR-context authenticated Staging E2E was skipped; this is not acceptance.
+- No Staging release/deployment. Production remains frozen and untouched. Canonical Sprint & Regression report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`.
