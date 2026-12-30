@@ -318,3 +318,26 @@ Inventory فعلی مدل‌ها و سرویس‌های مالی شامل Order/
 - CustomerReceiptService در PR #353 idempotency key را داخل transaction بعد از lock مشتری recheck می‌کند؛ cross-customer key reuse با 422 رد می‌شود و unique-key race برای replay امن مدیریت می‌شود. تست cross-customer اضافه شده است.
 - Legacy online بدون Payment ledger همچنان Unreconciled Unknown است؛ هیچ backfill یا classification خودکار مجاز نیست.
 - CI دقیق SHA 8edbc057473746e6c814efab2697b804621fb927 در حال اجرا است؛ هیچ Merge/Deploy انجام نشده.
+
+
+---
+
+## الحاقیه وضعیت اجرایی، Sprint و Regression — 2026-12-30
+
+گزارش مرجع و ماتریس کامل درصدها: [SPRINT-REGRESSION-2026-12-30.md](../admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md).
+
+- پیشرفت تخمینی پیاده‌سازی در ۱۲ workstream: **۴۷٫۵٪**؛ پذیرش مبتنی بر شواهد حدود **۴۰٪**. این درصدها برآورد برنامه‌ریزی‌اند، نه پوشش خطوط کد یا تست.
+- PR #383 ادغام شده؛ PR #353 بدون ادغام بسته شده؛ PR #380 باز و قدیمی؛ PR #387 مسیر تجمیعی فعال و Draft است.
+- روی SHA کد ارزیابی‌شده `c535f3496aaa35c5c513252e52edd26c247f2ca3`، اجرای Backend quality شماره #52617793703 با هر ۲۲ مرحله موفق بوده است. E2E harness syntax در #52617793589 موفق، اما آزمون احراز هویت‌شده Chromium/Firefox روی Staging به دلیل نبود credentials در pull_request، SKIPPED بوده است.
+- خطای TypeScript در run #52614621913 مربوط به SHA قدیمی `5db12fc18b2de9c8ffb96d966cf7569422019887` است و نباید به‌عنوان وضعیت head فعلی گزارش شود.
+- موارد باز اصلی: #360، #372، #373، #376؛ تکمیل پذیرش #269، #270، #358، #367، #374، #378 و #381.
+- هیچ Merge/Deploy یا تغییر Production، ارسال واقعی SMS، پرداخت یا refund انجام نشده است.
+
+
+### اصلاح snapshot و یافته‌های تکمیلی — 2026-12-30
+
+- برآورد کل ۱۲ workstream به **۴۶٫۷٪** اصلاح شد؛ snapshot قبلی ۴۷٫۵٪ superseded است. پذیرش مبتنی بر شواهد حدود ۴۰٪ است.
+- #374: **۵۰٪**؛ مسیر demo-mode نیز بعد از ثبت مشتری جنسیت را نامشخص نگه می‌دارد و تست رگرسیون دارد.
+- #378: **۴۵٪**؛ mapper/API/backend هنوز delivery type، packaging، آدرس و schedule را کامل round-trip نمی‌کنند. Reorder در صورت نامشخص بودن نوع تحویل یا packaging اکنون fail-closed متوقف می‌شود تا pickup اشتباه ساخته نشود.
+- آخرین SHA ارزیابی‌شده: `55a5a98ed47c758ff57dc488d2c596e69890d978`. Backend quality #52630745161: ۲۲/۲۲ PASS. SPA harness #52630745195: syntax PASS؛ authenticated Staging E2E: SKIPPED.
+- جزئیات و جدول کامل: [گزارش Sprint/Regression](../admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md).

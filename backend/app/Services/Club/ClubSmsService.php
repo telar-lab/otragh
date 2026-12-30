@@ -4,6 +4,7 @@ namespace App\Services\Club;
 
 use App\Models\Customer;
 use App\Models\SmsMessage;
+use App\Services\Legal\MarketingConsentService;
 use App\Services\Sms\SmsProvider;
 use Throwable;
 
@@ -11,13 +12,13 @@ final class ClubSmsService
 {
     public function __construct(
         private readonly SmsProvider $provider,
+        private readonly MarketingConsentService $marketingConsent,
     ) {}
 
     public function canSendMarketing(Customer $customer): bool
     {
         return ! $customer->isArchived()
-            && $customer->sms_marketing_consent_at !== null
-            && $customer->sms_marketing_opt_out_at === null;
+            && $this->marketingConsent->hasActiveConsent($customer);
     }
 
     /**
@@ -25,7 +26,7 @@ final class ClubSmsService
      *
      * @param  array<string, mixed>  $context
      */
-    public function sendMarketing(Customer $customer, string $body, ?int $smsirTemplateId = null, array $context = []): ?SmsMessage
+    public function sendMarketing(Customer $customer, string $body, array $context = []): ?SmsMessage
     {
         if (! $this->canSendMarketing($customer)) {
             return null;
@@ -40,7 +41,7 @@ final class ClubSmsService
         ]);
 
         try {
-            $result = $this->provider->sendTransactional($customer->normalized_phone, $body, $smsirTemplateId);
+            $result = $this->provider->sendCampaignBulk($customer->normalized_phone, $body);
             $message->forceFill([
                 'status' => 'sent',
                 'provider_message_id' => $result['provider_message_id'] ?? null,

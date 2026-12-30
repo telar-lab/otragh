@@ -19,6 +19,7 @@ use App\Models\CustomerConsent;
 use App\Models\DailyInventory;
 use App\Models\InventoryMovement;
 use App\Models\MenuItem;
+use App\Models\MenuItemOptionValue;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
@@ -130,7 +131,7 @@ final class OrderService
                     'sort_order' => $index,
                 ]);
 
-                foreach ($line['options'] ?? [] as $option) {
+                foreach ($line['options'] as $option) {
                     $orderItem->options()->create([
                         'menu_item_option_id' => $option['option_id'],
                         'menu_item_option_value_id' => $option['value_id'],
@@ -241,9 +242,66 @@ final class OrderService
             $lines = [];
             $subtotal = 0;
             foreach ($input['items'] as $index => $row) {
-                $item = MenuItem::query()->available()->whereKey($row['menu_item_id'])->firstOrFail();
+                $item = MenuItem::query()
+                    ->with(['options.values'])
+                    ->available()
+                    ->whereKey($row['menu_item_id'])
+                    ->firstOrFail();
                 $qty = $item->salesUnit()->normalizeOrderQuantity($row['quantity'], "items.{$index}.quantity");
-                $unit = (int) $item->price;
+                $optionSnapshots = [];
+                $optionDelta = 0;
+                $selectedValueIds = [];
+                $selectedOptionCounts = [];
+                foreach ($row['options'] ?? [] as $optionIndex => $optionRow) {
+                    $value = MenuItemOptionValue::query()
+                        ->with('option')
+                        ->whereKey($optionRow['value_id'])
+                        ->first();
+                    if ($value === null || $value->option === null || $value->option->menu_item_id !== $item->id) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.options.{$optionIndex}.value_id" => ['گزینهٔ انتخاب‌شده متعلق به این کالا نیست.'],
+                        ]);
+                    }
+                    if (! $value->is_available) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.options.{$optionIndex}.value_id" => ['گزینهٔ انتخاب‌شده دیگر در دسترس نیست.'],
+                        ]);
+                    }
+                    if (in_array($value->id, $selectedValueIds, true)) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.options.{$optionIndex}.value_id" => ['یک مقدار گزینه نمی‌تواند دوبار انتخاب شود.'],
+                        ]);
+                    }
+                    $selectedValueIds[] = $value->id;
+                    $selectedOptionCounts[$value->menu_item_option_id] = ($selectedOptionCounts[$value->menu_item_option_id] ?? 0) + 1;
+                    if ($selectedOptionCounts[$value->menu_item_option_id] > (int) $value->option->max_selections) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.options.{$optionIndex}.value_id" => ['تعداد مقادیر انتخاب‌شده برای این گروه گزینه بیش از حد مجاز است.'],
+                        ]);
+                    }
+                    $optionDelta += (int) $value->price_delta;
+                    $optionSnapshots[] = [
+                        'option_id' => $value->menu_item_option_id,
+                        'value_id' => $value->id,
+                        'option_key' => $value->option->key,
+                        'option_name' => $value->option->name,
+                        'value_name' => $value->name,
+                        'price_delta' => (int) $value->price_delta,
+                    ];
+                }
+                foreach ($item->options as $optionDefinition) {
+                    $selectedCount = $selectedOptionCounts[$optionDefinition->id] ?? 0;
+                    $minimum = $optionDefinition->is_required
+                        ? max(1, (int) $optionDefinition->min_selections)
+                        : (int) $optionDefinition->min_selections;
+                    if ($selectedCount < $minimum) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.options" => ["انتخاب گزینهٔ «{$optionDefinition->name}» الزامی است."],
+                        ]);
+                    }
+                }
+
+                $unit = (int) $item->price + $optionDelta;
                 $lineSubtotal = Quantity::lineTotal($unit, $qty);
                 $subtotal += $lineSubtotal;
                 $lines[] = [
@@ -254,7 +312,7 @@ final class OrderService
                     'unit_price' => $unit,
                     'line_subtotal' => $lineSubtotal,
                     'tracks_daily_stock' => $item->tracks_daily_stock,
-                    'options' => [],
+                    'options' => $optionSnapshots,
                 ];
             }
 
@@ -315,7 +373,7 @@ final class OrderService
             ]);
 
             foreach ($lines as $index => $line) {
-                $order->items()->create([
+                $orderItem = $order->items()->create([
                     'menu_item_id' => $line['menu_item_id'],
                     'name' => $line['name'],
                     'unit' => $line['unit'] ?? SalesUnit::Portion->value,
@@ -324,6 +382,16 @@ final class OrderService
                     'line_subtotal' => $line['line_subtotal'],
                     'sort_order' => $index,
                 ]);
+                foreach ($line['options'] as $option) {
+                    $orderItem->options()->create([
+                        'menu_item_option_id' => $option['option_id'],
+                        'menu_item_option_value_id' => $option['value_id'],
+                        'option_key' => $option['option_key'],
+                        'option_name' => $option['option_name'],
+                        'value_name' => $option['value_name'],
+                        'price_delta' => $option['price_delta'],
+                    ]);
+                }
             }
 
             if ($coupon !== null) {

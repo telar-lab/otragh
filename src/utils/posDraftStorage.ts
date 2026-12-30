@@ -1,6 +1,16 @@
+export interface PosDraftItemOption {
+  optionId: number;
+  valueId: number;
+  optionKey: string;
+  optionName: string;
+  valueName: string;
+  priceDelta: number;
+}
+
 export interface PosDraftItem {
   menuItemId: string;
   quantity: number;
+  options?: PosDraftItemOption[];
 }
 
 export interface AdminPosDraft {
@@ -11,6 +21,9 @@ export interface AdminPosDraft {
   idempotencyKey: string;
   paymentMethod: 'cash' | 'pos' | 'online' | 'card_to_card';
   isSnappfood: boolean;
+  deferredSettlement?: boolean;
+  initialPayment?: number;
+  couponCode?: string;
   discountMode: 'amount' | 'percent';
   discount: number;
   discountPercent: number;
@@ -27,6 +40,7 @@ export const DEFAULT_POS_INSTANCE_ID = 'default';
 
 const STORAGE_KEY_PREFIX = 'otragh:admin:pos-draft:v1:';
 const MAX_DRAFT_ITEMS = 100;
+const MAX_DRAFT_OPTIONS_PER_ITEM = 20;
 const MAX_ID_LENGTH = 64;
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 const MAX_INSTANCE_ID_LENGTH = 32;
@@ -96,8 +110,32 @@ function sanitizeItems(value: unknown): PosDraftItem[] | null {
       return null;
     }
 
+    const rawOptions = candidate.options;
+    if (rawOptions !== undefined && (!Array.isArray(rawOptions) || rawOptions.length > MAX_DRAFT_OPTIONS_PER_ITEM)) {
+      return null;
+    }
+    const options: PosDraftItemOption[] = [];
+    for (const rawOption of (Array.isArray(rawOptions) ? rawOptions : [])) {
+      if (!isRecord(rawOption)) return null;
+      const optionId = rawOption.optionId;
+      const valueId = rawOption.valueId;
+      const optionKey = rawOption.optionKey;
+      const optionName = rawOption.optionName;
+      const valueName = rawOption.valueName;
+      const priceDelta = rawOption.priceDelta;
+      if (
+        typeof optionId !== 'number' || !Number.isSafeInteger(optionId) || optionId <= 0
+        || typeof valueId !== 'number' || !Number.isSafeInteger(valueId) || valueId <= 0
+        || typeof optionKey !== 'string' || optionKey.length > 64
+        || typeof optionName !== 'string' || optionName.length > 128
+        || typeof valueName !== 'string' || valueName.length > 128
+        || typeof priceDelta !== 'number' || !Number.isSafeInteger(priceDelta)
+      ) return null;
+      options.push({ optionId, valueId, optionKey, optionName, valueName, priceDelta });
+    }
+
     seen.add(menuItemId);
-    items.push({ menuItemId, quantity });
+    items.push({ menuItemId, quantity, options });
   }
 
   return items;
@@ -146,6 +184,9 @@ export function readAdminPosDraft(
 
     const paymentMethod = parsed.paymentMethod;
     const isSnappfood = parsed.isSnappfood;
+    const deferredSettlement = parsed.deferredSettlement === undefined ? false : parsed.deferredSettlement;
+    const initialPayment = parsed.initialPayment === undefined ? 0 : parsed.initialPayment;
+    const couponCode = parsed.couponCode === undefined ? '' : parsed.couponCode;
     const discountMode = parsed.discountMode;
     const discount = parsed.discount;
     const discountPercent = parsed.discountPercent;
@@ -166,6 +207,9 @@ export function readAdminPosDraft(
       || typeof paymentMethod !== 'string'
       || !['cash', 'pos', 'online', 'card_to_card'].includes(paymentMethod)
       || typeof isSnappfood !== 'boolean'
+      || typeof deferredSettlement !== 'boolean'
+      || typeof initialPayment !== 'number' || !Number.isFinite(initialPayment) || initialPayment < 0
+      || typeof couponCode !== 'string' || couponCode.length > 64
       || typeof discountMode !== 'string'
       || !['amount', 'percent'].includes(discountMode)
       || typeof discount !== 'number'
@@ -197,6 +241,9 @@ export function readAdminPosDraft(
       idempotencyKey,
       paymentMethod: paymentMethod as AdminPosDraft['paymentMethod'],
       isSnappfood,
+      deferredSettlement,
+      initialPayment,
+      couponCode,
       discountMode: discountMode as AdminPosDraft['discountMode'],
       discount,
       discountPercent,
@@ -249,6 +296,9 @@ export function saveAdminPosDraft(
     || !idempotencyKey
     || !validPaymentMethod
     || typeof draft.isSnappfood !== 'boolean'
+    || (draft.deferredSettlement !== undefined && typeof draft.deferredSettlement !== 'boolean')
+    || (draft.initialPayment !== undefined && (!Number.isFinite(draft.initialPayment) || (draft.initialPayment ?? 0) < 0))
+    || (draft.couponCode !== undefined && (typeof draft.couponCode !== 'string' || draft.couponCode.length > 64))
     || !validDiscountMode
     || !validDeliveryType
     || !validPackagingType
@@ -272,6 +322,9 @@ export function saveAdminPosDraft(
     idempotencyKey,
     paymentMethod: draft.paymentMethod,
     isSnappfood: draft.isSnappfood,
+    deferredSettlement: draft.deferredSettlement ?? false,
+    initialPayment: draft.initialPayment ?? 0,
+    couponCode: draft.couponCode ?? '',
     discountMode: draft.discountMode,
     discount: draft.discount,
     discountPercent: draft.discountPercent,

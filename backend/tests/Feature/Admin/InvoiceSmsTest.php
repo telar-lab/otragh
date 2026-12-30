@@ -20,6 +20,14 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\ApiTestCase;
 
+trait RejectsMarketingSmsInInvoiceTests
+{
+    public function sendCampaignBulk(string $normalizedPhone, string $message): array
+    {
+        throw new RuntimeException('Invoice SMS must not use bulk send.');
+    }
+}
+
 class InvoiceSmsTest extends ApiTestCase
 {
     protected function setUp(): void
@@ -99,6 +107,8 @@ class InvoiceSmsTest extends ApiTestCase
     {
         $provider = new class implements SmsProvider
         {
+            use RejectsMarketingSmsInInvoiceTests;
+
             public int $calls = 0;
 
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
@@ -147,6 +157,8 @@ class InvoiceSmsTest extends ApiTestCase
     {
         $provider = new class implements SmsProvider
         {
+            use RejectsMarketingSmsInInvoiceTests;
+
             public int $calls = 0;
 
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
@@ -325,6 +337,8 @@ class InvoiceSmsTest extends ApiTestCase
     {
         $provider = new class implements SmsProvider
         {
+            use RejectsMarketingSmsInInvoiceTests;
+
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
 
             public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
@@ -371,6 +385,8 @@ class InvoiceSmsTest extends ApiTestCase
 
         $provider = new class implements SmsProvider
         {
+            use RejectsMarketingSmsInInvoiceTests;
+
             public int $verifyCalls = 0;
 
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
@@ -415,6 +431,8 @@ class InvoiceSmsTest extends ApiTestCase
 
         $provider = new class implements SmsProvider
         {
+            use RejectsMarketingSmsInInvoiceTests;
+
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
 
             public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array
@@ -472,6 +490,8 @@ class InvoiceSmsTest extends ApiTestCase
 
         $provider = new class implements SmsProvider
         {
+            use RejectsMarketingSmsInInvoiceTests;
+
             public function sendOtp(string $normalizedPhone, string $code, string $purpose): void {}
 
             public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array

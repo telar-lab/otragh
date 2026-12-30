@@ -81,6 +81,8 @@ class OrderResource extends JsonResource
                     'line_subtotal' => $item->line_subtotal,
                     'options' => $item->relationLoaded('options')
                         ? $item->options->map(fn ($opt) => [
+                            'option_id' => $opt->menu_item_option_id,
+                            'value_id' => $opt->menu_item_option_value_id,
                             'option_key' => $opt->option_key,
                             'option_name' => $opt->option_name,
                             'value_name' => $opt->value_name,

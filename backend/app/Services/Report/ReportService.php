@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Jobs\ProcessReportExportJob;
 use App\Models\Customer;
+use App\Models\CustomerReceipt;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
@@ -44,27 +45,54 @@ final class ReportService
             $query->where('status', $filters['status']);
         }
 
-        $paidByMethodQuery = Payment::query()
-            ->join('orders', 'orders.id', '=', 'payments.order_id')
-            ->where('payments.status', PaymentStatus::Paid->value)
-            ->whereBetween('payments.paid_at', [$from, $to])
-            ->whereBetween('orders.created_at', [$from, $to])
-            ->whereNotIn('orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]);
+        // Collection reporting follows the actual payment/receipt event date and
+        // recorded tender. Invoice creation date and order.payment_method are not
+        // reliable proxies: an old invoice may be paid today, and a receipt tender
+        // can differ from the original invoice's intended payment method.
+        $paymentTotals = Payment::query()
+            ->where('status', PaymentStatus::Paid->value)
+            ->where('provider', '!=', 'manual_receipt')
+            ->whereBetween('paid_at', [$from, $to])
+            ->selectRaw('provider, SUM(amount) as paid_amount')
+            ->groupBy('provider')
+            ->pluck('paid_amount', 'provider');
 
-        if (! empty($filters['payment_method'])) {
-            $paidByMethodQuery->where('orders.payment_method', $filters['payment_method']);
+        $paidByMethod = [
+            'cash' => 0,
+            'pos' => 0,
+            'online' => 0,
+            'card_to_card' => 0,
+            'unclassified' => 0,
+        ];
+
+        foreach ($paymentTotals as $provider => $amount) {
+            $method = match (strtolower((string) $provider)) {
+                'cash' => 'cash',
+                'pos' => 'pos',
+                'card_to_card' => 'card_to_card',
+                'snappfood', 'zibal', 'fake' => 'online',
+                default => 'unclassified',
+            };
+            $paidByMethod[$method] += (int) $amount;
         }
 
-        if (! empty($filters['status'])) {
-            $paidByMethodQuery->where('orders.status', $filters['status']);
+        // Customer receipts are the source of truth for manual cash/POS/online/other
+        // collection. Exclude their companion Payment rows above to avoid double count.
+        $receiptTotals = CustomerReceipt::query()
+            ->whereNull('reversed_at')
+            ->whereBetween('received_at', [$from, $to])
+            ->selectRaw('tender, SUM(amount) as paid_amount')
+            ->groupBy('tender')
+            ->pluck('paid_amount', 'tender');
+
+        foreach ($receiptTotals as $tender => $amount) {
+            $method = in_array($tender, ['cash', 'pos', 'online', 'card_to_card'], true)
+                ? $tender
+                : 'unclassified';
+            $paidByMethod[$method] += (int) $amount;
         }
 
-        $paidByMethod = $paidByMethodQuery
-            ->selectRaw('orders.payment_method as payment_method, SUM(payments.amount) as paid_amount')
-            ->groupBy('orders.payment_method')
-            ->pluck('paid_amount', 'payment_method')
-            ->map(static fn ($amount): int => (int) $amount)
-            ->all();
+        $paidByMethod = array_filter($paidByMethod, static fn (int $amount): bool => $amount > 0);
 
         $totals = [
             'orders_count' => (clone $query)->count(),
@@ -72,6 +100,8 @@ final class ReportService
             'discount_amount' => (int) (clone $query)->sum('discount_amount'),
             'paid_amount' => array_sum($paidByMethod),
             'paid_by_method' => $paidByMethod,
+            'collected_amount' => array_sum($paidByMethod),
+            'collected_by_tender' => $paidByMethod,
         ];
 
         $driver = DB::connection()->getDriverName();

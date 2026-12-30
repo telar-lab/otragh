@@ -16,6 +16,7 @@ import { ThermalInvoice } from './ThermalInvoice';
 import { SalesQtyStepper } from './SalesQtyStepper';
 import { MotorcycleIcon } from './MotorcycleIcon';
 import { AdminTableScroller } from './AdminTableScroller';
+import { paginateReportItems } from '../utils/paginateReportItems';
 import { KgCardQty } from './KgCardQty';
 import { AdminDebugLogs } from './AdminDebugLogs';
 import { AdminDiscountCodes } from './AdminDiscountCodes';
@@ -35,6 +36,7 @@ import {
   tabLabel,
   type AdminWorkspaceTab,
 } from '../api/adminWorkspaceTabs';
+import { readAdminWorkspace, saveAdminWorkspace } from '../api/adminWorkspaceStorage';
 import {
   createEmptyPosInstance,
   deletePosInstance,
@@ -82,6 +84,7 @@ import {
   updateAdminCustomer,
   type CustomerSegment,
 } from '../api/adminCustomers';
+import { buildAdminReorderContext } from '../api/adminReorderDraft';
 import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
 import {
   createAdminOrder,
@@ -108,6 +111,7 @@ import { validateAdminCoupon } from '../api/discountCodes';
 import {
   isValidSale,
   normalizeSolarDate,
+  solarDateToGregorianISO,
   extractOrderSolarDate,
   computeDailyReportData,
   getTehranTodayDate,
@@ -315,19 +319,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   );
   const displayUnit = resolveDisplayMoneyUnit(settings);
   const initialAdminSection: AdminTab = route.adminTab || 'reports';
-  const [activeTab, setActiveTab] = useState<AdminTab>(initialAdminSection);
+  const [initialWorkspaceSnapshot] = useState(() => readAdminWorkspace(adminUserId, initialAdminSection));
+  const initialWorkspaceSection = sectionOfTab(initialWorkspaceSnapshot.tabs, initialWorkspaceSnapshot.activeTabId) ?? initialAdminSection;
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialWorkspaceSection);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
   const [dashboardApi, setDashboardApi] = useState<AdminDashboardData | null>(null);
   const [dashboardApiFailed, setDashboardApiFailed] = useState(false);
 
   // Browser-style Multi-Tab Workspace state. A tab is a unique instance, not a
   // section, so several POS workspaces can stay open side by side (#269).
-  const [workspaceTabs, setWorkspaceTabs] = useState<AdminWorkspaceTab[]>(() => [
-    { id: `${initialAdminSection}-1`, section: initialAdminSection },
-  ]);
-  const [activeTabId, setActiveTabId] = useState<string>(() => `${initialAdminSection}-1`);
-  const [isNewTabScreen, setIsNewTabScreen] = useState<boolean>(false);
+  const [workspaceTabs, setWorkspaceTabs] = useState<AdminWorkspaceTab[]>(() => initialWorkspaceSnapshot.tabs);
+  const [activeTabId, setActiveTabId] = useState<string>(() => initialWorkspaceSnapshot.activeTabId);
+  const [isNewTabScreen, setIsNewTabScreen] = useState<boolean>(() => initialWorkspaceSnapshot.isNewTabScreen);
   const [showNewTabPicker, setShowNewTabPicker] = useState<boolean>(false);
+  useEffect(() => {
+    saveAdminWorkspace(adminUserId, { tabs: workspaceTabs, activeTabId: workspaceTabs.length === 0 && isNewTabScreen ? '' : activeTabId, isNewTabScreen });
+  }, [adminUserId, workspaceTabs, activeTabId, isNewTabScreen]);
+
   const [draggedTab, setDraggedTab] = useState<string | null>(null);
   const [dragOverTab, setDragOverTab] = useState<string | null>(null);
   const newTabPickerRef = useRef<HTMLDivElement | null>(null);
@@ -346,7 +354,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     menu: 'مدیریت منوی غذاها',
     sms: 'پنل پیامک تبلیغاتی',
     club: 'باشگاه مشتریان',
-    coupons: 'کدهای تخفیف',
+    coupons: 'بازاریابی و کمپین‌ها',
     logs: 'لاگ‌های دیباگ',
     settings: 'تنظیمات فروشگاه',
   };
@@ -706,12 +714,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         missingItems.push(draftItem.menuItemId);
         continue;
       }
+      const options = draftItem.options ?? [];
+      const optionDelta = options.reduce((sum, option) => sum + option.priceDelta, 0);
       restoredItems.push({
         menuItemId: menuItem.id,
         name: menuItem.name,
-        price: menuItem.price,
+        price: menuItem.price + optionDelta,
         quantity: draftItem.quantity,
         unit: menuItem.unit,
+        options,
       });
     }
     applyPosInstanceState(tabId, {
@@ -724,6 +735,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       discountInput: draft.discountInput,
       paymentMethod: draft.paymentMethod,
       isSnappfood: draft.isSnappfood,
+      deferredSettlement: draft.deferredSettlement ?? false,
+      initialPayment: draft.initialPayment ?? 0,
+      couponCode: draft.couponCode ?? '',
       deliveryType: draft.deliveryType,
       deliveryFee: draft.deliveryFee,
       packagingType: draft.packagingType,
@@ -748,6 +762,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   useEffect(() => {
     clearPosInstanceStateRef.current = clearPosInstanceState;
   }, [clearPosInstanceState]);
+
+  useEffect(() => {
+    if (!isNewTabScreen && activeTab === 'pos') restorePosStateRef.current(activeTabId);
+    // Initial workspace hydration only; subsequent tab changes restore in their handlers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   useEffect(() => {
     setPackagingPriceInputs({
@@ -788,7 +809,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [quickCustPhone, setQuickCustPhone] = useState('');
   const [quickCustAddress, setQuickCustAddress] = useState('');
   const [quickCustBirthDate, setQuickCustBirthDate] = useState('');
-  const [quickCustGender, setQuickCustGender] = useState<'male' | 'female'>('male');
+  const [quickCustGender, setQuickCustGender] = useState<'male' | 'female' | ''>('');
   const [quickCustCode, setQuickCustCode] = useState('');
 
   // Customer Manager State (with isolated search & autocomplete)
@@ -914,8 +935,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [appliedDashboardEndDate, setAppliedDashboardEndDate] = useState<string>(() => getTehranTodayDate());
   const [soldItemsViewMode, setSoldItemsViewMode] = useState<'all' | 'top5'>('all');
   const [soldItemsSortBy, setSoldItemsSortBy] = useState<'quantity' | 'revenue'>('quantity');
+  const [soldItemsPage, setSoldItemsPage] = useState(1);
   const [customerFilter, setCustomerFilter] = useState<'all' | 'churn'>('all');
   const [feedbackStarFilter, setFeedbackStarFilter] = useState<'all' | 'low' | 'high'>('all');
+  const [feedbackPage, setFeedbackPage] = useState(1);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileShowCart, setMobileShowCart] = useState(false);
   const [isAddingCustomer, setIsAddingCustomer] = useState(false);
@@ -923,7 +946,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newCustPhone, setNewCustPhone] = useState('');
   const [newCustAddress, setNewCustAddress] = useState('');
   const [newCustBirthDate, setNewCustBirthDate] = useState('');
-  const [newCustGender, setNewCustGender] = useState<'male' | 'female'>('male');
+  const [newCustGender, setNewCustGender] = useState<'male' | 'female' | ''>('');
   const [newCustCode, setNewCustCode] = useState('');
   const [newCustIsSnappfood, setNewCustIsSnappfood] = useState(false);
   const [newCustNotes, setNewCustNotes] = useState('');
@@ -1600,11 +1623,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     if (!isApiConnected || !isReportsViewActive) return;
-    if (dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
-      setDashboardApi(null);
-      setDashboardApiFailed(false);
-      return;
-    }
     let cancelled = false;
     setDashboardApi(null);
     setDashboardApiFailed(false);
@@ -1615,10 +1633,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       last7: '7d',
       last30: '30d',
     };
+    const usesSolarDateRange = dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom';
+    const rangeParam = dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom'
+      ? 'custom'
+      : rangeMap[dashboardDateFilter];
+    const fromParam = dashboardDateFilter === 'single_day'
+      ? solarDateToGregorianISO(appliedDashboardSingleDate)
+      : dashboardDateFilter === 'custom'
+        ? solarDateToGregorianISO(appliedDashboardStartDate)
+        : undefined;
+    const toParam = dashboardDateFilter === 'single_day'
+      ? fromParam
+      : dashboardDateFilter === 'custom'
+        ? solarDateToGregorianISO(appliedDashboardEndDate)
+        : undefined;
+
+    if (usesSolarDateRange && (!fromParam || !toParam)) {
+      setDashboardApiFailed(true);
+      return;
+    }
+
     (async () => {
       try {
-        const rangeParam = rangeMap[dashboardDateFilter];
-        const data = await fetchAdminDashboard(rangeParam);
+        const data = await fetchAdminDashboard(rangeParam, fromParam ?? undefined, toParam ?? undefined);
         if (!cancelled) setDashboardApi(data);
       } catch {
         if (!cancelled) {
@@ -1628,7 +1665,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, [isApiConnected, isReportsViewActive, dashboardDateFilter]);
+  }, [
+    isApiConnected,
+    isReportsViewActive,
+    dashboardDateFilter,
+    appliedDashboardSingleDate,
+    appliedDashboardStartDate,
+    appliedDashboardEndDate,
+  ]);
 
   const { isLoading: isAddingCategory, execute: handleAddCategory } = useAsyncAction(async () => {
     const name = newCategoryNameInput.trim();
@@ -1806,7 +1850,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editCustAddress, setEditCustAddress] = useState('');
   const [editCustAddresses, setEditCustAddresses] = useState<string[]>([]);
   const [editCustBirthDate, setEditCustBirthDate] = useState('');
-  const [editCustGender, setEditCustGender] = useState<'male' | 'female'>('male');
+  const [editCustGender, setEditCustGender] = useState<'male' | 'female' | ''>('');
   const [editCustCode, setEditCustCode] = useState('');
   const [editCustResetToAuto, setEditCustResetToAuto] = useState(false);
   const [adminNewAddressInput, setAdminNewAddressInput] = useState('');
@@ -1855,6 +1899,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [adminToast]);
 
   useEffect(() => {
+    if (activeTabId !== 'pos-1') {
+      setPosDraftRestorePending(false);
+      return;
+    }
     if (!posDraftRestorePending || !initialPosDraft) return;
     if (activeTabId !== 'pos-1') return;
     // Wait for the server catalog before hydrating IDs into current product names/prices.
@@ -1902,10 +1950,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     saveAdminPosDraft(adminUserId, {
       customerId: selectedCustomerId,
-      items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+      items: posCart.map(({ menuItemId, quantity, options }) => ({ menuItemId, quantity, options })),
       idempotencyKey: posIdempotencyKey,
       paymentMethod: posPaymentMethod,
       isSnappfood: posIsSnappfood,
+      deferredSettlement: posDeferredSettlement,
+      initialPayment: posDeferredSettlement ? posInitialPayment : 0,
+      couponCode: posCouponCode,
       discountMode: posDiscountMode,
       discount: posDiscount,
       discountPercent: posDiscountPercent,
@@ -1914,7 +1965,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       deliveryFee: posDeliveryFee,
       packagingType: posPackagingType,
     }, Date.now(), undefined, posDraftInstanceId(activeTabId));
-  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
+  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDeferredSettlement, posInitialPayment, posCouponCode, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
 
   const restoredCustomerLookupRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1966,12 +2017,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const idMatch = o.customerId && cust.id && o.customerId === cust.id;
         return (idMatch || phoneMatch) && isValidSale(o);
       });
-      const totalOrders = customerOrders.length;
-      const totalSpent = customerOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      const fallbackOrderValue = customerOrders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
+      const fallbackPaidAmount = customerOrders.reduce(
+        (sum, order) => sum + (order.paidAmount ?? (order.paymentStatus === 'paid' ? order.totalAmount : 0)),
+        0,
+      );
+      const fallbackOutstanding = customerOrders.reduce((sum, order) => sum + (order.remainingAmount || 0), 0);
+      const financialSummary = cust.financialSummary ?? {
+        currency: 'IRT',
+        orderCount: customerOrders.length,
+        orderValue: fallbackOrderValue,
+        paidAmount: fallbackPaidAmount,
+        outstandingAmount: fallbackOutstanding,
+        legacyPosUnreconciledAmount: 0,
+      };
       return {
         ...cust,
-        totalOrders,
-        totalSpent
+        totalOrders: financialSummary.orderCount,
+        totalSpent: financialSummary.paidAmount,
+        financialSummary,
       };
     });
   };
@@ -2429,7 +2493,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setEditCustAddress(editingCustomer.address || '');
       setEditCustAddresses(editingCustomer.addresses || []);
       setEditCustBirthDate(editingCustomer.birthDate || '');
-      setEditCustGender((editingCustomer.gender as any) || 'male');
+      setEditCustGender(editingCustomer.gender === 'male' || editingCustomer.gender === 'female' ? editingCustomer.gender : '');
       setEditCustCode(formatNumericIdentifier(editingCustomer.customerCode || editingCustomer.membershipCode) || '');
       setEditCustIsSnappfood(editingCustomer.source === 'snappfood' || Boolean(editingCustomer.isSnappfood));
       setEditCustNotes(editingCustomer.notes || '');
@@ -2803,6 +2867,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const unavailable: string[] = [];
     const reordered = sourceOrder.items.flatMap((item) => {
+      if ((item.unrestorableOptionsCount ?? 0) > 0) {
+        unavailable.push(`${item.name} (گزینه‌های قدیمی قابل بازیابی نیستند)`);
+        return [];
+      }
       const menuItem = menuItems.find((candidate) => candidate.id === item.menuItemId);
       if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
         unavailable.push(item.name);
@@ -2812,15 +2880,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ? Math.min(item.quantity, menuItem.dailyStock)
         : item.quantity;
       if (quantity < item.quantity) unavailable.push(`${item.name} (موجودی کافی نیست)`);
-      return [{ menuItemId: menuItem.id, name: menuItem.name, price: menuItem.price, quantity, unit: menuItem.unit }];
+      const options = item.options ?? [];
+      const optionDelta = options.reduce((sum, option) => sum + option.priceDelta, 0);
+      return [{ menuItemId: menuItem.id, name: menuItem.name, price: menuItem.price + optionDelta, quantity, unit: menuItem.unit, options }];
     });
 
     if (reordered.length === 0) {
       alert(`هیچ‌یک از اقلام سفارش «${sourceOrder.orderNumber}» در حال حاضر قابل سفارش نیست.`);
       return;
     }
-    const reorderCust = customers.find(c => c.id === order.customerId) ?? null;
-    setSelectedCustomerId(order.customerId);
+
+    const reorderContext = buildAdminReorderContext(sourceOrder);
+    if (!reorderContext.fulfillmentRestorable) {
+      alert('نوع تحویل یا بسته‌بندی این فاکتور از اطلاعات فعلی سرور قابل بازیابی نیست. برای جلوگیری از ثبت سفارش با تنظیمات اشتباه، سفارش مجدد متوقف شد.');
+      return;
+    }
+    const reorderCust = customers.find(c => c.id === reorderContext.customerId) ?? null;
+
+    // Focus/restore the destination workspace first. Restoring it after setting
+    // the copied order used to overwrite the new cart with that tab's stale draft.
+    focusAdminBrowserTab('pos');
+
+    setSelectedCustomerId(reorderContext.customerId);
     setSelectedPosCustomer(reorderCust);
     setPosCart(reordered);
     setPosDiscountMode('amount');
@@ -2828,11 +2909,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDiscountInput('');
     setPosDiscountError(null);
     setPosDiscountPercent(0);
-    setPosPaymentMethod(order.paymentMethod);
-    focusAdminBrowserTab('pos');
+    const preserveSnappfood = reorderContext.isSnappfood && SNAPFOOD_POS_ENABLED;
+    // A reissued invoice is a new transaction: never inherit the old tender.
+    // Start unpaid and require the operator to choose/confirm a new settlement.
+    setPosPaymentMethod(preserveSnappfood ? 'online' : 'pos');
+    setPosDeferredSettlement(!preserveSnappfood);
+    setPosInitialPayment(0);
+    setPosInitialPaymentInput('');
+    setPosInitialPaymentError(null);
+    setPosIsSnappfood(preserveSnappfood);
+    // Discounts/coupons must be revalidated for the new invoice; never copy the old financial adjustment.
+    setPosCouponCode('');
+    setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
+    setPosCustomerActiveDiscount(null);
+    setPosDeliveryType(reorderContext.deliveryType);
+    setPosDeliveryFee(reorderContext.deliveryFee);
+    setPosDeliveryFeeInput(String(reorderContext.deliveryFee));
+    setPosDeliveryFeeError(null);
+    setPosPackagingType(reorderContext.packagingType);
+    setPosIdempotencyKey(createIdempotencyKey('pos'));
+
+    const reorderNotices = [
+      'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت و تخصیص‌های فاکتور قبلی منتقل نشده‌اند؛ وضعیت تسویه و روش پرداخت را دوباره بررسی و تأیید کنید. قیمت گزینه‌ها هنگام ثبت با قیمت جاری منو دوباره محاسبه می‌شود.',
+    ];
     if (unavailable.length > 0) {
-      alert(`برخی اقلام به دلیل تغییر موجودی یا در دسترس نبودن منتقل نشدند: ${unavailable.join('، ')}`);
+      reorderNotices.push(`برخی اقلام به دلیل تغییر موجودی، در دسترس نبودن کالا یا قابل‌بازیابی نبودن گزینه‌های تاریخی منتقل نشدند: ${unavailable.join('، ')}`);
     }
+    alert(reorderNotices.join('\n'));
   };
 
   // Today's EOD data calculated from active in-memory orders
@@ -2955,21 +3058,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const stats = useMemo(() => {
     if (!dashboardApi) return localStats;
 
-    if (dashboardDateFilter === 'single_day' || dashboardDateFilter === 'custom') {
-      return localStats;
-    }
-
-    const isAllTime = dashboardDateFilter === 'all';
     const apiSales = dashboardApi.sales?.total_amount ?? 0;
     const apiOrders = dashboardApi.sales?.orders_count ?? 0;
-    const effectiveSales = isAllTime ? apiSales : apiSales > 0 ? apiSales : localStats.totalSales;
-    const effectiveOrders = isAllTime ? apiOrders : apiOrders > 0 ? apiOrders : localStats.totalOrdersCount;
-    const effectiveAvg = isAllTime
-      ? (dashboardApi.sales?.average_ticket ?? 0)
-      : (dashboardApi.sales?.average_ticket && dashboardApi.sales.average_ticket > 0
-        ? dashboardApi.sales.average_ticket
-        : (effectiveOrders > 0 ? Math.round(effectiveSales / effectiveOrders) : localStats.averageTicket));
-
     const fallbackApiItems = (dashboardApi.top_items || []).map((t) => ({
       menuItemId: String(t.menu_item_id ?? t.name),
       name: t.name,
@@ -2984,23 +3074,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     return {
       ...localStats,
-      totalSales: effectiveSales,
-      totalOrdersCount: effectiveOrders,
-      salesCash: isAllTime ? (dashboardApi.payments?.by_method?.cash ?? 0) : localStats.salesCash,
-      salesPOS: isAllTime ? (dashboardApi.payments?.by_method?.pos ?? 0) : localStats.salesPOS,
-      salesOnline: isAllTime ? (dashboardApi.payments?.by_method?.online ?? 0) : localStats.salesOnline,
-      salesCardToCard: isAllTime ? (dashboardApi.payments?.by_method?.card_to_card ?? 0) : localStats.salesCardToCard,
-      completedOrdersCount: isAllTime ? (dashboardApi.orders?.completed_count ?? 0) : localStats.completedOrdersCount,
-      pendingOrdersCount: isAllTime ? (dashboardApi.orders?.pending_count ?? 0) : localStats.pendingOrdersCount,
-      averageTicket: effectiveAvg,
-      totalCustomersCount: isAllTime
-        ? (dashboardApi.customers?.new_count ?? 0)
-        : (dashboardApi.customers?.new_count || localStats.totalCustomersCount),
-      topItems: isAllTime
-        ? fallbackApiItems
-        : (localStats.topItems.length > 0 ? localStats.topItems : fallbackApiItems),
+      totalSales: apiSales,
+      totalOrdersCount: apiOrders,
+      // These totals come from confirmed Payment rows filtered by paid_at,
+      // not from an invoice's payment_method × total_amount.
+      salesCash: dashboardApi.payments?.by_method?.cash ?? 0,
+      salesPOS: dashboardApi.payments?.by_method?.pos ?? 0,
+      salesOnline: dashboardApi.payments?.by_method?.online ?? 0,
+      salesCardToCard: dashboardApi.payments?.by_method?.card_to_card ?? 0,
+      completedOrdersCount: dashboardApi.orders?.completed_count ?? 0,
+      pendingOrdersCount: dashboardApi.orders?.pending_count ?? 0,
+      averageTicket: dashboardApi.sales?.average_ticket ?? 0,
+      totalCustomersCount: dashboardApi.customers?.new_count ?? 0,
+      topItems: fallbackApiItems,
     };
-  }, [dashboardApi, localStats, dashboardDateFilter, soldItemsSortBy, customers.length, orders.length]);
+  }, [dashboardApi, localStats, soldItemsSortBy]);
+
+  useEffect(() => {
+    setSoldItemsPage(1);
+  }, [
+    soldItemsViewMode,
+    soldItemsSortBy,
+    dashboardDateFilter,
+    appliedDashboardSingleDate,
+    appliedDashboardStartDate,
+    appliedDashboardEndDate,
+  ]);
+
+  const filteredFeedbacks = useMemo(() => orders
+    .filter((order) => order.rating)
+    .filter((order) => {
+      if (feedbackStarFilter === 'low') return (order.rating || 0) <= 3;
+      if (feedbackStarFilter === 'high') return (order.rating || 0) >= 4;
+      return true;
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  [orders, feedbackStarFilter]);
+  const feedbackPageData = paginateReportItems<Order>(filteredFeedbacks, feedbackPage, 10);
+
+  useEffect(() => {
+    setFeedbackPage(1);
+  }, [feedbackStarFilter, filteredFeedbacks.length]);
 
   // --- DASHBOARD ORDERS TO SHOW: sales and active kitchen orders within the committed date window ---
   const dashboardOrdersToShow = useMemo(() => getDashboardOrdersForDisplay<Order>(
@@ -3029,7 +3143,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return dashboardOrdersToShow.slice(startIndex, startIndex + dashboardOrdersPageSize);
   }, [dashboardOrdersToShow, activeDashboardOrdersPage]);
 
-  const historyOrdersPageSize = 15;
+  const historyOrdersPageSize = 10;
   const totalHistoryOrdersPages = Math.ceil(filteredHistoryOrders.length / historyOrdersPageSize);
   const activeHistoryOrdersPage = Math.max(1, Math.min(historyOrdersPage, totalHistoryOrdersPages));
 
@@ -3115,7 +3229,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     address: string,
     isQuick = false,
     birthDate = '',
-    _gender: 'male' | 'female' = 'male',
+    _gender: 'male' | 'female' | '' = '',
     customerCode = '',
     notes = '',
     isSnappfood = false,
@@ -3136,7 +3250,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           name: name.trim(),
           phone: convertPersianDigitsToEnglish(phone).trim(),
           birth_date: birthDate ? normalizeBirthDateForApi(birthDate) : null,
-          gender: _gender,
+          gender: _gender || null,
           customer_code: trimmedCode || undefined,
           notes: SNAPFOOD_CUSTOMER_FIELDS_ENABLED ? (notes.trim() || null) : undefined,
           customer_source: SNAPFOOD_CUSTOMER_FIELDS_ENABLED ? (isSnappfood ? 'snappfood' : 'direct') : undefined,
@@ -3162,7 +3276,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           setNewCustPhone('');
           setNewCustAddress('');
           setNewCustBirthDate('');
-          setNewCustGender('male');
+          setNewCustGender('');
           setNewCustCode('');
           setNewCustNotes('');
           setNewCustIsSnappfood(false);
@@ -3229,7 +3343,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setNewCustPhone('');
       setNewCustAddress('');
       setNewCustBirthDate('');
-      setNewCustGender('male');
+      setNewCustGender('');
       setNewCustCode('');
       setNewCustNotes('');
       setNewCustIsSnappfood(false);
@@ -3319,7 +3433,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           name: editCustName,
           phone: editCustPhone,
           birth_date: editCustBirthDate ? normalizeBirthDateForApi(editCustBirthDate) : null,
-          gender: editCustGender,
+          gender: editCustGender || null,
           customer_code: editCustResetToAuto ? null : trimmedCode,
           notes: SNAPFOOD_CUSTOMER_FIELDS_ENABLED ? (editCustNotes.trim() || null) : undefined,
           customer_source: SNAPFOOD_CUSTOMER_FIELDS_ENABLED ? (editCustIsSnappfood ? 'snappfood' : 'direct') : undefined,
@@ -3372,7 +3486,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             address: editCustAddress,
             addresses: editCustAddresses,
             birthDate: editCustBirthDate ? formatBirthDateInput(editCustBirthDate.trim()) : undefined,
-            gender: editCustGender,
+            gender: editCustGender || null,
             customerCode: assignedCode,
             membershipCode: assignedCode,
             customerCodeIsManual: assignedManual,
@@ -3602,7 +3716,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         // network response retries with the same payload and idempotency key.
         saveAdminPosDraft(adminUserId, {
           customerId: selectedCustomerId,
-          items: posCart.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
+          items: posCart.map(({ menuItemId, quantity, options }) => ({ menuItemId, quantity, options })),
           idempotencyKey: currentIdemKey,
           paymentMethod: posPaymentMethod,
           isSnappfood: posIsSnappfood,
@@ -3619,6 +3733,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           items: posCart.map((it) => ({
             menu_item_id: Number(it.menuItemId),
             quantity: it.quantity,
+            options: (it.options ?? []).map((option) => ({ value_id: option.valueId })),
           })),
           payment_method: paymentMethod,
           settlement_terms: isPosDeferred ? 'deferred' : 'immediate',
@@ -4027,7 +4142,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const getGenderTitle = (gender?: string): string => {
     if (gender === 'female') return 'خانم';
     if (gender === 'male') return 'آقا';
-    return 'آقا/خانم';
+    return 'مشتری';
   };
 
   const formatSmsTextForCustomer = (template: string, customer: Partial<Customer>): string => {
@@ -4345,7 +4460,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return list;
   }, [filteredCustomers, customerSortField, customerSortOrder]);
 
-  const customerPageSize = 20;
+  const customerPageSize = 10;
   const totalPages = Math.ceil(sortedCustomers.length / customerPageSize);
   const activePage = Math.max(1, Math.min(customerPage, totalPages));
 
@@ -4643,7 +4758,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {activeTab === 'history' && 'سوابق کل فروش و فیلتر زمانی'}
                     {activeTab === 'menu' && 'اصلاح و بارگذاری آیتم‌های منو'}
                     {activeTab === 'club' && 'باشگاه مشتریان، کیوآر و پیشنهادهای ویژه'}
-                    {activeTab === 'coupons' && 'کدهای تخفیف و ارسال پیامک مناسبتی'}
+                    {activeTab === 'coupons' && 'مدیریت کمپین‌های بازاریابی، پیامک و کدهای تخفیف'}
                     {activeTab === 'logs' && 'لاگ‌های دیباگ سرور (staging)'}
                     {activeTab === 'settings' && 'تنظیمات پایه و متادیتای چاپی'}
                   </>
@@ -4863,7 +4978,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
                   <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
-                    {dashboardDateFilter === 'all' ? 'کل درآمد ناخالص (موفق)' : 'درآمد ناخالص در بازه'}
+                    {dashboardDateFilter === 'all' ? 'جمع مبلغ فاکتورهای صادرشده' : 'جمع مبلغ فاکتورها در بازه'}
                   </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">
                     {dashboardDateFilter === 'all' && isApiConnected && ordersLoading
@@ -4899,7 +5014,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="bg-white p-3 sm:p-6 rounded-2xl border border-slate-200/60 shadow-xs flex flex-col xs:flex-row xs:items-center justify-between gap-2">
                 <div className="space-y-1">
                   <span className="text-slate-400 text-[10px] sm:text-xs font-bold">
-                    {dashboardDateFilter === 'all' ? 'تعداد کل مشتریان ثبت‌شده' : 'مشتریان فعال در بازه'}
+                    {dashboardDateFilter === 'all' ? 'تعداد کل مشتریان ثبت‌شده' : 'مشتریان جدید ثبت‌شده در بازه'}
                   </span>
                   <p className="text-xs sm:text-lg md:text-xl font-black text-slate-900">
                     {dashboardDateFilter === 'all' && isApiConnected && ordersLoading
@@ -5015,8 +5130,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* Sales Distribution Chart by Payment Method */}
               <div className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs lg:col-span-1 space-y-6">
                 <div>
-                  <h3 className="font-extrabold text-sm text-slate-900">تفکیک درگاه‌های پرداختی</h3>
-                  <p className="text-slate-400 text-[11px] mt-0.5">درآمدهای ثبت شده بر اساس روش تسویه فاکتور</p>
+                  <h3 className="font-extrabold text-sm text-slate-900">تفکیک مبالغ وصول‌شده</h3>
+                  <p className="text-slate-400 text-[11px] mt-0.5">بر اساس تاریخ دریافت وجه و روش واقعی دریافت؛ مستقل از تاریخ صدور فاکتور</p>
                 </div>
 
                 {(() => {
@@ -5139,7 +5254,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {(() => {
                   const hasOrdersWithoutItems = stats.totalOrdersCount > 0 && stats.topItems.every(i => i.quantity === 0);
-                  const visibleItems = soldItemsViewMode === 'top5' ? stats.topItems.slice(0, 5) : stats.topItems;
+                  const reportItems = (soldItemsViewMode === 'top5' ? stats.topItems.slice(0, 5) : stats.topItems) as Array<{
+                    name: string;
+                    quantity: number;
+                    revenue: number;
+                    unit?: SalesUnit;
+                  }>;
+                  const reportPage = paginateReportItems<typeof reportItems[number]>(reportItems, soldItemsPage, 10);
+                  const visibleItems = reportPage.items;
                   const totalItemsRevenue = stats.topItems.reduce((sum, i) => sum + (i.revenue || 0), 0);
 
                   return (
@@ -5149,14 +5271,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           اطلاعات اقلام کامل نیست
                         </div>
                       )}
-                      <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto pr-1">
+                      <div className="divide-y divide-slate-100 pr-1">
                         {visibleItems.map((item, index) => {
                           const revenuePct = totalItemsRevenue > 0 ? Math.round((item.revenue / totalItemsRevenue) * 1000) / 10 : 0;
                           return (
                             <div key={`${item.name}-${index}`} className="py-3 flex items-center justify-between text-xs gap-2">
                               <div className="flex items-center gap-3 min-w-0">
                                 <span className="w-6 h-6 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-[10px] shrink-0">
-                                  {(index + 1).toLocaleString('fa-IR')}
+                                  {(reportPage.start + index).toLocaleString('fa-IR')}
                                 </span>
                                 <div className="min-w-0">
                                   <p className="font-bold text-slate-800 truncate">{item.name}</p>
@@ -5179,6 +5301,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div className="py-6 text-center text-slate-400">هیچ خریدی انجام نشده است.</div>
                         )}
                       </div>
+                      {reportPage.totalPages > 1 && (
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                          <span className="text-[10px] text-slate-500 font-bold">
+                            نمایش {reportPage.start.toLocaleString('fa-IR')} تا {reportPage.end.toLocaleString('fa-IR')} از {reportPage.total.toLocaleString('fa-IR')} قلم
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={reportPage.page === 1}
+                              onClick={() => setSoldItemsPage((page) => Math.max(1, page - 1))}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              قبلی
+                            </button>
+                            <span className="text-[10px] font-extrabold text-slate-600">
+                              {reportPage.page.toLocaleString('fa-IR')} از {reportPage.totalPages.toLocaleString('fa-IR')}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={reportPage.page === reportPage.totalPages}
+                              onClick={() => setSoldItemsPage((page) => Math.min(reportPage.totalPages, page + 1))}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              بعدی
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
@@ -5427,65 +5577,79 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[350px] overflow-y-auto pr-1">
-                {(() => {
-                  const filteredFeedbacks = orders.filter(o => o.rating).filter(o => {
-                    if (feedbackStarFilter === 'low') return (o.rating || 0) <= 3;
-                    if (feedbackStarFilter === 'high') return (o.rating || 0) >= 4;
-                    return true;
-                  });
-
-                  if (filteredFeedbacks.length === 0) {
-                    return (
-                      <div className="col-span-2 text-center py-10 text-slate-400 font-bold text-xs">
-                        {feedbackStarFilter === 'low'
-                          ? 'خوشبختانه هیچ نظری با امتیاز پایین ثبت نشده است! 🎉'
-                          : 'هیچ نظری در این دسته‌بندی یافت نشد.'}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pr-1">
+                {filteredFeedbacks.length === 0 ? (
+                  <div className="col-span-2 text-center py-10 text-slate-400 font-bold text-xs">
+                    {feedbackStarFilter === 'low'
+                      ? 'خوشبختانه هیچ نظری با امتیاز پایین ثبت نشده است! 🎉'
+                      : 'هیچ نظری در این دسته‌بندی یافت نشد.'}
+                  </div>
+                ) : feedbackPageData.items.map((rOrder) => (
+                  <div key={rOrder.id} className={`p-4 rounded-xl border space-y-2 text-right transition-all ${
+                    (rOrder.rating || 0) <= 3
+                      ? 'bg-rose-50/40 border-rose-100/80 shadow-xs shadow-rose-500/5 hover:border-rose-200'
+                      : 'bg-slate-50 border-slate-200/60 hover:bg-slate-100/50'
+                  }`}>
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <span className="font-extrabold text-xs text-slate-900 block flex items-center gap-1">
+                          {rOrder.customerName}
+                          {(rOrder.rating || 0) <= 3 && (
+                            <span className="text-[8px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-black">نیاز به پیگیری</span>
+                          )}
+                        </span>
+                        <span className="text-[9px] text-slate-400 font-mono">{rOrder.createdAt} (فاکتور: {formatNumericIdentifier(rOrder.orderNumber)})</span>
                       </div>
-                    );
-                  }
-
-                  return filteredFeedbacks.map((rOrder) => (
-                    <div key={rOrder.id} className={`p-4 rounded-xl border space-y-2 text-right transition-all ${
-                      (rOrder.rating || 0) <= 3
-                        ? 'bg-rose-50/40 border-rose-100/80 shadow-xs shadow-rose-500/5 hover:border-rose-200'
-                        : 'bg-slate-50 border-slate-200/60 hover:bg-slate-100/50'
-                    }`}>
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <span className="font-extrabold text-xs text-slate-900 block flex items-center gap-1">
-                            {rOrder.customerName}
-                            {(rOrder.rating || 0) <= 3 && (
-                              <span className="text-[8px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-black">نیاز به پیگیری</span>
-                            )}
-                          </span>
-                          <span className="text-[9px] text-slate-400 font-mono">{rOrder.createdAt} (فاکتور: {formatNumericIdentifier(rOrder.orderNumber)})</span>
-                        </div>
-                        <div className="flex gap-0.5 text-amber-500">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <span key={i} className="text-sm">
-                              {i < (rOrder.rating || 0) ? '★' : '☆'}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      
-                      <div className="text-[11px] text-slate-600 leading-relaxed font-semibold bg-white p-2.5 rounded-lg border border-slate-100">
-                        {rOrder.feedback || 'فقط امتیاز داده شده است.'}
-                      </div>
-
-                      <div className="text-[9px] text-slate-400 flex flex-wrap gap-1 items-center">
-                        <span className="font-bold">اقلام سفارش:</span>
-                        {rOrder.items.map((it, idx) => (
-                          <span key={idx} className="bg-slate-200/70 text-slate-700 px-1.5 py-0.5 rounded text-[8px] font-bold">
-                            {it.name}
+                      <div className="flex gap-0.5 text-amber-500">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <span key={i} className="text-sm">
+                            {i < (rOrder.rating || 0) ? '★' : '☆'}
                           </span>
                         ))}
                       </div>
                     </div>
-                  ));
-                })()}
+                    <div className="text-[11px] text-slate-600 leading-relaxed font-semibold bg-white p-2.5 rounded-lg border border-slate-100">
+                      {rOrder.feedback || 'فقط امتیاز داده شده است.'}
+                    </div>
+                    <div className="text-[9px] text-slate-400 flex flex-wrap gap-1 items-center">
+                      <span className="font-bold">اقلام سفارش:</span>
+                      {rOrder.items.map((it, idx) => (
+                        <span key={idx} className="bg-slate-200/70 text-slate-700 px-1.5 py-0.5 rounded text-[8px] font-bold">
+                          {it.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
+              {feedbackPageData.totalPages > 1 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                  <span className="text-[10px] text-slate-500 font-bold">
+                    نمایش {feedbackPageData.start.toLocaleString('fa-IR')} تا {feedbackPageData.end.toLocaleString('fa-IR')} از {feedbackPageData.total.toLocaleString('fa-IR')} نظر
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={feedbackPageData.page === 1}
+                      onClick={() => setFeedbackPage((page) => Math.max(1, page - 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      قبلی
+                    </button>
+                    <span className="text-[10px] font-extrabold text-slate-600">
+                      {feedbackPageData.page.toLocaleString('fa-IR')} از {feedbackPageData.totalPages.toLocaleString('fa-IR')}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={feedbackPageData.page === feedbackPageData.totalPages}
+                      onClick={() => setFeedbackPage((page) => Math.min(feedbackPageData.totalPages, page + 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      بعدی
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
           </div>
@@ -6015,11 +6179,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
 
                   {/* Cart items list */}
-                  <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                  <div className="space-y-2 pr-1">
                     {posCart.map((item) => (
                       <div key={item.menuItemId} className="flex items-center justify-between py-2 text-xs border-b border-slate-100">
                         <div className="space-y-1">
                           <p className="font-bold text-slate-800">{item.name}</p>
+                          {item.options && item.options.length > 0 && (
+                            <p className="text-[10px] text-slate-600">
+                              {item.options.map((option) => `${option.optionName}: ${option.valueName}`).join('، ')}
+                            </p>
+                          )}
                           <p className="text-[10px] text-slate-500">مقدار: {formatSalesQty(item.quantity, item.unit ?? menuItems.find(m => m.id === item.menuItemId)?.unit)}</p>
                           <p className="text-[10px] text-slate-400">فی: {formatMoney(item.price, displayUnit)}</p>
                         </div>
@@ -6613,7 +6782,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Full-width Client list table */}
             <AdminTableScroller ariaLabel="فهرست مشتریان">
-              <table className="min-w-[1000px] w-full text-right text-xs">
+              <table className="min-w-[1440px] w-full text-right text-xs">
                 <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
                   <tr>
                     <th className="p-4 font-bold">
@@ -6637,13 +6806,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     </th>
                     <th className="p-4 font-bold">شماره تلفن</th>
+                    <th className="p-4 font-bold text-slate-500 text-xs">وضعیت پیامک</th>
                     <th className="p-4 font-bold">
                       <button
                         type="button"
                         onClick={() => toggleCustomerSort('totalOrders')}
                         className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
                       >
-                        <span>تعداد کل خرید</span>
+                        <span>تعداد فاکتور</span>
                         <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'totalOrders' ? 'text-orange-600' : 'text-slate-300'}`} />
                       </button>
                     </th>
@@ -6653,10 +6823,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => toggleCustomerSort('totalSpent')}
                         className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
                       >
-                        <span>جمع کل هزینه</span>
+                        <span>وصول‌شده</span>
                         <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'totalSpent' ? 'text-orange-600' : 'text-slate-300'}`} />
                       </button>
                     </th>
+                    <th className="p-4 font-bold text-slate-500 text-xs">ارزش فاکتورها</th>
+                    <th className="p-4 font-bold text-slate-500 text-xs">مانده بدهی</th>
                     <th className="p-4 font-bold text-slate-500 text-xs">جنسیت / تاریخ تولد</th>
                     <th className="p-4 font-bold">
                       <button
@@ -6714,14 +6886,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
                         </td>
                       <td className="p-4 font-mono">{cust.phone}</td>
-                      <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} بار سفارش</td>
-                      <td className="p-4 font-bold text-slate-900">{formatMoney(cust.totalSpent, displayUnit)}</td>
+                      <td className="p-4">
+                        {cust.smsMarketingOptOutAt ? (
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-extrabold">لغو عضویت</span>
+                        ) : cust.smsMarketingConsentIsCurrent ? (
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">رضایت معتبر</span>
+                        ) : cust.smsMarketingConsentAt ? (
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-extrabold">نیازمند تأیید</span>
+                        ) : (
+                          <span className="inline-flex px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-bold">رضایت ثبت نشده</span>
+                        )}
+                      </td>
+                      <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} فاکتور</td>
+                      <td className="p-4 font-bold text-emerald-700">{formatMoney(cust.financialSummary?.paidAmount ?? cust.totalSpent, displayUnit)}</td>
+                      <td className="p-4 font-bold text-slate-900">{formatMoney(cust.financialSummary?.orderValue ?? 0, displayUnit)}</td>
+                      <td className="p-4 font-bold text-amber-700">{formatMoney(cust.financialSummary?.outstandingAmount ?? 0, displayUnit)}</td>
                       <td className="p-4 text-xs">
                         <div className="flex flex-col gap-1 items-start">
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
-                            cust.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : 'bg-sky-50 text-sky-700 border border-sky-200'
+                            cust.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : cust.gender === 'male' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
                           }`}>
-                            {cust.gender === 'female' ? '👩 خانم' : '👨 آقا'}
+                            {cust.gender === 'female' ? '👩 خانم' : cust.gender === 'male' ? '👨 آقا' : '👤 ثبت‌نشده'}
                           </span>
                           {cust.birthDate && (
                             <span className="text-[10px] text-slate-500 font-mono font-bold flex items-center gap-1">
@@ -6748,7 +6933,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setEditCustAddress(cust.address);
                               setEditCustAddresses(cust.addresses || []);
                               setEditCustBirthDate(cust.birthDate || '');
-                              setEditCustGender((cust.gender as any) || 'male');
+                              setEditCustGender(cust.gender === 'male' || cust.gender === 'female' ? cust.gender : '');
                               setEditCustCode(formatNumericIdentifier(cust.customerCode || cust.membershipCode) || '');
                               setEditCustResetToAuto(false);
                               setAdminNewAddressInput('');
@@ -6773,7 +6958,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   })}
                   {sortedCustomers.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-400">
+                      <td colSpan={11} className="p-8 text-center text-slate-400">
                         {isCrmSearching ? (
                           <div className="flex items-center justify-center gap-2 text-slate-500 font-medium">
                             <Loader2 className="w-4 h-4 text-orange-500 animate-spin" />
@@ -7069,7 +7254,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Payment Filter */}
                 <div className="w-full">
-                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">روش پرداخت:</label>
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5">روش ثبت اولیه:</label>
                   <select
                     value={historyPaymentFilter}
                     onChange={(e) => setHistoryPaymentFilter(e.target.value)}
@@ -7187,7 +7372,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th className="p-4 font-extrabold">اقلام سفارش</th>
                       <th className="p-4 font-extrabold">تاریخ و زمان ثبت</th>
                       <th className="p-4 font-extrabold">مبلغ کل فاکتور</th>
-                      <th className="p-4 font-extrabold">روش پرداخت</th>
+                      <th className="p-4 font-extrabold">روش ثبت اولیه</th>
                       <th className="p-4 font-extrabold">وضعیت سفارش</th>
                       <th className="p-4 font-extrabold text-center">عملیات مدیریت</th>
                     </tr>
@@ -7254,22 +7439,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               return code ? (
                                 <span className="text-[10px] text-orange-600 font-bold mt-0.5">کد: {code}</span>
                               ) : null;
-                            })()}
-                            {(() => {
-                              const cust = customers.find(c =>
-                                (order.customerId && c.id === order.customerId)
-                                || (order.customerPhone && c.phone === order.customerPhone)
-                              );
-                              if (!cust) return null;
-                              return (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenCustomerDetail(cust)}
-                                  className="text-[10px] text-orange-700 hover:text-orange-800 font-extrabold underline underline-offset-2 cursor-pointer bg-transparent border-none p-0 mt-0.5 w-fit"
-                                >
-                                  پرونده و فاکتورهای مشتری
-                                </button>
-                              );
                             })()}
                           </div>
                         </td>
@@ -8289,6 +8458,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                       <button
                         type="button"
+                        onClick={() => setNewCustGender('')}
+                        className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                          newCustGender === ''
+                            ? 'bg-slate-600 text-white border-slate-600 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        👤 ثبت‌نشده
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setNewCustGender('female')}
                         className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
                           newCustGender === 'female'
@@ -8435,9 +8615,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {selectedCustomerDetail.name}
                       </h5>
                       <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
-                        selectedCustomerDetail.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : 'bg-sky-50 text-sky-700 border border-sky-200'
+                        selectedCustomerDetail.gender === 'female' ? 'bg-pink-50 text-pink-700 border border-pink-200' : selectedCustomerDetail.gender === 'male' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
                       }`}>
-                        {selectedCustomerDetail.gender === 'female' ? '👩 خانم' : '👨 آقا'}
+                        {selectedCustomerDetail.gender === 'female' ? '👩 خانم' : selectedCustomerDetail.gender === 'male' ? '👨 آقا' : '👤 ثبت‌نشده'}
                       </span>
                       {SNAPFOOD_CUSTOMER_FIELDS_ENABLED && selectedCustomerDetail.isSnappfood && (
                         <span className="bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0">
@@ -8471,7 +8651,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setEditCustAddress(selectedCustomerDetail.address);
                         setEditCustAddresses(selectedCustomerDetail.addresses || []);
                         setEditCustBirthDate(selectedCustomerDetail.birthDate || '');
-                        setEditCustGender((selectedCustomerDetail.gender as any) || 'male');
+                        setEditCustGender(selectedCustomerDetail.gender === 'male' || selectedCustomerDetail.gender === 'female' ? selectedCustomerDetail.gender : '');
                         setEditCustCode(formatNumericIdentifier(selectedCustomerDetail.customerCode || selectedCustomerDetail.membershipCode) || '');
                         setEditCustIsSnappfood(Boolean(selectedCustomerDetail.isSnappfood));
                         setEditCustNotes(selectedCustomerDetail.notes || '');
@@ -8585,6 +8765,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {customerDossierTab === 'settlement' && (
                     <>
                       <CustomerReceiptsPanel
+                        adminUserId={adminUserId}
                         customerId={selectedCustomerDetail.id}
                         displayUnit={displayUnit}
                         orders={orders
@@ -9938,6 +10119,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }`}
                     >
                       👨 آقا
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditCustGender('')}
+                      className={`flex-1 py-2 px-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                        editCustGender === ''
+                          ? 'bg-slate-600 text-white border-slate-600 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      👤 ثبت‌نشده
                     </button>
                     <button
                       type="button"

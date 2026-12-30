@@ -117,6 +117,14 @@
 
 /* Wide admin tables: expose the horizontal scrollbar above the table, directly
    under the section filters, instead of at the bottom of a long list. */
+/* Native touch/pointer panning for every Tailwind overflow container, including modal bodies and dropdown lists. */
+.overflow-y-auto,
+.overflow-x-auto,
+.overflow-auto {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
 .admin-table-scroll-shell {
   width: 100%;
   min-width: 0;
@@ -126,7 +134,9 @@
   width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: pan-x pan-y;
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 #e2e8f0;
   -webkit-overflow-scrolling: touch;
@@ -156,16 +166,17 @@
   background: #64748b;
 }
 
-/* Long admin data tables: contain both scroll axes and keep their column headers
-   available while operators browse large customer and sales-history datasets.
-   Horizontal overflow is clipped natively and driven by the top scrollbar. */
+/* Admin tables use document-level vertical scrolling at every breakpoint.
+   The table itself remains natively horizontally scrollable and touch-pannable. */
 .admin-data-table-scroll {
   width: 100%;
   min-width: 0;
-  max-height: min(65vh, 42rem);
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: pan-x pan-y;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 #e2e8f0;
@@ -178,9 +189,7 @@
 }
 
 .admin-data-table-scroll thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  position: static;
   background-color: #f8fafc;
 }
 

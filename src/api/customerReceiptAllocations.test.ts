@@ -30,6 +30,13 @@ describe('customer receipt multi-invoice allocations', () => {
     assert.equal(buildReceiptAllocations(orders, { '102': '٢٥٠٠٠' }).total, 25000);
   });
 
+  it('converts displayed Rial amounts to canonical Toman before balance checks', () => {
+    assert.equal(buildReceiptAllocations(orders, { '101': '۱۲۳٬۰۰۰' }, 'rial').total, 12300);
+    const lowBalance = [{ id: '101', remaining: 12000 }];
+    assert.deepEqual(buildReceiptAllocations(lowBalance, { '101': '۱۲۳٬۰۰۰' }, 'rial').invalidOrderIds, ['101']);
+    assert.deepEqual(buildReceiptAllocations(orders, { '101': '۱۲۳٬۰۰۱' }, 'rial').invalidOrderIds, ['101']);
+  });
+
   it('rejects allocations above an invoice remaining balance', () => {
     assert.deepEqual(buildReceiptAllocations(orders, { '102': '250001' }), {
       allocations: [],

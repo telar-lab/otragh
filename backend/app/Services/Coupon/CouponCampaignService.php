@@ -13,6 +13,7 @@ use App\Models\SmsCampaign;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Legal\MarketingConsentService;
 use App\Support\PersianDigits;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -26,6 +27,7 @@ final class CouponCampaignService
     public function __construct(
         private readonly AuditLogger $auditLogger,
         private readonly CouponCodeGenerator $codes,
+        private readonly MarketingConsentService $marketingConsent,
     ) {}
 
     /**
@@ -38,6 +40,8 @@ final class CouponCampaignService
             ->whereNull('archived_at')
             ->whereNotNull('normalized_phone')
             ->where('normalized_phone', '!=', '');
+
+        $this->marketingConsent->applyToQuery($query);
 
         $mode = (string) ($target['mode'] ?? 'all');
 

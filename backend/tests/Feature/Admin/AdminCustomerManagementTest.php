@@ -14,9 +14,12 @@ use App\Models\User;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
+use Tests\Support\CreatesMarketingConsent;
 
 class AdminCustomerManagementTest extends ApiTestCase
 {
+    use CreatesMarketingConsent;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -463,5 +466,24 @@ class AdminCustomerManagementTest extends ApiTestCase
         $order->forceFill(['created_at' => $createdAt])->save();
 
         return $order->fresh();
+    }
+
+    public function test_admin_customer_resource_exposes_marketing_consent_and_opt_out_status(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create(['name' => 'مشتری رضایت‌داده']);
+        $this->grantMarketingConsent($customer);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers');
+
+        $response->assertOk()
+            ->assertJsonPath('data.0.id', $customer->id)
+            ->assertJsonPath('data.0.sms_marketing_consent_source', 'profile')
+            ->assertJsonPath('data.0.sms_marketing_opt_out_at', null)
+            ->assertJsonPath('data.0.sms_marketing_consent_is_current', true);
+
+        $this->assertNotNull($response->json('data.0.sms_marketing_consent_at'));
     }
 }

@@ -1,3 +1,6 @@
+import { parseCustomerReceiptAmount } from '../customerReceiptAmount';
+import type { MoneyUnit } from '../utils/currency';
+
 export interface ReceiptAllocationOrder {
   id: string;
   remaining: number;
@@ -14,17 +17,10 @@ export interface ReceiptAllocationSummary {
   invalidOrderIds: string[];
 }
 
-function parseAmount(raw: string): number {
-  const normalized = raw
-    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-    .replace(/[^\d]/g, '');
-  return normalized === '' ? 0 : Number(normalized);
-}
-
 export function buildReceiptAllocations(
   orders: ReceiptAllocationOrder[],
   enteredAmounts: Readonly<Record<string, string>>,
+  displayUnit: MoneyUnit = 'toman',
 ): ReceiptAllocationSummary {
   const allocations: ReceiptAllocation[] = [];
   const invalidOrderIds: string[] = [];
@@ -33,16 +29,16 @@ export function buildReceiptAllocations(
   for (const order of orders) {
     const raw = enteredAmounts[order.id];
     if (raw === undefined || raw.trim() === '') continue;
-    const amount = parseAmount(raw);
+    const parsed = parseCustomerReceiptAmount(raw, displayUnit);
     const orderId = Number(order.id);
-    if (!Number.isSafeInteger(orderId) || orderId <= 0
+    if (!parsed.ok || !Number.isSafeInteger(orderId) || orderId <= 0
       || !Number.isFinite(order.remaining) || order.remaining <= 0
-      || !Number.isSafeInteger(amount) || amount <= 0 || amount > order.remaining) {
+      || parsed.apiAmount > order.remaining) {
       invalidOrderIds.push(order.id);
       continue;
     }
-    allocations.push({ orderId, amount });
-    total += amount;
+    allocations.push({ orderId, amount: parsed.apiAmount });
+    total += parsed.apiAmount;
   }
 
   return { allocations, total, invalidOrderIds };

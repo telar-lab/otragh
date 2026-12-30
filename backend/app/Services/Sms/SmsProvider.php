@@ -15,5 +15,5 @@ interface SmsProvider
     public function sendVerify(string $normalizedPhone, int $templateId, array $parameters): array;
 
     /** @return array{provider_message_id:?string,cost:?float} */
-    public function sendTransactional(string $normalizedPhone, string $message, ?int $smsirTemplateId = null): array;
+    public function sendCampaignBulk(string $normalizedPhone, string $message): array;
 }

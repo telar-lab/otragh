@@ -1175,3 +1175,28 @@ The same runner_id=0 / steps=[] failure is also observed on central engineering-
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+
+## Current Admin/Finance execution snapshot — 2026-12-30
+- Canonical live execution report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`. This is the current snapshot; older dated sections below/above remain historical evidence and must not override it.
+- Active code PR #387 is OPEN / DRAFT. Latest assessed implementation head before documentation-only follow-ups: `c535f3496aaa35c5c513252e52edd26c247f2ca3`; its 22-step Backend quality run #52617793703 passed. The report file and subsequent docs commits advance the PR head; always verify CI against the newest exact SHA before merge.
+- PR #383 is merged; #353 is closed without merge; #380 remains an older documentation PR and is not the current source of truth.
+- Overall tracked remediation estimate: 47.5% implementation across 12 issues; evidence-backed acceptance about 40%. Per-issue and per-PR estimates and all outstanding acceptance criteria are in the canonical report.
+- Production is frozen. No real SMS/payment/refund, Production data mutation, or deployment is allowed for this audit. Staging-authenticated browser E2E and physical-device gesture tests remain outstanding.
+
+
+## Latest correction — 2026-12-30
+- This addendum supersedes earlier same-day percentage snapshots: overall implementation is now **46.7%** across 12 tracked workstreams; evidence-backed acceptance remains about **40%**.
+- #374 is **50%** after the demo-mode unknown-gender reset and regression test. #378 is **45%** after discovering missing API/DB round-trip for delivery type, packaging and address/schedule; reorder now fails closed when fulfillment metadata is unknown.
+- Latest exact assessed code SHA `55a5a98ed47c758ff57dc488d2c596e69890d978`: Backend quality run #52630745161 PASS 22/22. SPA harness syntax run #52630745195 PASS; authenticated Staging Chromium/Firefox E2E SKIPPED.
+- Canonical current report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`. Documentation-only follow-up advances PR head; always recheck CI on latest exact SHA.
+
+
+## 2026-12-30 — Otragh Admin/Finance continuation checkpoint
+
+PR #387 (`fix/admin-panel-audit-consolidated-2026-12-29`) exact head `f1339d6f45b1eeeb56abb3175310b91ccd864373` was verified after the prior report synchronization:
+- Backend quality run #52631769767: SUCCESS, all 22 quality steps passed.
+- Staging Admin SPA run #52631769811: workflow SUCCESS; harness syntax PASS; authenticated Chromium/Firefox Staging E2E SKIPPED (no Staging credentials in pull_request context). Do not describe this as authenticated browser acceptance.
+- PR #387 remains OPEN/DRAFT/unmerged. Sprint 0 remains unaccepted. No Staging/Production deployment; Production FROZEN / NO TOUCH.
+
+Continuation priority is #378 fulfillment contract/persistence round-trip (address, delivery date/slot, order type, packaging, fee and notes), then #269 independent POS-draft behavioral E2E, then #270/#367 financial reconciliation. Keep payment/receipt/refund history out of reorder drafts. Any new commit requires exact-head CI.

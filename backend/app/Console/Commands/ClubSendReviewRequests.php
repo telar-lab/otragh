@@ -53,7 +53,6 @@ final class ClubSendReviewRequests extends Command
                     $result = $sms->sendMarketing(
                         $customer,
                         'اتراق جان، سفارش تو را چطور دیدی؟ یک امتیاز بده: '.url('/r/'.$request->token),
-                        null,
                         ['order_id' => $request->order_id, 'kind' => 'review_request'],
                     );
 

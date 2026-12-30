@@ -11,6 +11,8 @@ use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\DailyInventory;
 use App\Models\MenuItem;
+use App\Models\MenuItemOption;
+use App\Models\MenuItemOptionValue;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
@@ -121,6 +123,100 @@ class AdminOrderManagementTest extends ApiTestCase
             'request_state' => 'manual_settled',
         ]);
         $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+    }
+
+    public function test_pos_order_preserves_validated_item_option_snapshots_and_price_delta(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000]);
+        $option = MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'سس',
+            'key' => 'sauce',
+            'selection_type' => 'multiple',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 2,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+        $value = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'تند',
+            'price_delta' => 20_000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 0,
+        ]);
+        $secondValue = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'دودی',
+            'price_delta' => 15_000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 1,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-option-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [[
+                    'menu_item_id' => $item->id,
+                    'quantity' => 1,
+                    'options' => [['value_id' => $value->id], ['value_id' => $secondValue->id]],
+                ]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.order.total_amount', 135_000)
+            ->assertJsonPath('data.order.items.0.options.0.option_id', $option->id)
+            ->assertJsonPath('data.order.items.0.options.0.value_id', $value->id)
+            ->assertJsonPath('data.order.items.0.options.0.price_delta', 20_000)
+            ->assertJsonCount(2, 'data.order.items.0.options');
+
+        $order = Order::query()->findOrFail($response->json('data.order.id'));
+        $this->assertDatabaseHas('order_item_options', [
+            'order_item_id' => $order->items()->firstOrFail()->id,
+            'menu_item_option_id' => $option->id,
+            'menu_item_option_value_id' => $value->id,
+            'price_delta' => 20_000,
+        ]);
+    }
+
+    public function test_pos_order_rejects_missing_required_item_options(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000]);
+        $ordersBefore = Order::query()->count();
+        MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'سس',
+            'key' => 'sauce',
+            'selection_type' => 'single',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 1,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-required-option-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.options']);
+
+        $this->assertSame($ordersBefore, Order::query()->count());
     }
 
     public function test_admin_order_identity_snapshot_includes_customer_codes_across_create_list_update_and_detail(): void

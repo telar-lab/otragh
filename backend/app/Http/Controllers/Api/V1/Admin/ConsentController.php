@@ -38,6 +38,9 @@ final class ConsentController extends Controller
                 'source' => $consent->source->value,
                 'order_id' => $consent->order_id,
                 'withdrawn_at' => $consent->withdrawn_at?->toIso8601String(),
+                'withdrawal_source' => $consent->withdrawal_source,
+                'withdrawal_ip_address' => $consent->withdrawal_ip_address,
+                'withdrawal_user_agent' => $consent->withdrawal_user_agent,
             ];
         })->values()->all();
 

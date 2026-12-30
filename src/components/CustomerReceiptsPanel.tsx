@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatMoney, type MoneyUnit } from '../utils/currency';
+import { currencyLabel, formatMoney, type MoneyUnit } from '../utils/currency';
 import { buildReceiptAllocations } from '../api/customerReceiptAllocations';
 import {
   clearReceiptAttempt,
@@ -25,6 +25,7 @@ interface ReceiptOrderOption {
 }
 
 interface Props {
+  adminUserId: string;
   customerId: number | string;
   orders: ReceiptOrderOption[];
   displayUnit: MoneyUnit;
@@ -35,7 +36,7 @@ function createKey(): string {
   return `receipt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecorded }: Props) {
+export function CustomerReceiptsPanel({ adminUserId, customerId, orders, displayUnit, onRecorded }: Props) {
   const [receipts, setReceipts] = useState<CustomerReceipt[]>([]);
   const [unallocatedCredit, setUnallocatedCredit] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -84,7 +85,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
   }, [load]);
 
   const allocationSummary = useMemo(
-    () => buildReceiptAllocations(unpaidOrders, allocationAmounts),
+    () => buildReceiptAllocations(unpaidOrders, allocationAmounts, displayUnit),
     [unpaidOrders, allocationAmounts],
   );
   const numericAmount = allocationSummary.total;
@@ -103,7 +104,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
       allocations: allocationSummary.allocations,
     };
     const signature = JSON.stringify([customerId, receiptPayload]);
-    const storageKey = `otragh:customer-receipt-attempt:${customerId}`;
+    const storageKey = `otragh:customer-receipt-attempt:${encodeURIComponent(adminUserId)}:${customerId}`;
     if (!receiptAttemptRef.current || receiptAttemptRef.current.signature !== signature) {
       try {
         const restored = typeof window !== 'undefined'
@@ -187,7 +188,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
       ) : receipts.length === 0 ? (
         <p className="text-[10px] text-slate-400">هنوز دریافتی برای این مشتری ثبت نشده است.</p>
       ) : (
-        <ul className="space-y-1.5 max-h-40 overflow-auto pl-1">
+        <ul className="space-y-1.5 pl-1">
           {receipts.map((receipt) => (
             <li
               key={receipt.id}
@@ -232,7 +233,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
           <p className="text-amber-800 leading-relaxed">
             این مبالغ نه بدهی قطعی و نه وصول قطعی هستند. فقط برای بررسی نمایش داده می‌شوند؛ هیچ ثبت خودکاری انجام نمی‌شود.
           </p>
-          <ul className="max-h-24 overflow-auto space-y-0.5">
+          <ul className="space-y-0.5">
             {legacy.items.map((item) => (
               <li key={item.orderId} className="flex justify-between gap-2 text-amber-900">
                 <span>{item.orderNumber} · {item.createdAt ?? ''}</span>
@@ -260,7 +261,7 @@ export function CustomerReceiptsPanel({ customerId, orders, displayUnit, onRecor
                   onChange={(e) => setAllocationAmounts((previous) => ({ ...previous, [order.id]: e.target.value }))}
                   inputMode="numeric"
                   aria-label={`مبلغ تخصیص برای ${order.label}`}
-                  placeholder="تخصیص"
+                  placeholder={`تخصیص (${currencyLabel(displayUnit)})`}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-2 text-[11px] font-bold"
                 />
               </label>

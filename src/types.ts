@@ -319,6 +319,10 @@ export interface Customer {
   membershipCode?: string; // Subscription/Membership code
   customerCode?: string; // Sequential subscriber code (e.g., 1001)
   customerCodeIsManual?: boolean; // Whether the customer code was manually assigned by admin
+  smsMarketingConsentAt?: string | null;
+  smsMarketingOptOutAt?: string | null;
+  smsMarketingConsentSource?: string | null;
+  smsMarketingConsentIsCurrent?: boolean;
   gender?: 'male' | 'female' | string; // 'male' (آقا) or 'female' (خانم)
   birthDate?: string; // Solar birthday date (e.g., ۱۳۶۵/۰۶/۱۵)
   notes?: string | null; // Customer administrative notes (max 500 chars, admin-only)
@@ -327,12 +331,23 @@ export interface Customer {
   version?: number;
 }
 
+export interface OrderItemOptionSnapshot {
+  optionId: number;
+  valueId: number;
+  optionKey: string;
+  optionName: string;
+  valueName: string;
+  priceDelta: number;
+}
+
 export interface OrderItem {
   menuItemId: string;
   name: string;
   price: number;
   quantity: number;
   unit?: SalesUnit | string;
+  options?: OrderItemOptionSnapshot[];
+  unrestorableOptionsCount?: number;
 }
 
 export interface SnappFoodDiscount {

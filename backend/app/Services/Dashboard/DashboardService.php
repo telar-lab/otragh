@@ -32,11 +32,14 @@ final class DashboardService
 
         $paidByMethod = Payment::query()
             ->join('orders', 'orders.id', '=', 'payments.order_id')
+            ->leftJoin('customer_receipt_allocations as receipt_allocations', 'receipt_allocations.payment_id', '=', 'payments.id')
+            ->leftJoin('customer_receipts as customer_receipts', 'customer_receipts.id', '=', 'receipt_allocations.receipt_id')
             ->where('payments.status', PaymentStatus::Paid->value)
-            ->whereNotIn('orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
+            // Cash flow follows the payment date and actual receipt tender. Voiding
+            // an invoice does not erase money already received; refunds are separate.
             ->whereBetween('payments.paid_at', [$start, $end])
-            ->selectRaw('orders.payment_method as payment_method, SUM(payments.amount) as paid_amount')
-            ->groupBy('orders.payment_method')
+            ->selectRaw('COALESCE(customer_receipts.tender, orders.payment_method) as payment_method, SUM(payments.amount) as paid_amount')
+            ->groupByRaw('COALESCE(customer_receipts.tender, orders.payment_method)')
             ->pluck('paid_amount', 'payment_method')
             ->map(static fn ($amount): int => (int) $amount)
             ->all();
@@ -56,7 +59,6 @@ final class DashboardService
                 ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]))
             ->groupBy('name')
             ->orderByDesc('quantity')
-            ->when($range !== 'all', static fn ($query) => $query->limit(10))
             ->get()
             ->map(fn ($row) => [
                 'name' => (string) $row->name,

@@ -1830,3 +1830,27 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+
+## [Unreleased] — Admin/Finance Sprint & Regression update — 2026-12-30
+- Added canonical progress and regression report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`.
+- Tracked 12 Admin/Finance workstreams with an estimated 47.5% overall implementation progress; evidence-backed acceptance is approximately 40%, not complete.
+- PR #383 merged receipt idempotency foundation. PR #387 is the active consolidated implementation (OPEN/DRAFT); #353 is closed without merge; #380 remains an older unmerged documentation snapshot.
+- Exact-head Backend quality run #52617793703 passed all 22 steps on assessed code SHA `c535f3496aaa35c5c513252e52edd26c247f2ca3`. Staging Admin SPA harness syntax passed in #52617793589, but authenticated Staging Chromium/Firefox E2E was SKIPPED.
+- Remaining major work: settled invoice adjustment ledger (#360), RBAC (#372), shift/Z-report (#373), refund-vs-void ledger (#376), legacy receipt reconciliation and completion of customer, campaign, reorder, workspace and scroll acceptance.
+- No merge or deployment is claimed. Production remains frozen; no real SMS, payment, refund or Production data mutation was performed.
+
+
+## [Unreleased] — Sprint/Regression correction — 2026-12-30
+- Updated overall 12-workstream implementation estimate to **46.7%** (earlier 47.5% snapshot superseded); evidence-backed acceptance remains about 40%.
+- #374 now 50% after demo-mode unknown-gender reset + regression test. #378 now 45% after finding fulfillment metadata is not fully round-tripped by API/backend; reorder now fails closed when delivery type or packaging is unknown.
+- Exact assessed code SHA `55a5a98ed47c758ff57dc488d2c596e69890d978`: Backend quality #52630745161 PASS 22/22; SPA harness #52630745195 syntax PASS; authenticated Staging E2E SKIPPED.
+- Canonical report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`.
+
+
+## 2026-12-30 — Admin/Finance exact-head CI confirmation
+
+- Verified PR #387 head `f1339d6f45b1eeeb56abb3175310b91ccd864373`: Backend quality run #52631769767 passed all 22 quality steps.
+- Staging Admin SPA run #52631769811 succeeded with E2E harness syntax validation passing; authenticated Chromium/Firefox Staging E2E was skipped because PR context has no Staging credentials.
+- No merge, Staging deployment, Production deployment, or Production mutation. Sprint 0 remains unaccepted; Production remains frozen.
+- Next: complete #378 fulfillment metadata API/persistence round-trip and regression, then #269 independent POS-tab browser coverage and financial reconciliation #270/#367.

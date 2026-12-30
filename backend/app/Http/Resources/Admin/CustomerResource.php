@@ -5,6 +5,7 @@ namespace App\Http\Resources\Admin;
 use App\Http\Resources\CustomerAddressResource;
 use App\Models\Customer;
 use App\Services\Customer\CustomerFinancialSummary;
+use App\Services\Legal\MarketingConsentService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,6 +18,7 @@ class CustomerResource extends JsonResource
         if (! is_array($financialSummary)) {
             $financialSummary = app(CustomerFinancialSummary::class)->calculate($this->resource);
         }
+        $hasCurrentMarketingConsent = app(MarketingConsentService::class)->hasActiveConsent($this->resource);
 
         return [
             'id' => $this->id,
@@ -29,6 +31,10 @@ class CustomerResource extends JsonResource
             'gender' => $this->gender?->value,
             'notes' => $this->notes,
             'customer_source' => $this->customer_source,
+            'sms_marketing_consent_at' => $this->sms_marketing_consent_at?->toIso8601String(),
+            'sms_marketing_opt_out_at' => $this->sms_marketing_opt_out_at?->toIso8601String(),
+            'sms_marketing_consent_source' => $this->sms_marketing_consent_source,
+            'sms_marketing_consent_is_current' => $hasCurrentMarketingConsent,
             'created_by_admin' => $this->created_by_admin,
             'is_claimed' => $this->isClaimed(),
             'claimed_at' => $this->claimed_at?->toIso8601String(),
