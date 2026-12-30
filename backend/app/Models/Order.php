@@ -7,6 +7,7 @@ use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Support\EnforcesOptimisticLock;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -73,6 +74,7 @@ class Order extends Model
     use EnforcesOptimisticLock;
 
     protected $fillable = [
+        'business_id',
         'order_number',
         'customer_id',
         'sales_channel_id',
@@ -142,6 +144,26 @@ class Order extends Model
             'invoice_sms_count' => 'integer',
             'version' => 'integer',
         ];
+    }
+
+    /** @return BelongsTo<Business, $this> */
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
+    }
+
+    /**
+     * Scope orders to a business and require the linked customer to belong
+     * to the same business. Unassigned legacy rows remain outside this scope.
+     *
+     * @param  Builder<Order>  $query
+     * @return Builder<Order>
+     */
+    public function scopeForBusiness(Builder $query, int $businessId): Builder
+    {
+        return $query
+            ->where('business_id', $businessId)
+            ->whereHas('customer', static fn (Builder $customerQuery) => $customerQuery->where('business_id', $businessId));
     }
 
     /** @return BelongsTo<Customer, $this> */

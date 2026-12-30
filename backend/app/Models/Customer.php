@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CustomerGender;
 use App\Support\CustomerSearchNormalizer;
 use App\Support\EnforcesOptimisticLock;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -48,6 +49,7 @@ class Customer extends Model
     use HasFactory;
 
     protected $fillable = [
+        'business_id',
         'user_id',
         'normalized_phone',
         'membership_code',
@@ -104,6 +106,23 @@ class Customer extends Model
             'total_spent' => 'integer',
             'version' => 'integer',
         ];
+    }
+
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
+    }
+
+    /**
+     * Restrict customer records to an explicit business. Legacy rows with a
+     * null business_id are intentionally excluded.
+     *
+     * @param  Builder<Customer>  $query
+     * @return Builder<Customer>
+     */
+    public function scopeForBusiness(Builder $query, int $businessId): Builder
+    {
+        return $query->where('business_id', $businessId);
     }
 
     public function user(): BelongsTo
