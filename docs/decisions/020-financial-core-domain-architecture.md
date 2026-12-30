@@ -218,7 +218,15 @@ Proposed contract:
 - Legacy events without register context are reported as unattributed/unreconciled, not injected into an arbitrary shift.
 - A branch/register membership boundary must be modeled before multi-branch isolation is claimed.
 
-The exact schema shape (direct nullable `register_shift_id` on source events versus a dedicated immutable register-collection event) must be finalized against the canonical event model and query volume. Avoid redundant linkage on both receipt and its child allocation Payment rows unless an invariant and consistency check are documented.
+**Preferred minimal first implementation (for review):**
+- Add nullable `register_shift_id` to direct register-originated `Payment` events and `CustomerReceipt` source documents.
+- Add the same optional register-shift reference to future `Refund` and `RegisterCashMovement` events when the cash/card movement physically occurs at that register.
+- Do not set `register_shift_id` on `Payment(provider=manual_receipt)` child allocation rows; their parent CustomerReceipt is the one collection event and must be counted once.
+- POS order creation and manual receipt APIs accept explicit `register_shift_id`; the backend verifies the shift is open and register scope matches. The UI obtains the active shift from the server and must not invent a default register.
+- Gateway payments from storefront remain unassigned to a cash drawer. Platform settlements use their own clearing account and are not cash drawer receipts.
+- Historical rows remain NULL/unattributed. No inferred backfill.
+
+The dedicated immutable collection-event alternative remains viable if multiple tender components, cash-in/cash-out movements or branch reconciliation make direct links too narrow. The schema choice must be validated against concurrent shift close and event posting. Avoid redundant linkage on both a receipt and its child allocation Payment rows unless a consistency invariant is documented.
 
 ## 6. Money, time and currency
 
