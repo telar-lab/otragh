@@ -1,3 +1,22 @@
+## Snapshot معتبر — 2026-12-31 00:46 +03:30 — Version gate و E2E revalidation
+
+**Develop HEAD:** `57100fbc86699a9c9af62e24cfa9257697113023`  
+**Deploy/Staging HEAD:** `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`  
+**Compare:** DIVERGED؛ 980 ahead / 143 behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+
+### شواهد و محدودیت‌ها
+- Backend Quality #52834469096 برای SHA فعلی Develop PASS؛ آخرین PR #466 فقط docs بود، بنابراین Browser E2E با path filter مجدداً اجرا نشد.
+- آخرین Local Browser E2E کددار #52832109099 روی SHA `796c17a2bdceb102233e1a525c103122f7027065` در Chromium/Firefox PASS؛ شامل Payment Link Fake callback، amount-changed، POS reorder، customer dossier، receipt lost-response retry، checkout idempotency، OTP/profile و Admin session.
+- Staging Auth E2E #52832109122 فقط auth harness است؛ Staging business/payment QC نیست.
+- #378 و #382 Local PASS هستند ولی Staging acceptance ندارند. تلاش قبلی Reorder در Staging به‌علت داده کاتالوگ غیرقابل سفارش و HTTP 429 نتیجه قطعی نداد و سفارش جدیدی ثبت نکرد.
+- #192/#33 باز؛ Sprint 0 IN PROGRESS / NOT ACCEPTED.
+- هیچ Staging dispatch/deploy/migration/business-payment mutation، SMS/پرداخت واقعی یا Production operation انجام نشد. Production FROZEN / NO TOUCH.
+
+### گام بعدی
+ادامه Local-only E2E coverage در #192 با fixture مستقل و سناریوهای باقی‌مانده؛ برای Staging فقط پس از تکمیل Release Gate #33 و نسخه هم‌تراز. پیش از هر Cron action باید تصویر تازه cPanel با command دقیق و schedule اصلی Staging backend poller ارائه شود.
+
+---
+
 ## Snapshot معتبر — 2026-12-30 19:11 UTC — Fake Payment Link callback E2E PASS
 
 **Develop HEAD:** `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`  
