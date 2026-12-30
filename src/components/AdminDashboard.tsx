@@ -4365,15 +4365,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       special: specialCheck.apiAmount,
     };
     const nextDeliveryFixed = deliveryFixedCheck.apiAmount;
-    setPackagingPrices(nextPackaging);
-    setPosDeliveryFeeFixed(nextDeliveryFixed);
-    setSettingsDelivery(nextDeliveryFixed);
-
-    try {
-      localStorage.setItem('otragh_packaging_prices', JSON.stringify(nextPackaging));
-      localStorage.setItem('otragh_pos_delivery_fee', String(nextDeliveryFixed));
-    } catch {}
-
     const normalizedPhone = convertPersianDigitsToEnglish(settingsPhone).trim();
     if (normalizedPhone !== settingsPhone) {
       setSettingsPhone(normalizedPhone);
@@ -4397,6 +4388,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           display_money_unit: settingsDisplayMoneyUnit,
         });
         setSettings(updated);
+        setPackagingPrices(updated.packagingPrices ?? nextPackaging);
+        setPosDeliveryFeeFixed(updated.deliveryFee);
+        setSettingsDelivery(updated.deliveryFee);
         setSettingsSaveSuccess(true);
         setTimeout(() => setSettingsSaveSuccess(false), 4000);
         await onCatalogRefresh?.();
@@ -4408,6 +4402,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
       return;
     }
+
+    setPackagingPrices(nextPackaging);
+    setPosDeliveryFeeFixed(nextDeliveryFixed);
+    setSettingsDelivery(nextDeliveryFixed);
+    try {
+      localStorage.setItem('otragh_packaging_prices', JSON.stringify(nextPackaging));
+      localStorage.setItem('otragh_pos_delivery_fee', String(nextDeliveryFixed));
+    } catch {}
 
     setSettings({
       name: settingsName,
