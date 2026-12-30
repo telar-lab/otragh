@@ -340,3 +340,27 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - PR #430 / #192 latest observed head `5f8a490e81b3cb50ad905d3784101d4800f28059`: Local Admin SPA E2E #52756541129 IN_PROGRESS, Backend Quality #52756541208 IN_PROGRESS, Staging harness #52756541157 SUCCESS and runner policy #52756541149 SUCCESS. Previous exact head #52755864037 failed at Admin login with HTTP 500; diagnostic steps were added in subsequent commits. Current exact-head browser result is pending.
 - PR #433 / #372 permission catalog tranche latest head `a13dc74c87ba18a946090bbb8bb051ac46e61a32`; Backend Quality #52756672581 IN_PROGRESS. No RBAC runtime enforcement yet.
 - PR #432 docs handoff exact head `64b6782e0ffd52b9e70e367c003bd4dede536336`, Backend Quality #52756240059 SUCCESS; this follow-up records the later #431 merge and exact latest run states.
+
+
+---
+
+## Superseding regression and delivery checkpoint — 2026-12-30 16:42 Asia/Tehran
+
+### Exact repository baseline
+- Develop HEAD: `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`.
+- ADR-020 / #364 and ADR-021 design / #427 are merged design baselines. Runtime RBAC is not yet complete.
+- PR #433 / #372 latest exact head: `26f70207d3e5966e335e0557bd01b041952b776e`; Backend Quality #52757571836 is **IN_PROGRESS**. Earlier runs on superseded heads were cancelled and are not acceptance evidence.
+- PR #430 / #192 exact head: `a843f314dd94de708b24daf5805dd3d3de4f8e26`; Local Admin SPA Browser E2E #52757102387 and Backend Quality #52757102411 are **IN_PROGRESS**. Staging Auth E2E syntax/harness #52757102393 and hosted-runner policy #52757102377 are **SUCCESS**. The browser suite has not reached its Playwright test step yet at this checkpoint.
+- PR #432 documentation branch current head before this update: `8478c58e64fafc1e66b2879889909eb6d4944a76`; its current quality run #52756885450 was still in progress before this documentation refresh.
+
+### Security review addition in #372
+- Code review found inconsistent suspension handling: `BusinessMembership::hasPermission()` previously checked status/business only, while `User::hasBusinessPermission()` also checked `suspended_at IS NULL`.
+- PR #433 now denies membership-level permission when `suspended_at` is set and adds feature regression coverage for active, suspended and inactive-business states plus parity with the User resolver.
+- This is a targeted fail-closed hardening; no route has yet switched to this registry and no existing Admin user received a role. Do not treat PR #433 as complete RBAC.
+
+### Sprint and release status
+- Sprint 0.5 #192 remains in progress; required invoice/customer/catalog/checkout/payment-link/SMS-mock flows are not yet all covered.
+- Sprint 1 #372 remains in progress; route mapping, audited grant/revoke, middleware/service enforcement, record scope and direct API tests remain required.
+- The next financial order remains #360 → #376 → #363 → #367 revalidation → #373/#362 → #368, after RBAC contract completion.
+- Staging manifest remains source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No release dispatch or runtime QC.
+- Production remains FROZEN / NO TOUCH; no live payment/refund, SMS or historical backfill.
