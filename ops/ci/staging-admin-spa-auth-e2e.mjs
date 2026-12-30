@@ -278,7 +278,7 @@ async function verifyWorkspaceTabNavigation(page, name) {
 
   const sidebar = page.locator('aside').first();
   await sidebar.waitFor({ state: 'visible', timeout: 15000 });
-  const posSidebarButton = sidebar.getByRole('button', { name: 'ثبت سفارش جدید', exact: true }).first();
+  const posSidebarButton = sidebar.getByRole('button', { name: 'ثبت سفارش جدید (POS)', exact: true }).first();
   if (await posSidebarButton.count() !== 1) {
     const sidebarButtons = await sidebar.locator('button').evaluateAll((buttons) =>
       buttons.map((button) => ({
