@@ -288,43 +288,20 @@ async function verifyWorkspaceTabNavigation(page, name) {
     throw new Error(`${name}: workspace draft isolation requires an authenticated Admin and three catalog items.`);
   }
 
-  const workspaceCustomers = [];
-  for (let index = 1; index <= 3; index += 1) {
-    const customerName = `Otragh Workspace E2E Customer ${index}`;
-    const search = await stagingApi(
-      page,
-      'GET',
-      `/api/v1/admin/customers?search=${encodeURIComponent(customerName)}&per_page=20`,
-    );
-    let customer = (Array.isArray(search) ? search : []).find((item) => item.name === customerName);
-    if (!customer) {
-      let customerPhone = '';
-      for (let candidate = 1; candidate <= 50; candidate += 1) {
-        const phone = `0998${String(candidate).padStart(7, '0')}`;
-        const collision = await stagingApi(
-          page,
-          'GET',
-          `/api/v1/admin/customers?search=${encodeURIComponent(phone)}&per_page=20`,
-        );
-        if (!(Array.isArray(collision) ? collision : []).some((item) => item.phone === phone)) {
-          customerPhone = phone;
-          break;
-        }
-      }
-      if (!customerPhone) throw new Error(`${name}: could not allocate a unique synthetic workspace customer phone.`);
-      customer = await stagingApi(page, 'POST', '/api/v1/admin/customers', {
-        name: customerName,
-        phone: customerPhone,
-        address: {
-          label: 'E2E',
-          recipient_name: customerName,
-          recipient_phone: customerPhone,
-          address_line: 'نشانی آزمایشی — فقط برای تست Workspace Otragh',
-        },
-      });
-    }
-    if (!customer?.id) throw new Error(`${name}: could not resolve synthetic workspace customer ${index}.`);
-    workspaceCustomers.push(customer);
+  // Reuse existing Staging customers as read-only identities. The E2E
+  // workspace scenario must not create persistent business records just to
+  // validate browser-session draft isolation.
+  const customerResponse = await stagingApi(
+    page,
+    'GET',
+    '/api/v1/admin/customers?per_page=100&page=1',
+  );
+  const workspaceCustomers = (Array.isArray(customerResponse) ? customerResponse : [])
+    .filter((customer) => customer?.id && customer?.name)
+    .filter((customer, index, customers) => customers.findIndex((candidate) => String(candidate.id) === String(customer.id)) === index)
+    .slice(0, 3);
+  if (workspaceCustomers.length !== 3) {
+    throw new Error(`${name}: workspace draft isolation requires three existing Staging customers; found ${workspaceCustomers.length}.`);
   }
 
   const workspaceDrafts = [
