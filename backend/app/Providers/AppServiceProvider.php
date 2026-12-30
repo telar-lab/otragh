@@ -86,6 +86,13 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(max(1, (int) config('otragh.api.rate_limit_per_minute', 120)))->by($request->ip());
         });
 
+        RateLimiter::for('payment-link-start', function (Request $request) {
+            $token = (string) $request->route('token');
+
+            return Limit::perMinute(10)
+                ->by('payment-link-start:'.hash('sha256', (string) $request->ip().'|'.$token));
+        });
+
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(10)
                 ->by('admin-login:ip:'.hash('sha256', (string) $request->ip()))
