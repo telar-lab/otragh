@@ -304,6 +304,6 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 
 - Receipt idempotency changed-payload regression: PASS on PR exact head; concurrent identical MySQL retries: PASS.
 - Legacy receipt row replay fallback: PASS.
-- Post-merge Develop MySQL concurrency gate: NOT YET COMPLETE at snapshot.
+- Post-merge Develop MySQL concurrency gate: PASS in run #52752546813.
 - Staging authenticated E2E, full Reorder runtime acceptance, #192 critical-flow coverage and #33 release QC: NOT RUN / NOT ACCEPTED in this checkpoint.
 - Production remains FROZEN / NO TOUCH; no real financial operation, SMS, backfill or deployment.
