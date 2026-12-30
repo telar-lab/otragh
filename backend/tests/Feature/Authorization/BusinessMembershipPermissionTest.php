@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Authorization;
 
+use App\Enums\UserRole;
 use App\Models\Business;
 use App\Models\BusinessMembership;
 use App\Models\Permission;
@@ -63,7 +64,7 @@ class BusinessMembershipPermissionTest extends TestCase
      */
     private function membershipWithPermission(): array
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => UserRole::Admin]);
         $business = Business::query()->create([
             'name' => 'Authorization Test Business',
             'code' => 'auth-test-'.bin2hex(random_bytes(5)),
