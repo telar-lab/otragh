@@ -1476,3 +1476,12 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 ### Release boundary
 - Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment, migration or behavioral QC.
 - Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/refund, SMS/campaign send or historical backfill.
+
+
+## Exact-head refresh — 2026-12-30 13:47 UTC
+
+- PR #440 / audited role management: current head `4b77bd3e212fd8b2800ad10aa3e72dbd58afee70`; Backend Quality #52762693408 still running after shared Business-row lock and owner-retention test.
+- PR #441 / scoped read matrix: current head `bf8abdd47bd4729cf8dd471637b2de9c1bbd0ae0`; Backend Quality #52762912777 running. Earlier head #68e Pint failure was fixed and superseded.
+- PR #443 / duplicate AuthModal success guard: current head `63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97`; Backend Quality #52762624822 running.
+- PR #430 / local E2E: current head `383fccf8dac10e351c31c90751fbe6e73d17d8f9`; run #52761040475 remains the diagnostic failure: Chromium passes, Firefox route is overwritten by a duplicate Admin login success. Rerun after #443 merge.
+- PR #432 docs branch current head `440f583d730926b7e8c1b60caba72bf5e484e112`; the last known exact-head run #52761188106 passed on an earlier docs SHA, so a new run for this head is required.
