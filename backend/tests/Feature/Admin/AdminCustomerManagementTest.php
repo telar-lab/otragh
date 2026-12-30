@@ -602,6 +602,8 @@ class AdminCustomerManagementTest extends ApiTestCase
         $customers = Customer::factory()->count(5)->create();
         $this->grantMarketingConsent($customers[0]);
         $this->grantMarketingConsent($customers[2]);
+        $this->grantMarketingConsent($customers[4]);
+        $customers[4]->forceFill(['sms_marketing_opt_out_at' => now('UTC')])->save();
 
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -624,5 +626,6 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->assertTrue($rows[$customers[0]->id]['sms_marketing_consent_is_current']);
         $this->assertTrue($rows[$customers[2]->id]['sms_marketing_consent_is_current']);
         $this->assertFalse($rows[$customers[1]->id]['sms_marketing_consent_is_current']);
+        $this->assertFalse($rows[$customers[4]->id]['sms_marketing_consent_is_current']);
     }
 }
