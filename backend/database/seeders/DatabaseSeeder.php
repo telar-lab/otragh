@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             SalesChannelSeeder::class,
             CouponSeeder::class,
             LegalDocumentsSeeder::class,
+            RbacSeeder::class,
         ]);
 
     }
