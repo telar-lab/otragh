@@ -414,3 +414,12 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - #372 PR #433 current head `f92733c922c027db9c207e3e57c3c9f7f17d7f22`; run #52759461170 running after MySQL index and Pint corrections.
 - #192 PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; local E2E #52759080660 and backend quality #52759080595 running. Full suite scope remains wider than this foundation PR.
 - #33 is still a separate release gate; no Staging dispatch/deploy has occurred.
+
+
+### ادغام‌های تأییدشده و گیت‌های باقی‌مانده — 2026-12-30 13:36 UTC
+
+- PR #436 (#378) ادغام شد: `fd49e3b3b4b0e1d318aae6a394449c223b2b4cb6`; exact-head quality #52759346843 PASS.
+- PR #433 (#372) ادغام شد: `64586dff238a6d85a1fbaf483e89d86282f66a00`; exact-head quality #52759857831 PASS. فقط Phase 1 RBAC registry/schema/matrix/membership resolution است؛ scoped DTO/read permissions، separation-of-duties، membership audit/assignment و route enforcement همچنان در #372 بازند.
+- PR #437 (#269/#192 navigation) ادغام شد: `952f94541d044543b8c54fad35abf727e648d259`; exact-head quality #52760094575 PASS. Post-merge Develop run #52760753228 در حال اجرا.
+- PR #430 (#192) head `553caf0c2a2f272792337418b116d2bd401716ec`; Local E2E #52760949454 و Backend Quality #52760949436 در حال اجرا. این شاخه باید Chromium/Firefox را روی کد ادغام‌شده ثابت کند.
+- #270 CLOSED؛ #382 OPEN برای Staging/mock retry acceptance؛ #378 OPEN تا عبور Reorder E2E و version-aligned Staging QC؛ #192 OPEN تا تکمیل full critical workflow matrix؛ #33 release/QC OPEN.
