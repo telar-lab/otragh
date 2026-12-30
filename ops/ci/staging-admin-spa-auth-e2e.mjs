@@ -252,6 +252,30 @@ async function verifyWorkspaceTabNavigation(page, name) {
     }
   };
 
+  // Trace only same-origin SPA navigation primitives for the first sidebar
+  // activation. This remains non-PII and distinguishes missed click, history
+  // update, route event and a subsequent route reset in Firefox.
+  await page.evaluate(() => {
+    const trace = [];
+    window.__otraghE2eRouteTrace = trace;
+    const originalPushState = window.history.pushState.bind(window.history);
+    window.history.pushState = (...args) => {
+      trace.push({ event: 'pushState', target: String(args[2] ?? '') });
+      return originalPushState(...args);
+    };
+    const originalReplaceState = window.history.replaceState.bind(window.history);
+    window.history.replaceState = (...args) => {
+      trace.push({ event: 'replaceState', target: String(args[2] ?? '') });
+      return originalReplaceState(...args);
+    };
+    window.addEventListener('approutechange', () => {
+      trace.push({ event: 'approutechange', path: window.location.pathname });
+    });
+    window.addEventListener('popstate', () => {
+      trace.push({ event: 'popstate', path: window.location.pathname });
+    });
+  });
+
   const posSidebarButton = page.getByRole('navigation').getByRole('button', { name: 'ثبت سفارش جدید', exact: true }).first();
   await posSidebarButton.waitFor({ state: 'visible', timeout: 15000 });
   await posSidebarButton.click();
@@ -260,7 +284,17 @@ async function verifyWorkspaceTabNavigation(page, name) {
     await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 20000 });
   } catch {
     const state = await readState();
-    throw new Error(`${name}/open pos: sidebar activation did not reach /admin/pos; state=${JSON.stringify(state)}`);
+    const diagnostics = await page.evaluate(() => ({
+      trace: window.__otraghE2eRouteTrace ?? [],
+      sidebarMatches: [...document.querySelectorAll('nav button')]
+        .filter((button) => (button.innerText || '').includes('ثبت سفارش جدید'))
+        .map((button) => ({
+          text: (button.innerText || '').trim().slice(0, 100),
+          disabled: button.disabled,
+          activeClass: button.className.includes('bg-orange-600'),
+        })),
+    }));
+    throw new Error(`${name}/open pos: sidebar activation did not reach /admin/pos; state=${JSON.stringify(state)}; diagnostics=${JSON.stringify(diagnostics)}`);
   }
   assertSafe(await readState(), 'open pos');
 
