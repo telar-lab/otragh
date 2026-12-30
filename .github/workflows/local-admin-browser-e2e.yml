@@ -147,7 +147,7 @@ jobs:
           tail -n 80 /tmp/otragh-local-spa.log
           exit 1
 
-      - name: Run local Admin SPA E2E in Chromium and Firefox
+      - name: Run local Admin and Customer SPA E2E in Chromium and Firefox
         env:
           SPA_E2E_BASE_URL: http://127.0.0.1:3000
           E2E_DEBUG_TOKEN: local-e2e-only-debug-token
