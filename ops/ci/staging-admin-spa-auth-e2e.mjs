@@ -1367,18 +1367,19 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
         && response.request().method() === 'PATCH',
       { timeout: 20000 },
     );
-    const addressCreatePromise = page.waitForResponse(
+    const addressSavePromise = page.waitForResponse(
       (response) => response.url().includes('/api/v1/customer/addresses')
-        && response.request().method() === 'POST',
+        && ['POST', 'PATCH'].includes(response.request().method()),
       { timeout: 20000 },
     );
     await page.getByRole('button', { name: 'ذخیره تغییرات', exact: true }).click();
-    const [profileUpdateResponse, addressCreateResponse] = await Promise.all([
+    const [profileUpdateResponse, addressSaveResponse] = await Promise.all([
       profileUpdatePromise,
-      addressCreatePromise,
+      addressSavePromise,
     ]);
-    if (profileUpdateResponse.status() !== 200 || addressCreateResponse.status() !== 201) {
-      throw new Error(`${browserName}: customer profile/address save did not return the expected success statuses.`);
+    const addressSaveExpectedStatus = addressSaveResponse.request().method() === 'POST' ? 201 : 200;
+    if (profileUpdateResponse.status() !== 200 || addressSaveResponse.status() !== addressSaveExpectedStatus) {
+      throw new Error(`${browserName}: customer profile/address save did not return the expected success statuses (address method: ${addressSaveResponse.request().method()}).`);
     }
 
     await page.waitForFunction(() => window.location.pathname === '/', { timeout: 15000 });
