@@ -1,3 +1,25 @@
+# Current Staging Release Gate — 2026-12-31 02:35 +03:30
+
+## Exact-SHA catalog E2E completion
+- Current `develop`: `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c` (PR #473 merged after #472).
+- Post-merge Backend Quality #52853111644 PASS; Local Admin SPA Browser E2E #52853111613 PASS in Chromium/Firefox; Staging Admin SPA Auth E2E #52853111666 PASS (auth only).
+- PR #472 adds category sort-order editing and Local CI Browser coverage for Admin category/item CRUD and availability. PR #473 adds fresh API assertions after full page reload for category name/order and item price/description/availability. Issue #471 CLOSED.
+- New remaining Local-only POS UI path tracked as #474; parent #192 remains OPEN.
+
+## Current branch alignment
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Read-only compare: DIVERGED, Develop 985 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+- Do not merge branch histories or broad-cherry-pick. Use only official exact-`develop` Backend cPanel `workflow_dispatch` package path after gates and approval.
+- #378 Local Reorder PASS / Staging acceptance pending; #382 Local receipt lost-response retry PASS / Staging mock-data acceptance pending; #357 remains open; #33 remains open.
+
+## Owner Cron gate and operational limits
+- Before any Staging release dispatch, owner must provide a fresh cPanel screenshot showing the exact live Staging backend poll/deploy Cron command and original schedule. Existing Cron inventory is historical; do not infer live Cron state.
+- Do not modify Cron, Scheduler, Queue, or Production jobs. No package dispatch, deployment, migration, Staging business/payment mutation, real payment/SMS or Production operation was performed.
+- Staging Auth PASS is authentication evidence only, not Staging behavioral QC.
+- Production and `deploy/production` remain FROZEN / NO TOUCH. Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
+
+---
+
 # Current Staging Release Gate — 2026-12-31 01:55 +03:30
 
 ## Exact-SHA implementation evidence
