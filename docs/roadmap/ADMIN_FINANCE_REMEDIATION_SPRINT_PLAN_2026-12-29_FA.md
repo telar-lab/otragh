@@ -499,3 +499,36 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - #192 auth duplicate-success fix PR #443 head `63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97`; Backend Quality #52762624822 running.
 - #192 local Browser E2E PR #430 remains at head `383fccf8dac10e351c31c90751fbe6e73d17d8f9`; Chromium pass / Firefox duplicate-login route reset failure. Rerun after #443 merge.
 - PR #432 docs head `440f583d730926b7e8c1b60caba72bf5e484e112`; exact-head CI must be refreshed after the current docs update.
+
+---
+
+## Latest execution handoff — 2026-12-30 17:15 Asia/Tehran
+
+### Develop baseline
+- Develop HEAD: `a46ff119a470350f5a0346f16ab7fc037e3d218b`.
+- PR #436 / #378 merged: first-POS hydration and per-tab persistence fix.
+- PR #433 / #372 Phase 1 merged: permission/role registry and explicit membership schema.
+- PR #437 / #269 merged: pre-paint route event subscription hardening. This is not sufficient by itself for the observed late route reset.
+- PR #438 / #372 Phase 2 middleware merged: explicit business-scoped permission middleware, direct API allow/deny tests; Develop quality #52761274476 passed.
+- PR #443 / #192 and #269 merged at `54fc5f6af9b86520aa94c4854e8c807e24e7fec3`: AuthModal duplicate Admin login success guard. Exact-head Backend Quality #52762624822 passed, including MySQL idempotency, receipt concurrency, payment reservation and session persistence gates. The successful attempt key and pending guard remain set through the 400ms hand-off, preventing a second auto/manual success callback.
+
+### Active PRs
+- **#441 / #372 Phase 2A:** scoped read permission matrix merged at `a46ff119a470350f5a0346f16ab7fc037e3d218b` after exact-head Backend Quality #52762912777 passed. Operational roles now receive narrow customer/order projection capabilities rather than broad read permissions. No route mapping or resource projection implementation yet.
+- **#440 / #372 Phase 3:** immutable role audit ledger, grant/revoke service and dry-run-first explicit Owner bootstrap. Latest head `991907e436b05eea92ea6c69f9542f60a70dd7dd`; Backend Quality #52763165144 is in progress. Previous run identified Pint/PHPStan issues; import order, unused import, final newline and nullsafe output have been corrected. The command has not been run; no existing Admin user is assigned Owner.
+- **#430 / #192:** latest head `ab7e32462132ca7cee5cecbfc96cf6b5b14eef0b`; Local Admin SPA Browser E2E #52763251132 and Backend Quality #52763251175 are in progress. The branch now includes merged Develop AdminDashboard, route listener and duplicate-login fixes, plus the corrected POS accessible-name locator. Do not infer pass until both browsers finish.
+- **Develop post-merge quality:** run #52763347842 is in progress after PR #441 merge.
+
+### #269 Firefox route diagnosis
+- The Firefox trace showed a successful push to /admin/pos followed by a late replace to /admin.
+- PR #442 was closed as a less precise duplicate. PR #443 fixed the actual cause: duplicate Admin login success callbacks during the delayed success hand-off.
+- #269 remains open until the synchronized #430 Browser E2E passes in Chromium and Firefox.
+
+### #372 remaining work
+- The permission catalog/matrix, explicit middleware and audited role management/bootstrap are separate phases. Existing Admin routes are not blanket-switched yet.
+- After #440 merges, the remaining work is controlled initial Owner selection (command is dry-run by default and not executed), Admin business-context selection, route/service permission mapping, redacted projection endpoints, record/register scoping, separation-of-duties and direct API cross-business tests.
+- No existing user has been silently promoted; no membership backfill or bootstrap has run.
+
+### Release and next sprint
+- #192 is still a foundation only; customer/invoice/catalog/checkout/payment-link/SMS-mock flows remain in its acceptance matrix.
+- After #192/#372 gates: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368; then Sprint 2 #366/#374 and #358/#359, Sprint 3 #370/#369, Sprint 4 #371, Sprint 5 #352 and final #192/#33 acceptance.
+- Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment/QC. Production remains FROZEN / NO TOUCH.
