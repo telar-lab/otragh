@@ -2,7 +2,7 @@
 
 - Develop HEAD: `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf` (PR #424 merged).
 - PR #424 exact-head `54eeece400e60ceb925c889599930e5522578bc1`, Backend Quality #52750169505 SUCCESS, including dedicated MySQL/InnoDB two-process receipt concurrency.
-- Post-merge Develop Backend Quality #52752546813 IN PROGRESS. Do not close #382 until it passes.
+- Post-merge Develop Backend Quality #52752546813 SUCCESS. #382 remains open only for applicable mock/Staging acceptance.
 - #382 implementation is merged: canonical request fingerprint, changed-payload conflict, legacy-row safe fallback and concurrent exactly-once MySQL test. No duplicate frontend idempotency work is needed.
 - Sprint 1 order is authoritative: #364 → #372 → #360 → #376 → #363 → #367 (closed; revalidate after upstream changes) → #373/#362 → #368. #373 was audited but not prematurely patched.
 - #364 is the active design task. Proposed ADR-020 on branch `docs/364-financial-core-domain-adr` records financial source-event boundaries, invariants, register/branch attribution, KPI definitions, migration/rollback, diagrams and regression matrix. It is a proposal, not an accepted or implemented accounting ledger.
