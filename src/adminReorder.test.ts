@@ -32,6 +32,8 @@ test('reorder starts a fresh POS invoice and does not inherit old settlement or 
 test('reorder and POS draft preserve item option snapshots through the API boundary', () => {
   assert.match(handler, /const reordered: OrderItem\[\] = \[\]/);
   assert.match(handler, /fetchAdminMenuItemDetails\(item\.menuItemId\)/);
+  assert.match(handler, /menuItem = mapApiMenuItem\(currentItem\)/);
+  assert.match(handler, /paginated Admin catalog may not contain an older invoice item/);
   assert.match(handler, /reconcileReorderOptionSelection\(/);
   assert.match(handler, /price: menuItem\.price \+ optionDelta/);
   assert.match(dashboardSource, /items: posCart\.map\(\(\{ menuItemId, quantity, options \}\) => \(\{ menuItemId, quantity, options \}\)\)/);

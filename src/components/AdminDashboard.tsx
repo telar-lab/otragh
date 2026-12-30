@@ -86,6 +86,7 @@ import {
   type CustomerSegment,
 } from '../api/adminCustomers';
 import { buildAdminReorderContext, reconcileReorderOptionSelection } from '../api/adminReorderDraft';
+import { mapApiMenuItem } from '../api/mappers';
 import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
 import {
   createAdminOrder,
@@ -2908,18 +2909,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         unavailable.push(`${item.name} (گزینه‌های قدیمی قابل بازیابی نیستند)`);
         continue;
       }
-      const menuItem = menuItems.find((candidate) => candidate.id === item.menuItemId);
-      if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
-        unavailable.push(item.name);
-        continue;
-      }
-
+      let menuItem = menuItems.find((candidate) => candidate.id === item.menuItemId);
       let currentOptions = item.options ?? [];
       if (isApiConnected) {
         try {
+          // The paginated Admin catalog may not contain an older invoice item.
+          // Hydrate by ID before deciding it is unavailable; the current server
+          // detail, not the current page's local collection, is authoritative.
           const currentItem = await fetchAdminMenuItemDetails(item.menuItemId);
-          if (!currentItem.is_available || !currentItem.is_sellable_today) {
-            unavailable.push(`${item.name} (کالا دیگر قابل فروش نیست)`);
+          menuItem = mapApiMenuItem(currentItem);
+          if (!menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
+            unavailable.push(`${item.name} (کالا دیگر قابل فروش نیست یا موجودی ندارد)`);
             continue;
           }
           const reconciled = reconcileReorderOptionSelection(
@@ -2932,12 +2932,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }
           currentOptions = reconciled.options;
         } catch {
-          unavailable.push(`${item.name} (اعتبارسنجی گزینه‌های فعلی از سرور ناموفق بود)`);
+          unavailable.push(`${item.name} (اعتبارسنجی کالای فعلی از سرور ناموفق بود)`);
           continue;
         }
-      } else if (currentOptions.length > 0) {
-        unavailable.push(`${item.name} (اعتبارسنجی گزینه‌ها در حالت آفلاین ممکن نیست)`);
-        continue;
+      } else {
+        if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
+          unavailable.push(item.name);
+          continue;
+        }
+        if (currentOptions.length > 0) {
+          unavailable.push(`${item.name} (اعتبارسنجی گزینه‌ها در حالت آفلاین ممکن نیست)`);
+          continue;
+        }
       }
 
       const quantity = menuItem.dailyStock !== undefined
