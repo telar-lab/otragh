@@ -64,7 +64,7 @@ final class BootstrapBusinessOwner extends Command
             ? null
             : BusinessMembership::query()->with('roles')->where('business_id', $business->id)->where('user_id', $user->id)->first();
 
-        if ($membership?->suspended_at !== null || $membership?->status === 'suspended') {
+        if ($membership !== null && ($membership->suspended_at !== null || ! in_array($membership->status, ['invited', 'active'], true))) {
             $this->error('The existing membership is suspended; restore it through the audited membership workflow first.');
 
             return self::FAILURE;
@@ -115,7 +115,7 @@ final class BootstrapBusinessOwner extends Command
                 'user_id' => $user->id,
             ]);
 
-            if ($membership->exists && ($membership->suspended_at !== null || $membership->status === 'suspended')) {
+            if ($membership->exists && ($membership->suspended_at !== null || ! in_array($membership->status, ['invited', 'active'], true))) {
                 throw new \RuntimeException('The existing membership is suspended.');
             }
 
