@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { getCurrentPath, getRequiredAuthRole, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
 
@@ -279,3 +280,16 @@ describe('admin route guard during logout', () => {
     );
   });
 });
+
+describe('SPA route subscription readiness', () => {
+  const routerSource = readFileSync(new URL('./router.ts', import.meta.url), 'utf8');
+
+  it('registers route listeners before the first paint so early workspace navigation is not lost', () => {
+    assert.match(routerSource, /import \{ useLayoutEffect, useState \} from 'react'/);
+    assert.match(routerSource, /useLayoutEffect\(\(\) => \{/);
+    assert.match(routerSource, /window\.addEventListener\('approutechange', handleRouteChange\)/);
+    assert.match(routerSource, /window\.removeEventListener\('approutechange', handleRouteChange\)/);
+    assert.doesNotMatch(routerSource, /useEffect\(\(\) => \{\s*const handleRouteChange/s);
+  });
+});
+
