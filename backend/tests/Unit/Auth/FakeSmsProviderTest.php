@@ -14,7 +14,7 @@ class FakeSmsProviderTest extends TestCase
 
         $code = '483921';
 
-        (new FakeSmsProvider())->sendOtp('09123456789', $code, 'customer_login');
+        (new FakeSmsProvider)->sendOtp('09123456789', $code, 'customer_login');
 
         Log::shouldHaveReceived('info')
             ->once()
