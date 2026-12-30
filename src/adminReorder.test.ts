@@ -15,6 +15,15 @@ test('reorder focuses the destination POS tab before applying the restored invoi
   );
 });
 
+test('reorder completes first POS hydration before navigation so the empty draft cannot overwrite it', () => {
+  const hydrationIndex = handler.indexOf('initialPosWorkspaceHydratedRef.current = true;');
+  const workspaceReadyIndex = handler.indexOf('setPosWorkspaceHydrated(true);');
+  const focusIndex = handler.indexOf("focusAdminBrowserTab('pos')");
+  assert.ok(hydrationIndex >= 0, 'reorder must close the first-hydration race');
+  assert.ok(workspaceReadyIndex > hydrationIndex, 'POS draft persistence must be enabled after hydration is marked complete');
+  assert.ok(focusIndex > workspaceReadyIndex, 'hydration must be completed before navigating to the POS workspace');
+});
+
 test('reorder starts a fresh POS invoice and does not inherit old settlement or campaign state', () => {
   assert.match(handler, /setPosIdempotencyKey\(createIdempotencyKey\('pos'\)\)/);
   assert.match(handler, /setPosPaymentMethod\(preserveSnappfood \? 'online' : 'pos'\)/);
