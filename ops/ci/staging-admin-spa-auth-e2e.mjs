@@ -2435,14 +2435,16 @@ async function runBrowser(name, browserType) {
 }
 
 const independentScenarioErrors = [];
-for (const [name, browserType] of browserTypes) {
-  const scenarioErrors = await runBrowser(name, browserType);
-  if (Array.isArray(scenarioErrors)) independentScenarioErrors.push(...scenarioErrors);
-}
 if (scenarioProfile === 'full') {
+  // Run customer checkout before Admin E2E creates additional synthetic invoices.
+  // This keeps storefront product ordering/availability isolated from Admin fixtures.
   for (const [name, browserType] of browserTypes) {
     await verifyCustomerOtpLogin(name, browserType);
   }
+}
+for (const [name, browserType] of browserTypes) {
+  const scenarioErrors = await runBrowser(name, browserType);
+  if (Array.isArray(scenarioErrors)) independentScenarioErrors.push(...scenarioErrors);
 }
 
 if (independentScenarioErrors.length > 0) {
