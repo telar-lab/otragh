@@ -1043,8 +1043,18 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
     }
 
     receiptId = Number(matchingReceipts[0].id);
-    if (!receiptId || Number(matchingReceipts[0].amount) !== 50000) {
-      throw new Error(`${browserName}: retried receipt did not preserve the original amount/identity.`);
+    const persistedReceipt = matchingReceipts[0];
+    const activeAllocations = (Array.isArray(persistedReceipt.allocations) ? persistedReceipt.allocations : [])
+      .filter((allocation) => allocation.reversed_at === null);
+    if (!receiptId || Number(persistedReceipt.amount) !== 50000 || persistedReceipt.reversed !== false) {
+      throw new Error(`${browserName}: retried receipt did not preserve the original amount/identity or active state.`);
+    }
+    if (
+      activeAllocations.length !== 1
+      || Number(activeAllocations[0].order_id) !== Number(receiptOrder.id)
+      || Number(activeAllocations[0].amount) !== 50000
+    ) {
+      throw new Error(`${browserName}: expected exactly one active 50,000 allocation to the synthetic invoice, found ${JSON.stringify(activeAllocations)}.`);
     }
 
     console.log(JSON.stringify({
