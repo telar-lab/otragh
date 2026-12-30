@@ -475,6 +475,109 @@ class AdminOrdersApiTest extends ApiTestCase
         $this->assertSame(0, Order::query()->count());
     }
 
+    public function test_admin_pos_create_rejects_selection_below_option_minimum(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['tracks_daily_stock' => false]);
+        $option = MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'افزودنی‌ها',
+            'key' => 'extras',
+            'selection_type' => 'multiple',
+            'is_required' => true,
+            'min_selections' => 2,
+            'max_selections' => 3,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+        $value = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'افزودنی اول',
+            'price_delta' => 10000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 0,
+        ]);
+        MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'افزودنی دوم',
+            'price_delta' => 15000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 1,
+        ]);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders(array_merge($this->sessionHeaders(), [
+            'Idempotency-Key' => 'pos-option-minimum-'.Str::uuid(),
+        ]))->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [[
+                'menu_item_id' => $item->id,
+                'quantity' => 1,
+                'options' => [['value_id' => $value->id]],
+            ]],
+            'payment_method' => 'pos',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.options']);
+
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_admin_pos_create_rejects_selection_above_option_maximum(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['tracks_daily_stock' => false]);
+        $option = MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'افزودنی‌ها',
+            'key' => 'extras',
+            'selection_type' => 'multiple',
+            'is_required' => false,
+            'min_selections' => 0,
+            'max_selections' => 1,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+        $first = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'افزودنی اول',
+            'price_delta' => 10000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 0,
+        ]);
+        $second = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'افزودنی دوم',
+            'price_delta' => 15000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 1,
+        ]);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders(array_merge($this->sessionHeaders(), [
+            'Idempotency-Key' => 'pos-option-maximum-'.Str::uuid(),
+        ]))->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [[
+                'menu_item_id' => $item->id,
+                'quantity' => 1,
+                'options' => [
+                    ['value_id' => $first->id],
+                    ['value_id' => $second->id],
+                ],
+            ]],
+            'payment_method' => 'pos',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.options.1.value_id']);
+
+        $this->assertSame(0, Order::query()->count());
+    }
+
     public function test_admin_order_detail_exposes_persisted_pos_fulfillment_snapshot(): void
     {
         $order = $this->createCustomerOrder('cash', 120000);
