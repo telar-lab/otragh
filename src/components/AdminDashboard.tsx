@@ -6923,7 +6923,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <th className="p-4 font-bold">
                       <button
                         type="button"
-                        onClick={() => toggleCustomerSort('totalSpent')
+                        onClick={() => toggleCustomerSort('totalSpent')}
                         className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
                       >
                         <span>وصول‌شده</span>
