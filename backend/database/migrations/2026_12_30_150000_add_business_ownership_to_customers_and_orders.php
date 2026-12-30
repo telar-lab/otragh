@@ -30,13 +30,15 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('orders', function (Blueprint $table): void {
+            $table->dropForeign(['business_id']);
             $table->dropIndex('orders_business_created_id_index');
-            $table->dropConstrainedForeignId('business_id');
+            $table->dropColumn('business_id');
         });
 
         Schema::table('customers', function (Blueprint $table): void {
+            $table->dropForeign(['business_id']);
             $table->dropIndex('customers_business_id_id_index');
-            $table->dropConstrainedForeignId('business_id');
+            $table->dropColumn('business_id');
         });
     }
 };
