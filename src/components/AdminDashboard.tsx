@@ -951,7 +951,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [resetBusy, setResetBusy] = useState(false);
   const [resetIdempotencyKey, setResetIdempotencyKey] = useState('');
   const [resetResult, setResetResult] = useState<PrelaunchResetResult | null>(null);
-  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate' | 'lastPurchaseAt'>('customerCode');
+  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate' | 'lastPurchaseAt' | 'outstanding'>('customerCode');
   const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('asc');
   const [customerPage, setCustomerPage] = useState(1);
   const [dashboardOrdersPage, setDashboardOrdersPage] = useState(1);
@@ -4527,6 +4527,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         return customerSortOrder === 'asc' ? timeA - timeB : timeB - timeA;
       }
 
+      if (customerSortField === 'outstanding') {
+        const amountA = a.financialSummary?.outstandingAmount ?? 0;
+        const amountB = b.financialSummary?.outstandingAmount ?? 0;
+        return customerSortOrder === 'asc' ? amountA - amountB : amountB - amountA;
+      }
+
       if (customerSortField === 'customerCode' || customerSortField === 'membershipCode') {
         const codeA = parseInt(a.customerCode?.replace(/\D/g, '') || a.membershipCode?.replace(/\D/g, '') || '0', 10);
         const codeB = parseInt(b.customerCode?.replace(/\D/g, '') || b.membershipCode?.replace(/\D/g, '') || '0', 10);
@@ -6931,7 +6937,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     </th>
                     <th className="p-4 font-bold text-slate-500 text-xs">ارزش فاکتورها</th>
-                    <th className="p-4 font-bold text-slate-500 text-xs">مانده بدهی</th>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerSort('outstanding')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>مانده بدهی</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'outstanding' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
                     <th className="p-4 font-bold text-slate-500 text-xs">جنسیت / تاریخ تولد</th>
                     <th className="p-4 font-bold">
                       <button
