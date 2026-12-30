@@ -58,6 +58,7 @@ import {
   parseSmartDiscountInput,
   type MoneyUnit,
 } from '../utils/currency';
+import { mapApiMenuItem } from '../api/mappers';
 import { ApiError } from '../api/client';
 import { createOrderHistoryScanController } from '../api/orderRefreshPolicy';
 import { fetchMe } from '../api/session';
@@ -2908,17 +2909,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         unavailable.push(`${item.name} (گزینه‌های قدیمی قابل بازیابی نیستند)`);
         continue;
       }
-      const menuItem = menuItems.find((candidate) => candidate.id === item.menuItemId);
-      if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
-        unavailable.push(item.name);
-        continue;
-      }
-
+      let menuItem: MenuItem | undefined;
       let currentOptions = item.options ?? [];
       if (isApiConnected) {
         try {
+          // The mounted Admin catalog is a UI cache and may be stale after an
+          // availability/stock change. Reorder must use the current server
+          // detail as the source of truth, not reject/accept from cached state.
           const currentItem = await fetchAdminMenuItemDetails(item.menuItemId);
-          if (!currentItem.is_available || !currentItem.is_sellable_today) {
+          menuItem = mapApiMenuItem(currentItem);
+          if (!currentItem.is_available || !currentItem.is_sellable_today || !menuItem.isAvailable) {
             unavailable.push(`${item.name} (کالا دیگر قابل فروش نیست)`);
             continue;
           }
@@ -2932,14 +2932,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }
           currentOptions = reconciled.options;
         } catch {
-          unavailable.push(`${item.name} (اعتبارسنجی گزینه‌های فعلی از سرور ناموفق بود)`);
+          unavailable.push(`${item.name} (اعتبارسنجی کالای فعلی از سرور ناموفق بود)`);
           continue;
         }
-      } else if (currentOptions.length > 0) {
-        unavailable.push(`${item.name} (اعتبارسنجی گزینه‌ها در حالت آفلاین ممکن نیست)`);
-        continue;
+      } else {
+        menuItem = menuItems.find((candidate) => candidate.id === item.menuItemId);
+        if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
+          unavailable.push(item.name);
+          continue;
+        }
+        if (currentOptions.length > 0) {
+          unavailable.push(`${item.name} (اعتبارسنجی گزینه‌ها در حالت آفلاین ممکن نیست)`);
+          continue;
+        }
       }
 
+      if (!menuItem) {
+        unavailable.push(item.name);
+        continue;
+      }
       const quantity = menuItem.dailyStock !== undefined
         ? Math.min(item.quantity, menuItem.dailyStock)
         : item.quantity;
