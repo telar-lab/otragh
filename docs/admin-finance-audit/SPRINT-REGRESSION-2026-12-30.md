@@ -267,3 +267,43 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - PR [#391](https://github.com/telar-lab/otragh/pull/391) corrected the test to inspect the Admin `main` scroll owner and reacquire table geometry after resetting the page shell. Exact head `c55e97204614f9880340dadb7c75ceef8723d677` passed Backend quality run [#52702478930](https://github.com/telar-lab/otragh/actions/runs/52702478930) and merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. PR-context Staging SPA workflow [#52702479008](https://github.com/telar-lab/otragh/actions/runs/52702479008) passed harness checks but skipped authenticated Staging E2E. Post-merge trusted Develop Backend quality [#52702880867](https://github.com/telar-lab/otragh/actions/runs/52702880867) is still IN PROGRESS. Staging Admin SPA E2E [#52702880862](https://github.com/telar-lab/otragh/actions/runs/52702880862) FAILED only at Firefox desktop horizontal mouse-drag: Chromium desktop/mobile table checks and Chromium authenticated Admin login/dashboard/reload passed; Firefox workspace-tab flow passed. PR [#395](https://github.com/telar-lab/otragh/pull/395) changes Firefox desktop to native horizontal wheel validation while preserving Chromium drag and mobile touch drag.
 - #381 remains OPEN pending successful post-merge trusted Chromium/Firefox E2E and real-device touch gesture verification. PR #391 is merged; acceptance remains blocked on post-merge runtime evidence.
 - No Staging release/deployment has occurred. Production remains untouched.
+
+
+---
+
+## Superseding snapshot — 2026-12-30 12:50 UTC
+
+### Repository and CI
+
+- Develop HEAD: `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`.
+- PR #424 merged: [receipt idempotency payload binding](https://github.com/telar-lab/otragh/pull/424).
+- Exact PR head `54eeece400e60ceb925c889599930e5522578bc1`, Backend Quality run [#52750169505](https://github.com/telar-lab/otragh/actions/runs/52750169505) SUCCESS. All 23 job steps passed, including frontend typecheck/unit/build, backend tests, MySQL idempotency/replay, dedicated two-process receipt concurrency, payment reservation concurrency, Admin session persistence and dependency audit.
+- Post-merge Develop run [#52752546813](https://github.com/telar-lab/otragh/actions/runs/52752546813) SUCCESS; all required steps 1–23 passed, including MySQL receipt concurrency, payment reservation concurrency, Admin session persistence and dependency audit.
+- No Staging release/deployment or Production activity.
+
+### Issue state and ordered work
+
+- #382: implementation merged; remains open pending post-merge Develop CI and applicable mock/Staging acceptance.
+- #364: next Sprint 1 task. Proposed ADR-020 is in `docs/decisions/020-financial-core-domain-architecture.md` on branch `docs/364-financial-core-domain-adr`. It is explicitly PROPOSED, not an accepted architecture or implemented ledger.
+- #372 → #360 → #376 → #363 → #367 → #373/#362 → #368 remains the canonical Sprint 1 order. #367 is already closed; its tender semantics must still be regression-checked against later financial model changes.
+- #373 was re-audited but no premature code patch was started. Current ShiftService still uses invoice totals/payment_method for tender, refunds=0, net_sales=gross_sales; reliable register/shift attribution is absent. It must wait for upstream event and refund models.
+- #269/#367/#374/#381 closed with evidence. #378 remains open for Staging runtime acceptance. #192/#33 remain open; no Staging package has been dispatched. #270 is closed after the legacy-online classification slice; this does not close the broader accounting architecture.
+
+### ADR-020 design baseline
+
+- `Order` remains the current sales-document aggregate until a specific workflow justifies a separate Invoice entity.
+- Payment, CustomerReceipt, Allocation, Refund, Void, Credit, Adjustment and Journal Posting are distinct.
+- A manual receipt is counted once at receipt level; child Payment rows linked through allocations are not separately counted as cash events.
+- Reversed receipt/allocation is not automatically a cash refund.
+- Register context must be explicit; no inference from order creation time, payment intent or current operator.
+- Financial unknown/legacy events remain in a reconciliation bucket.
+- Amount unit semantics must be audited before conversion; current integer values must not be reinterpreted.
+- Proposed double-entry invariants, KPI dictionary, migration/rollback strategy, Mermaid domain/event-flow diagrams and test matrix are recorded in ADR-020.
+
+### Regression status
+
+- Receipt idempotency changed-payload regression: PASS on PR exact head; concurrent identical MySQL retries: PASS.
+- Legacy receipt row replay fallback: PASS.
+- Post-merge Develop MySQL concurrency gate: PASS in run #52752546813.
+- Staging authenticated E2E, full Reorder runtime acceptance, #192 critical-flow coverage and #33 release QC: NOT RUN / NOT ACCEPTED in this checkpoint.
+- Production remains FROZEN / NO TOUCH; no real financial operation, SMS, backfill or deployment.
