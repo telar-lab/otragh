@@ -543,3 +543,13 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - #192 is still a foundation only; customer/invoice/catalog/checkout/payment-link/SMS-mock flows remain in its acceptance matrix.
 - After #192/#372 gates: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368; then Sprint 2 #366/#374 and #358/#359, Sprint 3 #370/#369, Sprint 4 #371, Sprint 5 #352 and final #192/#33 acceptance.
 - Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment/QC. Production remains FROZEN / NO TOUCH.
+
+
+## Verified resolution and remaining acceptance — 2026-12-30 14:00 UTC
+
+- PR #430 merged at `a9925b18aab320f1d9712708e16a29c88bd5aac6`; exact-head Local Browser E2E #52764127695 passed Chromium + Firefox, Backend Quality #52764127696 passed. The Reorder hydration race and duplicate AuthModal route-reset race are no longer reproduced.
+- PR #443 merged at `54fc5f6af9b86520aa94c4854e8c807e24e7fec3`; exact-head quality #52762624822 passed. Success-pending guard prevents duplicate login success navigation.
+- PR #436/#437/#438/#433/#441 merged with their exact-head quality runs passed; #432 continuity docs merged at `c5bafb61a6297a54729f472bdc735f8ac76a9d61`.
+- PR #440 current head `21bafd91a08b504ee5a5801f5ffd3439ba721a9e`; Backend Quality #52764527242 running. Includes Business row lock, last-Owner retention test and MySQL/InnoDB two-process concurrent revocation test. Bootstrap remains dry-run only.
+- #378 local browser proof passed, but Staging version-aligned QC remains. #382 still requires mock/Staging retry acceptance. #269 remains open for broader workspace acceptance. #192 remains open for invoice/customer/catalog/checkout/payment-link/SMS and warm-profile Firefox transition coverage.
+- No Staging deployment, real payment, real SMS or Production operation.
