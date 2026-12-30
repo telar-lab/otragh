@@ -77,6 +77,25 @@ class InventoryAndSettingsTest extends ApiTestCase
         $this->assertSame(180000, $settings->fresh()->packaging_prices['special']);
     }
 
+    public function test_admin_rejects_negative_server_packaging_prices(): void
+    {
+        $admin = User::factory()->admin()->create();
+        StoreSetting::factory()->create(['version' => 1]);
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson('/api/v1/admin/settings', [
+                'version' => 1,
+                'packaging_prices' => [
+                    'none' => 0,
+                    'simple' => -1,
+                    'special' => 150000,
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['packaging_prices.simple']);
+    }
+
     public function test_admin_can_upload_and_delete_unreferenced_media(): void
     {
         Storage::fake('public');
