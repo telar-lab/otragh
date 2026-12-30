@@ -31,6 +31,19 @@ class RbacRegistryTest extends TestCase
         $this->assertFalse($admin->hasBusinessPermission(1, 'users.manage'));
     }
 
+    public function test_system_role_permissions_are_reconciled_to_the_canonical_matrix(): void
+    {
+        $this->seed(RbacSeeder::class);
+
+        $cashier = StaffRole::query()->where('key', 'cashier')->firstOrFail();
+        $sensitive = \App\Models\Permission::query()->where('key', 'refunds.approve')->firstOrFail();
+        $cashier->permissions()->attach($sensitive->id);
+
+        $this->seed(RbacSeeder::class);
+
+        $this->assertFalse($cashier->fresh()->permissions()->whereKey($sensitive->id)->exists());
+    }
+
     public function test_permission_requires_active_explicit_business_membership_and_role_assignment(): void
     {
         $this->seed(RbacSeeder::class);
