@@ -37,6 +37,7 @@ test('customer churn uses server lifecycle fields online and a single-pass recen
   assert.match(dashboardSource, /latestCompletedPurchaseByCustomer = useMemo\(\(\) =>/);
   assert.match(dashboardSource, /if \(isApiConnected\) return Boolean\(customer\.isChurnRisk\)/);
   assert.match(dashboardSource, /customerChurnDays \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(dashboardSource, /metrics\.completedOrders < customerChurnMinOrders/);
   assert.doesNotMatch(dashboardSource, /orders\.filter\(\s*o => o\.status === 'completed' && \(o\.customerId === cust\.id/);
 });
 
@@ -54,4 +55,12 @@ test('customer directory exposes a sortable reconciled outstanding balance', () 
   assert.match(dashboardSource, /customerSortField === 'outstanding'/);
   assert.match(dashboardSource, /toggleCustomerSort\('outstanding'\)/);
   assert.match(dashboardSource, /financialSummary\?\.outstandingAmount \?\? 0/);
+});
+
+test('store settings map both churn recency and purchase-frequency thresholds', () => {
+  const mapperSource = readFileSync(new URL('./api/mappers.ts', import.meta.url), 'utf8');
+  const apiTypesSource = readFileSync(new URL('./api/types.ts', import.meta.url), 'utf8');
+  assert.match(mapperSource, /customerChurnDays: settings\.customer_churn_days \?\? 90/);
+  assert.match(mapperSource, /customerChurnMinOrders: settings\.customer_churn_min_orders \?\? 3/);
+  assert.match(apiTypesSource, /customer_churn_min_orders: number/);
 });
