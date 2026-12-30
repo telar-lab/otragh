@@ -3134,12 +3134,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ...localStats,
       totalSales: apiSales,
       totalOrdersCount: apiOrders,
-      // These totals come from confirmed Payment rows filtered by paid_at,
-      // not from an invoice's payment_method × total_amount.
+      // Collected totals combine direct Payment events and manual receipt events
+      // by actual tender/event date; orphan legacy rows remain unclassified.
       salesCash: dashboardApi.payments?.by_method?.cash ?? 0,
       salesPOS: dashboardApi.payments?.by_method?.pos ?? 0,
       salesOnline: dashboardApi.payments?.by_method?.online ?? 0,
       salesCardToCard: dashboardApi.payments?.by_method?.card_to_card ?? 0,
+      salesUnclassified: dashboardApi.payments?.by_method?.unclassified ?? 0,
+      totalCollected: dashboardApi.payments?.paid_amount ?? localStats.totalSales,
       completedOrdersCount: dashboardApi.orders?.completed_count ?? 0,
       pendingOrdersCount: dashboardApi.orders?.pending_count ?? 0,
       averageTicket: dashboardApi.sales?.average_ticket ?? 0,
@@ -5213,6 +5215,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       cash: stats.salesCash,
                       online: stats.salesOnline,
                       cardToCard: stats.salesCardToCard,
+                      unclassified: stats.salesUnclassified,
                     },
                     showCardToCard,
                   );
@@ -5237,7 +5240,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <Tooltip 
                             formatter={(value: number | string | Array<number | string>, _name, item) => {
                               const pct = (item?.payload as { percent?: number } | undefined)?.percent;
-                              const label = pct !== undefined ? `درآمد (${pct.toLocaleString('fa-IR')}٪)` : 'درآمد';
+                              const label = pct !== undefined ? `وصول (${pct.toLocaleString('fa-IR')}٪)` : 'وصول';
                               return [formatMoney(Number(value || 0), displayUnit), label];
                             }}
                             contentStyle={{ direction: 'rtl', borderRadius: '12px', fontSize: '11px', fontFamily: 'Inter' }}
@@ -5268,7 +5271,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 })()}
 
                 <div className="border-t border-slate-100 pt-4 text-center">
-                  <span className="text-[10px] text-slate-400">جمع کل دریافتی‌ها: {formatMoney(stats.totalSales, displayUnit)}</span>
+                  <span className="text-[10px] text-slate-400">جمع کل وصول‌شده: {formatMoney(stats.totalCollected, displayUnit)}</span>
                 </div>
               </div>
 
