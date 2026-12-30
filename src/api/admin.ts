@@ -3,7 +3,7 @@ import { ApiError, apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureC
 import { fetchMe } from './session';
 import { confirmAdminSession } from './sessionBootstrap';
 import { mapApiCategory, mapApiMenuItem, mapApiStoreSettings } from './mappers';
-import type { ApiMedia, ApiMenuCategory, ApiMenuItem, ApiStoreSettings, ApiUser } from './types';
+import type { ApiMedia, ApiMenuCategory, ApiMenuItem, ApiMenuItemOptionGroup, ApiStoreSettings, ApiUser } from './types';
 import type { Category, MenuItem, StoreSettings, User } from '../types';
 
 interface AdminLoginResponse {
