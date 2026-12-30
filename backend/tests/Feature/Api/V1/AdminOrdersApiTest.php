@@ -281,7 +281,7 @@ class AdminOrdersApiTest extends ApiTestCase
             'delivery_type' => 'delivery',
             'delivery_fee' => 25000,
             'packaging_type' => 'special',
-            'packaging_fee' => 50000,
+            'packaging_fee' => 1, // Must be ignored; server settings are authoritative.
             'delivery_address' => [
                 'label' => 'خانه',
                 'recipient_name' => $customer->name,
@@ -294,15 +294,15 @@ class AdminOrdersApiTest extends ApiTestCase
         $response->assertCreated()
             ->assertJsonPath('data.order.delivery_type', 'delivery')
             ->assertJsonPath('data.order.packaging_type', 'special')
-            ->assertJsonPath('data.order.packaging_fee', 50000)
+            ->assertJsonPath('data.order.packaging_fee', 150000)
             ->assertJsonPath('data.order.delivery_address.address_line', 'ساری، خیابان نمونه')
-            ->assertJsonPath('data.order.total_amount', 195000);
+            ->assertJsonPath('data.order.total_amount', 295000);
 
         $order = Order::query()->findOrFail($response->json('data.order.id'));
         $this->assertSame('delivery', $order->delivery_type);
         $this->assertSame('special', $order->packaging_type);
-        $this->assertSame(50000, $order->packaging_fee);
-        $this->assertSame(195000, $order->total_amount);
+        $this->assertSame(150000, $order->packaging_fee);
+        $this->assertSame(295000, $order->total_amount);
         $this->assertSame('4810000000', $order->delivery_address_snapshot['postal_code']);
     }
 
