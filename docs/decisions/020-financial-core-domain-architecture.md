@@ -80,6 +80,92 @@ The accounting ledger is a separate posting layer over source documents/events. 
 
 A posted JournalEntry has at least two JournalLines, and total debit equals total credit for the same currency/base-currency and posting policy. Source mappings are versioned and deterministic. The ledger can be delivered in a later phase after the financial source-event model is stable.
 
+
+## 3.6 Domain relationship and event flow
+
+```mermaid
+flowchart TD
+  Business[Business / Tenant]
+  Branch[Branch / Location]
+  Register[Register]
+  Shift[Register Shift]
+  Order[Order / Sales Invoice]
+  Payment[Verified Payment]
+  Receipt[Customer Receipt]
+  Allocation[Receipt Allocation]
+  Refund[Refund Event]
+  Adjustment[Debit / Credit Adjustment]
+  Credit[Customer Credit]
+  Journal[Journal Entry]
+  Lines[Journal Lines]
+  Audit[Audit Log]
+
+  Business --> Branch
+  Branch --> Register
+  Register --> Shift
+  Branch --> Order
+  Order --> Payment
+  Receipt --> Allocation
+  Allocation --> Order
+  Allocation --> Payment
+  Payment --> Refund
+  Receipt --> Refund
+  Order --> Adjustment
+  Receipt --> Credit
+  Payment --> Journal
+  Receipt --> Journal
+  Refund --> Journal
+  Adjustment --> Journal
+  Journal --> Lines
+  Shift --> Payment
+  Shift --> Receipt
+  Shift --> Refund
+  Order --> Audit
+  Payment --> Audit
+  Receipt --> Audit
+  Refund --> Audit
+  Adjustment --> Audit
+```
+
+The diagram is a target relationship, not a claim that every foreign key currently exists. Dotted/optional relationships are intentionally represented as target links; current schema gaps are listed in Section 1.
+
+```mermaid
+sequenceDiagram
+  participant POS as POS / Admin UI
+  participant API as Admin API
+  participant Shift as Register Shift
+  participant Receipt as Receipt / Payment Service
+  participant DB as Financial Event Store
+  participant Report as Z-Report
+
+  POS->>API: Submit sale or receipt + active shift context
+  API->>Shift: Validate open shift, register and branch scope
+  Shift-->>API: Valid shift context
+  API->>Receipt: Record payment/receipt event + idempotency key
+  Receipt->>DB: Lock source, validate balance, persist event and audit
+  DB-->>Receipt: Immutable event identity
+  Receipt-->>API: Authoritative result
+  API-->>POS: Receipt/payment confirmation
+  Report->>DB: Query effective-time events assigned to this shift
+  DB-->>Report: Tender inflows, completed outflows, unattributed items
+```
+
+## 3.7 Current-source mapping
+
+| Current source | Meaning today | Target reporting treatment |
+|---|---|---|
+| `Order.total_amount` | Commercial invoice total | Sales/invoiced metric only; never cash collection by itself |
+| `Payment(provider=cash/pos)` | Immediate operator-confirmed POS tender | Actual cash/POS inflow by `paid_at` and explicit register attribution |
+| `Payment(provider=zibal/...)` | Gateway settlement | Online collection by verified settlement time; not drawer cash |
+| `Payment(provider=Snappfood)` | Platform-paid POS invoice | Platform collection bucket; not cash drawer |
+| `Payment(provider=manual_receipt)` | Child Payment generated for a receipt allocation | Invoice paid-balance link; exclude from standalone receipt aggregation |
+| `CustomerReceipt` | Manual receipt, tender, received time, actor and reference | Count once by tender/time; allocation rows only distribute invoice paid amount |
+| `CustomerReceiptAllocation` | Receipt-to-invoice allocation | Invoice subledger link; not a second cash event |
+| `CustomerReceipt.reversed_at` / allocation reversal | Correction/reversal of a receipt allocation | Exclude from active receipt/allocation totals; retain history; not a cash refund by itself |
+| `Order.refund_method` | Legacy void metadata | Not proof of a refund; do not aggregate as cash outflow |
+| `Refund` (not yet implemented) | Actual returned money | Count only completed events, linked to source settlement and tender |
+| `RegisterShift` | Opening/counting/closing record | Must be explicitly linked to each collection/outflow event |
+
 ## 4. Core invariants
 
 1. A posted financial source event has a stable identity, source type/id/version, effective time, recorded time, actor, currency, amount and audit trail.
