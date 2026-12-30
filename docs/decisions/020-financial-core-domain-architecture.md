@@ -273,6 +273,47 @@ Each phase requires its own issue/PR, migration plan, exact-SHA CI and Staging a
 - Every migration must pass fresh-install, upgrade-from-current, rollback and data-integrity tests on synthetic data.
 - Rollback must preserve posted source events; schema rollback cannot silently erase financial history.
 
+
+## 9.1 Target DB and API contract inventory
+
+This is a logical target inventory; exact physical names and normalization remain part of the implementation ADR for each source-event tranche.
+
+| Entity/table | Key fields to design | Compatibility rule |
+|---|---|---|
+| `businesses` | id, legal/display identity, base currency, timezone, status | New boundary; current Otragh is migrated as one business only after isolation plan |
+| `branches` | business_id, code, name, timezone, status | Branch belongs to one business; no implicit global branch |
+| `registers` | branch_id, code, name, status | Stable register identity; shifts reference register, not free-form text forever |
+| `business_memberships` | business_id, user_id, branch scope, role/permission grant, status, audit | Default-deny; no implicit membership from legacy admin role |
+| `register_shifts` | existing register_identifier plus future register_id/business/branch scope | Preserve current shift history; new IDs nullable during transition |
+| `orders` | existing commercial snapshots plus future business/branch identity and versioned effective total | Existing Order IDs and financial snapshots remain stable |
+| `payments` | existing settlement fields plus optional register_shift_id, effective/recorded time and source reference | Gateway rows remain unassigned to cash drawer unless explicitly collected there |
+| `customer_receipts` | current tender/amount/received_at/actor/idempotency/fingerprint plus optional register_shift_id | Receipt is the collection event; allocation child Payments are not separately counted |
+| `customer_receipt_allocations` | receipt_id, order_id, amount, payment_id, reversal state | Allocation is an AR subledger link, not a second cash movement |
+| `refunds` | source payment/receipt, amount, currency, tender/provider, status, idempotency, reason, actor, approval, effective/recorded time, register_shift_id | New immutable document; completed only after evidence of actual return |
+| `financial_adjustments` | source order, delta, reason, before/after snapshot, actor, effective time, approval, idempotency | Immutable adjustment; no mutation of posted source/payment |
+| `register_cash_movements` | register_shift_id, kind (cash-in/out/withdrawal/adjustment), amount, reason, actor, evidence, idempotency | Explicitly changes expected cash; no unexplained balancing field |
+| `journal_entries` / `journal_lines` | source_type/id/version, posting status, currency, effective/posted time, idempotency; account, debit, credit, branch | Posted rows immutable; unique source posting and balanced lines |
+| `accounts` / `account_periods` | chart code/type, business, currency policy, period start/end/lock/reopen audit | Introduced only with double-entry phase |
+
+### API evolution proposal
+
+- Keep existing receipt list/create/reverse routes backward-compatible while adding optional explicit `register_shift_id` for eligible register-originated receipts. Validate that the shift is open and matches branch/register membership.
+- Extend POS order creation with explicit active shift context; immediate cash/card-reader payments require it once the product adopts mandatory shift control. During transition, absent context is stored as unattributed and never silently assigned to a shift.
+- Add separate Refund request/approval/completion endpoints; never overload `orders/{order}/void` to mean a refund.
+- Add Adjustment/Credit/Debit Note endpoints separate from ordinary order metadata edits.
+- Add RegisterCashMovement endpoints for withdrawals, deposits and approved cash adjustments.
+- Keep Z-report endpoint stable initially but version its payload with explicit sales, collections, cash inflows/outflows, refunds, legacy-unattributed and reconciliation sections; do not silently repurpose existing `cash_sales` fields without a compatibility contract.
+- Journal posting endpoints are internal service operations; user-facing UI should call source-document workflows, not create arbitrary debit/credit lines.
+
+### Migration sequence
+
+1. Add Business/Branch/Register identity and membership tables; migrate current store into one synthetic test Business/Branch/Register fixture only.
+2. Add nullable foreign keys to existing source-event tables; no historical financial classification backfill.
+3. Require explicit register context for new register-originated events after the compatible UI/API release; old rows remain unattributed.
+4. Add Refund, Adjustment and RegisterCashMovement source documents with idempotency, approval and audit.
+5. Add journal schema and posting services only after source-event reconciliation tests pass.
+6. Enable reports from source events with dual-run comparisons and reconciliation diffs before switching KPI consumers.
+
 ## 10. Security and authorization
 
 RBAC (#372) must be default-deny and enforced server-side. Permission checks include business/branch/register scope, not only role labels.
