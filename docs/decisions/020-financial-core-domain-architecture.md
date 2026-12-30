@@ -357,16 +357,22 @@ This UX contract is a design constraint for #360/#376/#363/#367/#373/#368, not a
 - Posted journal entries balance; retries do not duplicate; reversal links to original.
 - Closed fiscal period rejects ordinary posting; authorized reopen is audited.
 
-## 12. Open design questions before implementation
+## 12. Proposed baseline decisions and remaining validation
 
-1. **Resolved from source:** current API/DB unit is integer Toman and default UI display is Rial (10:1); the full audit should still check every legacy/report/export boundary before any new conversion feature.
-2. Confirm business timezone source and whether multiple branches may use distinct timezones.
-3. Decide whether the current POS will require an open shift for cash/card-reader collection, and how the active shift is selected for each operator/register.
-4. Finalize event attribution schema (direct foreign key vs collection event).
-5. Define approved revenue recognition policy for discounts, delivery, packaging, tax, voids and returns.
-6. Define refund provider capabilities and approval matrix; no live provider call in this phase.
-7. Decide whether a posted invoice needs a distinct Invoice aggregate in the general-business product or whether Order remains the source document.
-8. Confirm the first accounting vertical and required statutory reports before building a chart of accounts.
+The following baseline decisions are recommended for implementation planning. Statutory tax/accounting treatment and provider-specific refund capabilities still require specialist validation before live operation.
+
+1. **Money unit:** current API/DB is integer Toman and default UI display is Rial (10:1). Preserve stored values; do not convert historical rows. The full audit must still check every report/export boundary before adding new conversion behavior.
+2. **Currency:** current Otragh business remains single-currency IRT/Toman for the first implementation. Currency and scale metadata are explicit in new source documents; multi-currency posting is deferred until FX policy and reporting are approved.
+3. **Timezone:** store event timestamps in UTC. Current restaurant business uses the existing Tehran business-day policy; a future Branch may override timezone, otherwise inherit Business timezone.
+4. **Register requirement:** physical POS cash/card-reader sales and manual cash/POS receipts should require an explicit open register shift once the updated UI/API rollout is ready. During backward-compatible rollout, missing context is recorded as unattributed and excluded from any register's expected cash; no default register is inferred.
+5. **Register attribution schema:** prefer nullable direct `register_shift_id` on direct Payment events, CustomerReceipt source documents, Refund events and RegisterCashMovement. Do not put shift linkage on child `manual_receipt` allocation Payment rows. If future mixed-tender receipts require multiple register events, introduce a dedicated collection-event table then.
+6. **Revenue policy baseline:** invoice item value, discount, delivery/packaging/service fees and tax remain separate source amounts. Discounts reduce net sales; tax is a liability, not revenue; delivery/packaging treatment is configured by business policy. Returns/credit adjustments and cash refunds remain distinct documents.
+7. **Refund policy:** a refund is not complete until actual return evidence is recorded. Manual cash/card refunds require operator/approver, reference/evidence and completed status; gateway refunds require provider-confirmed result. No live refund provider integration is enabled by this ADR.
+8. **Invoice aggregate:** retain Order as the current restaurant sales/invoice aggregate. Evaluate a separate Invoice entity only when a new vertical requires quotes, multiple invoices, recurring/service invoices or a different fulfillment lifecycle.
+9. **First vertical:** use the current restaurant/food-service deployment as the first industry pack over the shared core. Recipe/BOM, ingredients, yield, waste and COGS remain a restaurant pack and must not be hard-coded into the shared financial core.
+10. **Statutory reports:** chart of accounts and tax reports must be validated for the target jurisdiction by a qualified accounting/tax specialist before the system is represented as statutory accounting software.
+
+
 
 ## 13. Acceptance and release boundary
 
