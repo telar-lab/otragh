@@ -1,3 +1,28 @@
+# Staging release gate — authoritative refresh 2026-12-31
+
+## Current exact refs
+- Develop: c6184cece2df249405443a433a3a8a5f5455bffa.
+- deploy/staging: 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0.
+- deploy/production: 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0.
+- Compare Develop → deploy/staging: DIVERGED, 986 ahead / 143 behind; merge base 7a2563019adff4fb4be4410c81bada949dad3f71. No direct merge/broad cherry-pick.
+
+## Current release blockers
+1. #478: npm production audit fails on ws@8.23.1 (high=1, critical=0; GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr; affected <8.23.2). Resolve via dependency/lockfile update and exact-head CI. Do not suppress audit.
+2. #476/#474: POS UI Browser scenario fails in both Chromium/Firefox at persisted invoice contract; subsequent Customer Dossier/Invoice SMS actions were blocked by modal overlay. Fix root cause and deterministic cleanup; do not weaken tests.
+3. #378/#382: local implementation/E2E evidence exists, but Staging behavioral acceptance is pending and cannot be inferred from local CI or Auth-only tests.
+4. #33: owner must provide a fresh screenshot showing the exact currently configured cPanel Staging backend poll/deploy Cron command and original schedule. Existing inventory is historical. No dispatch before this owner gate and exact-SHA approval.
+
+## Release safety
+- Only the official Backend cPanel workflow_dispatch from the exact approved Develop SHA may build/publish Staging.
+- No direct push/merge/cherry-pick to deploy/staging; no Cron/Scheduler/Queue changes.
+- No manual DB migration, write or preflight mutation. phpMyAdmin is read-only.
+- No real payment/refund/settlement or real/bulk SMS.
+- Production and deploy/production remain FROZEN / NO TOUCH.
+- Staging Admin Auth PASS is authentication-only; it does not prove business/payment behavior.
+- No Staging release/deployment occurred in this refresh.
+
+---
+
 # Current Staging Release Gate — 2026-12-31 02:35 +03:30
 
 ## Exact-SHA catalog E2E completion
