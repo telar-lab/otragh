@@ -1,3 +1,12 @@
+
+## Unreleased — accepted financial-core architecture baseline (2026-12-30)
+
+- PR #426 merged ADR-020 at `bc04a2ab2b7854f470821b93025ae81e6b4fc7ea`; exact-head Backend Quality #52754223743 passed. The ADR is the accepted design baseline for #364, covering financial source events, payment/receipt/allocation/refund/void/credit/adjustment boundaries, register/branch attribution, KPI definitions, migration/rollback and regression invariants.
+- Architecture acceptance does not claim that a general ledger, refund/adjustment runtime, register attribution, RBAC or multi-business isolation is implemented.
+- PR #427 / #372 proposes ADR-021 RBAC. It remains a design gate; complete role-to-permission mapping and endpoint inventory are required before acceptance.
+- Sprint 1 sequence: #372 → #360 → #376 → #363 → #367 regression verification → #373/#362 → #368.
+- Staging manifest remains on source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` (build run #52346956274); no new Staging package dispatch/deployment occurred. Production remains FROZEN / NO TOUCH.
+
 ## Unreleased — Receipt idempotency merge and financial-core ADR proposal (2026-12-30)
 
 - PR #424 merged to `develop` at `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`. Receipt idempotency now binds a key to a canonical request fingerprint, rejects changed payload reuse, safely handles legacy rows without fingerprints and covers concurrent identical retries with a dedicated MySQL/InnoDB gate.
