@@ -1412,7 +1412,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
 
   const suffix = browserName + '-' + randomInt(100000, 999999);
   const customerName = 'Local POS UI E2E ' + suffix;
-  const customerPhone = '09' + String(randomInt(100000000, 999999999)).padStart(9, '0');
+  let customerPhone = '';
   const customerAddress = 'نشانی مصنوعی POS UI E2E — فقط Local CI';
   const itemName = 'Local POS UI Item ' + suffix;
   const itemSlug = 'local-pos-ui-' + suffix.toLowerCase();
@@ -1425,6 +1425,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
   const cleanupErrors = [];
 
   const readCustomerByPhone = async () => {
+    if (!customerPhone) return null;
     const result = await adminApi(
       page,
       'GET',
@@ -1459,6 +1460,22 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       throw new Error(apiTargetLabel + ' E2E cannot create its POS UI fixture because no active menu category exists.');
     }
 
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const candidatePhone = '09' + String(randomInt(100000000, 999999999)).padStart(9, '0');
+      const collisions = await adminApi(
+        page,
+        'GET',
+        '/api/v1/admin/customers?search=' + encodeURIComponent(candidatePhone) + '&per_page=20',
+      );
+      if (!(Array.isArray(collisions) ? collisions : []).some((customer) => customer?.phone === candidatePhone)) {
+        customerPhone = candidatePhone;
+        break;
+      }
+    }
+    if (!customerPhone) {
+      throw new Error(browserName + ': could not allocate a unique synthetic customer phone after three collision checks.');
+    }
+
     const createdItem = await adminApi(page, 'POST', '/api/v1/admin/menu/items', {
       name: itemName,
       slug: itemSlug,
@@ -1477,7 +1494,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     }
 
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
+    await page.getByRole('navigation').waitFor({ state: 'visible', timeout: 15000 });
 
     const posNavigation = page.getByRole('navigation').getByRole('button', {
       name: 'ثبت سفارش جدید (POS)',
@@ -1517,7 +1534,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
 
     await page.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
 
-    const itemCard = page.locator('[role="button"]').filter({ hasText: itemName }).first();
+    const itemCard = page.locator('[role="button"]:visible').filter({ hasText: itemName }).first();
     await itemCard.waitFor({ state: 'visible', timeout: 20000 });
     await itemCard.click();
     await page.locator('p').filter({ hasText: itemName }).last().waitFor({
