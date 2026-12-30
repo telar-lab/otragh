@@ -121,6 +121,7 @@ class FakePaymentLinkCallbackTest extends ApiTestCase
         $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
             ->assertNotFound();
 
+        $this->app->detectEnvironment(fn (): string => 'production');
         config(['app.env' => 'production']);
 
         $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
