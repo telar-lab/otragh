@@ -81,6 +81,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const adminAutoLoginTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const adminFailedAttemptsRef = useRef(0);
   const adminLastAttemptedKeyRef = useRef<string>('');
+  const adminLoginSuccessPendingRef = useRef(false);
   const adminLastInputSourceRef = useRef<'type' | 'paste'>('type');
 
   const [adminResetUsername, setAdminResetUsername] = useState('');
@@ -150,6 +151,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setAdminResetCode('');
     setAdminNewPassword('');
     setAdminNewPasswordConfirm('');
+    adminLastAttemptedKeyRef.current = '';
+    adminLoginSuccessPendingRef.current = false;
   };
 
   const handleClose = () => {
@@ -241,6 +244,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   const executeAdminLogin = async (isManual = false) => {
+    // Prevent a second manual/automatic success while the first login is handing off to onSuccess.
+    if (adminLoginSuccessPendingRef.current) return;
+
     if (adminAutoLoginTimerRef.current) {
       clearTimeout(adminAutoLoginTimerRef.current);
       adminAutoLoginTimerRef.current = null;
@@ -273,7 +279,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const adminUser = await adminLogin(resolveAdminLoginUsername(identifier), passwordValue);
       adminFailedAttemptsRef.current = 0;
-      adminLastAttemptedKeyRef.current = '';
+      adminLastAttemptedKeyRef.current = currentAttemptKey;
+      adminLoginSuccessPendingRef.current = true;
       setSuccess(`خوش آمدید، جناب ${adminUser.name}!`);
       setTimeout(() => {
         onSuccess(adminUser);
