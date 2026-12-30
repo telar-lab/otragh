@@ -501,3 +501,12 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - PR #441 scoped read permissions head 68e76caf59981035d966daff19d69f7a1b8f0a9b; CI #52762545525 running.
 - PR #432 docs head 486b11c77e4ed8f56ba6a2ff04fca23ae601a24a; exact-head quality #52761188106 passed; next docs commit requires a new run.
 - No Staging/Production release. #270 closed; #382/#378/#192/#372/#33 remain open for their distinct gates.
+
+
+## Exact-head refresh — 2026-12-30 13:47 UTC
+
+- PR #440 head `4b77bd3e212fd8b2800ad10aa3e72dbd58afee70`; Backend Quality #52762693408 running after business-row lock for last-owner serialization.
+- PR #441 head `bf8abdd47bd4729cf8dd471637b2de9c1bbd0ae0`; Backend Quality #52762912777 running after Pint correction.
+- PR #443 head `63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97`; Backend Quality #52762624822 running.
+- PR #430 head `383fccf8dac10e351c31c90751fbe6e73d17d8f9`; run #52761040475: Chromium passed, Firefox failed because duplicate Admin login success replaced /admin/pos with /admin. Rerun after #443 merge.
+- PR #432 docs head `440f583d730926b7e8c1b60caba72bf5e484e112`; last known passing CI #52761188106 was on an earlier docs head; refresh CI required.
