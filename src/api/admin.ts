@@ -192,7 +192,8 @@ export async function fetchAdminMenuItemDetails(id: string): Promise<ApiMenuItem
   const response = await apiGet<ApiMenuItem | { item?: ApiMenuItem }>(
     `/api/v1/admin/menu/items/${encodeURIComponent(id)}`,
   );
-  const item = 'item' in response ? response.item : response;
+  const wrappedItem = (response as { item?: ApiMenuItem }).item;
+  const item: ApiMenuItem | undefined = wrappedItem ?? (response as ApiMenuItem);
   if (!item || !Array.isArray(item.option_groups)) {
     throw new Error('اطلاعات گزینه‌های فعلی کالا از سرور قابل دریافت نیست.');
   }
