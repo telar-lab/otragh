@@ -56,7 +56,7 @@ Base URL: `/api/v1`
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
-| `GET /customer/profile` | Customer auth | Customer profile, legacy counters and `financial_summary` (`currency`, `order_count`, `order_value`, ledger-confirmed `paid_amount`, `outstanding_amount`, `legacy_pos_unreconciled_amount`). Legacy `total_spent` is not financial truth. `created_at` is included so account join date matches admin CRM |
+| `GET /customer/profile` | Customer auth | Customer profile, legacy counters and `financial_summary` (`currency`, `order_count`, `order_value`, ledger-confirmed `paid_amount`, `outstanding_amount`, `legacy_pos_unreconciled_amount`, `legacy_online_unreconciled_amount`, `legacy_unreconciled_amount`). Legacy `total_spent` is not financial truth. `created_at` is included so account join date matches admin CRM |
 | `PATCH /customer/profile` | Optional `name`, `phone`, `birth_date` (`YYYY-MM-DD` Gregorian); phone change requires OTP | Updated customer; UI may render `birth_date` in the Persian calendar |
 | `GET /customer/addresses` | Pagination | Address collection |
 | `POST /customer/addresses` | `label`, `recipient_name`, `recipient_phone`, `address_line`, optional `postal_code`, `latitude`, `longitude`, `is_default` | Created address |
@@ -220,7 +220,7 @@ Public/customer Card-to-Card invoice links remain a separate flow: receipt submi
 
 `GET /api/v1/orders/{order}/payment-status` is available only to an authenticated customer who owns the order. The endpoint returns the current Payment ledger snapshot and safe retry eligibility. A `trackId` query parameter is correlation data only; it never proves payment.
 
-Customer order list and detail resources include `can_retry_payment`. It is true only when the order is an active Online invoice, no payment is already paid, no active reservation exists, and the latest payment is not review-required/unknown. Card-to-Card orders never qualify for customer Zibal retry. `remaining_amount` is nullable for unreconciled legacy POS tender rows.
+Customer order list and detail resources include `can_retry_payment`. It is true only when the order is an active Online invoice, no payment is already paid, no active reservation exists, and the latest payment is not review-required/unknown. Card-to-Card orders never qualify for customer Zibal retry. `remaining_amount` is nullable for unreconciled legacy POS cash/card-reader and legacy POS-online rows without Payment ledger evidence. Both remain unknown, not paid or confirmed debt, until an operator reconciles them.
 
 The UI must show retry only when `can_retry_payment` is explicitly true. Pending/processing/unknown active attempts are status-check-only. Cross-customer reads return 403.
 
