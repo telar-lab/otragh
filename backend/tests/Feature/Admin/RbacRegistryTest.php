@@ -88,6 +88,28 @@ class RbacRegistryTest extends TestCase
         $this->assertFalse($membership->fresh()->hasPermission('pos.sell'));
     }
 
+    public function test_customer_account_cannot_use_staff_membership_permissions(): void
+    {
+        $this->seed(RbacSeeder::class);
+
+        $business = Business::query()->create([
+            'name' => 'Customer Isolation Test',
+            'code' => 'rbac-customer',
+            'status' => 'active',
+        ]);
+        $customer = User::factory()->create(['role' => UserRole::Customer]);
+        $membership = BusinessMembership::query()->create([
+            'business_id' => $business->id,
+            'user_id' => $customer->id,
+            'status' => 'active',
+            'activated_at' => now('UTC'),
+        ]);
+        $membership->roles()->attach(StaffRole::query()->where('key', 'owner')->value('id'));
+
+        $this->assertFalse($customer->fresh()->hasBusinessPermission($business->id, 'users.manage'));
+        $this->assertFalse($membership->fresh()->hasPermission('users.manage'));
+    }
+
     public function test_permission_resolution_fails_closed_for_unknown_keys_and_inactive_business(): void
     {
         $this->seed(RbacSeeder::class);
