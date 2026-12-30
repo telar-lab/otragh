@@ -30,6 +30,12 @@ export interface ApiAdminOrder {
   customer_name?: string | null;
   customer_phone?: string | null;
   notes?: string | null;
+  delivery_address?: { address_line?: string | null; recipient_name?: string | null; recipient_phone?: string | null } | null;
+  delivery_date?: string | null;
+  delivery_slot_id?: string | null;
+  delivery_type?: 'pickup' | 'delivery' | null;
+  packaging_type?: 'none' | 'simple' | 'special' | null;
+  packaging_fee?: number | null;
   version: number;
   created_at: string | null;
   paid_amount?: number;
@@ -173,7 +179,7 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     customerPhone: o.customer?.phone ?? o.customer_phone ?? '',
     customerCode: o.customer?.customer_code ?? undefined,
     membershipCode: o.customer?.membership_code ?? undefined,
-    customerAddress: '',
+    customerAddress: o.delivery_address?.address_line ?? '',
     items,
     subtotal: o.subtotal,
     discount: o.discount_amount,
@@ -191,6 +197,11 @@ export function mapAdminOrder(o: ApiAdminOrder & { order_items?: any[]; lines?: 
     invoiceEditable: o.invoice_editable,
     createdAt: formatOrderDateTime(o.created_at),
     notes: o.notes ?? undefined,
+    deliveryType: o.delivery_type ?? undefined,
+    packagingType: o.packaging_type ?? undefined,
+    packagingFee: Number(o.packaging_fee ?? 0),
+    preOrderTargetDate: o.delivery_date ?? undefined,
+    preOrderTargetSlot: o.delivery_slot_id ?? undefined,
     rating: o.rating ?? undefined,
     feedback: o.feedback_comment ?? undefined,
     version: o.version,
@@ -323,6 +334,12 @@ export async function createAdminOrder(input: {
   coupon_code?: string;
   discount?: number;
   delivery_fee?: number;
+  delivery_type?: 'pickup' | 'delivery';
+  packaging_type?: 'none' | 'simple' | 'special';
+  packaging_fee?: number;
+  delivery_address?: { label?: string; recipient_name: string; recipient_phone: string; address_line: string };
+  delivery_date?: string;
+  delivery_slot_id?: string;
   notes?: string;
   idempotencyKey: string;
 }): Promise<{ order: Order }> {
