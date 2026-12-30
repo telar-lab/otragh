@@ -1372,3 +1372,14 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - PR #430 current head: `18820028916fb1da770067e5686cf9048cbe3969`; Local Browser E2E **#52759080660** در صف/در حال اجرا و Backend Quality **#52759080595** در حال اجراست. Staging-auth syntax #52759080588 و hosted-runner policy #52759080754 موفق‌اند.
 - PR #432 current head: `814adeb0fe6b5d9a630263d928d70764f7c434bd`; exact-head Backend Quality **#52759093691** در حال اجراست.
 - نتیجه هیچ‌یک از Runهای in-progress هنوز PASS محسوب نمی‌شود. Sprint 0 و Issueهای #378/#192 همچنان OPEN/NOT ACCEPTED؛ Production FROZEN / NO TOUCH.
+
+
+## Snapshot وضعیت Issues و PRها — 2026-12-30 13:27 UTC
+
+- #270 اکنون در GitHub **CLOSED / completed** است (PR #420 merged). Snapshotهای قدیمی که آن را OPEN نشان می‌دهند superseded هستند.
+- #382 همچنان **OPEN / reopened** است؛ PR #424 merged و Backend Quality exact-head #52750169505 و post-merge Develop #52752546813 هر دو PASS هستند. شکاف کد fingerprint رفع شده؛ فقط mock/Staging end-to-end retry acceptance باقی است. هیچ UI idempotency جدیدی لازم نیست.
+- #378 همچنان OPEN؛ PR #436 current head `ccf02e5c0e1d059d480526bbd57b800dfe2fb4d1`, Backend Quality #52759346843 in progress. PR #430 قبلاً race را با E2E بازتولید کرده؛ merge و rerun روی Develop جدید الزامی است.
+- #372 / PR #433 current head `f92733c922c027db9c207e3e57c3c9f7f17d7f22`; exact-head Backend Quality #52759461170 in progress. Index نام‌گذاری کوتاه و Pint operator spacing اصلاح شده؛ runهای قدیمی #52758462625/#52759128722 superseded هستند.
+- #192 / PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; Local Browser E2E #52759080660 و Backend Quality #52759080595 در حال اجرا. Run #52758029598 یک Reorder regression واقعی را نشان داد؛ follow-up #436 در جریان است. #192 همچنان فقط با پوشش کامل invoice/customer/catalog/checkout/payment-link/SMS و release transition پذیرفته می‌شود.
+- #432 docs PR current head `8ac9b4abbbbdce87cc302463d0b2322b60f2e9ca`; exact-head CI #52759244895 in progress.
+- Sprint 0 هنوز NOT ACCEPTED؛ #33 release/QC هنوز باز است. هیچ Staging deployment انجام نشده؛ Production FROZEN / NO TOUCH.
