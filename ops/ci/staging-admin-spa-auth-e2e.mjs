@@ -1259,6 +1259,129 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
 }
 
 
+async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
+  let orderId = null;
+  try {
+    const created = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+      customer_id: fixture.customerId,
+      items: [{
+        menu_item_id: fixture.menuItemId,
+        quantity: 1,
+        options: fixture.optionValueIds.map((value_id) => ({ value_id })),
+      }],
+      payment_method: 'online',
+      settlement_terms: 'deferred',
+      initial_payment: 0,
+      delivery_type: 'pickup',
+      delivery_fee: 0,
+      packaging_type: 'none',
+    }, `payment-link-amount-change-e2e-${browserName}-${randomInt(100000, 999999)}`);
+    const order = created.order ?? created;
+    orderId = Number(order.id);
+    if (!Number.isInteger(orderId) || orderId <= 0 || Number(order.total_amount) <= 0) {
+      throw new Error(`${browserName}: synthetic online invoice was not created with a payable amount.`);
+    }
+
+    const createdLink = await adminApi(
+      page,
+      'POST',
+      `/api/v1/admin/orders/${orderId}/payment-links`,
+      { expires_in_hours: 24, send_sms: false },
+      `payment-link-create-e2e-${browserName}-${randomInt(100000, 999999)}`,
+    );
+    const linkUrl = createdLink.link?.url;
+    if (typeof linkUrl !== 'string' || !linkUrl) {
+      throw new Error(`${browserName}: payment-link creation did not return a public URL.`);
+    }
+    const token = new URL(linkUrl, baseUrl).pathname.split('/').filter(Boolean).at(-1);
+    if (!token || !/^[A-Za-z0-9]{24}$/.test(token)) {
+      throw new Error(`${browserName}: payment-link URL did not contain a valid opaque token.`);
+    }
+
+    await adminApi(page, 'PATCH', `/api/v1/admin/orders/${orderId}`, {
+      version: Number(order.version),
+      reason: 'Automated E2E — change invoice amount after payment-link creation',
+      delivery_fee: 10000,
+    });
+
+    await page.goto(`${baseUrl}/pay/${encodeURIComponent(token)}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30000,
+    });
+    await page.getByText('مبلغ فاکتور پس از صدور این لینک تغییر کرده است', { exact: false })
+      .waitFor({ state: 'visible', timeout: 20000 });
+
+    const publicState = await page.evaluate(async (publicToken) => {
+      const response = await fetch(`/api/v1/payment-links/${encodeURIComponent(publicToken)}`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+      });
+      const payload = response.ok ? await response.json() : null;
+      return {
+        status: response.status,
+        amountChanged: payload?.data?.amount_changed === true,
+        linkStatus: payload?.data?.link_status ?? null,
+        currentAmount: Number(payload?.data?.total_amount),
+        linkSnapshotAmount: Number(payload?.data?.payable_amount),
+      };
+    }, token);
+    if (
+      publicState.status !== 200
+      || !publicState.amountChanged
+      || publicState.linkStatus !== 'amount_changed'
+      || publicState.currentAmount <= publicState.linkSnapshotAmount
+    ) {
+      throw new Error(`${browserName}: public payment page did not expose the changed invoice amount safely: ${JSON.stringify(publicState)}.`);
+    }
+
+    const paymentCtaCount = await page.getByRole('button', { name: /پرداخت آنلاین/ }).count();
+    if (paymentCtaCount !== 0) {
+      throw new Error(`${browserName}: changed-amount payment link still exposes an online payment action.`);
+    }
+
+    const paymentStart = await page.evaluate(async (publicToken) => {
+      const response = await fetch(`/api/v1/payment-links/${encodeURIComponent(publicToken)}/payments`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      return { status: response.status };
+    }, token);
+    if (paymentStart.status !== 409) {
+      throw new Error(`${browserName}: changed-amount payment start was not rejected with HTTP 409.`);
+    }
+
+    const persistedOrderResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}`);
+    const persistedOrder = persistedOrderResponse.order ?? persistedOrderResponse;
+    if (Array.isArray(persistedOrder.payments) && persistedOrder.payments.length !== 0) {
+      throw new Error(`${browserName}: blocked changed-amount payment unexpectedly created a Payment.`);
+    }
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'payment-link-amount-changed',
+      result: 'passed',
+      publicAmountChangedState: true,
+      paymentActionHidden: true,
+      paymentStartRejected: true,
+      noPaymentCreated: true,
+      syntheticDataOnly: true,
+      noProviderRedirectOrRealPayment: true,
+    }));
+  } finally {
+    if (orderId !== null) {
+      await adminApi(page, 'POST', `/api/v1/admin/orders/${orderId}/transitions`, {
+        to_status: 'cancelled',
+        reason: 'Automated E2E cleanup — unpaid synthetic payment-link invoice',
+      }).catch(() => {});
+    }
+    await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 }).catch(() => {});
+  }
+}
+
 async function verifyCustomerOtpLogin(browserName, browserType) {
   const phone = browserName === 'chromium' ? '09110000001' : '09110000002';
   const debugToken = process.env.E2E_DEBUG_TOKEN;
@@ -1808,6 +1931,16 @@ async function runBrowser(name, browserType) {
           const message = error instanceof Error ? error.message : String(error);
           independentScenarioErrors.push(`${name}/customer-receipt-lost-response-retry: ${message}`);
           console.log(JSON.stringify({ browser: name, scenario: 'customer-receipt-lost-response-retry', result: 'failed', message }));
+        }
+      }
+
+      if (reorderFixture !== null) {
+        try {
+          await verifyPaymentLinkAmountChanged(page, name, reorderFixture);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          independentScenarioErrors.push(`${name}/payment-link-amount-changed: ${message}`);
+          console.log(JSON.stringify({ browser: name, scenario: 'payment-link-amount-changed', result: 'failed', message }));
         }
       }
     } else {
