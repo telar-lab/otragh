@@ -925,3 +925,23 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+---
+
+## مرزبندی Browser E2E محلی و Staging — 2026-12-30
+
+### Local PR CI
+- Workflow: `.github/workflows/local-admin-browser-e2e.yml`.
+- API لاراول و SPA در همان GitHub-hosted Runner اجرا می‌شوند؛ دیتابیس MySQL برای هر Job تازه و موقت است.
+- حساب Admin و مشتریان مصنوعی، و درایورهای Fake پرداخت و پیامک استفاده می‌شوند.
+- این مسیر باید در PR اجرا شود و به هیچ Secret مربوط به Staging/Production دسترسی ندارد.
+- Screenshot شکست فقط در همین محیط محلی و با دادهٔ مصنوعی مجاز است؛ HAR خام، Cookie، Session/XSRF Token، OTP، Authorization Header، PII و Trace ممنوع‌اند.
+
+### Protected Staging E2E
+- Workflowهای credentialed Staging فقط روی Revision معتبر `develop` و با Secretهای protected اجرا می‌شوند.
+- در PR event فقط Syntax/Contract validation انجام می‌شود؛ اجرای Browser با Secret روی کد پیشنهادی PR ممنوع است.
+- نتیجه Local CI را به‌عنوان Runtime PASS استیجینگ ثبت نکنید. پس از انتشار Package دقیق، فقط سناریوهای مشخص‌شده را روی همان SHA اجرا و نتیجه را جدا ثبت کنید.
+
+### وضعیت Issue #192
+Local Admin SPA Browser E2E foundation در PR #430 در حال اعتبارسنجی است. حتی پس از PASS این PR، پوشش Browser برای Invoice/Customer/Catalog، Customer OTP/Account، guest-cart merge، exactly-once checkout، Payment Link mock/sandbox، SMS mock و Release identity باید در trancheهای مستقل تکمیل شود. تا پایان این موارد، #192 و Release QC #33 بسته نمی‌شوند.
