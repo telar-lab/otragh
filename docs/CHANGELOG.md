@@ -1854,3 +1854,11 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Staging Admin SPA run #52631769811 succeeded with E2E harness syntax validation passing; authenticated Chromium/Firefox Staging E2E was skipped because PR context has no Staging credentials.
 - No merge, Staging deployment, Production deployment, or Production mutation. Sprint 0 remains unaccepted; Production remains frozen.
 - Next: complete #378 fulfillment metadata API/persistence round-trip and regression, then #269 independent POS-tab browser coverage and financial reconciliation #270/#367.
+
+
+## [Unreleased] — POS fulfillment and Admin scroll regression — 2026-12-30
+
+- PR #390 merged at `56df3725c2e0861827957762fe5a83abfbf3e722` after exact-head Backend quality PASS (#52701856853); POS delivery/packaging snapshot persistence is in develop.
+- #378 remains open; PR #392 adds API create/persistence regression coverage and is awaiting exact-head CI.
+- #381 root cause was a test checking document scrolling instead of the Admin page shell. PR #391 updates the test to check <main> and reacquire live geometry; exact-head CI remains pending/in progress.
+- No Staging release/deployment or Production mutation.
