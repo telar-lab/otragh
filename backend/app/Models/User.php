@@ -85,6 +85,7 @@ class User extends Authenticatable
         return $this->businessMemberships()
             ->where('business_id', $businessId)
             ->where('status', 'active')
+            ->whereNotNull('activated_at')
             ->whereNull('suspended_at')
             ->whereHas('business', static fn ($query) => $query->where('status', 'active'))
             ->whereHas('roles.permissions', static fn ($query) => $query->where('permissions.key', $permissionKey))
