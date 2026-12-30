@@ -1,3 +1,11 @@
+# Changelog — 2026-12-31
+
+## Revalidation of Sprint 0 and Staging release gate
+- Develop HEAD `57100fbc86699a9c9af62e24cfa9257697113023`; exact Backend Quality #52834469096 PASS. PR #466 was docs-only, so Browser E2E did not rerun on this SHA; latest code-bearing Local Browser E2E #52832109099 on `796c17a2bdceb102233e1a525c103122f7027065` PASS in Chromium/Firefox.
+- `deploy/staging` HEAD `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; compare DIVERGED, 980 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge or broad cherry-pick.
+- #378/#382 local browser acceptance remains PASS; Staging acceptance remains pending. #192 and #33 remain OPEN; Sprint 0 is not accepted.
+- No Staging package dispatch/deployment, migration, business/payment mutation, real payment/SMS, or Production operation. Production remains FROZEN / NO TOUCH.
+
 # Changelog — 2026-12-30
 
 ## Payment Link Fake Callback — merged and post-merge verified
