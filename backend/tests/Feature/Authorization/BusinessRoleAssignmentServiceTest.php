@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Authorization\BusinessRoleAssignmentService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use LogicException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -130,6 +131,36 @@ class BusinessRoleAssignmentServiceTest extends TestCase
         $this->expectException(ValidationException::class);
 
         app(BusinessRoleAssignmentService::class)->revokeRole($target, $owner, $actor, 'Attempt to remove final owner');
+    }
+
+    public function test_role_audit_records_cannot_be_updated_or_deleted(): void
+    {
+        $this->seed(RbacSeeder::class);
+        [$business, $owner] = $this->businessAndOwner();
+        $target = $this->membership($business, User::factory()->create(['role' => UserRole::Admin]));
+        $cashier = StaffRole::query()->where('key', 'cashier')->firstOrFail();
+
+        app(BusinessRoleAssignmentService::class)->grantRole($target, $cashier, $owner, 'Immutable audit test');
+        $audit = BusinessRoleAudit::query()->firstOrFail();
+
+        try {
+            $audit->update(['reason' => 'tampered']);
+            $this->fail('Audit updates must throw.');
+        } catch (LogicException $exception) {
+            $this->assertSame('Business role audit records are immutable.', $exception->getMessage());
+        }
+
+        try {
+            $audit->delete();
+            $this->fail('Audit deletion must throw.');
+        } catch (LogicException $exception) {
+            $this->assertSame('Business role audit records are immutable.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('business_role_audits', [
+            'id' => $audit->id,
+            'reason' => 'Immutable audit test',
+        ]);
     }
 
     public function test_role_change_requires_a_reason(): void
