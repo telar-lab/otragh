@@ -200,6 +200,7 @@ final class AdminRolePermissionMatrix
             AdminPermission::CustomersArchive,
             AdminPermission::CustomersMerge,
             AdminPermission::MarketingTransactionalSmsSend,
+            AdminPermission::SettingsBusinessManage,
             AdminPermission::SettingsPaymentManage,
             AdminPermission::SettingsSecurityManage,
             AdminPermission::UsersView,
