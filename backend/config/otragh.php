@@ -7,6 +7,7 @@ return [
     'api' => [
         'version' => env('OTRAGH_API_VERSION', '1.0.0'),
         'minimum_frontend_version' => env('OTRAGH_MIN_FRONTEND_VERSION', '0.0.0'),
+        'rate_limit_per_minute' => (int) env('OTRAGH_API_RATE_LIMIT_PER_MINUTE', 120),
     ],
 
     'monitoring' => [
