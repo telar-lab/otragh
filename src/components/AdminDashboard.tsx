@@ -8132,6 +8132,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </span>
                 </div>
                 <p className="text-[10px] text-rose-700">مقدار پیش‌فرض ۹۰ روز است؛ بازه مجاز ۱۴ تا ۳۶۵ روز. این تنظیم برای همین فروشگاه اعمال می‌شود.</p>
+                <div className="flex items-center gap-3 pt-2 border-t border-rose-200/70">
+                  <label htmlFor="customer-churn-min-orders" className="text-[10px] font-bold text-rose-900">
+                    حداقل تعداد سفارش تکمیل‌شده
+                  </label>
+                  <input
+                    id="customer-churn-min-orders"
+                    type="number"
+                    min={1}
+                    max={100}
+                    step={1}
+                    value={customerChurnMinOrders}
+                    onChange={(e) => setCustomerChurnMinOrders(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
+                    className="w-20 bg-white border border-rose-200 focus:border-rose-500 rounded-xl py-2 px-3 text-xs font-black text-slate-800 outline-none"
+                  />
+                </div>
+                <p className="text-[10px] text-rose-700">فقط مشتریانی که به حداقل این تعداد خرید تکمیل‌شده رسیده‌اند و از آخرین خریدشان بیش از آستانه روز گذشته، در معرض ریزش محسوب می‌شوند.</p>
               </div>
 
               {/* Display Money Unit Selector */}
