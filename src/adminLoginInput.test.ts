@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import {
@@ -121,3 +122,24 @@ describe('Login submission with browser auto-fill (Firefox main profile)', () =>
     assert.equal(preferLiveFieldValue('admin', null), 'admin');
   });
 });
+
+describe('Admin login success hand-off', () => {
+  const authModalSource = readFileSync(new URL('./components/AuthModal.tsx', import.meta.url), 'utf8');
+
+  it('prevents duplicate auto/manual submissions until the successful callback resets the form', () => {
+    assert.match(authModalSource, /if \(adminLoginSuccessPendingRef\.current\) return;/);
+    assert.match(
+      authModalSource,
+      /adminLastAttemptedKeyRef\.current = currentAttemptKey;\s*adminLoginSuccessPendingRef\.current = true;/,
+    );
+    assert.match(
+      authModalSource,
+      /setTimeout\(\(\) => \{\s*onSuccess\(adminUser\);\s*resetForm\(\);\s*\}, 400\);/,
+    );
+    assert.match(
+      authModalSource,
+      /adminLastAttemptedKeyRef\.current = '';\s*adminLoginSuccessPendingRef\.current = false;/,
+    );
+  });
+});
+
