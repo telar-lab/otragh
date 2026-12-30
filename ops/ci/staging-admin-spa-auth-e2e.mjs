@@ -1081,7 +1081,7 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
     }
 
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(() => /^\\/admin(?:\\/[a-z]+)?$/.test(window.location.pathname), null, { timeout: 20000 });
+    await page.waitForFunction(() => /^\/admin(?:\/[a-z]+)?$/.test(window.location.pathname), null, { timeout: 20000 });
 
     // Open a dedicated synthetic customer, not the Reorder fixture customer.
     // This prevents one browser's receipt invoice from becoming the next
