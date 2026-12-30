@@ -4464,23 +4464,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setTimeout(() => setSettingsSaveSuccess(false), 4000);
   });
 
-  // --- UTILITY FILTERS ---
-  const isCustomerChurnRisk = (c: Customer) => {
-    const customerOrders = orders.filter(
-      o => o.status === 'completed' && (o.customerId === c.id || o.customerPhone === c.phone)
-    );
-    if (customerOrders.length <= 3) return false;
+  // Build lifecycle recency once per order collection. This avoids filtering
+  // and sorting the complete order list once for every customer row.
+  const latestCompletedPurchaseByCustomer = useMemo(() => {
+    const latest = new Map<string, number>();
+    for (const order of orders) {
+      if (order.status !== 'completed') continue;
+      const timestamp = parsePersianDateToDate(order.createdAt).getTime();
+      if (!Number.isFinite(timestamp)) continue;
+      const keys = [order.customerId ? String(order.customerId) : '', order.customerPhone || ''].filter(Boolean);
+      for (const key of keys) {
+        const previous = latest.get(key) ?? 0;
+        if (timestamp > previous) latest.set(key, timestamp);
+      }
+    }
+    return latest;
+  }, [orders]);
 
-    const sortedCompleted = [...customerOrders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const latestOrder = sortedCompleted[0];
-    if (!latestOrder) return false;
-
-    const lastOrderDate = parsePersianDateToDate(latestOrder.createdAt);
-    const todayDate = parsePersianDateToDate(getTehranTodayDate());
-    const diffTime = todayDate.getTime() - lastOrderDate.getTime();
-    const diffDays = diffTime / (1000 * 60 * 60 * 24);
-
-    return diffDays > 14;
+  // API lifecycle state is authoritative online; demo/offline mode derives the
+  // same configured day threshold from a single O(orders) aggregate.
+  const isCustomerChurnRisk = (customer: Customer) => {
+    if (isApiConnected) return Boolean(customer.isChurnRisk);
+    const lastPurchase = latestCompletedPurchaseByCustomer.get(customer.id)
+      ?? latestCompletedPurchaseByCustomer.get(customer.phone);
+    if (!lastPurchase) return false;
+    const today = parsePersianDateToDate(getTehranTodayDate()).getTime();
+    return today - lastPurchase > customerChurnDays * 24 * 60 * 60 * 1000;
   };
 
   const filteredCustomers = useMemo(() => {
@@ -4489,7 +4498,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return list.filter(isCustomerChurnRisk);
     }
     return list;
-  }, [customers, customerSearch, crmSearchResults, customerFilter]);
+  }, [customers, customerSearch, crmSearchResults, customerFilter, isApiConnected, latestCompletedPurchaseByCustomer, customerChurnDays]);
 
   const sortedCustomers = useMemo(() => {
     const list = [...filteredCustomers];
@@ -6923,23 +6932,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {paginatedCustomers.map((cust) => {
-                    const isCustomerChurnRisk = (() => {
-                      const customerOrders = orders.filter(
-                        o => o.status === 'completed' && (o.customerId === cust.id || o.customerPhone === cust.phone)
-                      );
-                      if (customerOrders.length <= 3) return false;
-
-                      const sortedCompleted = [...customerOrders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-                      const latestOrder = sortedCompleted[0];
-                      if (!latestOrder) return false;
-
-                      const lastOrderDate = parsePersianDateToDate(latestOrder.createdAt);
-                      const todayDate = parsePersianDateToDate(getTehranTodayDate());
-                      const diffTime = todayDate.getTime() - lastOrderDate.getTime();
-                      const diffDays = diffTime / (1000 * 60 * 60 * 24);
-
-                      return diffDays > 14;
-                    })();
+                    const customerIsChurnRisk = isCustomerChurnRisk(cust);
 
                     return (
                       <tr key={cust.id} className="hover:bg-slate-50">
@@ -6956,7 +6949,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <td className="p-4 font-bold text-slate-900">
                           <div className="flex flex-col gap-1 items-start">
                             <span>{cust.name}</span>
-                            {isCustomerChurnRisk && (
+                            {customerIsChurnRisk && (
                               <span className="inline-flex items-center gap-1 text-[8px] text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded-md font-black animate-pulse">
                                 ⚠️ مشتری غیرفعال (خطر ریزش)
                               </span>
