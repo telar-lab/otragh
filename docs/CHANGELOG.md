@@ -1,3 +1,11 @@
+## Unreleased — PR #457 merged; post-merge Browser E2E verified — 2026-12-30
+
+- PR #457 با squash در Develop ادغام شد: `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`.
+- سناریوی Payment Link `amount_changed` در Local Browser E2E با داده synthetic و Fake provider در Chromium و Firefox PASS است: CTA پنهان، شروع پرداخت HTTP 409 و Payment attempts صفر.
+- Post-merge exact Develop CI: Backend Quality #52814005404 PASS؛ Local Browser E2E #52814005409 PASS؛ Staging Admin SPA Auth #52814005495 PASS (فقط auth-session؛ business/payment scenarios اجرا نشد)؛ hosted-runner policy #52814005750 PASS.
+- Issue #192 باز می‌ماند؛ این فقط یک سناریو را تکمیل می‌کند. Issue #458 برای رفع ناسازگاری Fake Payment callback و تکمیل local-only success flow ایجاد شد.
+- هیچ Staging deployment، پرداخت/SMS واقعی یا Production operation انجام نشده است. Production همچنان FROZEN / NO TOUCH.
+
 ## Unreleased — Payment Link amount-changed Browser E2E — 2026-12-30
 
 - PR #457 روی branch `test/192-payment-link-amount-changed-browser-e2e-2026-12-30` سناریوی Browser E2E برای Payment Link با مبلغ تغییرکرده را اضافه کرد؛ exact head پس از اصلاح Harness: `f9426f13cd8d7210a72bbeeee042a97d2c1919f9`.
