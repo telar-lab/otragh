@@ -480,34 +480,36 @@ async function verifyWorkspaceTabNavigation(page, name) {
     throw new Error(`${name}: closing all POS workspace tabs left persisted drafts behind.`);
   }
 
-  // Verify the real logout/session-boundary integration clears the Admin's
-  // workspace registry and every per-tab draft. These are browser-only
-  // fixtures; the logout request has no order/payment/SMS side effects.
-  const seededSessionKeys = await page.evaluate((adminUserId) => {
-    const encodedId = encodeURIComponent(adminUserId);
-    const workspaceKey = `otragh:admin:workspace:v1:${encodedId}`;
-    const draftPrefix = `otragh:admin:pos-draft:v1:${encodedId}`;
-    window.sessionStorage.setItem(workspaceKey, JSON.stringify({
-      version: 1,
-      updatedAt: Date.now(),
-      tabs: [{ id: 'pos-1', section: 'pos' }, { id: 'pos-2', section: 'pos' }],
-      activeTabId: 'pos-2',
-      isNewTabScreen: false,
-    }));
-    window.sessionStorage.setItem(draftPrefix, JSON.stringify({ fixture: 'logout-cleanup-default' }));
-    window.sessionStorage.setItem(`${draftPrefix}:pos-2`, JSON.stringify({ fixture: 'logout-cleanup-secondary' }));
-    return [workspaceKey, draftPrefix, `${draftPrefix}:pos-2`];
-  }, adminUserId);
-
-  const logoutButton = page.getByRole('button', { name: 'خروج از پنل مدیریت', exact: true });
-  await logoutButton.waitFor({ state: 'visible', timeout: 10000 });
-  await logoutButton.click();
-  await logoutButton.waitFor({ state: 'detached', timeout: 15000 });
-  const retainedSessionKeys = await page.evaluate((keys) =>
-    keys.filter((key) => window.sessionStorage.getItem(key) !== null), seededSessionKeys);
-  if (retainedSessionKeys.length > 0) {
-    throw new Error(`${name}: Admin logout left workspace session state behind: ${JSON.stringify(retainedSessionKeys)}.`);
-  }
+  return async () => {
+    const seededSessionKeys = await page.evaluate((adminUserId) => {
+        const encodedId = encodeURIComponent(adminUserId);
+        const workspaceKey = `otragh:admin:workspace:v1:${encodedId}`;
+        const draftPrefix = `otragh:admin:pos-draft:v1:${encodedId}`;
+        window.sessionStorage.setItem(workspaceKey, JSON.stringify({
+          version: 1,
+          updatedAt: Date.now(),
+          tabs: [{ id: 'pos-1', section: 'pos' }, { id: 'pos-2', section: 'pos' }],
+          activeTabId: 'pos-2',
+          isNewTabScreen: false,
+        }));
+        window.sessionStorage.setItem(draftPrefix, JSON.stringify({ fixture: 'logout-cleanup-default' }));
+        window.sessionStorage.setItem(`${draftPrefix}:pos-2`, JSON.stringify({ fixture: 'logout-cleanup-secondary' }));
+        return [workspaceKey, draftPrefix, `${draftPrefix}:pos-2`];
+      }, adminUserId);
+    
+      const logoutButton = page.getByRole('button', { name: 'خروج از پنل مدیریت', exact: true });
+      await logoutButton.waitFor({ state: 'visible', timeout: 10000 });
+      await logoutButton.click();
+      await logoutButton.waitFor({ state: 'detached', timeout: 15000 });
+      const retainedSessionKeys = await page.evaluate((keys) =>
+        keys.filter((key) => window.sessionStorage.getItem(key) !== null), seededSessionKeys);
+      if (retainedSessionKeys.length > 0) {
+        throw new Error(`${name}: Admin logout left workspace session state behind: ${JSON.stringify(retainedSessionKeys)}.`);
+      }
+    
+    
+    console.log(JSON.stringify({ browser: name, workspaceLogoutCleanup: 'passed' }));
+  };
 
   console.log(JSON.stringify({
     browser: name,
@@ -852,30 +854,7 @@ async function runBrowser(name, browserType) {
     await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
     await usernameField.waitFor({ state: 'detached', timeout: 15000 });
 
-    await verifyWorkspaceTabNavigation(page, name);
-
-    // The workspace test intentionally exercises real logout to prove that
-    // prior-session registry/drafts are removed. Re-authenticate before the
-    // independent Reorder scenario, which requires an authenticated Staging API.
-    await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await usernameField.waitFor({ state: 'visible', timeout: 20000 });
-    await usernameField.fill(username);
-    await passwordField.fill(password);
-    const reloginResponsePromise = page.waitForResponse(
-      (response) => response.url().includes('/api/v1/auth/admin/login'),
-      { timeout: 30000 },
-    );
-    await signInForm.locator('button[type="submit"]').click();
-    const reloginResponse = await reloginResponsePromise;
-    if (reloginResponse.status() !== 200) {
-      throw new Error(`${name}: Admin re-login after workspace logout returned HTTP ${reloginResponse.status()}.`);
-    }
-    await page.waitForResponse(
-      (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
-      { timeout: 30000 },
-    );
-    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
-    await usernameField.waitFor({ state: 'detached', timeout: 15000 });
+    const verifyLogoutCleanup = await verifyWorkspaceTabNavigation(page, name);
 
     try {
       await verifyPosReorder(page, name);
@@ -978,6 +957,10 @@ async function runBrowser(name, browserType) {
     }
     await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
     await usernameField.waitFor({ state: 'detached', timeout: 15000 });
+
+    // Logout is deliberately the final authenticated action so it cannot
+    // invalidate the session needed by independent Reorder and recovery tests.
+    await verifyLogoutCleanup();
 
     if (!injected401 || meRequestCount < 2) {
       throw new Error(`${name}: transient /me 401 was not followed by a confirmation request.`);
