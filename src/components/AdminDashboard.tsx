@@ -3002,8 +3002,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ? { ...reorderCust, address: sourceOrder.customerAddress }
       : reorderCust;
 
-    // Focus/restore the destination workspace first. Restoring it after setting
-    // the copied order used to overwrite the new cart with that tab's stale draft.
+    // Mark initial POS hydration complete before switching tabs. If this is the
+    // first POS tab opened after a reload, the initial-hydration effect otherwise
+    // runs after this handler and restores the empty destination draft over the
+    // reorder state we are about to apply.
+    initialPosWorkspaceHydratedRef.current = true;
+    setPosWorkspaceHydrated(true);
+    // Reorder replaces the destination draft; clear any stale restore warning
+    // or pending guard from the previous workspace snapshot.
+    setPosDraftRestorePending(false);
+    setPosDraftRestoreBlocked(false);
+
+    // Restore the destination workspace first; the new reorder state below must
+    // win over any prior draft stored in that tab.
     focusAdminBrowserTab('pos');
 
     setSelectedCustomerId(reorderContext.customerId);
