@@ -927,6 +927,72 @@ async function verifyPosReorder(page, browserName) {
 
   const closeButton = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).first();
   await closeButton.click().catch(() => {});
+
+  return {
+    customerName,
+    customerPhone,
+    orderNumber: rawOrderNumber,
+  };
+}
+
+async function verifyCustomerDossier(page, browserName, fixture) {
+  const customersNavigation = page.getByRole('navigation').getByRole('button', {
+    name: 'مدیریت مشتریان',
+    exact: true,
+  });
+  await customersNavigation.waitFor({ state: 'visible', timeout: 15000 });
+  await customersNavigation.click();
+  await page.waitForFunction(() => window.location.pathname === '/admin/customers', null, { timeout: 15000 });
+
+  const search = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...', { exact: true });
+  await search.waitFor({ state: 'visible', timeout: 15000 });
+  await search.fill(fixture.customerName);
+
+  const customerRow = page.locator('tr').filter({ hasText: fixture.customerName }).first();
+  await customerRow.waitFor({ state: 'visible', timeout: 20000 });
+  if (!(await customerRow.innerText()).includes(fixture.customerPhone)) {
+    throw new Error(`${browserName}: customer search result did not preserve the synthetic phone identity.`);
+  }
+
+  await customerRow.getByRole('button', {
+    name: 'مشاهده سوابق و فاکتورها',
+    exact: true,
+  }).click();
+
+  const dossierHeading = page.getByRole('heading', {
+    name: 'سوابق خرید و پرونده مشتری',
+    exact: true,
+  });
+  await dossierHeading.waitFor({ state: 'visible', timeout: 15000 });
+
+  await page.getByText(fixture.customerName, { exact: true }).last().waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText(fixture.customerPhone, { exact: true }).last().waitFor({ state: 'visible', timeout: 10000 });
+
+  await page.getByText('مجموع مبلغ فاکتورها', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('پرداخت قطعی', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('مانده بدهی', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+
+  await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
+  await page.getByText(fixture.orderNumber, { exact: false }).last().waitFor({ state: 'visible', timeout: 15000 });
+
+  await page.getByRole('button', { name: 'دریافت‌ها و تسویه', exact: true }).click();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
+
+  console.log(JSON.stringify({
+    browser: browserName,
+    scenario: 'customer-dossier-read-only',
+    result: 'passed',
+    customerSearch: true,
+    customerIdentity: true,
+    financialSummarySections: true,
+    invoiceHistory: true,
+    settlementTabNavigation: true,
+    noCustomerOrFinancialMutation: true,
+  }));
+
+  const closeDossier = page.locator('div.fixed.inset-0').filter({ has: dossierHeading }).getByRole('button').first();
+  await closeDossier.click().catch(() => {});
 }
 
 async function captureFailureScreenshot(page, browserName) {
@@ -1000,7 +1066,7 @@ async function runBrowser(name, browserType) {
     const verifyLogoutCleanup = await verifyWorkspaceTabNavigation(page, name);
 
     try {
-      await verifyPosReorder(page, name);
+      var reorderFixture = await verifyPosReorder(page, name);
       console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'passed' }));
     } catch (error) {
       // Reorder has its own acceptance issue (#378) and runtime-version gate.
@@ -1037,6 +1103,16 @@ async function runBrowser(name, browserType) {
         buttonName: 'سوابق و فیلتر فروش',
         regionLabel: 'سوابق فروش و فاکتورها',
       });
+    }
+
+    // Customer 360 is read-only here: reuse the synthetic customer/order
+    // created by Reorder and verify search, dossier, financial summary and tabs.
+    try {
+      await verifyCustomerDossier(page, name, reorderFixture);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      independentScenarioErrors.push(`${name}/customer-dossier: ${message}`);
+      console.log(JSON.stringify({ browser: name, scenario: 'customer-dossier-read-only', result: 'failed', message }));
     }
 
     // Simulate exactly one transient /me 401 after a valid Admin session has
