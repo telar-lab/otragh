@@ -1,3 +1,51 @@
+# وضعیت مرجع و اولویت اجرایی — ۳۱ دسامبر ۲۰۲۶
+
+> این بخش مرجع زنده و جایگزین Snapshotهای قدیمی‌تر همین فایل است. قبل از هر اقدام، وضعیت واقعی GitHub و CI دوباره بررسی شود.
+
+## وضعیت شاخه‌ها و PRها
+- Develop HEAD: c6184cece2df249405443a433a3a8a5f5455bffa.
+- deploy/staging و deploy/production: 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0.
+- مقایسه: DIVERGED؛ Develop برابر 986 Ahead / 143 Behind؛ merge-base: 7a2563019adff4fb4be4410c81bada949dad3f71. ادغام مستقیم یا cherry-pick گسترده ممنوع.
+- PR #477 مستندسازی: OPEN، head fcc06ddf2f12189c0e233be86b41d0162e1d4fe6؛ Backend Quality #52857395333 به علت npm production audit شکست خورد.
+- PR #476 / Issue #474: OPEN / NOT ACCEPTED؛ head 5dea3c0b66706c494798601882d14af1a8727c31؛ Browser E2E #52856231065 در POS-UI-01D برای Chromium و Firefox FAIL و سپس دو سناریو به علت modal overlay/cleanup FAIL؛ Backend Quality #52856231084 نیز در npm audit FAIL.
+
+## Sprint 0 — Stabilization
+**وضعیت: IN PROGRESS / NOT ACCEPTED.**
+
+| Issue | وضعیت معتبر | گام بعد |
+|---|---|---|
+| #474 / PR #476 | FAIL / OPEN؛ مسیر کامل Quick Customer → POS → reload → invoice از UI هنوز پذیرفته نشده | ریشه mismatch فاکتور persisted را با داده واقعی تست پیدا کن؛ سپس cleanup/isolation مودال‌ها را اصلاح کن؛ assertions حفظ شوند |
+| #478 | OPEN؛ security blocker جدید | ارتقای کنترل‌شده ws از 8.23.1 به نسخه patched >=8.23.2، clean install و audit سبز |
+| #357 | OPEN | بازیابی سفارش مبنا و حفظ options/fulfillment و عدم انتقال پرداخت قدیمی؛ edge cases |
+| #378 | Local PASS؛ Staging BLOCKED/PENDING | version alignment رسمی و fixture قطعی؛ fail-closed حفظ شود |
+| #382 | Local PASS؛ Staging PENDING | mock-data acceptance در نسخه هم‌تراز |
+| #192 | OPEN umbrella | تکمیل ماتریس E2E و پذیرش همه سناریوهای بحرانی |
+| #33 | OPEN release gate | تصویر تازه مالک از Cron دقیق Staging و schedule، سپس release رسمی با SHA دقیق و QC |
+
+ترتیب اجرایی: **#478 → #476/#474 → #357/#378 → #382 → باقی‌مانده‌های #192 → گیت رسمی #33**. موارد وابسته را موازی‌کاری نکن؛ #478 مانع CI سبز و در نتیجه merge ایمن PRهای وابسته است.
+
+### وضعیت شواهد تکمیل‌شده
+- #458: Fake Payment Link callback/verification/replay و amount-changed؛ Local Browser PASS در Chromium/Firefox.
+- #468: Invoice SMS از UI با FakeSmsProvider؛ status/count/provider fake ID/cost=0/no campaign و عدم نمایش CTA پس از void؛ Local Browser PASS.
+- #471: category/item CRUD، sort order، availability، Storefront visibility و persistence پس از reload؛ Local Browser PASS.
+- #378: Reorder Local PASS؛ Staging پذیرش نشده.
+- #382: lost-response retry با همان key و exactly-one Receipt/Allocation در Local PASS؛ Staging پذیرش نشده.
+- #474: POS UI flow هنوز FAIL/NOT ACCEPTED؛ هیچ ادعای تکمیل نکن.
+
+## Sprint 1 — Finance Core و RBAC
+- #364 بسته شد؛ ADR-020 از طریق PR #429 پذیرفته شد. این صرفاً پذیرش معماری است، نه پیاده‌سازی دفترکل یا رفتارهای مالی جدید.
+- #372 باز است؛ ADR-021 معماری RBAC را مستند می‌کند، اما route enforcement، scoped projection/DTO، business/branch/register scope، separation of duties و audit/runtime acceptance کامل نیست.
+- #352 ممیزی جامع Admin/Finance باز است. اجرای child taskها باید با dependency و اولویت‌های ممیزی هماهنگ باشد؛ از توسعه هم‌زمان چند مسیر مالی وابسته خودداری شود.
+- Sprintهای بعدی طبق بخش‌های پایین همین برنامه حفظ می‌شوند؛ هیچ درصد کلی تاریخی بدون مدل وزن‌دهی معتبر بازنشر نشود.
+
+## قاعده درصد پیشرفت
+درصدها را جداگانه گزارش کن: (۱) implementation، (۲) automated evidence، (۳) environment/Staging acceptance. تا زمانی که denominator و وزن‌دهی رسمی تعریف نشده، درصد کلی پروژه اعلام نکن. هر درصد باید فهرست موارد numerator/denominator و SHA مبنا داشته باشد.
+
+## Release / safety
+Production و deploy/production FROZEN / NO TOUCH. Staging dispatch تا ارائه screenshot تازه Cron توسط مالک و عبور از release gate ممنوع. پرداخت فقط Fake/Sandbox؛ SMS فقط Fake در CI یا ارسال موردی با approval مستقل. Cron/secret/env و migration دستی ممنوع. cPanel بدون SSH/Terminal؛ از مالک command line نخواه.
+
+---
+
 # وضعیت معتبر Sprint 0 — ۳۱ دسامبر ۲۰۲۶، ۰۲:۳۵ +۰۳:۳۰
 
 ## تکمیل پوشش Browser کاتالوگ
