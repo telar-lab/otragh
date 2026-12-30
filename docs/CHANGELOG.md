@@ -1,3 +1,12 @@
+## Unreleased — Reorder customer hydration fix merged (2026-12-30)
+
+- PR #404 passed exact-head quality (#52710633101) and merged at `53d202462c378dd670655c6421ec8d47ec44d422`.
+- Reorder now fetches a source customer by ID when it is absent from the current paginated Admin collection; failed hydration stops the operation.
+- Trusted Backend quality #52711098686 and Staging Admin SPA E2E #52711098747 are running/queued. #378 remains open until the real Reorder E2E passes.
+- No final Staging release/deployment or Production mutation.
+
+---
+
 ## Unreleased — Reorder customer hydration fix pending (2026-12-30)
 
 - Trusted Staging E2E #52710056059 passed workspace tabs and provisioned/reused synthetic fixtures, then timed out waiting for the synthetic customer in the loaded/paginated customer UI collection. No payment, SMS or refund was triggered.
