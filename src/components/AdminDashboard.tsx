@@ -85,7 +85,7 @@ import {
   updateAdminCustomer,
   type CustomerSegment,
 } from '../api/adminCustomers';
-import { buildAdminReorderContext, reconcileReorderOptionSelection } from '../api/adminReorderDraft';
+import { buildAdminReorderContext, reconcileReorderOptionSelection, resolveAdminReorderCustomer } from '../api/adminReorderDraft';
 import { mapApiMenuItem } from '../api/mappers';
 import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
 import {
@@ -2978,17 +2978,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       alert(`POS فعلی امکان بازیابی ${fields.join(' و ')} را ندارد. برای جلوگیری از حذف خاموش اطلاعات سفارش مبنا، سفارش مجدد متوقف شد.`);
       return;
     }
-    let reorderCust = customers.find((customer) => customer.id === reorderContext.customerId) ?? null;
-    if (!reorderCust && isApiConnected) {
-      try {
-        // Customer collections are paginated; a valid source-order customer may
-        // not be present in the currently loaded page. Hydrate by ID before
-        // creating the new draft rather than silently losing customer context.
-        reorderCust = await fetchAdminCustomer(reorderContext.customerId);
-      } catch (err) {
-        alert(catalogErrorMessage(err, 'دریافت اطلاعات مشتری سفارش مبنا ناموفق بود؛ سفارش مجدد متوقف شد.'));
-        return;
-      }
+    let reorderCust: Customer | null = null;
+    try {
+      // The paginated in-memory collection may contain a stale object with the
+      // same ID. When API-connected, the source-order customer must always be
+      // resolved from the authoritative server record before restoring POS.
+      reorderCust = await resolveAdminReorderCustomer(
+        reorderContext.customerId,
+        customers,
+        isApiConnected ? fetchAdminCustomer : undefined,
+      );
+    } catch (err) {
+      alert(catalogErrorMessage(err, 'دریافت اطلاعات مشتری سفارش مبنا ناموفق بود؛ سفارش مجدد متوقف شد.'));
+      return;
     }
     if (!reorderCust) {
       alert('مشتری سفارش مبنا در داده‌های فعلی قابل بازیابی نیست؛ سفارش مجدد متوقف شد.');
