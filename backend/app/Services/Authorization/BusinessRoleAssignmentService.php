@@ -2,6 +2,7 @@
 
 namespace App\Services\Authorization;
 
+use App\Models\Business;
 use App\Models\BusinessMembership;
 use App\Models\BusinessRoleAudit;
 use App\Models\StaffRole;
@@ -21,6 +22,7 @@ final class BusinessRoleAssignmentService
         $reason = $this->validatedReason($reason);
 
         return DB::transaction(function () use ($membership, $role, $actor, $reason): bool {
+            Business::query()->lockForUpdate()->findOrFail($membership->business_id);
             $target = BusinessMembership::query()
                 ->with(['business', 'user'])
                 ->lockForUpdate()
@@ -52,6 +54,7 @@ final class BusinessRoleAssignmentService
         $reason = $this->validatedReason($reason);
 
         return DB::transaction(function () use ($membership, $role, $actor, $reason): bool {
+            Business::query()->lockForUpdate()->findOrFail($membership->business_id);
             $target = BusinessMembership::query()
                 ->with(['business', 'user'])
                 ->lockForUpdate()
