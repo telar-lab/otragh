@@ -42,6 +42,8 @@ class StoreAdminOrderRequest extends FormRequest
             'delivery_address.postal_code' => ['sometimes', 'nullable', 'string', 'max:20'],
             'delivery_address.latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
             'delivery_address.longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
+            'delivery_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'delivery_slot_id' => ['sometimes', 'nullable', 'string', 'max:64'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
     }
