@@ -320,3 +320,226 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - Next runtime order: #372 design acceptance → #360 adjustment-backed invoice editing → #376 refund/void/credit separation → #363 partial/reversal reconciliation → #367 regression verification → #373/#362 register and Z-report event accounting → #368 customer statement.
 - Sprint 0 release gates #378/#192/#33 remain open. Staging manifest source is `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` (build run `52346956274`), while Develop was `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`; no Staging package dispatch or deployment occurred.
 - Production remains FROZEN / NO TOUCH. No real financial operations, SMS, backfill, or Production mutation.
+
+
+---
+
+## Superseding RBAC / Browser E2E checkpoint — 2026-12-30 13:06 UTC
+
+- PR #427 merged ADR-021 RBAC design at `e6e3ea24218c0327a2d764c375ed10fbb351da05`; exact-head Backend Quality #52755654216 SUCCESS on `57674b0f50a545d5a5ae4bb30e644b217867252c`. Design includes role-permission matrix and all current Admin API route/controller mappings. No runtime RBAC schema or middleware was introduced.
+- Issue #372 remains open for implementation of the canonical permission registry, membership/role/permission schema, audited grants, service-level default-deny enforcement and direct API allow/deny tests.
+- PR #430 / #192 latest observed head `63a41cda84422520235d5bbf7316a082f78a51bb`: local Admin SPA E2E #52755864037 IN_PROGRESS; Backend Quality #52755863994 IN_PROGRESS; Staging harness #52755863974 SUCCESS; runner policy #52755864172 SUCCESS. A prior local run on `a738b3b3...` failed because the test identifier was not a supported Admin login trigger; the screenshot confirmed customer OTP mode. Later commits corrected the synthetic login trigger. Do not mark the latest run green until its exact-head browser result completes.
+- PR #431 / #428 finance UX protocol #52755799325 IN_PROGRESS. No participant research is claimed; role-based task walkthroughs remain a human validation gate.
+- Staging remains on package source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No release or behavioral Staging acceptance.
+- Next: complete #192 local Admin E2E, implement #372 backend RBAC test-first, then #360/#376/#363 and dependent reporting. Production remains FROZEN / NO TOUCH.
+
+
+## Correction — UX protocol and latest E2E evidence — 2026-12-30 13:09 UTC
+
+- PR #431 / #428 merged the finance UX validation protocol at `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`; exact-head Backend Quality #52755799325 SUCCESS. Human role-based walkthroughs have not occurred; issue #428 remains open.
+- PR #430 / #192 latest observed head `5f8a490e81b3cb50ad905d3784101d4800f28059`: Local Admin SPA E2E #52756541129 IN_PROGRESS, Backend Quality #52756541208 IN_PROGRESS, Staging harness #52756541157 SUCCESS and runner policy #52756541149 SUCCESS. Previous exact head #52755864037 failed at Admin login with HTTP 500; diagnostic steps were added in subsequent commits. Current exact-head browser result is pending.
+- PR #433 / #372 permission catalog tranche latest head `a13dc74c87ba18a946090bbb8bb051ac46e61a32`; Backend Quality #52756672581 IN_PROGRESS. No RBAC runtime enforcement yet.
+- PR #432 docs handoff exact head `64b6782e0ffd52b9e70e367c003bd4dede536336`, Backend Quality #52756240059 SUCCESS; this follow-up records the later #431 merge and exact latest run states.
+
+
+---
+
+## Superseding regression and delivery checkpoint — 2026-12-30 16:42 Asia/Tehran
+
+### Exact repository baseline
+- Develop HEAD: `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`.
+- ADR-020 / #364 and ADR-021 design / #427 are merged design baselines. Runtime RBAC is not yet complete.
+- PR #433 / #372 latest exact head: `26f70207d3e5966e335e0557bd01b041952b776e`; Backend Quality #52757571836 is **IN_PROGRESS**. Earlier runs on superseded heads were cancelled and are not acceptance evidence.
+- PR #430 / #192 exact head: `a843f314dd94de708b24daf5805dd3d3de4f8e26`; Local Admin SPA Browser E2E #52757102387 and Backend Quality #52757102411 are **IN_PROGRESS**. Staging Auth E2E syntax/harness #52757102393 and hosted-runner policy #52757102377 are **SUCCESS**. The browser suite has not reached its Playwright test step yet at this checkpoint.
+- PR #432 documentation branch current head before this update: `8478c58e64fafc1e66b2879889909eb6d4944a76`; its current quality run #52756885450 was still in progress before this documentation refresh.
+
+### Security review addition in #372
+- Code review found inconsistent suspension handling: `BusinessMembership::hasPermission()` previously checked status/business only, while `User::hasBusinessPermission()` also checked `suspended_at IS NULL`.
+- PR #433 now denies membership-level permission when `suspended_at` is set and adds feature regression coverage for active, suspended and inactive-business states plus parity with the User resolver.
+- This is a targeted fail-closed hardening; no route has yet switched to this registry and no existing Admin user received a role. Do not treat PR #433 as complete RBAC.
+
+### Sprint and release status
+- Sprint 0.5 #192 remains in progress; required invoice/customer/catalog/checkout/payment-link/SMS-mock flows are not yet all covered.
+- Sprint 1 #372 remains in progress; route mapping, audited grant/revoke, middleware/service enforcement, record scope and direct API tests remain required.
+- The next financial order remains #360 → #376 → #363 → #367 revalidation → #373/#362 → #368, after RBAC contract completion.
+- Staging manifest remains source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No release dispatch or runtime QC.
+- Production remains FROZEN / NO TOUCH; no live payment/refund, SMS or historical backfill.
+
+
+## Snapshot تکمیلی — 2026-12-30 13:20 UTC
+
+- **#372 / PR #433:** Runtime RBAC foundation در head `4aa92ad55d5e18fd9125929f3d3eb7306c4a13bc`. Run قبلی #52757571836 به علت دو مورد Pint fail شد؛ style اصلاح شده و exact-head run #52758007400 در صف است. هنوز merge یا پذیرش Issue انجام نشده.
+- دامنه فاز فعلی: permission/role catalog typed، default matrix، schema برای Business/Membership/StaffRole/Permission، seeder idempotent و resolver صریح membership. هیچ کاربر قدیمی به Owner تبدیل نمی‌شود و هیچ Admin route هنوز به permission middleware منتقل نشده. فازهای بعدی شامل audited grants، migration mapping با تأیید مالک، route-by-route enforcement، mixed DTO field redaction، UI capability manifest، branch/register scope و direct API matrix tests هستند.
+- **#192 / PR #430:** head `410dbda756d5ab6a75fa41e380074ee0e050018e`; Local Browser E2E run #52758029598 و Backend Quality #52758029991 در حال اجرا هستند. Staging auth syntax #52758029651 و runner-policy #52758029635 PASS هستند؛ اینها جایگزین Browser E2E محلی نیستند.
+- اجرای Local E2E قبلی روی SHAهای superseded به‌علت concurrency لغو شد؛ نتیجه آن‌ها نه PASS و نه regression failure محسوب نمی‌شود.
+- PR #432 مستندات با Snapshot جدید به‌روزرسانی شد؛ commit docs `15a0f04b074a135622bd1ea0ed3485111e8cde5f`. exact-head quality مجدداً لازم است.
+- ترتیب معتبر Sprint 0 و Sprint 1 حفظ می‌شود. هیچ Staging release/deployment یا Production mutation انجام نشده؛ Production FROZEN / NO TOUCH.
+
+
+## Reorder hydration race — 2026-12-30 13:22 UTC
+
+- Local isolated Browser E2E #52758029598 on PR #430 SHA `410dbda756d5ab6a75fa41e380074ee0e050018e` failed in Reorder. The API source order had the expected delivery, packaging, address and option snapshot; Chromium's new draft lost those fields after first navigation to POS. Other Chromium checks in the run (workspace isolation, persistence/cleanup, desktop/mobile table scrolling, logout cleanup) passed. Firefox's next scenario timed out after the preceding browser flow.
+- Root cause: first-time POS hydration effect can run after `handleAdminReorder` and restore an empty destination draft over the newly copied reorder state.
+- Follow-up PR #436, head `ec42a3974d8cdae91664e267b77ed08f527aa9d9`, marks initial hydration complete and enables draft persistence before programmatic POS navigation. Exact-head Backend Quality #52758751968 is running.
+- Required proof: merge only after exact-head quality passes, then rerun PR #430 against the updated Develop SHA and require Reorder PASS in Chromium and Firefox. #378/#192 remain open.
+- No payment, receipt, refund, SMS, Staging deployment or Production mutation occurred.
+
+
+## RBAC MySQL migration fix and current exact-head runs — 2026-12-30 13:24 UTC
+
+- PR #433 run #52758462625 failed only after the backend suite passed 482 tests / 3,198 assertions; MySQL rejected the generated unique index name for `business_membership_roles` (identifier >64 chars).
+- The migration now names the pivot unique index `bm_role_unique`; commit `5818f92003427cf7b887f16e5c74948807a35ded`. Exact-head run #52758943987 is in progress.
+- PR #436 current head `11741684a097cc7f1623982c1c50875fb105c2e3`; exact-head Backend Quality #52758900340 is in progress.
+- PR #430 current head `b826334ed777a5fe088a2e92f2e90243481f015e`; Local Browser E2E #52758762942 and Backend Quality #52758762919 are in progress. Previous Local E2E #52758029598 failed the Reorder hydration scenario and supplied the root-cause evidence recorded above.
+- PR #432 docs head `797a87ed0e83d055811712ce3bb59f7310eea85c`; exact-head Backend Quality run must be refreshed after this documentation commit.
+- No Staging/Production release or real financial/SMS action.
+
+
+## Latest exact-head refresh — 2026-12-30 13:25 UTC
+
+- PR #433 current head `f0225aa7c8727ce645ef11dfc816c74134dafb36`; exact-head Backend Quality #52759128722 is running. Migration's pivot unique index uses explicit short name `bm_role_unique`; previous runs on earlier heads are superseded/cancelled.
+- PR #436 current head `11741684a097cc7f1623982c1c50875fb105c2e3`; exact-head Backend Quality #52758900340 is running. Includes hydration ordering fix plus `src/adminReorder.test.ts` regression assertion.
+- PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; Local Browser E2E #52759080660 is pending/in progress and Backend Quality #52759080595 is running. Staging-auth syntax #52759080588 and hosted-runner policy #52759080754 passed.
+- PR #432 current head `814adeb0fe6b5d9a630263d928d70764f7c434bd`; exact-head Backend Quality #52759093691 is running.
+- No current run is treated as PASS until its exact head and final conclusion are verified.
+
+
+## Issue state reconciliation — 2026-12-30 13:27 UTC
+
+- #270 is **CLOSED / completed** in GitHub after PR #420; historical snapshots calling it OPEN are superseded.
+- #382 remains **OPEN / reopened**. PR #424 is merged and exact-head + post-merge Backend Quality passed (#52750169505, #52752546813); only mock/Staging end-to-end retry acceptance remains.
+- #378 remains OPEN. PR #436 current head `ccf02e5c0e1d059d480526bbd57b800dfe2fb4d1`, Backend Quality #52759346843 running.
+- #372 PR #433 current head `f92733c922c027db9c207e3e57c3c9f7f17d7f22`, Backend Quality #52759461170 running; prior MySQL index/Pint failures are superseded by fixes on the current head.
+- #192 PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; Local E2E #52759080660 and Backend Quality #52759080595 running. Earlier #52758029598 exposed the Reorder hydration race; #436 is its follow-up.
+- #432 docs PR current head `8ac9b4abbbbdce87cc302463d0b2322b60f2e9ca`, Backend Quality #52759244895 running.
+- Sprint 0 and release #33 remain not accepted; no Staging deployment. Production FROZEN / NO TOUCH.
+
+
+## Firefox first-POS activation failure — 2026-12-30 13:29 UTC
+
+- PR #430 Local Browser E2E run #52759080660: Chromium workspace/POS isolation, reorder restoration, desktop/mobile table scrolling and logout cleanup all PASS. The #378 hydration race is no longer reproduced in Chromium.
+- Firefox failed before workspace scenarios: clicking the POS sidebar created a POS tab, but the selected tab/path remained Dashboard at `/admin`; expected `/admin/pos`.
+- PR #430 diagnostic commit `a96b24eff2cce362a08b0e3219bb01c449f10157` traces history push/replace and SPA route events and captures non-PII sidebar state. New exact-head run is required. Do not treat this as an app fix or weaken the assertion until route trace identifies the failure stage.
+- #378 remains open pending PR #436 quality and cross-browser proof; #192 remains open pending full browser coverage. No Staging deploy.
+
+
+## Merge record — 2026-12-30 13:36 UTC
+
+- PR #436 merged at `fd49e3b3b4b0e1d318aae6a394449c223b2b4cb6`; exact-head quality #52759346843 SUCCESS.
+- PR #433 merged at `64586dff238a6d85a1fbaf483e89d86282f66a00`; exact-head quality #52759857831 SUCCESS. #372 remains open: no route enforcement; scoped read/DTO permissions, separation-of-duties and audited membership lifecycle remain.
+- PR #437 merged at `952f94541d044543b8c54fad35abf727e648d259`; exact-head quality #52760094575 SUCCESS. Route event listeners now register in layout effect. Post-merge Develop Backend Quality #52760753228 is running.
+- PR #430 current head `553caf0c2a2f272792337418b116d2bd401716ec`; Local Browser E2E #52760949454 and Backend Quality #52760949436 running. It carries the product fixes for E2E validation; no final browser result yet.
+- PR #432 docs head `3d03dd318461e540f4c4f35e2ccb7031fb1ec6cd`; exact-head Backend Quality #52760021777 SUCCESS.
+- #270 closed; #382, #378, #192 and #33 remain open for their distinct acceptance gates. No Staging deploy; Production FROZEN / NO TOUCH.
+
+---
+
+## Authoritative continuation checkpoint — 2026-12-30 16:55 Asia/Tehran
+
+### Develop baseline and merged fixes
+- Develop HEAD: `952f94541d044543b8c54fad35abf727e648d259`.
+- PR #436 / #378 merged at `fd49e3b3b4b0e1d318aae6a394449c223b2b4cb6`: first-POS hydration race fix, per-tab persistence enablement and stale restore guard cleanup. Exact-head Backend Quality #52759346843 passed. Post-merge quality was subsequently superseded by later Develop runs; latest relevant post-merge run #52760753228 is in progress.
+- PR #433 / #372 Phase 1 merged at `64586dff238a6d85a1fbaf483e89d86282f66a00`: typed role/permission catalog, role matrix and explicit business membership persistence. Exact-head Backend Quality #52759857831 passed. No route enforcement or existing-user role assignment is included.
+- PR #437 / #269 merged at `952f94541d044543b8c54fad35abf727e648d259`: useAppRoute listener registration moved to useLayoutEffect after Firefox E2E screenshot showed first workspace navigation could lose the approutechange event. Exact-head Backend Quality #52760094575 passed. #269 was reopened because browser acceptance exposed the regression; it remains open pending E2E.
+
+### Active PRs and exact evidence
+- **#438 / #372 Phase 2 middleware foundation:** branch `feat/372-business-permission-middleware`, head `81cfc6e392e03b86497c2dccf0b1f6aa0f106c82`. Backend Quality #52760705810 has passed frontend typecheck/unit/build, backend quality, MySQL idempotency, receipt concurrency and payment reservation gates; MySQL-backed session persistence is in progress at this checkpoint. The middleware requires an explicit route-bound business or X-Business-Id context and fails closed. It is intentionally not applied to existing Admin routes yet: controlled Owner bootstrap and frontend business-context selection must precede rollout.
+- **#430 / #192 Local Browser E2E foundation:** latest branch head `383fccf8dac10e351c31c90751fbe6e73d17d8f9`; latest Local Admin SPA Browser E2E run #52761040475 is pending. The branch now includes merged Develop Reorder and route-listener fixes, and the POS locator uses the actual complete accessible name. Earlier run #52759978584 failed before navigation because the locator searched for an exact incomplete accessible name; that was a harness selector mismatch, not a new product failure. The earlier run #52759080660 did pass Chromium Reorder and exposed Firefox's first route event race, now fixed in #437.
+- **Develop post-merge quality:** run #52760753228 is in progress. Do not claim post-merge pass until completion.
+
+### Remaining sprint sequence
+1. Complete #192 Local Browser E2E foundation, then extend the same harness to the remaining acceptance flows (invoice/customer/catalog/checkout/payment-link/SMS mock); keep #192 open until full acceptance.
+2. Complete #372 middleware, controlled Owner bootstrap/business context, audited grant/revoke, route/service permission mapping, direct API allow/deny and cross-business scope tests.
+3. Continue #360 → #376 → #363 → #367 revalidation → #373/#362 → #368.
+4. Sprint 2: #366 → #374 and #358 → #359; Sprint 3: #370 → #369; Sprint 4: #371; Sprint 5: #352 and final #192/#33 acceptance.
+
+### Release boundary
+- Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging dispatch, deployment, migration or behavioral QC has occurred.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/refund, SMS/campaign send or historical backfill.
+
+---
+
+## Superseding sprint checkpoint — 2026-12-30 17:05 Asia/Tehran
+
+### Merged Develop baseline
+- Develop HEAD: `8bc506e562fb6fe7f5259a53790e9bfa37825b53`.
+- PR #436 / #378: first-POS hydration/persistence race fix merged; exact-head Backend Quality #52759346843 passed.
+- PR #433 / #372 Phase 1: RBAC permission/role catalog and explicit membership registry merged; exact-head Backend Quality #52759857831 passed.
+- PR #437 / #269: pre-paint route event subscription hardening merged; exact-head Backend Quality #52760094575 passed. Later Firefox trace proved this was not sufficient for the observed late /admin overwrite; do not claim #269 fixed yet.
+- PR #438 / #372 Phase 2 middleware foundation: explicit business-scoped permission middleware merged; exact-head Backend Quality #52760705810 passed. Post-merge Develop Backend Quality #52761274476 passed.
+
+### Active PRs
+- **#441 / #372 Phase 2A:** scoped read permission matrix. Latest head `68e76caf59981035d966daff19d69f7a1b8f0a9b`; Backend Quality #52762545525 in progress after a Pint-only failure was corrected. The change removes broad customer/order read permissions from operational roles and adds narrow projection-specific capabilities; no route enforcement is included yet.
+- **#440 / #372 Phase 3:** immutable role audit ledger, grant/revoke service and dry-run-first explicit Owner bootstrap command. Latest head `4b77bd3e212fd8b2800ad10aa3e72dbd58afee70`; Backend Quality #52762693408 in progress after Pint import issues were corrected. The command has not been run; no existing Admin user has been assigned Owner.
+- **#443 / #269 and #192:** duplicate Admin login success prevention. Latest head `63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97`; Backend Quality #52762624822 pending. Root cause: AuthModal cleared the successful attempt key before its 400ms success hand-off completed, allowing auto/manual duplicate login and a second success callback to replace /admin/pos with /admin.
+- PR #442 was closed as a less precise duplicate; PR #443 is the canonical login race fix.
+- **#430 / #192:** Local Admin SPA Browser E2E foundation. Latest exact head at last completed run `383fccf8dac10e351c31c90751fbe6e73d17d8f9`; run #52761040475 failed in Firefox after route trace showed successful push to /admin/pos followed by late replacement to /admin. Chromium passed the complete currently implemented scenario, including Reorder hydration, source-order safety, POS persistence, table scrolling and logout cleanup. Re-run after PR #443 merges and the branch is synchronized with Develop.
+
+### Remaining #372 sequence
+1. Merge #441 after exact-head CI; keep role read capabilities narrow and projection-scoped.
+2. Merge #440 after exact-head CI; bootstrap command remains dry-run by default and must not be executed without an explicit user-provided Admin user ID and approval.
+3. Add controlled Owner/business bootstrap only after operator selection; then expose a current-business context contract to the Admin SPA.
+4. Map route/service permission keys, enforce them on Admin API endpoints, add direct API allow/deny and cross-business scope tests. Do not blanket-enable middleware before the initial Owner and business context are established.
+
+### Remaining #192/#269 and next finance work
+- Merge #443 after exact-head CI; synchronize PR #430 with latest Develop and rerun Chromium + Firefox. #269 stays open until both pass.
+- #192 remains open beyond this foundation: full customer/invoice/catalog/checkout/payment-link/SMS-mock flows are still required.
+- After #192/#372 gates: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368; then Sprint 2 #366/#374 and #358/#359, Sprint 3 #370/#369, Sprint 4 #371, Sprint 5 #352 and final #192/#33 acceptance.
+
+### Release boundary
+- Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment, migration or behavioral QC.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/refund, SMS/campaign send or historical backfill.
+
+
+## Duplicate Admin login route reset and current parallel slices — 2026-12-30 13:45 UTC
+
+- PR #430 run #52761040475: Chromium passed Reorder/workspace/scroll/logout. Firefox trace proves the POS route was pushed and event emitted, then a later replaceState to /admin reset the active workspace.
+- Root cause: AuthModal's successful auto-login clears the attempt key before its delayed success hand-off/reset; an automatic or manual duplicate login can schedule a second onSuccess and replace the POS route.
+- PR #443 head 63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97; exact-head Backend Quality #52762624822 running. Fix adds a success-pending guard and holds the attempt key until resetForm.
+- PR #438 merged business-scoped permission middleware foundation; no current route enforcement.
+- PR #440 audited role grant/revoke + explicit Owner bootstrap head 4b77bd3e212fd8b2800ad10aa3e72dbd58afee70; CI #52762693408 running. Shared business-row lock added to serialize last-owner invariant; bootstrap remains dry-run by default.
+- PR #441 scoped read permissions head 68e76caf59981035d966daff19d69f7a1b8f0a9b; CI #52762545525 running.
+- PR #432 docs head 486b11c77e4ed8f56ba6a2ff04fca23ae601a24a; exact-head quality #52761188106 passed; next docs commit requires a new run.
+- No Staging/Production release. #270 closed; #382/#378/#192/#372/#33 remain open for their distinct gates.
+
+
+## Exact-head refresh — 2026-12-30 13:47 UTC
+
+- PR #440 head `4b77bd3e212fd8b2800ad10aa3e72dbd58afee70`; Backend Quality #52762693408 running after business-row lock for last-owner serialization.
+- PR #441 head `bf8abdd47bd4729cf8dd471637b2de9c1bbd0ae0`; Backend Quality #52762912777 running after Pint correction.
+- PR #443 head `63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97`; Backend Quality #52762624822 running.
+- PR #430 head `383fccf8dac10e351c31c90751fbe6e73d17d8f9`; run #52761040475: Chromium passed, Firefox failed because duplicate Admin login success replaced /admin/pos with /admin. Rerun after #443 merge.
+- PR #432 docs head `440f583d730926b7e8c1b60caba72bf5e484e112`; last known passing CI #52761188106 was on an earlier docs head; refresh CI required.
+
+---
+
+## Latest execution handoff — 2026-12-30 17:15 Asia/Tehran
+
+### Develop baseline
+- Develop HEAD: `a46ff119a470350f5a0346f16ab7fc037e3d218b`.
+- PR #436 / #378 merged: first-POS hydration and per-tab persistence fix.
+- PR #433 / #372 Phase 1 merged: permission/role registry and explicit membership schema.
+- PR #437 / #269 merged: pre-paint route event subscription hardening. This is not sufficient by itself for the observed late route reset.
+- PR #438 / #372 Phase 2 middleware merged: explicit business-scoped permission middleware, direct API allow/deny tests; Develop quality #52761274476 passed.
+- PR #443 / #192 and #269 merged at `54fc5f6af9b86520aa94c4854e8c807e24e7fec3`: AuthModal duplicate Admin login success guard. Exact-head Backend Quality #52762624822 passed, including MySQL idempotency, receipt concurrency, payment reservation and session persistence gates. The successful attempt key and pending guard remain set through the 400ms hand-off, preventing a second auto/manual success callback.
+
+### Active PRs
+- **#441 / #372 Phase 2A:** scoped read permission matrix merged at `a46ff119a470350f5a0346f16ab7fc037e3d218b` after exact-head Backend Quality #52762912777 passed. Operational roles now receive narrow customer/order projection capabilities rather than broad read permissions. No route mapping or resource projection implementation yet.
+- **#440 / #372 Phase 3:** immutable role audit ledger, grant/revoke service and dry-run-first explicit Owner bootstrap. Latest head `991907e436b05eea92ea6c69f9542f60a70dd7dd`; Backend Quality #52763165144 is in progress. Previous run identified Pint/PHPStan issues; import order, unused import, final newline and nullsafe output have been corrected. The command has not been run; no existing Admin user is assigned Owner.
+- **#430 / #192:** latest head `ab7e32462132ca7cee5cecbfc96cf6b5b14eef0b`; Local Admin SPA Browser E2E #52763251132 and Backend Quality #52763251175 are in progress. The branch now includes merged Develop AdminDashboard, route listener and duplicate-login fixes, plus the corrected POS accessible-name locator. Do not infer pass until both browsers finish.
+- **Develop post-merge quality:** run #52763347842 is in progress after PR #441 merge.
+
+### #269 Firefox route diagnosis
+- The Firefox trace showed a successful push to /admin/pos followed by a late replace to /admin.
+- PR #442 was closed as a less precise duplicate. PR #443 fixed the actual cause: duplicate Admin login success callbacks during the delayed success hand-off.
+- #269 remains open until the synchronized #430 Browser E2E passes in Chromium and Firefox.
+
+### #372 remaining work
+- The permission catalog/matrix, explicit middleware and audited role management/bootstrap are separate phases. Existing Admin routes are not blanket-switched yet.
+- After #440 merges, the remaining work is controlled initial Owner selection (command is dry-run by default and not executed), Admin business-context selection, route/service permission mapping, redacted projection endpoints, record/register scoping, separation-of-duties and direct API cross-business tests.
+- No existing user has been silently promoted; no membership backfill or bootstrap has run.
+
+### Release and next sprint
+- #192 is still a foundation only; customer/invoice/catalog/checkout/payment-link/SMS-mock flows remain in its acceptance matrix.
+- After #192/#372 gates: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368; then Sprint 2 #366/#374 and #358/#359, Sprint 3 #370/#369, Sprint 4 #371, Sprint 5 #352 and final #192/#33 acceptance.
+- Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment/QC. Production remains FROZEN / NO TOUCH.
