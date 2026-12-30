@@ -147,3 +147,23 @@ Production must remain untouched. No real SMS, payment, refund, settlement, data
 - Exact-head Backend quality [#52631279771](https://github.com/telar-lab/otragh/actions/runs/52631279771): **PASS, all 22 steps**. This exact PR head passed type-check, unit tests, production build, backend quality, MySQL idempotency/replay, payment concurrency, Admin session persistence and dependency audit.
 - Exact-head Staging Admin SPA [#52631279762](https://github.com/telar-lab/otragh/actions/runs/52631279762): workflow **SUCCESS**; E2E harness syntax **PASS**; authenticated Chromium/Firefox Staging E2E **SKIPPED** (no Staging credentials in pull_request context).
 - This report synchronization itself advances the PR head; the new report-only head must receive its own exact-SHA CI check before merge. No code change is implied by this report-only commit.
+
+
+## Exact-head CI confirmation — 2026-12-30 (continuation)
+
+The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb3175310b91ccd864373` have now completed:
+
+- Backend quality run [#52631769767](https://github.com/telar-lab/otragh/actions/runs/52631769767): **SUCCESS — all 22 quality steps passed**, including GitHub-hosted runner policy, fail-closed Staging release gate, committed-secret scan, ephemeral MySQL readiness, frontend type-check, frontend unit tests, production build, backend quality, MySQL/InnoDB idempotency/replay, payment reservation concurrency, Admin session cookie persistence, and production dependency audit.
+- Staging Admin SPA run [#52631769811](https://github.com/telar-lab/otragh/actions/runs/52631769811): **workflow SUCCESS**; E2E harness syntax validation **PASS**; authenticated Chromium/Firefox Staging E2E **SKIPPED** because pull_request context has no Staging credentials. This is not authenticated browser acceptance.
+- This confirms CI for `f1339d6f45b1eeeb56abb3175310b91ccd864373` only. Any subsequent commit, including this documentation synchronization, requires new exact-head CI.
+- PR #387 remains OPEN / DRAFT / unmerged. No Staging or Production deployment; Production remains FROZEN / NO TOUCH.
+
+### Immediate continuation / blocking work
+
+1. Continue #378 from the API contract and persistence gap: preserve `delivery_address`, delivery date/slot, `order_type`, packaging, delivery fee and notes through API DTO → validation → backend persistence/resource → frontend mapper → POS draft/reorder. Do not invent semantics or reuse payment/receipt/discount history. Add database-backed and API round-trip tests plus invalid/legacy-data fail-closed cases.
+2. Prove independent POS drafts in #269 with a behavioral authenticated browser test across 2–3 tabs, refresh, tab close, logout/user isolation and corrupted/expired storage.
+3. Reconcile #270/#367 financial event semantics (partial allocation, reversals, legacy unknown tender, date boundaries) before claiming finance acceptance.
+4. Run authenticated Staging Chromium/Firefox E2E only through the trusted Develop/Staging workflow after merge/release gates; physical touch/drag QA remains separate. No Staging dispatch is authorized by this snapshot.
+5. Keep #360/#372/#373/#376 in their planned independently reviewable workstreams; no silent settlement edits, refund/void conflation, UI-only RBAC or order-total-based Z reconciliation.
+
+**Current accepted evidence boundary:** exact-head CI green; authenticated Staging E2E not run; Sprint 0 not accepted; no merge/deployment; Production untouched.
