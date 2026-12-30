@@ -490,3 +490,12 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - PR #441 / #372 Phase 2A: narrow customer/order read permissions. Head 68e76caf59981035d966daff19d69f7a1b8f0a9b; CI #52762545525 running. Broad customer/order permissions removed from narrow roles; dedicated redacted projection routes are still only specified, not implemented.
 - PR #443 / #192: duplicate Admin login success route reset. Head 63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97; CI #52762624822 running. Root cause confirmed by Firefox trace: successful first POS navigation is overwritten by a second AuthModal login success that replaces route to /admin.
 - PR #430 / #192: previous Local E2E #52761040475 passed Chromium Reorder/workspace/scroll/logout and failed Firefox route activation; rerun is blocked on PR #443 merge. Full invoice/customer/catalog/checkout/payment-link/SMS coverage remains outstanding.
+
+
+### Exact-head refresh — 2026-12-30 13:47 UTC
+
+- #372 Phase 2B PR #440 head `4b77bd3e212fd8b2800ad10aa3e72dbd58afee70`; Backend Quality #52762693408 running.
+- #372 Phase 2A PR #441 head `bf8abdd47bd4729cf8dd471637b2de9c1bbd0ae0`; Backend Quality #52762912777 running.
+- #192 auth duplicate-success fix PR #443 head `63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97`; Backend Quality #52762624822 running.
+- #192 local Browser E2E PR #430 remains at head `383fccf8dac10e351c31c90751fbe6e73d17d8f9`; Chromium pass / Firefox duplicate-login route reset failure. Rerun after #443 merge.
+- PR #432 docs head `440f583d730926b7e8c1b60caba72bf5e484e112`; exact-head CI must be refreshed after the current docs update.
