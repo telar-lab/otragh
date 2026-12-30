@@ -374,3 +374,12 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - اجرای Local E2E قبلی روی SHAهای superseded به‌علت concurrency لغو شد؛ نتیجه آن‌ها نه PASS و نه regression failure محسوب نمی‌شود.
 - PR #432 مستندات با Snapshot جدید به‌روزرسانی شد؛ commit docs `15a0f04b074a135622bd1ea0ed3485111e8cde5f`. exact-head quality مجدداً لازم است.
 - ترتیب معتبر Sprint 0 و Sprint 1 حفظ می‌شود. هیچ Staging release/deployment یا Production mutation انجام نشده؛ Production FROZEN / NO TOUCH.
+
+
+## Reorder hydration race — 2026-12-30 13:22 UTC
+
+- Local isolated Browser E2E #52758029598 on PR #430 SHA `410dbda756d5ab6a75fa41e380074ee0e050018e` failed in Reorder. The API source order had the expected delivery, packaging, address and option snapshot; Chromium's new draft lost those fields after first navigation to POS. Other Chromium checks in the run (workspace isolation, persistence/cleanup, desktop/mobile table scrolling, logout cleanup) passed. Firefox's next scenario timed out after the preceding browser flow.
+- Root cause: first-time POS hydration effect can run after `handleAdminReorder` and restore an empty destination draft over the newly copied reorder state.
+- Follow-up PR #436, head `ec42a3974d8cdae91664e267b77ed08f527aa9d9`, marks initial hydration complete and enables draft persistence before programmatic POS navigation. Exact-head Backend Quality #52758751968 is running.
+- Required proof: merge only after exact-head quality passes, then rerun PR #430 against the updated Develop SHA and require Reorder PASS in Chromium and Firefox. #378/#192 remain open.
+- No payment, receipt, refund, SMS, Staging deployment or Production mutation occurred.
