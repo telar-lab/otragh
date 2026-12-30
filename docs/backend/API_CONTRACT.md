@@ -105,7 +105,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
-| `GET /admin/customers` | `search`, `segment=all|birthday_today|inactive|churn`, date filters, pagination; `sort=created_at|name|total_orders|total_spent|last_purchase_at`, `direction=asc|desc` | Paginated customer summaries include server-derived `last_purchase_at` (latest completed order) and `is_churn_risk`; churn filter and badge share the store's configured threshold |
+| `GET /admin/customers` | `search`, `segment=all|birthday_today|inactive|churn`, date filters, pagination; `sort=created_at|name|total_orders|total_spent|last_purchase_at|outstanding`, `direction=asc|desc` | Paginated customer summaries include server-derived `last_purchase_at` (latest completed order) and `is_churn_risk`; churn filter and badge share the store's configured threshold |
 | `POST /admin/customers` | `name`, `phone`, optional `birth_date`, `address`, `addresses[]`, `notes`, `customer_source=snappfood\|direct` | Created unclaimed customer, membership/customer codes and `customer_source` |
 | `GET /admin/customers/{customer}` | Customer ID, membership code, or customer code | Profile, addresses, aggregates, claim state, recent orders |
 | `PATCH /admin/customers/{customer}` | `version`; editable fields including `birth_date` | Updated customer |
