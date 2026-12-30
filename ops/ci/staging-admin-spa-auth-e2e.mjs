@@ -345,7 +345,6 @@ async function stagingApi(page, method, path, body, idempotencyKey) {
 
 async function verifyPosReorder(page, browserName) {
   const customerName = 'Otragh Reorder E2E';
-  const customerPhone = '09990000001';
   const customerSearch = await stagingApi(
     page,
     'GET',
@@ -353,6 +352,20 @@ async function verifyPosReorder(page, browserName) {
   );
   let customer = (Array.isArray(customerSearch) ? customerSearch : []).find((item) => item.name === customerName);
   if (!customer) {
+    let customerPhone = '';
+    for (let candidate = 1; candidate <= 50; candidate += 1) {
+      const phone = `0999${String(candidate).padStart(7, '0')}`;
+      const collision = await stagingApi(
+        page,
+        'GET',
+        `/api/v1/admin/customers?search=${encodeURIComponent(phone)}&per_page=20`,
+      );
+      if (!(Array.isArray(collision) ? collision : []).some((item) => item.phone === phone)) {
+        customerPhone = phone;
+        break;
+      }
+    }
+    if (!customerPhone) throw new Error('Staging E2E could not allocate a unique synthetic customer phone.');
     customer = await stagingApi(page, 'POST', '/api/v1/admin/customers', {
       name: customerName,
       phone: customerPhone,
@@ -365,6 +378,7 @@ async function verifyPosReorder(page, browserName) {
     });
   }
   if (!customer?.id) throw new Error('Staging E2E could not resolve the synthetic reorder customer.');
+  const customerPhone = customer.phone;
 
   const menuResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
   const menuItems = Array.isArray(menuResponse) ? menuResponse : [];
@@ -490,6 +504,7 @@ async function verifyPosReorder(page, browserName) {
     );
     return {
       customerRestored: body.includes(customerName),
+      deliveryAddressRestored: body.includes('نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'),
       itemRestored: body.split(itemName).length - 1 >= 2,
       optionsRestored: valueNames.every((name) => body.includes(name)),
       deliverySelected: Boolean(deliveryButton?.className.includes('bg-orange-600')),
@@ -513,7 +528,12 @@ async function verifyPosReorder(page, browserName) {
 
   const sourceDetailsResponse = await stagingApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
   const sourceDetails = sourceDetailsResponse.order ?? sourceDetailsResponse;
-  if (sourceDetails.status !== 'cancelled' || !Array.isArray(sourceDetails.items?.[0]?.options) || sourceDetails.items[0].options.length === 0) {
+  if (sourceDetails.status !== 'cancelled'
+    || sourceDetails.delivery_type !== 'delivery'
+    || sourceDetails.packaging_type !== 'simple'
+    || sourceDetails.delivery_address?.address_line !== 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'
+    || !Array.isArray(sourceDetails.items?.[0]?.options)
+    || sourceDetails.items[0].options.length === 0) {
     throw new Error(`${browserName}: source invoice changed or lost its option snapshot during reorder.`);
   }
 
