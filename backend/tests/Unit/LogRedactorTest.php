@@ -37,6 +37,17 @@ class LogRedactorTest extends TestCase
         $this->assertSame('The given data was invalid.', $redacted['message']);
     }
 
+    public function test_redacts_public_payment_link_tokens_from_paths(): void
+    {
+        $token = 'AbCdEf1234567890AbCdEf12';
+        $path = '/api/v1/payment-links/'.$token.'/payments';
+
+        $redacted = LogRedactor::redactPath($path);
+
+        $this->assertSame('/api/v1/payment-links/[redacted]/payments', $redacted);
+        $this->assertStringNotContainsString($token, $redacted);
+    }
+
     public function test_masks_iranian_mobiles_in_strings(): void
     {
         $redacted = LogRedactor::redact([

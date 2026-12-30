@@ -50,7 +50,7 @@ final class LogFailedApiResponse
         $context = [
             'request_id' => $request->attributes->get('request_id') ?? (app()->bound('request_id') ? app('request_id') : null),
             'method' => $request->method(),
-            'path' => '/'.ltrim($request->path(), '/'),
+            'path' => LogRedactor::redactPath('/'.ltrim($request->path(), '/')),
             'status' => $status,
         ];
 

@@ -6,6 +6,13 @@ final class LogRedactor
 {
     private const SENSITIVE_KEY = '/password|secret|authorization|cookie|api[_-]?key|(?<!request_)token/i';
 
+    public static function redactPath(string $path): string
+    {
+        $redacted = preg_replace('#(/api/v1/payment-links/)[^/?]+#', '$1[redacted]', $path);
+
+        return $redacted ?? $path;
+    }
+
     public static function redact(mixed $value): mixed
     {
         if (is_array($value)) {

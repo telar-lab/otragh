@@ -1140,10 +1140,11 @@ async function verifyFakePaymentLinkCallback(page, browserName, fixture) {
     );
     await payButton.click();
     const paymentStart = await paymentStartPromise;
-    if (paymentStart.status() !== 200) {
-      throw new Error(`${browserName}: Fake Payment Link start returned HTTP ${paymentStart.status()}.`);
+    const startPayload = await paymentStart.json().catch(() => null);
+    if (![200, 201].includes(paymentStart.status())) {
+      const retryAfter = paymentStart.headers()['retry-after'] ?? 'none';
+      throw new Error(`${browserName}: Fake Payment Link start returned HTTP ${paymentStart.status()} (${startPayload?.code ?? 'unknown'}; retry-after=${retryAfter}).`);
     }
-    const startPayload = await paymentStart.json();
     const redirectUrl = startPayload?.data?.next_action?.redirect_url;
     if (typeof redirectUrl !== 'string' || !redirectUrl) {
       throw new Error(`${browserName}: Fake Payment Link start did not return a callback redirect.`);
@@ -1622,10 +1623,11 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      return { status: response.status };
+      const payload = await response.json().catch(() => null);
+      return { status: response.status, code: payload?.code ?? null };
     }, token);
     if (paymentStart.status !== 409) {
-      throw new Error(`${browserName}: changed-amount payment start was not rejected with HTTP 409.`);
+      throw new Error(`${browserName}: changed-amount payment start returned HTTP ${paymentStart.status} (${paymentStart.code ?? 'unknown'}), expected 409.`);
     }
 
     // The Admin context remains authenticated and independent of the anonymous
