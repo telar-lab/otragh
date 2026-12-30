@@ -5,6 +5,8 @@ namespace Tests\Feature\Api\V1;
 use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\MenuItem;
+use App\Models\MenuItemOption;
+use App\Models\MenuItemOptionValue;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SalesChannel;
@@ -304,6 +306,173 @@ class AdminOrdersApiTest extends ApiTestCase
         $this->assertSame(150000, $order->packaging_fee);
         $this->assertSame(295000, $order->total_amount);
         $this->assertSame('4810000000', $order->delivery_address_snapshot['postal_code']);
+    }
+
+    public function test_admin_pos_create_persists_server_priced_option_snapshot(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 120000, 'tracks_daily_stock' => false]);
+        $option = MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'سس',
+            'key' => 'sauce',
+            'selection_type' => 'single',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 1,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+        $value = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'تند',
+            'price_delta' => 15000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 0,
+        ]);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $response = $this->withHeaders(array_merge($this->sessionHeaders(), [
+            'Idempotency-Key' => 'pos-options-'.Str::uuid(),
+        ]))->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [[
+                'menu_item_id' => $item->id,
+                'quantity' => 1,
+                'options' => [[
+                    'value_id' => $value->id,
+                    'price_delta' => 999999, // Client price must be ignored.
+                ]],
+            ]],
+            'payment_method' => 'pos',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.order.items.0.unit_price', 135000)
+            ->assertJsonPath('data.order.items.0.options.0.option_id', $option->id)
+            ->assertJsonPath('data.order.items.0.options.0.value_id', $value->id)
+            ->assertJsonPath('data.order.items.0.options.0.price_delta', 15000)
+            ->assertJsonPath('data.order.total_amount', 135000);
+
+        $order = Order::query()->findOrFail($response->json('data.order.id'));
+        $this->assertSame(1, $order->items()->firstOrFail()->options()->count());
+    }
+
+    public function test_admin_pos_create_rolls_back_when_option_value_belongs_to_another_item(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['tracks_daily_stock' => false]);
+        $otherItem = MenuItem::factory()->create(['tracks_daily_stock' => false]);
+        $option = MenuItemOption::query()->create([
+            'menu_item_id' => $otherItem->id,
+            'name' => 'اندازه',
+            'key' => 'size',
+            'selection_type' => 'single',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 1,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+        $value = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'بزرگ',
+            'price_delta' => 50000,
+            'is_default' => false,
+            'is_available' => true,
+            'sort_order' => 0,
+        ]);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders(array_merge($this->sessionHeaders(), [
+            'Idempotency-Key' => 'pos-invalid-option-'.Str::uuid(),
+        ]))->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [[
+                'menu_item_id' => $item->id,
+                'quantity' => 1,
+                'options' => [['value_id' => $value->id]],
+            ]],
+            'payment_method' => 'pos',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.options.0.value_id']);
+
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_admin_pos_create_rejects_missing_required_option_value(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['tracks_daily_stock' => false]);
+        MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'اندازه',
+            'key' => 'size',
+            'selection_type' => 'single',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 1,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders(array_merge($this->sessionHeaders(), [
+            'Idempotency-Key' => 'pos-required-option-'.Str::uuid(),
+        ]))->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            'payment_method' => 'pos',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.options']);
+
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_admin_pos_create_rejects_unavailable_option_value(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['tracks_daily_stock' => false]);
+        $option = MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'سس',
+            'key' => 'sauce',
+            'selection_type' => 'single',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 1,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+        $value = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'ناموجود',
+            'price_delta' => 0,
+            'is_default' => false,
+            'is_available' => false,
+            'sort_order' => 0,
+        ]);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders(array_merge($this->sessionHeaders(), [
+            'Idempotency-Key' => 'pos-unavailable-option-'.Str::uuid(),
+        ]))->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [[
+                'menu_item_id' => $item->id,
+                'quantity' => 1,
+                'options' => [['value_id' => $value->id]],
+            ]],
+            'payment_method' => 'pos',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.options.0.value_id']);
+
+        $this->assertSame(0, Order::query()->count());
     }
 
     public function test_admin_order_detail_exposes_persisted_pos_fulfillment_snapshot(): void
