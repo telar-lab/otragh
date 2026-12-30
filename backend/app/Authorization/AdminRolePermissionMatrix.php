@@ -186,6 +186,36 @@ final class AdminRolePermissionMatrix
         ];
     }
 
+    /**
+     * Permissions intentionally restricted to the Owner role in the first
+     * release. Any change to this list is a security-policy change.
+     *
+     * @return list<AdminPermission>
+     */
+    public static function ownerOnlyPermissions(): array
+    {
+        return [
+            AdminPermission::OrdersVoid,
+            AdminPermission::RegisterCashAdjust,
+            AdminPermission::CustomersArchive,
+            AdminPermission::CustomersMerge,
+            AdminPermission::MarketingTransactionalSmsSend,
+            AdminPermission::SettingsPaymentManage,
+            AdminPermission::SettingsSecurityManage,
+            AdminPermission::UsersView,
+            AdminPermission::UsersInvite,
+            AdminPermission::UsersManage,
+            AdminPermission::RolesAssign,
+            AdminPermission::PermissionsGrant,
+            AdminPermission::DataRetentionManage,
+            AdminPermission::LegalPublish,
+            AdminPermission::PaymentsLinksCreate,
+            AdminPermission::PaymentsLinksManage,
+            AdminPermission::PaymentsLinksResend,
+            AdminPermission::OperationsPrelaunchReset,
+        ];
+    }
+
     public static function allows(AdminRole $role, AdminPermission $permission): bool
     {
         return in_array($permission, self::permissionsFor($role), true);
