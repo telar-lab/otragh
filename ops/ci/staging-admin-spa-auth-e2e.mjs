@@ -376,8 +376,8 @@ async function verifyPosReorder(page, browserName) {
     for (const group of groups) {
       const values = (group.values || []).filter((value) => value.is_available);
       const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
-      const desired = minimum > 0 ? minimum : (selectedAny ? 0 : 1);
-      if (desired > 0 && (values.length < desired || desired > Number(group.max_selections || values.length))) return false;
+      const desired = minimum > 0 ? minimum : (!selectedAny && values.length > 0 ? 1 : 0);
+      if (desired > 0 && (values.length < desired || desired > Number(group.max_selections ?? values.length))) return false;
       if (desired > 0) selectedAny = true;
     }
     return selectedAny;
@@ -391,7 +391,7 @@ async function verifyPosReorder(page, browserName) {
   for (const group of candidate.option_groups || []) {
     const values = (group.values || []).filter((value) => value.is_available);
     const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
-    const desired = minimum > 0 ? minimum : (selectedOptional ? 0 : 1);
+    const desired = minimum > 0 ? minimum : (!selectedOptional && values.length > 0 ? 1 : 0);
     if (desired > 0) {
       selectedValues.push(...values.slice(0, desired));
       if (minimum === 0) selectedOptional = true;
@@ -421,10 +421,12 @@ async function verifyPosReorder(page, browserName) {
       address_line: 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh',
     },
   }, idempotencyKey);
-  const sourceOrder = createResult.order ?? createResult;
+  let sourceOrder = createResult.order ?? createResult;
   if (!sourceOrder.id || !sourceOrder.order_number) {
     throw new Error(`Staging E2E order creation returned an invalid response: ${JSON.stringify(createResult).slice(0, 1200)}`);
   }
+  const currentOrderResponse = await stagingApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
+  sourceOrder = currentOrderResponse.order ?? currentOrderResponse;
 
   if (sourceOrder.status !== 'cancelled' && sourceOrder.status !== 'voided') {
     await stagingApi(page, 'POST', `/api/v1/admin/orders/${sourceOrder.id}/transitions`, {
@@ -451,6 +453,7 @@ async function verifyPosReorder(page, browserName) {
     return text.includes(raw) || text.includes(persian);
   }, { raw: rawOrderNumber, persian: persianOrderNumber }, { timeout: 20000 });
 
+  const reorderDialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
   const reorderClicked = await region.evaluate((root, numbers) => {
     const buttons = [...root.querySelectorAll('button')].filter((button) => (button.innerText || '').includes('سفارش مجدد'));
     for (const button of buttons) {
@@ -469,7 +472,7 @@ async function verifyPosReorder(page, browserName) {
     throw new Error(`${browserName}: could not find the Reorder action for synthetic invoice ${rawOrderNumber}.`);
   }
 
-  const dialog = await page.waitForEvent('dialog', { timeout: 15000 });
+  const dialog = await reorderDialogPromise;
   const dialogMessage = dialog.message();
   await dialog.accept();
   if (!dialogMessage.includes('پیش‌نویس فاکتور جدید آماده شد')) {
@@ -487,7 +490,7 @@ async function verifyPosReorder(page, browserName) {
     );
     return {
       customerRestored: body.includes(customerName),
-      itemRestored: body.includes(itemName),
+      itemRestored: body.split(itemName).length - 1 >= 2,
       optionsRestored: valueNames.every((name) => body.includes(name)),
       deliverySelected: Boolean(deliveryButton?.className.includes('bg-orange-600')),
       packagingSelected: Boolean(packagingButton?.className.includes('bg-orange-600')),
