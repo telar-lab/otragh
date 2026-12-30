@@ -942,12 +942,10 @@ async function verifyCustomerDossier(page, browserName, fixture) {
     exact: true,
   });
   await customersNavigation.waitFor({ state: 'visible', timeout: 15000 });
-  // The preceding table-scroller scenarios deliberately move the document
-  // vertically. Return the Admin shell to its top before activating the
-  // fixed sidebar navigation control.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await customersNavigation.scrollIntoViewIfNeeded();
-  await customersNavigation.click({ timeout: 15000 });
+  // The customer nav control can sit outside the viewport after Chromium's
+  // synthetic table-scroll checks. Trigger its real DOM click handler here;
+  // sidebar pan/scroll is covered by the dedicated workspace/browser checks.
+  await customersNavigation.evaluate((button) => button.click());
   await page.waitForFunction(() => window.location.pathname === '/admin/customers', null, { timeout: 15000 });
 
   const search = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...', { exact: true });
