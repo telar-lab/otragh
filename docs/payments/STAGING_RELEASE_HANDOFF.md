@@ -1,3 +1,20 @@
+# وضعیت جاری Release Gate — 2026-12-31 00:46 +03:30
+
+## نسخه و گیت انتشار
+- `develop` HEAD: `57100fbc86699a9c9af62e24cfa9257697113023`؛ Backend Quality دقیق این SHA: #52834469096 PASS. تغییر آخرین PR #466 مستنداتی است و Browser E2E به‌دلیل path filter روی آن SHA مجدداً اجرا نشده؛ آخرین Browser E2E کددار #52832109099 روی SHA `796c17a2bdceb102233e1a525c103122f7027065` در Chromium/Firefox PASS است.
+- `deploy/staging` HEAD: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ DIVERGED، 980 ahead / 143 behind؛ merge base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+- هر دو شاخه را مستقیم merge نکنید و بازه گسترده cherry-pick نکنید. تنها مسیر انتشار، workflow رسمی Backend cPanel با `workflow_dispatch` از ref دقیق `develop` و گیت‌های exact-SHA است.
+- گیت مالک پیش از اقدام روی Cron: تصویر تازه cPanel که command دقیق Staging backend poll/deploy و schedule اصلی را نشان دهد. موجودی Cron فعلی Snapshot تاریخی است؛ تا تطبیق تصویر، هیچ Cron دستکاری نشود. Scheduler/Queue و تمام Cronهای Production دست‌نخورده بمانند.
+- هیچ dispatch، package publication، deploy، migration، runtime identity check یا behavioral Staging QC در این مرحله انجام نشده است. Production و `deploy/production` FROZEN / NO TOUCH.
+
+## تفکیک شواهد
+- #378: Reorder در Local Chromium/Firefox PASS؛ Staging attempt قبلی به‌علت catalog item unavailable و Firefox HTTP 429 inconclusive بود؛ version-aligned deterministic Staging QC لازم است.
+- #382: lost-response retry در Local Chromium/Firefox PASS؛ same key و exactly-one Receipt/active Allocation؛ Staging mock-data acceptance pending.
+- #458 CLOSED و PAY-05 Local CI-only ثبت شده؛ PASS بودن Staging Auth صرفاً احراز هویت است، نه پرداخت/کسب‌وکار Staging.
+- #192 OPEN و #33 OPEN؛ Sprint 0 هنوز پذیرفته نشده است.
+
+---
+
 # Payment Link / Staging release handoff — 2026-12-30 20:26 UTC
 
 ## Fake callback implementation accepted on Develop

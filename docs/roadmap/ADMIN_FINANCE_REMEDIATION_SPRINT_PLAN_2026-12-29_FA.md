@@ -1,3 +1,22 @@
+# وضعیت معتبر Sprint 0 — ۳۱ دسامبر ۲۰۲۶، ۰۰:۴۶ +۰۳:۳۰
+
+## بازبینی زنده پس از PR #466
+- `develop`: `57100fbc86699a9c9af62e24cfa9257697113023`؛ آخرین Backend Quality دقیق این SHA، Run #52834469096 و PASS است. چون تغییر PR #466 فقط مستندات بود، Browser E2E با path filter دوباره اجرا نشد؛ آخرین شواهد Browser روی SHA کددار `796c17a2bdceb102233e1a525c103122f7027065`، Run #52832109099، در Chromium و Firefox PASS است.
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ مقایسه تازه: DIVERGED، تعداد ۹۸۰ Ahead و ۱۴۳ Behind، merge-base برابر `7a2563019adff4fb4be4410c81bada949dad3f71`. ادغام مستقیم/Cherry-pick گسترده ممنوع.
+- #378: پذیرش Local Reorder در هر دو مرورگر PASS؛ Staging هنوز به نسخه هم‌تراز و fixture قطعی نیاز دارد. تلاش قبلی Staging به‌علت آیتم کاتالوگ غیرقابل سفارش و HTTP 429 نتیجه پذیرش نداد؛ Issue باز می‌ماند.
+- #382: retry پس از lost response در Local با همان key و exactly-one Receipt و Allocation در هر دو مرورگر PASS؛ پذیرش Staging mock-data باقی است.
+- #192: مسیرهای Fake Payment Link، amount-changed، checkout idempotency، OTP/profile، customer dossier، Reorder و receipt retry در Local Browser پوشش دارند. سناریوهای باقی‌مانده باید پیش از توسعه از نظر fixture، محیط و assertion تفکیک شوند؛ از اجرای دوباره تست‌های سبز بدون نیاز خودداری شود.
+- #33 باز است. هیچ package dispatch/deploy، migration، mutation مالی/تجاری Staging، پرداخت/SMS واقعی یا عملیات Production انجام نشده است. Production FROZEN / NO TOUCH.
+
+## ترتیب ادامه
+1. توسعه E2Eهای مستقل و Local-only باقی‌مانده در #192، بدون دسترسی به Secretهای Staging.
+2. نگه‌داشتن #378 و #382 باز تا نسخه هم‌تراز Staging و QC مصنوعی مجاز فراهم شود.
+3. Gate مالک #33: دریافت تصویر تازه از cPanel Cron که command دقیق Staging backend poll/deploy و schedule اصلی را نشان دهد؛ snapshot مستند ۴ دسامبر به‌تنهایی وضعیت زنده نیست. تا آن زمان هیچ Cron تغییر نکند.
+4. انتشار فقط از `workflow_dispatch` رسمی روی `develop` و پس از تمام گیت‌های exact-SHA؛ این به‌روزرسانی مجوز Dispatch نیست.
+5. Sprint 0 تا تکمیل E2E، package identity، runtime checks و behavioral QC پذیرفته نمی‌شود.
+
+---
+
 # Sprint 0 authoritative status — 2026-12-30 20:32 UTC
 
 ## #458 closeout and new cross-workstream evidence
