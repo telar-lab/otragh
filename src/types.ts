@@ -517,6 +517,7 @@ export interface StoreSettings {
   preorderEnabled?: boolean;
   preorderHorizonDays?: number;
   customerChurnDays?: number;
+  customerChurnMinOrders?: number;
   preorderSlots?: string[];
   statusMessage?: string;
   courierPhone?: string;
