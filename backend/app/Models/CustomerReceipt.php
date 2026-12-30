@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $received_at
  * @property int|null $recorded_by_user_id
  * @property string|null $idempotency_key
+ * @property string|null $request_fingerprint
  * @property Carbon|null $reversed_at
  * @property int|null $reversed_by_user_id
  * @property string|null $reversal_reason
@@ -38,6 +39,7 @@ class CustomerReceipt extends Model
         'received_at',
         'recorded_by_user_id',
         'idempotency_key',
+        'request_fingerprint',
         'reversed_at',
         'reversed_by_user_id',
         'reversal_reason',
