@@ -7,6 +7,7 @@ export function mapApiCategory(category: ApiMenuCategory): Category {
     slug: category.slug,
     name: category.name,
     version: category.version,
+    sortOrder: category.sort_order,
     backgroundColor:
       (category as unknown as { backgroundColor?: string; background_color?: string }).backgroundColor ||
       (category as unknown as { background_color?: string }).background_color,

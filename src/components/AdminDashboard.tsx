@@ -1008,6 +1008,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newCategoryColorInput, setNewCategoryColorInput] = useState('#ea580c');
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingCategoryNameInput, setEditingCategoryNameInput] = useState('');
+  const [editingCategorySortOrderInput, setEditingCategorySortOrderInput] = useState('0');
   const [editingCategoryColorInput, setEditingCategoryColorInput] = useState('#ea580c');
   const [categoryNotice, setCategoryNotice] = useState<string | null>(null);
 
@@ -1753,7 +1754,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const { isLoading: isRenamingCategory, execute: handleRenameCategory } = useAsyncAction(async (catId: string) => {
     const newName = editingCategoryNameInput.trim();
-    if (!newName) return;
+    const newSortOrder = Number(editingCategorySortOrderInput);
+    if (!newName || !Number.isInteger(newSortOrder) || newSortOrder < 0) return;
 
     if (isApiConnected) {
       const current = categoriesList.find((c) => c.id === catId);
@@ -1761,6 +1763,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const updated = await updateCategory(catId, {
           version: current?.version ?? 1,
           name: newName,
+          sort_order: newSortOrder,
         });
         // Add backgroundColor to the updated category locally
         const categoryWithColor: Category = { ...updated, backgroundColor: editingCategoryColorInput };
@@ -1769,6 +1772,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
         setEditingCategoryId(null);
         setEditingCategoryNameInput('');
+        setEditingCategorySortOrderInput('0');
         setEditingCategoryColorInput('');
         setCategoryNotice('دسته‌بندی در سرور به‌روزرسانی شد');
         setTimeout(() => setCategoryNotice(null), 3000);
@@ -1781,12 +1785,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     if (setCategories) {
-      setCategories(prev => prev.map(c => c.id === catId ? { ...c, name: newName, backgroundColor: editingCategoryColorInput } : c));
+      setCategories(prev => prev.map(c => c.id === catId ? { ...c, name: newName, sortOrder: newSortOrder, backgroundColor: editingCategoryColorInput } : c));
     }
     setEditingCategoryId(null);
     setEditingCategoryNameInput('');
+    setEditingCategorySortOrderInput('0');
     setEditingCategoryColorInput('');
-    setCategoryNotice('دسته‌بندی با موفقیت تغییر نام یافت');
+    setCategoryNotice('دسته‌بندی با موفقیت به‌روزرسانی شد');
     setTimeout(() => setCategoryNotice(null), 3000);
   });
 
@@ -11248,6 +11253,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   onClick={() => {
                                     setEditingCategoryId(null);
                                     setEditingCategoryNameInput('');
+                                    setEditingCategorySortOrderInput('0');
                                     setEditingCategoryColorInput('#ea580c');
                                   }}
                                   className="flex-1 sm:flex-initial bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border-none flex items-center justify-center gap-1"
@@ -11256,6 +11262,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <span>انصراف</span>
                                 </button>
                               </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                              <label htmlFor={`category-sort-order-${cat.id}`} className="text-[11px] font-bold text-slate-600 whitespace-nowrap">ترتیب نمایش</label>
+                              <input
+                                id={`category-sort-order-${cat.id}`}
+                                type="number"
+                                min={0}
+                                step={1}
+                                value={editingCategorySortOrderInput}
+                                onChange={(e) => setEditingCategorySortOrderInput(e.target.value)}
+                                className="w-full sm:w-28 bg-orange-50/60 border border-orange-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 outline-none"
+                              />
                             </div>
 
                             {/* Editing Color Palette */}
@@ -11322,6 +11341,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 onClick={() => {
                                   setEditingCategoryId(cat.id);
                                   setEditingCategoryNameInput(cat.name);
+                                  setEditingCategorySortOrderInput(String(cat.sortOrder ?? 0));
                                   setEditingCategoryColorInput(cat.backgroundColor || '#ea580c');
                                 }}
                                 title="تغییر نام و رنگ دسته‌بندی"
