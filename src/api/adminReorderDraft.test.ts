@@ -108,7 +108,7 @@ describe('reorder option snapshot validation', () => {
   it('rejects a value that was removed or disabled after the source order', () => {
     assert.deepEqual(
       validateReorderOptionSelection([{ optionId: 10, valueId: 102 }], groups),
-      ['option-value-102-unavailable'],
+      ['option-value-102-unavailable', 'option-group-10-below-minimum'],
     );
   });
 
