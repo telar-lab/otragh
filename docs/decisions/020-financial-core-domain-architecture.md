@@ -26,13 +26,15 @@ Confirmed gaps:
 2. There is no Refund document/event. Voiding an order stores `refund_method` but does not prove that money was returned.
 3. Financial adjustment and customer credit/debit documents are not yet modeled as independent immutable documents.
 4. RegisterShift has a register identifier, but Order, Payment and CustomerReceipt have no reliable register/shift attribution.
-5. The current integer amount/currency contract needs a formal unit audit before any conversion or cross-currency design is implemented. Existing values must not be reinterpreted during this ADR.
+5. CustomerReceipt reversal currently marks the receipt/allocation reversed and changes linked Payment status to Reversed. This is a compatibility behavior, not a fully append-only reversal journal; the target model must preserve historical state and represent each reversal as its own immutable event.
+6. The current integer amount/currency contract needs a formal unit audit before any conversion or cross-currency design is implemented. Existing values must not be reinterpreted during this ADR.
 
 ## 2. Decision principles
 
 - Preserve the existing single-store product while designing explicit Business and Branch boundaries.
 - Keep commercial document, settlement event, receipt, allocation, refund, adjustment and ledger posting as separate concepts.
-- Treat persisted financial events as append-only after posting. Corrections use reversal/adjustment documents with actor, reason, timestamp and source linkage.
+- Payment reservation/provider lifecycle may transition before settlement. Once a financial event is posted/settled, corrections use separate immutable reversal/adjustment/refund documents with actor, reason, timestamp and source linkage; do not silently rewrite the original settled fact.
+- Existing CustomerReceipt reversal currently changes the linked Payment status to Reversed. The compatibility/read-model transition must preserve old data and introduce explicit reversal events for future operations; this ADR does not claim that current storage is already append-only.
 - Derive balances and reports from authoritative events, not from an order's intended payment method or mutable customer summary columns.
 - Keep unknown/legacy amounts in an explicit unreconciled bucket. Never infer payment from order status, payment method, age or amount.
 - Use transaction boundaries, row locks, unique constraints, idempotency and optimistic version checks for concurrent financial operations.
