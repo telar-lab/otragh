@@ -413,3 +413,11 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - #192 PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; Local E2E #52759080660 and Backend Quality #52759080595 running. Earlier #52758029598 exposed the Reorder hydration race; #436 is its follow-up.
 - #432 docs PR current head `8ac9b4abbbbdce87cc302463d0b2322b60f2e9ca`, Backend Quality #52759244895 running.
 - Sprint 0 and release #33 remain not accepted; no Staging deployment. Production FROZEN / NO TOUCH.
+
+
+## Firefox first-POS activation failure — 2026-12-30 13:29 UTC
+
+- PR #430 Local Browser E2E run #52759080660: Chromium workspace/POS isolation, reorder restoration, desktop/mobile table scrolling and logout cleanup all PASS. The #378 hydration race is no longer reproduced in Chromium.
+- Firefox failed before workspace scenarios: clicking the POS sidebar created a POS tab, but the selected tab/path remained Dashboard at `/admin`; expected `/admin/pos`.
+- PR #430 diagnostic commit `a96b24eff2cce362a08b0e3219bb01c449f10157` traces history push/replace and SPA route events and captures non-PII sidebar state. New exact-head run is required. Do not treat this as an app fix or weaken the assertion until route trace identifies the failure stage.
+- #378 remains open pending PR #436 quality and cross-browser proof; #192 remains open pending full browser coverage. No Staging deploy.
