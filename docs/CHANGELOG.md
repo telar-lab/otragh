@@ -1,3 +1,15 @@
+## Unreleased — Customer OTP Browser E2E and environment profile isolation — 2026-12-30
+
+- PR #450 merged local/testing-only OTP debug retrieval, invalid-token protection and Staging/Production 404 tests at `f50f44549e8fb2f07abf820bc7403267ab99568f`.
+- PR #451 added synthetic customer fixtures and real storefront UI OTP login acceptance in Chromium and Firefox; merged at `50c375e50eb7961d13a10811c5a1fc0e1642cb89`.
+- PR #452 scopes Customer OTP Browser E2E to the local `full` profile; protected Staging `auth-session` remains Admin-only; merged at `a6c599dbad021a3d1cc8165b99e5fe4c2ea773ee`.
+- PR #451 exact-head Backend Quality #52792475829 passed 514 tests / 3,303 assertions plus MySQL/InnoDB concurrency/session gates; Local Admin + Customer Browser E2E #52792475683 passed in Chromium and Firefox.
+- PR #452 exact-head Backend Quality #52793790511, Local Browser E2E #52793790392 and Staging harness #52793790377 passed.
+- Post-merge Develop Backend Quality #52794380035, Local Admin + Customer Browser E2E #52794380125 and Staging Admin Auth #52794380150 passed. Local customer OTP login passed in both browsers; Staging auth-session passed in both browsers without invoking the OTP debug fixture.
+- A post-merge Staging Auth failure #52793126617 after PR #451 exposed an environment-boundary bug: customer OTP was called in the credentialed `auth-session` profile. PR #452 fixed the call-site condition; the new post-merge Staging run proves the separation.
+- OTP, cookie, session, authorization and PII values are not emitted in test logs. OTP debug retrieval remains local/testing-only.
+- #192 remains OPEN: account/profile UI, checkout exactly-once, guest-cart persistence/merge where explicitly scoped, Payment Link/Sandbox callback, SMS Mock, Firefox warm-profile release transition and remaining critical workflows are not yet accepted. Staging Auth PASS is not full product QC; no Staging package deployment or Production change occurred. Production remains FROZEN / NO TOUCH.
+
 ## Unreleased — PR #448 merged; Admin browser regression and post-merge CI passed — 2026-12-30
 
 - PR #448 merged to develop at f16002cfc132c54b02e93b50e67d9f385e009be2.
