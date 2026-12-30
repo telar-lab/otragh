@@ -379,9 +379,9 @@ async function verifyWorkspaceTabNavigation(page, name) {
       const cartItem = [...document.querySelectorAll('p')].find((node) =>
         node.textContent?.trim() === itemName && node.parentElement?.innerText.includes('مقدار:'),
       );
-      const storageKey = draft.tabId === 'pos-1'
+      const storageKey = tabId === 'pos-1'
         ? `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`
-        : `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}:${draft.tabId}`;
+        : `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}:${tabId}`;
       const rawDraft = window.sessionStorage.getItem(storageKey);
       let storedDraft = null;
       try { storedDraft = rawDraft ? JSON.parse(rawDraft) : null; } catch { /* diagnostic only */ }
