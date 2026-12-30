@@ -17,7 +17,7 @@ import { ClubLandingPage } from './components/club/ClubLandingPage';
 import { ClubReviewPage } from './components/club/ClubReviewPage';
 import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
 import { installFormErrorLogging } from './utils';
-import { clearAllAdminPosDrafts } from './utils/posDraftStorage';
+import { clearAdminWorkspaceSession } from './api/adminWorkspaceSession';
 
 const LazyPublicPaymentPage = PAYMENT_LINKS_ENABLED
   ? React.lazy(async () => {
@@ -230,7 +230,7 @@ export default function App() {
     const previousAdminUserId = previousAdminUserIdRef.current;
 
     if (previousAdminUserId && previousAdminUserId !== nextAdminUserId) {
-      clearAllAdminPosDrafts(previousAdminUserId);
+      clearAdminWorkspaceSession(previousAdminUserId);
     }
 
     previousAdminUserIdRef.current = nextAdminUserId;
