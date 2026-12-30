@@ -1536,7 +1536,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
 
     const itemCard = page.locator('[role="button"]:visible').filter({ hasText: itemName }).first();
     await itemCard.waitFor({ state: 'visible', timeout: 20000 });
-    await itemCard.click();
+    await itemCard.click({ position: { x: 30, y: 20 } });
     await page.locator('p').filter({ hasText: itemName }).last().waitFor({
       state: 'visible',
       timeout: 10000,
