@@ -252,12 +252,16 @@ async function verifyWorkspaceTabNavigation(page, name) {
     }
   };
 
-  await page.evaluate(() => {
-    const button = [...document.querySelectorAll('aside button')].find((item) => item.textContent?.includes('ثبت سفارش جدید'));
-    if (!button) throw new Error('POS sidebar button not found.');
-    button.click();
-  });
-  await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 15000 });
+  const posSidebarButton = page.locator('aside button').filter({ hasText: 'ثبت سفارش جدید' }).first();
+  await posSidebarButton.waitFor({ state: 'visible', timeout: 15000 });
+  await posSidebarButton.click();
+
+  try {
+    await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 20000 });
+  } catch {
+    const state = await readState();
+    throw new Error(`${name}/open pos: sidebar activation did not reach /admin/pos; state=${JSON.stringify(state)}`);
+  }
   assertSafe(await readState(), 'open pos');
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
