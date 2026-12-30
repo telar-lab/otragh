@@ -536,5 +536,4 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->assertSame([$stale75->id, $stale120->id], $churnIds);
         $this->assertSame(60, $settings->fresh()->customer_churn_days);
     }
-
 }
