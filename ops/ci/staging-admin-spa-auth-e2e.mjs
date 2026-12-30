@@ -1261,8 +1261,8 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
 
 function redactPaymentLinkPath(pathname) {
   return pathname
-    .replace(/(\\/api\\/v1\\/payment-links\\/)[^/]+/g, '$1[redacted]')
-    .replace(/(\\/pay\\/)[^/]+/g, '$1[redacted]');
+    .replace(/(\/api\/v1\/payment-links\/)[^/]+/g, '$1[redacted]')
+    .replace(/(\/pay\/)[^/]+/g, '$1[redacted]');
 }
 
 async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
