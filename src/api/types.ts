@@ -37,6 +37,8 @@ export interface ApiCustomerFinancialSummary {
   paid_amount: number;
   outstanding_amount: number;
   legacy_pos_unreconciled_amount?: number;
+  legacy_online_unreconciled_amount?: number;
+  legacy_unreconciled_amount?: number;
   aging?: {
     age_0_30: number;
     age_31_60: number;
