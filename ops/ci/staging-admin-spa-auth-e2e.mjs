@@ -307,6 +307,284 @@ async function verifyWorkspaceTabNavigation(page, name) {
   }));
 }
 
+async function stagingApi(page, method, path, body, idempotencyKey) {
+  const result = await page.evaluate(async ({ method, path, body, idempotencyKey }) => {
+    const csrf = await fetch('/sanctum/csrf-cookie', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    if (!csrf.ok) return { status: csrf.status, payload: { message: 'CSRF handshake failed.' } };
+
+    const token = document.cookie
+      .split('; ')
+      .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+      ?.slice('XSRF-TOKEN='.length);
+    const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+    if (token) headers['X-XSRF-TOKEN'] = decodeURIComponent(token);
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+
+    const response = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const payload = await response.json().catch(() => ({}));
+    return { status: response.status, payload };
+  }, { method, path, body, idempotencyKey });
+
+  if (result.status < 200 || result.status >= 300) {
+    throw new Error(
+      `Staging API ${method} ${path} returned HTTP ${result.status}: ${JSON.stringify(result.payload).slice(0, 1200)}`,
+    );
+  }
+  return result.payload?.data ?? result.payload;
+}
+
+async function verifyPosReorder(page, browserName) {
+  const customerName = 'Otragh Reorder E2E';
+  const customerSearch = await stagingApi(
+    page,
+    'GET',
+    `/api/v1/admin/customers?search=${encodeURIComponent(customerName)}&per_page=20`,
+  );
+  let customer = (Array.isArray(customerSearch) ? customerSearch : []).find((item) => item.name === customerName);
+  if (!customer) {
+    let customerPhone = '';
+    for (let candidate = 1; candidate <= 50; candidate += 1) {
+      const phone = `0999${String(candidate).padStart(7, '0')}`;
+      const collision = await stagingApi(
+        page,
+        'GET',
+        `/api/v1/admin/customers?search=${encodeURIComponent(phone)}&per_page=20`,
+      );
+      if (!(Array.isArray(collision) ? collision : []).some((item) => item.phone === phone)) {
+        customerPhone = phone;
+        break;
+      }
+    }
+    if (!customerPhone) throw new Error('Staging E2E could not allocate a unique synthetic customer phone.');
+    customer = await stagingApi(page, 'POST', '/api/v1/admin/customers', {
+      name: customerName,
+      phone: customerPhone,
+      address: {
+        label: 'E2E',
+        recipient_name: customerName,
+        recipient_phone: customerPhone,
+        address_line: 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh',
+      },
+    });
+  }
+  if (!customer?.id) throw new Error('Staging E2E could not resolve the synthetic reorder customer.');
+  const customerPhone = customer.phone;
+
+  const menuResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
+  const menuItems = Array.isArray(menuResponse) ? menuResponse : [];
+  const candidate = menuItems.find((item) => {
+    if (!item.is_available || !item.is_sellable_today || !Array.isArray(item.option_groups)) return false;
+    const groups = item.option_groups;
+    if (groups.length === 0) return false;
+    let selectedAny = false;
+    for (const group of groups) {
+      const values = (group.values || []).filter((value) => value.is_available);
+      const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
+      const desired = minimum > 0 ? minimum : (!selectedAny && values.length > 0 ? 1 : 0);
+      if (desired > 0 && (values.length < desired || desired > Number(group.max_selections ?? values.length))) return false;
+      if (desired > 0) selectedAny = true;
+    }
+    return selectedAny;
+  });
+  if (!candidate) {
+    throw new Error('Staging E2E requires one currently sellable menu item with at least one available option value.');
+  }
+
+  const selectedValues = [];
+  let selectedOptional = false;
+  for (const group of candidate.option_groups || []) {
+    const values = (group.values || []).filter((value) => value.is_available);
+    const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
+    const desired = minimum > 0 ? minimum : (!selectedOptional && values.length > 0 ? 1 : 0);
+    if (desired > 0) {
+      selectedValues.push(...values.slice(0, desired));
+      if (minimum === 0) selectedOptional = true;
+    }
+  }
+  if (selectedValues.length === 0) throw new Error('Staging E2E could not select an available option value.');
+
+  const optionValueIds = selectedValues.map((value) => Number(value.id));
+  const expectedAddress = 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh';
+  const existingOrders = await stagingApi(
+    page,
+    'GET',
+    `/api/v1/admin/orders?customer_id=${customer.id}&status=cancelled&per_page=100`,
+  );
+  let sourceOrder = (Array.isArray(existingOrders) ? existingOrders : []).find((order) => {
+    const existingIds = (order.items?.[0]?.options || []).map((option) => Number(option.value_id)).sort((a, b) => a - b);
+    const expectedIds = [...optionValueIds].sort((a, b) => a - b);
+    return order.items?.length === 1
+      && Number(order.items[0].menu_item_id) === Number(candidate.id)
+      && JSON.stringify(existingIds) === JSON.stringify(expectedIds)
+      && order.delivery_type === 'delivery'
+      && order.packaging_type === 'simple'
+      && order.delivery_address?.address_line === expectedAddress;
+  });
+
+  if (!sourceOrder) {
+    const idempotencyKey = `pos-staging-reorder-e2e-${customer.id}-${candidate.id}-${optionValueIds.join('-').slice(0, 50)}`;
+    const createResult = await stagingApi(page, 'POST', '/api/v1/admin/orders', {
+      customer_id: Number(customer.id),
+      items: [{
+        menu_item_id: Number(candidate.id),
+        quantity: 1,
+        options: optionValueIds.map((value_id) => ({ value_id })),
+      }],
+      payment_method: 'pos',
+      settlement_terms: 'deferred',
+      initial_payment: 0,
+      delivery_type: 'delivery',
+      delivery_fee: 0,
+      packaging_type: 'simple',
+      delivery_address: {
+        label: 'E2E',
+        recipient_name: customerName,
+        recipient_phone: customerPhone,
+        address_line: expectedAddress,
+      },
+    }, idempotencyKey);
+    sourceOrder = createResult.order ?? createResult;
+    if (!sourceOrder.id || !sourceOrder.order_number) {
+      throw new Error(`Staging E2E order creation returned an invalid response: ${JSON.stringify(createResult).slice(0, 1200)}`);
+    }
+  }
+
+  const currentOrderResponse = await stagingApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
+  sourceOrder = currentOrderResponse.order ?? currentOrderResponse;
+  if (sourceOrder.status !== 'cancelled' && sourceOrder.status !== 'voided') {
+    await stagingApi(page, 'POST', `/api/v1/admin/orders/${sourceOrder.id}/transitions`, {
+      to_status: 'cancelled',
+      reason: 'Automated Staging E2E cleanup — unpaid synthetic reorder fixture',
+    });
+  }
+
+  const sourceTotalBeforeReorder = Number(sourceOrder.total_amount);
+  const before = await stagingApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+  const beforeCount = Array.isArray(before) ? before.length : 0;
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
+
+  // Load the customer collection before invoking Reorder so the selected
+  // customer can be resolved from the real Admin customer state.
+  const customerRegion = await openAdminTableRegion(page, {
+    mobile: false,
+    buttonName: 'مدیریت مشتریان',
+    regionLabel: 'فهرست مشتریان',
+  });
+  await customerRegion.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+
+  const historyNav = page.getByRole('navigation').getByRole('button', { name: 'سوابق و فیلتر فروش', exact: true });
+  await historyNav.waitFor({ state: 'visible', timeout: 15000 });
+  await historyNav.click();
+  const region = page.locator('[role="region"][aria-label="سوابق فروش و فاکتورها"]');
+  await region.waitFor({ state: 'visible', timeout: 20000 });
+
+  const rawOrderNumber = String(sourceOrder.order_number);
+  const persianOrderNumber = rawOrderNumber.replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+  await page.waitForFunction(({ raw, persian }) => {
+    const text = document.querySelector('[role="region"][aria-label="سوابق فروش و فاکتورها"]')?.innerText || '';
+    return text.includes(raw) || text.includes(persian);
+  }, { raw: rawOrderNumber, persian: persianOrderNumber }, { timeout: 20000 });
+
+  let reorderDialogMessage = '';
+  const reorderDialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
+  page.once('dialog', (dialog) => {
+    reorderDialogMessage = dialog.message();
+    void dialog.accept();
+  });
+  const reorderClicked = await region.evaluate((root, numbers) => {
+    const buttons = [...root.querySelectorAll('button')].filter((button) => (button.innerText || '').includes('سفارش مجدد'));
+    for (const button of buttons) {
+      let node = button;
+      for (let depth = 0; node && node !== root && depth < 8; depth += 1, node = node.parentElement) {
+        const text = node.innerText || '';
+        if ((text.includes(numbers.raw) || text.includes(numbers.persian)) && text.length < 1800) {
+          button.click();
+          return true;
+        }
+      }
+    }
+    return false;
+  }, { raw: rawOrderNumber, persian: persianOrderNumber });
+  if (!reorderClicked) {
+    throw new Error(`${browserName}: could not find the Reorder action for synthetic invoice ${rawOrderNumber}.`);
+  }
+
+  await reorderDialogPromise;
+  if (!reorderDialogMessage.includes('پیش‌نویس فاکتور جدید آماده شد')) {
+    throw new Error(`${browserName}: reorder did not confirm a new draft: ${reorderDialogMessage}`);
+  }
+  await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 15000 });
+  await page.waitForTimeout(500);
+
+  const draftState = await page.evaluate(({ customerName, itemName, valueNames }) => {
+    const body = document.body.innerText;
+    const deliveryButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').includes('ارسال با پیک'));
+    const packagingButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').includes('بسته ساده'));
+    const deferredCheckbox = [...document.querySelectorAll('input[type="checkbox"]')].find((input) =>
+      input.parentElement?.innerText.includes('فروش نسیه'),
+    );
+    return {
+      customerRestored: body.includes(customerName),
+      deliveryAddressRestored: body.includes('نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'),
+      itemRestored: body.includes(itemName),
+      optionsRestored: valueNames.every((name) => body.includes(name)),
+      deliverySelected: Boolean(deliveryButton?.className.includes('bg-orange-600')),
+      packagingSelected: Boolean(packagingButton?.className.includes('bg-orange-600')),
+      deferredUnpaidDraft: Boolean(deferredCheckbox?.checked),
+    };
+  }, {
+    customerName,
+    itemName: candidate.name,
+    valueNames: selectedValues.map((value) => value.name),
+  });
+  if (Object.values(draftState).some((value) => value !== true)) {
+    throw new Error(`${browserName}: reorder draft did not faithfully restore POS state: ${JSON.stringify(draftState)}`);
+  }
+
+  const after = await stagingApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+  const afterCount = Array.isArray(after) ? after.length : 0;
+  if (afterCount !== beforeCount) {
+    throw new Error(`${browserName}: reorder draft unexpectedly created an order (before=${beforeCount}, after=${afterCount}).`);
+  }
+
+  const sourceDetailsResponse = await stagingApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
+  const sourceDetails = sourceDetailsResponse.order ?? sourceDetailsResponse;
+  if (sourceDetails.status !== 'cancelled'
+    || sourceDetails.delivery_type !== 'delivery'
+    || sourceDetails.packaging_type !== 'simple'
+    || sourceDetails.delivery_address?.address_line !== 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'
+    || !Array.isArray(sourceDetails.items?.[0]?.options)
+    || sourceDetails.items[0].options.length === 0) {
+    throw new Error(`${browserName}: source invoice changed or lost its option snapshot during reorder.`);
+  }
+
+  console.log(JSON.stringify({
+    browser: browserName,
+    result: 'passed',
+    syntheticUnpaidSourceOrder: true,
+    sourceOrderCancelled: true,
+    optionSnapshotRestored: true,
+    deliveryAddressAndTypeRestored: true,
+    packagingTypeRestored: true,
+    newDraftRemainsUnsubmitted: true,
+    sourceInvoiceUnchanged: true,
+  }));
+
+  const closeButton = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).first();
+  await closeButton.click().catch(() => {});
+}
+
 async function runBrowser(name, browserType) {
   const browser = await browserType.launch({ headless: true });
   const context = await browser.newContext();
@@ -347,6 +625,8 @@ async function runBrowser(name, browserType) {
     await usernameField.waitFor({ state: 'detached', timeout: 15000 });
 
     await verifyWorkspaceTabNavigation(page, name);
+
+    await verifyPosReorder(page, name);
 
     // Exercise both affected tables with deterministic DOM-only rows. The
     // proposed SPA is used with the read-only Staging API; no business data is written.
