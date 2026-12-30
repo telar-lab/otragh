@@ -150,6 +150,7 @@ jobs:
         env:
           SPA_E2E_BASE_URL: http://127.0.0.1:3000
           E2E_API_TARGET: Local CI
+          E2E_SCENARIO_PROFILE: full
           E2E_ADMIN_USERNAME: admin
           E2E_ADMIN_PASSWORD: local-e2e-only-password
           E2E_CAPTURE_FAILURE_SCREENSHOTS: '1'
