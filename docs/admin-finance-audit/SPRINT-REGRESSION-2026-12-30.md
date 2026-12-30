@@ -167,3 +167,13 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 5. Keep #360/#372/#373/#376 in their planned independently reviewable workstreams; no silent settlement edits, refund/void conflation, UI-only RBAC or order-total-based Z reconciliation.
 
 **Current accepted evidence boundary:** exact-head CI green; authenticated Staging E2E not run; Sprint 0 not accepted; no merge/deployment; Production untouched.
+
+
+## 2026-12-30 — Continuation checkpoint: fulfillment persistence and scroll E2E
+
+- PR [#390](https://github.com/telar-lab/otragh/pull/390) was merged to `develop` after exact-head Backend quality run [#52701856853](https://github.com/telar-lab/otragh/actions/runs/52701856853) passed. Merge commit: `56df3725c2e0861827957762fe5a83abfbf3e722`. It adds persisted POS delivery type, packaging type/fee, delivery-address snapshot, optional schedule metadata and server-side inclusion of packaging fee in order total.
+- #378 remains OPEN / NOT ACCEPTED. Existing option snapshot mapping and server-side option validation are present in develop, but complete reorder E2E, legacy/invalid-option behavior, end-to-end fulfillment restoration, and authoritative packaging-price configuration still need evidence. PR [#392](https://github.com/telar-lab/otragh/pull/392) adds an API-level create/persistence regression test; exact-head run [#52702346037](https://github.com/telar-lab/otragh/actions/runs/52702346037) was IN PROGRESS at this checkpoint.
+- Post-merge Staging Admin SPA run [#52701275588](https://github.com/telar-lab/otragh/actions/runs/52701275588) failed in the vertical-wheel assertion after Chromium workspace-tab checks passed. Root cause: the test inspected `document.scrollingElement`, but Admin uses its `main` element (`max-h-screen overflow-y-auto`) as the page-level scroll container. This was an assertion target/geometry issue, not evidence that the table itself needs nested vertical scrolling.
+- PR [#391](https://github.com/telar-lab/otragh/pull/391) corrects the test to inspect the Admin `main` scroll owner and reacquire table geometry after resetting the page shell. Current exact head: `c55e97204614f9880340dadb7c75ceef8723d677`. Backend quality run [#52702478930](https://github.com/telar-lab/otragh/actions/runs/52702478930) is pending; Staging Admin SPA workflow [#52702479008](https://github.com/telar-lab/otragh/actions/runs/52702479008) is in progress, with authenticated Staging E2E skipped in PR context.
+- #381 remains OPEN pending successful post-merge trusted Chromium/Firefox E2E and real-device touch gesture verification. PR #391 must not be merged until exact-head quality passes.
+- No Staging release/deployment has occurred. Production remains untouched.
