@@ -364,3 +364,13 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - The next financial order remains #360 → #376 → #363 → #367 revalidation → #373/#362 → #368, after RBAC contract completion.
 - Staging manifest remains source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No release dispatch or runtime QC.
 - Production remains FROZEN / NO TOUCH; no live payment/refund, SMS or historical backfill.
+
+
+## Snapshot تکمیلی — 2026-12-30 13:20 UTC
+
+- **#372 / PR #433:** Runtime RBAC foundation در head `4aa92ad55d5e18fd9125929f3d3eb7306c4a13bc`. Run قبلی #52757571836 به علت دو مورد Pint fail شد؛ style اصلاح شده و exact-head run #52758007400 در صف است. هنوز merge یا پذیرش Issue انجام نشده.
+- دامنه فاز فعلی: permission/role catalog typed، default matrix، schema برای Business/Membership/StaffRole/Permission، seeder idempotent و resolver صریح membership. هیچ کاربر قدیمی به Owner تبدیل نمی‌شود و هیچ Admin route هنوز به permission middleware منتقل نشده. فازهای بعدی شامل audited grants، migration mapping با تأیید مالک، route-by-route enforcement، mixed DTO field redaction، UI capability manifest، branch/register scope و direct API matrix tests هستند.
+- **#192 / PR #430:** head `410dbda756d5ab6a75fa41e380074ee0e050018e`; Local Browser E2E run #52758029598 و Backend Quality #52758029991 در حال اجرا هستند. Staging auth syntax #52758029651 و runner-policy #52758029635 PASS هستند؛ اینها جایگزین Browser E2E محلی نیستند.
+- اجرای Local E2E قبلی روی SHAهای superseded به‌علت concurrency لغو شد؛ نتیجه آن‌ها نه PASS و نه regression failure محسوب نمی‌شود.
+- PR #432 مستندات با Snapshot جدید به‌روزرسانی شد؛ commit docs `15a0f04b074a135622bd1ea0ed3485111e8cde5f`. exact-head quality مجدداً لازم است.
+- ترتیب معتبر Sprint 0 و Sprint 1 حفظ می‌شود. هیچ Staging release/deployment یا Production mutation انجام نشده؛ Production FROZEN / NO TOUCH.
