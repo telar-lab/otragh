@@ -113,6 +113,7 @@ class FakePaymentLinkCallbackTest extends ApiTestCase
 
     public function test_fake_callback_is_hidden_outside_local_and_testing_environments(): void
     {
+        $this->app->detectEnvironment(fn (): string => 'staging');
         config([
             'app.env' => 'staging',
             'otragh.payment.driver' => 'fake',

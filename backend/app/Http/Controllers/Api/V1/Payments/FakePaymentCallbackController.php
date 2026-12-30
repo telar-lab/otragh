@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api\\V1\\Payments;
+namespace App\Http\Controllers\Api\V1\Payments;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Services\\Payment\\PaymentService;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
+use App\Http\Controllers\Controller;
+use App\Services\Payment\PaymentService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 final class FakePaymentCallbackController extends Controller
 {

@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\V1\MenuItemController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Payments\CardToCardPaymentController;
+use App\Http\Controllers\Api\V1\Payments\FakePaymentCallbackController;
 use App\Http\Controllers\Api\V1\Payments\PaymentLinkController;
 use App\Http\Controllers\Api\V1\Payments\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\Payments\ZibalCallbackController;
