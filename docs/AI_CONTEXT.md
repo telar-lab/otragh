@@ -1190,3 +1190,13 @@ The same runner_id=0 / steps=[] failure is also observed on central engineering-
 - #374 is **50%** after the demo-mode unknown-gender reset and regression test. #378 is **45%** after discovering missing API/DB round-trip for delivery type, packaging and address/schedule; reorder now fails closed when fulfillment metadata is unknown.
 - Latest exact assessed code SHA `55a5a98ed47c758ff57dc488d2c596e69890d978`: Backend quality run #52630745161 PASS 22/22. SPA harness syntax run #52630745195 PASS; authenticated Staging Chromium/Firefox E2E SKIPPED.
 - Canonical current report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`. Documentation-only follow-up advances PR head; always recheck CI on latest exact SHA.
+
+
+## 2026-12-30 — Otragh Admin/Finance continuation checkpoint
+
+PR #387 (`fix/admin-panel-audit-consolidated-2026-12-29`) exact head `f1339d6f45b1eeeb56abb3175310b91ccd864373` was verified after the prior report synchronization:
+- Backend quality run #52631769767: SUCCESS, all 22 quality steps passed.
+- Staging Admin SPA run #52631769811: workflow SUCCESS; harness syntax PASS; authenticated Chromium/Firefox Staging E2E SKIPPED (no Staging credentials in pull_request context). Do not describe this as authenticated browser acceptance.
+- PR #387 remains OPEN/DRAFT/unmerged. Sprint 0 remains unaccepted. No Staging/Production deployment; Production FROZEN / NO TOUCH.
+
+Continuation priority is #378 fulfillment contract/persistence round-trip (address, delivery date/slot, order type, packaging, fee and notes), then #269 independent POS-draft behavioral E2E, then #270/#367 financial reconciliation. Keep payment/receipt/refund history out of reorder drafts. Any new commit requires exact-head CI.
