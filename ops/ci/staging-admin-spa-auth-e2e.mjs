@@ -495,7 +495,12 @@ async function verifyPosReorder(page, browserName) {
     return text.includes(raw) || text.includes(persian);
   }, { raw: rawOrderNumber, persian: persianOrderNumber }, { timeout: 20000 });
 
+  let reorderDialogMessage = '';
   const reorderDialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
+  page.once('dialog', (dialog) => {
+    reorderDialogMessage = dialog.message();
+    void dialog.accept();
+  });
   const reorderClicked = await region.evaluate((root, numbers) => {
     const buttons = [...root.querySelectorAll('button')].filter((button) => (button.innerText || '').includes('سفارش مجدد'));
     for (const button of buttons) {
@@ -514,11 +519,9 @@ async function verifyPosReorder(page, browserName) {
     throw new Error(`${browserName}: could not find the Reorder action for synthetic invoice ${rawOrderNumber}.`);
   }
 
-  const dialog = await reorderDialogPromise;
-  const dialogMessage = dialog.message();
-  await dialog.accept();
-  if (!dialogMessage.includes('پیش‌نویس فاکتور جدید آماده شد')) {
-    throw new Error(`${browserName}: reorder did not confirm a new draft: ${dialogMessage}`);
+  await reorderDialogPromise;
+  if (!reorderDialogMessage.includes('پیش‌نویس فاکتور جدید آماده شد')) {
+    throw new Error(`${browserName}: reorder did not confirm a new draft: ${reorderDialogMessage}`);
   }
   await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 15000 });
   await page.waitForTimeout(500);
