@@ -421,3 +421,13 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - Firefox failed before workspace scenarios: clicking the POS sidebar created a POS tab, but the selected tab/path remained Dashboard at `/admin`; expected `/admin/pos`.
 - PR #430 diagnostic commit `a96b24eff2cce362a08b0e3219bb01c449f10157` traces history push/replace and SPA route events and captures non-PII sidebar state. New exact-head run is required. Do not treat this as an app fix or weaken the assertion until route trace identifies the failure stage.
 - #378 remains open pending PR #436 quality and cross-browser proof; #192 remains open pending full browser coverage. No Staging deploy.
+
+
+## Merge record — 2026-12-30 13:36 UTC
+
+- PR #436 merged at `fd49e3b3b4b0e1d318aae6a394449c223b2b4cb6`; exact-head quality #52759346843 SUCCESS.
+- PR #433 merged at `64586dff238a6d85a1fbaf483e89d86282f66a00`; exact-head quality #52759857831 SUCCESS. #372 remains open: no route enforcement; scoped read/DTO permissions, separation-of-duties and audited membership lifecycle remain.
+- PR #437 merged at `952f94541d044543b8c54fad35abf727e648d259`; exact-head quality #52760094575 SUCCESS. Route event listeners now register in layout effect. Post-merge Develop Backend Quality #52760753228 is running.
+- PR #430 current head `553caf0c2a2f272792337418b116d2bd401716ec`; Local Browser E2E #52760949454 and Backend Quality #52760949436 running. It carries the product fixes for E2E validation; no final browser result yet.
+- PR #432 docs head `3d03dd318461e540f4c4f35e2ccb7031fb1ec6cd`; exact-head Backend Quality #52760021777 SUCCESS.
+- #270 closed; #382, #378, #192 and #33 remain open for their distinct acceptance gates. No Staging deploy; Production FROZEN / NO TOUCH.
