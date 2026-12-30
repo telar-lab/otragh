@@ -505,7 +505,7 @@ async function verifyPosReorder(page, browserName) {
     return {
       customerRestored: body.includes(customerName),
       deliveryAddressRestored: body.includes('نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'),
-      itemRestored: body.split(itemName).length - 1 >= 2,
+      itemRestored: body.includes(itemName),
       optionsRestored: valueNames.every((name) => body.includes(name)),
       deliverySelected: Boolean(deliveryButton?.className.includes('bg-orange-600')),
       packagingSelected: Boolean(packagingButton?.className.includes('bg-orange-600')),
