@@ -1,3 +1,12 @@
+## Unreleased — Fake Payment Link callback Browser E2E correction verified — 2026-12-30
+
+- PR #463 code/test baseline `1a0704d0bcc5c35e281c4fa487118ae113c5253a`: Backend Quality #52825347027 PASS (28/28); Local Admin SPA Browser E2E #52825346887 PASS in Chromium and Firefox.
+- Both browsers passed the complete Fake Payment Link callback flow: callback observed, Payment/PaymentLink settled, public and Admin states matched, and callback replay created no duplicate Payment. Both browsers also passed the `amount_changed` scenario.
+- Staging Admin SPA Auth harness #52825346866 PASS; credentialed Staging job intentionally skipped. This is not Staging business/payment QC.
+- GitHub-hosted runner policy enforcement step in the Browser job PASS. No workflow files changed.
+- E2E failure diagnostics redact opaque tokens from public Payment Link pathnames before logging.
+- This verifies the code/test baseline only. #458 remains open pending post-merge Develop CI; Sprint 0 remains IN PROGRESS / NOT ACCEPTED. No Staging deploy, real payment/SMS or Production operation.
+
 ## Unreleased — Redact public Payment Link tokens from Browser E2E diagnostics — 2026-12-30
 
 - Follow-up PR #463 now redacts opaque tokens from both `/api/v1/payment-links/{token}` and `/pay/{token}` paths before writing browser traces or current-path diagnostics. This closes a test-log privacy gap found while inspecting the post-merge failure; no token value is retained in documentation.
