@@ -402,3 +402,14 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; Local Browser E2E #52759080660 is pending/in progress and Backend Quality #52759080595 is running. Staging-auth syntax #52759080588 and hosted-runner policy #52759080754 passed.
 - PR #432 current head `814adeb0fe6b5d9a630263d928d70764f7c434bd`; exact-head Backend Quality #52759093691 is running.
 - No current run is treated as PASS until its exact head and final conclusion are verified.
+
+
+## Issue state reconciliation — 2026-12-30 13:27 UTC
+
+- #270 is **CLOSED / completed** in GitHub after PR #420; historical snapshots calling it OPEN are superseded.
+- #382 remains **OPEN / reopened**. PR #424 is merged and exact-head + post-merge Backend Quality passed (#52750169505, #52752546813); only mock/Staging end-to-end retry acceptance remains.
+- #378 remains OPEN. PR #436 current head `ccf02e5c0e1d059d480526bbd57b800dfe2fb4d1`, Backend Quality #52759346843 running.
+- #372 PR #433 current head `f92733c922c027db9c207e3e57c3c9f7f17d7f22`, Backend Quality #52759461170 running; prior MySQL index/Pint failures are superseded by fixes on the current head.
+- #192 PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; Local E2E #52759080660 and Backend Quality #52759080595 running. Earlier #52758029598 exposed the Reorder hydration race; #436 is its follow-up.
+- #432 docs PR current head `8ac9b4abbbbdce87cc302463d0b2322b60f2e9ca`, Backend Quality #52759244895 running.
+- Sprint 0 and release #33 remain not accepted; no Staging deployment. Production FROZEN / NO TOUCH.
