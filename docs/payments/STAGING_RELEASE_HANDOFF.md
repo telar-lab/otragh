@@ -1,3 +1,17 @@
+# Payment Link / Staging release handoff — 2026-12-30 20:26 UTC
+
+## Fake callback implementation accepted on Develop
+- Issue #458 CLOSED / COMPLETED.
+- PR #463 merged at `796c17a2bdceb102233e1a525c103122f7027065`.
+- Exact post-merge Develop: Backend Quality #52832109153 PASS (28/28); Local Admin SPA Browser E2E #52832109099 PASS in Chromium and Firefox; Staging Admin SPA Auth E2E #52832109122 PASS.
+- Fake callback and amount-changed scenarios passed in both browsers; callback replay did not create duplicate Payment; public/Admin states matched.
+- Diagnostics redaction: zero opaque Payment Link token path occurrences in sanitized browser logs.
+- PAY-05 local-only matrix is now in `docs/qc/QC_CHECKLIST_FA.md` via PR #464, merge `6552bbf0b336438567f6886a21545e6c3957fb1f`.
+- Staging Auth PASS validates authentication only. It is not Staging business/payment QC and does not authorize a deploy.
+- No real payment/SMS, Staging mutation/deployment, or Production operation. Production remains FROZEN / NO TOUCH.
+
+---
+
 ## پذیرش Exact-code CI اصلاح Fake Payment Link — 2026-12-30 19:43 UTC
 
 - PR #463 code/test baseline: `1a0704d0bcc5c35e281c4fa487118ae113c5253a`.

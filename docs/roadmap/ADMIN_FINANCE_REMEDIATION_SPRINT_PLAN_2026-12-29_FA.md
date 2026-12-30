@@ -1,3 +1,25 @@
+# Sprint 0 status supersession — 2026-12-30 20:26 UTC
+
+## Completed since prior snapshot
+- #458 Payment Link Fake Callback: CLOSED / COMPLETED. PR #463 merged at `796c17a2bdceb102233e1a525c103122f7027065`.
+- Exact post-merge Develop: Backend Quality #52832109153 PASS (28/28); Local Browser E2E #52832109099 PASS in Chromium and Firefox; Staging Admin SPA Auth #52832109122 PASS.
+- Both browsers passed fake callback settlement, amount_changed rejection, public/Admin state parity and replay exactly-once. Full browser profile also passed POS reorder, customer dossier, receipt lost-response retry, checkout idempotency, OTP/profile and Admin session.
+- #458 privacy evidence: zero opaque Payment Link token path occurrences in sanitized logs.
+- QC PAY-05 Local CI-only matrix merged via PR #464 at `6552bbf0b336438567f6886a21545e6c3957fb1f`; Backend Quality #52832843947 PASS.
+- #192 remains OPEN: Payment Link gap is closed, but other critical workflow coverage remains incomplete.
+- #33 remains OPEN; no release dispatch or Staging deployment was performed.
+
+## Next sequence — preserve existing dependency gates
+1. #378 version-aligned Reorder acceptance (implementation already in Develop; Staging remains stale; do not weaken fail-closed behavior).
+2. #382 backend idempotency / Staging acceptance.
+3. #270 final reconciliation/acceptance (verify its current GitHub state before action; do not rely on historical snapshots).
+4. #192 remaining critical workflow coverage.
+5. #33 formal Staging release/QC gate.
+
+#357/#378 remain one Reorder workstream; consult their current Issues and linked PRs before changing implementation. No Production operation; Production remains FROZEN / NO TOUCH.
+
+---
+
 ## Superseding Sprint 0 acceptance snapshot — 2026-12-30 19:43 UTC
 
 - PR #463 code/test baseline: `1a0704d0bcc5c35e281c4fa487118ae113c5253a`.

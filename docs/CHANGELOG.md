@@ -1,3 +1,15 @@
+# Changelog — 2026-12-30
+
+## Payment Link Fake Callback — merged and post-merge verified
+- PR #463 merged to Develop at `796c17a2bdceb102233e1a525c103122f7027065`.
+- Exact post-merge Develop: Backend Quality #52832109153 PASS (28/28), Local Admin SPA Browser E2E #52832109099 PASS in Chromium and Firefox, Staging Admin SPA Auth E2E #52832109122 PASS.
+- Both browsers passed fake callback settlement, public/Admin state parity, replay exactly-once and amount-changed non-payable behavior. Existing Admin/customer/POS/receipt/checkout scenarios in the full profile also passed.
+- Opaque Payment Link token path redaction verified; zero raw-token path occurrences in sanitized Browser logs.
+- Issue #458 closed. QC matrix PAY-05 added in PR #464, merged at `6552bbf0b336438567f6886a21545e6c3957fb1f`; docs PR Backend Quality #52832843947 PASS.
+- No deploy, Staging business/payment mutation, real payment/SMS or Production operation.
+
+---
+
 ## Unreleased — Fake Payment Link callback Browser E2E correction verified — 2026-12-30
 
 - PR #463 code/test baseline `1a0704d0bcc5c35e281c4fa487118ae113c5253a`: Backend Quality #52825347027 PASS (28/28); Local Admin SPA Browser E2E #52825346887 PASS in Chromium and Firefox.
