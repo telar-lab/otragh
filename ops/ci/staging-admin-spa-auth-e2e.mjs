@@ -364,12 +364,12 @@ async function verifyWorkspaceTabNavigation(page, name) {
           draftPresent: rawDraft !== null,
           draftItemCount: Array.isArray(parsedDraft?.items) ? parsedDraft.items.length : 0,
           expectedItemInDraft: Array.isArray(parsedDraft?.items)
-            && parsedDraft.items.some((item) => String(item.menuItemId) === String(parsedDraft?.items?.[0]?.menuItemId)),
+            && parsedDraft.items.some((item) => String(item.menuItemId) === String(expectedItemId)),
           missingItemWarningVisible: body.includes('برخی اقلام پیش‌نویس این تب در منوی فعلی وجود ندارند'),
           posTabVisible: body.includes('ثبت سفارش جدید'),
           bodyLength: body.length,
         };
-      }, { customerName: draft.customer.name, itemName: draft.item.name, storageKey });
+      }, { customerName: draft.customer.name, itemName: draft.item.name, storageKey, expectedItemId: draft.item.id });
       throw new Error(`${name}/${step}: POS draft restore timed out; non-PII diagnostics=${JSON.stringify(diagnostics)}.`, { cause: error });
     }
     const result = await page.evaluate(({ customerName, itemName, packagingLabel, deliveryLabel }) => {
