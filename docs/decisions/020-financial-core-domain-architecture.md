@@ -1,0 +1,196 @@
+# ADR-020 — Financial Core Domain, Event Lifecycle and Ledger Boundaries
+
+**Status:** Proposed — design baseline for #364; implementation is gated by dependent ADR review  
+**Date:** 2026-12-30  
+**Target:** Otragh / current single-store deployment, with a migration path to multi-business operation  
+**Related:** #352, #364, #270, #372, #360, #376, #363, #367, #373, #362, #368
+
+## 1. Context and verified current state
+
+The current application is a working POS, order/invoice, payment, customer-receipt, inventory and operational-reporting system. It is not yet a complete accounting package or a multi-tenant SaaS.
+
+Current persisted concepts include:
+
+- `Order` / `OrderItem`: sales document and item/price snapshots.
+- `Payment`: provider or operator-confirmed settlement event. Current providers include gateway payments, POS cash/card-reader and `manual_receipt` allocation payments.
+- `CustomerReceipt` / `CustomerReceiptAllocation`: manual customer receipt, actual tender, receipt time, actor, reference/note, allocations, reversal metadata and linked Payment rows.
+- `PaymentAttempt` / `PaymentLink`: gateway lifecycle and retry evidence.
+- `Coupon` / `CouponRedemption`: discount issuance and redemption.
+- `DailyInventory` / `InventoryMovement`: menu-item daily availability and quantity movements.
+- `RegisterShift` / `ZReport`: shift and close report, currently not linked to order/payment/receipt events by register.
+- `AuditLog`: actor and before/after operational audit.
+
+Confirmed gaps:
+
+1. There is no Chart of Accounts, JournalEntry/JournalLine, general ledger, supplier/AP, expense, cash-bank account, tax-rule history, fiscal period or closing/lock model.
+2. There is no Refund document/event. Voiding an order stores `refund_method` but does not prove that money was returned.
+3. Financial adjustment and customer credit/debit documents are not yet modeled as independent immutable documents.
+4. RegisterShift has a register identifier, but Order, Payment and CustomerReceipt have no reliable register/shift attribution.
+5. The current integer amount/currency contract needs a formal unit audit before any conversion or cross-currency design is implemented. Existing values must not be reinterpreted during this ADR.
+
+## 2. Decision principles
+
+- Preserve the existing single-store product while designing explicit Business and Branch boundaries.
+- Keep commercial document, settlement event, receipt, allocation, refund, adjustment and ledger posting as separate concepts.
+- Treat persisted financial events as append-only after posting. Corrections use reversal/adjustment documents with actor, reason, timestamp and source linkage.
+- Derive balances and reports from authoritative events, not from an order's intended payment method or mutable customer summary columns.
+- Keep unknown/legacy amounts in an explicit unreconciled bucket. Never infer payment from order status, payment method, age or amount.
+- Use transaction boundaries, row locks, unique constraints, idempotency and optimistic version checks for concurrent financial operations.
+- Separate a business event's effective time from when the system recorded it.
+- Do not implement double-entry posting or tenant migration as an ad-hoc extension of current tables.
+
+## 3. Domain boundaries and lifecycle
+
+### 3.1 Sales document
+
+Keep `Order` as the current sales/invoice aggregate for the existing POS until a concrete workflow requires a separate Invoice entity. This is a deliberate compatibility decision, not a claim that Order and Invoice are universally identical.
+
+The future domain must preserve a document identity and immutable posted snapshots. Quotes, fulfillment, multiple invoices, recurring/service invoices, returns and credit/debit notes are explicit future capabilities to evaluate before splitting the aggregate.
+
+### 3.2 Settlement and receipt
+
+- `Payment` represents a verified gateway settlement or an operator-confirmed tender event, not the order's payment intention.
+- `CustomerReceipt` represents a manual receipt. Its `tender`, `received_at`, actor and reference are authoritative for the actual collection.
+- `CustomerReceiptAllocation` links a receipt to one or more invoices. Each allocation may link to one Payment row for invoice paid-balance calculations.
+- A receipt with several allocations must be counted once in receipt/tender totals, not once per linked Payment.
+- Gateway Payment and manual receipt are separate event families; reports must not join both and double-count the same money.
+- An unallocated receipt is customer credit, not an invoice payment.
+- Partial payment is a derived invoice state based on the sum of active paid ledger events versus the effective invoice total.
+
+### 3.3 Refund, void and customer credit
+
+These are three different operations:
+
+1. **Void/Cancel:** changes the commercial document state and may reverse inventory/coupon effects. It does not imply a cash movement.
+2. **Customer credit:** creates a liability/credit balance for the customer without claiming a cash refund occurred.
+3. **Refund:** records an actual full or partial return of money, with source Payment/Receipt, tender/provider, amount, status, reference, reason, actor, timestamps and idempotency.
+
+Pending/failed refund requests do not reduce confirmed cash collections. A completed cash refund is a cash outflow in its effective shift; a completed card/gateway refund is reported under its own tender/provider. A CustomerReceipt reversal is a correction to the receipt allocation ledger and must not automatically be interpreted as a cash refund.
+
+### 3.4 Adjustment and credit/debit note
+
+- Non-financial metadata corrections may be audited on the source document without changing posted financial events.
+- Financial changes after settlement create immutable Debit/Credit Adjustment or Credit/Debit Note documents.
+- Increasing the effective amount creates a receivable; decreasing it creates customer credit or a separately approved refund.
+- Existing Payment/Receipt rows are never overwritten to simulate an adjustment.
+
+### 3.5 Accounting ledger
+
+The accounting ledger is a separate posting layer over source documents/events. It must not be introduced by repurposing `Payment` or `CustomerReceipt`.
+
+A posted JournalEntry has at least two JournalLines, and total debit equals total credit for the same currency/base-currency and posting policy. Source mappings are versioned and deterministic. The ledger can be delivered in a later phase after the financial source-event model is stable.
+
+## 4. Core invariants
+
+1. A posted financial source event has a stable identity, source type/id/version, effective time, recorded time, actor, currency, amount and audit trail.
+2. A source event can be applied at most once per operation/idempotency scope. Same key + same canonical payload replays the original result; same key + changed payload conflicts.
+3. A receipt allocation belongs to the receipt's customer and to an eligible invoice for that customer.
+4. Sum of active allocations cannot exceed receipt amount; allocation to an invoice cannot exceed its remaining collectible balance unless an explicit credit/overpayment policy is invoked.
+5. Reversed allocation/payment history remains queryable; it is excluded from active paid balance and active collection totals.
+6. Refund completed amount cannot exceed the remaining refundable amount of its source settlement.
+7. A void alone does not create a refund or credit.
+8. An unallocated receipt is customer credit; it is not also counted as invoice paid.
+9. Invoice status is derived from effective total and active paid amount; the existence of one paid Payment row is not sufficient to mark a partially paid invoice as paid.
+10. A register cash expectation uses confirmed cash inflows and completed cash outflows assigned to that register/shift. Invoice creation time and payment intent are not cash events.
+11. Every event used in a report has a drill-down to the source document; no aggregate silently combines sales, collections, credit, refunds or unknown legacy values.
+12. Historical unknown events stay unknown until evidence-backed reconciliation; no automatic backfill or guessed cutoff.
+
+## 5. Register and branch attribution
+
+A register/shift must be explicitly associated with the actual collection event. Do not infer the register from the invoice creation time, order payment method, current operator, or the only currently open shift.
+
+Proposed contract:
+
+- A financial collection event carries an optional/required `register_shift_id` where the operation is performed at a register.
+- The backend verifies that the shift exists, is open at the event's effective time, and belongs to the same business/branch/register context.
+- POS order creation and manual receipt entry carry explicit active-shift context.
+- Gateway settlement initiated online is not assigned to a POS register unless a supported workflow explicitly collects it there.
+- A receipt allocated to an old invoice belongs to the shift in which the money was received, not the shift in which the invoice was created.
+- Legacy events without register context are reported as unattributed/unreconciled, not injected into an arbitrary shift.
+- A branch/register membership boundary must be modeled before multi-branch isolation is claimed.
+
+The exact schema shape (direct nullable `register_shift_id` on source events versus a dedicated immutable register-collection event) must be finalized against the canonical event model and query volume. Avoid redundant linkage on both receipt and its child allocation Payment rows unless an invariant and consistency check are documented.
+
+## 6. Money, time and currency
+
+- Keep current persisted values unchanged until an audit establishes whether each legacy integer is rial, toman or another unit and documents all UI/API conversions.
+- Every financial document/event must carry an explicit currency; currency code alone does not define the integer scale.
+- Future multi-currency support requires currency minor-unit metadata, rounding policy, FX rate/source/time and realized/unrealized FX treatment.
+- Use event-specific `effective_at` (e.g. `paid_at` / `received_at`) for collection reports and a separate immutable `recorded_at` for audit/reconciliation.
+- Store timestamps in UTC and render using the business timezone policy. Tehran-day business reporting is a separate calendar-boundary concern.
+
+## 7. KPI dictionary
+
+| Metric | Definition | Source |
+|---|---|---|
+| Gross sales | Sum of valid invoice item values before discounts, with inclusion policy for delivery/tax documented separately | Order/Invoice snapshots |
+| Discounts | Applied discounts by document and redemption source | Order/Coupon snapshots |
+| Net sales | Gross sales minus discounts and recognized returns/credit adjustments according to the approved revenue policy | Sales documents + adjustment/return events |
+| Invoiced | Effective amount of issued sales documents | Order/Invoice + adjustments |
+| Collected | Confirmed settlement/receipt events by effective time | Payment and CustomerReceipt |
+| Outstanding | Effective invoice amount minus active allocations/paid events | AR subledger |
+| Customer credit | Unallocated receipts and approved credit notes, net of applied/reversed events | Receipt/credit ledger |
+| Refunds | Completed actual refund events, separated by tender/provider | Refund |
+| Unreconciled legacy | Historical events lacking sufficient payment/register evidence | Reconciliation queue |
+| Expected cash | Opening cash + confirmed cash inflows − completed cash refunds/withdrawals + approved cash adjustments | Register event ledger |
+
+The terms “sales”, “paid”, “collected”, “cash”, “balance” and “profit” must not be used interchangeably.
+
+## 8. Proposed phased implementation
+
+- **Phase A — Stabilization:** complete current POS, receipt, customer and idempotency acceptance. No broad ledger rewrite.
+- **Phase B — Architecture (this ADR):** domain map, invariants, lifecycle, source mapping, KPI dictionary, permission and migration plan.
+- **Phase C — Financial source events:** explicit adjustment, refund and register cash-movement documents with idempotent APIs, audit, MySQL concurrency and read models.
+- **Phase D — Double-entry ledger:** chart of accounts, journal posting, period close/lock, reversal, AR/AP reconciliation and trial balance.
+- **Phase E — Business operations:** supplier/AP, expenses, cash/bank, tax and procurement.
+- **Phase F — Industry packs:** shared business core with restaurant-specific recipes, ingredient consumption and COGS.
+
+Each phase requires its own issue/PR, migration plan, exact-SHA CI and Staging acceptance. Do not combine a full accounting rewrite with the current bug-fix sprint.
+
+## 9. Migration and compatibility strategy
+
+- Additive migrations first; do not rename/drop current columns while old application versions or Staging packages may still run.
+- Introduce new foreign keys nullable initially, dual-read/dual-write only with a documented reconciliation invariant.
+- Backfill only deterministic metadata from source records; financial classification or register attribution requires evidence and preview.
+- No Production backfill or migration outside a separately approved release.
+- Every migration must pass fresh-install, upgrade-from-current, rollback and data-integrity tests on synthetic data.
+- Rollback must preserve posted source events; schema rollback cannot silently erase financial history.
+
+## 10. Security and authorization
+
+RBAC (#372) must be default-deny and enforced server-side. Permission checks include business/branch/register scope, not only role labels.
+
+Separate permissions for recording receipts, reversing receipts, editing financial documents, approving adjustments, requesting/approving/completing refunds, closing/reopening shifts, changing accounts, exporting sensitive reports and managing roles. High-risk operations require reason, audit, re-authentication and optionally a second approver.
+
+## 11. Test matrix
+
+- Unpaid cash-intent invoice: invoiced amount is present; collected cash and expected cash remain zero.
+- Immediate POS cash/card-reader: one confirmed tender event is counted once.
+- Deferred invoice with partial cash/POS receipts: each receipt is counted in its actual tender and receipt shift.
+- Multiple allocations in one receipt: receipt total counted once; invoice paid amounts follow allocation rows.
+- Unallocated receipt: customer credit, not invoice collection double count.
+- Snappfood and online gateway: separated from POS cash drawer; provider settlement time used.
+- Reversed receipt: active collection/allocation excluded; reversal remains visible; not automatically labeled cash refund.
+- Completed cash/card/gateway refund: reflected only after completion and under the correct tender.
+- Old invoice received in a later shift: collection belongs to the later shift.
+- Two registers open concurrently: no event leaks between shifts.
+- Legacy event without register context: unattributed bucket.
+- Same idempotency key/payload: replay; changed payload: conflict.
+- Concurrent receipt/refund/adjustment attempts: no over-allocation or over-refund.
+- Posted journal entries balance; retries do not duplicate; reversal links to original.
+- Closed fiscal period rejects ordinary posting; authorized reopen is audited.
+
+## 12. Open design questions before implementation
+
+1. Confirm current amount unit and conversion boundaries for every API/DB field.
+2. Confirm business timezone source and whether multiple branches may use distinct timezones.
+3. Decide whether the current POS will require an open shift for cash/card-reader collection, and how the active shift is selected for each operator/register.
+4. Finalize event attribution schema (direct foreign key vs collection event).
+5. Define approved revenue recognition policy for discounts, delivery, packaging, tax, voids and returns.
+6. Define refund provider capabilities and approval matrix; no live provider call in this phase.
+7. Decide whether a posted invoice needs a distinct Invoice aggregate in the general-business product or whether Order remains the source document.
+8. Confirm the first accounting vertical and required statutory reports before building a chart of accounts.
+
+## 13. Acceptance and release boundary
+
+This ADR is a design proposal, not a deployed accounting implementation. It is accepted only after source mapping, domain diagrams, API/DB contracts, migration/rollback plan and test invariants are reviewed and linked from #364. All implementation PRs require exact-head quality and post-merge CI. Staging acceptance is separate. Production and `deploy/production` remain FROZEN / NO TOUCH.
