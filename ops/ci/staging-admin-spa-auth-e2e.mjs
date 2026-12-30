@@ -1604,8 +1604,10 @@ for (const [name, browserType] of browserTypes) {
   const scenarioErrors = await runBrowser(name, browserType);
   if (Array.isArray(scenarioErrors)) independentScenarioErrors.push(...scenarioErrors);
 }
-for (const [name, browserType] of browserTypes) {
-  await verifyCustomerOtpLogin(name, browserType);
+if (scenarioProfile === 'full') {
+  for (const [name, browserType] of browserTypes) {
+    await verifyCustomerOtpLogin(name, browserType);
+  }
 }
 
 if (independentScenarioErrors.length > 0) {
