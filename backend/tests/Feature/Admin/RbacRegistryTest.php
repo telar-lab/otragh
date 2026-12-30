@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Enums\UserRole;
 use App\Models\Business;
 use App\Models\BusinessMembership;
+use App\Models\Permission;
 use App\Models\StaffRole;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
@@ -36,7 +37,7 @@ class RbacRegistryTest extends TestCase
         $this->seed(RbacSeeder::class);
 
         $cashier = StaffRole::query()->where('key', 'cashier')->firstOrFail();
-        $sensitive = \App\Models\Permission::query()->where('key', 'refunds.approve')->firstOrFail();
+        $sensitive = Permission::query()->where('key', 'refunds.approve')->firstOrFail();
         $cashier->permissions()->attach($sensitive->id);
 
         $this->seed(RbacSeeder::class);
