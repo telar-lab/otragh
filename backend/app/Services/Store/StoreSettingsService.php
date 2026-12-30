@@ -64,6 +64,7 @@ final class StoreSettingsService
             'tax_enabled' => false,
             'tax_percent' => 0,
             'delivery_fee' => 35000,
+            'packaging_prices' => ['none' => 0, 'simple' => 50000, 'special' => 150000],
             'free_delivery_enabled' => true,
             'free_delivery_minimum_subtotal' => 450000,
             'service_area_mode' => ServiceAreaMode::Unrestricted,
