@@ -257,7 +257,6 @@ class AdminOrdersApiTest extends ApiTestCase
             ->assertJsonPath('meta.next_cursor', null);
     }
 
-
     public function test_admin_order_detail_exposes_persisted_pos_fulfillment_snapshot(): void
     {
         $order = $this->createCustomerOrder('cash', 120000);
