@@ -1336,19 +1336,90 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
     }
 
     await page.locator('.fixed.inset-0.z-50').waitFor({ state: 'detached', timeout: 15000 });
+
+    let profileSaveDialogMessage = null;
+    page.on('dialog', async (dialog) => {
+      profileSaveDialogMessage = dialog.message();
+      await dialog.accept();
+    });
+
+    await page.goto(`${baseUrl}/account`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const profileNameInput = page.locator('input[placeholder="مثال: سینا الطافی"]');
+    const profilePhoneInput = page.locator('input[placeholder="مثال: 09117400281"]');
+    const profileAddressInput = page.locator('textarea[placeholder="خیابان مهدیه، کوچه..."]');
+    await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
+    await page.waitForFunction(({ expectedPhone }) => {
+      const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
+      const phone = document.querySelector('input[placeholder="مثال: 09117400281"]');
+      return name instanceof HTMLInputElement
+        && name.value === 'Local E2E Customer'
+        && phone instanceof HTMLInputElement
+        && phone.value === expectedPhone;
+    }, { expectedPhone: phone }, { timeout: 15000 });
+
+    const updatedProfileName = 'Local E2E Customer Verified';
+    const syntheticAddress = `Local E2E synthetic address - ${browserName}`;
+    await profileNameInput.fill(updatedProfileName);
+    await profileAddressInput.fill(syntheticAddress);
+
+    const profileUpdatePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/profile')
+        && response.request().method() === 'PATCH',
+      { timeout: 20000 },
+    );
+    const addressCreatePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/addresses')
+        && response.request().method() === 'POST',
+      { timeout: 20000 },
+    );
+    await page.getByRole('button', { name: 'ذخیره تغییرات', exact: true }).click();
+    const [profileUpdateResponse, addressCreateResponse] = await Promise.all([
+      profileUpdatePromise,
+      addressCreatePromise,
+    ]);
+    if (profileUpdateResponse.status() !== 200 || addressCreateResponse.status() !== 201) {
+      throw new Error(`${browserName}: customer profile/address save did not return the expected success statuses.`);
+    }
+
+    await page.waitForFunction(() => window.location.pathname === '/', { timeout: 15000 });
+    if (profileSaveDialogMessage !== 'تغییرات مشخصات و آدرس‌های شما با موفقیت ثبت شد!') {
+      throw new Error(`${browserName}: customer profile save did not show the expected success confirmation.`);
+    }
+
+    await page.goto(`${baseUrl}/account`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
+    await page.waitForFunction(({ expectedName, expectedPhone, expectedAddress }) => {
+      const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
+      const phone = document.querySelector('input[placeholder="مثال: 09117400281"]');
+      const address = document.querySelector('textarea[placeholder="خیابان مهدیه، کوچه..."]');
+      return name instanceof HTMLInputElement
+        && name.value === expectedName
+        && phone instanceof HTMLInputElement
+        && phone.value === expectedPhone
+        && address instanceof HTMLTextAreaElement
+        && address.value === expectedAddress;
+    }, {
+      expectedName: updatedProfileName,
+      expectedPhone: phone,
+      expectedAddress: syntheticAddress,
+    }, { timeout: 20000 });
+
     if (pageErrors.length > 0) {
-      throw new Error(`${browserName}: customer OTP flow emitted an uncaught page error.`);
+      throw new Error(`${browserName}: customer OTP/account flow emitted an uncaught page error.`);
     }
 
     console.log(JSON.stringify({
       browser: browserName,
-      scenario: 'customer-otp-login',
+      scenario: 'customer-otp-login-and-account-profile',
       result: 'passed',
       requestAccepted: true,
       otpRetrievedFromLocalDebugFixture: true,
       verificationAccepted: true,
       serverConfirmedCustomerSession: true,
-      noOtpOrSessionSecretsLogged: true,
+      profileLoadedAfterFullNavigation: true,
+      profileUpdatePersisted: true,
+      defaultAddressPersisted: true,
+      noOtpOrSessionSecretsOrCustomerDataLogged: true,
     }));
   } finally {
     await context.close();
