@@ -109,7 +109,7 @@ final class MarketingConsentService
     {
         $document = $this->documents->current(LegalDocumentType::MarketingConsent);
         if ($document === null) {
-            return $query->addSelect(DB::raw('0 as sms_marketing_consent_is_current'));
+            return $query->addSelect(DB::raw('0 as current_marketing_consent_record_exists'));
         }
 
         return $query->withExists([
