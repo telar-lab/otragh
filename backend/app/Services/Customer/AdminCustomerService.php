@@ -72,8 +72,9 @@ final class AdminCustomerService
             });
         }
 
-        $churnDays = (int) (StoreSetting::query()->value('customer_churn_days') ?? 90);
-        $churnMinOrders = (int) (StoreSetting::query()->value('customer_churn_min_orders') ?? 3);
+        $lifecycleSettings = StoreSetting::query()->first(['customer_churn_days', 'customer_churn_min_orders']);
+        $churnDays = (int) ($lifecycleSettings?->customer_churn_days ?? 90);
+        $churnMinOrders = (int) ($lifecycleSettings?->customer_churn_min_orders ?? 3);
         $query->withMax([
             'orders as last_purchase_at' => fn (Builder $ordersQuery) => $ordersQuery
                 ->where('status', OrderStatus::Completed->value),
