@@ -1,3 +1,35 @@
+# Authoritative Sprint 0 update — 2026-12-31 02:35 +03:30
+
+## Admin catalog Browser E2E — completed
+- PR #472 merged at `5881a5ec3282a35b2320aceb3249c89392dc9aa0`: added category display-order editing to Admin UI, mapping `sort_order` to `sortOrder`, and Local Browser coverage for category/item CRUD and availability.
+- PR #473 merged at `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`: strengthened the test to re-read category name/order and item price/description/availability from fresh API responses after a full page reload.
+- Issue #471 CLOSED / COMPLETED. Parent #192 remains OPEN.
+- Exact post-merge checks on final Develop SHA `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c` all PASS:
+  - Backend Quality #52853111644.
+  - Local Admin SPA Browser E2E #52853111613 — Chromium and Firefox.
+  - Staging Admin SPA Auth E2E #52853111666 — authentication only, not Staging business/payment QC.
+- The Browser scenario passed in both browsers: create/rename category, set sort order, create/edit menu item, unavailable item remains in Admin but disappears from Storefront, re-enable returns it to Storefront, full reload persistence for category and item fields, and synthetic item/category archive cleanup.
+- The first PR run exposed real harness issues (mobile viewport leaked from responsive checks; ambiguous Firefox heading selector). They were corrected without weakening assertions. A later audit added the missing after-reload API assertions.
+
+## Next critical E2E gap
+- New child #474 OPEN under #192: prove the actual Admin UI path Quick Customer modal → POS customer/item selection → draft restore after reload → invoice creation from the UI.
+- Existing Reorder and Invoice SMS tests seed customer/order through API; they do not prove this complete POS UI path. #474 is Local CI-only, synthetic data, deferred/unpaid with zero initial payment, and cleanup by cancellation/archive. No real payment/SMS.
+
+## Current Develop/Staging version gate
+- `develop`: `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`.
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Fresh read-only compare: DIVERGED, Develop 985 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. Compare output is capped at 300 file entries. Do not merge branch histories or broad-cherry-pick.
+- #378 and #382 remain Local PASS / Staging acceptance pending. #357 remains OPEN for remaining Reorder contract/edge cases. #192 remains OPEN for remaining critical workflows. #33 remains OPEN for official Staging release/QC.
+
+## Release gates and safety
+- Before any Staging release dispatch, owner must provide a fresh cPanel screenshot showing the exact live Staging backend poll/deploy Cron command and original schedule. Existing Cron inventory is historical. No Cron change.
+- Use only the official exact-SHA package workflow after the release gates and owner approval. No dispatch, package publication, Staging deployment, migration, business/payment mutation, real payment/SMS or Production operation occurred in this work.
+- Staging Auth PASS is authentication evidence only, not behavioral Staging QC.
+- Production and `deploy/production` remain FROZEN / NO TOUCH.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
+
+---
+
 # Authoritative Sprint 0 update — 2026-12-31 01:55 +03:30
 
 ## Latest merged implementation and exact-SHA evidence
