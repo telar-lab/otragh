@@ -987,6 +987,19 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
 
+  const printInvoiceButton = dossier.getByRole('button', { name: 'چاپ فاکتور', exact: true }).last();
+  await printInvoiceButton.waitFor({ state: 'visible', timeout: 10000 });
+  await printInvoiceButton.click();
+  await page.getByText('پیش‌نمایش فاکتور چاپی (POS)', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  const printArea = page.locator('#thermal-print-area');
+  await printArea.waitFor({ state: 'visible', timeout: 10000 });
+  const printText = await printArea.innerText();
+  if (!printText.includes(persianOrderNumber) && !printText.includes(fixture.orderNumber)) {
+    throw new Error(`${browserName}: thermal invoice preview did not contain the source invoice number.`);
+  }
+  const closePrintPreview = page.locator('div.fixed.inset-0').last().getByRole('button').first();
+  await closePrintPreview.click();
+
   console.log(JSON.stringify({
     browser: browserName,
     scenario: 'customer-dossier-read-only',
@@ -995,6 +1008,7 @@ async function verifyCustomerDossier(page, browserName, fixture) {
     customerIdentity: true,
     financialSummarySections: true,
     invoiceHistory: true,
+    thermalInvoicePreview: true,
     settlementTabNavigation: true,
     noCustomerOrFinancialMutation: true,
   }));
