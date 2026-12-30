@@ -144,6 +144,9 @@ class ReportHistoryTest extends ApiTestCase
                 'idempotency_key' => (string) Str::uuid(),
             ]);
         $receiptResponse->assertCreated();
+        CustomerReceipt::query()->whereKey($receiptResponse->json('data.receipt.id'))->update([
+            'received_at' => $receiptDate->copy()->utc(),
+        ]);
 
         $receiptPayment = Payment::query()->where('order_id', $deferredOrder->id)->where('provider', 'manual_receipt')->firstOrFail();
         $oldInvoiceDate = $receiptDate->copy()->subDays(60);
@@ -249,5 +252,77 @@ class ReportHistoryTest extends ApiTestCase
         ]);
         $reversed = $reports->sales(['from' => $today, 'to' => $today]);
         $this->assertSame(0, $reversed['totals']['paid_amount']);
+    }
+
+    public function test_dashboard_and_collection_report_split_mixed_receipt_tenders_without_double_counting(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000]);
+
+        $created = $this->actingAs($admin)
+            ->withHeaders([
+                ...$this->sessionHeaders(),
+                'Idempotency-Key' => 'mixed-tender-dashboard-'.Str::uuid(),
+            ])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'online',
+                'settlement_type' => 'deferred',
+            ]);
+
+        $created->assertCreated();
+        $order = Order::query()->findOrFail($created->json('data.order.id'));
+
+        $receipts = app(CustomerReceiptService::class);
+        $receipts->record($customer, [
+            'amount' => 40_000,
+            'tender' => 'pos',
+            'reference' => null,
+            'note' => 'mixed tender POS',
+            'idempotency_key' => 'mixed-tender-pos-'.Str::uuid(),
+            'allocations' => [['order_id' => $order->id, 'amount' => 40_000]],
+        ], $admin);
+        $receipts->record($customer, [
+            'amount' => 50_000,
+            'tender' => 'cash',
+            'reference' => null,
+            'note' => 'mixed tender cash',
+            'idempotency_key' => 'mixed-tender-cash-'.Str::uuid(),
+            'allocations' => [['order_id' => $order->id, 'amount' => 50_000]],
+        ], $admin);
+
+        // Historical manual-receipt ledger rows without an allocation->payment
+        // link cannot safely inherit the invoice's original payment method.
+        Payment::query()->create([
+            'order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'provider' => 'manual_receipt',
+            'status' => 'paid',
+            'amount' => 10_000,
+            'currency' => 'IRT',
+            'paid_at' => Carbon::now('UTC'),
+            'version' => 1,
+        ]);
+
+        $date = Carbon::now('Asia/Tehran')->toDateString();
+        $dashboard = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/dashboard?range=custom&from='.$date.'&to='.$date);
+
+        $dashboard->assertOk()
+            ->assertJsonPath('data.payments.paid_amount', 100_000)
+            ->assertJsonPath('data.payments.by_method.pos', 40_000)
+            ->assertJsonPath('data.payments.by_method.cash', 50_000)
+            ->assertJsonPath('data.payments.by_method.unclassified', 10_000)
+            ->assertJsonMissingPath('data.payments.by_method.online');
+
+        $report = app(ReportService::class)->sales(['from' => $date, 'to' => $date]);
+        $this->assertSame(100_000, $report['totals']['collected_amount']);
+        $this->assertSame(40_000, $report['totals']['collected_by_tender']['pos']);
+        $this->assertSame(50_000, $report['totals']['collected_by_tender']['cash']);
+        $this->assertSame(10_000, $report['totals']['collected_by_tender']['unclassified']);
+        $this->assertArrayNotHasKey('online', $report['totals']['collected_by_tender']);
     }
 }

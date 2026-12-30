@@ -5,6 +5,7 @@ namespace App\Services\Dashboard;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
+use App\Models\CustomerReceipt;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
@@ -30,19 +31,62 @@ final class DashboardService
         $pendingOrdersCount = (clone $orders)->whereIn('status', [OrderStatus::Pending->value, OrderStatus::Confirmed->value])->count();
         $avgTicket = $ordersCount > 0 ? (int) round($salesTotal / $ordersCount) : 0;
 
-        $paidByMethod = Payment::query()
+        // For direct payments, orders.payment_method is the tender selected
+        // on the invoice. The provider is only the technical processor and can
+        // be a test adapter (for example "fake"), so it must not replace tender.
+        // Manual receipts are aggregated from their source receipt events below.
+        $paidByMethod = [];
+        $paymentTotals = Payment::query()
             ->join('orders', 'orders.id', '=', 'payments.order_id')
-            ->leftJoin('customer_receipt_allocations as receipt_allocations', 'receipt_allocations.payment_id', '=', 'payments.id')
-            ->leftJoin('customer_receipts as customer_receipts', 'customer_receipts.id', '=', 'receipt_allocations.receipt_id')
             ->where('payments.status', PaymentStatus::Paid->value)
-            // Cash flow follows the payment date and actual receipt tender. Voiding
-            // an invoice does not erase money already received; refunds are separate.
+            ->where('payments.provider', '!=', 'manual_receipt')
             ->whereBetween('payments.paid_at', [$start, $end])
-            ->selectRaw('COALESCE(customer_receipts.tender, orders.payment_method) as payment_method, SUM(payments.amount) as paid_amount')
-            ->groupByRaw('COALESCE(customer_receipts.tender, orders.payment_method)')
-            ->pluck('paid_amount', 'payment_method')
-            ->map(static fn ($amount): int => (int) $amount)
-            ->all();
+            ->selectRaw('orders.payment_method as payment_method, SUM(payments.amount) as paid_amount')
+            ->groupBy('orders.payment_method')
+            ->pluck('paid_amount', 'payment_method');
+
+        foreach ($paymentTotals as $paymentMethod => $amount) {
+            $method = in_array($paymentMethod, ['cash', 'pos', 'online', 'card_to_card'], true)
+                ? $paymentMethod
+                : 'unclassified';
+            $paidByMethod[$method] = ($paidByMethod[$method] ?? 0) + (int) $amount;
+        }
+
+        // Receipt events are authoritative for manual collection, including
+        // older allocations whose payment_id link was not persisted.
+        $receiptTotals = CustomerReceipt::query()
+            ->whereNull('reversed_at')
+            ->whereBetween('received_at', [$start, $end])
+            ->selectRaw('tender, SUM(amount) as paid_amount')
+            ->groupBy('tender')
+            ->pluck('paid_amount', 'tender');
+
+        foreach ($receiptTotals as $tender => $amount) {
+            $method = in_array($tender, ['cash', 'pos', 'online', 'card_to_card'], true)
+                ? $tender
+                : 'unclassified';
+            $paidByMethod[$method] = ($paidByMethod[$method] ?? 0) + (int) $amount;
+        }
+
+        // A legacy manual_receipt Payment without any matching receipt allocation
+        // has no reliable tender. Keep it visible as unclassified instead of
+        // borrowing orders.payment_method or silently assigning it to a tender.
+        $orphanManualReceiptAmount = Payment::query()
+            ->where('status', PaymentStatus::Paid->value)
+            ->where('provider', 'manual_receipt')
+            ->whereBetween('paid_at', [$start, $end])
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('customer_receipt_allocations as receipt_allocations')
+                    ->whereColumn('receipt_allocations.order_id', 'payments.order_id')
+                    ->whereColumn('receipt_allocations.amount', 'payments.amount');
+            })
+            ->sum('amount');
+
+        if ((int) $orphanManualReceiptAmount > 0) {
+            $paidByMethod['unclassified'] = ($paidByMethod['unclassified'] ?? 0) + (int) $orphanManualReceiptAmount;
+        }
+
         $paymentsPaid = array_sum($paidByMethod);
 
         $newCustomers = Customer::query()
