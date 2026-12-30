@@ -1259,6 +1259,12 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
 }
 
 
+function redactPaymentLinkPath(pathname) {
+  return pathname
+    .replace(/(\\/api\\/v1\\/payment-links\\/)[^/]+/g, '$1[redacted]')
+    .replace(/(\\/pay\\/)[^/]+/g, '$1[redacted]');
+}
+
 async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
   let orderId = null;
   let publicContext = null;
@@ -1458,7 +1464,7 @@ async function verifyPaymentLinkFakeCallback(page, browserName, fixture) {
     publicPage.on('response', (response) => {
       const url = new URL(response.url());
       if (url.pathname.includes('/payment-links/') || url.pathname.includes('/payments/fake/callback')) {
-        paymentTrace.push(`${response.status()} ${response.request().method()} ${url.pathname}`);
+        paymentTrace.push(`${response.status()} ${response.request().method()} ${redactPaymentLinkPath(url.pathname)}`);
       }
     });
     const startResponsePromise = publicPage.waitForResponse(
@@ -1482,7 +1488,7 @@ async function verifyPaymentLinkFakeCallback(page, browserName, fixture) {
     try {
       callbackResponse = await callbackResponsePromise;
     } catch (error) {
-      const currentPath = new URL(publicPage.url()).pathname;
+      const currentPath = redactPaymentLinkPath(new URL(publicPage.url()).pathname);
       const actionError = await publicPage.getByRole('alert').innerText().catch(() => '');
       throw new Error(
         `${browserName}: local Fake callback navigation was not observed (currentPath=${currentPath}, actionError=${actionError.slice(0, 120)}, trace=${JSON.stringify(paymentTrace)}).`,
