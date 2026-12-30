@@ -1,8 +1,8 @@
 ## وضعیت جاری Fake Payment Link callback — 2026-12-30 19:11 UTC
 
-- PR #460 current head: `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59` (same-origin E2E refinement)؛ implementation code commit: `3c8946133b74d8744bfd43413a0f120e47b7cae4`. PR Draft/Open و هنوز در Develop ادغام نشده است.
+- PR #460 current head: `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59` (docs refresh after validated implementation)؛ implementation code commit: `3c8946133b74d8744bfd43413a0f120e47b7cae4`. PR Draft/Open و هنوز در Develop ادغام نشده است.
 - Exact-head Backend Quality #52819841149 PASS (28/28)؛ Local Browser E2E #52819841152 PASS در Chromium و Firefox؛ Staging Admin SPA Auth harness #52819841184 PR-safe PASS و credentialed Staging job SKIPPED.
-- Browser E2E واقعی از صفحه عمومی Payment Link آغاز می‌شود؛ APP_URL در local CI برابر SPA/Vite origin است تا مرورگر 302 callback را طبیعی به همان Payment Link دنبال کند. paid state در صفحه عمومی و Admin تأیید می‌شود و replay نیز با navigation واقعی مرورگر بدون Payment تکراری سنجیده می‌شود.
+- Browser E2E واقعی از صفحه عمومی Payment Link آغاز می‌شود؛ callback 302 مشاهده می‌شود، سپس صفحه عمومی روی SPA origin با وضعیت بازگشتی بارگذاری و paid state در صفحه عمومی و Admin تأیید می‌شود. Replay نیز بدون ایجاد Payment تکراری سنجیده می‌شود.
 - مسیر Fake callback در route فقط local/testing ثبت می‌شود؛ Controller و PaymentService نیز هر دو environment + driver=fake را enforce می‌کنند. خارج از local/testing یا با driver غیر fake پاسخ 404 است.
 - Fake provider authority عددی 18 رقمی تولید می‌کند و callback contract با `trackId`، `success` و `status` سازگار است.
 - PaymentService callback را با provider identity مربوطه پردازش می‌کند؛ callback inbox، idempotency، retry و server-side verification حفظ شده‌اند. مسیر Zibal با provider=`zibal` جداست.

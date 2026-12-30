@@ -10,7 +10,7 @@
 ## Snapshot اجرایی معتبر — 2026-12-30 19:11 UTC
 
 - **Develop HEAD:** `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`؛ PR #459 مستندات تداوم را با موفقیت ادغام کرد.
-- **Issue #458 / PR #460:** پیاده‌سازی Fake Payment Link callback آماده است؛ PR #460 هنوز Draft/Open و ادغام‌نشده است. Current PR head و same-origin E2E refinement commit: `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59`؛ implementation commit: `3c8946133b74d8744bfd43413a0f120e47b7cae4`. Backend/Browser exact-code CI روی implementation commit PASS شده؛ latest-head CI پس از same-origin callback refinement و docs refresh گیت نهایی Merge است.
+- **Issue #458 / PR #460:** پیاده‌سازی Fake Payment Link callback آماده است؛ PR #460 هنوز Draft/Open و ادغام‌نشده است. Current PR head و same-origin E2E refinement commit: `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59`؛ implementation commit: `3c8946133b74d8744bfd43413a0f120e47b7cae4`. Backend/Browser exact-code CI روی implementation commit PASS شده؛ latest-head CI پس از callback Browser E2E validation و docs refresh گیت نهایی Merge است.
 - **Backend Quality #52819841149:** SUCCESS، 28/28 steps.
 - **Local Admin SPA Browser E2E #52819841152:** SUCCESS؛ Chromium و Firefox هر دو PASS. سناریوهای amount_changed و Fake callback موفق‌اند؛ paid state در صفحه عمومی و Admin یکسان، replay بدون duplicate Payment.
 - **Staging Admin SPA Auth E2E #52819841184:** PR-safe harness PASS؛ credentialed Staging job عمداً SKIPPED. این run به معنی Staging runtime QC یا deploy نیست.
