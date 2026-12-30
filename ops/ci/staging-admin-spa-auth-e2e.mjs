@@ -382,24 +382,42 @@ async function verifyPosReorder(page, browserName) {
 
   const menuResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
   const menuItems = Array.isArray(menuResponse) ? menuResponse : [];
-  const candidate = menuItems.find((item) => {
-    if (!item.is_available || !item.is_sellable_today || !Array.isArray(item.option_groups)) return false;
-    const groups = item.option_groups;
-    if (groups.length === 0) return false;
-    let selectedAny = false;
-    for (const group of groups) {
-      const values = (group.values || []).filter((value) => value.is_available);
-      const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
-      const desired = minimum > 0 ? minimum : (!selectedAny && values.length > 0 ? 1 : 0);
-      if (desired > 0 && (values.length < desired || desired > Number(group.max_selections ?? values.length))) return false;
-      if (desired > 0) selectedAny = true;
-    }
-    return selectedAny;
-  });
+  let candidate = menuItems.find((item) => item.slug === 'otragh-reorder-e2e-item');
   if (!candidate) {
-    throw new Error('Staging E2E requires one currently sellable menu item with at least one available option value.');
+    const categoryId = menuItems.find((item) => item.category_id)?.category_id;
+    if (!categoryId) throw new Error('Staging E2E cannot create its synthetic menu item because no active category exists.');
+    candidate = await stagingApi(page, 'POST', '/api/v1/admin/menu/items', {
+      name: 'Otragh Reorder E2E Item',
+      slug: 'otragh-reorder-e2e-item',
+      category_id: Number(categoryId),
+      price: 100000,
+      is_available: true,
+      is_featured: false,
+      tracks_daily_stock: false,
+      option_groups: [{
+        name: 'گزینه آزمایشی E2E',
+        key: 'e2e-option',
+        selection_type: 'single',
+        is_required: true,
+        min_selections: 1,
+        max_selections: 1,
+        sort_order: 0,
+        values: [{
+          name: 'مقدار آزمایشی E2E',
+          price_delta: 25000,
+          is_default: true,
+          is_available: true,
+          sort_order: 0,
+        }],
+      }],
+    });
   }
-
+  if (!candidate?.id) throw new Error('Staging E2E could not resolve the synthetic menu item.');
+  const candidateDetailsResponse = await stagingApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
+  candidate = candidateDetailsResponse.item ?? candidateDetailsResponse;
+  if (!candidate.is_available || !candidate.is_sellable_today || !Array.isArray(candidate.option_groups) || candidate.option_groups.length === 0) {
+    throw new Error('Staging E2E synthetic menu item is not sellable or its option group is missing.');
+  }
   const selectedValues = [];
   let selectedOptional = false;
   for (const group of candidate.option_groups || []) {
