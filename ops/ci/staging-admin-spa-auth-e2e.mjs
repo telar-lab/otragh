@@ -4,6 +4,10 @@ import { randomInt } from 'node:crypto';
 
 const baseUrl = process.env.SPA_E2E_BASE_URL || 'http://127.0.0.1:3000';
 const apiTargetLabel = process.env.E2E_API_TARGET || 'Staging';
+const scenarioProfile = process.env.E2E_SCENARIO_PROFILE || 'full';
+if (!['full', 'auth-session'].includes(scenarioProfile)) {
+  throw new Error(`Unsupported E2E_SCENARIO_PROFILE: ${scenarioProfile}`);
+}
 const captureFailureScreenshots = process.env.E2E_CAPTURE_FAILURE_SCREENSHOTS === '1';
 const username = process.env.E2E_ADMIN_USERNAME || process.env.STAGING_ADMIN_USERNAME;
 const password = process.env.E2E_ADMIN_PASSWORD || process.env.STAGING_ADMIN_PASSWORD;
@@ -781,12 +785,23 @@ async function verifyPosReorder(page, browserName) {
 
   const currentOrderResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
   sourceOrder = currentOrderResponse.order ?? currentOrderResponse;
+  if (Number(sourceOrder.customer_id) !== Number(customer.id)) {
+    throw new Error(
+      `${browserName}: Reorder fixture customer mismatch (expected=${customer.id}, source=${sourceOrder.customer_id}).`,
+    );
+  }
   console.log(JSON.stringify({
     browser: browserName,
     scenario: 'pos-reorder-source-snapshot',
+    sourceOrderId: Number(sourceOrder.id),
+    sourceOrderNumber: String(sourceOrder.order_number),
+    expectedCustomerName: customerName,
+    expectedCustomerId: Number(customer.id),
+    sourceCustomerId: Number(sourceOrder.customer_id),
+    sourceCustomerName: sourceOrder.customer_name ?? sourceOrder.customer?.name ?? null,
     deliveryType: sourceOrder.delivery_type ?? null,
     packagingType: sourceOrder.packaging_type ?? null,
-    deliveryAddressPresent: Boolean(sourceOrder.delivery_address?.address_line),
+    deliveryAddress: sourceOrder.delivery_address?.address_line ?? null,
     settlementTerms: sourceOrder.settlement_terms ?? null,
     itemCount: sourceOrder.items?.length ?? 0,
     optionSnapshotCount: sourceOrder.items?.reduce((total, item) => total + (item.options?.length ?? 0), 0) ?? 0,
@@ -824,22 +839,38 @@ async function verifyPosReorder(page, browserName) {
     reorderDialogMessage = dialog.message();
     void dialog.accept();
   });
-  const reorderClicked = await region.evaluate((root, numbers) => {
-    const buttons = [...root.querySelectorAll('button')].filter((button) => (button.innerText || '').includes('سفارش مجدد'));
-    for (const button of buttons) {
-      let node = button;
-      for (let depth = 0; node && node !== root && depth < 8; depth += 1, node = node.parentElement) {
-        const text = node.innerText || '';
-        if ((text.includes(numbers.raw) || text.includes(numbers.persian)) && text.length < 1800) {
-          button.click();
-          return true;
-        }
-      }
+  const reorderTarget = await region.evaluate((root, identity) => {
+    const matchingRows = [...root.querySelectorAll('tr')].filter((row) => {
+      const text = row.innerText || '';
+      const hasOrderNumber = text.includes(identity.raw) || text.includes(identity.persian);
+      return hasOrderNumber
+        && text.includes(identity.customerName)
+        && text.includes(identity.itemName);
+    });
+    if (matchingRows.length !== 1) {
+      return {
+        clicked: false,
+        matchingRows: matchingRows.length,
+        rowExcerpts: matchingRows.slice(0, 3).map((row) => (row.innerText || '').slice(0, 500)),
+      };
     }
-    return false;
-  }, { raw: rawOrderNumber, persian: persianOrderNumber });
-  if (!reorderClicked) {
-    throw new Error(`${browserName}: could not find the Reorder action for synthetic invoice ${rawOrderNumber}.`);
+    const reorderButton = [...matchingRows[0].querySelectorAll('button')]
+      .find((button) => (button.innerText || '').includes('سفارش مجدد'));
+    if (!reorderButton) {
+      return { clicked: false, matchingRows: 1, reason: 'matching-row-has-no-reorder-button' };
+    }
+    reorderButton.click();
+    return { clicked: true, matchingRows: 1 };
+  }, {
+    raw: rawOrderNumber,
+    persian: persianOrderNumber,
+    customerName,
+    itemName: candidate.name,
+  });
+  if (!reorderTarget.clicked) {
+    throw new Error(
+      `${browserName}: could not uniquely locate the Reorder row by invoice, customer and item; ${JSON.stringify(reorderTarget)}.`,
+    );
   }
 
   await reorderDialogPromise;
@@ -851,14 +882,17 @@ async function verifyPosReorder(page, browserName) {
 
   const draftState = await page.evaluate(({ customerName, itemName, valueNames }) => {
     const body = document.body.innerText;
+    const customerCard = document.querySelector('div[class*="bg-orange-50/40"]');
+    const customerCardText = customerCard?.innerText ?? '';
     const deliveryButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').includes('ارسال با پیک'));
     const packagingButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').includes('بسته ساده'));
     const deferredCheckbox = [...document.querySelectorAll('input[type="checkbox"]')].find((input) =>
       input.parentElement?.innerText.includes('فروش نسیه'),
     );
     return {
-      customerRestored: body.includes(customerName),
-      deliveryAddressRestored: body.includes('نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'),
+      customerRestored: customerCardText.includes(customerName),
+      deliveryAddressRestored: customerCardText.includes('نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'),
+      customerCardText: customerCardText.slice(0, 500),
       itemRestored: body.includes(itemName),
       optionsRestored: valueNames.every((name) => body.includes(name)),
       deliverySelected: Boolean(deliveryButton?.className.includes('bg-orange-600')),
@@ -929,8 +963,11 @@ async function verifyPosReorder(page, browserName) {
   await closeButton.click().catch(() => {});
 
   return {
+    customerId: Number(customer.id),
     customerName,
     customerPhone,
+    menuItemId: Number(candidate.id),
+    optionValueIds,
     orderNumber: rawOrderNumber,
   };
 }
@@ -1021,6 +1058,206 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   await closeDossier.click().catch(() => {});
 }
 
+async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture) {
+  const receiptCustomerName = `Otragh Receipt Retry E2E ${browserName}`;
+  const receiptCustomerPhone = `0998${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const receiptCustomer = await adminApi(page, 'POST', '/api/v1/admin/customers', {
+    name: receiptCustomerName,
+    phone: receiptCustomerPhone,
+    address: {
+      label: 'E2E',
+      recipient_name: receiptCustomerName,
+      recipient_phone: receiptCustomerPhone,
+      address_line: `Synthetic receipt retry customer — ${browserName}`,
+    },
+  });
+  if (!receiptCustomer?.id) {
+    throw new Error(`${browserName}: could not create the isolated synthetic receipt customer.`);
+  }
+
+  const customerId = Number(receiptCustomer.id);
+  const reference = `E2E-receipt-retry-${browserName}-${customerId}`;
+  const createKey = `e2e-receipt-order-${browserName}-${customerId}`;
+  const receiptEndpoint = `**/api/v1/admin/customers/${customerId}/receipts`;
+  const receiptKeys = [];
+  let firstResponseLost = false;
+  let receiptOrder = null;
+  let receiptId = null;
+
+  try {
+    const createResult = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+      customer_id: customerId,
+      items: [{
+        menu_item_id: fixture.menuItemId,
+        quantity: 1,
+        options: fixture.optionValueIds.map((value_id) => ({ value_id })),
+      }],
+      payment_method: 'pos',
+      settlement_terms: 'deferred',
+      initial_payment: 0,
+      delivery_type: 'delivery',
+      delivery_fee: 0,
+      packaging_type: 'simple',
+      delivery_address: {
+        label: 'E2E',
+        recipient_name: receiptCustomerName,
+        recipient_phone: receiptCustomerPhone,
+        address_line: `Synthetic receipt retry invoice — ${browserName}`,
+      },
+    }, createKey);
+    receiptOrder = createResult.order ?? createResult;
+    if (!receiptOrder?.id) {
+      throw new Error(`${browserName}: could not create the isolated synthetic unpaid invoice for receipt retry.`);
+    }
+
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => /^\/admin(?:\/[a-z]+)?$/.test(window.location.pathname), null, { timeout: 20000 });
+
+    // Open a dedicated synthetic customer, not the Reorder fixture customer.
+    // This prevents one browser's receipt invoice from becoming the next
+    // browser's latest Reorder source order in the shared ephemeral database.
+    const customerNavigation = page.getByRole('navigation').first().getByRole('button', {
+      name: 'مدیریت مشتریان',
+      exact: true,
+    });
+    await customerNavigation.evaluate((button) => button.click());
+    await page.waitForFunction(() => window.location.pathname === '/admin/customers', null, { timeout: 15000 });
+
+    const search = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...', { exact: true });
+    await search.waitFor({ state: 'visible', timeout: 15000 });
+    await search.fill(receiptCustomerName);
+    const customerRow = page.locator('tr').filter({ hasText: receiptCustomerName }).first();
+    await customerRow.waitFor({ state: 'visible', timeout: 20000 });
+    await customerRow.getByRole('button', { name: 'مشاهده سوابق و فاکتورها', exact: true }).click();
+
+    await page.getByRole('heading', { name: 'سوابق خرید و پرونده مشتری', exact: true })
+      .waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByRole('button', { name: 'دریافت‌ها و تسویه', exact: true }).click();
+
+    const allocationInput = page.locator('input[aria-label^="مبلغ تخصیص برای"]').first();
+    await allocationInput.waitFor({ state: 'visible', timeout: 15000 });
+    await allocationInput.fill('50000');
+    await page.getByPlaceholder('شماره مرجع (اختیاری)', { exact: true }).fill(reference);
+
+    await page.route(receiptEndpoint, async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue();
+        return;
+      }
+
+      const payload = route.request().postDataJSON();
+      receiptKeys.push(String(payload?.idempotency_key ?? ''));
+      if (!firstResponseLost) {
+        firstResponseLost = true;
+        const upstream = await route.fetch();
+        if (!upstream.ok()) {
+          throw new Error(`${browserName}: synthetic receipt first attempt did not commit; HTTP ${upstream.status()}.`);
+        }
+        console.log(JSON.stringify({
+          browser: browserName,
+          scenario: 'customer-receipt-lost-response-retry',
+          event: 'first-attempt-committed-response-dropped',
+          upstreamStatus: upstream.status(),
+        }));
+        await route.fulfill({
+          status: 504,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Synthetic response lost after server commit.' }),
+        });
+        return;
+      }
+
+      console.log(JSON.stringify({
+        browser: browserName,
+        scenario: 'customer-receipt-lost-response-retry',
+        event: 'retry-forwarded',
+        attempt: receiptKeys.length,
+      }));
+      await route.continue();
+    });
+
+    const submitReceipt = page.getByRole('button', { name: 'ثبت دریافت', exact: true });
+    await submitReceipt.click();
+    await page.getByText('Synthetic response lost after server commit.', { exact: true })
+      .waitFor({ state: 'visible', timeout: 15000 });
+    const retryResponsePromise = page.waitForResponse(
+      (response) => response.url().includes(`/api/v1/admin/customers/${customerId}/receipts`)
+        && response.request().method() === 'POST',
+      { timeout: 20000 },
+    );
+    await submitReceipt.click();
+    const retryResponse = await retryResponsePromise;
+    if (!retryResponse.ok()) {
+      throw new Error(`${browserName}: receipt retry returned HTTP ${retryResponse.status()}.`);
+    }
+
+    if (!firstResponseLost || receiptKeys.length !== 2 || !receiptKeys[0] || receiptKeys[0] !== receiptKeys[1]) {
+      throw new Error(`${browserName}: receipt retry did not reuse the exact same idempotency key: ${JSON.stringify(receiptKeys)}.`);
+    }
+
+    const list = await adminApi(page, 'GET', `/api/v1/admin/customers/${customerId}/receipts`);
+    const matchingReceipts = (Array.isArray(list.receipts) ? list.receipts : [])
+      .filter((receipt) => receipt.reference === reference);
+    if (matchingReceipts.length !== 1) {
+      throw new Error(`${browserName}: expected exactly one committed receipt after lost-response retry, found ${matchingReceipts.length}.`);
+    }
+
+    receiptId = Number(matchingReceipts[0].id);
+    const persistedReceipt = matchingReceipts[0];
+    const activeAllocations = (Array.isArray(persistedReceipt.allocations) ? persistedReceipt.allocations : [])
+      .filter((allocation) => allocation.reversed_at === null);
+    if (!receiptId || Number(persistedReceipt.amount) !== 50000 || persistedReceipt.reversed !== false) {
+      throw new Error(`${browserName}: retried receipt did not preserve the original amount/identity or active state.`);
+    }
+    if (
+      activeAllocations.length !== 1
+      || Number(activeAllocations[0].order_id) !== Number(receiptOrder.id)
+      || Number(activeAllocations[0].amount) !== 50000
+      || !activeAllocations[0].payment_id
+    ) {
+      throw new Error(`${browserName}: expected exactly one active 50,000 allocation with a Payment link to the synthetic invoice, found ${JSON.stringify(activeAllocations)}.`);
+    }
+
+    try {
+      await page.getByText(reference, { exact: false }).waitFor({ state: 'visible', timeout: 20000 });
+    } catch {
+      throw new Error(`${browserName}: backend persisted exactly one receipt, but CustomerReceiptsPanel did not render its reference after retry.`);
+    }
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'customer-receipt-lost-response-retry',
+      result: 'passed',
+      firstResponseLostAfterCommit: true,
+      sameIdempotencyKeyReused: true,
+      singleReceiptPersisted: true,
+      singleActiveAllocationWithPayment: true,
+      receiptId,
+    }));
+  } finally {
+    await page.unroute(receiptEndpoint).catch(() => {});
+    const cleanupList = await adminApi(page, 'GET', `/api/v1/admin/customers/${customerId}/receipts`).catch(() => null);
+    const cleanupReceipt = (Array.isArray(cleanupList?.receipts) ? cleanupList.receipts : [])
+      .find((receipt) => receipt.reference === reference);
+    receiptId = receiptId ?? (cleanupReceipt ? Number(cleanupReceipt.id) : null);
+    if (receiptId && cleanupReceipt?.reversed !== true) {
+      await adminApi(page, 'POST', `/api/v1/admin/customers/${customerId}/receipts/${receiptId}/reverse`, {
+        reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic receipt retry`,
+      }).catch(() => {});
+    }
+    if (receiptOrder?.id) {
+      await adminApi(page, 'POST', `/api/v1/admin/orders/${receiptOrder.id}/transitions`, {
+        to_status: 'cancelled',
+        reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic unpaid receipt retry order`,
+      }).catch(() => {});
+    }
+    const dossier = page.locator('div.fixed.inset-0').filter({
+      has: page.getByRole('heading', { name: 'سوابق خرید و پرونده مشتری', exact: true }),
+    }).last();
+    await dossier.getByRole('button').first().click().catch(() => {});
+  }
+}
+
 async function captureFailureScreenshot(page, browserName) {
   if (!captureFailureScreenshots) return;
   await mkdir('artifacts/e2e', { recursive: true });
@@ -1091,57 +1328,71 @@ async function runBrowser(name, browserType) {
 
     const verifyLogoutCleanup = await verifyWorkspaceTabNavigation(page, name);
 
-    let reorderFixture = null;
-    try {
-      reorderFixture = await verifyPosReorder(page, name);
-      console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'passed' }));
-    } catch (error) {
-      // Reorder has its own acceptance issue (#378) and runtime-version gate.
-      // Keep running the independent Admin workspace and session checks in
-      // both browsers so one scenario cannot mask another's result.
-      const message = error instanceof Error ? error.message : String(error);
-      independentScenarioErrors.push(`${name}/pos-reorder: ${message}`);
-      console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'failed', message }));
-    }
-
-    // Exercise both affected tables with deterministic DOM-only rows. The
-    // These table-scroller assertions use DOM-only rows and do not write business data.
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await runTableScrollerCheck('desktop', 'فهرست مشتریان', {
-      mobile: false,
-      buttonName: 'مدیریت مشتریان',
-      regionLabel: 'فهرست مشتریان',
-    });
-    await runTableScrollerCheck('desktop', 'سوابق فروش و فاکتورها', {
-      mobile: false,
-      buttonName: 'سوابق و فیلتر فروش',
-      regionLabel: 'سوابق فروش و فاکتورها',
-    });
-
-    if (name === 'chromium') {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await runTableScrollerCheck('mobile-viewport', 'فهرست مشتریان', {
-        mobile: true,
+    if (scenarioProfile === 'full') {
+      let reorderFixture = null;
+      try {
+        reorderFixture = await verifyPosReorder(page, name);
+        console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'passed' }));
+      } catch (error) {
+        // Reorder has its own acceptance issue (#378) and runtime-version gate.
+        // Keep running the independent Admin workspace and session checks in
+        // both browsers so one scenario cannot mask another's result.
+        const message = error instanceof Error ? error.message : String(error);
+        independentScenarioErrors.push(`${name}/pos-reorder: ${message}`);
+        console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'failed', message }));
+      }
+  
+      // Exercise both affected tables with deterministic DOM-only rows. The
+      // These table-scroller assertions use DOM-only rows and do not write business data.
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await runTableScrollerCheck('desktop', 'فهرست مشتریان', {
+        mobile: false,
         buttonName: 'مدیریت مشتریان',
         regionLabel: 'فهرست مشتریان',
       });
-      await runTableScrollerCheck('mobile-viewport', 'سوابق فروش و فاکتورها', {
-        mobile: true,
+      await runTableScrollerCheck('desktop', 'سوابق فروش و فاکتورها', {
+        mobile: false,
         buttonName: 'سوابق و فیلتر فروش',
         regionLabel: 'سوابق فروش و فاکتورها',
       });
-    }
-
-    // Customer 360 is read-only here: reuse the synthetic customer/order
-    // created by Reorder and verify search, dossier, financial summary and tabs.
-    if (reorderFixture !== null) {
-      try {
-        await verifyCustomerDossier(page, name, reorderFixture);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        independentScenarioErrors.push(`${name}/customer-dossier: ${message}`);
-        console.log(JSON.stringify({ browser: name, scenario: 'customer-dossier-read-only', result: 'failed', message }));
+  
+      if (name === 'chromium') {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await runTableScrollerCheck('mobile-viewport', 'فهرست مشتریان', {
+          mobile: true,
+          buttonName: 'مدیریت مشتریان',
+          regionLabel: 'فهرست مشتریان',
+        });
+        await runTableScrollerCheck('mobile-viewport', 'سوابق فروش و فاکتورها', {
+          mobile: true,
+          buttonName: 'سوابق و فیلتر فروش',
+          regionLabel: 'سوابق فروش و فاکتورها',
+        });
       }
+  
+      // Customer 360 is read-only here: reuse the synthetic customer/order
+      // created by Reorder and verify search, dossier, financial summary and tabs.
+      if (reorderFixture !== null) {
+        try {
+          await verifyCustomerDossier(page, name, reorderFixture);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          independentScenarioErrors.push(`${name}/customer-dossier: ${message}`);
+          console.log(JSON.stringify({ browser: name, scenario: 'customer-dossier-read-only', result: 'failed', message }));
+        }
+      }
+  
+      if (reorderFixture !== null) {
+        try {
+          await verifyCustomerReceiptLostResponseRetry(page, name, reorderFixture);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          independentScenarioErrors.push(`${name}/customer-receipt-lost-response-retry: ${message}`);
+          console.log(JSON.stringify({ browser: name, scenario: 'customer-receipt-lost-response-retry', result: 'failed', message }));
+        }
+      }
+    } else {
+      console.log(JSON.stringify({ browser: name, scenarioProfile, businessScenarios: 'not-run', reason: 'isolated-local-profile-only' }));
     }
 
     // Simulate exactly one transient /me 401 after a valid Admin session has
@@ -1230,6 +1481,7 @@ async function runBrowser(name, browserType) {
     }
     console.log(JSON.stringify({
       browser: name,
+      scenarioProfile,
       result: independentScenarioErrors.length === 0 ? 'passed' : 'partial',
       directAdminEntry: true,
       realAdminLogin: true,
@@ -1259,4 +1511,4 @@ if (independentScenarioErrors.length > 0) {
   throw new Error(`Independent ${apiTargetLabel} E2E scenario failures: ${JSON.stringify(independentScenarioErrors)}`);
 }
 
-console.log(`${apiTargetLabel}-backed Admin SPA E2E passed in Chromium and Firefox.`);
+console.log(`${apiTargetLabel}-backed Admin SPA E2E (${scenarioProfile}) passed in Chromium and Firefox.`);
