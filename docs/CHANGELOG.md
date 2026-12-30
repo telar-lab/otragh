@@ -1,3 +1,13 @@
+## Unreleased — Receipt idempotency merge and financial-core ADR proposal (2026-12-30)
+
+- PR #424 merged to `develop` at `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`. Receipt idempotency now binds a key to a canonical request fingerprint, rejects changed payload reuse, safely handles legacy rows without fingerprints and covers concurrent identical retries with a dedicated MySQL/InnoDB gate.
+- Exact-head Backend Quality #52750169505 passed; post-merge Develop Backend Quality #52752546813 is in progress. #382 remains open until post-merge CI and applicable acceptance are complete.
+- Added proposed ADR-020 for financial core domain boundaries, source-event invariants, register/branch attribution, KPI dictionary, migration/rollback and test matrix. This is design documentation only; no ledger schema or production behavior changed.
+- Sprint 1 next order: #364 → #372 → #360 → #376 → #363 → #367 → #373/#362 → #368. #373 was re-audited but no premature patch was made.
+- No Staging release/deployment, real payment/refund/SMS, historical backfill or Production mutation. Production remains FROZEN / NO TOUCH.
+
+---
+
 ## Unreleased — Otragh Sprint 0 continuity and financial idempotency audit (2026-12-30)
 
 - PR #420 merged legacy POS-online tender classification into `legacy_online_unreconciled`; exact-head #52743823476 and post-merge #52744562886 passed.
