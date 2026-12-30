@@ -35,6 +35,8 @@ export interface ApiAdminCustomer {
     paid_amount: number;
     outstanding_amount: number;
     legacy_pos_unreconciled_amount: number;
+    legacy_online_unreconciled_amount: number;
+    legacy_unreconciled_amount: number;
     aging?: {
       age_0_30: number;
       age_31_60: number;
@@ -90,6 +92,8 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
       paidAmount: c.financial_summary.paid_amount,
       outstandingAmount: c.financial_summary.outstanding_amount,
       legacyPosUnreconciledAmount: c.financial_summary.legacy_pos_unreconciled_amount,
+      legacyOnlineUnreconciledAmount: c.financial_summary.legacy_online_unreconciled_amount,
+      legacyUnreconciledAmount: c.financial_summary.legacy_unreconciled_amount,
       ...(c.financial_summary.aging ? { aging: c.financial_summary.aging } : {}),
     } : undefined,
     membershipCode: formatNumericIdentifier(c.membership_code),
