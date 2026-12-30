@@ -794,6 +794,8 @@ async function verifyPosReorder(page, browserName) {
     browser: browserName,
     scenario: 'pos-reorder-source-snapshot',
     sourceOrderId: Number(sourceOrder.id),
+    sourceOrderNumber: String(sourceOrder.order_number),
+    expectedCustomerName: customerName,
     expectedCustomerId: Number(customer.id),
     sourceCustomerId: Number(sourceOrder.customer_id),
     sourceCustomerName: sourceOrder.customer_name ?? sourceOrder.customer?.name ?? null,
@@ -837,22 +839,38 @@ async function verifyPosReorder(page, browserName) {
     reorderDialogMessage = dialog.message();
     void dialog.accept();
   });
-  const reorderClicked = await region.evaluate((root, numbers) => {
-    const buttons = [...root.querySelectorAll('button')].filter((button) => (button.innerText || '').includes('سفارش مجدد'));
-    for (const button of buttons) {
-      let node = button;
-      for (let depth = 0; node && node !== root && depth < 8; depth += 1, node = node.parentElement) {
-        const text = node.innerText || '';
-        if ((text.includes(numbers.raw) || text.includes(numbers.persian)) && text.length < 1800) {
-          button.click();
-          return true;
-        }
-      }
+  const reorderTarget = await region.evaluate((root, identity) => {
+    const matchingRows = [...root.querySelectorAll('tr')].filter((row) => {
+      const text = row.innerText || '';
+      const hasOrderNumber = text.includes(identity.raw) || text.includes(identity.persian);
+      return hasOrderNumber
+        && text.includes(identity.customerName)
+        && text.includes(identity.itemName);
+    });
+    if (matchingRows.length !== 1) {
+      return {
+        clicked: false,
+        matchingRows: matchingRows.length,
+        rowExcerpts: matchingRows.slice(0, 3).map((row) => (row.innerText || '').slice(0, 500)),
+      };
     }
-    return false;
-  }, { raw: rawOrderNumber, persian: persianOrderNumber });
-  if (!reorderClicked) {
-    throw new Error(`${browserName}: could not find the Reorder action for synthetic invoice ${rawOrderNumber}.`);
+    const reorderButton = [...matchingRows[0].querySelectorAll('button')]
+      .find((button) => (button.innerText || '').includes('سفارش مجدد'));
+    if (!reorderButton) {
+      return { clicked: false, matchingRows: 1, reason: 'matching-row-has-no-reorder-button' };
+    }
+    reorderButton.click();
+    return { clicked: true, matchingRows: 1 };
+  }, {
+    raw: rawOrderNumber,
+    persian: persianOrderNumber,
+    customerName,
+    itemName: candidate.name,
+  });
+  if (!reorderTarget.clicked) {
+    throw new Error(
+      `${browserName}: could not uniquely locate the Reorder row by invoice, customer and item; ${JSON.stringify(reorderTarget)}.`,
+    );
   }
 
   await reorderDialogPromise;
