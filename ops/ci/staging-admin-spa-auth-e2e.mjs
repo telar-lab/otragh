@@ -1271,6 +1271,30 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
       name: 'مدیریت منوی غذاها',
       exact: true,
     }).click();
+
+    const reloadedCategories = await adminApi(page, 'GET', '/api/v1/admin/menu/categories?per_page=100&page=1');
+    const reloadedCategory = (Array.isArray(reloadedCategories) ? reloadedCategories : [])
+      .find((category) => Number(category.id) === categoryId);
+    if (
+      !reloadedCategory
+      || reloadedCategory.name !== renamedCategoryName
+      || Number(reloadedCategory.sort_order) !== 777
+    ) {
+      throw new Error(browserName + ': category name or sort order did not persist after full page reload.');
+    }
+
+    const reloadedItem = (await readAdminItems(updatedItemName))
+      .find((item) => Number(item.id) === itemId);
+    if (
+      !reloadedItem
+      || reloadedItem.is_available !== false
+      || reloadedItem.archived_at !== null
+      || reloadedItem.description !== 'Updated synthetic catalog description.'
+      || Number(reloadedItem.price) !== 210000
+    ) {
+      throw new Error(browserName + ': menu item fields or unavailable state did not persist after full page reload.');
+    }
+
     const reloadedSearch = page.getByPlaceholder('جستجو در نام و دسته‌بندی...');
     await reloadedSearch.waitFor({ state: 'visible', timeout: 20000 });
     await reloadedSearch.fill(updatedItemName);
