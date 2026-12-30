@@ -2232,7 +2232,7 @@ components:
         version: { type: integer }
     CustomerFinancialSummary:
       type: object
-      required: [currency, order_count, order_value, paid_amount, outstanding_amount, legacy_pos_unreconciled_amount]
+      required: [currency, order_count, order_value, paid_amount, outstanding_amount, legacy_pos_unreconciled_amount, legacy_online_unreconciled_amount, legacy_unreconciled_amount]
       properties:
         currency: { type: string, enum: [IRT] }
         order_count: { type: integer }
@@ -2240,6 +2240,8 @@ components:
         paid_amount: { type: integer, description: Payment ledger rows in paid state only }
         outstanding_amount: { type: integer, description: Active invoice balance; excludes legacy POS invoices awaiting reconciliation }
         legacy_pos_unreconciled_amount: { type: integer, description: Historical POS cash/card-reader invoice value without a Payment ledger row; not counted as paid or customer debt }
+        legacy_online_unreconciled_amount: { type: integer, description: Historical immediate POS invoice classified as online but without any Payment ledger row; not counted as paid or customer debt }
+        legacy_unreconciled_amount: { type: integer, description: Sum of POS cash/card-reader and legacy online unknown tender buckets; not counted as paid or customer debt }
     CustomerOrderSummary:
       type: object
       required: [id, order_number, status, order_type, payment_method, payment_status, payment_reconciliation_required, can_retry_payment, paid_amount, remaining_amount, subtotal, discount_amount, tax_amount, delivery_fee, total_amount, version]

@@ -264,6 +264,37 @@ class Order extends Model
         return $channel?->code === 'pos';
     }
 
+    /**
+     * Historical immediate POS orders classified as online but lacking any
+     * Payment ledger row are not proven paid or owed. Keep them unreconciled.
+     */
+    public function hasUnreconciledLegacyOnlineTender(): bool
+    {
+        if ($this->isDeferredSettlement() || $this->payment_method !== PaymentMethod::Online) {
+            return false;
+        }
+
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        if ($payments->isNotEmpty()) {
+            return false;
+        }
+
+        $channel = $this->relationLoaded('salesChannel')
+            ? $this->salesChannel
+            : $this->salesChannel()->first();
+
+        return $channel?->code === 'pos';
+    }
+
+    public function hasUnreconciledLegacyTender(): bool
+    {
+        return $this->hasUnreconciledLegacyPosTender()
+            || $this->hasUnreconciledLegacyOnlineTender();
+    }
+
     public function isDeferredSettlement(): bool
     {
         return $this->settlement_terms === 'deferred';
@@ -271,7 +302,7 @@ class Order extends Model
 
     public function remainingAmount(): ?int
     {
-        if ($this->hasUnreconciledLegacyPosTender()) {
+        if ($this->hasUnreconciledLegacyTender()) {
             return null;
         }
 

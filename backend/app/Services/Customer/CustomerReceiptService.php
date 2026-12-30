@@ -333,7 +333,7 @@ final class CustomerReceiptService
             ->orderBy('created_at')
             ->orderBy('id')
             ->get()
-            ->filter(fn (Order $order): bool => $order->hasUnreconciledLegacyPosTender())
+            ->filter(fn (Order $order): bool => $order->hasUnreconciledLegacyTender())
             ->values();
 
         $items = $orders->map(fn (Order $order): array => [
@@ -342,7 +342,9 @@ final class CustomerReceiptService
             'created_at' => $order->created_at?->toIso8601String(),
             'total_amount' => (int) $order->total_amount,
             'payment_method' => $order->getRawOriginal('payment_method'),
-            'bucket' => 'legacy_pos_unreconciled',
+            'bucket' => $order->hasUnreconciledLegacyOnlineTender()
+                ? 'legacy_online_unreconciled'
+                : 'legacy_pos_unreconciled',
         ])->all();
 
         return [

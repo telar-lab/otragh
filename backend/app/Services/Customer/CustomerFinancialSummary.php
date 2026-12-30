@@ -16,7 +16,7 @@ final class CustomerFinancialSummary
      * Legacy POS cash/card-reader invoices without ledger rows are kept separate from
      * both confirmed paid revenue and outstanding balance until reconciled.
      *
-     * @return array{currency: string, order_count: int, order_value: int, paid_amount: int, outstanding_amount: int, legacy_pos_unreconciled_amount: int}
+     * @return array{currency: string, order_count: int, order_value: int, paid_amount: int, outstanding_amount: int, legacy_pos_unreconciled_amount: int, legacy_online_unreconciled_amount: int, legacy_unreconciled_amount: int}
      */
     public function calculate(Customer $customer): array
     {
@@ -27,7 +27,7 @@ final class CustomerFinancialSummary
      * Calculate financial summaries for a page of customers with one grouped query.
      *
      * @param  array<int, int|string>  $customerIds
-     * @return array<int, array{currency: string, order_count: int, order_value: int, paid_amount: int, outstanding_amount: int, legacy_pos_unreconciled_amount: int}>
+     * @return array<int, array{currency: string, order_count: int, order_value: int, paid_amount: int, outstanding_amount: int, legacy_pos_unreconciled_amount: int, legacy_online_unreconciled_amount: int, legacy_unreconciled_amount: int}>
      */
     public function calculateMany(array $customerIds): array
     {
@@ -52,20 +52,20 @@ final class CustomerFinancialSummary
 
         // Only historical immediate POS tenders are unknown. A new deferred (credit)
         // invoice is an intentional outstanding balance, not a legacy unknown amount.
-        $legacyPos = 'COALESCE(payment_totals.payment_count, 0) = 0 '.
+        $legacyBase = 'COALESCE(payment_totals.payment_count, 0) = 0 '.
             'AND customer_channels.code = \'pos\' '.
-            'AND customer_orders.settlement_terms = \'immediate\' '.
-            'AND customer_orders.payment_method IN (\'cash\', \'pos\')';
+            'AND customer_orders.settlement_terms = \'immediate\' ';
+        $legacyPos = $legacyBase.
+            'AND (customer_orders.payment_method IN (\'cash\', \'pos\') '.
+            'OR (customer_orders.payment_method = \'card_to_card\' AND customer_orders.is_snappfood = 1))';
+        $legacyOnline = $legacyBase."AND customer_orders.payment_method = 'online'";
+        $legacyUnknown = '(('.$legacyPos.') OR ('.$legacyOnline.'))';
 
         $paidAmount = 'COALESCE(payment_totals.paid_amount, 0)';
 
-        // Aging uses the same single grouped query so a customer page still issues
-        // exactly one payments aggregate. Buckets are invoice-age, not due-date.
-        $agingLegacy = 'COALESCE(payment_totals.payment_count, 0) = 0 '.
-            'AND customer_channels.code = \'pos\' '.
-            'AND customer_orders.settlement_terms = \'immediate\' '.
-            'AND (customer_orders.payment_method IN (\'cash\', \'pos\') '.
-            'OR (customer_orders.payment_method = \'card_to_card\' AND customer_orders.is_snappfood = 1))';
+        // Both legacy buckets stay out of confirmed debt and aging until evidence
+        // is reviewed. New deferred invoices remain ordinary outstanding balances.
+        $agingLegacy = $legacyUnknown;
         $outstanding = 'CASE WHEN ('.$agingLegacy.') THEN 0 '.
             'WHEN customer_orders.total_amount > ('.$paidAmount.') '.
             'THEN customer_orders.total_amount - ('.$paidAmount.') ELSE 0 END';
@@ -106,10 +106,12 @@ final class CustomerFinancialSummary
                 'COUNT(*) as order_count, '.
                 'COALESCE(SUM(customer_orders.total_amount), 0) as order_value, '.
                 'COALESCE(SUM('.$paidAmount.'), 0) as paid_amount, '.
-                'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN 0 '.
+                'COALESCE(SUM(CASE WHEN '.$legacyUnknown.' THEN 0 '.
                 'WHEN customer_orders.total_amount > ('.$paidAmount.') '.
                 'THEN customer_orders.total_amount - ('.$paidAmount.') ELSE 0 END), 0) as outstanding_amount, '.
                 'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN customer_orders.total_amount ELSE 0 END), 0) as legacy_pos_unreconciled_amount, '.
+                'COALESCE(SUM(CASE WHEN '.$legacyOnline.' THEN customer_orders.total_amount ELSE 0 END), 0) as legacy_online_unreconciled_amount, '.
+                'COALESCE(SUM(CASE WHEN '.$legacyUnknown.' THEN customer_orders.total_amount ELSE 0 END), 0) as legacy_unreconciled_amount, '.
                 implode(', ', $agingSelects),
             )
             ->groupBy('customer_orders.customer_id')
@@ -124,6 +126,8 @@ final class CustomerFinancialSummary
                 'paid_amount' => (int) $row->paid_amount,
                 'outstanding_amount' => (int) $row->outstanding_amount,
                 'legacy_pos_unreconciled_amount' => (int) $row->legacy_pos_unreconciled_amount,
+                'legacy_online_unreconciled_amount' => (int) $row->legacy_online_unreconciled_amount,
+                'legacy_unreconciled_amount' => (int) $row->legacy_unreconciled_amount,
                 'aging' => [
                     'age_0_30' => (int) $row->aging_0_30,
                     'age_31_60' => (int) $row->aging_31_60,
@@ -156,6 +160,8 @@ final class CustomerFinancialSummary
             'paid_amount' => 0,
             'outstanding_amount' => 0,
             'legacy_pos_unreconciled_amount' => 0,
+            'legacy_online_unreconciled_amount' => 0,
+            'legacy_unreconciled_amount' => 0,
             'aging' => $this->emptyAging(),
         ];
     }

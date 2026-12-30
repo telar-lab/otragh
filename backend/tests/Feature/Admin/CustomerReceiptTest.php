@@ -411,16 +411,94 @@ class CustomerReceiptTest extends ApiTestCase
             'accepted_terms_at' => now('UTC'),
             'version' => 1,
         ]);
+        $legacyOnline = Order::query()->create([
+            'order_number' => 'POS-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Confirmed,
+            'order_type' => OrderType::Immediate,
+            'payment_method' => PaymentMethod::Online,
+            'settlement_terms' => 'immediate',
+            'subtotal' => 250_000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 250_000,
+            'delivery_address_snapshot' => ['label' => 'POS'],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'pos-online'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
         $this->deferredOrder($customer, 400_000);
 
         $this->actingAs($admin)
             ->getJson('/api/v1/admin/customers/'.$customer->id.'/legacy-unreconciled')
             ->assertOk()
             ->assertJsonPath('data.read_only', true)
-            ->assertJsonPath('data.totals.count', 1)
-            ->assertJsonPath('data.totals.amount', 150_000)
+            ->assertJsonPath('data.totals.count', 2)
+            ->assertJsonPath('data.totals.amount', 400_000)
             ->assertJsonPath('data.items.0.order_id', $legacy->id)
-            ->assertJsonPath('data.items.0.bucket', 'legacy_pos_unreconciled');
+            ->assertJsonPath('data.items.0.bucket', 'legacy_pos_unreconciled')
+            ->assertJsonPath('data.items.1.order_id', $legacyOnline->id)
+            ->assertJsonPath('data.items.1.bucket', 'legacy_online_unreconciled');
+
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_legacy_pos_online_without_payment_ledger_is_unknown_not_confirmed_debt(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $order = Order::query()->create([
+            'order_number' => 'POS-'.Str::upper(Str::random(8)),
+            'customer_id' => $customer->id,
+            'sales_channel_id' => $channel->id,
+            'status' => OrderStatus::Confirmed,
+            'order_type' => OrderType::Immediate,
+            'payment_method' => PaymentMethod::Online,
+            'settlement_terms' => 'immediate',
+            'subtotal' => 275_000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'delivery_fee' => 0,
+            'total_amount' => 275_000,
+            'delivery_address_snapshot' => ['label' => 'POS'],
+            'accepted_terms_version' => 0,
+            'accepted_terms_hash' => hash('sha256', 'legacy-online'),
+            'accepted_terms_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $order->load(['payments', 'salesChannel']);
+        $this->assertTrue($order->hasUnreconciledLegacyOnlineTender());
+        $this->assertTrue($order->hasUnreconciledLegacyTender());
+        $this->assertNull($order->remainingAmount());
+
+        $this->actingAs($admin)
+            ->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders/'.$order->id)
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'unknown')
+            ->assertJsonPath('data.payment_reconciliation_required', true)
+            ->assertJsonPath('data.remaining_amount', null);
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/customers/'.$customer->id)
+            ->assertOk()
+            ->assertJsonPath('data.financial_summary.paid_amount', 0)
+            ->assertJsonPath('data.financial_summary.outstanding_amount', 0)
+            ->assertJsonPath('data.financial_summary.legacy_pos_unreconciled_amount', 0)
+            ->assertJsonPath('data.financial_summary.legacy_online_unreconciled_amount', 275_000)
+            ->assertJsonPath('data.financial_summary.legacy_unreconciled_amount', 275_000);
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/customers/'.$customer->id.'/legacy-unreconciled')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.order_id', $order->id)
+            ->assertJsonPath('data.items.0.bucket', 'legacy_online_unreconciled')
+            ->assertJsonPath('data.totals.amount', 275_000);
 
         $this->assertDatabaseCount('payments', 0);
     }

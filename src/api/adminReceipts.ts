@@ -131,7 +131,7 @@ export interface LegacyUnreconciledItem {
   createdAt: string | null;
   totalAmount: number;
   paymentMethod: string;
-  bucket: string;
+  bucket: 'legacy_pos_unreconciled' | 'legacy_online_unreconciled' | string;
 }
 
 export async function listLegacyUnreconciled(customerId: number | string): Promise<{

@@ -37,6 +37,8 @@ test('mapApiCustomer maps ledger-derived financial summary without using legacy 
     paidAmount: 150000,
     outstandingAmount: 100000,
     legacyPosUnreconciledAmount: 25000,
+    legacyOnlineUnreconciledAmount: 0,
+    legacyUnreconciledAmount: 0,
   });
   assert.equal(customer.totalSpent, 250000);
 });

@@ -311,6 +311,8 @@ export interface Customer {
     paidAmount: number;
     outstandingAmount: number;
     legacyPosUnreconciledAmount: number;
+    legacyOnlineUnreconciledAmount: number;
+    legacyUnreconciledAmount: number;
     aging?: {
       age_0_30: number;
       age_31_60: number;

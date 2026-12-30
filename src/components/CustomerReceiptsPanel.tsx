@@ -236,7 +236,12 @@ export function CustomerReceiptsPanel({ adminUserId, customerId, orders, display
           <ul className="space-y-0.5">
             {legacy.items.map((item) => (
               <li key={item.orderId} className="flex justify-between gap-2 text-amber-900">
-                <span>{item.orderNumber} · {item.createdAt ?? ''}</span>
+                <span>
+                  {item.orderNumber} · {item.createdAt ?? ''}
+                  <span className="mr-1 text-[9px] text-amber-700">
+                    {item.bucket === 'legacy_online_unreconciled' ? 'روش آنلاین بدون دفتر پرداخت' : 'نقدی / کارت‌خوان قدیمی'}
+                  </span>
+                </span>
                 <span className="font-bold">{formatMoney(item.totalAmount, displayUnit)}</span>
               </li>
             ))}

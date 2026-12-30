@@ -64,3 +64,11 @@ test('store settings map both churn recency and purchase-frequency thresholds', 
   assert.match(mapperSource, /customerChurnMinOrders: settings\.customer_churn_min_orders \?\? 3/);
   assert.match(apiTypesSource, /customer_churn_min_orders: number/);
 });
+
+test('customer financial mapping keeps legacy online tender separate from receivables', () => {
+  const customerMapperSource = readFileSync(new URL('./api/adminCustomers.ts', import.meta.url), 'utf8');
+  assert.match(customerMapperSource, /legacyOnlineUnreconciledAmount: c\.financial_summary\.legacy_online_unreconciled_amount/);
+  assert.match(customerMapperSource, /legacyUnreconciledAmount: c\.financial_summary\.legacy_unreconciled_amount/);
+  assert.match(dashboardSource, /legacyOnlineUnreconciledAmount/);
+  assert.match(dashboardSource, /روش آنلاین بدون Payment ledger/);
+});
