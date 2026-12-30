@@ -43,3 +43,11 @@ test('reorder refuses to silently omit deleted or non-replayable option snapshot
   assert.match(handler, /item\.unrestorableOptionsCount \?\? 0/);
   assert.match(handler, /گزینه‌های قدیمی قابل بازیابی نیستند/);
 });
+
+test('online reorder uses current server item details before consulting the cached catalog', () => {
+  const detailLookup = handler.indexOf('fetchAdminMenuItemDetails(item.menuItemId)');
+  const cachedLookup = handler.indexOf("menuItems.find((candidate) => candidate.id === item.menuItemId)");
+  assert.ok(detailLookup >= 0, 'online reorder must load authoritative current menu item details');
+  assert.ok(cachedLookup > detailLookup, 'the in-memory catalog is only a fallback after the authoritative API path');
+  assert.match(handler, /The mounted Admin catalog is a UI cache and may be stale/);
+});
