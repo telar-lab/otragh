@@ -19,7 +19,10 @@ class CustomerResource extends JsonResource
         if (! is_array($financialSummary)) {
             $financialSummary = app(CustomerFinancialSummary::class)->calculate($this->resource);
         }
-        $hasCurrentMarketingConsent = app(MarketingConsentService::class)->hasActiveConsent($this->resource);
+        $attributes = $this->resource->getAttributes();
+        $hasCurrentMarketingConsent = array_key_exists('sms_marketing_consent_is_current', $attributes)
+            ? (bool) $attributes['sms_marketing_consent_is_current']
+            : app(MarketingConsentService::class)->hasActiveConsent($this->resource);
 
         return [
             'id' => $this->id,
