@@ -359,3 +359,24 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - Current `deploy/staging/public/release.json` still identifies source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build run `52346956274`; it is stale relative to Develop.
 - No Staging workflow dispatch, package publication, poller operation, migration or behavioral QC occurred in this checkpoint.
 - Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/refund, SMS/campaign send or historical backfill.
+
+
+---
+
+## اصلاح وضعیت Sprint — 2026-12-30 13:20 UTC
+
+این Snapshot جایگزین وضعیت اجرایی قبلی است؛ ترتیب وابستگی‌ها تغییر نکرده است.
+
+### Sprint 0
+- **#378:** implementation در Develop و CI قبلی سبز است؛ پذیرش رفتاری همچنان به Staging package هم‌تراز با Develop و اجرای Reorder در Chromium/Firefox نیاز دارد. به دلیل عقب‌ماندگی `deploy/staging`، این موضوع یک version/release gate است، نه مجوز تغییر fail-closed.
+- **#270:** classification قدیمی POS-online در Develop پیاده‌سازی و ادغام شده؛ reconciliation و acceptance نهایی هنوز باز است.
+- **#192:** PR #430 پایهٔ Local Browser E2E را اضافه می‌کند؛ head `410dbda756d5ab6a75fa41e380074ee0e050018e`. Local E2E #52758029598 و Backend Quality #52758029991 در حال اجرا هستند. PR-safe staging syntax و hosted-runner policy موفق‌اند، اما Browser E2E هنوز نتیجه نهایی ندارد.
+- **#33:** Release Gate بسته نشده و dispatch/deploy انجام نشده است. ابتدا تکمیل Sprint 0، سپس exact-SHA package/preflight/approval/QC طبق runbook.
+
+### Sprint 1
+- **#364:** همچنان پیش‌نیاز معماری و مرجع مدل رویدادهای مالی است.
+- **#372:** PR #433 فاز اول RBAC runtime را آغاز کرده است؛ head `4aa92ad55d5e18fd9125929f3d3eb7306c4a13bc`, exact-head run #52758007400 در صف. فاز اول فقط registry/schema/default matrix/explicit membership resolver است؛ هنوز هیچ route enforce نشده و هیچ نقش به کاربر موجود اختصاص نیافته است. بنابراین #372 هنوز OPEN است و به‌عنوان RBAC کامل گزارش نمی‌شود.
+- پس از تثبیت #364 و تکمیل فازهای لازم #372، ترتیب #360 → #376 → #363 → #367 → #373/#362 → #368 حفظ می‌شود.
+
+### اجرای موازی مجاز
+تا وقتی CI/Browser runs در جریان‌اند، کار مستنداتی، code review، طراحی فاز بعد و بررسی dependencyها ادامه می‌یابد؛ هیچ PR تا عبور exact-head CI و مرور امنیتی لازم merge نمی‌شود. تست‌ها ضعیف/skip نمی‌شوند. Staging/Production و عملیات مالی واقعی خارج از این مرحله باقی می‌مانند.
