@@ -439,6 +439,37 @@ class PaymentLinkTest extends ApiTestCase
         $this->getJson('/api/v1/payment-links/'.$token)->assertNotFound();
     }
 
+    public function test_public_payment_link_refuses_payment_after_invoice_amount_changes(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $token = 'ChangedAmountToken123456';
+        $this->createActiveLink($order, $token, $admin);
+
+        $order->forceFill([
+            'subtotal' => 30000,
+            'total_amount' => 30000,
+        ])->save();
+
+        $this->getJson('/api/v1/payment-links/'.$token)
+            ->assertOk()
+            ->assertJsonPath('data.amount_changed', true)
+            ->assertJsonPath('data.link_status', 'amount_changed')
+            ->assertJsonPath('data.total_amount', 30000)
+            ->assertJsonPath('data.payable_amount', 25000);
+
+        $this->postJson('/api/v1/payment-links/'.$token.'/payments')
+            ->assertStatus(409);
+
+        $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertDatabaseHas('payment_links', [
+            'token_hash' => hash('sha256', $token),
+            'status' => 'amount_changed',
+            'active_order_id' => null,
+            'payable_amount' => 25000,
+        ]);
+    }
+
     private function createUnpaidOrder(PaymentMethod $paymentMethod = PaymentMethod::Online): Order
     {
         $customer = Customer::factory()->create();
