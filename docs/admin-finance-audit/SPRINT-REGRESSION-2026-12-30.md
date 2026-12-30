@@ -1,7 +1,8 @@
 ## Snapshot معتبر — 2026-12-30 19:11 UTC — Fake Payment Link callback E2E PASS
 
 **Develop HEAD:** `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`  
-**PR #460 exact head:** `3c8946133b74d8744bfd43413a0f120e47b7cae4`  
+**PR #460 current head:** `b69a1925390ea90790ace999a929e19847673f98` (docs-only refresh)  
+**Implementation code commit:** `3c8946133b74d8744bfd43413a0f120e47b7cae4`  
 **Issue #458:** implementation/validation complete; PR pending merge  
 **Issue #192:** OPEN  
 **Sprint 0:** IN PROGRESS / NOT ACCEPTED

@@ -1,6 +1,6 @@
 ## وضعیت جاری Fake Payment Link callback — 2026-12-30 19:11 UTC
 
-- PR #460 exact head: `3c8946133b74d8744bfd43413a0f120e47b7cae4`; Draft/Open، هنوز در Develop ادغام نشده است.
+- PR #460 current head: `b69a1925390ea90790ace999a929e19847673f98` (docs-only refresh)؛ implementation code commit: `3c8946133b74d8744bfd43413a0f120e47b7cae4`. PR Draft/Open و هنوز در Develop ادغام نشده است.
 - Exact-head Backend Quality #52819841149 PASS (28/28)؛ Local Browser E2E #52819841152 PASS در Chromium و Firefox؛ Staging Admin SPA Auth harness #52819841184 PR-safe PASS و credentialed Staging job SKIPPED.
 - Browser E2E واقعی از صفحه عمومی Payment Link آغاز می‌شود، Fake callback را دنبال می‌کند، paid state را در صفحه عمومی و Admin تأیید می‌کند و replay را بدون Payment تکراری می‌سنجد؛ هر دو مرورگر PASS.
 - مسیر Fake callback در route فقط local/testing ثبت می‌شود؛ Controller و PaymentService نیز هر دو environment + driver=fake را enforce می‌کنند. خارج از local/testing یا با driver غیر fake پاسخ 404 است.
