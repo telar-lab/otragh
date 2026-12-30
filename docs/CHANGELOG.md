@@ -1,3 +1,13 @@
+# Admin catalog Browser E2E and category display-order editing — PRs #472/#473
+
+- Added category display-order editing in Admin UI; frontend maps API `sort_order` to `sortOrder` and submits it with the current version.
+- Added Local CI-only Browser E2E for category create/rename/sort-order update, menu item create/edit, availability visibility in Admin vs Storefront, re-enable, full page reload persistence, and synthetic archive cleanup.
+- First Browser run exposed viewport leakage from the preceding mobile responsive checks and a strict-mode heading ambiguity in Firefox. Fixed viewport restoration and heading selection; assertions were preserved.
+- PR #472 merged at `5881a5ec3282a35b2320aceb3249c89392dc9aa0`; PR #473 merged at `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`; Issue #471 closed.
+- Exact post-merge checks: Backend Quality #52853111644 PASS; Local Browser E2E #52853111613 PASS in Chromium/Firefox; Staging Admin Auth #52853111666 PASS (authentication only).
+- New remaining POS UI E2E gap tracked as #474 under #192: Quick Customer creation, POS item/customer selection, draft restore after reload, and invoice creation from the UI.
+- No Staging business mutation/deploy, real payment/SMS, migration, Cron change or Production operation.
+
 # Admin invoice SMS guard and FakeSmsProvider Browser E2E — PR #469
 - Added Local CI-only Browser E2E coverage for invoice SMS through the Admin UI and FakeSmsProvider in Chromium and Firefox.
 - Verified `status=sent`, invoice SMS state/count, zero cost, `fake-*` provider message ID, no campaign association, safe invoice body, and visible success state.

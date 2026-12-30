@@ -1,3 +1,29 @@
+# وضعیت معتبر Sprint 0 — ۳۱ دسامبر ۲۰۲۶، ۰۲:۳۵ +۰۳:۳۰
+
+## تکمیل پوشش Browser کاتالوگ
+- PR #472 در SHA `5881a5ec3282a35b2320aceb3249c89392dc9aa0` ادغام شد: فیلد «ترتیب نمایش» در ویرایش دسته‌بندی Admin و سناریوی Local Browser برای CRUD دسته‌بندی/آیتم و availability.
+- PR #473 در SHA `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c` ادغام شد: پس از reload کامل، نام و sort_order دسته‌بندی و قیمت، توضیح و availability آیتم از API تازه بررسی می‌شوند.
+- Issue #471 بسته شد؛ #192 همچنان باز است.
+- Post-merge روی SHA دقیق `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`: Backend Quality #52853111644 PASS؛ Local Browser E2E #52853111613 PASS در Chromium و Firefox؛ Staging Admin Auth #52853111666 PASS (صرفاً احراز هویت).
+- هر دو مرورگر: ساخت/تغییر نام/ترتیب دسته‌بندی، ساخت/ویرایش آیتم، ناموجودشدن و پنهان‌شدن از Storefront، بازگردانی availability، ماندگاری فیلدها پس از reload و archive cleanup داده مصنوعی PASS.
+
+## گام بعدی پوشش حیاتی
+- Issue #474 زیرمجموعه #192 ایجاد شد: ساخت مشتری از Quick Customer modal، انتخاب مشتری و کالا در POS، بازیابی Draft پس از reload و صدور فاکتور از UI واقعی.
+- سناریوهای Reorder و Invoice SMS فعلی، مشتری/سفارش را از API آماده می‌کنند؛ مسیر کامل Quick Customer → POS → reload → invoice UI هنوز اثبات نشده است.
+- #474 فقط Local CI، داده مصنوعی، فروش نسیه با دریافت اولیه صفر، بدون Payment/Receipt/Allocation واقعی و با cleanup از طریق cancellation/archive است.
+
+## وضعیت شاخه‌ها و گیت Staging
+- `develop`: `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`.
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- مقایسه تازه: DIVERGED؛ ۹۸۵ Ahead و ۱۴۳ Behind؛ merge-base برابر `7a2563019adff4fb4be4410c81bada949dad3f71`. ادغام مستقیم یا Cherry-pick گسترده ممنوع.
+- #378 و #382: پذیرش Local تکمیل؛ پذیرش Staging به نسخه هم‌تراز و مجوز رسمی وابسته است.
+- #357 باز برای edge caseهای Reorder؛ #192 باز برای پوشش جریان‌های حیاتی؛ #33 باز برای Release/QC رسمی.
+- گیت مالک: تصویر تازه cPanel با command دقیق Cron مربوط به Staging backend poll/deploy و schedule اصلی هنوز لازم است. هیچ Cron تغییر نکند.
+
+هیچ dispatch/package/deploy، migration، mutation مالی/تجاری Staging، پرداخت/SMS واقعی یا عملیات Production انجام نشده است. Production FROZEN / NO TOUCH. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
+
+---
+
 # وضعیت معتبر Sprint 0 — ۳۱ دسامبر ۲۰۲۶، ۰۱:۵۵ +۰۳:۳۰
 
 ## آخرین توسعه و شواهد پس از ادغام
