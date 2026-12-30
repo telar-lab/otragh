@@ -1129,7 +1129,6 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
     const categoryNameInput = categoryModal.locator('input[placeholder^="نام دسته"]');
     await categoryNameInput.waitFor({ state: 'visible', timeout: 10000 });
     await categoryNameInput.fill(categoryName);
-    await categoryModal.locator('input[type="number"]').fill('777');
 
     const createdCategoryPayload = await waitForMutation(
       'POST',
@@ -1154,6 +1153,7 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
       .getByRole('button', { name: 'ویرایش', exact: true });
     await categoryEditButton.click();
     await categoryModal.locator('input[type="text"]').last().fill(renamedCategoryName);
+    await categoryModal.locator('input[type="number"]').fill('777');
 
     await waitForMutation(
       'PATCH',
