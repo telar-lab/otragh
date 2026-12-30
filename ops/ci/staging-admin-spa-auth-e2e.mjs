@@ -1386,23 +1386,68 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
       throw new Error(`${browserName}: customer profile save did not show the expected success confirmation.`);
     }
 
+    const profileLoadPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/profile')
+        && response.request().method() === 'GET',
+      { timeout: 20000 },
+    );
+    const addressesLoadPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/addresses')
+        && response.request().method() === 'GET',
+      { timeout: 20000 },
+    );
     await page.goto(`${baseUrl}/account`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
+    const [profileLoadResponse, addressesLoadResponse] = await Promise.all([
+      profileLoadPromise,
+      addressesLoadPromise,
+    ]);
+    if (profileLoadResponse.status() !== 200 || addressesLoadResponse.status() !== 200) {
+      throw new Error(`${browserName}: customer account reload did not return successful profile and address responses.`);
+    }
+    const [profilePayload, addressesPayload] = await Promise.all([
+      profileLoadResponse.json(),
+      addressesLoadResponse.json(),
+    ]);
+    const backendProfileNameMatches = profilePayload?.data?.name === updatedProfileName;
+    const backendProfilePhoneMatches = profilePayload?.data?.phone === phone;
+    const backendDefaultAddressMatches = Array.isArray(addressesPayload?.data)
+      && addressesPayload.data.some((address) => address.address_line === syntheticAddress && address.is_default === true);
+
     await page.waitForFunction(({ expectedName, expectedPhone, expectedAddress }) => {
       const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
-      const phone = document.querySelector('input[placeholder="مثال: 09117400281"]');
+      const phoneInput = document.querySelector('input[placeholder="مثال: 09117400281"]');
       const address = document.querySelector('textarea[placeholder="خیابان مهدیه، کوچه..."]');
       return name instanceof HTMLInputElement
         && name.value === expectedName
-        && phone instanceof HTMLInputElement
-        && phone.value === expectedPhone
+        && phoneInput instanceof HTMLInputElement
+        && phoneInput.value === expectedPhone
         && address instanceof HTMLTextAreaElement
         && address.value === expectedAddress;
     }, {
       expectedName: updatedProfileName,
       expectedPhone: phone,
       expectedAddress: syntheticAddress,
-    }, { timeout: 20000 });
+    }, { timeout: 5000 }).catch(async () => {
+      const uiState = await page.evaluate(() => {
+        const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
+        const phoneInput = document.querySelector('input[placeholder="مثال: 09117400281"]');
+        const address = document.querySelector('textarea[placeholder="خیابان مهدیه، کوچه..."]');
+        return {
+          nameInputPresent: name instanceof HTMLInputElement,
+          phoneInputPresent: phoneInput instanceof HTMLInputElement,
+          addressInputPresent: address instanceof HTMLTextAreaElement,
+          nameHasValue: name instanceof HTMLInputElement && name.value.length > 0,
+          phoneHasValue: phoneInput instanceof HTMLInputElement && phoneInput.value.length > 0,
+          addressHasValue: address instanceof HTMLTextAreaElement && address.value.length > 0,
+        };
+      });
+      throw new Error(`${browserName}: account reload mismatch; backendName=${backendProfileNameMatches}, backendPhone=${backendProfilePhoneMatches}, backendDefaultAddress=${backendDefaultAddressMatches}, ui=${JSON.stringify(uiState)}.`);
+    });
+
+    if (!backendProfileNameMatches || !backendProfilePhoneMatches || !backendDefaultAddressMatches) {
+      throw new Error(`${browserName}: account UI loaded but backend profile/address persistence did not match the saved synthetic values.`);
+    }
 
     if (pageErrors.length > 0) {
       throw new Error(`${browserName}: customer OTP/account flow emitted an uncaught page error.`);
