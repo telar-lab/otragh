@@ -72,6 +72,13 @@ class RbacRegistryTest extends TestCase
         $this->assertFalse($cashier->fresh()->hasBusinessPermission($business->id, 'refunds.approve'));
         $this->assertFalse($cashier->fresh()->hasBusinessPermission($business->id, 'permissions.grant'));
 
+        $otherBusiness = Business::query()->create([
+            'name' => 'Other Synthetic Business',
+            'code' => 'rbac-other',
+            'status' => 'active',
+        ]);
+        $this->assertFalse($cashier->fresh()->hasBusinessPermission($otherBusiness->id, 'pos.sell'));
+
         $membership->update(['activated_at' => null]);
         $this->assertFalse($cashier->fresh()->hasBusinessPermission($business->id, 'pos.sell'));
         $this->assertFalse($membership->fresh()->hasPermission('pos.sell'));
