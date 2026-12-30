@@ -1341,3 +1341,15 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - Sprint 0 هنوز پذیرفته نشده است. #378 همچنان به Staging version gate وابسته است؛ #270 implementation merged اما reconciliation/acceptance باز است؛ #192 coverage foundation در حال ساخت است؛ #33 release/QC بعد از تکمیل Sprint 0 و گیت exact-SHA باقی می‌ماند.
 - ترتیب Sprint 1 بدون تغییر: #364 → #372 → #360 → #376 → #363 → #367 → #373/#362 → #368. PR #433 فقط فاز اول #372 است و پایان Issue محسوب نمی‌شود.
 - هیچ Staging dispatch/deployment، Production mutation، real payment/refund یا SMS واقعی انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+
+
+## رگرسیون جدید و اصلاح در حال بررسی — 2026-12-30 13:22 UTC
+
+- PR #430 Local Admin SPA Browser E2E run **#52758029598 — FAILURE** روی SHA `410dbda756d5ab6a75fa41e380074ee0e050018e`. Chromium workspace isolation، draft restore/cleanup، logout cleanup، desktop/mobile table scrolling PASS شدند؛ Reorder بعد از reload شکست خورد. API source snapshot شامل delivery type، packaging، address و option snapshot بود، اما UI draft این مقادیر را پس از navigation به اولین POS tab از دست داد. Firefox نیز سناریوی بعدی را timeout کرد.
+- ریشه از روی ترتیب اجرا در `AdminDashboard.tsx` مشخص شد: اولین POS hydration effect بعد از اجرای handleAdminReorder می‌توانست draft خالی تب مقصد را روی state جدید reorder اعمال کند.
+- PR #436 برای #378 ایجاد شد: `fix/378-preserve-reorder-on-first-pos-hydration`, head `ec42a3974d8cdae91664e267b77ed08f527aa9d9`; exact-head Backend Quality run **#52758751968** در حال اجراست. تغییر، hydration اولیه را قبل از navigation تمام‌شده علامت می‌زند و draft persistence را فعال می‌کند، سپس state جدید Reorder را اعمال می‌کند. تست‌ها تضعیف نشده‌اند.
+- #378 همچنان OPEN / NOT ACCEPTED است. پس از PR #436 CI/merge، PR #430 باید با Develop head جدید دوباره اجرا شود تا Chromium و Firefox Reorder را PASS کنند.
+- PR #433/#372: head فعلی `134ee154a3c63759825fddb6e81f1f713157ba6d`; exact-head run #52758462625 در حال اجراست. اجرای قبلی #52758244298 روی SHA قدیمی‌تر است و نباید به‌عنوان نتیجه head فعلی استفاده شود.
+- PR #430 Backend Quality run #52758029991 و Local Browser run #52758029598 روی head #430 هستند؛ Backend quality به گیت‌های MySQL/InnoDB رسیده است، اما E2E شکست ثبت‌شده دارد.
+- PR #432 docs branch head `8775f3d5d03c992c38bf14a07e28d3be61fb0a1b`; run #52758279196 در حال اجراست.
+- هیچ Staging deployment یا Production operation انجام نشده است. Production FROZEN / NO TOUCH.
