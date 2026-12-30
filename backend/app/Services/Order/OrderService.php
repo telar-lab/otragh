@@ -227,6 +227,23 @@ final class OrderService
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
         $manualDiscount = (int) ($input['discount'] ?? 0);
         $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
+        $deliveryType = ($input['delivery_type'] ?? 'pickup') === 'delivery' ? 'delivery' : 'pickup';
+        $packagingType = in_array($input['packaging_type'] ?? 'none', ['none', 'simple', 'special'], true) ? ($input['packaging_type'] ?? 'none') : 'none';
+        $packagingFee = $packagingType === 'none' ? 0 : max(0, (int) ($input['packaging_fee'] ?? 0));
+        $deliveryAddress = $deliveryType === 'delivery' ? [
+            'label' => $input['delivery_address']['label'] ?? 'تحویل',
+            'recipient_name' => $input['delivery_address']['recipient_name'],
+            'recipient_phone' => PhoneNormalizer::normalize($input['delivery_address']['recipient_phone']) ?? $input['delivery_address']['recipient_phone'],
+            'address_line' => $input['delivery_address']['address_line'],
+            'postal_code' => $input['delivery_address']['postal_code'] ?? null,
+            'latitude' => $input['delivery_address']['latitude'] ?? null,
+            'longitude' => $input['delivery_address']['longitude'] ?? null,
+        ] : [
+            'label' => 'POS',
+            'recipient_name' => $customer->name,
+            'recipient_phone' => $customer->normalized_phone,
+            'address_line' => 'حضوری / صندوق',
+        ];
         $paymentMethod = PaymentMethod::from($input['payment_method']);
         $couponCode = trim((string) ($input['coupon_code'] ?? ''));
         $settlementTerms = ($input['settlement_terms'] ?? 'immediate') === 'deferred' ? 'deferred' : 'immediate';
@@ -238,7 +255,7 @@ final class OrderService
             ]);
         }
 
-        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod, $couponCode, $isSnappfood, $settlementTerms, $initialPayment): Order {
+        $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod, $couponCode, $isSnappfood, $settlementTerms, $initialPayment, $deliveryType, $packagingType, $packagingFee, $deliveryAddress): Order {
             $lines = [];
             $subtotal = 0;
             foreach ($input['items'] as $index => $row) {
@@ -332,7 +349,7 @@ final class OrderService
             }
 
             $discount = min($subtotal, $manualDiscount + $couponDiscount);
-            $total = max(0, $subtotal - $discount) + $deliveryFee;
+            $total = max(0, $subtotal - $discount) + $deliveryFee + $packagingFee;
 
             if ($initialPayment > $total) {
                 throw ValidationException::withMessages([
@@ -356,12 +373,12 @@ final class OrderService
                 'total_amount' => $total,
                 'coupon_id' => $coupon?->id,
                 'coupon_code' => $coupon?->code,
-                'delivery_address_snapshot' => [
-                    'label' => 'POS',
-                    'recipient_name' => $customer->name,
-                    'recipient_phone' => $customer->normalized_phone,
-                    'address_line' => 'حضوری / صندوق',
-                ],
+                'delivery_address_snapshot' => $deliveryAddress,
+                'delivery_type' => $deliveryType,
+                'packaging_type' => $packagingType,
+                'packaging_fee' => $packagingFee,
+                'delivery_date' => $input['delivery_date'] ?? null,
+                'delivery_slot_id' => $input['delivery_slot_id'] ?? null,
                 'accepted_terms_version' => 0,
                 'accepted_terms_hash' => hash('sha256', 'pos'),
                 'accepted_terms_at' => now('UTC'),
