@@ -39,6 +39,7 @@ class UpdateStoreSettingsRequest extends FormRequest
             'daily_capacity' => ['nullable', 'integer', 'min:0'],
             'preorder_enabled' => ['sometimes', 'boolean'],
             'preorder_horizon_days' => ['sometimes', 'integer', 'min:0', 'max:30'],
+            'customer_churn_days' => ['sometimes', 'integer', 'min:14', 'max:365'],
             'preorder_slots' => ['nullable', 'array'],
             'preorder_slots.*' => ['string', 'max:120'],
             'preorder_cutoffs' => ['nullable', 'array'],
