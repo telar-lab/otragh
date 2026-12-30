@@ -129,6 +129,52 @@ class FakePaymentLinkCallbackTest extends ApiTestCase
             ->assertNotFound();
     }
 
+    public function test_fake_callback_rejects_malformed_identifiers_without_persisting_an_event(): void
+    {
+        $this->get('/api/v1/payments/fake/callback?trackId=FAKE123')
+            ->assertRedirect('https://dev.otragh3.ir/orders?payment=invalid');
+
+        $this->assertSame(0, DB::table('payment_callback_events')->where('provider', 'fake')->count());
+        $this->assertSame(0, Payment::query()->count());
+    }
+
+    public function test_fake_callback_cannot_settle_disabled_cancelled_or_expired_payment_links(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        foreach (['disabled', 'cancelled', 'expired'] as $terminalState) {
+            $order = $this->createUnpaidOrder();
+            $token = substr(hash('sha256', $terminalState.'-'.$order->id), 0, 24);
+            $this->createActiveLink($order, $token, $admin);
+
+            $started = $this->postJson('/api/v1/payment-links/'.$token.'/payments')
+                ->assertSuccessful();
+            $redirectUrl = (string) $started->json('data.next_action.redirect_url');
+            $callbackPath = (string) parse_url($redirectUrl, PHP_URL_PATH);
+            $callbackQuery = (string) parse_url($redirectUrl, PHP_URL_QUERY);
+            parse_str($callbackQuery, $query);
+            $trackId = (string) ($query['trackId'] ?? '');
+
+            $linkUpdate = ['active_order_id' => null];
+            if ($terminalState === 'expired') {
+                $linkUpdate = ['expires_at' => now('UTC')->subMinute()];
+            } else {
+                $linkUpdate['status'] = $terminalState;
+            }
+            DB::table('payment_links')->where('token_hash', hash('sha256', $token))->update($linkUpdate);
+
+            $this->get($callbackPath.'?'.$callbackQuery)->assertRedirect();
+
+            $payment = Payment::query()->where('authority', $trackId)->where('provider', 'fake')->firstOrFail();
+            $this->assertNotSame(PaymentStatus::Paid, $payment->status);
+            $this->assertNotNull($payment->review_required_at);
+            $this->assertDatabaseMissing('payment_links', [
+                'token_hash' => hash('sha256', $token),
+                'status' => 'paid',
+            ]);
+        }
+    }
+
     public function test_fake_callback_cannot_settle_a_payment_after_invoice_amount_changes(): void
     {
         $admin = User::factory()->admin()->create();
