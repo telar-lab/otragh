@@ -49,6 +49,7 @@ export function mapApiStoreSettings(settings: ApiStoreSettings): StoreSettings {
     displayMoneyUnit: settings.display_money_unit,
     preorderEnabled: settings.preorder_enabled,
     preorderHorizonDays: settings.preorder_horizon_days,
+    customerChurnDays: settings.customer_churn_days ?? 90,
     preorderSlots: (settings.preorder_slots ?? []).map((s: any) =>
       typeof s === 'string' ? s : s.label || `${s.start_time ?? ''} - ${s.end_time ?? ''}`.trim()
     ),
