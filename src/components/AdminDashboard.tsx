@@ -1845,6 +1845,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [settingsDelivery, setSettingsDelivery] = useState(settings.deliveryFee);
   const [isStoreOpen, setIsStoreOpen] = useState(settings.isStoreOpen ?? true);
   const [dailyCapacity, setDailyCapacity] = useState<number>(settings.dailyCapacity ?? 50);
+  const [customerChurnDays, setCustomerChurnDays] = useState<number>(settings.customerChurnDays ?? 90);
   const [settingsDisplayMoneyUnit, setSettingsDisplayMoneyUnit] = useState<MoneyUnit>(resolveDisplayMoneyUnit(settings));
   const [settingsSaveSuccess, setSettingsSaveSuccess] = useState(false);
 
@@ -1856,6 +1857,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSettingsDelivery(settings.deliveryFee);
     setIsStoreOpen(settings.isStoreOpen ?? true);
     setDailyCapacity(settings.dailyCapacity ?? 50);
+    setCustomerChurnDays(settings.customerChurnDays ?? 90);
     setSettingsDisplayMoneyUnit(resolveDisplayMoneyUnit(settings));
   }, [settings]);
 
@@ -4419,6 +4421,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           is_open: isStoreOpen,
           online_ordering_enabled: isStoreOpen,
           daily_capacity: Number(dailyCapacity),
+          customer_churn_days: Number(customerChurnDays),
           display_money_unit: settingsDisplayMoneyUnit,
         });
         setSettings(updated);
@@ -4454,6 +4457,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       taxPercent: 0,
       isStoreOpen: isStoreOpen,
       dailyCapacity: Number(dailyCapacity),
+      customerChurnDays: Number(customerChurnDays),
       displayMoneyUnit: settingsDisplayMoneyUnit,
     });
     setSettingsSaveSuccess(true);
