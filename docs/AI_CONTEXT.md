@@ -1,3 +1,24 @@
+## اصلاح Snapshot — 2026-12-30 (پس از بررسی run #52711098747)
+
+**Develop HEAD:** `53d202462c378dd670655c6421ec8d47ec44d422`  
+**deploy/staging HEAD:** `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`  
+**Branch comparison:** `develop` نسبت به `deploy/staging` دارای 926 commit جلوتر و 143 commit عقب‌تر؛ وضعیت `diverged`. ادغام مستقیم این دو شاخه ممنوع است.
+
+### نتیجه قطعی بررسی #378
+- Backend quality run **#52711098686 — SUCCESS**؛ تمام 22 مرحله شامل TypeScript، unit، build، backend quality، MySQL/InnoDB idempotency، payment concurrency و session persistence موفق شدند.
+- Trusted Staging Admin SPA E2E run **#52711098747 — FAILURE**؛ Chromium workspace tabs PASS و سه POS tab مستقل ساخته/بازیابی شدند؛ سپس Reorder به‌درستی fail-closed شد چون API سفارش مبنا فیلدهای `delivery_type` و `packaging_type` را در پاسخ runtime ارائه نکرد.
+- سورس `develop` این فیلدها را در `OrderResource` برمی‌گرداند و migration `2026_12_30_071500_add_pos_fulfillment_snapshot_to_orders.php` را دارد؛ فایل Migration در `deploy/staging` موجود نیست و مسیر Resource نیز در آن شاخه resolve نمی‌شود. پس مشکل مشاهده‌شده ناشی از عقب‌ماندگی نسخه Backend/Staging از قرارداد جدید است، نه مجوزی برای تضعیف fail-closed یا حذف تست.
+- Run فوق fixture مصنوعی مشتری/کالا و سفارش POS بدون پرداخت را ایجاد و سفارش را لغو کرد؛ هیچ پرداخت، SMS یا Refund واقعی اجرا نشد. این run پذیرش #378 نیست.
+- **#378 همچنان OPEN / NOT ACCEPTED** تا پس از انتشار رسمی نهایی Staging و اجرای QC کامل روی نسخه دارای migration و API جدید، Reorder در Chromium و Firefox PASS شود.
+- هیچ release/deployment یا migration روی Staging در این مرحله اجرا نشود. انتشار نهایی همچنان بعد از تکمیل همه Issueها، Sprintها و PRهای لازم انجام خواهد شد. Production همچنان FROZEN / NO TOUCH است.
+
+### وضعیت Sprint و Regression
+- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ Backend quality سبز، اما Staging runtime E2E به‌دلیل عدم هم‌ترازی نسخه Staging با develop قرمز است.
+- این شکست به‌عنوان **environment/version gate** ثبت می‌شود و نباید به‌عنوان PASS کد یا به‌عنوان مجوز بستن Issue گزارش شود.
+- اقدام بعدی: ادامه تکمیل Issueهای باز روی `develop` با exact-head CI و تست‌های محلی/ایزوله؛ اجرای Staging E2E نهایی فقط در مرحله release/QC مجاز است.
+
+---
+
 ## وضعیت اجرایی معتبر — 2026-12-30 (پس از ادغام PR #404)
 
 **Develop head:** `53d202462c378dd670655c6421ec8d47ec44d422`  
