@@ -1503,17 +1503,21 @@ async function verifyPaymentLinkFakeCallback(page, browserName, fixture) {
     }
     const callbackTarget = new URL(location, callbackResponse.url());
     const trackId = callbackTarget.searchParams.get('trackId');
-    if (!trackId || !/^[0-9]{11,64}$/.test(trackId) || callbackTarget.searchParams.get('payment') !== 'paid') {
-      throw new Error(`${browserName}: local Fake callback did not return the authoritative paid result.`);
+    if (
+      callbackTarget.origin !== new URL(baseUrl).origin
+      || callbackTarget.pathname !== `/pay/${token}`
+      || !trackId
+      || !/^[0-9]{11,64}$/.test(trackId)
+      || callbackTarget.searchParams.get('payment') !== 'paid'
+    ) {
+      throw new Error(`${browserName}: local Fake callback did not return safely to the same Payment Link.`);
     }
 
-    // Local CI serves the SPA on Vite and the API on a separate origin. The
-    // callback response is observed first, then its public return path/query
-    // is opened on the SPA origin so the real page re-fetches authoritative state.
-    await publicPage.goto(`${baseUrl}/pay/${encodeURIComponent(token)}${callbackTarget.search}`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 30000,
-    });
+    // The local API is proxied through Vite, so APP_URL is the SPA origin and
+    // the browser must naturally follow the callback's 302 to this same link.
+    await publicPage.waitForURL((url) => url.pathname === `/pay/${token}`
+      && url.searchParams.get('payment') === 'paid'
+      && url.searchParams.get('trackId') === trackId, { timeout: 30000 });
     await publicPage.getByText('این فاکتور با موفقیت پرداخت و تسویه شده است', { exact: true })
       .waitFor({ state: 'visible', timeout: 20000 });
 
@@ -1548,10 +1552,15 @@ async function verifyPaymentLinkFakeCallback(page, browserName, fixture) {
       throw new Error(`${browserName}: Admin payment-link list did not show exactly one settled payment.`);
     }
 
-    const replay = await publicPage.request.get(callbackResponse.url(), { maxRedirects: 0 });
-    if (replay.status() !== 302) {
-      throw new Error(`${browserName}: duplicate Fake callback replay did not return a safe redirect.`);
-    }
+    await publicPage.goto(callbackResponse.url(), {
+      waitUntil: 'domcontentloaded',
+      timeout: 30000,
+    });
+    await publicPage.waitForURL((url) => url.pathname === `/pay/${token}`
+      && url.searchParams.get('payment') === 'already_processed'
+      && url.searchParams.get('trackId') === trackId, { timeout: 30000 });
+    await publicPage.getByText('این فاکتور با موفقیت پرداخت و تسویه شده است', { exact: true })
+      .waitFor({ state: 'visible', timeout: 20000 });
     const afterReplay = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}/payment-links`);
     const replayedLink = (Array.isArray(afterReplay.links) ? afterReplay.links : [])
       .find((link) => Number(link.order_id) === orderId && link.status === 'paid');
