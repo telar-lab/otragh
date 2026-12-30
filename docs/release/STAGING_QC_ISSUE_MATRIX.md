@@ -592,3 +592,32 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Failure screenshots from Local CI may be uploaded only when they contain synthetic test data. No raw HAR, Cookie, Session/XSRF Token, OTP, Authorization Header, PII or Playwright Trace may be retained.
 - Current #192 local workflow is a first foundation tranche; invoice/customer/catalog browser lifecycle, customer OTP/account, guest-cart merge, exactly-once checkout, payment-link mock/sandbox, SMS mock and full release identity coverage remain open.
 - No Staging package dispatch/deployment is authorized by this test PR. Issue #33 remains the separate owner-controlled release gate; Production remains FROZEN / NO TOUCH.
+
+---
+
+## 2026-12-30 — Issue #192 Customer OTP E2E and profile-boundary evidence
+
+**Develop source SHA:** `a6c599dbad021a3d1cc8165b99e5fe4c2ea773ee`
+
+| کنترل | محیط | نتیجه | شواهد | محدوده‌ای که اثبات نمی‌شود |
+|---|---|---|---|---|
+| Customer OTP login/claim | Local CI, synthetic MySQL | PASS | PR #451 run #52792475829 و Local Browser #52792475683؛ post-merge Local Browser #52794380125؛ Chromium + Firefox | Runtime Staging یا OTP provider واقعی |
+| Admin auth/session/recovery/logout | Protected Staging | PASS | Post-merge Staging Auth #52794380150؛ Chromium + Firefox | Full product QC، Checkout، Payment/SMS |
+| Backend Quality | GitHub-hosted CI | PASS | PR #451 #52792475829؛ PR #452 #52793790511؛ post-merge #52794380035؛ 514 tests / 3,303 assertions و MySQL/InnoDB gates | Migration/deployment روی Staging |
+| Local/Protected profile isolation | CI + Staging Auth | PASS | PR #452 و post-merge Staging #52794380150 | مجوز انتشار یا Production |
+| Full Staging release QC | Staging | NOT RUN / NOT ACCEPTED | هیچ package جدیدی dispatch/deploy نشده است | نسخه کامل محصول و Release SHA جدید |
+
+### رگرسیون ثبت‌شده و رفع‌شده
+- Post-merge Staging Auth run #52793126617 پس از PR #451 شکست خورد؛ Admin auth/session در هر دو مرورگر موفق بود، اما Customer OTP helper به‌اشتباه در پروفایل Staging `auth-session` فراخوانی شد و Debug Token محلی می‌خواست.
+- PR #452 فراخوانی Customer OTP را به Local `scenarioProfile === 'full'` محدود کرد.
+- Post-merge Staging Auth #52794380150 در Chromium و Firefox PASS شد؛ لاگ sanitized نشان می‌دهد پروفایل `auth-session` فقط Admin auth/session را اجرا کرده است. Local Browser #52794380125 نیز Customer OTP را در Chromium و Firefox PASS کرد.
+
+### وضعیت باقیمانده Issue #192
+- Customer account/profile UI و account data browser coverage — OPEN.
+- Storefront checkout exactly-once در مرورگر و پذیرش end-to-end — OPEN.
+- Guest-cart persistence/merge فقط طبق Acceptance ثبت‌شده — OPEN.
+- Payment Link + Sandbox/Mock callback، server verification و amount/idempotency — OPEN.
+- SMS Mock acceptance و Firefox warm-profile release transition — OPEN.
+- سایر invoice/customer/catalog و release-identity scenarios — OPEN.
+
+**ایمنی:** هیچ OTP/session/cookie/CSRF/Authorization/PII در artifact یا log ثبت نشده؛ هیچ SMS یا پرداخت واقعی انجام نشده؛ Staging package جدید deploy نشده؛ Production و `deploy/production` همچنان FROZEN / NO TOUCH. این بخش صرفاً evidence مربوط به سناریوهای نام‌برده است و جایگزین Full Product QC یا Issue #33 نیست.

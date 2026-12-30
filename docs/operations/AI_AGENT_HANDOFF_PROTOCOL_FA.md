@@ -198,3 +198,22 @@ Notion جایگزین GitHub یا `docs/` نیست؛ هرکدام نقش مست�
 - فقط اقداماتی از مالک درخواست شود که واقعاً به اختیار/دسترسی او نیاز دارد؛ مانند cPanel خصوصی، تأیید عملیات مالی/پیامکی یا پذیرش بصری غیرقابل‌خودکارسازی. مالک مسئول تحلیل فنی نیست.
 - تا وقتی Issue #39 و Branch protection/Ruleset با Required Check سبز توسط Owner/Admin اعمال و تأیید نشده، محدودیت Merge را تضمین‌شده فرض نکنید؛ این مورد را Governance Blocker اعلام کنید.
 - جزئیات دقیق حداقل تست‌ها، گیت‌های انتشار و Definition of Done در سند سیاست کیفیت ثبت شده است.
+
+## ۱۱. تحویل جاری Issue #192 — 2026-12-30
+
+**Develop HEAD:** `a6c599dbad021a3d1cc8165b99e5fe4c2ea773ee`
+
+### ادغام‌ها و شواهد
+- PR #450: local/testing-only OTP debug retrieval و تست‌های منفی امنیتی؛ merge `f50f44549e8fb2f07abf820bc7403267ab99568f`.
+- PR #451: Customer OTP Browser E2E در Chromium و Firefox با fixtureهای synthetic؛ merge `50c375e50eb7961d13a10811c5a1fc0e1642cb89`. Exact-head Backend Quality #52792475829: 514 تست / 3,303 assertions و MySQL gates PASS؛ Local Browser #52792475683 PASS.
+- PR #452: محدودسازی Customer OTP به Local `full` profile و حفظ Staging `auth-session` به‌عنوان Admin-only؛ merge `a6c599dbad021a3d1cc8165b99e5fe4c2ea773ee`.
+- Post-merge: Backend #52794380035 PASS؛ Local Browser #52794380125 PASS؛ Staging Auth #52794380150 PASS. Customer OTP در Local Chromium/Firefox و Admin auth-session در Staging Chromium/Firefox تأیید شده است.
+
+### مرزهای پذیرش
+- Staging Auth PASS فقط Admin login/session/recovery/logout را تأیید می‌کند؛ این نتیجه Full Product QC یا Release Acceptance نیست.
+- Customer OTP debug retrieval فقط در Local/Testing مجاز است؛ هیچ Debug Token به credentialed Staging profile داده نمی‌شود.
+- OTP، cookie، session، CSRF/XSRF، Authorization، PII، raw HAR و Playwright Trace نباید در گزارش یا artifact ذخیره شوند.
+- هیچ Staging package dispatch/deployment/migration، پرداخت یا SMS واقعی یا Production mutation انجام نشده است. Production FROZEN / NO TOUCH.
+
+### گام بعدی
+Issue #192 باز می‌ماند. ادامه از Customer account/profile UI و storefront checkout exactly-once؛ سپس guest-cart persistence/merge طبق Acceptance ثبت‌شده، Payment Link/Sandbox callback، SMS Mock و Firefox warm-profile release transition. هر tranche باید Issue/PR مستقل، تست‌اول، exact-head CI و post-merge CI داشته باشد.

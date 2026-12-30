@@ -210,3 +210,13 @@ PR #196 is merged to `develop` at `bd2a84174ffdfba777d94234275f8999a88b0e72`. Po
 - Workflowهای credentialed Staging فقط روی Revision معتبر `develop` و طبق مرز Secretهای خودشان اجرا می‌شوند؛ PR event باید فقط syntax/contract validation انجام دهد.
 - موفقیت Local Browser E2E جایگزین Staging runtime QC نیست. هر گزارش باید SHA دقیق، Run URL، Browser/Viewport، سناریوها، نتیجه و Artifact sanitized را جدا ثبت کند.
 - توسعهٔ پوشش #192 باید به سناریوهای مستقل تقسیم شود: Admin/invoice/customer/catalog، Customer OTP/account، guest cart/checkout exactly-once، Payment Link mock/sandbox، SMS mock و Release identity. تست ناموفق را حذف یا Skip نکنید؛ علت را رفع و همان سناریو را دوباره اجرا کنید.
+
+## ۱۵) وضعیت جاری Issue #192 — Customer OTP E2E (2026-12-30)
+
+- PR #450/#451/#452 در `develop` ادغام شده‌اند؛ Develop HEAD فعلی: `a6c599dbad021a3d1cc8165b99e5fe4c2ea773ee`.
+- Customer OTP Browser E2E فقط در پروفایل Local `full` اجرا می‌شود. تست در Chromium و Firefox باید از UI واقعی `/login` درخواست OTP کند، OTP را فقط از Debug API محدود به Local/Testing بگیرد، کد را تأیید کند و نشست مشتری را از `/api/v1/me` تأیید کند.
+- پروفایل Protected Staging `auth-session` فقط Admin login/session/recovery/logout را اجرا می‌کند؛ نباید OTP Debug Token یا Customer OTP fixture را دریافت کند.
+- Post-merge evidence: Backend Quality #52794380035 PASS؛ Local Browser #52794380125 PASS؛ Staging Admin Auth #52794380150 PASS. Local Customer OTP در هر دو مرورگر و Staging Admin auth-session در هر دو مرورگر موفق شده‌اند.
+- شکست تاریخی #52793126617 پس از #451 ناشی از اجرای Customer OTP در Staging `auth-session` بود؛ #452 آن را اصلاح و Post-merge PASS جدید مرز محیط‌ها را تأیید کرد.
+- OTP، cookie، session، CSRF/XSRF token، Authorization header، PII و HAR خام نباید در log، artifact، Issue، PR یا Notion ذخیره شوند.
+- این مرحله به معنی تکمیل #192، پذیرش کامل Staging یا مجوز Release نیست. Customer account/profile، checkout exactly-once، guest-cart persistence/merge طبق معیار ثبت‌شده، Payment Link/Sandbox callback، SMS Mock و Firefox warm-profile release transition همچنان باز هستند. #33 جداگانه باز است؛ Production FROZEN / NO TOUCH.

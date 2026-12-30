@@ -945,3 +945,12 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ### وضعیت Issue #192
 Local Admin SPA Browser E2E foundation در PR #430 در حال اعتبارسنجی است. حتی پس از PASS این PR، پوشش Browser برای Invoice/Customer/Catalog، Customer OTP/Account، guest-cart merge، exactly-once checkout، Payment Link mock/sandbox، SMS mock و Release identity باید در trancheهای مستقل تکمیل شود. تا پایان این موارد، #192 و Release QC #33 بسته نمی‌شوند.
+
+---
+
+## به‌روزرسانی Issue #192 — تفکیک OTP محلی از Staging Auth (2026-12-30)
+
+- Customer OTP Browser E2E در Local CI و با MySQL موقت، Fake SMS و Debug API محدود به `APP_ENV=testing` اجرا می‌شود. Post-merge Local run #52794380125 در Chromium و Firefox موفق است.
+- Protected Staging Auth profile با `E2E_SCENARIO_PROFILE=auth-session` فقط Admin login/session/recovery/logout را اجرا می‌کند. Post-merge Staging run #52794380150 در Chromium و Firefox موفق است؛ این سناریو Customer OTP یا Debug API محلی را فراخوانی نمی‌کند.
+- رگرسیون پس از PR #451 در run #52793126617 با PR #452 اصلاح شد. در صورت تکرار خطای `Customer OTP E2E debug token is not configured` در Staging، بررسی کنید که Customer OTP helper فقط در پروفایل `full` فراخوانی شود؛ هرگز Debug Token محلی را به Staging اضافه نکنید.
+- این PASS محدود، Full Product Staging QC نیست و به معنی package deploy، Checkout، payment callback، SMS provider یا Production acceptance نیست. Full Release QC همچنان از Release Gate #33 و package/source SHA دقیق پیروی می‌کند. Production FROZEN / NO TOUCH.
