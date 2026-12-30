@@ -1259,6 +1259,7 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
 }
 
 
+// Never persist opaque public Payment Link tokens in CI traces or failure diagnostics.
 function redactPaymentLinkPath(pathname) {
   return pathname
     .replace(/(\/api\/v1\/payment-links\/)[^/]+/g, '$1[redacted]')
