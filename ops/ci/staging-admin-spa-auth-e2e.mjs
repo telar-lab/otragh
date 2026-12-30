@@ -1353,10 +1353,12 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
       throw new Error(`${browserName}: changed-amount payment start was not rejected with HTTP 409.`);
     }
 
-    const persistedOrderResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}`);
-    const persistedOrder = persistedOrderResponse.order ?? persistedOrderResponse;
-    if (Array.isArray(persistedOrder.payments) && persistedOrder.payments.length !== 0) {
-      throw new Error(`${browserName}: blocked changed-amount payment unexpectedly created a Payment.`);
+    const paymentLinksState = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}/payment-links`);
+    const matchingLink = (Array.isArray(paymentLinksState.links) ? paymentLinksState.links : [])
+      .find((link) => link.status === 'amount_changed');
+    if (!matchingLink || Number(matchingLink.attempts_count) !== 0
+      || (Array.isArray(paymentLinksState.attempts) && paymentLinksState.attempts.length !== 0)) {
+      throw new Error(`${browserName}: blocked changed-amount payment unexpectedly created or retained a payment attempt.`);
     }
 
     console.log(JSON.stringify({
