@@ -1394,3 +1394,14 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - PR #436 current head remains `ccf02e5c0e1d059d480526bbd57b800dfe2fb4d1`; Backend Quality #52759346843 running.
 - PR #433 current head `f92733c922c027db9c207e3e57c3c9f7f17d7f22`; Backend Quality #52759461170 running.
 - #270 is CLOSED; #382 remains OPEN for Staging retry acceptance; #378 and #192 remain OPEN. No Staging deploy. Production FROZEN / NO TOUCH.
+
+
+## Merge and post-merge status — 2026-12-30 13:36 UTC
+
+- PR #436 merged to Develop at `fd49e3b3b4b0e1d318aae6a394449c223b2b4cb6`; exact-head Backend Quality #52759346843 SUCCESS. The older post-merge run #52760170924 was cancelled by subsequent merges.
+- PR #433 merged to Develop at `64586dff238a6d85a1fbaf483e89d86282f66a00`; exact-head Backend Quality #52759857831 SUCCESS. This is only RBAC Phase 1 registry/schema/default matrix/explicit membership. Issue #372 stays OPEN for scoped read permissions, separation-of-duties, assignment/audit lifecycle, and route-by-route enforcement. No Admin route has been switched to the new permission checks.
+- PR #437 merged to Develop at `952f94541d044543b8c54fad35abf727e648d259`; exact-head Backend Quality #52760094575 SUCCESS. It moves SPA route subscription to `useLayoutEffect` to avoid missing early `approutechange` events. Post-merge Develop Backend Quality #52760753228 is running.
+- PR #430 current head `553caf0c2a2f272792337418b116d2bd401716ec`; Local Browser E2E #52760949454 and Backend Quality #52760949436 are running. This branch carries the merged route/hydration fixes for validation. No exact-head browser conclusion yet.
+- PR #432 docs branch head `3d03dd318461e540f4c4f35e2ccb7031fb1ec6cd`; exact-head Backend Quality #52760021777 SUCCESS. It is ready for final review/merge, but a further snapshot update will require a fresh exact-head CI.
+- #270 CLOSED; #382 OPEN for mock/Staging retry acceptance; #378 OPEN pending full cross-browser Reorder proof; #192 OPEN pending wider critical workflow coverage; #33 OPEN release/QC gate.
+- No Staging deployment. Production FROZEN / NO TOUCH.
