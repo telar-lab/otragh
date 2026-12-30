@@ -5,7 +5,6 @@ namespace Tests\Feature\Authorization;
 use App\Enums\UserRole;
 use App\Models\Business;
 use App\Models\BusinessMembership;
-use App\Models\BusinessRoleAudit;
 use App\Models\StaffRole;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
