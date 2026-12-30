@@ -614,7 +614,7 @@ No dependent financial implementation is started ahead of its accepted event/aut
 
 ## Snapshot تکمیلی — 2026-12-30 19:11 UTC
 
-- Issue #458 / PR #460: Fake Payment Link callback local/testing implementation آماده است؛ PR Draft/Open؛ current head و docs-only refresh `b69a1925390ea90790ace999a929e19847673f98`؛ implementation code commit `3c8946133b74d8744bfd43413a0f120e47b7cae4`.
+- Issue #458 / PR #460: Fake Payment Link callback local/testing implementation آماده است؛ PR Draft/Open؛ current head و same-origin E2E refinement `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59`؛ implementation code commit `3c8946133b74d8744bfd43413a0f120e47b7cae4`.
 - Exact-head CI: Backend Quality #52819841149 PASS (28/28)؛ Local Browser E2E #52819841152 PASS در Chromium/Firefox؛ Staging Auth harness #52819841184 فقط PR-safe PASS و credentialed job SKIPPED.
 - Browser scenarios: amount_changed و Fake success/callback/paid-state/replay در هر دو مرورگر PASS؛ Admin و public state برابر و duplicate Payment ایجاد نشد.
 - Fake callback route فقط local/testing ثبت می‌شود؛ controller و service guard مستقل دارند؛ provider-aware inbox/idempotency و server-side verification استفاده می‌شود؛ Zibal flow با provider identity خودش حفظ شده است.

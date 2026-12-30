@@ -1,6 +1,6 @@
 ## Unreleased — Local Fake Payment Link callback E2E verified in Chromium/Firefox — 2026-12-30
 
-- Issue #458 implementation is ready in PR #460. Implementation commit `3c8946133b74d8744bfd43413a0f120e47b7cae4` passed Backend Quality and Local Browser E2E; documentation-only refresh commit/current PR head is `b69a1925390ea90790ace999a929e19847673f98`. Latest-head CI remains the final merge gate.
+- Issue #458 implementation is ready in PR #460. Implementation commit `3c8946133b74d8744bfd43413a0f120e47b7cae4` passed Backend Quality and Local Browser E2E; documentation-only refresh commit/current PR head is `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59`. Local Browser E2E now uses the SPA/Vite origin as APP_URL and verifies the browser's natural callback redirect/replay to the same Payment Link. Latest-head CI remains the final merge gate.
 - Added local/testing-only Fake callback route with route-registration, controller and service-level Environment+driver guards; Staging/Production remain fail-closed.
 - Fake provider now uses an 18-digit numeric track ID and `trackId/success/status` callback contract. Callback inbox processing is provider-aware and reuses server-side verification, idempotency and settlement invariants; Zibal remains isolated as provider=`zibal`.
 - Preserved 10/min payment-start rate limit while scoping its key to IP + SHA-256 Payment Link token, preventing unrelated links from exhausting one shared bucket.
