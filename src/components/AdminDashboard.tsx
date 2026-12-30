@@ -397,12 +397,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
   }, [showNewTabPicker]);
 
-  const openAdminBrowserTab = useCallback((section: AdminTab) => {
-    if (!isAdminTabSection(section)) return;
+  const openAdminBrowserTab = useCallback((section: AdminTab): string | null => {
+    if (!isAdminTabSection(section)) return null;
     const targetSection = normalizeAdminSection(section);
     if (!canOpenMoreTabs(workspaceTabs)) {
       setAdminToast({ message: 'حداکثر ۱۲ تب باز است؛ برای باز کردن تب جدید یکی را ببندید.', type: 'error' });
-      return;
+      return null;
     }
     capturePosStateRef.current();
     const opened = openSectionTab(workspaceTabs, targetSection);
@@ -415,12 +415,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMobileMenuOpen(false);
     restorePosStateRef.current(opened.tabId);
     navigate('/admin/' + targetSection);
+    return opened.tabId;
   }, [workspaceTabs]);
 
-  const focusWorkspaceTab = useCallback((tabId: string) => {
-    if (tabId === activeTabId && !isNewTabScreen) return;
+  const focusWorkspaceTab = useCallback((tabId: string): string | null => {
+    if (tabId === activeTabId && !isNewTabScreen) return tabId;
     const section = sectionOfTab(workspaceTabs, tabId);
-    if (!section) return;
+    if (!section) return null;
     capturePosStateRef.current();
     setActiveTabId(tabId);
     setActiveTab(section);
@@ -430,17 +431,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMobileMenuOpen(false);
     restorePosStateRef.current(tabId);
     navigate('/admin/' + section);
+    return tabId;
   }, [activeTabId, isNewTabScreen, workspaceTabs]);
 
-  const focusAdminBrowserTab = useCallback((section: AdminTab) => {
-    if (!isAdminTabSection(section)) return;
+  const focusAdminBrowserTab = useCallback((section: AdminTab): string | null => {
+    if (!isAdminTabSection(section)) return null;
     const targetSection = normalizeAdminSection(section);
     const existing = workspaceTabs.find(tab => tab.section === targetSection);
-    if (existing) {
-      focusWorkspaceTab(existing.id);
-      return;
-    }
-    openAdminBrowserTab(targetSection);
+    if (existing) return focusWorkspaceTab(existing.id);
+    return openAdminBrowserTab(targetSection);
   }, [workspaceTabs, focusWorkspaceTab, openAdminBrowserTab]);
 
   const closeAdminBrowserTab = useCallback((tabId: string) => {
@@ -3002,37 +3001,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ? { ...reorderCust, address: sourceOrder.customerAddress }
       : reorderCust;
 
-    // Focus/restore the destination workspace first. Restoring it after setting
-    // the copied order used to overwrite the new cart with that tab's stale draft.
-    focusAdminBrowserTab('pos');
+    // Resolve the destination tab explicitly and persist the copied draft into
+    // that tab's snapshot before React's route-sync effect can restore an older
+    // workspace snapshot over the new order. The ref is the authoritative
+    // per-tab handoff during the navigation render.
+    const targetPosTabId = focusAdminBrowserTab('pos');
+    if (!targetPosTabId) return;
 
-    setSelectedCustomerId(reorderContext.customerId);
-    setSelectedPosCustomer(reorderCustomer);
-    setPosCart(reordered);
-    setPosDiscountMode('amount');
-    setPosDiscount(0);
-    setPosDiscountInput('');
-    setPosDiscountError(null);
-    setPosDiscountPercent(0);
     const preserveSnappfood = reorderContext.isSnappfood && SNAPFOOD_POS_ENABLED;
-    // A reissued invoice is a new transaction: never inherit the old tender.
-    // Start unpaid and require the operator to choose/confirm a new settlement.
-    setPosPaymentMethod(preserveSnappfood ? 'online' : 'pos');
-    setPosDeferredSettlement(!preserveSnappfood);
-    setPosInitialPayment(0);
-    setPosInitialPaymentInput('');
-    setPosInitialPaymentError(null);
-    setPosIsSnappfood(preserveSnappfood);
-    // Discounts/coupons must be revalidated for the new invoice; never copy the old financial adjustment.
-    setPosCouponCode('');
-    setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
-    setPosCustomerActiveDiscount(null);
-    setPosDeliveryType(reorderContext.deliveryType);
-    setPosDeliveryFee(reorderContext.deliveryFee);
-    setPosDeliveryFeeInput(String(reorderContext.deliveryFee));
-    setPosDeliveryFeeError(null);
-    setPosPackagingType(reorderContext.packagingType);
-    setPosIdempotencyKey(createIdempotencyKey('pos'));
+    const reorderedPosState: PosInstanceState = {
+      ...createEmptyPosInstance(createIdempotencyKey('pos')),
+      customerId: reorderContext.customerId,
+      customer: reorderCustomer,
+      cart: reordered,
+      discountMode: 'amount',
+      discount: 0,
+      discountInput: '',
+      discountPercent: 0,
+      // A reissued invoice is a new transaction: never inherit the old tender.
+      // Start unpaid and require the operator to choose/confirm a new settlement.
+      paymentMethod: preserveSnappfood ? 'online' : 'pos',
+      deferredSettlement: !preserveSnappfood,
+      initialPayment: 0,
+      isSnappfood: preserveSnappfood,
+      // Discounts/coupons must be revalidated for the new invoice.
+      couponCode: '',
+      deliveryType: reorderContext.deliveryType,
+      deliveryFee: reorderContext.deliveryFee,
+      packagingType: reorderContext.packagingType,
+    };
+
+    // Route synchronization may run after this callback and restore the active
+    // tab once more. Store the new snapshot first so every restore path observes
+    // the reorder draft rather than the previous tab contents.
+    posInstancesRef.current = setPosInstance(posInstancesRef.current, targetPosTabId, reorderedPosState);
+    applyPosInstanceState(targetPosTabId, reorderedPosState);
 
     const reorderNotices = [
       'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت و تخصیص‌های فاکتور قبلی منتقل نشده‌اند؛ وضعیت تسویه و روش پرداخت را دوباره بررسی و تأیید کنید. قیمت گزینه‌ها هنگام ثبت با قیمت جاری منو دوباره محاسبه می‌شود.',
