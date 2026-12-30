@@ -1,3 +1,14 @@
+## Superseding execution snapshot — 2026-12-30 19:30 UTC
+
+- Develop HEAD: `96263c123b320db8bb1082e016fdc7200d93a6b5`; PR #460 merged.
+- #458 remains OPEN. Post-merge Backend Quality #52822789962 PASS; Staging Auth harness #52822790035 PASS (no credentialed Staging business QC); Local Browser E2E #52822789981 FAIL in Chromium.
+- The Browser failure is an assertion mismatch: start-payment returned 201 and the browser trace shows GET /api/v1/payments/fake/callback → 302, but the harness incorrectly required `data.next_action.redirect_url` in the start JSON. Final public/Admin paid-state and replay assertions therefore did not run and remain NOT VERIFIED.
+- Follow-up test-only fix is on `fix/458-postmerge-e2e-redirect-observation-2026-12-30`, commit `46075ed3e7592f2537e3e5691c8511bb9848705b`; exact-head PR CI and post-merge CI are pending.
+- #192 and Sprint 0 remain OPEN / IN PROGRESS / NOT ACCEPTED. #461 is a duplicate PR path; retain its reference and do not merge it.
+- No Staging deploy/mutation, real payment/SMS, migration, Cron or Production action. Production remains FROZEN / NO TOUCH.
+
+---
+
 
 
 ---
