@@ -85,7 +85,7 @@ final class BootstrapBusinessOwner extends Command
 
         if (! $this->option('confirm')) {
             $this->warn('DRY RUN — no database changes were made.');
-            $this->line('Business: '.($business?->code ?? $businessCode).' / '.($business?->name ?? $businessName));
+            $this->line('Business: '.($business !== null ? $business->code : $businessCode).' / '.($business !== null ? $business->name : $businessName));
             $this->line('Target Admin user ID: '.$user->id);
             $this->line('Action: create or activate membership and assign the initial Owner role.');
             $this->line('Re-run with --confirm --reason="..." to apply and record an audit entry.');
