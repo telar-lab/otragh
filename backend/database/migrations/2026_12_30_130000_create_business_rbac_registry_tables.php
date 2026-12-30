@@ -59,7 +59,7 @@ return new class extends Migration
             $table->foreignId('business_membership_id')->constrained('business_memberships')->cascadeOnDelete();
             $table->foreignId('staff_role_id')->constrained('staff_roles')->restrictOnDelete();
             $table->timestamps();
-            $table->unique(['business_membership_id', 'staff_role_id']);
+            $table->unique(['business_membership_id', 'staff_role_id'], 'bm_role_unique');
         });
     }
 
