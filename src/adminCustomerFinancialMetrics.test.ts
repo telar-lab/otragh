@@ -49,3 +49,9 @@ test('customer directory exposes the last completed purchase date and sortable l
   assert.match(adminCustomersSource, /lastPurchaseAt: c\.last_purchase_at/);
   assert.match(adminCustomersSource, /isChurnRisk: Boolean\(c\.is_churn_risk\)/);
 });
+
+test('customer directory exposes a sortable reconciled outstanding balance', () => {
+  assert.match(dashboardSource, /customerSortField === 'outstanding'/);
+  assert.match(dashboardSource, /toggleCustomerSort\('outstanding'\)/);
+  assert.match(dashboardSource, /financialSummary\?\.outstandingAmount \?\? 0/);
+});
