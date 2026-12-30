@@ -421,6 +421,7 @@ export interface Order {
   discount: number;
   tax: number;
   deliveryFee: number;
+  packagingPrices?: { none: number; simple: number; special: number };
   totalAmount: number;
   paymentMethod: 'cash' | 'pos' | 'online' | 'card_to_card';
   settlementTerms?: 'immediate' | 'deferred';
