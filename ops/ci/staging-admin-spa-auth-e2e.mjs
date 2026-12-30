@@ -1,12 +1,15 @@
 import { chromium, firefox } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+import { randomInt } from 'node:crypto';
 
 const baseUrl = process.env.SPA_E2E_BASE_URL || 'http://127.0.0.1:3000';
-const upstreamUrl = process.env.STAGING_BASE_URL || 'https://dev.otragh3.ir';
-const username = process.env.STAGING_ADMIN_USERNAME;
-const password = process.env.STAGING_ADMIN_PASSWORD;
+const apiTargetLabel = process.env.E2E_API_TARGET || 'Staging';
+const captureFailureScreenshots = process.env.E2E_CAPTURE_FAILURE_SCREENSHOTS === '1';
+const username = process.env.E2E_ADMIN_USERNAME || process.env.STAGING_ADMIN_USERNAME;
+const password = process.env.E2E_ADMIN_PASSWORD || process.env.STAGING_ADMIN_PASSWORD;
 
 if (!username || !password) {
-  throw new Error('Missing required Staging Admin credentials.');
+  throw new Error(`Missing required ${apiTargetLabel} Admin E2E credentials.`);
 }
 
 const browserTypes = [
@@ -45,7 +48,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   });
 
   // DOM-only fixture: create horizontal and document-level vertical overflow
-  // without creating or changing any Staging business records.
+  // without creating or changing any backend business records.
   await region.evaluate((element) => {
     const table = element.querySelector('table');
     if (!table) throw new Error('Admin table scroller does not contain a table.');
@@ -249,12 +252,62 @@ async function verifyWorkspaceTabNavigation(page, name) {
     }
   };
 
+  // Trace only same-origin SPA navigation primitives for the first sidebar
+  // activation. This remains non-PII and distinguishes missed click, history
+  // update, route event and a subsequent route reset in Firefox.
   await page.evaluate(() => {
-    const button = [...document.querySelectorAll('aside button')].find((item) => item.textContent?.includes('ثبت سفارش جدید'));
-    if (!button) throw new Error('POS sidebar button not found.');
-    button.click();
+    const trace = [];
+    window.__otraghE2eRouteTrace = trace;
+    const originalPushState = window.history.pushState.bind(window.history);
+    window.history.pushState = (...args) => {
+      trace.push({ event: 'pushState', target: String(args[2] ?? '') });
+      return originalPushState(...args);
+    };
+    const originalReplaceState = window.history.replaceState.bind(window.history);
+    window.history.replaceState = (...args) => {
+      trace.push({ event: 'replaceState', target: String(args[2] ?? '') });
+      return originalReplaceState(...args);
+    };
+    window.addEventListener('approutechange', () => {
+      trace.push({ event: 'approutechange', path: window.location.pathname });
+    });
+    window.addEventListener('popstate', () => {
+      trace.push({ event: 'popstate', path: window.location.pathname });
+    });
   });
-  await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 15000 });
+
+  const sidebar = page.locator('aside').first();
+  await sidebar.waitFor({ state: 'visible', timeout: 15000 });
+  const posSidebarButton = sidebar.getByRole('button', { name: 'ثبت سفارش جدید (POS)', exact: true }).first();
+  if (await posSidebarButton.count() !== 1) {
+    const sidebarButtons = await sidebar.locator('button').evaluateAll((buttons) =>
+      buttons.map((button) => ({
+        text: (button.textContent || '').trim(),
+        ariaLabel: button.getAttribute('aria-label'),
+        title: button.getAttribute('title'),
+      })),
+    );
+    throw new Error(`${name}/open pos: exact POS sidebar control not found; buttons=${JSON.stringify(sidebarButtons)}`);
+  }
+  await posSidebarButton.waitFor({ state: 'visible', timeout: 15000 });
+  await posSidebarButton.click();
+
+  try {
+    await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 20000 });
+  } catch {
+    const state = await readState();
+    const diagnostics = await page.evaluate(() => ({
+      trace: window.__otraghE2eRouteTrace ?? [],
+      sidebarMatches: [...document.querySelectorAll('nav button')]
+        .filter((button) => (button.innerText || '').includes('ثبت سفارش جدید'))
+        .map((button) => ({
+          text: (button.innerText || '').trim().slice(0, 100),
+          disabled: button.disabled,
+          activeClass: button.className.includes('bg-orange-600'),
+        })),
+    }));
+    throw new Error(`${name}/open pos: sidebar activation did not reach /admin/pos; state=${JSON.stringify(state)}; diagnostics=${JSON.stringify(diagnostics)}`);
+  }
   assertSafe(await readState(), 'open pos');
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -305,11 +358,11 @@ async function verifyWorkspaceTabNavigation(page, name) {
   });
   await page.waitForTimeout(300);
 
-  // Use three distinct existing Staging identities and catalog items to
-  // seed isolated POS drafts. No order is submitted by this workspace check.
-  const me = await stagingApi(page, 'GET', '/api/v1/me');
+  // Use three pre-seeded synthetic identities and catalog items to seed isolated
+  // POS drafts. This scenario writes only browser sessionStorage; no order is submitted.
+  const me = await adminApi(page, 'GET', '/api/v1/me');
   const adminUserId = String(me.user?.id ?? me.id ?? '');
-  const menuResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
+  const menuResponse = await adminApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
   const draftItems = (Array.isArray(menuResponse) ? menuResponse : [])
     .filter((item) => item?.id && item?.name);
   const uniqueItems = [...new Map(draftItems.map((item) => [String(item.id), item])).values()].slice(0, 3);
@@ -317,10 +370,9 @@ async function verifyWorkspaceTabNavigation(page, name) {
     throw new Error(`${name}: workspace draft isolation requires an authenticated Admin and three catalog items.`);
   }
 
-  // Reuse existing Staging customers as read-only identities. The E2E
-  // workspace scenario must not create persistent business records just to
-  // validate browser-session draft isolation.
-  const customerResponse = await stagingApi(
+  // Reuse pre-seeded synthetic customers. The local E2E database is ephemeral
+  // and discarded after the job; the protected Staging run remains read-only here.
+  const customerResponse = await adminApi(
     page,
     'GET',
     '/api/v1/admin/customers?per_page=100&page=1',
@@ -330,7 +382,7 @@ async function verifyWorkspaceTabNavigation(page, name) {
     .filter((customer, index, customers) => customers.findIndex((candidate) => String(candidate.id) === String(customer.id)) === index)
     .slice(0, 3);
   if (workspaceCustomers.length !== 3) {
-    throw new Error(`${name}: workspace draft isolation requires three existing Staging customers; found ${workspaceCustomers.length}.`);
+    throw new Error(`${name}: workspace draft isolation requires three pre-seeded synthetic customers; found ${workspaceCustomers.length}.`);
   }
 
   const workspaceDrafts = [
@@ -551,7 +603,7 @@ async function verifyWorkspaceTabNavigation(page, name) {
 
 }
 
-async function stagingApi(page, method, path, body, idempotencyKey) {
+async function adminApi(page, method, path, body, idempotencyKey) {
   const result = await page.evaluate(async ({ method, path, body, idempotencyKey }) => {
     const csrf = await fetch('/sanctum/csrf-cookie', {
       method: 'GET',
@@ -581,7 +633,7 @@ async function stagingApi(page, method, path, body, idempotencyKey) {
 
   if (result.status < 200 || result.status >= 300) {
     throw new Error(
-      `Staging API ${method} ${path} returned HTTP ${result.status}: ${JSON.stringify(result.payload).slice(0, 1200)}`,
+      `${apiTargetLabel} API ${method} ${path} returned HTTP ${result.status}: ${JSON.stringify(result.payload).slice(0, 1200)}`,
     );
   }
   return result.payload?.data ?? result.payload;
@@ -589,7 +641,7 @@ async function stagingApi(page, method, path, body, idempotencyKey) {
 
 async function verifyPosReorder(page, browserName) {
   const customerName = 'Otragh Reorder E2E';
-  const customerSearch = await stagingApi(
+  const customerSearch = await adminApi(
     page,
     'GET',
     `/api/v1/admin/customers?search=${encodeURIComponent(customerName)}&per_page=20`,
@@ -597,9 +649,9 @@ async function verifyPosReorder(page, browserName) {
   let customer = (Array.isArray(customerSearch) ? customerSearch : []).find((item) => item.name === customerName);
   if (!customer) {
     let customerPhone = '';
-    for (let candidate = 1; candidate <= 50; candidate += 1) {
-      const phone = `0999${String(candidate).padStart(7, '0')}`;
-      const collision = await stagingApi(
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const phone = `0999${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+      const collision = await adminApi(
         page,
         'GET',
         `/api/v1/admin/customers?search=${encodeURIComponent(phone)}&per_page=20`,
@@ -609,8 +661,8 @@ async function verifyPosReorder(page, browserName) {
         break;
       }
     }
-    if (!customerPhone) throw new Error('Staging E2E could not allocate a unique synthetic customer phone.');
-    customer = await stagingApi(page, 'POST', '/api/v1/admin/customers', {
+    if (!customerPhone) throw new Error(`${apiTargetLabel} E2E could not allocate a unique synthetic customer phone after three collision checks.`);
+    customer = await adminApi(page, 'POST', '/api/v1/admin/customers', {
       name: customerName,
       phone: customerPhone,
       address: {
@@ -621,10 +673,10 @@ async function verifyPosReorder(page, browserName) {
       },
     });
   }
-  if (!customer?.id) throw new Error('Staging E2E could not resolve the synthetic reorder customer.');
+  if (!customer?.id) throw new Error(`${apiTargetLabel} E2E could not resolve the synthetic reorder customer.`);
   const customerPhone = customer.phone;
 
-  const menuResponse = await stagingApi(
+  const menuResponse = await adminApi(
     page,
     'GET',
     `/api/v1/admin/menu/items?search=${encodeURIComponent('Otragh Reorder E2E Item')}&per_page=100&page=1`,
@@ -632,11 +684,11 @@ async function verifyPosReorder(page, browserName) {
   const menuItems = Array.isArray(menuResponse) ? menuResponse : [];
   let candidate = menuItems.find((item) => item.slug === 'otragh-reorder-e2e-item');
   if (!candidate) {
-    const catalogResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
+    const catalogResponse = await adminApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
     const catalogItems = Array.isArray(catalogResponse) ? catalogResponse : [];
     const categoryId = catalogItems.find((item) => item.category_id)?.category_id;
-    if (!categoryId) throw new Error('Staging E2E cannot create its synthetic menu item because no active category exists.');
-    candidate = await stagingApi(page, 'POST', '/api/v1/admin/menu/items', {
+    if (!categoryId) throw new Error(`${apiTargetLabel} E2E cannot create its synthetic menu item because no active category exists.`);
+    candidate = await adminApi(page, 'POST', '/api/v1/admin/menu/items', {
       name: 'Otragh Reorder E2E Item',
       slug: 'otragh-reorder-e2e-item',
       category_id: Number(categoryId),
@@ -662,11 +714,11 @@ async function verifyPosReorder(page, browserName) {
       }],
     });
   }
-  if (!candidate?.id) throw new Error('Staging E2E could not resolve the synthetic menu item.');
-  const candidateDetailsResponse = await stagingApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
+  if (!candidate?.id) throw new Error(`${apiTargetLabel} E2E could not resolve the synthetic menu item.`);
+  const candidateDetailsResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
   candidate = candidateDetailsResponse.item ?? candidateDetailsResponse;
   if (!candidate.is_available || !candidate.is_sellable_today || !Array.isArray(candidate.option_groups) || candidate.option_groups.length === 0) {
-    throw new Error('Staging E2E synthetic menu item is not sellable or its option group is missing.');
+    throw new Error(`${apiTargetLabel} E2E synthetic menu item is not sellable or its option group is missing.`);
   }
   const selectedValues = [];
   let selectedOptional = false;
@@ -679,11 +731,11 @@ async function verifyPosReorder(page, browserName) {
       if (minimum === 0) selectedOptional = true;
     }
   }
-  if (selectedValues.length === 0) throw new Error('Staging E2E could not select an available option value.');
+  if (selectedValues.length === 0) throw new Error(`${apiTargetLabel} E2E could not select an available option value.`);
 
   const optionValueIds = selectedValues.map((value) => Number(value.id));
   const expectedAddress = 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh';
-  const existingOrders = await stagingApi(
+  const existingOrders = await adminApi(
     page,
     'GET',
     `/api/v1/admin/orders?customer_id=${customer.id}&status=cancelled&per_page=100`,
@@ -701,7 +753,7 @@ async function verifyPosReorder(page, browserName) {
 
   if (!sourceOrder) {
     const idempotencyKey = `pos-staging-reorder-e2e-${customer.id}-${candidate.id}-${optionValueIds.join('-').slice(0, 50)}`;
-    const createResult = await stagingApi(page, 'POST', '/api/v1/admin/orders', {
+    const createResult = await adminApi(page, 'POST', '/api/v1/admin/orders', {
       customer_id: Number(customer.id),
       items: [{
         menu_item_id: Number(candidate.id),
@@ -723,21 +775,32 @@ async function verifyPosReorder(page, browserName) {
     }, idempotencyKey);
     sourceOrder = createResult.order ?? createResult;
     if (!sourceOrder.id || !sourceOrder.order_number) {
-      throw new Error(`Staging E2E order creation returned an invalid response: ${JSON.stringify(createResult).slice(0, 1200)}`);
+      throw new Error(`${apiTargetLabel} E2E order creation returned an invalid response: ${JSON.stringify(createResult).slice(0, 1200)}`);
     }
   }
 
-  const currentOrderResponse = await stagingApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
+  const currentOrderResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
   sourceOrder = currentOrderResponse.order ?? currentOrderResponse;
+  console.log(JSON.stringify({
+    browser: browserName,
+    scenario: 'pos-reorder-source-snapshot',
+    deliveryType: sourceOrder.delivery_type ?? null,
+    packagingType: sourceOrder.packaging_type ?? null,
+    deliveryAddressPresent: Boolean(sourceOrder.delivery_address?.address_line),
+    settlementTerms: sourceOrder.settlement_terms ?? null,
+    itemCount: sourceOrder.items?.length ?? 0,
+    optionSnapshotCount: sourceOrder.items?.reduce((total, item) => total + (item.options?.length ?? 0), 0) ?? 0,
+    optionValueNames: sourceOrder.items?.flatMap((item) => (item.options ?? []).map((option) => option.value_name ?? option.valueName)) ?? [],
+  }));
   if (sourceOrder.status !== 'cancelled' && sourceOrder.status !== 'voided') {
-    await stagingApi(page, 'POST', `/api/v1/admin/orders/${sourceOrder.id}/transitions`, {
+    await adminApi(page, 'POST', `/api/v1/admin/orders/${sourceOrder.id}/transitions`, {
       to_status: 'cancelled',
-      reason: 'Automated Staging E2E cleanup — unpaid synthetic reorder fixture',
+      reason: `Automated ${apiTargetLabel} E2E cleanup — unpaid synthetic reorder fixture`,
     });
   }
 
   const sourceTotalBeforeReorder = Number(sourceOrder.total_amount);
-  const before = await stagingApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+  const before = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
   const beforeCount = Array.isArray(before) ? before.length : 0;
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
@@ -801,23 +864,45 @@ async function verifyPosReorder(page, browserName) {
       deliverySelected: Boolean(deliveryButton?.className.includes('bg-orange-600')),
       packagingSelected: Boolean(packagingButton?.className.includes('bg-orange-600')),
       deferredUnpaidDraft: Boolean(deferredCheckbox?.checked),
+      route: window.location.pathname,
+      deliveryButtonClass: deliveryButton?.className ?? null,
+      packagingButtonClass: packagingButton?.className ?? null,
+      deferredCheckboxCount: document.querySelectorAll('input[type="checkbox"]').length,
+      bodyExcerpt: body.slice(-2200),
     };
   }, {
     customerName,
     itemName: candidate.name,
     valueNames: selectedValues.map((value) => value.name),
   });
-  if (Object.values(draftState).some((value) => value !== true)) {
-    throw new Error(`${browserName}: reorder draft did not faithfully restore POS state: ${JSON.stringify(draftState)}`);
+  const requiredDraftFlags = [
+    'customerRestored',
+    'deliveryAddressRestored',
+    'itemRestored',
+    'optionsRestored',
+    'deliverySelected',
+    'packagingSelected',
+    'deferredUnpaidDraft',
+  ];
+  const failedDraftFlags = requiredDraftFlags.filter((key) => draftState[key] !== true);
+  if (failedDraftFlags.length > 0) {
+    await page.screenshot({
+      path: `artifacts/e2e/${browserName}-pos-reorder-failure.png`,
+      fullPage: true,
+    });
+    throw new Error(
+      `${browserName}: reorder draft did not faithfully restore POS state; ` +
+      `failedFlags=${failedDraftFlags.join(',')}; diagnostics=${JSON.stringify(draftState)}`,
+    );
   }
 
-  const after = await stagingApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+  const after = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
   const afterCount = Array.isArray(after) ? after.length : 0;
   if (afterCount !== beforeCount) {
     throw new Error(`${browserName}: reorder draft unexpectedly created an order (before=${beforeCount}, after=${afterCount}).`);
   }
 
-  const sourceDetailsResponse = await stagingApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
+  const sourceDetailsResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
   const sourceDetails = sourceDetailsResponse.order ?? sourceDetailsResponse;
   if (sourceDetails.status !== 'cancelled'
     || sourceDetails.delivery_type !== 'delivery'
@@ -842,6 +927,14 @@ async function verifyPosReorder(page, browserName) {
 
   const closeButton = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).first();
   await closeButton.click().catch(() => {});
+}
+
+async function captureFailureScreenshot(page, browserName) {
+  if (!captureFailureScreenshots) return;
+  await mkdir('artifacts/e2e', { recursive: true });
+  const path = `artifacts/e2e/admin-spa-${browserName}-failure.png`;
+  await page.screenshot({ path, fullPage: true }).catch(() => {});
+  console.error(JSON.stringify({ browser: browserName, artifact: path, artifactType: 'sanitized-local-synthetic-screenshot' }));
 }
 
 async function runBrowser(name, browserType) {
@@ -871,11 +964,17 @@ async function runBrowser(name, browserType) {
     await usernameField.waitFor({ state: 'visible', timeout: 20000 });
     await usernameField.fill(username);
 
+    const signInForm = page.locator('form').filter({ has: usernameField });
     const passwordField = page.locator('input[name="password"]');
+    // The production sign-in UI supports both progressive username-trigger
+    // detection and a submit-to-enter-admin-mode fallback. Exercise the
+    // fallback if the React state transition has not exposed the password
+    // field yet; handleSignIn resolves the live DOM value and opens admin mode.
+    if (!(await passwordField.isVisible().catch(() => false))) {
+      await signInForm.locator('button[type="submit"]').click();
+    }
     await passwordField.waitFor({ state: 'visible', timeout: 10000 });
     await passwordField.fill(password);
-
-    const signInForm = page.locator('form').filter({ has: usernameField });
     const loginResponsePromise = page.waitForResponse(
       (response) => response.url().includes('/api/v1/auth/admin/login'),
       { timeout: 30000 },
@@ -883,7 +982,12 @@ async function runBrowser(name, browserType) {
     await signInForm.locator('button[type="submit"]').click();
     const loginResponse = await loginResponsePromise;
     if (loginResponse.status() !== 200) {
-      throw new Error(`${name}: Admin login endpoint returned HTTP ${loginResponse.status()}.`);
+      const errorPayload = await loginResponse.json().catch(() => ({}));
+      const errorCode = typeof errorPayload?.code === 'string' ? errorPayload.code : 'unknown';
+      const errorMessage = typeof errorPayload?.message === 'string' ? errorPayload.message.slice(0, 300) : 'No API error message.';
+      throw new Error(
+        `${name}: Admin login endpoint returned HTTP ${loginResponse.status()} (${errorCode}): ${errorMessage}`,
+      );
     }
 
     await page.waitForResponse(
@@ -899,7 +1003,7 @@ async function runBrowser(name, browserType) {
       await verifyPosReorder(page, name);
       console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'passed' }));
     } catch (error) {
-      // Reorder has its own acceptance issue (#378) and Staging runtime gate.
+      // Reorder has its own acceptance issue (#378) and runtime-version gate.
       // Keep running the independent Admin workspace and session checks in
       // both browsers so one scenario cannot mask another's result.
       const message = error instanceof Error ? error.message : String(error);
@@ -908,7 +1012,7 @@ async function runBrowser(name, browserType) {
     }
 
     // Exercise both affected tables with deterministic DOM-only rows. The
-    // proposed SPA is used with the read-only Staging API; no business data is written.
+    // These table-scroller assertions use DOM-only rows and do not write business data.
     await page.setViewportSize({ width: 1024, height: 768 });
     await runTableScrollerCheck('desktop', 'فهرست مشتریان', {
       mobile: false,
@@ -936,7 +1040,7 @@ async function runBrowser(name, browserType) {
     }
 
     // Simulate exactly one transient /me 401 after a valid Admin session has
-    // been established. The next request reaches the real Staging API.
+    // been established. The next request reaches the real ${apiTargetLabel} API.
     let injected401 = false;
     let meRequestCount = 0;
     await page.route('**/api/v1/me', async (route) => {
@@ -959,7 +1063,7 @@ async function runBrowser(name, browserType) {
     await page.evaluate(() => { window.history.replaceState({}, '', '/admin'); });
 
     // Attach the waiter before reload so a fast retry cannot finish before
-    // the listener starts (seen with Firefox against Staging).
+    // the listener starts (seen with Firefox on the protected runtime).
     const recoveryTrace = [];
     const recordResponse = (response) => {
       const url = response.url();
@@ -1016,6 +1120,9 @@ async function runBrowser(name, browserType) {
       throw new Error(`${name}: SPA emitted an uncaught page error.`);
     }
 
+    if (independentScenarioErrors.length > 0) {
+      await captureFailureScreenshot(page, name);
+    }
     console.log(JSON.stringify({
       browser: name,
       result: independentScenarioErrors.length === 0 ? 'passed' : 'partial',
@@ -1028,6 +1135,9 @@ async function runBrowser(name, browserType) {
       independentScenarioFailures: independentScenarioErrors.length,
     }));
     return independentScenarioErrors;
+  } catch (error) {
+    await captureFailureScreenshot(page, name);
+    throw error;
   } finally {
     await context.close();
     await browser.close();
@@ -1041,7 +1151,7 @@ for (const [name, browserType] of browserTypes) {
 }
 
 if (independentScenarioErrors.length > 0) {
-  throw new Error(`Independent Staging E2E scenario failures: ${JSON.stringify(independentScenarioErrors)}`);
+  throw new Error(`Independent ${apiTargetLabel} E2E scenario failures: ${JSON.stringify(independentScenarioErrors)}`);
 }
 
-console.log('Staging-backed Admin SPA E2E passed in Chromium and Firefox.');
+console.log(`${apiTargetLabel}-backed Admin SPA E2E passed in Chromium and Firefox.`);
