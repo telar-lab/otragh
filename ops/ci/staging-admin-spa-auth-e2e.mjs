@@ -378,11 +378,25 @@ async function verifyWorkspaceTabNavigation(page, name) {
       const cartItem = [...document.querySelectorAll('p')].find((node) =>
         node.textContent?.trim() === itemName && node.parentElement?.innerText.includes('مقدار:'),
       );
+      const storageKey = draft.tabId === 'pos-1'
+        ? `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`
+        : `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}:${draft.tabId}`;
+      const rawDraft = window.sessionStorage.getItem(storageKey);
+      let storedDraft = null;
+      try { storedDraft = rawDraft ? JSON.parse(rawDraft) : null; } catch { /* diagnostic only */ }
+      const packagingButtons = [...document.querySelectorAll('button')]
+        .filter((button) => ['بدون بسته', 'بسته ساده', 'بسته ویژه'].includes((button.innerText || '').trim()))
+        .map((button) => ({
+          label: (button.innerText || '').trim(),
+          selected: button.className.includes('bg-orange-600'),
+        }));
       return {
         customerRestored: document.body.innerText.includes(customerName),
         distinctCartItemRestored: Boolean(cartItem),
         packagingRestored: Boolean(packagingButton?.className.includes('bg-orange-600')),
         deliveryRestored: Boolean(deliveryButton?.className.includes('bg-orange-600')),
+        storedPackagingType: typeof storedDraft?.packagingType === 'string' ? storedDraft.packagingType : null,
+        packagingButtons,
       };
     }, {
       customerName: draft.customer.name,
