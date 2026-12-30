@@ -927,6 +927,148 @@ async function verifyPosReorder(page, browserName) {
 
   const closeButton = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).first();
   await closeButton.click().catch(() => {});
+
+  return {
+    customerId: Number(customer.id),
+    customerName,
+    customerPhone,
+    menuItemId: Number(candidate.id),
+    optionValueIds,
+  };
+}
+
+async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture) {
+  const reference = `E2E-receipt-retry-${browserName}-${fixture.customerId}`;
+  const createKey = `e2e-receipt-order-${browserName}-${fixture.customerId}`;
+  const createResult = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+    customer_id: fixture.customerId,
+    items: [{
+      menu_item_id: fixture.menuItemId,
+      quantity: 1,
+      options: fixture.optionValueIds.map((value_id) => ({ value_id })),
+    }],
+    payment_method: 'pos',
+    settlement_terms: 'deferred',
+    initial_payment: 0,
+    delivery_type: 'delivery',
+    delivery_fee: 0,
+    packaging_type: 'simple',
+    delivery_address: {
+      label: 'E2E',
+      recipient_name: fixture.customerName,
+      recipient_phone: fixture.customerPhone,
+      address_line: `Synthetic receipt retry fixture — ${browserName}`,
+    },
+  }, createKey);
+  const receiptOrder = createResult.order ?? createResult;
+  if (!receiptOrder?.id) {
+    throw new Error(`${browserName}: could not create the synthetic unpaid invoice for receipt retry.`);
+  }
+
+  const receiptEndpoint = `**/api/v1/admin/customers/${fixture.customerId}/receipts`;
+  const receiptKeys = [];
+  let firstResponseLost = false;
+  let receiptId = null;
+
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 20000 });
+
+    // Open the customer dossier from the real Admin navigation. This test
+    // starts before the table-scroller scenarios, so the shell is at the top.
+    const customerNavigation = page.getByRole('navigation').first().getByRole('button', {
+      name: 'مدیریت مشتریان',
+      exact: true,
+    });
+    await customerNavigation.evaluate((button) => button.click());
+    await page.waitForFunction(() => window.location.pathname === '/admin/customers', null, { timeout: 15000 });
+
+    const search = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...', { exact: true });
+    await search.waitFor({ state: 'visible', timeout: 15000 });
+    await search.fill(fixture.customerName);
+    const customerRow = page.locator('tr').filter({ hasText: fixture.customerName }).first();
+    await customerRow.waitFor({ state: 'visible', timeout: 20000 });
+    await customerRow.getByRole('button', { name: 'مشاهده سوابق و فاکتورها', exact: true }).click();
+
+    await page.getByRole('heading', { name: 'سوابق خرید و پرونده مشتری', exact: true })
+      .waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByRole('button', { name: 'دریافت‌ها و تسویه', exact: true }).click();
+
+    const allocationInput = page.locator('input[aria-label^="مبلغ تخصیص برای"]').first();
+    await allocationInput.waitFor({ state: 'visible', timeout: 15000 });
+    await allocationInput.fill('50000');
+    await page.getByPlaceholder('شماره مرجع (اختیاری)', { exact: true }).fill(reference);
+
+    await page.route(receiptEndpoint, async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue();
+        return;
+      }
+
+      const payload = route.request().postDataJSON();
+      receiptKeys.push(String(payload?.idempotency_key ?? ''));
+      if (!firstResponseLost) {
+        firstResponseLost = true;
+        const upstream = await route.fetch();
+        if (!upstream.ok()) {
+          throw new Error(`${browserName}: synthetic receipt first attempt did not commit; HTTP ${upstream.status()}.`);
+        }
+        await route.fulfill({
+          status: 504,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Synthetic response lost after server commit.' }),
+        });
+        return;
+      }
+
+      await route.continue();
+    });
+
+    const submitReceipt = page.getByRole('button', { name: 'ثبت دریافت', exact: true });
+    await submitReceipt.click();
+    await page.getByText('Synthetic response lost after server commit.', { exact: true })
+      .waitFor({ state: 'visible', timeout: 15000 });
+    await submitReceipt.click();
+
+    await page.getByText(reference, { exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+
+    const list = await adminApi(page, 'GET', `/api/v1/admin/customers/${fixture.customerId}/receipts`);
+    const matchingReceipts = (Array.isArray(list.receipts) ? list.receipts : [])
+      .filter((receipt) => receipt.reference === reference);
+    if (receiptKeys.length !== 2 || !receiptKeys[0] || receiptKeys[0] !== receiptKeys[1]) {
+      throw new Error(`${browserName}: receipt retry did not reuse the exact same idempotency key: ${JSON.stringify(receiptKeys)}.`);
+    }
+    if (matchingReceipts.length !== 1) {
+      throw new Error(`${browserName}: expected exactly one committed receipt after lost-response retry, found ${matchingReceipts.length}.`);
+    }
+
+    receiptId = Number(matchingReceipts[0].id);
+    if (!receiptId || Number(matchingReceipts[0].amount) !== 50000) {
+      throw new Error(`${browserName}: retried receipt did not preserve the original amount/identity.`);
+    }
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'customer-receipt-lost-response-retry',
+      result: 'passed',
+      firstResponseLostAfterCommit: true,
+      sameIdempotencyKeyReused: true,
+      singleReceiptPersisted: true,
+      receiptId,
+      noDuplicateAllocation: true,
+    }));
+  } finally {
+    await page.unroute(receiptEndpoint).catch(() => {});
+    if (receiptId) {
+      await adminApi(page, 'POST', `/api/v1/admin/customers/${fixture.customerId}/receipts/${receiptId}/reverse`, {
+        reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic receipt retry`,
+      }).catch(() => {});
+    }
+    await adminApi(page, 'POST', `/api/v1/admin/orders/${receiptOrder.id}/transitions`, {
+      to_status: 'cancelled',
+      reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic unpaid receipt retry order`,
+    }).catch(() => {});
+  }
 }
 
 async function captureFailureScreenshot(page, browserName) {
@@ -999,8 +1141,9 @@ async function runBrowser(name, browserType) {
 
     const verifyLogoutCleanup = await verifyWorkspaceTabNavigation(page, name);
 
+    let reorderFixture = null;
     try {
-      await verifyPosReorder(page, name);
+      reorderFixture = await verifyPosReorder(page, name);
       console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'passed' }));
     } catch (error) {
       // Reorder has its own acceptance issue (#378) and runtime-version gate.
@@ -1009,6 +1152,16 @@ async function runBrowser(name, browserType) {
       const message = error instanceof Error ? error.message : String(error);
       independentScenarioErrors.push(`${name}/pos-reorder: ${message}`);
       console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'failed', message }));
+    }
+
+    if (reorderFixture !== null) {
+      try {
+        await verifyCustomerReceiptLostResponseRetry(page, name, reorderFixture);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        independentScenarioErrors.push(`${name}/customer-receipt-lost-response-retry: ${message}`);
+        console.log(JSON.stringify({ browser: name, scenario: 'customer-receipt-lost-response-retry', result: 'failed', message }));
+      }
     }
 
     // Exercise both affected tables with deterministic DOM-only rows. The
