@@ -266,6 +266,16 @@ async function verifyWorkspaceTabNavigation(page, name) {
     }
   }
 
+  // Refresh while the second POS instance is active. The complete tab
+  // registry and active instance must survive the reload in the same session.
+  await page.evaluate(() => {
+    const tab = [...document.querySelectorAll('[role="tab"]')].find((candidate) => (candidate.textContent || '').includes('(۲)'));
+    const button = tab?.querySelector('button');
+    if (!button) throw new Error('Second POS workspace tab was not found before refresh.');
+    button.click();
+  });
+  await page.waitForTimeout(300);
+
   // Use three distinct existing Staging identities and catalog items to
   // seed isolated POS drafts. No order is submitted by this workspace check.
   const me = await stagingApi(page, 'GET', '/api/v1/me');
@@ -344,15 +354,6 @@ async function verifyWorkspaceTabNavigation(page, name) {
     }
   };
 
-  // Refresh while the second POS instance is active. The complete tab
-  // registry and active instance must survive the reload in the same session.
-  await page.evaluate(() => {
-    const tab = [...document.querySelectorAll('[role="tab"]')].find((candidate) => (candidate.textContent || '').includes('(۲)'));
-    const button = tab?.querySelector('button');
-    if (!button) throw new Error('Second POS workspace tab was not found before refresh.');
-    button.click();
-  });
-  await page.waitForTimeout(300);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => document.querySelectorAll('[role="tab"]').length >= 3, null, { timeout: 20000 });
   state = await readState();
