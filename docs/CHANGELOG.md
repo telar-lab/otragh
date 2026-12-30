@@ -1846,3 +1846,11 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - #374 now 50% after demo-mode unknown-gender reset + regression test. #378 now 45% after finding fulfillment metadata is not fully round-tripped by API/backend; reorder now fails closed when delivery type or packaging is unknown.
 - Exact assessed code SHA `55a5a98ed47c758ff57dc488d2c596e69890d978`: Backend quality #52630745161 PASS 22/22; SPA harness #52630745195 syntax PASS; authenticated Staging E2E SKIPPED.
 - Canonical report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`.
+
+
+## 2026-12-30 — Admin/Finance exact-head CI confirmation
+
+- Verified PR #387 head `f1339d6f45b1eeeb56abb3175310b91ccd864373`: Backend quality run #52631769767 passed all 22 quality steps.
+- Staging Admin SPA run #52631769811 succeeded with E2E harness syntax validation passing; authenticated Chromium/Firefox Staging E2E was skipped because PR context has no Staging credentials.
+- No merge, Staging deployment, Production deployment, or Production mutation. Sprint 0 remains unaccepted; Production remains frozen.
+- Next: complete #378 fulfillment metadata API/persistence round-trip and regression, then #269 independent POS-tab browser coverage and financial reconciliation #270/#367.
