@@ -853,6 +853,29 @@ async function runBrowser(name, browserType) {
 
     await verifyWorkspaceTabNavigation(page, name);
 
+    // The workspace test intentionally exercises real logout to prove that
+    // prior-session registry/drafts are removed. Re-authenticate before the
+    // independent Reorder scenario, which requires an authenticated Staging API.
+    await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await usernameField.waitFor({ state: 'visible', timeout: 20000 });
+    await usernameField.fill(username);
+    await passwordField.fill(password);
+    const reloginResponsePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/auth/admin/login'),
+      { timeout: 30000 },
+    );
+    await signInForm.locator('button[type="submit"]').click();
+    const reloginResponse = await reloginResponsePromise;
+    if (reloginResponse.status() !== 200) {
+      throw new Error(`${name}: Admin re-login after workspace logout returned HTTP ${reloginResponse.status()}.`);
+    }
+    await page.waitForResponse(
+      (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
+      { timeout: 30000 },
+    );
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
+    await usernameField.waitFor({ state: 'detached', timeout: 15000 });
+
     await verifyPosReorder(page, name);
 
     // Exercise both affected tables with deterministic DOM-only rows. The
