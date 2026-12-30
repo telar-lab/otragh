@@ -2896,13 +2896,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
     const reorderCust = customers.find(c => c.id === reorderContext.customerId) ?? null;
+    if (reorderContext.deliveryType === 'delivery' && !sourceOrder.customerAddress.trim()) {
+      alert('نشانی تحویل سفارش مبنا قابل بازیابی نیست؛ سفارش مجدد متوقف شد.');
+      return;
+    }
+    const reorderCustomer = reorderCust && reorderContext.deliveryType === 'delivery'
+      ? { ...reorderCust, address: sourceOrder.customerAddress }
+      : reorderCust;
 
     // Focus/restore the destination workspace first. Restoring it after setting
     // the copied order used to overwrite the new cart with that tab's stale draft.
     focusAdminBrowserTab('pos');
 
     setSelectedCustomerId(reorderContext.customerId);
-    setSelectedPosCustomer(reorderCust);
+    setSelectedPosCustomer(reorderCustomer);
     setPosCart(reordered);
     setPosDiscountMode('amount');
     setPosDiscount(0);
@@ -3709,6 +3716,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           alert('شناسه مشتری برای ثبت سفارش در سرور معتبر نیست.');
           return;
         }
+        if (posDeliveryType === 'delivery' && !customer.address.trim()) {
+          alert('برای ارسال با پیک، نشانی معتبر مشتری را ثبت کنید.');
+          return;
+        }
         const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
         const packagingFee = packagingPrices[posPackagingType] || 0;
         const currentIdemKey = posIdempotencyKey || createIdempotencyKey('pos');
@@ -3742,6 +3753,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           coupon_code: normalizedPosCouponCode || undefined,
           discount: totalPosDiscount || undefined,
           delivery_fee: deliveryFeeAmount,
+          delivery_type: posDeliveryType,
+          packaging_type: posPackagingType,
+          packaging_fee: packagingFee,
+          delivery_address: posDeliveryType === 'delivery' ? {
+            label: 'تحویل',
+            recipient_name: customer.name,
+            recipient_phone: customer.phone,
+            address_line: customer.address.trim(),
+          } : undefined,
           idempotencyKey: currentIdemKey,
         });
         // The server confirmed the order. Only this workspace tab's draft is discarded.
