@@ -825,3 +825,13 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - درصدهای قدیمی 67.5% implementation / 55.8% evidence acceptance مربوط به snapshot قبلی‌اند و **current metric نیستند**.
 - تا تعریف weighting و denominator به‌روز برای همه workstreamها، پیشرفت با سه محور گزارش شود: (1) implementation, (2) automated evidence, (3) environment acceptance. هر درصد باید denominator و تاریخ داشته باشد.
 - Sprint 0 تا PASS شدن childهای لازم، version-aligned Staging QC و #33 NOT ACCEPTED می‌ماند.
+
+## Correction — PR #476 first full Browser run completed with failures (2026-12-31 03:00 +03:30)
+
+The earlier statement that Local Browser E2E was still in progress is superseded by completed run #52856231065:
+- Run result: **FAIL** on head `5dea3c0b66706c494798601882d14af1a8727c31`.
+- Both Chromium and Firefox completed the scenario set, but `admin-pos-ui-invoice-creation` failed in both browsers at the persisted order contract assertion: `persisted POS UI invoice did not match the synthetic deferred/unpaid order contract`.
+- After that primary scenario failure, Customer Dossier and Invoice SMS scenarios also failed because a modal overlay intercepted clicks. This is a downstream harness-state/cleanup symptom until proven otherwise; do not claim a product defect or dismiss it as harmless without reproducing and fixing isolation.
+- Existing independent scenarios still logged PASS in both browsers: `pos-reorder`, `admin-catalog-crud-availability`, `customer-receipt-lost-response-retry`, `payment-link-amount-changed`, `payment-link-fake-callback`, `customer-checkout-idempotency`, and `customer-otp-login-and-account-profile`. The full suite nevertheless FAILS.
+- Backend Quality #52856231084 also FAILS because npm production dependency audit reports `high=1 critical=0`. All preceding typecheck/unit/build/backend/MySQL gates passed. Exact vulnerable dependency/advisory is not yet identified in the retained log evidence.
+- Next: inspect the persisted order's safe non-PII fields (settlement_terms, payment_status, payment_method, paid_amount, remaining_amount, total_amount and item snapshot) and the response/resource mapping; identify whether the mismatch is implementation or assertion. Then fix the actual cause, ensure modal closure and per-scenario isolation in `finally`, and separately identify/remediate the exact production dependency advisory. Do not weaken assertions, use blanket `npm audit fix`, or mark #474 complete.
