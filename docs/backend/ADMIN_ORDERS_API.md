@@ -1,6 +1,6 @@
 # قرارداد API سفارش‌های ادمین
 
-این سند قرارداد فعلی دو endpoint مدیریتی سفارش را توضیح می‌دهد.
+این سند قرارداد فعلی endpointهای مدیریتی سفارش و تنظیمات مرتبط با POS را توضیح می‌دهد.
 
 ## فهرست سفارش‌ها
 
@@ -31,7 +31,6 @@
 | `delivery_type` | `pickup` / `delivery` | در صورت عدم ارسال، `pickup` فرض می‌شود. |
 | `delivery_address` | object | برای `delivery_type=delivery` اجباری؛ شامل `recipient_name`، `recipient_phone` و `address_line`، با فیلدهای اختیاری `label`، `postal_code`، `latitude` و `longitude`. |
 | `packaging_type` | `none` / `simple` / `special` | در صورت عدم ارسال، `none` فرض می‌شود. |
-
 | `delivery_date` | `YYYY-MM-DD` | اختیاری؛ فقط در صورت ارسال ذخیره می‌شود. |
 | `delivery_slot_id` | string، حداکثر ۶۴ کاراکتر | اختیاری؛ فقط در صورت ارسال ذخیره می‌شود. |
 
