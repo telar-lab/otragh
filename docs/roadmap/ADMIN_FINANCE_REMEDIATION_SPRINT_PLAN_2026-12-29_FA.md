@@ -600,3 +600,14 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - شاخه‌های canonical در Branch API برابر `protected=false` گزارش شده‌اند؛ هیچ کنترل حفاظتی فعال فرض نشود.
 - هیچ Staging dispatch/deploy/migration/QC انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
 
+
+## Snapshot تکمیلی — 2026-12-30 18:38 UTC
+
+- Develop HEAD: `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`؛ PR #457 ادغام شد و post-merge Backend Quality #52814005404، Local Browser E2E #52814005409، Staging Admin Auth #52814005495 و runner policy #52814005750 همگی PASS هستند.
+- #457 فقط Browser E2E وضعیت amount_changed را در Chromium/Firefox اضافه می‌کند؛ Issue #192 همچنان OPEN است و Sprint 0 NOT ACCEPTED می‌ماند تا باقی E2E و Gate #33/Staging QC کامل شوند.
+- #458 به‌عنوان گام مستقل #192 ایجاد شد: Fake Payment callback باید فقط در local/testing فعال باشد، provider identity و callback contract با `fake` سازگار شوند، callback inbox/idempotency و server-side verification حفظ شوند، و Staging/Production همیشه 404 بگیرند.
+- #372 و Sprint 1 همچنان فعال‌اند؛ permission registry/middleware/scoped-read/audited lifecycle/business ownership baseline ادغام شده، اما write propagation، scoped DTO، route-by-route enforcement، branch/register scope، SoD و UI context باقی‌اند.
+- ترتیب اجرا: #458 test-first و Local Browser E2E موفق/ناموفق/replay؛ ادامه #192؛ سپس ادامه #372 و پس از آن #360 → #376 → #363 → #367 → #373/#362 → #368. ترتیب dependency تغییر نکند.
+- Develop در قیاس با Staging/Production 974 ahead / 143 behind و در قیاس با main 849 ahead / 30 behind است؛ diverged. هیچ sync/merge مستقیم انجام نشود.
+- `deploy/staging` و `deploy/production` هر دو HEAD برابر `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` دارند؛ هیچ build/deploy/QC در این نوبت انجام نشده است. Production FROZEN / NO TOUCH.
+

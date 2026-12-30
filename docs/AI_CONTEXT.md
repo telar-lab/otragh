@@ -1,3 +1,24 @@
+## آخرین وضعیت اجرایی Otragh — 2026-12-30 18:38 UTC
+
+این Snapshot بر وضعیت‌های قبلی این فایل اولویت دارد؛ برای وضعیت زنده همیشه GitHub را Refresh کنید.
+
+- **Develop HEAD:** `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`؛ PR #457 با squash merge ادغام شده است.
+- **PR #457 / Issue #192:** سناریوی Browser E2E برای Payment Link با مبلغ تغییرکرده در Chromium و Firefox ادغام شد. Post-merge CI روی Develop SHA بالا: Backend Quality #52814005404 PASS؛ Local Browser E2E #52814005409 PASS؛ Staging Admin SPA Auth E2E #52814005495 PASS؛ hosted-runner policy #52814005750 PASS.
+- Staging Auth E2E فقط پروفایل `auth-session` را اجرا کرد؛ ورود Admin، dashboard، reload/session recovery و logout. هیچ business/payment/SMS scenario در آن اجرا نشد و این Run به معنی Staging deployment یا Payment QC نیست.
+- **Issue #192:** OPEN؛ باقی ماتریس Browser E2E و Release Gate هنوز کامل نیست.
+- **Issue #458:** ایجاد شد تا Fake Payment Link callback فقط در local/testing تکمیل شود. بررسی سورس نشان داد Fake provider فعلی authority/query contract و provider identity سازگار با Zibal callback handler ندارد؛ این شکاف، local E2E موفق را مسدود می‌کند. هنوز هیچ کدی برای آن تغییر نکرده است.
+- **Sprint 0:** IN PROGRESS / NOT ACCEPTED؛ #192 و Staging QC وابسته باقی‌اند.
+- **Sprint 1 / #372:** فعال؛ permission registry، middleware foundation، scoped-read matrix، audited role lifecycle و business ownership spine ادغام شده‌اند؛ write propagation، scoped DTO، route enforcement، branch/register scope، SoD و UI context هنوز باقی‌اند.
+- **شاخه‌های canonical:** `develop` = `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`؛ `main` = `6667cbd6a646752f4693eef88d5e6910615ce863`؛ `deploy/frontend` = `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`؛ `deploy/staging` = `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ `deploy/production` = `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- **Divergence:** Develop نسبت به Staging/Production برابر 974 ahead / 143 behind؛ نسبت به main برابر 849 ahead / 30 behind؛ هر دو diverged هستند. هیچ merge/sync مستقیم انجام نشود.
+- آخرین Branch API هر پنج شاخه canonical را `protected=false` گزارش کرده است؛ branch protection فعال فرض نشود.
+- هیچ Staging package/build/deployment، migration یا payment/SMS واقعی انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+
+### گام بعدی واحد
+اجرای Issue #458 test-first: callback محلی Fake provider با provider identity مستقل، idempotent callback inbox و server-side fake verification؛ route باید خارج از local/testing یا با driver غیر fake همیشه 404 بدهد. سپس Local Browser E2E موفق/ناموفق/replay در Chromium و Firefox و exact-SHA CI. Issue #192 تا تکمیل کل ماتریس باز می‌ماند.
+
+---
+
 ## آخرین وضعیت اجرایی Otragh — 2026-12-30 18:28 UTC
 
 این Snapshot بر وضعیت‌های قدیمی‌تر این فایل اولویت دارد؛ GitHub همچنان مرجع SHA، PR و CI است.

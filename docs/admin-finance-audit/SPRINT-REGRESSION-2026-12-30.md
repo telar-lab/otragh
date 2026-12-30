@@ -1,3 +1,26 @@
+## Snapshot معتبر — 2026-12-30 18:38 UTC (PR #457 merged; post-merge CI PASS)
+
+**Develop HEAD:** `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`  
+**PR #457:** MERGED (squash)  
+**Issue #192:** OPEN  
+**Next child task:** Issue #458 — Fake Payment Link callback, local/testing only.
+
+### Post-merge exact Develop evidence
+- Backend Quality #52814005404 — SUCCESS.
+- Local Admin SPA Browser E2E #52814005409 — SUCCESS in Chromium and Firefox.
+- Staging Admin SPA Auth E2E #52814005495 — SUCCESS; only protected `auth-session` profile (Admin login/dashboard/reload/session recovery/logout). No payment/SMS/business scenario ran.
+- GitHub-hosted runner policy #52814005750 — SUCCESS.
+- Local Browser logs explicitly show `payment-link-amount-changed` PASS in Chromium and Firefox: `amount_changed`, hidden payment action, HTTP 409 and no Payment created/attempted.
+
+### Current E2E gap identified after merge
+- Existing backend `PaymentLinkTest::test_public_payment_start_binds_the_payment_to_the_link_and_uses_server_order_amount` exercises Payment Link callback, server-side verification and settlement at Feature-test level.
+- The current Fake provider is not compatible with that callback path for a browser success flow: it emits a non-numeric `FAKE...` authority and `Authority/Status` query fields, while the callback controller expects numeric `trackId`; PaymentService persists provider identity as `fake`, while the existing callback handler processes `zibal`.
+- This is a Local Fake test-harness integration gap, not evidence of a live payment defect. No code change for this gap has been made yet.
+- Issue #458 was created to implement an isolated local/testing-only fake callback path, retain callback inbox/idempotency and server-side fake verification, deny access outside local/testing, and add Browser E2E for success/replay/negative states.
+- Issue #192 remains OPEN. No Staging package/build/deployment, migration, real payment/SMS, or Production operation occurred. Production remains FROZEN / NO TOUCH.
+
+---
+
 ## Snapshot معتبر — 2026-12-30 18:28 UTC (PR #457 exact-head CI PASS)
 
 **Develop HEAD:** `ff90408938f46a44992dd45820f1c5c2587ac46e`  
