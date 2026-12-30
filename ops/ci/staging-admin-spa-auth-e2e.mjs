@@ -817,6 +817,7 @@ async function runBrowser(name, browserType) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];
+  const independentScenarioErrors = [];
 
   page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
 
@@ -853,7 +854,40 @@ async function runBrowser(name, browserType) {
 
     await verifyWorkspaceTabNavigation(page, name);
 
-    await verifyPosReorder(page, name);
+    // The workspace test intentionally exercises real logout to prove that
+    // prior-session registry/drafts are removed. Re-authenticate before the
+    // independent Reorder scenario, which requires an authenticated Staging API.
+    await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await usernameField.waitFor({ state: 'visible', timeout: 20000 });
+    await usernameField.fill(username);
+    await passwordField.fill(password);
+    const reloginResponsePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/auth/admin/login'),
+      { timeout: 30000 },
+    );
+    await signInForm.locator('button[type="submit"]').click();
+    const reloginResponse = await reloginResponsePromise;
+    if (reloginResponse.status() !== 200) {
+      throw new Error(`${name}: Admin re-login after workspace logout returned HTTP ${reloginResponse.status()}.`);
+    }
+    await page.waitForResponse(
+      (response) => response.url().includes('/api/v1/admin/dashboard') && response.status() === 200,
+      { timeout: 30000 },
+    );
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 });
+    await usernameField.waitFor({ state: 'detached', timeout: 15000 });
+
+    try {
+      await verifyPosReorder(page, name);
+      console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'passed' }));
+    } catch (error) {
+      // Reorder has its own acceptance issue (#378) and Staging runtime gate.
+      // Keep running the independent Admin workspace and session checks in
+      // both browsers so one scenario cannot mask another's result.
+      const message = error instanceof Error ? error.message : String(error);
+      independentScenarioErrors.push(`${name}/pos-reorder: ${message}`);
+      console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'failed', message }));
+    }
 
     // Exercise both affected tables with deterministic DOM-only rows. The
     // proposed SPA is used with the read-only Staging API; no business data is written.
@@ -954,21 +988,30 @@ async function runBrowser(name, browserType) {
 
     console.log(JSON.stringify({
       browser: name,
-      result: 'passed',
+      result: independentScenarioErrors.length === 0 ? 'passed' : 'partial',
       directAdminEntry: true,
       realAdminLogin: true,
+      workspaceSessionCleanup: true,
       dashboardLoaded: true,
       reloadWithTransientMe401Recovered: true,
       meConfirmationRequests: meRequestCount,
+      independentScenarioFailures: independentScenarioErrors.length,
     }));
+    return independentScenarioErrors;
   } finally {
     await context.close();
     await browser.close();
   }
 }
 
+const independentScenarioErrors = [];
 for (const [name, browserType] of browserTypes) {
-  await runBrowser(name, browserType);
+  const scenarioErrors = await runBrowser(name, browserType);
+  if (Array.isArray(scenarioErrors)) independentScenarioErrors.push(...scenarioErrors);
+}
+
+if (independentScenarioErrors.length > 0) {
+  throw new Error(`Independent Staging E2E scenario failures: ${JSON.stringify(independentScenarioErrors)}`);
 }
 
 console.log('Staging-backed Admin SPA E2E passed in Chromium and Firefox.');
