@@ -1,3 +1,27 @@
+## افزوده به چک‌لیست رگرسیون — ۳۱ دسامبر ۲۰۲۶
+
+### POS-UI-01 — مسیر واقعی ایجاد مشتری و فاکتور از Admin UI
+| ID | کنترل | نتیجه فعلی | وضعیت |
+|---|---|---|---|
+| POS-UI-01A | ساخت مشتری از Quick Customer modal واقعی | در اجرای #52856231065 به‌عنوان checkpoint قبل از failure ثبت شده؛ پذیرش مستقل و نهایی نیازمند اجرای مجدد | NOT ACCEPTED |
+| POS-UI-01B | انتخاب مشتری و آیتم از UI واقعی POS | در سناریوی #476 اجرا شده؛ نتیجه نهایی مسیر کامل به علت شکست D نامعتبر است | NOT ACCEPTED |
+| POS-UI-01C | ذخیره Draft و بازیابی customer/cart/deferred پس از reload | assertions اجرا شده‌اند؛ مسیر end-to-end در همان اجرا fail شده | NOT ACCEPTED |
+| POS-UI-01D | صدور فاکتور از UI و تطبیق persisted contract با API | Chromium و Firefox: FAIL در #52856231065؛ انتظار deferred/unpaid و مبلغ پرداختی صفر با رکورد persisted تطبیق نداشت | FAIL |
+| POS-UI-01E | replay همان idempotency key و جلوگیری از Order دوم | به دلیل failure قبلی، نتیجه کامل قابل اتکا نیست | NOT VERIFIED |
+| POS-UI-01F | عدم ساخت Payment/Receipt/Allocation/PaymentLink | نتیجه نهایی مستقل/کامل اثبات نشده | NOT VERIFIED |
+| POS-UI-01G | Cleanup و جداسازی modal state بین سناریوها | Customer Dossier و Invoice SMS بعدی به علت modal overlay کلیک‌پذیر نبودند؛ isolation/cleanup باید اصلاح شود | FAIL / INVESTIGATE |
+| POS-UI-01H | اجرای کامل suite در Chromium و Firefox | Full suite FAIL؛ exact head #476 = 5dea3c0b66706c494798601882d14af1a8727c31 | FAIL |
+
+**قاعده:** failure را با حذف assertion یا تبدیل آن به soft assertion پنهان نکن. ابتدا API response و persisted order را در داده synthetic امن تطبیق بده؛ سپس modal close/cleanup و isolation را deterministic کن. اجرای کامل دو مرورگر دوباره لازم است.
+
+### SEC-DEP-01 — npm production dependency audit
+- آخرین exact evidence: Backend Quality #52857395333 روی PR #477؛ high=1, critical=0.
+- Lockfile: ws@8.23.1; advisories GHSA-rx28-c24h-x234 و GHSA-w7p6-25gg-jppr، affected range >=8.0.0 <8.23.2.
+- Issue #478 برای trace dependency path، upgrade به patched >=8.23.2، clean install و full audit سبز ایجاد شد.
+- نتیجه فعلی: FAIL / RELEASE BLOCKER. هرگونه audit suppression یا حذف gate ممنوع.
+
+---
+
 # چک‌لیست QC اتراق
 
 این چک‌لیست برای تست روی `dev.otragh3.ir` است. هدف پیدا کردن باگ با کمترین فشار و کمترین مصرف پیامک/پرداخت است.
