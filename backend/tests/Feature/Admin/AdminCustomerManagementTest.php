@@ -500,6 +500,7 @@ class AdminCustomerManagementTest extends ApiTestCase
             ->patchJson('/api/v1/admin/settings', [
                 'version' => 1,
                 'customer_churn_days' => 60,
+                'customer_churn_min_orders' => 2,
             ])
             ->assertOk()
             ->assertJsonPath('data.customer_churn_days', 60);
@@ -507,9 +508,13 @@ class AdminCustomerManagementTest extends ApiTestCase
         $recent = Customer::factory()->create(['name' => 'Recent lifecycle customer']);
         $stale75 = Customer::factory()->create(['name' => 'Stale seventy five days']);
         $stale120 = Customer::factory()->create(['name' => 'Stale one hundred twenty days']);
+        $lowFrequency = Customer::factory()->create(['name' => 'Low frequency customer']);
         $this->createOrderAt($recent, $channel, now('UTC')->subDays(30));
         $this->createOrderAt($stale75, $channel, now('UTC')->subDays(75));
+        $this->createOrderAt($stale75, $channel, now('UTC')->subDays(80));
         $this->createOrderAt($stale120, $channel, now('UTC')->subDays(120));
+        $this->createOrderAt($stale120, $channel, now('UTC')->subDays(125));
+        $this->createOrderAt($lowFrequency, $channel, now('UTC')->subDays(180));
 
         $all = $this->withHeaders($this->sessionHeaders())
             ->getJson('/api/v1/admin/customers?sort=last_purchase_at&direction=desc&per_page=100');
@@ -522,7 +527,10 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->assertNotNull($recentRow);
         $this->assertNotNull($stale75Row);
         $this->assertNotNull($stale120Row);
+        $lowFrequencyRow = collect($all->json('data'))->firstWhere('id', $lowFrequency->id);
+        $this->assertNotNull($lowFrequencyRow);
         $this->assertFalse($recentRow['is_churn_risk']);
+        $this->assertFalse($lowFrequencyRow['is_churn_risk']);
         $this->assertTrue($stale75Row['is_churn_risk']);
         $this->assertTrue($stale120Row['is_churn_risk']);
         $this->assertNotNull($stale75Row['last_purchase_at']);
