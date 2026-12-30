@@ -481,3 +481,12 @@ No dependent financial implementation is started ahead of its accepted event/aut
 ### Release boundary
 - Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment, migration or behavioral QC.
 - Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/refund, SMS/campaign send or historical backfill.
+
+
+### وضعیت اجرایی Sprint 1 — 2026-12-30 13:45 UTC
+
+- PR #438 merged: business-scoped permission middleware foundation only; no route enforcement.
+- PR #440 / #372 Phase 2B: audited role grant/revoke and explicit Owner bootstrap. Head 4b77bd3e212fd8b2800ad10aa3e72dbd58afee70; CI #52762693408 running. Business-row lock now serializes role changes for last-owner protection. Bootstrap command remains dry-run by default; no real user ID has been supplied and command has not run.
+- PR #441 / #372 Phase 2A: narrow customer/order read permissions. Head 68e76caf59981035d966daff19d69f7a1b8f0a9b; CI #52762545525 running. Broad customer/order permissions removed from narrow roles; dedicated redacted projection routes are still only specified, not implemented.
+- PR #443 / #192: duplicate Admin login success route reset. Head 63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97; CI #52762624822 running. Root cause confirmed by Firefox trace: successful first POS navigation is overwritten by a second AuthModal login success that replaces route to /admin.
+- PR #430 / #192: previous Local E2E #52761040475 passed Chromium Reorder/workspace/scroll/logout and failed Firefox route activation; rerun is blocked on PR #443 merge. Full invoice/customer/catalog/checkout/payment-link/SMS coverage remains outstanding.
