@@ -197,3 +197,16 @@ The current fix and exact-head CI evidence are recorded in [docs/operations/ADMI
 ## Admin session fix — merged checkpoint (2026-12-06)
 
 PR #196 is merged to `develop` at `bd2a84174ffdfba777d94234275f8999a88b0e72`. Post-merge CI #47638649788 passed all gates, including the MySQL session lock test. Live-origin workflow #47638649871 passed syntax validation and skipped the deployed-Staging test by design; dispatch it only after the approved Staging deployment. The code-level fix is merged but runtime acceptance is still pending. Read the full [Admin session reliability handoff](docs/operations/ADMIN_SESSION_RELIABILITY_HANDOFF.md). Production remains frozen.
+
+
+## ۱۴) قانون Browser E2E محلی و ایزوله — Issue #192
+
+- Workflow مرجع PR برای Browser E2E محلی: `.github/workflows/local-admin-browser-e2e.yml`. این Workflow باید فقط از MySQL موقت، Laravel محلی و Vite محلی استفاده کند؛ هیچ Secret مربوط به Staging/Production نباید به PR event برسد.
+- حساب Admin محلی باید با Triggerهای واقعی UI سازگار باشد؛ در حال حاضر `admin` یا شمارهٔ مجاز Admin به `admin` نگاشت می‌شود. از ساخت Username دلخواهی که UI آن را Admin تشخیص نمی‌دهد خودداری کنید.
+- درایورهای پرداخت و SMS در Browser E2E محلی باید صریحاً Fake باشند. هیچ تماس واقعی با درگاه، SMS، سرویس OTP بیرونی یا Production مجاز نیست.
+- Seeder اختصاصی E2E فقط در `APP_ENV=testing` قابل اجراست. داده‌های مصنوعی هر Job در دیتابیس موقت ساخته می‌شوند و با حذف Service Container از بین می‌روند؛ از داده یا شماره مشتری واقعی استفاده نکنید.
+- تست‌های تغییردهنده داده باید مالک fixture و cleanup مشخص داشته باشند. در محیط محلی CI، حذف دیتابیس موقت در پایان Job cleanup نهایی است؛ در Staging، fixture پایدار بدون طرح cleanup و تأیید مستقل مجاز نیست.
+- Screenshot شکست فقط در اجرای محلی و با دادهٔ مصنوعی مجاز است. Cookie، Session/XSRF Token، OTP، Authorization Header، PII، HAR خام و Playwright Trace نباید ذخیره یا Artifact شوند.
+- Workflowهای credentialed Staging فقط روی Revision معتبر `develop` و طبق مرز Secretهای خودشان اجرا می‌شوند؛ PR event باید فقط syntax/contract validation انجام دهد.
+- موفقیت Local Browser E2E جایگزین Staging runtime QC نیست. هر گزارش باید SHA دقیق، Run URL، Browser/Viewport، سناریوها، نتیجه و Artifact sanitized را جدا ثبت کند.
+- توسعهٔ پوشش #192 باید به سناریوهای مستقل تقسیم شود: Admin/invoice/customer/catalog، Customer OTP/account، guest cart/checkout exactly-once، Payment Link mock/sandbox، SMS mock و Release identity. تست ناموفق را حذف یا Skip نکنید؛ علت را رفع و همان سناریو را دوباره اجرا کنید.
