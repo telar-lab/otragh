@@ -252,6 +252,7 @@ class AdminCustomerManagementTest extends ApiTestCase
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        StoreSetting::query()->firstOrFail()->update(['customer_churn_min_orders' => 1]);
 
         $inactiveCustomer = Customer::factory()->create(['total_orders' => 1]);
         $this->createOrderAt($inactiveCustomer, $channel, now('UTC')->subDays(45));
