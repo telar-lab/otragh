@@ -94,3 +94,63 @@ describe('mapAdminOrder item option snapshots', () => {
     ]);
   });
 });
+
+
+describe('mapAdminOrder fulfillment snapshots', () => {
+  it('restores delivery address, schedule and packaging without inferring missing legacy values', () => {
+    const order = mapAdminOrder({
+      id: 45,
+      order_number: '10045',
+      status: 'confirmed',
+      payment_method: 'pos',
+      subtotal: 120000,
+      discount_amount: 0,
+      tax_amount: 0,
+      delivery_fee: 25000,
+      total_amount: 195000,
+      customer_id: 7,
+      delivery_address: {
+        label: 'خانه',
+        recipient_name: 'مشتری آزمایشی',
+        recipient_phone: '09120000000',
+        address_line: 'ساری، خیابان نمونه',
+      },
+      delivery_date: '2026-12-31',
+      delivery_slot_id: 'slot-evening',
+      delivery_type: 'delivery',
+      packaging_type: 'special',
+      packaging_fee: 50000,
+      version: 1,
+      created_at: '2026-12-30T10:00:00Z',
+    } as unknown as ApiAdminOrder);
+
+    assert.equal(order.customerAddress, 'ساری، خیابان نمونه');
+    assert.equal(order.deliveryType, 'delivery');
+    assert.equal(order.packagingType, 'special');
+    assert.equal(order.packagingFee, 50000);
+    assert.equal(order.preOrderTargetDate, '2026-12-31');
+    assert.equal(order.preOrderTargetSlot, 'slot-evening');
+  });
+
+  it('does not infer delivery or packaging for legacy orders without snapshots', () => {
+    const order = mapAdminOrder({
+      id: 46,
+      order_number: '10046',
+      status: 'confirmed',
+      payment_method: 'cash',
+      subtotal: 10000,
+      discount_amount: 0,
+      tax_amount: 0,
+      delivery_fee: 0,
+      total_amount: 10000,
+      customer_id: 7,
+      version: 1,
+      created_at: '2026-12-30T10:00:00Z',
+    } as unknown as ApiAdminOrder);
+
+    assert.equal(order.customerAddress, '');
+    assert.equal(order.deliveryType, undefined);
+    assert.equal(order.packagingType, undefined);
+    assert.equal(order.packagingFee, 0);
+  });
+});
