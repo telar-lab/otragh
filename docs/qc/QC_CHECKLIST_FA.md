@@ -188,6 +188,25 @@
 
 ---
 
+## CAT-01 — Admin Catalog CRUD and Availability (Local CI only)
+
+**Gate:** این سناریو فقط روی MySQL ایزوله Local CI و با fixtureهای synthetic اجرا می‌شود. اجرای آن روی Staging/Production یا تغییر کاتالوگ واقعی ممنوع است.
+
+| ID | تست | نتیجه مورد انتظار | محدودیت |
+|---|---|---|---|
+| CAT-01A | ساخت دسته‌بندی از Admin UI | دسته‌بندی مصنوعی یکتا ساخته و در API ثبت شود | Local CI |
+| CAT-01B | تغییر نام و sort order از UI | نام جدید و `sort_order=777` در API ذخیره شود | Local CI |
+| CAT-01C | ساخت آیتم منو در دسته‌بندی مصنوعی | آیتم با قیمت/توضیح synthetic و `is_available=true` ثبت شود | Local CI |
+| CAT-01D | ویرایش قیمت/توضیح و ناموجودکردن آیتم | Admin آیتم را نگه دارد و `is_available=false` شود | Local CI |
+| CAT-01E | بررسی Storefront | آیتم ناموجود از فهرست عمومی قابل سفارش حذف شود | Local CI |
+| CAT-01F | reload کامل صفحه Admin و خواندن API تازه | نام/sort order دسته‌بندی و نام/قیمت/توضیح/availability آیتم بدون تغییر باقی بماند | Local CI |
+| CAT-01G | موجودکردن مجدد از UI | آیتم دوباره در Storefront قابل مشاهده شود | Local CI |
+| CAT-01H | cleanup | ابتدا آیتم و سپس دسته‌بندی مصنوعی archive شوند؛ خطای cleanup باعث FAIL شود | Local CI |
+
+**Evidence:** PR #472/#473؛ Merge SHA `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`؛ Backend Quality #52853111644، Local Browser E2E #52853111613 و Staging Admin Auth #52853111666 همگی PASS. سناریو در Chromium و Firefox PASS شد. Staging Auth صرفاً احراز هویت است و به معنی Staging business/payment QC نیست.
+
+---
+
 ## گزارش پایان اجرای QC
 
 ```text
