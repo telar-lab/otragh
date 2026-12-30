@@ -1,3 +1,22 @@
+# Sprint 0 authoritative status — 2026-12-31 00:46 +03:30
+
+## Revalidation after PR #466
+- Current `develop` HEAD: `57100fbc86699a9c9af62e24cfa9257697113023` (docs-only PR #466 merge). Latest exact-head Backend Quality evidence for #466: Run #52834469096 PASS; because the final changes were documentation-only, the Local Browser E2E path filter did not run again on this SHA. Latest code-bearing post-merge Browser E2E remains Run #52832109099 on `796c17a2bdceb102233e1a525c103122f7027065`, PASS in Chromium and Firefox.
+- Current `deploy/staging` HEAD: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. Fresh read-only compare: DIVERGED, Develop 980 ahead / 143 behind, merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. Compare output is capped; do not merge histories or broad-cherry-pick.
+- #378: local Reorder is accepted in Chromium/Firefox on Develop, but Staging acceptance remains blocked by version alignment and deterministic fixture readiness. Prior Staging attempt was inconclusive (mutable catalog availability + HTTP 429); no order was committed. Keep open.
+- #382: local lost-response retry is accepted in Chromium/Firefox with the same idempotency key and exactly one Receipt + one active Allocation linked to Payment. Staging mock-data acceptance remains pending. Keep open.
+- #192 remains OPEN. The current local browser suite has verified the completed flows recorded below, including Payment Link fake callback, amount-changed, checkout idempotency, customer OTP/profile, customer dossier, POS reorder, receipt retry and Admin session. Remaining acceptance still includes broader customer/invoice/catalog workflows, SMS Mock, multi-workspace lifecycle edges and warm-profile Firefox release transition; map each remaining scenario to an isolated deterministic fixture before implementation.
+- #33 remains OPEN. No package dispatch, Staging deployment, migration, business/payment mutation, real payment/SMS or Production operation occurred. Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+## Next safe execution gates
+1. Continue independent Local CI-only #192 coverage where no Staging credentials or business mutation are needed; do not duplicate already passing scenarios.
+2. For #378/#382 Staging acceptance, wait for the official package path and version-aligned runtime; preserve fail-closed behavior.
+3. Before any Staging release dispatch, resolve the owner gate in #33: a fresh screenshot identifying the exact Staging backend poll/deploy Cron command and original schedule is required. Existing Cron inventory is a historical snapshot, not live verification. Do not edit any Cron; Scheduler, Queue and all Production Cron jobs stay untouched.
+4. Release workflow is manual `workflow_dispatch` on exact `develop`; it checks the exact-SHA Backend Quality push run, secret scan, frontend tests/build, backend quality, package manifests, and fast-forward publication. This note does not authorize dispatch or deployment.
+5. Sprint 0 stays IN PROGRESS / NOT ACCEPTED until remaining E2E, approved Staging package identity, runtime checks and behavioral QC are complete.
+
+---
+
 # Sprint 0 authoritative status — 2026-12-30 20:32 UTC
 
 ## #458 closeout and new cross-workstream evidence
