@@ -1,3 +1,12 @@
+## آخرین گیت انتشار PR #460 — 2026-12-30
+
+- PR #460 همچنان Draft/Open است؛ آخرین تغییر E2E، APP_URL را به SPA/Vite origin تغییر داده و مرورگر باید redirect و replay را به همان Payment Link دنبال کند.
+- شواهد قطعی قبلی روی implementation code SHA `3c8946133b74d8744bfd43413a0f120e47b7cae4`: Backend Quality #52819841149 (28/28) و Local Browser E2E #52819841152 (Chromium + Firefox) PASS؛ Staging Auth harness #52819841184 PR-safe PASS و credentialed Staging job SKIPPED.
+- Commitهای بعدی شامل refinement مسیر browser redirect و مستندات‌اند؛ exact current SHA را فقط از PR #460 بخوانید و پیش از Merge، Backend Quality، Local Browser E2E، runner policy و PR-safe Staging harness را روی همان SHA تأیید کنید.
+- Issue #458 تا post-merge Develop CI باز می‌ماند؛ Issue #192 و Sprint 0 نیز باز/NOT ACCEPTED هستند.
+
+---
+
 ## Snapshot اجرایی معتبر — 2026-12-30 19:11 UTC
 
 - **Develop HEAD:** `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`؛ PR #459 مستندات تداوم را با موفقیت ادغام کرد.
