@@ -127,7 +127,7 @@ flowchart TD
   Adjustment --> Audit
 ```
 
-The diagram is a target relationship, not a claim that every foreign key currently exists. Dotted/optional relationships are intentionally represented as target links; current schema gaps are listed in Section 1.
+The diagram is a target relationship, not a claim that every foreign key currently exists. Optional relationships are shown as conceptual links for readability; current schema gaps are listed in Section 1.
 
 ```mermaid
 sequenceDiagram
