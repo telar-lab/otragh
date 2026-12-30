@@ -1,3 +1,34 @@
+## Superseding Sprint 0 acceptance snapshot — 2026-12-30 19:43 UTC
+
+- PR #463 code/test baseline: `1a0704d0bcc5c35e281c4fa487118ae113c5253a`.
+- Backend Quality #52825347027: PASS (28/28).
+- Local Browser E2E #52825346887: PASS در Chromium و Firefox؛ Fake Payment Link callback success، authoritative paid state، Admin/public consistency و replay exactly-once همگی PASS؛ amount_changed نیز PASS.
+- Staging Auth harness #52825346866: PASS، اما credentialed Staging job اجرا نشد؛ بنابراین هیچ ادعای Staging business QC یا deployment نداریم.
+- GitHub-hosted runner policy enforcement در Browser job PASS.
+- Token redaction برای public Payment Link path diagnostics اعمال شده است.
+- #458 هنوز باز می‌ماند تا post-merge Develop Backend Quality، Browser E2E و Staging Auth harness روی exact merge SHA تأیید شوند. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ هیچ Release یا Staging/Production اقدام نشده است.
+
+---
+
+## تکمیل کنترل Privacy برای Browser E2E — 2026-12-30 19:38 UTC
+
+- ممیزی post-merge E2E یک شکاف diagnostics را آشکار کرد: URL path عمومی Payment Link می‌تواند حاوی opaque token باشد و در failure trace ثبت شود.
+- PR #463 مسیرهای `/api/v1/payment-links/{token}` و `/pay/{token}` را پیش از ثبت trace/currentPath به `[redacted]` تبدیل می‌کند. این کنترل باید با اجرای exact-head E2E تأیید شود.
+- هیچ token، cookie، session، OTP، Authorization header یا PII نباید در log/artifact ثبت شود. Sprint 0 تا PASS کامل CI و QC موردنیاز همچنان NOT ACCEPTED است.
+
+---
+
+## Superseding execution snapshot — 2026-12-30 19:30 UTC
+
+- Develop HEAD: `96263c123b320db8bb1082e016fdc7200d93a6b5`; PR #460 merged.
+- #458 remains OPEN. Post-merge Backend Quality #52822789962 PASS; Staging Auth harness #52822790035 PASS (no credentialed Staging business QC); Local Browser E2E #52822789981 FAIL in Chromium.
+- The Browser failure is an assertion mismatch: start-payment returned 201 and the browser trace shows GET /api/v1/payments/fake/callback → 302, but the harness incorrectly required `data.next_action.redirect_url` in the start JSON. Final public/Admin paid-state and replay assertions therefore did not run and remain NOT VERIFIED.
+- Follow-up test-only fix is on `fix/458-postmerge-e2e-redirect-observation-2026-12-30`, commit `46075ed3e7592f2537e3e5691c8511bb9848705b`; exact-head PR CI and post-merge CI are pending.
+- #192 and Sprint 0 remain OPEN / IN PROGRESS / NOT ACCEPTED. #461 is a duplicate PR path; retain its reference and do not merge it.
+- No Staging deploy/mutation, real payment/SMS, migration, Cron or Production action. Production remains FROZEN / NO TOUCH.
+
+---
+
 
 
 ---

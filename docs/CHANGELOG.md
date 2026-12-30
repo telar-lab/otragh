@@ -1,3 +1,23 @@
+## Unreleased — Fake Payment Link callback Browser E2E correction verified — 2026-12-30
+
+- PR #463 code/test baseline `1a0704d0bcc5c35e281c4fa487118ae113c5253a`: Backend Quality #52825347027 PASS (28/28); Local Admin SPA Browser E2E #52825346887 PASS in Chromium and Firefox.
+- Both browsers passed the complete Fake Payment Link callback flow: callback observed, Payment/PaymentLink settled, public and Admin states matched, and callback replay created no duplicate Payment. Both browsers also passed the `amount_changed` scenario.
+- Staging Admin SPA Auth harness #52825346866 PASS; credentialed Staging job intentionally skipped. This is not Staging business/payment QC.
+- GitHub-hosted runner policy enforcement step in the Browser job PASS. No workflow files changed.
+- E2E failure diagnostics redact opaque tokens from public Payment Link pathnames before logging.
+- This verifies the code/test baseline only. #458 remains open pending post-merge Develop CI; Sprint 0 remains IN PROGRESS / NOT ACCEPTED. No Staging deploy, real payment/SMS or Production operation.
+
+## Unreleased — Redact public Payment Link tokens from Browser E2E diagnostics — 2026-12-30
+
+- Follow-up PR #463 now redacts opaque tokens from both `/api/v1/payment-links/{token}` and `/pay/{token}` paths before writing browser traces or current-path diagnostics. This closes a test-log privacy gap found while inspecting the post-merge failure; no token value is retained in documentation.
+
+## Unreleased — Post-merge Fake Payment Link E2E assertion correction — 2026-12-30
+
+- PR #460 is merged at Develop SHA `96263c123b320db8bb1082e016fdc7200d93a6b5`. Post-merge Backend Quality #52822789962 passed; Staging Admin SPA Auth #52822790035 passed its PR-safe/auth harness (credentialed Staging job was not run).
+- Post-merge Local Browser E2E #52822789981 failed in Chromium because the harness required `data.next_action.redirect_url` in the payment-start JSON response. Sanitized network trace proves the browser received HTTP 201 from payment start and then made a GET to the local fake callback, which returned HTTP 302. This is an assertion/observation mismatch; final paid-state verification did not complete, so the end-to-end payment flow is NOT YET ACCEPTED.
+- Follow-up branch `fix/458-postmerge-e2e-redirect-observation-2026-12-30`, code commit `46075ed3e7592f2537e3e5691c8511bb9848705b`, now asserts the observed browser callback request/response rather than an undocumented JSON redirect field. Paid-state, Admin state and replay assertions remain intact.
+- Exact-head PR CI and post-merge Develop CI are required before #458 can close. Sprint 0 remains IN PROGRESS / NOT ACCEPTED. No Staging deployment, real payment/SMS, migration, Cron or Production operation; Production remains FROZEN / NO TOUCH.
+
 ## Unreleased — Local Fake Payment Link callback E2E verified in Chromium/Firefox — 2026-12-30
 
 - Issue #458 implementation is ready in PR #460. Implementation commit `3c8946133b74d8744bfd43413a0f120e47b7cae4` passed Backend Quality and Local Browser E2E; documentation-only refresh commit/current PR head is `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59`. Local Browser E2E captures the callback redirect, opens the public Payment Link on the SPA origin, verifies authoritative paid state, and replays the callback without creating a duplicate Payment.

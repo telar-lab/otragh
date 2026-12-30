@@ -1,3 +1,35 @@
+## پذیرش Exact-code CI برای اصلاح Fake Payment Link E2E — 2026-12-30 19:43 UTC
+
+- PR #463: `https://github.com/telar-lab/otragh/pull/463`; کد/test baseline دقیق `1a0704d0bcc5c35e281c4fa487118ae113c5253a`.
+- Backend Quality #52825347027: PASS، 28/28 steps.
+- Local Admin SPA Browser E2E #52825346887: PASS در Chromium و Firefox. در هر دو مرورگر سناریوی `payment-link-fake-callback` با callbackVerified، paymentLinkSettled، publicAndAdminStateMatched و replayDidNotDuplicatePayment موفق شد؛ سناریوی `payment-link-amount-changed` نیز PASS شد.
+- Staging Admin SPA Auth #52825346866: PASS برای harness/auth؛ job دارای credential برای Staging عمداً اجرا نشد. این نتیجه Staging business/payment QC یا deployment نیست.
+- گیت `Enforce GitHub-hosted runner policy` در Browser job PASS شد؛ هیچ فایل workflow در PR تغییر نکرده است.
+- Browser diagnostics مسیرهای `/api/v1/payment-links/{token}` و `/pay/{token}` را پیش از log به `[redacted]` تبدیل می‌کند.
+- کد روی SHA بالا تأیید شده است؛ اگر صرفاً مستندات این PR تغییر کند، باید exact final PR head نیز دوباره CI شود. هیچ Merge/Release/Deploy انجام نشده؛ Issue #458 تا post-merge Develop CI باز می‌ماند و Sprint 0 هنوز NOT ACCEPTED است.
+
+---
+
+## تکمیل Hardening لاگ‌های Browser E2E — 2026-12-30 19:38 UTC
+
+- در بررسی failure قبلی مشخص شد trace مرورگر، opaque token لینک پرداخت را در pathname لاگ می‌کرد؛ این یک شکاف privacy در diagnostics تست بود، نه افشای runtime credential.
+- در شاخه PR #463، helper `redactPaymentLinkPath()` مسیرهای `/api/v1/payment-links/{token}` و `/pay/{token}` را پیش از ثبت trace/error به `[redacted]` تبدیل می‌کند. currentPath تشخیصی نیز از همین helper عبور می‌کند.
+- هیچ مقدار token در مستندات یا گزارش جدید کپی نشده است. PR #463 باید پس از CI روی head نهایی، عدم رگرسیون پرداخت و عدم ثبت token را نیز اثبات کند.
+
+---
+
+## اصلاحیه پس از ادغام Fake Payment Link — 2026-12-30 19:30 UTC
+
+- Develop HEAD فعلی: `96263c123b320db8bb1082e016fdc7200d93a6b5`؛ PR #460 ادغام شده و PR #458 هنوز OPEN است.
+- Post-merge Backend Quality #52822789962 روی همین SHA: PASS؛ Staging Admin SPA Auth #52822790035: PASS (فقط auth-session/harness؛ job دارای credential برای Staging در این رویداد اجرا نشد).
+- Post-merge Local Admin SPA Browser E2E #52822789981: FAIL در سناریوی Chromium برای fake Payment Link. لاگ sanitized نشان می‌دهد POST شروع پرداخت با HTTP 201 انجام و مرورگر واقعاً GET به callback محلی زده و HTTP 302 دریافت کرده است؛ شکست در assertion تست بود که وجود `data.next_action.redirect_url` در JSON پاسخ start را الزام می‌کرد، در حالی که navigation واقعی callback مشاهده شده بود. بنابراین این شواهد، failure تست/قرارداد مشاهده را ثابت می‌کند؛ نه failure settlement و نه PASS کامل پرداخت را.
+- اصلاح test harness در شاخه `fix/458-postmerge-e2e-redirect-observation-2026-12-30` و commit `46075ed3e7592f2537e3e5691c8511bb9848705b`: پاسخ start فقط از نظر status معتبر بررسی می‌شود؛ مسیر واقعی مرورگر با URL/method/status پاسخ callback (GET، مسیر fake callback، HTTP 302) assert می‌شود. سپس redirect target، paid state عمومی/Admin و replay همچنان جداگانه بررسی خواهند شد.
+- پذیرش #458 منوط به Backend Quality، Local Browser E2E Chromium/Firefox، runner policy و PR-safe Staging harness روی exact PR head و سپس هر سه post-merge Develop CI روی exact merge SHA است. تا آن زمان #458 و Sprint 0 باز/NOT ACCEPTED می‌مانند.
+- PR #461 یک مسیر تکراری است؛ کامنت‌های ثبت‌شده در آن مسیر canonical را #460 اعلام کرده‌اند. هیچ Merge از #461 انجام نشود؛ بستن آن به‌عنوان duplicate پس از حفظ ارجاع انجام می‌شود.
+- هیچ Staging deployment/mutation، real payment/SMS، migration، Cron یا Production operation انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+
+---
+
 ## آخرین گیت انتشار PR #460 — 2026-12-30
 
 - PR #460 همچنان Draft/Open است؛ آخرین تغییر E2E، APP_URL را به SPA/Vite origin تغییر داده و مرورگر باید redirect و replay را به همان Payment Link دنبال کند.

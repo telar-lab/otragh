@@ -1259,6 +1259,14 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
 }
 
 
+// Never persist opaque public Payment Link tokens in CI traces or failure diagnostics.
+// This guard is exercised by the payment-link callback Browser E2E on every PR head.
+function redactPaymentLinkPath(pathname) {
+  return pathname
+    .replace(/(\/api\/v1\/payment-links\/)[^/]+/g, '$1[redacted]')
+    .replace(/(\/pay\/)[^/]+/g, '$1[redacted]');
+}
+
 async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
   let orderId = null;
   let publicContext = null;
@@ -1458,7 +1466,7 @@ async function verifyPaymentLinkFakeCallback(page, browserName, fixture) {
     publicPage.on('response', (response) => {
       const url = new URL(response.url());
       if (url.pathname.includes('/payment-links/') || url.pathname.includes('/payments/fake/callback')) {
-        paymentTrace.push(`${response.status()} ${response.request().method()} ${url.pathname}`);
+        paymentTrace.push(`${response.status()} ${response.request().method()} ${redactPaymentLinkPath(url.pathname)}`);
       }
     });
     const startResponsePromise = publicPage.waitForResponse(
@@ -1474,27 +1482,28 @@ async function verifyPaymentLinkFakeCallback(page, browserName, fixture) {
     await paymentButton.click();
     const startResponse = await startResponsePromise;
     const startPayload = await startResponse.json().catch(() => ({}));
-    const redirectUrl = startPayload?.data?.next_action?.redirect_url;
-    const redirectPath = typeof redirectUrl === 'string'
-      ? new URL(redirectUrl, baseUrl).pathname
-      : null;
-    if (![200, 201].includes(startResponse.status()) || redirectPath !== '/api/v1/payments/fake/callback') {
-      throw new Error(`${browserName}: public Fake Payment start did not return the local callback redirect (status=${startResponse.status()}, code=${startPayload?.code ?? 'unknown'}, redirectPath=${redirectPath ?? 'missing'}, trace=${JSON.stringify(paymentTrace)}).`);
+    if (![200, 201].includes(startResponse.status())) {
+      throw new Error(`${browserName}: public Fake Payment start failed (status=${startResponse.status()}, code=${startPayload?.code ?? 'unknown'}, trace=${JSON.stringify(paymentTrace)}).`);
     }
 
     let callbackResponse;
     try {
       callbackResponse = await callbackResponsePromise;
     } catch (error) {
-      const currentPath = new URL(publicPage.url()).pathname;
+      const currentPath = redactPaymentLinkPath(new URL(publicPage.url()).pathname);
       const actionError = await publicPage.getByRole('alert').innerText().catch(() => '');
       throw new Error(
         `${browserName}: local Fake callback navigation was not observed (currentPath=${currentPath}, actionError=${actionError.slice(0, 120)}, trace=${JSON.stringify(paymentTrace)}).`,
         { cause: error },
       );
     }
-    if (callbackResponse.status() !== 302) {
-      throw new Error(`${browserName}: local Fake callback did not return an HTTP 302 result.`);
+    const callbackRequestUrl = new URL(callbackResponse.url());
+    if (
+      callbackResponse.status() !== 302
+      || callbackRequestUrl.pathname !== '/api/v1/payments/fake/callback'
+      || callbackResponse.request().method() !== 'GET'
+    ) {
+      throw new Error(`${browserName}: browser did not follow the local Fake callback as an HTTP GET/302 (status=${callbackResponse.status()}, path=${callbackRequestUrl.pathname}, method=${callbackResponse.request().method()}, trace=${JSON.stringify(paymentTrace)}).`);
     }
 
     const location = callbackResponse.headers().location;
