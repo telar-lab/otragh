@@ -2064,6 +2064,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         paidAmount: fallbackPaidAmount,
         outstandingAmount: fallbackOutstanding,
         legacyPosUnreconciledAmount: 0,
+        legacyOnlineUnreconciledAmount: 0,
+        legacyUnreconciledAmount: 0,
       };
       return {
         ...cust,
@@ -8921,9 +8923,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ))}
                     </div>
                   )}
-                  {(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0) > 0 && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800">
-                      مبالغ قدیمی صندوق / کارت‌خوان که هنوز در دفتر پرداخت تطبیق داده نشده‌اند: {formatMoney(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0, displayUnit)}
+                  {((selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0)
+                    + (selectedCustomerDetail.financialSummary?.legacyOnlineUnreconciledAmount ?? 0)) > 0 && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800 space-y-1">
+                      <p>سوابق قدیمی POS بدون سند پرداخت قابل اتکا؛ تا زمان تطبیق نه بدهی قطعی‌اند و نه وصول قطعی:</p>
+                      {(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0) > 0 && (
+                        <p>نقدی / کارت‌خوان: {formatMoney(selectedCustomerDetail.financialSummary?.legacyPosUnreconciledAmount ?? 0, displayUnit)}</p>
+                      )}
+                      {(selectedCustomerDetail.financialSummary?.legacyOnlineUnreconciledAmount ?? 0) > 0 && (
+                        <p>روش آنلاین بدون Payment ledger: {formatMoney(selectedCustomerDetail.financialSummary?.legacyOnlineUnreconciledAmount ?? 0, displayUnit)}</p>
+                      )}
                     </div>
                   )}
 
