@@ -25,8 +25,6 @@ final class AdminCustomerService
 {
     private const INACTIVE_DAYS = 30;
 
-    private const CHURN_DAYS = 90;
-
     public function __construct(
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
@@ -75,12 +73,16 @@ final class AdminCustomerService
         }
 
         $churnDays = (int) (StoreSetting::query()->value('customer_churn_days') ?? 90);
+        $churnMinOrders = (int) (StoreSetting::query()->value('customer_churn_min_orders') ?? 3);
         $query->withMax([
             'orders as last_purchase_at' => fn (Builder $ordersQuery) => $ordersQuery
                 ->where('status', OrderStatus::Completed->value),
-        ], 'created_at');
+        ], 'created_at')->withCount([
+            'orders as completed_orders_count' => fn (Builder $ordersQuery) => $ordersQuery
+                ->where('status', OrderStatus::Completed->value),
+        ]);
 
-        $this->applySegment($query, (string) ($filters['segment'] ?? 'all'), $churnDays);
+        $this->applySegment($query, (string) ($filters['segment'] ?? 'all'), $churnDays, $churnMinOrders);
 
         if (empty($filters['from']) === false) {
             $query->where('created_at', '>=', $filters['from']);
@@ -156,7 +158,9 @@ final class AdminCustomerService
             $lastPurchaseAt = $customer->getAttribute('last_purchase_at');
             $customer->setAttribute(
                 'is_churn_risk',
-                $lastPurchaseAt !== null && Carbon::parse($lastPurchaseAt, 'UTC')->lt($churnThreshold),
+                $lastPurchaseAt !== null
+                    && (int) $customer->getAttribute('completed_orders_count') >= $churnMinOrders
+                    && Carbon::parse($lastPurchaseAt, 'UTC')->lt($churnThreshold),
             );
         }
 
@@ -552,12 +556,12 @@ final class AdminCustomerService
     /**
      * @param  Builder<Customer>  $query
      */
-    private function applySegment(Builder $query, string $segment, int $churnDays): void
+    private function applySegment(Builder $query, string $segment, int $churnDays, int $churnMinOrders): void
     {
         match ($segment) {
             'birthday_today' => $this->applyBirthdayToday($query),
             'inactive' => $this->applyInactivity($query, self::INACTIVE_DAYS),
-            'churn' => $this->applyInactivity($query, $churnDays),
+            'churn' => $this->applyInactivity($query, $churnDays, $churnMinOrders),
             default => null,
         };
     }
@@ -577,13 +581,13 @@ final class AdminCustomerService
     /**
      * @param  Builder<Customer>  $query
      */
-    private function applyInactivity(Builder $query, int $days): void
+    private function applyInactivity(Builder $query, int $days, int $minimumCompletedOrders = 1): void
     {
         $threshold = Carbon::now('UTC')->subDays($days);
 
         $query->whereHas('orders', function (Builder $ordersQuery): void {
             $ordersQuery->where('status', OrderStatus::Completed->value);
-        })->whereDoesntHave('orders', function (Builder $ordersQuery) use ($threshold): void {
+        }, '>=', $minimumCompletedOrders)->whereDoesntHave('orders', function (Builder $ordersQuery) use ($threshold): void {
             $ordersQuery->where('status', OrderStatus::Completed->value)
                 ->where('created_at', '>=', $threshold);
         });
