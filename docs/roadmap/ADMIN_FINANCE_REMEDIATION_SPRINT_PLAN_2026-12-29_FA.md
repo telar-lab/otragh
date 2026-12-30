@@ -324,3 +324,38 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 - PR #430 / #192 latest observed head `5f8a490e81b3cb50ad905d3784101d4800f28059`: Local Admin SPA E2E #52756541129 IN_PROGRESS; Backend Quality #52756541208 IN_PROGRESS; Staging harness #52756541157 SUCCESS; runner policy #52756541149 SUCCESS. A prior local run on #52755864037 failed with HTTP 500 from Admin login; the next workflow revisions added local API exception/diagnostic output. The current head's local E2E result is not yet known.
 - PR #433 / #372 permission catalog tranche latest head `a13dc74c87ba18a946090bbb8bb051ac46e61a32`; Backend Quality #52756672581 IN_PROGRESS. It adds typed permission/role enums, default role matrix, explicit Owner-only list and unit tests. Do not merge until the exact latest head passes.
 - PR #432 docs handoff exact head `64b6782e0ffd52b9e70e367c003bd4dede536336`; Backend Quality #52756240059 SUCCESS. This correction is included in a follow-up commit so the canonical docs reflect the #431 merge and current #430/#433 state.
+
+
+---
+
+## Superseding execution snapshot — 2026-12-30 16:42 Asia/Tehran
+
+**Develop HEAD:** `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`. No new implementation PR has merged since this baseline.
+
+### Sprint position and active work
+
+- **Sprint 0.5 / #192 — Browser E2E foundation:** PR #430 remains open/Draft at `a843f314dd94de708b24daf5805dd3d3de4f8e26`. Local isolated Admin SPA E2E run #52757102387 is still installing Playwright; Backend Quality #52757102411 is still in progress. Credential-free Staging auth harness #52757102393 and hosted-runner policy #52757102377 passed. The browser test itself has not completed; no coverage-completion claim.
+- **Sprint 1 / #372 — RBAC runtime foundation:** ADR-021 design is accepted via merged PR #427; runtime implementation is now in PR #433 (Draft). The current exact head is `26f70207d3e5966e335e0557bd01b041952b776e`; Backend Quality #52757571836 is in progress. This tranche adds typed permissions/roles, explicit membership and role-permission persistence, default role matrix, and no automatic Owner assignment.
+- **Security regression found during review:** `BusinessMembership::hasPermission()` did not reject a non-null `suspended_at` when status remained `active`, unlike `User::hasBusinessPermission()`. PR #433 now rejects that state and adds feature tests asserting both resolution paths agree. Exact-head CI is pending; this is not yet accepted or merged.
+- PR #432 is the documentation handoff carrying this snapshot. Its CI must be refreshed on the final docs head.
+
+### Canonical dependency order (unchanged)
+
+1. Finish #192 local Browser E2E foundation and expand required critical workflows; keep #192 open until its acceptance matrix is covered.
+2. Finish #372 RBAC implementation and route/service enforcement with direct API allow/deny and scope tests.
+3. #360 adjustment-backed invoice edits.
+4. #376 refund/void/customer-credit separation.
+5. #363 partial-payment, reversal and reconciliation semantics.
+6. #367 tender-report regression revalidation.
+7. #373/#362 register, Z-report and accounting-report event correctness.
+8. #368 customer statement.
+9. Sprint 2: #366 → #374 and #358 → #359, with consent and customer-data boundaries.
+10. Sprint 3: #370 → #369; Sprint 4: #371; Sprint 5: #352, #192 and #33 final acceptance.
+
+No dependent financial implementation is started ahead of its accepted event/authorization contract. Do not close an issue solely because a PR merged or CI passed; applicable Staging/runtime evidence is still required.
+
+### Release boundary
+
+- Current `deploy/staging/public/release.json` still identifies source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build run `52346956274`; it is stale relative to Develop.
+- No Staging workflow dispatch, package publication, poller operation, migration or behavioral QC occurred in this checkpoint.
+- Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/refund, SMS/campaign send or historical backfill.
