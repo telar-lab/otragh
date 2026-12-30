@@ -20,6 +20,25 @@
 
 این دو فیلد فقط در `AdminOrderResource` وجود دارند. `OrderResource` عمومی همچنان فقط `id`، `name` و `phone` مشتری را برمی‌گرداند و هیچ‌یک از کدهای داخلی مشتری را افشا نمی‌کند. پارامتر سمت سرور `search` نیز بدون تغییر است؛ جست‌وجوی کدها در این اصلاح در لایهٔ تاریخچهٔ Admin انجام می‌شود.
 
+## ایجاد سفارش POS
+
+`POST /api/v1/admin/orders`
+
+علاوه بر فیلدهای پایهٔ سفارش و اقلام، این endpoint فیلدهای زیر را برای Snapshot تحویل POS می‌پذیرد:
+
+| فیلد | نوع / مقادیر | قرارداد |
+|---|---|---|
+| `delivery_type` | `pickup` / `delivery` | در صورت عدم ارسال، `pickup` فرض می‌شود. |
+| `delivery_address` | object | برای `delivery_type=delivery` اجباری؛ شامل `recipient_name`، `recipient_phone` و `address_line`، با فیلدهای اختیاری `label`، `postal_code`، `latitude` و `longitude`. |
+| `packaging_type` | `none` / `simple` / `special` | در صورت عدم ارسال، `none` فرض می‌شود. |
+| `packaging_fee` | integer نامنفی | هزینه Snapshot بسته‌بندی؛ برای `none` سمت سرور صفر می‌شود. |
+| `delivery_date` | `YYYY-MM-DD` | اختیاری؛ فقط در صورت ارسال ذخیره می‌شود. |
+| `delivery_slot_id` | string، حداکثر ۶۴ کاراکتر | اختیاری؛ فقط در صورت ارسال ذخیره می‌شود. |
+
+Backend مجموع فاکتور را از subtotal، discount، delivery fee و packaging fee محاسبه می‌کند؛ مقدار `total_amount` ارسالی از کلاینت پذیرفته نمی‌شود. اطلاعات تحویل در `delivery_address_snapshot` ذخیره می‌شود و در پاسخ Admin به شکل `delivery_address` برمی‌گردد. Legacy orderهایی که این Snapshot را ندارند، به‌صورت خودکار pickup یا نوع بسته‌بندی مشخص فرض نمی‌شوند.
+
+**محدودیت پیکربندی قیمت:** در نسخه فعلی، قیمت‌های ساده/ویژه بسته‌بندی در UI از تنظیم محلی مرورگر خوانده می‌شوند و هنوز منبع قیمت canonical سمت سرور برای تنظیم آن‌ها تعریف نشده است. بنابراین `packaging_fee` فعلاً مقدار Snapshot ارسالی از کلاینت است، نه تعرفه‌ای که Backend مستقلاً از تنظیمات مرکزی محاسبه کند. این شکاف باید پیش از پذیرش نهایی #378 با تنظیمات سرور و تست tampering بسته شود.
+
 ## جزئیات سفارش
 
 `GET /api/v1/admin/orders/{id}`
@@ -30,7 +49,7 @@
 - روابط بارگذاری‌شده: `customer {id, name, phone, customer_code, membership_code}` و `sales_channel {id, code, name}`. دو کد هویتی ممکن است `null` باشند.
 - پرداخت: `payment_method`، `payment_status`، `paid_amount`، `remaining_amount`، `payment_reconciliation_required` و `can_retry_payment`.
 - مبالغ فاکتور: `subtotal`، `discount_amount`، `tax_amount`، `delivery_fee`، `total_amount` و `coupon_code`.
-- تحویل و یادداشت: `delivery_address`، `delivery_date`، `delivery_slot_id`، `notes` و `estimated_ready_at`.
+- تحویل و یادداشت: `delivery_address`، `delivery_date`، `delivery_slot_id`، `delivery_type`، `packaging_type`، `packaging_fee`، `notes` و `estimated_ready_at`.
 - شرایط و بازخورد: `accepted_terms_version`، `feedback_rating`، `feedback_comment` و `feedback_at`.
 - لغو/ابطال: `cancelled_at`، `cancel_reason`، `voided_at`، `void_reason` و `refund_method`.
 - اقلام: `items[]` با `id`، `menu_item_id`، `name`، `unit`، `unit_price`، `quantity`، `line_subtotal` و `options[]`؛ هر Option شامل `option_key`، `option_name`، `value_name` و `price_delta` است.
