@@ -336,7 +336,6 @@ export async function createAdminOrder(input: {
   delivery_fee?: number;
   delivery_type?: 'pickup' | 'delivery';
   packaging_type?: 'none' | 'simple' | 'special';
-  packaging_fee?: number;
   delivery_address?: { label?: string; recipient_name: string; recipient_phone: string; address_line: string };
   delivery_date?: string;
   delivery_slot_id?: string;

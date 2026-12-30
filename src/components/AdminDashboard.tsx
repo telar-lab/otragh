@@ -588,6 +588,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // POS Packaging and Delivery state
   const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>(() => initialPosDraft?.packagingType ?? 'none');
   const [packagingPrices, setPackagingPrices] = useState<{ none: number; simple: number; special: number }>(() => {
+    if (settings.packagingPrices) return settings.packagingPrices;
     try {
       const saved = localStorage.getItem('otragh_packaging_prices');
       if (saved) return JSON.parse(saved);
@@ -596,8 +597,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
   const [packagingPriceInputs, setPackagingPriceInputs] = useState<{ none: string; simple: string; special: string }>(() => ({
     none: formatInputMoneyValue(0, displayUnit),
-    simple: formatInputMoneyValue(50000, displayUnit),
-    special: formatInputMoneyValue(150000, displayUnit),
+    simple: formatInputMoneyValue(settings.packagingPrices?.simple ?? 50000, displayUnit),
+    special: formatInputMoneyValue(settings.packagingPrices?.special ?? 150000, displayUnit),
   }));
   const [packagingPriceErrors, setPackagingPriceErrors] = useState<Partial<Record<'none' | 'simple' | 'special', string>>>({});
   const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>(() => initialPosDraft?.deliveryType ?? 'pickup');
@@ -617,6 +618,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   );
   const [posDeliveryFeeFixedError, setPosDeliveryFeeFixedError] = useState<string | null>(null);
   const [showPackagingSettings, setShowPackagingSettings] = useState(false);
+
+  useEffect(() => {
+    if (!settings.packagingPrices) return;
+    const next = settings.packagingPrices;
+    setPackagingPrices(next);
+    setPackagingPriceInputs({
+      none: formatInputMoneyValue(next.none, displayUnit),
+      simple: formatInputMoneyValue(next.simple, displayUnit),
+      special: formatInputMoneyValue(next.special, displayUnit),
+    });
+  }, [
+    settings.packagingPrices?.none,
+    settings.packagingPrices?.simple,
+    settings.packagingPrices?.special,
+    displayUnit,
+  ]);
 
   // Per-tab POS snapshots (#269). The visible form belongs to activeTabId; a
   // tab switch captures the current values and restores the target tab.
@@ -3721,7 +3738,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           return;
         }
         const deliveryFeeAmount = posDeliveryType === 'pickup' ? 0 : posDeliveryFee;
-        const packagingFee = packagingPrices[posPackagingType] || 0;
         const currentIdemKey = posIdempotencyKey || createIdempotencyKey('pos');
         // Persist synchronously before the request so a refresh during an uncertain
         // network response retries with the same payload and idempotency key.
@@ -3755,7 +3771,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           delivery_fee: deliveryFeeAmount,
           delivery_type: posDeliveryType,
           packaging_type: posPackagingType,
-          packaging_fee: packagingFee,
           delivery_address: posDeliveryType === 'delivery' ? {
             label: 'تحویل',
             recipient_name: customer.name,
@@ -3780,7 +3795,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           newOrder.deliveryFee = deliveryFeeAmount;
         }
         newOrder.packagingType = posPackagingType;
-        newOrder.packagingFee = packagingFee;
 
         knownOrderIdsRef.current.add(newOrder.id);
         recordLocalMutation();
@@ -4349,15 +4363,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       special: specialCheck.apiAmount,
     };
     const nextDeliveryFixed = deliveryFixedCheck.apiAmount;
-    setPackagingPrices(nextPackaging);
-    setPosDeliveryFeeFixed(nextDeliveryFixed);
-    setSettingsDelivery(nextDeliveryFixed);
-
-    try {
-      localStorage.setItem('otragh_packaging_prices', JSON.stringify(nextPackaging));
-      localStorage.setItem('otragh_pos_delivery_fee', String(nextDeliveryFixed));
-    } catch {}
-
     const normalizedPhone = convertPersianDigitsToEnglish(settingsPhone).trim();
     if (normalizedPhone !== settingsPhone) {
       setSettingsPhone(normalizedPhone);
@@ -4372,6 +4377,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           address: settingsAddress,
           working_hours: settingsHours,
           delivery_fee: nextDeliveryFixed,
+          packaging_prices: nextPackaging,
           tax_enabled: false,
           tax_percent: 0,
           is_open: isStoreOpen,
@@ -4380,6 +4386,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           display_money_unit: settingsDisplayMoneyUnit,
         });
         setSettings(updated);
+        setPackagingPrices(updated.packagingPrices ?? nextPackaging);
+        setPosDeliveryFeeFixed(updated.deliveryFee);
+        setSettingsDelivery(updated.deliveryFee);
         setSettingsSaveSuccess(true);
         setTimeout(() => setSettingsSaveSuccess(false), 4000);
         await onCatalogRefresh?.();
@@ -4391,6 +4400,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
       return;
     }
+
+    setPackagingPrices(nextPackaging);
+    setPosDeliveryFeeFixed(nextDeliveryFixed);
+    setSettingsDelivery(nextDeliveryFixed);
+    try {
+      localStorage.setItem('otragh_packaging_prices', JSON.stringify(nextPackaging));
+      localStorage.setItem('otragh_pos_delivery_fee', String(nextDeliveryFixed));
+    } catch {}
 
     setSettings({
       name: settingsName,

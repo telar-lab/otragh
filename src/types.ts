@@ -503,6 +503,7 @@ export interface StoreSettings {
   address: string;
   workingHours: string;
   deliveryFee: number;
+  packagingPrices?: { none: number; simple: number; special: number };
   taxPercent: number;
   isStoreOpen?: boolean; // Store opening/closing controller
   dailyCapacity?: number; // Daily order capacity limit (0 means capacity full)

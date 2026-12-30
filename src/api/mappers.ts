@@ -40,6 +40,7 @@ export function mapApiStoreSettings(settings: ApiStoreSettings): StoreSettings {
     address: settings.address ?? '',
     workingHours: settings.working_hours ?? '',
     deliveryFee: settings.delivery_fee,
+    packagingPrices: settings.packaging_prices ?? { none: 0, simple: 50000, special: 150000 },
     taxPercent: 0,
     isStoreOpen: settings.is_open && settings.online_ordering_enabled,
     dailyCapacity: settings.daily_capacity ?? undefined,

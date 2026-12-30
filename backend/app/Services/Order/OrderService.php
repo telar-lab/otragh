@@ -25,6 +25,7 @@ use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
 use App\Models\SalesChannel;
+use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CatalogCache;
@@ -229,7 +230,8 @@ final class OrderService
         $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
         $deliveryType = ($input['delivery_type'] ?? 'pickup') === 'delivery' ? 'delivery' : 'pickup';
         $packagingType = in_array($input['packaging_type'] ?? 'none', ['none', 'simple', 'special'], true) ? ($input['packaging_type'] ?? 'none') : 'none';
-        $packagingFee = $packagingType === 'none' ? 0 : max(0, (int) ($input['packaging_fee'] ?? 0));
+        $packagingPrices = StoreSetting::query()->first()->packaging_prices ?? ['none' => 0, 'simple' => 50000, 'special' => 150000];
+        $packagingFee = $packagingType === 'none' ? 0 : max(0, (int) ($packagingPrices[$packagingType] ?? 0));
         $deliveryAddress = $deliveryType === 'delivery' ? [
             'label' => $input['delivery_address']['label'] ?? 'تحویل',
             'recipient_name' => $input['delivery_address']['recipient_name'],

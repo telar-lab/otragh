@@ -22,6 +22,7 @@ class StoreSettingResource extends JsonResource
             'tax_enabled' => $this->tax_enabled,
             'tax_percent' => $this->tax_percent,
             'delivery_fee' => $this->delivery_fee,
+            'packaging_prices' => $this->packaging_prices ?? ['none' => 0, 'simple' => 50000, 'special' => 150000],
             'free_delivery_enabled' => $this->free_delivery_enabled,
             'free_delivery_minimum_subtotal' => $this->free_delivery_minimum_subtotal,
             'service_area_mode' => $this->service_area_mode->value,
