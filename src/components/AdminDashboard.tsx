@@ -1846,6 +1846,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isStoreOpen, setIsStoreOpen] = useState(settings.isStoreOpen ?? true);
   const [dailyCapacity, setDailyCapacity] = useState<number>(settings.dailyCapacity ?? 50);
   const [customerChurnDays, setCustomerChurnDays] = useState<number>(settings.customerChurnDays ?? 90);
+  const [customerChurnMinOrders, setCustomerChurnMinOrders] = useState<number>(settings.customerChurnMinOrders ?? 3);
   const [settingsDisplayMoneyUnit, setSettingsDisplayMoneyUnit] = useState<MoneyUnit>(resolveDisplayMoneyUnit(settings));
   const [settingsSaveSuccess, setSettingsSaveSuccess] = useState(false);
 
@@ -1858,6 +1859,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setIsStoreOpen(settings.isStoreOpen ?? true);
     setDailyCapacity(settings.dailyCapacity ?? 50);
     setCustomerChurnDays(settings.customerChurnDays ?? 90);
+    setCustomerChurnMinOrders(settings.customerChurnMinOrders ?? 3);
     setSettingsDisplayMoneyUnit(resolveDisplayMoneyUnit(settings));
   }, [settings]);
 
@@ -4422,6 +4424,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           online_ordering_enabled: isStoreOpen,
           daily_capacity: Number(dailyCapacity),
           customer_churn_days: Number(customerChurnDays),
+          customer_churn_min_orders: Number(customerChurnMinOrders),
           display_money_unit: settingsDisplayMoneyUnit,
         });
         setSettings(updated);
@@ -4458,6 +4461,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       isStoreOpen: isStoreOpen,
       dailyCapacity: Number(dailyCapacity),
       customerChurnDays: Number(customerChurnDays),
+      customerChurnMinOrders: Number(customerChurnMinOrders),
       displayMoneyUnit: settingsDisplayMoneyUnit,
     });
     setSettingsSaveSuccess(true);
@@ -4467,15 +4471,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Build lifecycle recency once per order collection. This avoids filtering
   // and sorting the complete order list once for every customer row.
   const latestCompletedPurchaseByCustomer = useMemo(() => {
-    const latest = new Map<string, number>();
+    const latest = new Map<string, { timestamp: number; completedOrders: number }>();
     for (const order of orders) {
       if (order.status !== 'completed') continue;
       const timestamp = parsePersianDateToDate(order.createdAt).getTime();
       if (!Number.isFinite(timestamp)) continue;
-      const keys = [order.customerId ? String(order.customerId) : '', order.customerPhone || ''].filter(Boolean);
+      const keys = [...new Set([order.customerId ? String(order.customerId) : '', order.customerPhone || ''].filter(Boolean))];
       for (const key of keys) {
-        const previous = latest.get(key) ?? 0;
-        if (timestamp > previous) latest.set(key, timestamp);
+        const previous = latest.get(key) ?? { timestamp: 0, completedOrders: 0 };
+        latest.set(key, {
+          timestamp: Math.max(previous.timestamp, timestamp),
+          completedOrders: previous.completedOrders + 1,
+        });
       }
     }
     return latest;
@@ -4485,11 +4492,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // same configured day threshold from a single O(orders) aggregate.
   const isCustomerChurnRisk = (customer: Customer) => {
     if (isApiConnected) return Boolean(customer.isChurnRisk);
-    const lastPurchase = latestCompletedPurchaseByCustomer.get(customer.id)
+    const metrics = latestCompletedPurchaseByCustomer.get(customer.id)
       ?? latestCompletedPurchaseByCustomer.get(customer.phone);
-    if (!lastPurchase) return false;
+    if (!metrics || metrics.completedOrders < customerChurnMinOrders) return false;
     const today = parsePersianDateToDate(getTehranTodayDate()).getTime();
-    return today - lastPurchase > customerChurnDays * 24 * 60 * 60 * 1000;
+    return today - metrics.timestamp > customerChurnDays * 24 * 60 * 60 * 1000;
   };
 
   const filteredCustomers = useMemo(() => {
@@ -4498,7 +4505,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return list.filter(isCustomerChurnRisk);
     }
     return list;
-  }, [customers, customerSearch, crmSearchResults, customerFilter, isApiConnected, latestCompletedPurchaseByCustomer, customerChurnDays]);
+  }, [customers, customerSearch, crmSearchResults, customerFilter, isApiConnected, latestCompletedPurchaseByCustomer, customerChurnDays, customerChurnMinOrders]);
 
   const sortedCustomers = useMemo(() => {
     const list = [...filteredCustomers];
