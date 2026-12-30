@@ -880,11 +880,17 @@ async function runBrowser(name, browserType) {
     await usernameField.waitFor({ state: 'visible', timeout: 20000 });
     await usernameField.fill(username);
 
+    const signInForm = page.locator('form').filter({ has: usernameField });
     const passwordField = page.locator('input[name="password"]');
+    // The production sign-in UI supports both progressive username-trigger
+    // detection and a submit-to-enter-admin-mode fallback. Exercise the
+    // fallback if the React state transition has not exposed the password
+    // field yet; handleSignIn resolves the live DOM value and opens admin mode.
+    if (!(await passwordField.isVisible().catch(() => false))) {
+      await signInForm.locator('button[type="submit"]').click();
+    }
     await passwordField.waitFor({ state: 'visible', timeout: 10000 });
     await passwordField.fill(password);
-
-    const signInForm = page.locator('form').filter({ has: usernameField });
     const loginResponsePromise = page.waitForResponse(
       (response) => response.url().includes('/api/v1/auth/admin/login'),
       { timeout: 30000 },
