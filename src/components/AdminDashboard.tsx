@@ -3002,8 +3002,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ? { ...reorderCust, address: sourceOrder.customerAddress }
       : reorderCust;
 
-    // Focus/restore the destination workspace first. Restoring it after setting
-    // the copied order used to overwrite the new cart with that tab's stale draft.
+    // Reorder replaces the destination POS draft. If the POS workspace has not
+    // been hydrated yet, its one-shot initial restore effect would otherwise run
+    // after this handler and overwrite the copied order with stale local state.
+    initialPosWorkspaceHydratedRef.current = true;
+    setPosDraftRestorePending(false);
+    setPosDraftRestoreBlocked(false);
+    // Focus/restore the destination workspace first, then apply the new draft.
     focusAdminBrowserTab('pos');
 
     setSelectedCustomerId(reorderContext.customerId);
@@ -3033,6 +3038,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosDeliveryFeeError(null);
     setPosPackagingType(reorderContext.packagingType);
     setPosIdempotencyKey(createIdempotencyKey('pos'));
+    setPosWorkspaceHydrated(true);
 
     const reorderNotices = [
       'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت و تخصیص‌های فاکتور قبلی منتقل نشده‌اند؛ وضعیت تسویه و روش پرداخت را دوباره بررسی و تأیید کنید. قیمت گزینه‌ها هنگام ثبت با قیمت جاری منو دوباره محاسبه می‌شود.',
