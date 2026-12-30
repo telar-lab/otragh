@@ -24,6 +24,18 @@ class BusinessMembershipPermissionTest extends TestCase
     }
 
     #[Test]
+    public function user_permission_resolution_matches_membership_suspension_state(): void
+    {
+        [$membership, , $user] = $this->membershipWithPermission();
+
+        $this->assertTrue($user->hasBusinessPermission($membership->business_id, 'orders.view'));
+
+        $membership->forceFill(['suspended_at' => now()])->save();
+
+        $this->assertFalse($user->fresh()->hasBusinessPermission($membership->business_id, 'orders.view'));
+    }
+
+    #[Test]
     public function suspended_at_timestamp_denies_permission_even_if_status_was_not_updated(): void
     {
         [$membership] = $this->membershipWithPermission();
@@ -47,7 +59,7 @@ class BusinessMembershipPermissionTest extends TestCase
     }
 
     /**
-     * @return array{BusinessMembership, Business}
+     * @return array{BusinessMembership, Business, User}
      */
     private function membershipWithPermission(): array
     {
@@ -77,6 +89,6 @@ class BusinessMembershipPermissionTest extends TestCase
         $role->permissions()->attach($permission->id);
         $membership->roles()->attach($role->id);
 
-        return [$membership, $business];
+        return [$membership, $business, $user];
     }
 }
