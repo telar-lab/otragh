@@ -140,8 +140,6 @@ final class BusinessRoleAssignmentService
             ->whereNull('suspended_at')
             ->whereHas('business', static fn ($query) => $query->where('status', 'active'))
             ->whereHas('roles', static fn ($query) => $query->where('staff_roles.key', 'owner'))
-            ->lockForUpdate()
-            ->get(['business_memberships.id'])
             ->count();
     }
 
