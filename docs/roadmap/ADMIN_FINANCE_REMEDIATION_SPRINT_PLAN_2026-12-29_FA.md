@@ -264,3 +264,32 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 - Develop merge SHA `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`, run #52752546813 SUCCESS (all required steps passed).
 - No current overall completion percentage is asserted; previous percentages are historical and superseded. Per-Issue completion requires source, tests, exact-head CI, post-merge CI and applicable Staging acceptance.
 - Authenticated Staging E2E and Staging deployment are not implied by PR-context syntax checks or backend CI.
+
+
+
+---
+
+## Superseding execution snapshot — 2026-12-30 12:57 UTC
+
+**Develop HEAD before this documentation follow-up:** `bc04a2ab2b7854f470821b93025ae81e6b4fc7ea` (PR #426 merged).  
+**PR #426:** exact head `d7e2ecf14e943f3e0a3ea546cfe93138679d3fe5`; Backend Quality #52754223743 SUCCESS. Merge SHA `bc04a2ab2b7854f470821b93025ae81e6b4fc7ea`.  
+**Current follow-up:** PR #428 changes ADR-020 status from Proposed to Accepted design baseline; no runtime behavior or schema changes.  
+**RBAC design:** PR #427 / #372, exact head `57a017b8ed79f222d141f6a3ad49d58b50f38253`; Backend Quality #52754379761 still in progress at snapshot time.
+
+### Sprint 1 status and next execution order
+
+- **#364 — architecture baseline:** design phase accepted in ADR-020. This does not claim that a general ledger, Refund, Adjustment, RegisterCashMovement or multi-business schema is implemented.
+- **#372 — RBAC design:** ADR-021 is proposed in PR #427. It is gated on accepted ADR-020; after exact-head CI and review, finalize the design and then begin backend authorization implementation as a separate test-first PR.
+- **#360 — invoice edits/adjustments:** next runtime implementation after #372 design gate. Existing source still blocks money edits for paid/partially paid invoices and has no independent adjustment model. Implement only after #364/#372 contracts are accepted; preserve original posted Payment rows and use immutable adjustments.
+- **#376 — Refund/Void/Credit separation:** follow #360; separate void, customer credit and actual completed refund. No inference from `refund_method`.
+- **#363 — partial payment/reversal semantics:** revalidate against the new adjustment/refund source-event model; do not duplicate or patch read models ahead of upstream event contracts.
+- **#367 — reporting:** previously closed; reopen only for a proven regression after upstream changes. Reconcile collection/tender and legacy buckets.
+- **#373/#362 — Shift/Z-report and accounting reports:** remain blocked until actual collection/refund/cash-movement events and register attribution exist. Do not derive expected cash from invoice payment intent.
+- **#368 — Customer Statement:** after adjustment/refund and collection event contracts, build one chronological, reconcilable customer ledger view.
+- **#192/#33:** Sprint 0 browser coverage and Staging release/QC remain separate outstanding gates; no package dispatch or behavioral acceptance is claimed.
+
+### Release and safety
+
+- Current `deploy/staging` package manifest identifies source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build run `52346956274`; branch/package commit observed `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. Develop is 55 commits ahead of that source at `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`; Staging is stale and does not contain current reorder/finance fixes.
+- No workflow_dispatch, package approval, deployment, migration, poller/Cron modification or live behavioral QC occurred. Release remains blocked on exact candidate CI, read-only preflight and owner approval bound to the exact package SHA.
+- No real payment/refund, SMS/campaign send, historical backfill or Production mutation. Production and `deploy/production` remain FROZEN / NO TOUCH.
