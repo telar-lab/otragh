@@ -1307,7 +1307,7 @@ paths:
           schema: { type: integer, minimum: 1, default: 25, maximum: 100 }
         - name: sort
           in: query
-          schema: { type: string, enum: [created_at, name, total_orders, total_spent], default: created_at }
+          schema: { type: string, enum: [created_at, name, total_orders, total_spent, last_purchase_at], default: created_at }
         - name: direction
           in: query
           schema: { type: string, enum: [asc, desc], default: desc }
@@ -2210,7 +2210,7 @@ components:
           type: string
     Customer:
       type: object
-      required: [id, phone, membership_code, customer_code, total_orders, total_spent, financial_summary, version]
+      required: [id, phone, membership_code, customer_code, total_orders, total_spent, financial_summary, last_purchase_at, is_churn_risk, version]
       properties:
         id: { type: integer }
         name: { type: string, nullable: true }
@@ -2227,6 +2227,8 @@ components:
         total_spent: { type: integer, description: Legacy counter; not authoritative paid revenue }
         financial_summary:
           $ref: '#/components/schemas/CustomerFinancialSummary'
+        last_purchase_at: { type: string, format: date-time, nullable: true, description: Latest completed order timestamp }
+        is_churn_risk: { type: boolean, description: Derived using the store's configured customer_churn_days threshold }
         version: { type: integer }
     CustomerFinancialSummary:
       type: object
@@ -2343,6 +2345,7 @@ components:
         daily_capacity: { type: integer, nullable: true }
         preorder_enabled: { type: boolean }
         preorder_horizon_days: { type: integer }
+        customer_churn_days: { type: integer, minimum: 14, maximum: 365, default: 90, description: Store-specific completed-purchase inactivity threshold for churn segmentation }
         preorder_slots:
           type: array
           items: { type: string }
