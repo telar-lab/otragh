@@ -1184,8 +1184,67 @@ async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
     noExternalSmsProvider: true,
   }));
 
-  await invoiceModal.getByRole('button', { name: 'بستن پیش‌نمایش', exact: true }).click().catch(() => {});
-  await dossier.getByRole('button').first().click().catch(() => {});
+  await invoiceModal.getByRole('button', { name: 'بستن پیش‌نمایش', exact: true }).click();
+  await dossier.getByRole('button').first().click();
+
+  const voidResponse = await adminApi(page, 'POST', `/api/v1/admin/orders/${order.id}/void`, {
+    reason: 'E2E: verify invoice SMS action is unavailable for voided invoices.',
+  });
+  const voidedOrder = voidResponse.order ?? voidResponse;
+  if (voidedOrder.status !== 'voided') {
+    throw new Error(`${browserName}: synthetic invoice was not voided before the negative UI check.`);
+  }
+
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.location.pathname === '/admin/customers', null, { timeout: 15000 });
+  const refreshedSearch = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...', { exact: true });
+  await refreshedSearch.waitFor({ state: 'visible', timeout: 15000 });
+  await refreshedSearch.fill(customerName);
+  const refreshedCustomerRow = page.locator('tr').filter({ hasText: customerName }).first();
+  await refreshedCustomerRow.waitFor({ state: 'visible', timeout: 20000 });
+  await refreshedCustomerRow.getByRole('button', {
+    name: 'مشاهده سوابق و فاکتورها',
+    exact: true,
+  }).click();
+
+  const refreshedDossierHeading = page.getByRole('heading', {
+    name: 'سوابق خرید و پرونده مشتری',
+    exact: true,
+  });
+  await refreshedDossierHeading.waitFor({ state: 'visible', timeout: 15000 });
+  const refreshedDossier = page.locator('div.fixed.inset-0').filter({ has: refreshedDossierHeading }).last();
+  await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
+  await page.waitForFunction(({ raw, persian }) => {
+    const text = document.body.innerText;
+    return text.includes(raw) || text.includes(persian);
+  }, { raw: String(order.order_number), persian: persianOrderNumber }, { timeout: 15000 });
+
+  await refreshedDossier.getByRole('button', { name: 'چاپ فاکتور', exact: true }).last().click();
+  const voidedInvoiceModal = page.locator('div.fixed.inset-0').last();
+  const voidedInvoiceSmsButtonCount = await voidedInvoiceModal.getByRole('button', {
+    name: 'ارسال پیامکی فاکتور 📱',
+    exact: true,
+  }).count();
+  if (voidedInvoiceSmsButtonCount !== 0) {
+    throw new Error(`${browserName}: voided invoice still exposes the invoice SMS action.`);
+  }
+
+  console.log(JSON.stringify({
+    browser: browserName,
+    scenario: 'invoice-sms-fake-provider',
+    result: 'passed',
+    invoiceUiAction: true,
+    fakeProviderAccepted: true,
+    zeroCost: true,
+    campaignBulkNotUsed: true,
+    smsStatusReflectedInUi: true,
+    voidedInvoiceSmsActionHidden: true,
+    syntheticDataOnly: true,
+    noExternalSmsProvider: true,
+  }));
+
+  await voidedInvoiceModal.getByRole('button', { name: 'بستن پیش‌نمایش', exact: true }).click().catch(() => {});
+  await refreshedDossier.getByRole('button').first().click().catch(() => {});
 }
 
 async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture) {
