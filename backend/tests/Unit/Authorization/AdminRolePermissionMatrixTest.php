@@ -275,5 +275,4 @@ class AdminRolePermissionMatrixTest extends TestCase
             );
         }
     }
-
 }
