@@ -430,7 +430,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setMobileMenuOpen(false);
     restorePosStateRef.current(tabId);
     navigate('/admin/' + section);
-  }, [activeTabId, isNewTabScreen, workspaceTabs]);
+  }, [activeTabId, isNewTabScreen, workspaceTabs, navigate]);
 
   const focusAdminBrowserTab = useCallback((section: AdminTab) => {
     if (!isAdminTabSection(section)) return;
