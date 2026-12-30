@@ -498,15 +498,6 @@ async function verifyPosReorder(page, browserName) {
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
 
-  // Load the customer collection before invoking Reorder so the selected
-  // customer can be resolved from the real Admin customer state.
-  const customerRegion = await openAdminTableRegion(page, {
-    mobile: false,
-    buttonName: 'مدیریت مشتریان',
-    regionLabel: 'فهرست مشتریان',
-  });
-  await customerRegion.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 20000 });
-
   const historyNav = page.getByRole('navigation').getByRole('button', { name: 'سوابق و فیلتر فروش', exact: true });
   await historyNav.waitFor({ state: 'visible', timeout: 15000 });
   await historyNav.click();

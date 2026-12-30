@@ -2919,12 +2919,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       alert(`POS فعلی امکان بازیابی ${fields.join(' و ')} را ندارد. برای جلوگیری از حذف خاموش اطلاعات سفارش مبنا، سفارش مجدد متوقف شد.`);
       return;
     }
-    const reorderCust = customers.find(c => c.id === reorderContext.customerId) ?? null;
+    let reorderCust = customers.find((customer) => customer.id === reorderContext.customerId) ?? null;
+    if (!reorderCust && isApiConnected) {
+      try {
+        // Customer collections are paginated; a valid source-order customer may
+        // not be present in the currently loaded page. Hydrate by ID before
+        // creating the new draft rather than silently losing customer context.
+        reorderCust = await fetchAdminCustomer(reorderContext.customerId);
+      } catch (err) {
+        alert(catalogErrorMessage(err, 'دریافت اطلاعات مشتری سفارش مبنا ناموفق بود؛ سفارش مجدد متوقف شد.'));
+        return;
+      }
+    }
+    if (!reorderCust) {
+      alert('مشتری سفارش مبنا در داده‌های فعلی قابل بازیابی نیست؛ سفارش مجدد متوقف شد.');
+      return;
+    }
     if (reorderContext.deliveryType === 'delivery' && !sourceOrder.customerAddress.trim()) {
       alert('نشانی تحویل سفارش مبنا قابل بازیابی نیست؛ سفارش مجدد متوقف شد.');
       return;
     }
-    const reorderCustomer = reorderCust && reorderContext.deliveryType === 'delivery'
+    const reorderCustomer = reorderContext.deliveryType === 'delivery'
       ? { ...reorderCust, address: sourceOrder.customerAddress }
       : reorderCust;
 
