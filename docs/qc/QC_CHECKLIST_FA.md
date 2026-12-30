@@ -255,3 +255,22 @@ Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 - [ ] در این مرحله هیچ OTP واقعی ارسال نکن؛ ابتدا fake/dry-run یا mock. تست SMS واقعی فقط با شماره تحت کنترل مالک و تأیید صریح همان ارسال.
 - [ ] درخواست recovery برای حساب موجود و ناموجود باید همان encrypted queue job را enqueue کند؛ job برای challenge ساختگی (`user_id=null`) نباید هیچ channel/provider را صدا بزند.
 - [ ] پس از تأیید queue/cache/worker، چند نمونه زمان پاسخ recovery حساب موجود/ناموجود را روی Staging مقایسه کن؛ همسان بودن مسیر enqueue به‌تنهایی اثبات timing equivalence نیست. تا ثبت شواهد، این مورد NOT TESTED/BLOCKED بماند.
+
+## POS UI — Quick Customer, Draft Restore و صدور فاکتور (PAY/POS-UI-01)
+
+**Status:** تعریف سناریو در PR #476؛ هنوز پذیرفته نشده است. فقط Local CI و دیتابیس MySQL موقت.
+
+| ID | کنترل | انتظار | وضعیت |
+|---|---|---|---|
+| POS-UI-01A | ساخت مشتری از Quick Customer modal | POST واقعی UI، پاسخ 201 و شناسه معتبر | Pending exact-head Browser |
+| POS-UI-01B | انتخاب مشتری و آیتم در POS | customer/item واقعی در UI و API قابل تطبیق | Pending |
+| POS-UI-01C | Draft persistence | customer/item/quantity/deferred/idempotency key پس از reload بازیابی شود | Pending |
+| POS-UI-01D | صدور فاکتور از UI | دقیقاً یک Order/Invoice با settlement=deferred، unpaid و paid_amount=0 | Pending |
+| POS-UI-01E | replay | همان idempotency key همان Order را برگرداند؛ Order دوم ساخته نشود | Pending |
+| POS-UI-01F | عدم side effect مالی | Receipt/Allocation/Payment Link صفر؛ provider call صفر | Pending |
+| POS-UI-01G | cleanup | Order مصنوعی cancel؛ Customer و Menu Item مصنوعی archive؛ cleanup error باعث FAIL | Pending |
+| POS-UI-01H | browser matrix | Chromium و Firefox روی Local CI | Pending |
+
+**Evidence status:** Backend Quality #52856231084 FAIL به علت یک high severity production dependency در npm audit؛ Browser #52856231065 در آخرین بررسی IN_PROGRESS. تا PASS هر دو، این matrix NOT ACCEPTED است. Staging Auth #52856231073 فقط auth harness است.
+
+**Safety:** E2E_API_TARGET=Local CI، APP_ENV=testing، fake providers؛ بدون Staging/Production mutation، payment/SMS واقعی، migration، Cron/secret/config change یا deployment.
