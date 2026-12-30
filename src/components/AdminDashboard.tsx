@@ -8080,6 +8080,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
+              <div className="bg-rose-50/60 border border-rose-200/70 rounded-2xl p-4 space-y-2">
+                <label className="block text-[11px] font-black text-rose-900" htmlFor="customer-churn-days">
+                  آستانه تشخیص مشتری در معرض ریزش (روز)
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="customer-churn-days"
+                    type="number"
+                    min={14}
+                    max={365}
+                    step={1}
+                    value={customerChurnDays}
+                    onChange={(e) => setCustomerChurnDays(Math.min(365, Math.max(14, Number(e.target.value) || 14)))}
+                    className="w-28 bg-white border border-rose-200 focus:border-rose-500 rounded-xl py-2 px-3 text-xs font-black text-slate-800 outline-none"
+                  />
+                  <span className="text-[10px] text-rose-800 leading-relaxed">
+                    مشتریانی که حداقل یک سفارش تکمیل‌شده دارند و از آخرین خریدشان بیش از این مدت گذشته باشد، در فهرست «در معرض ریزش» قرار می‌گیرند.
+                  </span>
+                </div>
+                <p className="text-[10px] text-rose-700">مقدار پیش‌فرض ۹۰ روز است؛ بازه مجاز ۱۴ تا ۳۶۵ روز. این تنظیم برای همین فروشگاه اعمال می‌شود.</p>
+              </div>
+
               {/* Display Money Unit Selector */}
               <div className="bg-slate-50 border border-slate-200/85 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="space-y-1 text-right">
