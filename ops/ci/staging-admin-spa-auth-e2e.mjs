@@ -414,34 +414,53 @@ async function verifyPosReorder(page, browserName) {
   if (selectedValues.length === 0) throw new Error('Staging E2E could not select an available option value.');
 
   const optionValueIds = selectedValues.map((value) => Number(value.id));
-  const idempotencyKey = `pos-staging-reorder-e2e-${customer.id}-${candidate.id}-${optionValueIds.join('-')}`;
-  const createResult = await stagingApi(page, 'POST', '/api/v1/admin/orders', {
-    customer_id: Number(customer.id),
-    items: [{
-      menu_item_id: Number(candidate.id),
-      quantity: 1,
-      options: optionValueIds.map((value_id) => ({ value_id })),
-    }],
-    payment_method: 'pos',
-    settlement_terms: 'deferred',
-    initial_payment: 0,
-    delivery_type: 'delivery',
-    delivery_fee: 0,
-    packaging_type: 'simple',
-    delivery_address: {
-      label: 'E2E',
-      recipient_name: customerName,
-      recipient_phone: customerPhone,
-      address_line: 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh',
-    },
-  }, idempotencyKey);
-  let sourceOrder = createResult.order ?? createResult;
-  if (!sourceOrder.id || !sourceOrder.order_number) {
-    throw new Error(`Staging E2E order creation returned an invalid response: ${JSON.stringify(createResult).slice(0, 1200)}`);
+  const expectedAddress = 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh';
+  const existingOrders = await stagingApi(
+    page,
+    'GET',
+    `/api/v1/admin/orders?customer_id=${customer.id}&status=cancelled&per_page=100`,
+  );
+  let sourceOrder = (Array.isArray(existingOrders) ? existingOrders : []).find((order) => {
+    const existingIds = (order.items?.[0]?.options || []).map((option) => Number(option.value_id)).sort((a, b) => a - b);
+    const expectedIds = [...optionValueIds].sort((a, b) => a - b);
+    return order.items?.length === 1
+      && Number(order.items[0].menu_item_id) === Number(candidate.id)
+      && JSON.stringify(existingIds) === JSON.stringify(expectedIds)
+      && order.delivery_type === 'delivery'
+      && order.packaging_type === 'simple'
+      && order.delivery_address?.address_line === expectedAddress;
+  });
+
+  if (!sourceOrder) {
+    const idempotencyKey = `pos-staging-reorder-e2e-${customer.id}-${candidate.id}-${optionValueIds.join('-').slice(0, 50)}`;
+    const createResult = await stagingApi(page, 'POST', '/api/v1/admin/orders', {
+      customer_id: Number(customer.id),
+      items: [{
+        menu_item_id: Number(candidate.id),
+        quantity: 1,
+        options: optionValueIds.map((value_id) => ({ value_id })),
+      }],
+      payment_method: 'pos',
+      settlement_terms: 'deferred',
+      initial_payment: 0,
+      delivery_type: 'delivery',
+      delivery_fee: 0,
+      packaging_type: 'simple',
+      delivery_address: {
+        label: 'E2E',
+        recipient_name: customerName,
+        recipient_phone: customerPhone,
+        address_line: expectedAddress,
+      },
+    }, idempotencyKey);
+    sourceOrder = createResult.order ?? createResult;
+    if (!sourceOrder.id || !sourceOrder.order_number) {
+      throw new Error(`Staging E2E order creation returned an invalid response: ${JSON.stringify(createResult).slice(0, 1200)}`);
+    }
   }
+
   const currentOrderResponse = await stagingApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
   sourceOrder = currentOrderResponse.order ?? currentOrderResponse;
-
   if (sourceOrder.status !== 'cancelled' && sourceOrder.status !== 'voided') {
     await stagingApi(page, 'POST', `/api/v1/admin/orders/${sourceOrder.id}/transitions`, {
       to_status: 'cancelled',
