@@ -1,3 +1,16 @@
+## آخرین تحویل Otragh — 2026-12-30 16:47 UTC
+
+- **Develop HEAD:** `a6c599dbad021a3d1cc8165b99e5fe4c2ea773ee`; PRهای #450، #451 و #452 ادغام شده‌اند.
+- **PR #450:** OTP debug retrieval فقط در Local/Testing و با token مجاز؛ تست‌های invalid-token و 404 در Staging/Production. Merge SHA: `f50f44549e8fb2f07abf820bc7403267ab99568f`. Exact-head `7bea196034b48004457ccba0ceb54cb0df8cb970`: Backend Quality #52789617471 PASS و Local Browser E2E #52789617157 PASS.
+- **PR #451:** Customer OTP Browser E2E با دو fixture مصنوعی مستقل. Merge SHA: `50c375e50eb7961d13a10811c5a1fc0e1642cb89`. Exact-head `3de4e4a69c82d0ce4ba92920c94ec54b3af9bdd8`: Backend Quality #52792475829 PASS (514 tests / 3,303 assertions + MySQL/InnoDB gates)؛ Local Admin + Customer E2E #52792475683 PASS در Chromium/Firefox؛ harness #52792475487 و runner policy #52792475599 PASS.
+- **PR #452:** تفکیک پروفایل Local `full` از Staging `auth-session`. Merge SHA و Develop HEAD: `a6c599dbad021a3d1cc8165b99e5fe4c2ea773ee`. Exact-head `d32ab147f2247da1d8e66211d3a7ef7084f912b8`: Backend #52793790511، Local Browser #52793790392 و Staging harness #52793790377 PASS.
+- **Post-merge Develop:** Backend Quality #52794380035 PASS؛ Local Admin + Customer Browser E2E #52794380125 PASS؛ Staging Admin Auth #52794380150 PASS. Local OTP scenario در Chromium و Firefox PASS؛ Staging `auth-session` در Chromium و Firefox PASS و Customer OTP Debug API را اجرا نمی‌کند.
+- رگرسیون ثبت‌شده: اجرای Staging Auth پس از #451 در #52793126617 به‌علت اجرای ناخواسته Customer OTP در پروفایل `auth-session` fail شد. #452 فراخوانی OTP را فقط به `scenarioProfile === 'full'` محدود کرد؛ اجرای Post-merge جدید #52794380150 این مرزبندی را تأیید کرد.
+- **وضعیت Issue #192:** Customer OTP login/claim و browser acceptance محلی تکمیل شده‌اند؛ Issue همچنان OPEN. باقی‌مانده: customer account/profile UI، storefront checkout exactly-once، guest-cart persistence/merge طبق scope ثبت‌شده، Payment Link/Sandbox callback، SMS Mock acceptance و Firefox warm-profile release transition. سایر جریان‌های invoice/customer/catalog و Release identity نیز باید در trancheهای مستقل پوشش داده شوند.
+- **Staging/Production:** اجرای محدود Staging Admin Auth فقط Runtime auth/session را تأیید می‌کند، نه QC کامل محصول یا Release SHA جدید. هیچ package dispatch/deploy/migration، پرداخت یا SMS واقعی انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+- **Next:** ادامه Issue #192 از Customer account/profile و Checkout exactly-once با تست‌اول و exact-SHA CI؛ سپس Payment Link/Sandbox و SMS Mock. Issue #33 جداگانه و باز می‌ماند.
+
+---
 ## آخرین تحویل Otragh — 2026-12-30 15:31 UTC
 
 - **Develop HEAD:** f16002cfc132c54b02e93b50e67d9f385e009be2؛ PR #448 با موفقیت ادغام شد.
