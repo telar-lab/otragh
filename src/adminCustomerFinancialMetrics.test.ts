@@ -43,7 +43,7 @@ test('customer churn uses server lifecycle fields online and a single-pass recen
 
 test('customer directory exposes the last completed purchase date and sortable lifecycle field', () => {
   assert.match(dashboardSource, /toggleCustomerSort\('lastPurchaseAt'\)/);
-  assert.match(dashboardSource, /cust\.lastPurchaseAt \? formatOrderDateTime\(cust\.lastPurchaseAt\)/);
+  assert.match(dashboardSource, /cust\.lastPurchaseAt \? formatPersianOrderDateTime\(cust\.lastPurchaseAt\)/);
   const adminCustomersSource = readFileSync(new URL('./api/adminCustomers.ts', import.meta.url), 'utf8');
   assert.match(adminCustomersSource, /last_purchase_at\?: string \| null/);
   assert.match(adminCustomersSource, /is_churn_risk\?: boolean/);
