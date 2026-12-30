@@ -1143,22 +1143,31 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
       state: 'visible',
       timeout: 15000,
     });
-    let categoryRow = categoryModal.getByText(categoryName, { exact: true }).locator('xpath=../..');
-    await categoryRow.getByRole('button', { name: 'ویرایش', exact: true }).click();
-    await categoryRow.locator('input[type="text"]').first().fill(renamedCategoryName);
+    const categoryEditButton = categoryModal
+      .getByText(categoryName, { exact: true })
+      .locator('xpath=../..')
+      .getByRole('button', { name: 'ویرایش', exact: true });
+    await categoryEditButton.click();
+    await categoryModal.locator('input[type="text"]').last().fill(renamedCategoryName);
 
     await waitForMutation(
       'PATCH',
       '/api/v1/admin/menu/categories/' + categoryId,
       200,
       async () => {
-        await categoryRow.getByRole('button', { name: 'ذخیره', exact: true }).click();
+        await categoryModal.getByRole('button', { name: 'ذخیره', exact: true }).click();
       },
     );
     await categoryModal.getByText(renamedCategoryName, { exact: true }).waitFor({
       state: 'visible',
       timeout: 15000,
     });
+    const persistedCategories = await adminApi(page, 'GET', '/api/v1/admin/menu/categories?per_page=100&page=1');
+    const persistedCategory = (Array.isArray(persistedCategories) ? persistedCategories : [])
+      .find((category) => Number(category.id) === categoryId);
+    if (!persistedCategory || persistedCategory.name !== renamedCategoryName) {
+      throw new Error(browserName + ': renamed category did not persist in the Admin API.');
+    }
     await categoryModal.getByRole('button', { name: 'بستن', exact: true }).click();
 
     await page.getByRole('button', { name: 'تعریف غذای جدید منو', exact: true }).click();
@@ -1230,6 +1239,7 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
       || unavailableAdminItem.is_available !== false
       || unavailableAdminItem.archived_at !== null
       || unavailableAdminItem.description !== 'Updated synthetic catalog description.'
+      || Number(unavailableAdminItem.price) <= Number(initialAdminItem.price)
     ) {
       throw new Error(browserName + ': unavailable item was not retained with updated fields in the Admin catalog.');
     }
