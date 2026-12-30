@@ -10,9 +10,11 @@ use App\Models\Payment;
 use App\Models\PaymentAttempt;
 use App\Models\SalesChannel;
 use App\Models\User;
+use App\Services\Payment\PaymentService;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\ApiTestCase;
 
 class FakePaymentLinkCallbackTest extends ApiTestCase
@@ -122,8 +124,25 @@ class FakePaymentLinkCallbackTest extends ApiTestCase
         $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
             ->assertNotFound();
 
+        try {
+            app(PaymentService::class)->handleFakeCallback('12345678901');
+            $this->fail('Fake callback service must reject Staging even when the driver is fake.');
+        } catch (NotFoundHttpException) {
+            $this->assertTrue(true);
+        }
+
+        $this->app->detectEnvironment(fn (): string => 'testing');
+        config(['app.env' => 'testing', 'otragh.payment.driver' => 'zibal']);
+
+        try {
+            app(PaymentService::class)->handleFakeCallback('12345678901');
+            $this->fail('Fake callback service must reject a non-fake driver.');
+        } catch (NotFoundHttpException) {
+            $this->assertTrue(true);
+        }
+
         $this->app->detectEnvironment(fn (): string => 'production');
-        config(['app.env' => 'production']);
+        config(['app.env' => 'production', 'otragh.payment.driver' => 'fake']);
 
         $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
             ->assertNotFound();

@@ -12,7 +12,7 @@ final class FakePaymentProvider implements PaymentProvider
 {
     public function requestPayment(int $amountTomans, string $orderId, string $description, string $callbackUrl, ?string $mobile = null): array
     {
-        $authority = (string) random_int(10000000000, 99999999999);
+        $authority = (string) random_int(100000000000000000, 999999999999999999);
         $separator = str_contains($callbackUrl, '?') ? '&' : '?';
 
         return [

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 final class PaymentService
@@ -340,6 +341,10 @@ final class PaymentService
         ?int $paymentLinkId = null,
         ?string $paymentLinkSignature = null,
     ): array {
+        if (! app()->environment(['local', 'testing']) || (string) config('otragh.payment.driver') !== 'fake') {
+            throw new NotFoundHttpException('Fake payment callback is unavailable.');
+        }
+
         if (preg_match('/^[0-9]{11,64}$/D', $trackId) !== 1) {
             throw new HttpException(404, 'Invalid fake payment track ID.');
         }
@@ -386,7 +391,7 @@ final class PaymentService
             ->where('track_id', $trackId)
             ->firstOrFail();
 
-        $result = $this->processCallbackEvent($event, $provider);
+        $result = $this->processCallbackEvent($event);
 
         return [
             ...$result,
@@ -406,7 +411,7 @@ final class PaymentService
             })
             ->orderBy('id')
             ->get()
-            ->each(fn (PaymentCallbackEvent $event) => $this->processCallbackEvent($event, $provider));
+            ->each(fn (PaymentCallbackEvent $event) => $this->processCallbackEvent($event));
     }
 
     public function pendingLinkCallbackRedirectUrl(int $paymentLinkId, string $trackId): ?string
@@ -448,9 +453,9 @@ final class PaymentService
     /**
      * @return array{payment: ?Payment, outcome: string}
      */
-    private function processCallbackEvent(PaymentCallbackEvent $event, string $provider = 'zibal'): array
+    private function processCallbackEvent(PaymentCallbackEvent $event): array
     {
-        $payment = Payment::query()->where('authority', $event->track_id)->where('provider', $provider)->first();
+        $payment = Payment::query()->where('authority', $event->track_id)->where('provider', $event->provider)->first();
         if ($payment === null) {
             return ['payment' => null, 'outcome' => 'queued'];
         }
@@ -525,7 +530,7 @@ final class PaymentService
             ];
         }
 
-        $result = $this->completeCallback($event->track_id, false, 'Provider returned non-OK status.', $provider);
+        $result = $this->completeCallback($event->track_id, false, 'Provider returned non-OK status.', $event->provider);
         $terminal = in_array($result['outcome'], ['paid', 'failed', 'already_paid', 'review_required'], true)
             || ($result['payment'] !== null && ! in_array(
                 $result['payment']->status,
