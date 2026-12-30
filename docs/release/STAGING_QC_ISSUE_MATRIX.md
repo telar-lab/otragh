@@ -579,3 +579,16 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 
 ### Current disposition
 **BLOCKED — NOT READY TO DEPLOY STAGING OR PRODUCTION.** First obtain green exact-head Backend quality CI for PR #218, merge only after that result, verify post-merge Develop CI, then complete owner-controlled Staging package/preflight/approval/runtime/QC. Production follows only after complete Staging acceptance and exact-SHA promotion.
+
+
+---
+
+## 2026-12-30 — Browser E2E environment boundary (#192)
+
+- **Local PR CI:** `.github/workflows/local-admin-browser-e2e.yml` runs the Admin SPA against a local Laravel API and per-job ephemeral MySQL. It uses synthetic Admin/customer/catalog data and fake payment/SMS drivers. This is the routine PR Browser E2E gate and does not receive Staging credentials.
+- **Protected Staging E2E:** `.github/workflows/staging-admin-spa-auth-e2e.yml` remains a separate trusted-Develop workflow. PR events run syntax validation only; credentialed browser tests never execute proposed PR code.
+- **What local PASS proves:** browser behavior against the exact PR SHA and local backend/frontend stack. It does not prove that the deployed Staging package has that SHA, that migrations have run there, or that live payment/SMS providers work.
+- **What Staging PASS proves:** only the explicitly named scenario against the exact deployed Staging package and protected credentials. It does not imply full product QC or Production acceptance.
+- Failure screenshots from Local CI may be uploaded only when they contain synthetic test data. No raw HAR, Cookie, Session/XSRF Token, OTP, Authorization Header, PII or Playwright Trace may be retained.
+- Current #192 local workflow is a first foundation tranche; invoice/customer/catalog browser lifecycle, customer OTP/account, guest-cart merge, exactly-once checkout, payment-link mock/sandbox, SMS mock and full release identity coverage remain open.
+- No Staging package dispatch/deployment is authorized by this test PR. Issue #33 remains the separate owner-controlled release gate; Production remains FROZEN / NO TOUCH.

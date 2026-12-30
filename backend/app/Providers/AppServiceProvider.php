@@ -83,7 +83,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(StoreSetting::class, StoreSettingPolicy::class);
 
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(120)->by($request->ip());
+            return Limit::perMinute(max(1, (int) config('otragh.api.rate_limit_per_minute', 120)))->by($request->ip());
         });
 
         RateLimiter::for('login', function (Request $request) {
