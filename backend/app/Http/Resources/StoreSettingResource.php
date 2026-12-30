@@ -32,6 +32,7 @@ class StoreSettingResource extends JsonResource
             'preorder_enabled' => $this->preorder_enabled,
             'preorder_horizon_days' => $this->preorder_horizon_days,
             'customer_churn_days' => $this->customer_churn_days ?? 90,
+            'customer_churn_min_orders' => $this->customer_churn_min_orders ?? 3,
             'preorder_slots' => $this->preorder_slots ?? [],
             'preorder_cutoffs' => $this->preorder_cutoffs,
             'preorder_capacities' => $this->preorder_capacities,
