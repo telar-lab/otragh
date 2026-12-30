@@ -972,7 +972,7 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
 
   try {
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(() => /^\\/admin(?:\\/[a-z]+)?$/.test(window.location.pathname), null, { timeout: 20000 });
+    await page.waitForFunction(() => /^\/admin(?:\/[a-z]+)?$/.test(window.location.pathname), null, { timeout: 20000 });
 
     // Open the customer dossier from the real Admin navigation. This test
     // starts before the table-scroller scenarios, so the shell is at the top.
