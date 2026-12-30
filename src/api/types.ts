@@ -117,6 +117,7 @@ export interface ApiStoreSettings {
   preorder_enabled: boolean;
   preorder_horizon_days: number;
   customer_churn_days: number;
+  customer_churn_min_orders: number;
   preorder_slots?: Array<{ id: string; label: string; start_time: string; end_time: string }>;
   status_message?: string | null;
   version?: number;
