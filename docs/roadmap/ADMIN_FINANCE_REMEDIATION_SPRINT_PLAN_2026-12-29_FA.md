@@ -388,3 +388,10 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - PR #436 اصلاح race را در handleAdminReorder اضافه کرده است؛ head `ec42a3974d8cdae91664e267b77ed08f527aa9d9`; Backend Quality #52758751968 در حال اجرا.
 - شرط پذیرش #378: exact-head quality موفق، merge، سپس اجرای مجدد local Chromium/Firefox روی Develop جدید و PASS سناریوی Reorder. شکست فعلی به‌عنوان رگرسیون واقعی کد ثبت شده، نه Staging version gate.
 - #192 نیز هنوز کامل نیست؛ PR #430 فقط foundation است و سناریوهای Invoice/Customer/Catalog/Checkout/Payment Link/SMS در فازهای بعدی باقی‌اند.
+
+
+### RBAC quality-gate correction — 2026-12-30 13:24 UTC
+
+- PR #433 Backend Quality on head `134ee154a3c63759825fddb6e81f1f713157ba6d` passed the 482-test / 3,198-assertion backend suite but failed the MySQL idempotency gate because MySQL limits identifier names to 64 characters and the generated pivot unique index name exceeded that limit.
+- Fixed in migration with explicit short index name `bm_role_unique`, commit `5818f92003427cf7b887f16e5c74948807a35ded`. Exact-head run #52758943987 is in progress.
+- #372 stays OPEN; no merge until full exact-head MySQL/InnoDB and remaining quality gates pass.
