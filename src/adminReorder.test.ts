@@ -7,25 +7,28 @@ const start = dashboardSource.indexOf('const handleAdminReorder = async (order: 
 const end = dashboardSource.indexOf('// Today\'s EOD data calculated from active in-memory orders', start);
 const handler = dashboardSource.slice(start, end);
 
-test('reorder focuses the destination POS tab before applying the restored invoice draft', () => {
+test('reorder persists the complete draft to the destination POS tab before applying it', () => {
   assert.ok(start >= 0 && end > start, 'the reorder handler must remain discoverable');
-  assert.ok(
-    handler.indexOf("focusAdminBrowserTab('pos')") < handler.indexOf('setPosCart(reordered)'),
-    'POS tab restoration must happen before the copied customer and cart are applied',
-  );
+  const focusIndex = handler.indexOf("const targetPosTabId = focusAdminBrowserTab('pos')");
+  const persistIndex = handler.indexOf('posInstancesRef.current = setPosInstance(posInstancesRef.current, targetPosTabId, reorderedPosState)');
+  const applyIndex = handler.indexOf('applyPosInstanceState(targetPosTabId, reorderedPosState)');
+  assert.ok(focusIndex >= 0, 'reorder must resolve the destination POS tab');
+  assert.ok(persistIndex > focusIndex, 'the complete draft must be stored under the destination tab id');
+  assert.ok(applyIndex > persistIndex, 'the same persisted snapshot must then be applied to the live POS editor');
 });
 
-test('reorder starts a fresh POS invoice and does not inherit old settlement or campaign state', () => {
-  assert.match(handler, /setPosIdempotencyKey\(createIdempotencyKey\('pos'\)\)/);
-  assert.match(handler, /setPosPaymentMethod\(preserveSnappfood \? 'online' : 'pos'\)/);
-  assert.match(handler, /setPosDeferredSettlement\(!preserveSnappfood\)/);
-  assert.doesNotMatch(handler, /setPosPaymentMethod\(sourceOrder\.paymentMethod\)/);
-  assert.match(handler, /setPosInitialPayment\(0\)/);
-  assert.match(handler, /setPosCouponCode\(''\)/);
-  assert.match(handler, /setPosIsSnappfood\(preserveSnappfood\)/);
-  assert.match(handler, /setPosDeliveryType\(reorderContext\.deliveryType\)/);
-  assert.match(handler, /setPosDeliveryFee\(reorderContext\.deliveryFee\)/);
-  assert.match(handler, /setPosPackagingType\(reorderContext\.packagingType\)/);
+test('reorder creates a fresh unpaid POS snapshot without inheriting old settlement or campaign state', () => {
+  assert.match(handler, /const reorderedPosState: PosInstanceState = \{/);
+  assert.match(handler, /idempotencyKey: createIdempotencyKey\('pos'\)/);
+  assert.match(handler, /paymentMethod: preserveSnappfood \? 'online' : 'pos'/);
+  assert.match(handler, /deferredSettlement: !preserveSnappfood/);
+  assert.doesNotMatch(handler, /paymentMethod: sourceOrder\.paymentMethod/);
+  assert.match(handler, /initialPayment: 0/);
+  assert.match(handler, /couponCode: ''/);
+  assert.match(handler, /isSnappfood: preserveSnappfood/);
+  assert.match(handler, /deliveryType: reorderContext\.deliveryType/);
+  assert.match(handler, /deliveryFee: reorderContext\.deliveryFee/);
+  assert.match(handler, /packagingType: reorderContext\.packagingType/);
 });
 
 
