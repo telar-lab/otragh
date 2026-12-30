@@ -90,6 +90,20 @@ class AdminRolePermissionMatrixTest extends TestCase
     }
 
     #[Test]
+    public function cashier_and_customer_service_do_not_receive_sensitive_customer_financial_fields(): void
+    {
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::Cashier, AdminPermission::CustomersFinancialView),
+        );
+        $this->assertTrue(
+            AdminRolePermissionMatrix::allows(AdminRole::CustomerService, AdminPermission::CustomersSupportView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::CustomerService, AdminPermission::CustomersFinancialView),
+        );
+    }
+
+    #[Test]
     public function auditor_viewer_has_no_write_or_approval_permissions(): void
     {
         $writePermissions = [
