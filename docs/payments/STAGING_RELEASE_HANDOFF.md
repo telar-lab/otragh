@@ -1,3 +1,15 @@
+## پذیرش Exact-code CI اصلاح Fake Payment Link — 2026-12-30 19:43 UTC
+
+- PR #463 code/test baseline: `1a0704d0bcc5c35e281c4fa487118ae113c5253a`.
+- Backend Quality #52825347027: PASS (28/28).
+- Local Browser E2E #52825346887: PASS در Chromium و Firefox؛ سناریوی fake callback در هر دو مرورگر Payment و PaymentLink را settle کرد، public/Admin state را یکسان نشان داد و replay بدون Payment تکراری بود. سناریوی amount_changed نیز در هر دو مرورگر PASS شد.
+- Staging Auth harness #52825346866: PASS؛ credentialed Staging job عمداً SKIPPED است و این نتیجه Runtime/Business QC نیست.
+- GitHub-hosted runner policy step در Browser job PASS شد. هیچ workflow file در PR تغییر نکرد.
+- Diagnostics قبل از log شدن opaque token مسیرهای Payment Link را redact می‌کند.
+- Issue #458 هنوز برای post-merge Develop CI باز است؛ هیچ Staging deploy/mutation یا Production operation انجام نشده. Production FROZEN / NO TOUCH.
+
+---
+
 ## Hardening حریم خصوصی Diagnostics در PR #463 — 2026-12-30
 
 - ممیزی logهای failure در Run #52822789981 نشان داد trace مرورگر می‌تواند token opaque لینک پرداخت را به‌صورت بخشی از pathname چاپ کند.
