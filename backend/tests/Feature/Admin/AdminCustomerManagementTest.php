@@ -486,4 +486,57 @@ class AdminCustomerManagementTest extends ApiTestCase
 
         $this->assertNotNull($response->json('data.0.sms_marketing_consent_at'));
     }
+
+    public function test_customer_lifecycle_uses_store_threshold_and_server_derived_last_purchase_metrics(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $settings = StoreSetting::factory()->create(['version' => 1]);
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson('/api/v1/admin/settings', [
+                'version' => 1,
+                'customer_churn_days' => 60,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.customer_churn_days', 60);
+
+        $recent = Customer::factory()->create(['name' => 'Recent lifecycle customer']);
+        $stale75 = Customer::factory()->create(['name' => 'Stale seventy five days']);
+        $stale120 = Customer::factory()->create(['name' => 'Stale one hundred twenty days']);
+        $this->createOrderAt($recent, $channel, now('UTC')->subDays(30));
+        $this->createOrderAt($stale75, $channel, now('UTC')->subDays(75));
+        $this->createOrderAt($stale120, $channel, now('UTC')->subDays(120));
+
+        $all = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?sort=last_purchase_at&direction=desc&per_page=100');
+        $all->assertOk();
+
+        $recentRow = collect($all->json('data'))->firstWhere('id', $recent->id);
+        $stale75Row = collect($all->json('data'))->firstWhere('id', $stale75->id);
+        $stale120Row = collect($all->json('data'))->firstWhere('id', $stale120->id);
+
+        $this->assertNotNull($recentRow);
+        $this->assertNotNull($stale75Row);
+        $this->assertNotNull($stale120Row);
+        $this->assertFalse($recentRow['is_churn_risk']);
+        $this->assertTrue($stale75Row['is_churn_risk']);
+        $this->assertTrue($stale120Row['is_churn_risk']);
+        $this->assertNotNull($stale75Row['last_purchase_at']);
+
+        $churn = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?segment=churn&sort=last_purchase_at&direction=desc&per_page=100');
+        $churnIds = collect($churn->json('data'))->pluck('id')->all();
+
+        $this->assertContains($stale75->id, $churnIds);
+        $this->assertContains($stale120->id, $churnIds);
+        $this->assertNotContains($recent->id, $churnIds);
+        $this->assertSame([$stale75->id, $stale120->id], array_values(array_intersect(
+            [$stale75->id, $stale120->id],
+            $churnIds,
+        )));
+        $this->assertSame(60, $settings->fresh()->customer_churn_days);
+    }
+
 }
