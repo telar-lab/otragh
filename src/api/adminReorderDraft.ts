@@ -1,4 +1,4 @@
-import type { Order } from '../types';
+import type { Order, OrderItemOptionSnapshot } from '../types';
 
 interface AdminReorderContextBase {
   customerId: string;
@@ -51,4 +51,87 @@ export function buildAdminReorderContext(order: Pick<Order,
   }
 
   return { ...base, fulfillmentRestorable: false, deliveryType, packagingType };
+}
+
+export interface CurrentReorderOptionGroup {
+  id: number | string;
+  name: string;
+  key: string;
+  is_required: boolean;
+  min_selections: number;
+  max_selections: number;
+  values: Array<{ id: number | string; name: string; is_available: boolean; price_delta: number }>;
+}
+
+export interface ReorderOptionSnapshot {
+  optionId: number;
+  valueId: number;
+}
+
+/**
+ * Validate the historical selection against the live menu definition.
+ * A reorder is blocked instead of silently dropping a removed value or
+ * producing a draft that cannot pass the server's current option rules.
+ */
+export function validateReorderOptionSelection(
+  snapshots: ReorderOptionSnapshot[],
+  currentGroups: CurrentReorderOptionGroup[],
+): string[] {
+  const errors: string[] = [];
+  const selectedByGroup = new Map<number, Set<number>>();
+
+  for (const snapshot of snapshots) {
+    const group = currentGroups.find((candidate) => Number(candidate.id) === snapshot.optionId);
+    if (!group) {
+      errors.push(`option-group-${snapshot.optionId}-missing`);
+      continue;
+    }
+    const value = group.values.find((candidate) => Number(candidate.id) === snapshot.valueId);
+    if (!value || !value.is_available) {
+      errors.push(`option-value-${snapshot.valueId}-unavailable`);
+      continue;
+    }
+    const selected = selectedByGroup.get(snapshot.optionId) ?? new Set<number>();
+    if (selected.has(snapshot.valueId)) {
+      errors.push(`option-value-${snapshot.valueId}-duplicated`);
+      continue;
+    }
+    selected.add(snapshot.valueId);
+    selectedByGroup.set(snapshot.optionId, selected);
+  }
+
+  for (const group of currentGroups) {
+    const count = selectedByGroup.get(Number(group.id))?.size ?? 0;
+    const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
+    const maximum = Number(group.max_selections);
+    if (count < minimum) errors.push(`option-group-${group.id}-below-minimum`);
+    if (count > maximum) errors.push(`option-group-${group.id}-above-maximum`);
+  }
+
+  return errors;
+}
+
+/** Resolve the selected IDs to current server-authored labels and price deltas. */
+export function reconcileReorderOptionSelection(
+  snapshots: ReorderOptionSnapshot[],
+  currentGroups: CurrentReorderOptionGroup[],
+): { errors: string[]; options: OrderItemOptionSnapshot[] } {
+  const errors = validateReorderOptionSelection(snapshots, currentGroups);
+  if (errors.length > 0) return { errors, options: [] };
+
+  return {
+    errors: [],
+    options: snapshots.map((snapshot) => {
+      const group = currentGroups.find((candidate) => Number(candidate.id) === snapshot.optionId)!;
+      const value = group.values.find((candidate) => Number(candidate.id) === snapshot.valueId)!;
+      return {
+        optionId: snapshot.optionId,
+        valueId: snapshot.valueId,
+        optionKey: group.key,
+        optionName: group.name,
+        valueName: value.name,
+        priceDelta: Number(value.price_delta),
+      };
+    }),
+  };
 }

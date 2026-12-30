@@ -84,6 +84,24 @@ export interface ApiMenuCategory {
   background_color?: string;
 }
 
+export interface ApiMenuItemOptionValue {
+  id: number | string;
+  name: string;
+  price_delta: number;
+  is_available: boolean;
+}
+
+export interface ApiMenuItemOptionGroup {
+  id: number | string;
+  name: string;
+  key: string;
+  selection_type: 'single' | 'multiple' | string;
+  is_required: boolean;
+  min_selections: number;
+  max_selections: number;
+  values: ApiMenuItemOptionValue[];
+}
+
 export interface ApiMenuItem {
   id: number | string;
   category_id: number | string;
@@ -99,6 +117,7 @@ export interface ApiMenuItem {
   available_quantity?: number;
   version?: number;
   media?: ApiMedia | null;
+  option_groups?: ApiMenuItemOptionGroup[];
 }
 
 export interface ApiStoreSettings {

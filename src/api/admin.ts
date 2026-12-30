@@ -3,7 +3,7 @@ import { ApiError, apiDelete, apiGet, apiGetWithMeta, apiPatch, apiPost, ensureC
 import { fetchMe } from './session';
 import { confirmAdminSession } from './sessionBootstrap';
 import { mapApiCategory, mapApiMenuItem, mapApiStoreSettings } from './mappers';
-import type { ApiMedia, ApiMenuCategory, ApiMenuItem, ApiStoreSettings, ApiUser } from './types';
+import type { ApiMedia, ApiMenuCategory, ApiMenuItem, ApiMenuItemOptionGroup, ApiStoreSettings, ApiUser } from './types';
 import type { Category, MenuItem, StoreSettings, User } from '../types';
 
 interface AdminLoginResponse {
@@ -180,6 +180,24 @@ export async function fetchAdminMenuItems(): Promise<MenuItem[]> {
   } while (page <= lastPage);
 
   return items.map(mapApiMenuItem);
+}
+
+/**
+ * Fetches one current Admin catalog item including its authoritative option groups.
+ * Reorder uses this endpoint to reject snapshots that reference removed/disabled
+ * values or no longer satisfy the current required selection rules.
+ */
+export async function fetchAdminMenuItemDetails(id: string): Promise<ApiMenuItem & { option_groups: ApiMenuItemOptionGroup[] }> {
+  await ensureCsrfCookie();
+  const response = await apiGet<ApiMenuItem | { item?: ApiMenuItem }>(
+    `/api/v1/admin/menu/items/${encodeURIComponent(id)}`,
+  );
+  const wrappedItem = (response as { item?: ApiMenuItem }).item;
+  const item: ApiMenuItem | undefined = wrappedItem ?? (response as ApiMenuItem);
+  if (!item || !Array.isArray(item.option_groups)) {
+    throw new Error('اطلاعات گزینه‌های فعلی کالا از سرور قابل دریافت نیست.');
+  }
+  return item as ApiMenuItem & { option_groups: ApiMenuItemOptionGroup[] };
 }
 
 export async function fetchAdminSettings(): Promise<StoreSettings> {
