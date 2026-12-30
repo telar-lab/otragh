@@ -47,7 +47,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   });
 
   // DOM-only fixture: create horizontal and document-level vertical overflow
-  // without creating or changing any Staging business records.
+  // without creating or changing any backend business records.
   await region.evaluate((element) => {
     const table = element.querySelector('table');
     if (!table) throw new Error('Admin table scroller does not contain a table.');
@@ -610,7 +610,7 @@ async function verifyPosReorder(page, browserName) {
         break;
       }
     }
-    if (!customerPhone) throw new Error('${apiTargetLabel} E2E could not allocate a unique synthetic customer phone.');
+    if (!customerPhone) throw new Error(`${apiTargetLabel} E2E could not allocate a unique synthetic customer phone.`);
     customer = await adminApi(page, 'POST', '/api/v1/admin/customers', {
       name: customerName,
       phone: customerPhone,
@@ -622,7 +622,7 @@ async function verifyPosReorder(page, browserName) {
       },
     });
   }
-  if (!customer?.id) throw new Error('${apiTargetLabel} E2E could not resolve the synthetic reorder customer.');
+  if (!customer?.id) throw new Error(`${apiTargetLabel} E2E could not resolve the synthetic reorder customer.`);
   const customerPhone = customer.phone;
 
   const menuResponse = await adminApi(
@@ -636,7 +636,7 @@ async function verifyPosReorder(page, browserName) {
     const catalogResponse = await adminApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
     const catalogItems = Array.isArray(catalogResponse) ? catalogResponse : [];
     const categoryId = catalogItems.find((item) => item.category_id)?.category_id;
-    if (!categoryId) throw new Error('${apiTargetLabel} E2E cannot create its synthetic menu item because no active category exists.');
+    if (!categoryId) throw new Error(`${apiTargetLabel} E2E cannot create its synthetic menu item because no active category exists.`);
     candidate = await adminApi(page, 'POST', '/api/v1/admin/menu/items', {
       name: 'Otragh Reorder E2E Item',
       slug: 'otragh-reorder-e2e-item',
@@ -663,11 +663,11 @@ async function verifyPosReorder(page, browserName) {
       }],
     });
   }
-  if (!candidate?.id) throw new Error('${apiTargetLabel} E2E could not resolve the synthetic menu item.');
+  if (!candidate?.id) throw new Error(`${apiTargetLabel} E2E could not resolve the synthetic menu item.`);
   const candidateDetailsResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
   candidate = candidateDetailsResponse.item ?? candidateDetailsResponse;
   if (!candidate.is_available || !candidate.is_sellable_today || !Array.isArray(candidate.option_groups) || candidate.option_groups.length === 0) {
-    throw new Error('${apiTargetLabel} E2E synthetic menu item is not sellable or its option group is missing.');
+    throw new Error(`${apiTargetLabel} E2E synthetic menu item is not sellable or its option group is missing.`);
   }
   const selectedValues = [];
   let selectedOptional = false;
@@ -680,7 +680,7 @@ async function verifyPosReorder(page, browserName) {
       if (minimum === 0) selectedOptional = true;
     }
   }
-  if (selectedValues.length === 0) throw new Error('${apiTargetLabel} E2E could not select an available option value.');
+  if (selectedValues.length === 0) throw new Error(`${apiTargetLabel} E2E could not select an available option value.`);
 
   const optionValueIds = selectedValues.map((value) => Number(value.id));
   const expectedAddress = 'نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh';
@@ -733,7 +733,7 @@ async function verifyPosReorder(page, browserName) {
   if (sourceOrder.status !== 'cancelled' && sourceOrder.status !== 'voided') {
     await adminApi(page, 'POST', `/api/v1/admin/orders/${sourceOrder.id}/transitions`, {
       to_status: 'cancelled',
-      reason: 'Automated ${apiTargetLabel} E2E cleanup — unpaid synthetic reorder fixture',
+      reason: `Automated ${apiTargetLabel} E2E cleanup — unpaid synthetic reorder fixture`,
     });
   }
 
@@ -908,7 +908,7 @@ async function runBrowser(name, browserType) {
       await verifyPosReorder(page, name);
       console.log(JSON.stringify({ browser: name, scenario: 'pos-reorder', result: 'passed' }));
     } catch (error) {
-      // Reorder has its own acceptance issue (#378) and Staging runtime gate.
+      // Reorder has its own acceptance issue (#378) and runtime-version gate.
       // Keep running the independent Admin workspace and session checks in
       // both browsers so one scenario cannot mask another's result.
       const message = error instanceof Error ? error.message : String(error);
@@ -917,7 +917,7 @@ async function runBrowser(name, browserType) {
     }
 
     // Exercise both affected tables with deterministic DOM-only rows. The
-    // proposed SPA is used with the read-only ${apiTargetLabel} API; no business data is written.
+    // These table-scroller assertions use DOM-only rows and do not write business data.
     await page.setViewportSize({ width: 1024, height: 768 });
     await runTableScrollerCheck('desktop', 'فهرست مشتریان', {
       mobile: false,
@@ -1059,4 +1059,4 @@ if (independentScenarioErrors.length > 0) {
   throw new Error(`Independent ${apiTargetLabel} E2E scenario failures: ${JSON.stringify(independentScenarioErrors)}`);
 }
 
-console.log('${apiTargetLabel}-backed Admin SPA E2E passed in Chromium and Firefox.');
+console.log(`${apiTargetLabel}-backed Admin SPA E2E passed in Chromium and Firefox.`);
