@@ -31,9 +31,6 @@ final class BusinessRoleAssignmentService
             if ((int) $target->business_id !== $businessId) {
                 throw ValidationException::withMessages(['membership' => 'The membership business context changed.']);
             }
-            if ((int) $target->business_id !== $businessId) {
-                throw ValidationException::withMessages(['membership' => 'The membership business context changed.']);
-            }
             $selectedRole = StaffRole::query()->findOrFail($role->id);
 
             $this->assertActorCanAssignRoles($actor, $target->business_id);
@@ -61,11 +58,15 @@ final class BusinessRoleAssignmentService
         $reason = $this->validatedReason($reason);
 
         return DB::transaction(function () use ($membership, $role, $actor, $reason): bool {
-            Business::query()->lockForUpdate()->findOrFail($membership->business_id);
+            $businessId = (int) $membership->business_id;
+            $this->lockBusiness($businessId);
             $target = BusinessMembership::query()
                 ->with(['business', 'user'])
                 ->lockForUpdate()
                 ->findOrFail($membership->id);
+            if ((int) $target->business_id !== $businessId) {
+                throw ValidationException::withMessages(['membership' => 'The membership business context changed.']);
+            }
             $selectedRole = StaffRole::query()->findOrFail($role->id);
 
             $this->assertActorCanAssignRoles($actor, $target->business_id);
