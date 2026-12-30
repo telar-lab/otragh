@@ -262,16 +262,16 @@ Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 
 | ID | کنترل | انتظار | وضعیت |
 |---|---|---|---|
-| POS-UI-01A | ساخت مشتری از Quick Customer modal | POST واقعی UI، پاسخ 201 و شناسه معتبر | Pending exact-head Browser |
-| POS-UI-01B | انتخاب مشتری و آیتم در POS | customer/item واقعی در UI و API قابل تطبیق | Pending |
-| POS-UI-01C | Draft persistence | customer/item/quantity/deferred/idempotency key پس از reload بازیابی شود | Pending |
-| POS-UI-01D | صدور فاکتور از UI | دقیقاً یک Order/Invoice با settlement=deferred، unpaid و paid_amount=0 | Pending |
-| POS-UI-01E | replay | همان idempotency key همان Order را برگرداند؛ Order دوم ساخته نشود | Pending |
-| POS-UI-01F | عدم side effect مالی | Receipt/Allocation/Payment Link صفر؛ provider call صفر | Pending |
-| POS-UI-01G | cleanup | Order مصنوعی cancel؛ Customer و Menu Item مصنوعی archive؛ cleanup error باعث FAIL | Pending |
-| POS-UI-01H | browser matrix | Chromium و Firefox روی Local CI | Pending |
+| POS-UI-01A | ساخت مشتری از Quick Customer modal | POST واقعی UI، پاسخ 201 و شناسه معتبر | PASS در هر دو مرورگر |
+| POS-UI-01B | انتخاب مشتری و آیتم در POS | customer/item واقعی در UI و API قابل تطبیق | PASS تا مرحله صدور |
+| POS-UI-01C | Draft persistence | customer/item/quantity/deferred/idempotency key پس از reload بازیابی شود | PASS تا مرحله صدور |
+| POS-UI-01D | صدور فاکتور از UI | دقیقاً یک Order/Invoice با settlement=deferred، unpaid و paid_amount=0 | FAIL در assertion قرارداد Order persisted |
+| POS-UI-01E | replay | همان idempotency key همان Order را برگرداند؛ Order دوم ساخته نشود | PASS؛ replay همان Order را برگرداند |
+| POS-UI-01F | عدم side effect مالی | Receipt/Allocation/Payment Link صفر؛ provider call صفر | NOT VERIFIED؛ اجرای سناریو پیش از assertionهای نهایی متوقف شد |
+| POS-UI-01G | cleanup | Order مصنوعی cancel؛ Customer و Menu Item مصنوعی archive؛ cleanup error باعث FAIL | نیازمند بازبینی مستقل cleanup/isolation |
+| POS-UI-01H | browser matrix | Chromium و Firefox روی Local CI | FAIL؛ 01D در هر دو مرورگر |
 
-**Evidence status:** Backend Quality #52856231084 FAIL به علت یک high severity production dependency در npm audit؛ Browser #52856231065 در آخرین بررسی IN_PROGRESS. تا PASS هر دو، این matrix NOT ACCEPTED است. Staging Auth #52856231073 فقط auth harness است.
+**Evidence status:** Backend Quality #52856231084 FAIL به علت یک high severity production dependency در npm audit؛ Browser #52856231065 FAIL در Chromium و Firefox روی POS-UI-01D. سناریو NOT ACCEPTED است. Staging Auth #52856231073 فقط auth harness است.
 
 **Safety:** E2E_API_TARGET=Local CI، APP_ENV=testing، fake providers؛ بدون Staging/Production mutation، payment/SMS واقعی، migration، Cron/secret/config change یا deployment.
 
