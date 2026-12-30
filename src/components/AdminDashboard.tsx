@@ -2912,6 +2912,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       alert('نوع تحویل یا بسته‌بندی این فاکتور از اطلاعات فعلی سرور قابل بازیابی نیست. برای جلوگیری از ثبت سفارش با تنظیمات اشتباه، سفارش مجدد متوقف شد.');
       return;
     }
+    if (reorderContext.unsupportedContextFields.length > 0) {
+      const fields = reorderContext.unsupportedContextFields.map((field) =>
+        field === 'schedule' ? 'تاریخ/بازه تحویل' : 'یادداشت سفارش',
+      );
+      alert(`POS فعلی امکان بازیابی ${fields.join(' و ')} را ندارد. برای جلوگیری از حذف خاموش اطلاعات سفارش مبنا، سفارش مجدد متوقف شد.`);
+      return;
+    }
     const reorderCust = customers.find(c => c.id === reorderContext.customerId) ?? null;
     if (reorderContext.deliveryType === 'delivery' && !sourceOrder.customerAddress.trim()) {
       alert('نشانی تحویل سفارش مبنا قابل بازیابی نیست؛ سفارش مجدد متوقف شد.');
