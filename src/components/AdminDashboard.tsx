@@ -3008,6 +3008,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     // reorder state we are about to apply.
     initialPosWorkspaceHydratedRef.current = true;
     setPosWorkspaceHydrated(true);
+    // Reorder replaces the destination draft; clear any stale restore warning
+    // or pending guard from the previous workspace snapshot.
+    setPosDraftRestorePending(false);
+    setPosDraftRestoreBlocked(false);
 
     // Restore the destination workspace first; the new reorder state below must
     // win over any prior draft stored in that tab.
