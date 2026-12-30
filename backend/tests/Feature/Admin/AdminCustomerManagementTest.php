@@ -596,7 +596,6 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->assertLessThan(array_search($paid->id, $ids, true), array_search($debtor->id, $ids, true));
     }
 
-
     public function test_customer_list_uses_one_consent_exists_query_for_the_entire_page(): void
     {
         $admin = User::factory()->admin()->create();
@@ -626,5 +625,4 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->assertTrue($rows[$customers[2]->id]['sms_marketing_consent_is_current']);
         $this->assertFalse($rows[$customers[1]->id]['sms_marketing_consent_is_current']);
     }
-
 }
