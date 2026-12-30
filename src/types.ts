@@ -302,6 +302,8 @@ export interface Customer {
   joinDate: string;
   totalOrders: number;
   totalSpent: number;
+  lastPurchaseAt?: string | null;
+  isChurnRisk?: boolean;
   financialSummary?: {
     currency: string;
     orderCount: number;
@@ -514,6 +516,8 @@ export interface StoreSettings {
   displayMoneyUnit?: 'toman' | 'rial';
   preorderEnabled?: boolean;
   preorderHorizonDays?: number;
+  customerChurnDays?: number;
+  customerChurnMinOrders?: number;
   preorderSlots?: string[];
   statusMessage?: string;
   courierPhone?: string;

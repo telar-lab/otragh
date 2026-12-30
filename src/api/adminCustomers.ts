@@ -26,6 +26,8 @@ export interface ApiAdminCustomer {
   claimed_at: string | null;
   total_orders: number;
   total_spent: number;
+  last_purchase_at?: string | null;
+  is_churn_risk?: boolean;
   financial_summary?: {
     currency: string;
     order_count: number;
@@ -79,6 +81,8 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
     joinDate: formatOrderDateTime(c.created_at ?? c.claimed_at) || c.created_at || c.claimed_at || '',
     totalOrders: c.total_orders,
     totalSpent: c.total_spent,
+    lastPurchaseAt: c.last_purchase_at ?? null,
+    isChurnRisk: Boolean(c.is_churn_risk),
     financialSummary: c.financial_summary ? {
       currency: c.financial_summary.currency,
       orderCount: c.financial_summary.order_count,

@@ -1307,7 +1307,7 @@ paths:
           schema: { type: integer, minimum: 1, default: 25, maximum: 100 }
         - name: sort
           in: query
-          schema: { type: string, enum: [created_at, name, total_orders, total_spent], default: created_at }
+          schema: { type: string, enum: [created_at, name, total_orders, total_spent, last_purchase_at, outstanding], default: created_at }
         - name: direction
           in: query
           schema: { type: string, enum: [asc, desc], default: desc }
@@ -2227,6 +2227,8 @@ components:
         total_spent: { type: integer, description: Legacy counter; not authoritative paid revenue }
         financial_summary:
           $ref: '#/components/schemas/CustomerFinancialSummary'
+        last_purchase_at: { type: string, format: date-time, nullable: true, description: Latest completed order timestamp }
+        is_churn_risk: { type: boolean, description: Derived using the store's configured customer_churn_days threshold }
         version: { type: integer }
     CustomerFinancialSummary:
       type: object
@@ -2319,7 +2321,7 @@ components:
           $ref: '#/components/schemas/MenuCategory'
     StoreSettings:
       type: object
-      required: [store_name, delivery_fee, packaging_prices, display_money_unit, version]
+      required: [store_name, delivery_fee, packaging_prices, display_money_unit, customer_churn_days, customer_churn_min_orders, version]
       properties:
         store_name: { type: string }
         phone: { type: string, nullable: true }
@@ -2343,6 +2345,8 @@ components:
         daily_capacity: { type: integer, nullable: true }
         preorder_enabled: { type: boolean }
         preorder_horizon_days: { type: integer }
+        customer_churn_days: { type: integer, minimum: 14, maximum: 365, default: 90, description: Store-specific completed-purchase inactivity threshold for churn segmentation }
+        customer_churn_min_orders: { type: integer, minimum: 1, maximum: 100, default: 3, description: Minimum number of completed purchases required before churn classification }
         preorder_slots:
           type: array
           items: { type: string }

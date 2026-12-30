@@ -77,6 +77,22 @@ class InventoryAndSettingsTest extends ApiTestCase
         $this->assertSame(180000, $settings->fresh()->packaging_prices['special']);
     }
 
+    public function test_admin_rejects_out_of_range_customer_lifecycle_settings(): void
+    {
+        $admin = User::factory()->admin()->create();
+        StoreSetting::factory()->create(['version' => 1]);
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson('/api/v1/admin/settings', [
+                'version' => 1,
+                'customer_churn_days' => 13,
+                'customer_churn_min_orders' => 0,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['customer_churn_days', 'customer_churn_min_orders']);
+    }
+
     public function test_admin_rejects_negative_server_packaging_prices(): void
     {
         $admin = User::factory()->admin()->create();

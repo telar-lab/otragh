@@ -7,8 +7,10 @@ use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Legal\MarketingConsentService;
 use App\Support\CustomerSearchNormalizer;
 use App\Support\CustomerSubscriptionCode;
 use App\Support\PhoneNormalizer;
@@ -23,12 +25,11 @@ final class AdminCustomerService
 {
     private const INACTIVE_DAYS = 30;
 
-    private const CHURN_DAYS = 90;
-
     public function __construct(
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
         private readonly CustomerFinancialSummary $financialSummary,
+        private readonly MarketingConsentService $marketingConsent,
     ) {
         // Dependencies are initialized through constructor property promotion.
     }
@@ -71,7 +72,18 @@ final class AdminCustomerService
             });
         }
 
-        $this->applySegment($query, (string) ($filters['segment'] ?? 'all'));
+        $lifecycleSettings = StoreSetting::query()->first(['customer_churn_days', 'customer_churn_min_orders']);
+        $churnDays = (int) ($lifecycleSettings->customer_churn_days ?? 90);
+        $churnMinOrders = (int) ($lifecycleSettings->customer_churn_min_orders ?? 3);
+        $query->withMax([
+            'orders as last_purchase_at' => fn (Builder $ordersQuery) => $ordersQuery
+                ->where('status', OrderStatus::Completed->value),
+        ], 'created_at')->withCount([
+            'orders as completed_orders_count' => fn (Builder $ordersQuery) => $ordersQuery
+                ->where('status', OrderStatus::Completed->value),
+        ]);
+
+        $this->applySegment($query, (string) ($filters['segment'] ?? 'all'), $churnDays, $churnMinOrders);
 
         if (empty($filters['from']) === false) {
             $query->where('created_at', '>=', $filters['from']);
@@ -81,7 +93,7 @@ final class AdminCustomerService
             $query->where('created_at', '<=', $filters['to']);
         }
 
-        $sort = in_array($filters['sort'] ?? null, ['created_at', 'name', 'total_orders', 'total_spent'], true)
+        $sort = in_array($filters['sort'] ?? null, ['created_at', 'name', 'total_orders', 'total_spent', 'last_purchase_at', 'outstanding'], true)
             ? $filters['sort']
             : 'created_at';
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
@@ -94,6 +106,35 @@ final class AdminCustomerService
                     ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]),
                 $direction,
             );
+        } elseif ($sort === 'outstanding') {
+            $paymentTotals = DB::table('payments')
+                ->select('order_id', 'customer_id')
+                ->selectRaw(
+                    'COUNT(*) as payment_count, SUM(CASE WHEN status = ? THEN amount ELSE 0 END) as paid_amount',
+                    [PaymentStatus::Paid->value],
+                )
+                ->groupBy('customer_id', 'order_id');
+
+            $legacyPos = 'COALESCE(payment_totals.payment_count, 0) = 0 '.
+                "AND customer_channels.code = 'pos' ".
+                "AND customer_orders.settlement_terms = 'immediate' ".
+                "AND customer_orders.payment_method IN ('cash', 'pos')";
+            $paidAmount = 'COALESCE(payment_totals.paid_amount, 0)';
+            $outstandingAmount = DB::table('orders as customer_orders')
+                ->leftJoin('sales_channels as customer_channels', 'customer_channels.id', '=', 'customer_orders.sales_channel_id')
+                ->leftJoinSub($paymentTotals, 'payment_totals', function ($join): void {
+                    $join->on('payment_totals.order_id', '=', 'customer_orders.id')
+                        ->on('payment_totals.customer_id', '=', 'customer_orders.customer_id');
+                })
+                ->whereColumn('customer_orders.customer_id', 'customers.id')
+                ->whereNotIn('customer_orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
+                ->selectRaw(
+                    'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN 0 '.
+                    'WHEN customer_orders.total_amount > ('.$paidAmount.') '.
+                    'THEN customer_orders.total_amount - ('.$paidAmount.') ELSE 0 END), 0)'
+                );
+
+            $query->orderBy($outstandingAmount, $direction);
         } elseif ($sort === 'total_spent') {
             $query->orderBy(
                 Payment::query()
@@ -108,11 +149,20 @@ final class AdminCustomerService
             $query->orderBy($sort, $direction);
         }
 
+        $this->marketingConsent->withCurrentConsentExists($query);
         $paginator = $query->with('addresses')->paginate($perPage);
         $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->pluck('id')->all());
 
+        $churnThreshold = Carbon::now('UTC')->subDays($churnDays);
         foreach ($paginator->getCollection() as $customer) {
             $customer->setAttribute('financial_summary', $summaries[(int) $customer->id]);
+            $lastPurchaseAt = $customer->getAttribute('last_purchase_at');
+            $customer->setAttribute(
+                'is_churn_risk',
+                $lastPurchaseAt !== null
+                    && (int) $customer->getAttribute('completed_orders_count') >= $churnMinOrders
+                    && Carbon::parse($lastPurchaseAt, 'UTC')->lt($churnThreshold),
+            );
         }
 
         return $paginator;
@@ -507,12 +557,12 @@ final class AdminCustomerService
     /**
      * @param  Builder<Customer>  $query
      */
-    private function applySegment(Builder $query, string $segment): void
+    private function applySegment(Builder $query, string $segment, int $churnDays, int $churnMinOrders): void
     {
         match ($segment) {
             'birthday_today' => $this->applyBirthdayToday($query),
             'inactive' => $this->applyInactivity($query, self::INACTIVE_DAYS),
-            'churn' => $this->applyInactivity($query, self::CHURN_DAYS),
+            'churn' => $this->applyInactivity($query, $churnDays, $churnMinOrders),
             default => null,
         };
     }
@@ -532,13 +582,15 @@ final class AdminCustomerService
     /**
      * @param  Builder<Customer>  $query
      */
-    private function applyInactivity(Builder $query, int $days): void
+    private function applyInactivity(Builder $query, int $days, int $minimumCompletedOrders = 1): void
     {
         $threshold = Carbon::now('UTC')->subDays($days);
 
-        $query->whereHas('orders')
-            ->whereDoesntHave('orders', function (Builder $ordersQuery) use ($threshold): void {
-                $ordersQuery->where('created_at', '>=', $threshold);
-            });
+        $query->whereHas('orders', function (Builder $ordersQuery): void {
+            $ordersQuery->where('status', OrderStatus::Completed->value);
+        }, '>=', $minimumCompletedOrders)->whereDoesntHave('orders', function (Builder $ordersQuery) use ($threshold): void {
+            $ordersQuery->where('status', OrderStatus::Completed->value)
+                ->where('created_at', '>=', $threshold);
+        });
     }
 }

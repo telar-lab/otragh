@@ -8,6 +8,7 @@ use App\Services\Customer\CustomerFinancialSummary;
 use App\Services\Legal\MarketingConsentService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Carbon;
 
 /** @mixin Customer */
 class CustomerResource extends JsonResource
@@ -18,7 +19,12 @@ class CustomerResource extends JsonResource
         if (! is_array($financialSummary)) {
             $financialSummary = app(CustomerFinancialSummary::class)->calculate($this->resource);
         }
-        $hasCurrentMarketingConsent = app(MarketingConsentService::class)->hasActiveConsent($this->resource);
+        $attributes = $this->resource->getAttributes();
+        $hasCurrentMarketingConsent = array_key_exists('current_marketing_consent_record_exists', $attributes)
+            ? $this->resource->sms_marketing_consent_at !== null
+                && $this->resource->sms_marketing_opt_out_at === null
+                && (bool) $attributes['current_marketing_consent_record_exists']
+            : app(MarketingConsentService::class)->hasActiveConsent($this->resource);
 
         return [
             'id' => $this->id,
@@ -41,6 +47,14 @@ class CustomerResource extends JsonResource
             'total_orders' => (int) ($financialSummary['order_count'] ?? 0),
             'total_spent' => (int) ($financialSummary['paid_amount'] ?? 0),
             'financial_summary' => $financialSummary,
+            'last_purchase_at' => $this->when(
+                array_key_exists('last_purchase_at', $attributes),
+                fn () => $this->resource->getAttribute('last_purchase_at') ? Carbon::parse($this->resource->getAttribute('last_purchase_at'), 'UTC')->toIso8601String() : null,
+            ),
+            'is_churn_risk' => $this->when(
+                array_key_exists('is_churn_risk', $attributes),
+                fn () => (bool) $this->resource->getAttribute('is_churn_risk'),
+            ),
             'archived_at' => $this->archived_at?->toIso8601String(),
             'version' => $this->version,
             'created_at' => $this->created_at?->toIso8601String(),

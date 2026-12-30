@@ -952,7 +952,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [resetBusy, setResetBusy] = useState(false);
   const [resetIdempotencyKey, setResetIdempotencyKey] = useState('');
   const [resetResult, setResetResult] = useState<PrelaunchResetResult | null>(null);
-  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('customerCode');
+  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate' | 'lastPurchaseAt' | 'outstanding'>('customerCode');
   const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('asc');
   const [customerPage, setCustomerPage] = useState(1);
   const [dashboardOrdersPage, setDashboardOrdersPage] = useState(1);
@@ -1846,6 +1846,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [settingsDelivery, setSettingsDelivery] = useState(settings.deliveryFee);
   const [isStoreOpen, setIsStoreOpen] = useState(settings.isStoreOpen ?? true);
   const [dailyCapacity, setDailyCapacity] = useState<number>(settings.dailyCapacity ?? 50);
+  const [customerChurnDays, setCustomerChurnDays] = useState<number>(settings.customerChurnDays ?? 90);
+  const [customerChurnMinOrders, setCustomerChurnMinOrders] = useState<number>(settings.customerChurnMinOrders ?? 3);
   const [settingsDisplayMoneyUnit, setSettingsDisplayMoneyUnit] = useState<MoneyUnit>(resolveDisplayMoneyUnit(settings));
   const [settingsSaveSuccess, setSettingsSaveSuccess] = useState(false);
 
@@ -1857,6 +1859,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSettingsDelivery(settings.deliveryFee);
     setIsStoreOpen(settings.isStoreOpen ?? true);
     setDailyCapacity(settings.dailyCapacity ?? 50);
+    setCustomerChurnDays(settings.customerChurnDays ?? 90);
+    setCustomerChurnMinOrders(settings.customerChurnMinOrders ?? 3);
     setSettingsDisplayMoneyUnit(resolveDisplayMoneyUnit(settings));
   }, [settings]);
 
@@ -4454,6 +4458,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           is_open: isStoreOpen,
           online_ordering_enabled: isStoreOpen,
           daily_capacity: Number(dailyCapacity),
+          customer_churn_days: Number(customerChurnDays),
+          customer_churn_min_orders: Number(customerChurnMinOrders),
           display_money_unit: settingsDisplayMoneyUnit,
         });
         setSettings(updated);
@@ -4489,29 +4495,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       taxPercent: 0,
       isStoreOpen: isStoreOpen,
       dailyCapacity: Number(dailyCapacity),
+      customerChurnDays: Number(customerChurnDays),
+      customerChurnMinOrders: Number(customerChurnMinOrders),
       displayMoneyUnit: settingsDisplayMoneyUnit,
     });
     setSettingsSaveSuccess(true);
     setTimeout(() => setSettingsSaveSuccess(false), 4000);
   });
 
-  // --- UTILITY FILTERS ---
-  const isCustomerChurnRisk = (c: Customer) => {
-    const customerOrders = orders.filter(
-      o => o.status === 'completed' && (o.customerId === c.id || o.customerPhone === c.phone)
-    );
-    if (customerOrders.length <= 3) return false;
+  // Build lifecycle recency once per order collection. This avoids filtering
+  // and sorting the complete order list once for every customer row.
+  const latestCompletedPurchaseByCustomer = useMemo(() => {
+    const latest = new Map<string, { timestamp: number; completedOrders: number }>();
+    for (const order of orders) {
+      if (order.status !== 'completed') continue;
+      const timestamp = parsePersianDateToDate(order.createdAt).getTime();
+      if (!Number.isFinite(timestamp)) continue;
+      const keys = [...new Set([order.customerId ? String(order.customerId) : '', order.customerPhone || ''].filter(Boolean))];
+      for (const key of keys) {
+        const previous = latest.get(key) ?? { timestamp: 0, completedOrders: 0 };
+        latest.set(key, {
+          timestamp: Math.max(previous.timestamp, timestamp),
+          completedOrders: previous.completedOrders + 1,
+        });
+      }
+    }
+    return latest;
+  }, [orders]);
 
-    const sortedCompleted = [...customerOrders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const latestOrder = sortedCompleted[0];
-    if (!latestOrder) return false;
-
-    const lastOrderDate = parsePersianDateToDate(latestOrder.createdAt);
-    const todayDate = parsePersianDateToDate(getTehranTodayDate());
-    const diffTime = todayDate.getTime() - lastOrderDate.getTime();
-    const diffDays = diffTime / (1000 * 60 * 60 * 24);
-
-    return diffDays > 14;
+  // API lifecycle state is authoritative online; demo/offline mode derives the
+  // same configured day threshold from a single O(orders) aggregate.
+  const isCustomerChurnRisk = (customer: Customer) => {
+    if (isApiConnected) return Boolean(customer.isChurnRisk);
+    const metrics = latestCompletedPurchaseByCustomer.get(customer.id)
+      ?? latestCompletedPurchaseByCustomer.get(customer.phone);
+    if (!metrics || metrics.completedOrders < customerChurnMinOrders) return false;
+    const today = parsePersianDateToDate(getTehranTodayDate()).getTime();
+    return today - metrics.timestamp > customerChurnDays * 24 * 60 * 60 * 1000;
   };
 
   const filteredCustomers = useMemo(() => {
@@ -4520,7 +4540,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return list.filter(isCustomerChurnRisk);
     }
     return list;
-  }, [customers, customerSearch, crmSearchResults, customerFilter]);
+  }, [customers, customerSearch, crmSearchResults, customerFilter, isApiConnected, latestCompletedPurchaseByCustomer, customerChurnDays, customerChurnMinOrders]);
 
   const sortedCustomers = useMemo(() => {
     const list = [...filteredCustomers];
@@ -4541,6 +4561,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           const numB = parseInt(b.id.replace('c', ''), 10) || 0;
           return customerSortOrder === 'asc' ? numA - numB : numB - numA;
         }
+      }
+
+      if (customerSortField === 'lastPurchaseAt') {
+        const timeA = a.lastPurchaseAt ? Date.parse(a.lastPurchaseAt) : 0;
+        const timeB = b.lastPurchaseAt ? Date.parse(b.lastPurchaseAt) : 0;
+        return customerSortOrder === 'asc' ? timeA - timeB : timeB - timeA;
+      }
+
+      if (customerSortField === 'outstanding') {
+        const amountA = a.financialSummary?.outstandingAmount ?? 0;
+        const amountB = b.financialSummary?.outstandingAmount ?? 0;
+        return customerSortOrder === 'asc' ? amountA - amountB : amountB - amountA;
       }
 
       if (customerSortField === 'customerCode' || customerSortField === 'membershipCode') {
@@ -6929,6 +6961,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <th className="p-4 font-bold">
                       <button
                         type="button"
+                        onClick={() => toggleCustomerSort('lastPurchaseAt')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>آخرین خرید</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'lastPurchaseAt' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
                         onClick={() => toggleCustomerSort('totalSpent')}
                         className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
                       >
@@ -6937,7 +6979,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     </th>
                     <th className="p-4 font-bold text-slate-500 text-xs">ارزش فاکتورها</th>
-                    <th className="p-4 font-bold text-slate-500 text-xs">مانده بدهی</th>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerSort('outstanding')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>مانده بدهی</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'outstanding' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
                     <th className="p-4 font-bold text-slate-500 text-xs">جنسیت / تاریخ تولد</th>
                     <th className="p-4 font-bold">
                       <button
@@ -6954,23 +7005,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {paginatedCustomers.map((cust) => {
-                    const isCustomerChurnRisk = (() => {
-                      const customerOrders = orders.filter(
-                        o => o.status === 'completed' && (o.customerId === cust.id || o.customerPhone === cust.phone)
-                      );
-                      if (customerOrders.length <= 3) return false;
-
-                      const sortedCompleted = [...customerOrders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-                      const latestOrder = sortedCompleted[0];
-                      if (!latestOrder) return false;
-
-                      const lastOrderDate = parsePersianDateToDate(latestOrder.createdAt);
-                      const todayDate = parsePersianDateToDate(getTehranTodayDate());
-                      const diffTime = todayDate.getTime() - lastOrderDate.getTime();
-                      const diffDays = diffTime / (1000 * 60 * 60 * 24);
-
-                      return diffDays > 14;
-                    })();
+                    const customerIsChurnRisk = isCustomerChurnRisk(cust);
 
                     return (
                       <tr key={cust.id} className="hover:bg-slate-50">
@@ -6987,7 +7022,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <td className="p-4 font-bold text-slate-900">
                           <div className="flex flex-col gap-1 items-start">
                             <span>{cust.name}</span>
-                            {isCustomerChurnRisk && (
+                            {customerIsChurnRisk && (
                               <span className="inline-flex items-center gap-1 text-[8px] text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded-md font-black animate-pulse">
                                 ⚠️ مشتری غیرفعال (خطر ریزش)
                               </span>
@@ -7007,6 +7042,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         )}
                       </td>
                       <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} فاکتور</td>
+                      <td className="p-4 text-xs whitespace-nowrap">{cust.lastPurchaseAt ? formatPersianOrderDateTime(cust.lastPurchaseAt) : '—'}</td>
                       <td className="p-4 font-bold text-emerald-700">{formatMoney(cust.financialSummary?.paidAmount ?? cust.totalSpent, displayUnit)}</td>
                       <td className="p-4 font-bold text-slate-900">{formatMoney(cust.financialSummary?.orderValue ?? 0, displayUnit)}</td>
                       <td className="p-4 font-bold text-amber-700">{formatMoney(cust.financialSummary?.outstandingAmount ?? 0, displayUnit)}</td>
@@ -8109,6 +8145,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onChange={(e) => setSettingsAddress(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs outline-none focus:border-orange-500"
                 />
+              </div>
+
+              <div className="bg-rose-50/60 border border-rose-200/70 rounded-2xl p-4 space-y-2">
+                <label className="block text-[11px] font-black text-rose-900" htmlFor="customer-churn-days">
+                  آستانه تشخیص مشتری در معرض ریزش (روز)
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="customer-churn-days"
+                    type="number"
+                    min={14}
+                    max={365}
+                    step={1}
+                    value={customerChurnDays}
+                    onChange={(e) => setCustomerChurnDays(Math.min(365, Math.max(14, Number(e.target.value) || 14)))}
+                    className="w-28 bg-white border border-rose-200 focus:border-rose-500 rounded-xl py-2 px-3 text-xs font-black text-slate-800 outline-none"
+                  />
+                  <span className="text-[10px] text-rose-800 leading-relaxed">
+                    مشتریانی که حداقل یک سفارش تکمیل‌شده دارند و از آخرین خریدشان بیش از این مدت گذشته باشد، در فهرست «در معرض ریزش» قرار می‌گیرند.
+                  </span>
+                </div>
+                <p className="text-[10px] text-rose-700">مقدار پیش‌فرض ۹۰ روز است؛ بازه مجاز ۱۴ تا ۳۶۵ روز. این تنظیم برای همین فروشگاه اعمال می‌شود.</p>
+                <div className="flex items-center gap-3 pt-2 border-t border-rose-200/70">
+                  <label htmlFor="customer-churn-min-orders" className="text-[10px] font-bold text-rose-900">
+                    حداقل تعداد سفارش تکمیل‌شده
+                  </label>
+                  <input
+                    id="customer-churn-min-orders"
+                    type="number"
+                    min={1}
+                    max={100}
+                    step={1}
+                    value={customerChurnMinOrders}
+                    onChange={(e) => setCustomerChurnMinOrders(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
+                    className="w-20 bg-white border border-rose-200 focus:border-rose-500 rounded-xl py-2 px-3 text-xs font-black text-slate-800 outline-none"
+                  />
+                </div>
+                <p className="text-[10px] text-rose-700">فقط مشتریانی که به حداقل این تعداد خرید تکمیل‌شده رسیده‌اند و از آخرین خریدشان بیش از آستانه روز گذشته، در معرض ریزش محسوب می‌شوند.</p>
               </div>
 
               {/* Display Money Unit Selector */}

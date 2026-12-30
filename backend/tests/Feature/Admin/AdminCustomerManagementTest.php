@@ -10,8 +10,10 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\SalesChannel;
+use App\Models\StoreSetting;
 use App\Models\User;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
 use Tests\Support\CreatesMarketingConsent;
@@ -250,6 +252,7 @@ class AdminCustomerManagementTest extends ApiTestCase
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        StoreSetting::factory()->create(['customer_churn_min_orders' => 1]);
 
         $inactiveCustomer = Customer::factory()->create(['total_orders' => 1]);
         $this->createOrderAt($inactiveCustomer, $channel, now('UTC')->subDays(45));
@@ -485,5 +488,145 @@ class AdminCustomerManagementTest extends ApiTestCase
             ->assertJsonPath('data.0.sms_marketing_consent_is_current', true);
 
         $this->assertNotNull($response->json('data.0.sms_marketing_consent_at'));
+    }
+
+    public function test_customer_lifecycle_uses_store_threshold_and_server_derived_last_purchase_metrics(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $settings = StoreSetting::factory()->create(['version' => 1]);
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+
+        $this->withHeaders($this->sessionHeaders())
+            ->patchJson('/api/v1/admin/settings', [
+                'version' => 1,
+                'customer_churn_days' => 60,
+                'customer_churn_min_orders' => 2,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.customer_churn_days', 60)
+            ->assertJsonPath('data.customer_churn_min_orders', 2);
+
+        $recent = Customer::factory()->create(['name' => 'Recent lifecycle customer']);
+        $stale75 = Customer::factory()->create(['name' => 'Stale seventy five days']);
+        $stale120 = Customer::factory()->create(['name' => 'Stale one hundred twenty days']);
+        $lowFrequency = Customer::factory()->create(['name' => 'Low frequency customer']);
+        $this->createOrderAt($recent, $channel, now('UTC')->subDays(30));
+        $this->createOrderAt($stale75, $channel, now('UTC')->subDays(75));
+        $this->createOrderAt($stale75, $channel, now('UTC')->subDays(80));
+        $this->createOrderAt($stale120, $channel, now('UTC')->subDays(120));
+        $this->createOrderAt($stale120, $channel, now('UTC')->subDays(125));
+        $this->createOrderAt($lowFrequency, $channel, now('UTC')->subDays(180));
+
+        $all = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?sort=last_purchase_at&direction=desc&per_page=100');
+        $all->assertOk();
+
+        $recentRow = collect($all->json('data'))->firstWhere('id', $recent->id);
+        $stale75Row = collect($all->json('data'))->firstWhere('id', $stale75->id);
+        $stale120Row = collect($all->json('data'))->firstWhere('id', $stale120->id);
+
+        $this->assertNotNull($recentRow);
+        $this->assertNotNull($stale75Row);
+        $this->assertNotNull($stale120Row);
+        $lowFrequencyRow = collect($all->json('data'))->firstWhere('id', $lowFrequency->id);
+        $this->assertNotNull($lowFrequencyRow);
+        $this->assertFalse($recentRow['is_churn_risk']);
+        $this->assertFalse($lowFrequencyRow['is_churn_risk']);
+        $this->assertTrue($stale75Row['is_churn_risk']);
+        $this->assertTrue($stale120Row['is_churn_risk']);
+        $this->assertNotNull($stale75Row['last_purchase_at']);
+
+        $churn = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?segment=churn&sort=last_purchase_at&direction=desc&per_page=100');
+        $churnIds = collect($churn->json('data'))->pluck('id')->all();
+
+        $this->assertContains($stale75->id, $churnIds);
+        $this->assertContains($stale120->id, $churnIds);
+        $this->assertNotContains($recent->id, $churnIds);
+        $this->assertSame([$stale75->id, $stale120->id], $churnIds);
+        $this->assertSame(60, $settings->fresh()->customer_churn_days);
+    }
+
+    public function test_admin_customer_list_sorts_by_reconciled_outstanding_balance(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+
+        $debtor = Customer::factory()->create(['name' => 'Outstanding customer']);
+        $paid = Customer::factory()->create(['name' => 'Settled customer']);
+
+        $debtOrder = $this->createOrderAt($debtor, $channel, now('UTC')->subDays(10));
+        $debtOrder->forceFill([
+            'payment_method' => PaymentMethod::Online,
+            'settlement_terms' => 'deferred',
+        ])->save();
+        Payment::query()->create([
+            'order_id' => $debtOrder->id,
+            'customer_id' => $debtor->id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 1000,
+            'currency' => 'IRT',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $paidOrder = $this->createOrderAt($paid, $channel, now('UTC')->subDays(5));
+        $paidOrder->forceFill([
+            'payment_method' => PaymentMethod::Online,
+            'settlement_terms' => 'deferred',
+        ])->save();
+        Payment::query()->create([
+            'order_id' => $paidOrder->id,
+            'customer_id' => $paid->id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 5000,
+            'currency' => 'IRT',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $response = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?sort=outstanding&direction=desc&per_page=100');
+
+        $response->assertOk();
+        $ids = collect($response->json('data'))->pluck('id')->all();
+        $this->assertLessThan(array_search($paid->id, $ids, true), array_search($debtor->id, $ids, true));
+    }
+
+    public function test_customer_list_uses_one_consent_exists_query_for_the_entire_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customers = Customer::factory()->count(5)->create();
+        $this->grantMarketingConsent($customers[0]);
+        $this->grantMarketingConsent($customers[2]);
+        $this->grantMarketingConsent($customers[4]);
+        $customers[4]->forceFill(['sms_marketing_opt_out_at' => now('UTC')])->save();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $response = $this->actingAs($admin)
+            ->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?per_page=100');
+
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $response->assertOk();
+        $consentQueries = array_filter(
+            $queries,
+            static fn (array $query): bool => str_contains(strtolower($query['query']), 'customer_consents'),
+        );
+        $this->assertCount(1, $consentQueries, 'The page should calculate active consent with one query, not one query per customer.');
+
+        $rows = collect($response->json('data'))->keyBy('id');
+        $this->assertTrue($rows[$customers[0]->id]['sms_marketing_consent_is_current']);
+        $this->assertTrue($rows[$customers[2]->id]['sms_marketing_consent_is_current']);
+        $this->assertFalse($rows[$customers[1]->id]['sms_marketing_consent_is_current']);
+        $this->assertFalse($rows[$customers[4]->id]['sms_marketing_consent_is_current']);
     }
 }
