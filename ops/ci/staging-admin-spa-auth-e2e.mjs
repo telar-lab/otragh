@@ -145,25 +145,32 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     throw new Error(`${browserName}/${viewportName}: top horizontal scrollbar is out of sync after drag.`);
   }
 
-  // Vertical input over the table must move the document/root, not a nested
-  // table element. The fixture guarantees enough document height for this.
-  const rootBefore = await page.evaluate(() => {
-    const root = document.scrollingElement;
-    if (!root) return 0;
-    root.scrollTop = 0;
-    return root.scrollTop;
+  // The Admin shell uses its <main> element as the page-level vertical
+  // scroller (max-h-screen + overflow-y-auto). Vertical input over a table
+  // must move that shell, never the horizontally scrollable table region.
+  const pageScroller = page.locator('main').first();
+  const pageScrollBefore = await pageScroller.evaluate((element) => {
+    element.scrollTop = 0;
+    return { top: element.scrollTop, height: element.scrollHeight, client: element.clientHeight };
   });
+  if (pageScrollBefore.height <= pageScrollBefore.client) {
+    throw new Error(
+      `${browserName}/${viewportName}: Admin page shell has no vertical overflow `
+      + `(scrollHeight=${pageScrollBefore.height}, clientHeight=${pageScrollBefore.client}).`,
+    );
+  }
   await page.mouse.move(regionBox.x + Math.min(50, regionBox.width / 2), regionBox.y + Math.min(90, regionBox.height / 2));
   await page.mouse.wheel(0, 500);
   await page.waitForTimeout(150);
   const vertical = await page.evaluate(() => ({
+    page: document.querySelector('main')?.scrollTop ?? 0,
     root: document.scrollingElement?.scrollTop ?? 0,
     nested: [...document.querySelectorAll('.admin-data-table-scroll')].map((element) => element.scrollTop),
   }));
-  if (vertical.root <= rootBefore || vertical.nested.some((top) => top !== 0)) {
+  if (vertical.page <= pageScrollBefore.top || vertical.nested.some((top) => top !== 0)) {
     throw new Error(
-      `${browserName}/${viewportName}: vertical wheel did not scroll the document exclusively `
-      + `(root=${vertical.root}, nested=${JSON.stringify(vertical.nested)}).`,
+      `${browserName}/${viewportName}: vertical wheel did not scroll the Admin page shell exclusively `
+      + `(page=${vertical.page}, root=${vertical.root}, nested=${JSON.stringify(vertical.nested)}).`,
     );
   }
 
