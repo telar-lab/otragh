@@ -172,6 +172,7 @@ export default function App() {
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [adminMenuItems, setAdminMenuItems] = useState<MenuItem[]>([]);
+  const [adminCatalogReady, setAdminCatalogReady] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>(() => {
     if (!DEMO_MODE_ENABLED) return [];
     try {
@@ -256,14 +257,20 @@ export default function App() {
 
     if (currentUser?.role !== 'admin') {
       setAdminMenuItems([]);
+      setAdminCatalogReady(false);
       return;
     }
 
+    // Do not expose a previous session's catalogue as "ready" while the
+    // current Admin catalogue is still loading.
+    setAdminMenuItems([]);
+    setAdminCatalogReady(false);
     let cancelled = false;
     fetchAdminMenuItems()
       .then((items) => {
         if (cancelled) return;
         setAdminMenuItems(items);
+        setAdminCatalogReady(true);
         // A successful Admin API resource proves the server is reachable even
         // when the independent public storefront snapshot failed.
         setApiOnline(true);
@@ -339,6 +346,7 @@ export default function App() {
 
     if (adminCatalogResult.status === 'fulfilled') {
       setAdminMenuItems(adminCatalogResult.value);
+      setAdminCatalogReady(true);
     } else if (adminCatalogResult.status === 'rejected') {
       errors.push(
         adminCatalogResult.reason instanceof Error
@@ -735,6 +743,7 @@ export default function App() {
               onLogout={handleLogout}
               apiOnline={apiOnline}
               catalogFromApi={apiOnline}
+              catalogReady={adminCatalogReady}
               onCatalogRefresh={refreshCatalogFromApi}
             />
           </React.Suspense>
