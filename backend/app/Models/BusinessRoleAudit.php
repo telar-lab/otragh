@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 class BusinessRoleAudit extends Model
 {
@@ -21,6 +22,17 @@ class BusinessRoleAudit extends Model
         'metadata',
         'created_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::updating(static function (): never {
+            throw new LogicException('Business role audit records are immutable.');
+        });
+
+        static::deleting(static function (): never {
+            throw new LogicException('Business role audit records are immutable.');
+        });
+    }
 
     protected function casts(): array
     {
