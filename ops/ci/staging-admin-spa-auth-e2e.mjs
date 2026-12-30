@@ -1735,7 +1735,7 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
   if (!debugToken) throw new Error('Customer OTP E2E debug token is not configured.');
 
   const browser = await browserType.launch({ headless: true });
-  const context = await browser.newContext();
+  const context = await browser.newContext({ timezoneId: 'Asia/Tehran' });
   const page = await context.newPage();
   const pageErrors = [];
   const accountApiResponses = [];
@@ -2435,16 +2435,14 @@ async function runBrowser(name, browserType) {
 }
 
 const independentScenarioErrors = [];
-if (scenarioProfile === 'full') {
-  // Run customer checkout before Admin E2E creates additional synthetic invoices.
-  // This keeps storefront product ordering/availability isolated from Admin fixtures.
-  for (const [name, browserType] of browserTypes) {
-    await verifyCustomerOtpLogin(name, browserType);
-  }
-}
 for (const [name, browserType] of browserTypes) {
   const scenarioErrors = await runBrowser(name, browserType);
   if (Array.isArray(scenarioErrors)) independentScenarioErrors.push(...scenarioErrors);
+}
+if (scenarioProfile === 'full') {
+  for (const [name, browserType] of browserTypes) {
+    await verifyCustomerOtpLogin(name, browserType);
+  }
 }
 
 if (independentScenarioErrors.length > 0) {
