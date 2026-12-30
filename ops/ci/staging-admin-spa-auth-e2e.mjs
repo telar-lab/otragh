@@ -1072,6 +1072,10 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
       to_status: 'cancelled',
       reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic unpaid receipt retry order`,
     }).catch(() => {});
+    const dossier = page.locator('div.fixed.inset-0').filter({
+      has: page.getByRole('heading', { name: 'سوابق خرید و پرونده مشتری', exact: true }),
+    }).last();
+    await dossier.getByRole('button').first().click().catch(() => {});
   }
 }
 
