@@ -1,3 +1,14 @@
+## Unreleased — Otragh Sprint 0 continuity and financial idempotency audit (2026-12-30)
+
+- PR #420 merged legacy POS-online tender classification into `legacy_online_unreconciled`; exact-head #52743823476 and post-merge #52744562886 passed.
+- PR #421 merged Firefox horizontal scroll E2E fallback. Trusted Develop run #52744430869 passed the independent #381 Chromium desktop/mobile and Firefox desktop scroll checks; #381 closed. The workflow's remaining Reorder failure is tracked separately in #378.
+- PR #422 merged current Admin MenuItem hydration by ID before reorder availability checks; exact-head #52745251507 and post-merge #52746069889 passed. Trusted Reorder remains blocked by old Staging backend code that persists POS `options => []` and lacks the fulfillment snapshot migration; no E2E test was weakened.
+- #382 reopened after finding that Backend idempotency replay does not compare request payloads for a reused key. Draft PR #424 adds regression tests first; persisted canonical request fingerprint is the next implementation step.
+- #269, #367, #374 and #381 are closed with their issue-specific acceptance evidence. #270, #378, #382, #192 and release gate #33 remain open.
+- No Staging/Production deployment, real payment/refund/SMS, historical backfill or Production mutation. Production remains FROZEN / NO TOUCH.
+
+---
+
 ## Unreleased — Reorder customer hydration fix merged (2026-12-30)
 
 - PR #404 passed exact-head quality (#52710633101) and merged at `53d202462c378dd670655c6421ec8d47ec44d422`.
