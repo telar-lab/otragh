@@ -829,8 +829,25 @@ async function verifyPosReorder(page, browserName) {
     itemName: candidate.name,
     valueNames: selectedValues.map((value) => value.name),
   });
-  if (Object.values(draftState).some((value) => value !== true)) {
-    throw new Error(`${browserName}: reorder draft did not faithfully restore POS state: ${JSON.stringify(draftState)}`);
+  const requiredDraftFlags = [
+    'customerRestored',
+    'deliveryAddressRestored',
+    'itemRestored',
+    'optionsRestored',
+    'deliverySelected',
+    'packagingSelected',
+    'deferredUnpaidDraft',
+  ];
+  const failedDraftFlags = requiredDraftFlags.filter((key) => draftState[key] !== true);
+  if (failedDraftFlags.length > 0) {
+    await page.screenshot({
+      path: `artifacts/e2e/${browserName}-pos-reorder-failure.png`,
+      fullPage: true,
+    });
+    throw new Error(
+      `${browserName}: reorder draft did not faithfully restore POS state; ` +
+      `failedFlags=${failedDraftFlags.join(',')}; diagnostics=${JSON.stringify(draftState)}`,
+    );
   }
 
   const after = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
