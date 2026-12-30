@@ -470,6 +470,83 @@ class PaymentLinkTest extends ApiTestCase
         ]);
     }
 
+    public function test_local_fake_payment_link_callback_verifies_and_settles_exactly_once(): void
+    {
+        config([
+            'app.env' => 'testing',
+            'otragh.payment.driver' => 'fake',
+        ]);
+
+        $admin = User::factory()->admin()->create();
+        $order = $this->createUnpaidOrder();
+        $token = 'FakeLinkCallbackToken123456';
+        $this->createActiveLink($order, $token, $admin);
+        $linkId = (int) DB::table('payment_links')
+            ->where('token_hash', hash('sha256', $token))
+            ->value('id');
+
+        $started = $this->postJson('/api/v1/payment-links/'.$token.'/payments')
+            ->assertSuccessful();
+
+        $redirectUrl = (string) $started->json('data.next_action.redirect_url');
+        $this->assertNotSame('', $redirectUrl);
+        $this->assertSame('/api/v1/payments/fake/callback', parse_url($redirectUrl, PHP_URL_PATH));
+
+        parse_str((string) parse_url($redirectUrl, PHP_URL_QUERY), $query);
+        $trackId = (string) ($query['trackId'] ?? '');
+        $this->assertMatchesRegularExpression('/^[0-9]{10,18}$/', $trackId);
+
+        $this->get($redirectUrl)->assertRedirect();
+
+        $payment = Payment::query()->where('order_id', $order->id)->firstOrFail();
+        $this->assertSame('fake', $payment->provider);
+        $this->assertSame(PaymentStatus::Paid, $payment->status);
+        $this->assertDatabaseHas('payment_links', [
+            'id' => $linkId,
+            'status' => 'paid',
+            'active_order_id' => null,
+        ]);
+        $this->assertDatabaseHas('payment_callback_events', [
+            'provider' => 'fake',
+            'track_id' => $trackId,
+            'payment_link_id' => $linkId,
+            'status' => 'processed',
+        ]);
+
+        $attemptCount = DB::table('payment_attempts')->where('payment_id', $payment->id)->count();
+        $this->assertSame(1, $attemptCount);
+
+        // A replay of the exact callback must reuse the processed inbox event.
+        $this->get($redirectUrl)->assertRedirect();
+        $this->assertSame(1, Payment::query()->where('order_id', $order->id)->count());
+        $this->assertSame(1, DB::table('payment_callback_events')
+            ->where('provider', 'fake')
+            ->where('track_id', $trackId)
+            ->count());
+        $this->assertSame($attemptCount, DB::table('payment_attempts')
+            ->where('payment_id', $payment->id)
+            ->count());
+    }
+
+    public function test_fake_payment_callback_is_hidden_outside_local_testing_or_fake_driver(): void
+    {
+        config([
+            'app.env' => 'production',
+            'otragh.payment.driver' => 'fake',
+        ]);
+
+        $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
+            ->assertNotFound();
+
+        config([
+            'app.env' => 'testing',
+            'otragh.payment.driver' => 'zibal',
+        ]);
+
+        $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
+            ->assertNotFound();
+    }
+
     private function createUnpaidOrder(PaymentMethod $paymentMethod = PaymentMethod::Online): Order
     {
         $customer = Customer::factory()->create();
