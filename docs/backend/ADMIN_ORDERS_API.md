@@ -1,6 +1,6 @@
 # قرارداد API سفارش‌های ادمین
 
-این سند قرارداد فعلی دو endpoint مدیریتی سفارش را توضیح می‌دهد.
+این سند قرارداد فعلی endpointهای مدیریتی سفارش و تنظیمات مرتبط با POS را توضیح می‌دهد.
 
 ## فهرست سفارش‌ها
 
@@ -20,6 +20,41 @@
 
 این دو فیلد فقط در `AdminOrderResource` وجود دارند. `OrderResource` عمومی همچنان فقط `id`، `name` و `phone` مشتری را برمی‌گرداند و هیچ‌یک از کدهای داخلی مشتری را افشا نمی‌کند. پارامتر سمت سرور `search` نیز بدون تغییر است؛ جست‌وجوی کدها در این اصلاح در لایهٔ تاریخچهٔ Admin انجام می‌شود.
 
+## ایجاد سفارش POS
+
+`POST /api/v1/admin/orders`
+
+علاوه بر فیلدهای پایهٔ سفارش و اقلام، این endpoint فیلدهای زیر را برای Snapshot تحویل POS می‌پذیرد:
+
+| فیلد | نوع / مقادیر | قرارداد |
+|---|---|---|
+| `delivery_type` | `pickup` / `delivery` | در صورت عدم ارسال، `pickup` فرض می‌شود. |
+| `delivery_address` | object | برای `delivery_type=delivery` اجباری؛ شامل `recipient_name`، `recipient_phone` و `address_line`، با فیلدهای اختیاری `label`، `postal_code`، `latitude` و `longitude`. |
+| `packaging_type` | `none` / `simple` / `special` | در صورت عدم ارسال، `none` فرض می‌شود. |
+| `delivery_date` | `YYYY-MM-DD` | اختیاری؛ فقط در صورت ارسال ذخیره می‌شود. |
+| `delivery_slot_id` | string، حداکثر ۶۴ کاراکتر | اختیاری؛ فقط در صورت ارسال ذخیره می‌شود. |
+
+Backend مجموع فاکتور را از subtotal، discount، delivery fee و تعرفهٔ بسته‌بندی محاسبه می‌کند؛ مقدار `total_amount` ارسالی از کلاینت پذیرفته نمی‌شود. مقدار `packaging_fee` در درخواست ایجاد POS پذیرفته نمی‌شود و Backend آن را از `StoreSetting.packaging_prices` سمت سرور تعیین می‌کند؛ برای `none` همیشه صفر است. اطلاعات تحویل در `delivery_address_snapshot` ذخیره می‌شود و در پاسخ Admin به شکل `delivery_address` برمی‌گردد. Legacy orderهایی که این Snapshot را ندارند، به‌صورت خودکار pickup یا نوع بسته‌بندی مشخص فرض نمی‌شوند.
+
+### تعرفهٔ بسته‌بندی سمت سرور
+
+`PATCH /api/v1/admin/settings` نسخه‌دار، فیلد زیر را می‌پذیرد:
+
+```json
+{
+  "version": 1,
+  "packaging_prices": { "none": 0, "simple": 50000, "special": 150000 }
+}
+```
+
+هر سه مقدار باید integer نامنفی باشند. UI تنظیمات Admin این مقادیر را از API می‌خواند و در سرور ذخیره می‌کند؛ مبلغ کلاینت برای ایجاد سفارش مرجع محاسبه نیست. پاسخ سفارش همچنان `packaging_fee` ذخیره‌شده را برمی‌گرداند.
+
+### اعتبارسنجی Optionها و Reorder
+
+- هر `items[].options[].value_id` باید به Option همان MenuItem تعلق داشته باشد و فعال/قابل‌انتخاب باشد؛ Backend قیمت `price_delta` را از رکورد سرور می‌خواند و مبلغ ارسالی کلاینت را مبنا قرار نمی‌دهد.
+- `is_required`، `min_selections` و `max_selections` در Backend enforce می‌شوند؛ درخواست نامعتبر قبل از ایجاد Order رد می‌شود.
+- Reorder یک پیش‌نویس unpaid/deferred جدید می‌سازد و tender/receipt/payment/refund قبلی را کپی نمی‌کند. اگر سفارش مبنا دارای delivery date/slot یا notes باشد و POS فعلی نتواند آن‌ها را بازیابی کند، Reorder به‌صورت fail-closed متوقف می‌شود؛ نباید داده را خاموش حذف کند.
+
 ## جزئیات سفارش
 
 `GET /api/v1/admin/orders/{id}`
@@ -30,7 +65,7 @@
 - روابط بارگذاری‌شده: `customer {id, name, phone, customer_code, membership_code}` و `sales_channel {id, code, name}`. دو کد هویتی ممکن است `null` باشند.
 - پرداخت: `payment_method`، `payment_status`، `paid_amount`، `remaining_amount`، `payment_reconciliation_required` و `can_retry_payment`.
 - مبالغ فاکتور: `subtotal`، `discount_amount`، `tax_amount`، `delivery_fee`، `total_amount` و `coupon_code`.
-- تحویل و یادداشت: `delivery_address`، `delivery_date`، `delivery_slot_id`، `notes` و `estimated_ready_at`.
+- تحویل و یادداشت: `delivery_address`، `delivery_date`، `delivery_slot_id`، `delivery_type`، `packaging_type`، `packaging_fee`، `notes` و `estimated_ready_at`.
 - شرایط و بازخورد: `accepted_terms_version`، `feedback_rating`، `feedback_comment` و `feedback_at`.
 - لغو/ابطال: `cancelled_at`، `cancel_reason`، `voided_at`، `void_reason` و `refund_method`.
 - اقلام: `items[]` با `id`، `menu_item_id`، `name`، `unit`، `unit_price`، `quantity`، `line_subtotal` و `options[]`؛ هر Option شامل `option_key`، `option_name`، `value_name` و `price_delta` است.

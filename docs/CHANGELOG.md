@@ -1,3 +1,38 @@
+## Unreleased — Reorder customer hydration fix merged (2026-12-30)
+
+- PR #404 passed exact-head quality (#52710633101) and merged at `53d202462c378dd670655c6421ec8d47ec44d422`.
+- Reorder now fetches a source customer by ID when it is absent from the current paginated Admin collection; failed hydration stops the operation.
+- Trusted Backend quality #52711098686 and Staging Admin SPA E2E #52711098747 are running/queued. #378 remains open until the real Reorder E2E passes.
+- No final Staging release/deployment or Production mutation.
+
+---
+
+## Unreleased — Reorder customer hydration fix pending (2026-12-30)
+
+- Trusted Staging E2E #52710056059 passed workspace tabs and provisioned/reused synthetic fixtures, then timed out waiting for the synthetic customer in the loaded/paginated customer UI collection. No payment, SMS or refund was triggered.
+- PR #404 adds ID-based customer hydration for Reorder when the source customer is absent from the current paginated state, with fail-closed behavior on lookup failure; E2E harness passed and exact-head quality is pending.
+- No final Staging release/deployment or Production mutation.
+
+---
+
+## Unreleased — PR #402 merged and trusted Reorder E2E pending (2026-12-30)
+
+- PR #402 merged at `7c6cfa92fd544888e15abd70746e28f44f43bd05` after exact-head Backend quality #52709624424 and E2E harness #52709624425 passed.
+- The trusted Reorder E2E now provisions/reuses a synthetic menu item with a required, available option value, instead of depending on pre-existing Staging catalog data.
+- Post-merge Backend quality #52710056049 and trusted Staging Admin SPA E2E #52710056059 are running. #378 remains open until the actual Chromium/Firefox Reorder flow passes.
+- No final Staging release/deployment or Production mutation.
+
+---
+
+## Unreleased — Admin/Finance execution checkpoint (2026-12-30)
+
+- Closed Issue #381 after successful trusted Staging Chromium/Firefox scroll and workspace E2E.
+- Merged server-authoritative POS packaging prices (#396), fail-closed reorder metadata guard (#397), option validation/price snapshot API tests (#398), option min/max cardinality tests (#400), and trusted Reorder E2E harness (#399).
+- Reorder E2E first trusted run (#52708909776) stopped safely because Staging had no sellable item with an available option; no order/payment was created. PR #402 adds a stable synthetic menu fixture; trusted E2E must pass before #378 acceptance.
+- No final Staging deployment or Production mutation.
+
+---
+
 ### Sprint 0 follow-up — 2026-12-29
 
 - Reorder safety: draft جدید با وضعیت deferred/unpaid و بدون انتقال tender قبلی؛ options/fulfillment کامل در #378 پیگیری می‌شود.
@@ -1854,3 +1889,11 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Staging Admin SPA run #52631769811 succeeded with E2E harness syntax validation passing; authenticated Chromium/Firefox Staging E2E was skipped because PR context has no Staging credentials.
 - No merge, Staging deployment, Production deployment, or Production mutation. Sprint 0 remains unaccepted; Production remains frozen.
 - Next: complete #378 fulfillment metadata API/persistence round-trip and regression, then #269 independent POS-tab browser coverage and financial reconciliation #270/#367.
+
+
+## [Unreleased] — POS fulfillment and Admin scroll regression — 2026-12-30
+
+- PR #390 merged at `56df3725c2e0861827957762fe5a83abfbf3e722` after exact-head Backend quality PASS (#52701856853); POS delivery/packaging snapshot persistence is in develop.
+- #378 remains open; PR #392 adds API create/persistence regression coverage; exact-head CI #52702346037 passed and it merged at `f52fa382a795be1d660368be27b91dacf8ef796f`.
+- #381 root cause was a test checking document scrolling instead of the Admin page shell. PR #391 updates the test to check <main> and reacquire live geometry; exact-head CI #52702478930 passed and it merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. Post-merge Backend quality #52702880867 is in progress. Trusted Staging Admin SPA E2E #52702880862 failed only at Firefox desktop horizontal mouse-drag after Chromium desktop/mobile table checks and Chromium authenticated Admin login passed; PR #395 updates the Firefox interaction path.
+- No Staging release/deployment or Production mutation.

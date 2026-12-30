@@ -1,3 +1,61 @@
+## اصلاح Snapshot — 2026-12-30 (پس از بررسی run #52711098747)
+
+**Develop HEAD:** `53d202462c378dd670655c6421ec8d47ec44d422`  
+**deploy/staging HEAD:** `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`  
+**Branch comparison:** `develop` نسبت به `deploy/staging` دارای 926 commit جلوتر و 143 commit عقب‌تر؛ وضعیت `diverged`. ادغام مستقیم این دو شاخه ممنوع است.
+
+### نتیجه قطعی بررسی #378
+- Backend quality run **#52711098686 — SUCCESS**؛ تمام 22 مرحله شامل TypeScript، unit، build، backend quality، MySQL/InnoDB idempotency، payment concurrency و session persistence موفق شدند.
+- Trusted Staging Admin SPA E2E run **#52711098747 — FAILURE**؛ Chromium workspace tabs PASS و سه POS tab مستقل ساخته/بازیابی شدند؛ سپس Reorder به‌درستی fail-closed شد چون API سفارش مبنا فیلدهای `delivery_type` و `packaging_type` را در پاسخ runtime ارائه نکرد.
+- سورس `develop` این فیلدها را در `OrderResource` برمی‌گرداند و migration `2026_12_30_071500_add_pos_fulfillment_snapshot_to_orders.php` را دارد؛ فایل Migration در `deploy/staging` موجود نیست و مسیر Resource نیز در آن شاخه resolve نمی‌شود. پس مشکل مشاهده‌شده ناشی از عقب‌ماندگی نسخه Backend/Staging از قرارداد جدید است، نه مجوزی برای تضعیف fail-closed یا حذف تست.
+- Run فوق fixture مصنوعی مشتری/کالا و سفارش POS بدون پرداخت را ایجاد و سفارش را لغو کرد؛ هیچ پرداخت، SMS یا Refund واقعی اجرا نشد. این run پذیرش #378 نیست.
+- **#378 همچنان OPEN / NOT ACCEPTED** تا پس از انتشار رسمی نهایی Staging و اجرای QC کامل روی نسخه دارای migration و API جدید، Reorder در Chromium و Firefox PASS شود.
+- هیچ release/deployment یا migration روی Staging در این مرحله اجرا نشود. انتشار نهایی همچنان بعد از تکمیل همه Issueها، Sprintها و PRهای لازم انجام خواهد شد. Production همچنان FROZEN / NO TOUCH است.
+
+### وضعیت Sprint و Regression
+- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ Backend quality سبز، اما Staging runtime E2E به‌دلیل عدم هم‌ترازی نسخه Staging با develop قرمز است.
+- این شکست به‌عنوان **environment/version gate** ثبت می‌شود و نباید به‌عنوان PASS کد یا به‌عنوان مجوز بستن Issue گزارش شود.
+- اقدام بعدی: ادامه تکمیل Issueهای باز روی `develop` با exact-head CI و تست‌های محلی/ایزوله؛ اجرای Staging E2E نهایی فقط در مرحله release/QC مجاز است.
+
+---
+
+## وضعیت اجرایی معتبر — 2026-12-30 (پس از ادغام PR #404)
+
+**Develop head:** `53d202462c378dd670655c6421ec8d47ec44d422`  
+**Sprint 0:** در حال اجرا؛ هنوز پذیرفته نشده است.  
+**برآورد پیشرفت پیاده‌سازی:** حدود **52%** (تخمین وزنی ۱۲ Workstream؛ نه درصد تست یا کد).  
+**برآورد پذیرش مبتنی بر شواهد:** حدود **48%**؛ مسیرهای مالی، RBAC، گزارش شیفت و چند E2E هنوز باقی است.
+
+### وضعیت Issueها
+- **#381 — CLOSED / COMPLETED:** Post-merge Staging E2E run #52703839904 موفق؛ Chromium desktop/mobile و Firefox desktop، احراز هویت، workspace tabs، horizontal pan، scrollbar sync و page-level vertical scroll همگی PASS.
+- **#378 — OPEN / حدود 80% پیاده‌سازی:** snapshot آدرس/نوع تحویل/بسته‌بندی، تعرفهٔ بسته‌بندی سمت سرور، اعتبارسنجی گزینه‌ها، fail-closed برای schedule/notes و hydration مشتری خارج از صفحهٔ جاری پیاده شده‌اند. E2E واقعی Reorder هنوز پذیرش نشده است.
+- **#269 — 75%، #270 — 65%، #358 — 70%، #360 — 0%، #367 — 60%، #372 — 0%، #373 — 15%، #374 — 50%، #376 — 15%، #382 — 100% (merged).**
+
+### PRهای مهم
+- ادغام‌شده: **#383، #387، #389، #391، #392، #395، #396، #397، #398، #399، #400، #402، #404**.
+- #401 و #394 به‌عنوان مسیرهای superseded بسته شدند؛ #380 نیز مسیر مستنداتی قدیمی و superseded است؛ #353 بدون merge بسته شده است.
+- PR مستندات #403 باز است و وضعیت فعلی را در Notion و GitHub همگام می‌کند.
+
+### شواهد و رگرسیون
+- #381: run #52703839904 — SUCCESS.
+- #396: exact-head run #52704750971 — SUCCESS؛ post-merge backend run #52705177978 — SUCCESS.
+- #398: exact-head run #52705845186 — SUCCESS؛ post-merge run #52706243273 — SUCCESS.
+- #400: exact-head run #52707583164 — SUCCESS؛ post-merge run #52707983328 — SUCCESS.
+- #399: exact-head CI #52708108580 — SUCCESS؛ اولین trusted Staging E2E run #52708909776 به‌دلیل نبود menu item قابل‌فروش با option فعال در Staging متوقف شد. Workspace tabs PASS بود و هیچ سفارش/پرداختی در آن اجرا ساخته نشد.
+- #402: exact-head Backend quality #52709624424 — SUCCESS؛ E2E harness #52709624425 — SUCCESS؛ PR ادغام شد.
+- Trusted run #52710056059 پس از #402، fixture مصنوعی مشتری/کالا و یک سفارش unpaid را ساخت و لغو کرد؛ workspace tabs PASS بود اما نمایش مشتری در collection فعلی UI timeout شد. هیچ پرداخت، SMS یا refund اجرا نشد.
+- #404: exact-head quality #52710633101 — SUCCESS؛ PR ادغام شد. Reorder اکنون مشتری را در صورت نبودن در collection صفحه‌بندی‌شده با ID از API hydrate می‌کند و در صورت شکست fail-closed است.
+- پس از #404، trusted Backend quality #52711098686 در حال اجرا و Staging Admin SPA E2E #52711098747 در صف/در حال اجرا است. پذیرش #378 منوط به PASS کامل Chromium و Firefox است.
+
+### مرز انتشار و داده
+- **Staging release/deployment نهایی انجام نشده و تا تکمیل همه Issueها، Sprintها و PRهای لازم متوقف است.**
+- Production دست‌نخورده و FROZEN است.
+- Staging fixtureهای مصنوعی شامل یک مشتری، یک MenuItem با option اجباری و یک سفارش unpaid/cancelled هستند؛ Reorder باید فقط Draft بسازد و تا Submit سفارش دوم ایجاد نکند.
+
+> این Snapshot بر هر جدول/وضعیت تاریخی پایین‌تر در همین سند اولویت دارد؛ بخش‌های بعدی سابقهٔ ممیزی و برنامهٔ پایه را حفظ می‌کنند و نباید به‌عنوان وضعیت امروز تفسیر شوند.
+
+---
+
 # Otragh Admin & Finance Audit — Sprint / Regression Report
 
 **Snapshot:** 2026-12-30  
@@ -167,3 +225,13 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 5. Keep #360/#372/#373/#376 in their planned independently reviewable workstreams; no silent settlement edits, refund/void conflation, UI-only RBAC or order-total-based Z reconciliation.
 
 **Current accepted evidence boundary:** exact-head CI green; authenticated Staging E2E not run; Sprint 0 not accepted; no merge/deployment; Production untouched.
+
+
+## 2026-12-30 — Continuation checkpoint: fulfillment persistence and scroll E2E
+
+- PR [#390](https://github.com/telar-lab/otragh/pull/390) was merged to `develop` after exact-head Backend quality run [#52701856853](https://github.com/telar-lab/otragh/actions/runs/52701856853) passed. Merge commit: `56df3725c2e0861827957762fe5a83abfbf3e722`. It adds persisted POS delivery type, packaging type/fee, delivery-address snapshot, optional schedule metadata and server-side inclusion of packaging fee in order total.
+- #378 remains OPEN / NOT ACCEPTED. Existing option snapshot mapping and server-side option validation are present in develop, but complete reorder E2E, legacy/invalid-option behavior, end-to-end fulfillment restoration, and authoritative packaging-price configuration still need evidence. PR [#392](https://github.com/telar-lab/otragh/pull/392) added an API-level create/persistence regression test and merged after exact-head Backend quality PASS (#52702346037); merge commit `f52fa382a795be1d660368be27b91dacf8ef796f`.
+- Post-merge Staging Admin SPA run [#52701275588](https://github.com/telar-lab/otragh/actions/runs/52701275588) failed in the vertical-wheel assertion after Chromium workspace-tab checks passed. Root cause: the test inspected `document.scrollingElement`, but Admin uses its `main` element (`max-h-screen overflow-y-auto`) as the page-level scroll container. This was an assertion target/geometry issue, not evidence that the table itself needs nested vertical scrolling.
+- PR [#391](https://github.com/telar-lab/otragh/pull/391) corrected the test to inspect the Admin `main` scroll owner and reacquire table geometry after resetting the page shell. Exact head `c55e97204614f9880340dadb7c75ceef8723d677` passed Backend quality run [#52702478930](https://github.com/telar-lab/otragh/actions/runs/52702478930) and merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. PR-context Staging SPA workflow [#52702479008](https://github.com/telar-lab/otragh/actions/runs/52702479008) passed harness checks but skipped authenticated Staging E2E. Post-merge trusted Develop Backend quality [#52702880867](https://github.com/telar-lab/otragh/actions/runs/52702880867) is still IN PROGRESS. Staging Admin SPA E2E [#52702880862](https://github.com/telar-lab/otragh/actions/runs/52702880862) FAILED only at Firefox desktop horizontal mouse-drag: Chromium desktop/mobile table checks and Chromium authenticated Admin login/dashboard/reload passed; Firefox workspace-tab flow passed. PR [#395](https://github.com/telar-lab/otragh/pull/395) changes Firefox desktop to native horizontal wheel validation while preserving Chromium drag and mobile touch drag.
+- #381 remains OPEN pending successful post-merge trusted Chromium/Firefox E2E and real-device touch gesture verification. PR #391 is merged; acceptance remains blocked on post-merge runtime evidence.
+- No Staging release/deployment has occurred. Production remains untouched.
