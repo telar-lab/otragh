@@ -600,3 +600,27 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - شاخه‌های canonical در Branch API برابر `protected=false` گزارش شده‌اند؛ هیچ کنترل حفاظتی فعال فرض نشود.
 - هیچ Staging dispatch/deploy/migration/QC انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
 
+
+## Snapshot تکمیلی — 2026-12-30 18:38 UTC
+
+- Develop HEAD: `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`؛ PR #457 ادغام شد و post-merge Backend Quality #52814005404، Local Browser E2E #52814005409، Staging Admin Auth #52814005495 و runner policy #52814005750 همگی PASS هستند.
+- #457 فقط Browser E2E وضعیت amount_changed را در Chromium/Firefox اضافه می‌کند؛ Issue #192 همچنان OPEN است و Sprint 0 NOT ACCEPTED می‌ماند تا باقی E2E و Gate #33/Staging QC کامل شوند.
+- #458 به‌عنوان گام مستقل #192 ایجاد شد: Fake Payment callback باید فقط در local/testing فعال باشد، provider identity و callback contract با `fake` سازگار شوند، callback inbox/idempotency و server-side verification حفظ شوند، و Staging/Production همیشه 404 بگیرند.
+- #372 و Sprint 1 همچنان فعال‌اند؛ permission registry/middleware/scoped-read/audited lifecycle/business ownership baseline ادغام شده، اما write propagation، scoped DTO، route-by-route enforcement، branch/register scope، SoD و UI context باقی‌اند.
+- ترتیب اجرا: #458 test-first و Local Browser E2E موفق/ناموفق/replay؛ ادامه #192؛ سپس ادامه #372 و پس از آن #360 → #376 → #363 → #367 → #373/#362 → #368. ترتیب dependency تغییر نکند.
+- Develop در قیاس با Staging/Production 974 ahead / 143 behind و در قیاس با main 849 ahead / 30 behind است؛ diverged. هیچ sync/merge مستقیم انجام نشود.
+- `deploy/staging` و `deploy/production` هر دو HEAD برابر `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` دارند؛ هیچ build/deploy/QC در این نوبت انجام نشده است. Production FROZEN / NO TOUCH.
+
+
+## Snapshot تکمیلی — 2026-12-30 19:11 UTC
+
+- Issue #458 / PR #460: Fake Payment Link callback local/testing implementation آماده است؛ PR Draft/Open با exact head `3c8946133b74d8744bfd43413a0f120e47b7cae4`.
+- Exact-head CI: Backend Quality #52819841149 PASS (28/28)؛ Local Browser E2E #52819841152 PASS در Chromium/Firefox؛ Staging Auth harness #52819841184 فقط PR-safe PASS و credentialed job SKIPPED.
+- Browser scenarios: amount_changed و Fake success/callback/paid-state/replay در هر دو مرورگر PASS؛ Admin و public state برابر و duplicate Payment ایجاد نشد.
+- Fake callback route فقط local/testing ثبت می‌شود؛ controller و service guard مستقل دارند؛ provider-aware inbox/idempotency و server-side verification استفاده می‌شود؛ Zibal flow با provider identity خودش حفظ شده است.
+- Payment start limiter همچنان 10/min است و اکنون بر اساس IP + hash توکن لینک key مجزا دارد.
+- PR #461 به‌عنوان branch/PR موازی همین child task شناسایی شد؛ PR #460 مسیر canonical است و پس از تثبیت، PR #461 به‌عنوان duplicate بسته خواهد شد.
+- Issue #192 باز است و Sprint 0 NOT ACCEPTED؛ این child فقط بخشی از ماتریس E2E را تکمیل می‌کند. ترتیب بعدی: ادغام #460 و post-merge CI؛ سپس ادامه ماتریس #192 و پس از آن #372 طبق dependencyهای ثبت‌شده.
+- Develop نسبت به Staging/Production: 975 ahead / 143 behind؛ نسبت به main: 850 ahead / 30 behind؛ diverged. هیچ sync/merge مستقیم انجام نشود.
+- هیچ Staging deployment/QC/migration یا Production action انجام نشده است. Production FROZEN / NO TOUCH.
+

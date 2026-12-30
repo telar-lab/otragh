@@ -1,3 +1,22 @@
+## Unreleased — Local Fake Payment Link callback E2E verified in Chromium/Firefox — 2026-12-30
+
+- Issue #458 implementation is ready in PR #460, exact head `3c8946133b74d8744bfd43413a0f120e47b7cae4`; PR remains Draft/Open pending documentation refresh and final exact-head CI.
+- Added local/testing-only Fake callback route with route-registration, controller and service-level Environment+driver guards; Staging/Production remain fail-closed.
+- Fake provider now uses an 18-digit numeric track ID and `trackId/success/status` callback contract. Callback inbox processing is provider-aware and reuses server-side verification, idempotency and settlement invariants; Zibal remains isolated as provider=`zibal`.
+- Preserved 10/min payment-start rate limit while scoping its key to IP + SHA-256 Payment Link token, preventing unrelated links from exhausting one shared bucket.
+- Feature coverage: successful settlement, exactly-once, replay, unknown/malformed callback, env/driver guard, amount mismatch, and disabled/cancelled/expired links.
+- Exact-head Backend Quality #52819841149 — PASS (28/28 steps); Local Admin SPA Browser E2E #52819841152 — PASS in Chromium and Firefox, including amount_changed and Fake callback success/replay; Staging Auth harness #52819841184 — PR-safe validation PASS, credentialed Staging job SKIPPED.
+- No migration, real Zibal/Sandbox, real payment, real SMS, Staging mutation/deployment, or Production operation. Production remains FROZEN / NO TOUCH.
+- Issue #192 remains OPEN; Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
+
+## Unreleased — PR #457 merged; post-merge Browser E2E verified — 2026-12-30
+
+- PR #457 با squash در Develop ادغام شد: `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`.
+- سناریوی Payment Link `amount_changed` در Local Browser E2E با داده synthetic در Chromium و Firefox PASS است؛ چون مبلغ فاکتور تغییر کرده، شروع پرداخت پیش از فراخوانی provider با HTTP 409 متوقف می‌شود، CTA پنهان است و Payment attempt ایجاد نمی‌شود.
+- Post-merge exact Develop CI: Backend Quality #52814005404 PASS؛ Local Browser E2E #52814005409 PASS؛ Staging Admin SPA Auth #52814005495 PASS (فقط auth-session؛ business/payment scenarios اجرا نشد)؛ hosted-runner policy #52814005750 PASS.
+- Issue #192 باز می‌ماند؛ این فقط یک سناریو را تکمیل می‌کند. Issue #458 برای رفع ناسازگاری Fake Payment callback و تکمیل local-only success flow ایجاد شد.
+- هیچ Staging deployment، پرداخت/SMS واقعی یا Production operation انجام نشده است. Production همچنان FROZEN / NO TOUCH.
+
 ## Unreleased — Payment Link amount-changed Browser E2E — 2026-12-30
 
 - PR #457 روی branch `test/192-payment-link-amount-changed-browser-e2e-2026-12-30` سناریوی Browser E2E برای Payment Link با مبلغ تغییرکرده را اضافه کرد؛ exact head پس از اصلاح Harness: `f9426f13cd8d7210a72bbeeee042a97d2c1919f9`.

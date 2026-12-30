@@ -1,3 +1,57 @@
+## Snapshot معتبر — 2026-12-30 19:11 UTC — Fake Payment Link callback E2E PASS
+
+**Develop HEAD:** `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`  
+**PR #460 exact head:** `3c8946133b74d8744bfd43413a0f120e47b7cae4`  
+**Issue #458:** implementation/validation complete; PR pending merge  
+**Issue #192:** OPEN  
+**Sprint 0:** IN PROGRESS / NOT ACCEPTED
+
+### Exact-head evidence
+- Backend Quality #52819841149 — SUCCESS, 28/28 steps.
+- Local Admin SPA Browser E2E #52819841152 — SUCCESS; full suite in Chromium and Firefox.
+- Staging Admin SPA Auth E2E #52819841184 — PR-safe harness SUCCESS; credentialed Staging job SKIPPED.
+- In both browsers, `payment-link-amount-changed` PASS: CTA hidden, start rejected HTTP 409, no Payment/attempt.
+- In both browsers, `payment-link-fake-callback` PASS: actual public Payment Link start → Fake callback → server-side verification → paid state; public and Admin state matched; callback replay did not create duplicate Payment.
+- No browser failures or 429 after the payment-start rate-limit key was scoped by IP + hashed link token.
+
+### Implementation / regression coverage
+- Fake callback route is registered only in local/testing; controller and PaymentService independently require environment local/testing and configured driver fake. Staging/Production are fail-closed.
+- Fake provider uses 18-digit numeric trackId and compatible callback query contract.
+- Callback inbox, provider identity, retry processing, server-side verification and settlement remain idempotent. Zibal provider path stays separate.
+- Payment-start limiter remains 10/min per IP+link token hash.
+- Feature tests cover success/exactly-once/replay, unknown/malformed IDs, environment/driver guards, amount mismatch, and disabled/cancelled/expired links.
+- No migration, real provider, real payment/SMS, Staging mutation/deploy, or Production operation.
+
+### Remaining release gates
+- PR #460 still needs docs refresh, exact-head CI re-run and squash merge.
+- Post-merge Develop CI must pass before closing #458.
+- Issue #192 remains open until the broader E2E matrix and Gate #33/Staging QC are independently complete. Production remains FROZEN / NO TOUCH.
+
+---
+
+## Snapshot معتبر — 2026-12-30 18:38 UTC (PR #457 merged; post-merge CI PASS)
+
+**Develop HEAD:** `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`  
+**PR #457:** MERGED (squash)  
+**Issue #192:** OPEN  
+**Next child task:** Issue #458 — Fake Payment Link callback, local/testing only.
+
+### Post-merge exact Develop evidence
+- Backend Quality #52814005404 — SUCCESS.
+- Local Admin SPA Browser E2E #52814005409 — SUCCESS in Chromium and Firefox.
+- Staging Admin SPA Auth E2E #52814005495 — SUCCESS; only protected `auth-session` profile (Admin login/dashboard/reload/session recovery/logout). No payment/SMS/business scenario ran.
+- GitHub-hosted runner policy #52814005750 — SUCCESS.
+- Local Browser logs explicitly show `payment-link-amount-changed` PASS in Chromium and Firefox: `amount_changed`, hidden payment action, HTTP 409 and no Payment created/attempted.
+
+### Current E2E gap identified after merge
+- Existing backend `PaymentLinkTest::test_public_payment_start_binds_the_payment_to_the_link_and_uses_server_order_amount` exercises Payment Link callback, server-side verification and settlement at Feature-test level.
+- The current Fake provider is not compatible with that callback path for a browser success flow: it emits a non-numeric `FAKE...` authority and `Authority/Status` query fields, while the callback controller expects numeric `trackId`; PaymentService persists provider identity as `fake`, while the existing callback handler processes `zibal`.
+- This is a Local Fake test-harness integration gap, not evidence of a live payment defect. No code change for this gap has been made yet.
+- Issue #458 was created to implement an isolated local/testing-only fake callback path, retain callback inbox/idempotency and server-side fake verification, deny access outside local/testing, and add Browser E2E for success/replay/negative states.
+- Issue #192 remains OPEN. No Staging package/build/deployment, migration, real payment/SMS, or Production operation occurred. Production remains FROZEN / NO TOUCH.
+
+---
+
 ## Snapshot معتبر — 2026-12-30 18:28 UTC (PR #457 exact-head CI PASS)
 
 **Develop HEAD:** `ff90408938f46a44992dd45820f1c5c2587ac46e`  

@@ -1,3 +1,47 @@
+## Snapshot اجرایی معتبر — 2026-12-30 19:11 UTC
+
+- **Develop HEAD:** `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`؛ PR #459 مستندات تداوم را با موفقیت ادغام کرد.
+- **Issue #458 / PR #460:** پیاده‌سازی Fake Payment Link callback آماده و exact-head CI موفق است؛ PR #460 هنوز Draft/Open و ادغام‌نشده است. Head: `3c8946133b74d8744bfd43413a0f120e47b7cae4`.
+- **Backend Quality #52819841149:** SUCCESS، 28/28 steps.
+- **Local Admin SPA Browser E2E #52819841152:** SUCCESS؛ Chromium و Firefox هر دو PASS. سناریوهای amount_changed و Fake callback موفق‌اند؛ paid state در صفحه عمومی و Admin یکسان، replay بدون duplicate Payment.
+- **Staging Admin SPA Auth E2E #52819841184:** PR-safe harness PASS؛ credentialed Staging job عمداً SKIPPED. این run به معنی Staging runtime QC یا deploy نیست.
+- **Fake callback safety:** route فقط در local/testing ثبت می‌شود؛ Controller و PaymentService هر دو Environment + driver=fake را enforce می‌کنند. Fake authority عددی 18 رقمی است. Callback inbox از provider identity خودش استفاده می‌کند و server-side Fake verification/settlement مشترک و idempotent است.
+- **Rate limit:** سقف 10/min حفظ شده؛ named limiter برای شروع پرداخت با کلید IP + SHA-256 توکن لینک مستقل است تا لینک‌های متفاوت یکدیگر را محدود نکنند.
+- **Regression coverage:** success، exactly-once، replay، unknown/malformed callback، driver/env guard، amount mismatch، disabled/cancelled/expired links و Browser E2E Chromium/Firefox.
+- **No migration** و هیچ تغییر runtime/secret/config عملیاتی انجام نشده است. هیچ Zibal/Sandbox، پول واقعی یا SMS واقعی استفاده نشده است.
+- **Issue #192:** OPEN؛ فقط این child task تکمیل شده و کل ماتریس E2E و Release Gate/Staging QC هنوز تمام نشده است. **Sprint 0 = IN PROGRESS / NOT ACCEPTED**.
+- **Sprint 1 / #372:** همچنان فعال؛ permission registry، middleware foundation، scoped-read matrix، audited role lifecycle و business ownership spine ادغام شده‌اند؛ write propagation، scoped DTO، route enforcement، branch/register scope، SoD و UI context باقی‌اند.
+- **Canonical branches:** `main` = `6667cbd6a646752f4693eef88d5e6910615ce863`; `develop` = `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`; `deploy/frontend` = `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; `deploy/staging` و `deploy/production` = `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- **Divergence:** Develop نسبت به Staging/Production برابر 975 ahead / 143 behind؛ نسبت به main برابر 850 ahead / 30 behind؛ هر دو diverged. هیچ sync/merge مستقیم انجام نشود.
+- آخرین Branch API پنج شاخه canonical را `protected=false` گزارش کرده است؛ protection فعال فرض نشود.
+- **Staging:** هیچ package/build/deploy/migration/business QC در این نوبت انجام نشده؛ فقط harness PR-safe اجرا شد. **Production و deploy/production = FROZEN / NO TOUCH**.
+
+### گام بعدی
+پس از افزودن این Snapshot و اجرای مجدد exact-head CI، PR #460 با squash در Develop ادغام شود؛ post-merge Develop CI بررسی گردد؛ Issue #458 بسته شود. PR #461 نسخه موازی/تکراری همین task است و پس از تثبیت PR #460 با ارجاع به آن بسته شود. Issue #192 و Sprint 0 باز می‌مانند تا بقیه ماتریس و Gate #33 تکمیل شود.
+
+---
+
+## آخرین وضعیت اجرایی Otragh — 2026-12-30 18:38 UTC
+
+این Snapshot بر وضعیت‌های قبلی این فایل اولویت دارد؛ برای وضعیت زنده همیشه GitHub را Refresh کنید.
+
+- **Develop HEAD:** `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`؛ PR #457 با squash merge ادغام شده است.
+- **PR #457 / Issue #192:** سناریوی Browser E2E برای Payment Link با مبلغ تغییرکرده در Chromium و Firefox ادغام شد. Post-merge CI روی Develop SHA بالا: Backend Quality #52814005404 PASS؛ Local Browser E2E #52814005409 PASS؛ Staging Admin SPA Auth E2E #52814005495 PASS؛ hosted-runner policy #52814005750 PASS.
+- Staging Auth E2E فقط پروفایل `auth-session` را اجرا کرد؛ ورود Admin، dashboard، reload/session recovery و logout. هیچ business/payment/SMS scenario در آن اجرا نشد و این Run به معنی Staging deployment یا Payment QC نیست.
+- **Issue #192:** OPEN؛ باقی ماتریس Browser E2E و Release Gate هنوز کامل نیست.
+- **Issue #458:** ایجاد شد تا Fake Payment Link callback فقط در local/testing تکمیل شود. بررسی سورس نشان داد Fake provider فعلی authority/query contract و provider identity سازگار با Zibal callback handler ندارد؛ این شکاف، local E2E موفق را مسدود می‌کند. هنوز هیچ کدی برای آن تغییر نکرده است.
+- **Sprint 0:** IN PROGRESS / NOT ACCEPTED؛ #192 و Staging QC وابسته باقی‌اند.
+- **Sprint 1 / #372:** فعال؛ permission registry، middleware foundation، scoped-read matrix، audited role lifecycle و business ownership spine ادغام شده‌اند؛ write propagation، scoped DTO، route enforcement، branch/register scope، SoD و UI context هنوز باقی‌اند.
+- **شاخه‌های canonical:** `develop` = `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`؛ `main` = `6667cbd6a646752f4693eef88d5e6910615ce863`؛ `deploy/frontend` = `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`؛ `deploy/staging` = `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ `deploy/production` = `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- **Divergence:** Develop نسبت به Staging/Production برابر 974 ahead / 143 behind؛ نسبت به main برابر 849 ahead / 30 behind؛ هر دو diverged هستند. هیچ merge/sync مستقیم انجام نشود.
+- آخرین Branch API هر پنج شاخه canonical را `protected=false` گزارش کرده است؛ branch protection فعال فرض نشود.
+- هیچ Staging package/build/deployment، migration یا payment/SMS واقعی انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+
+### گام بعدی واحد
+اجرای Issue #458 test-first: callback محلی Fake provider با provider identity مستقل، idempotent callback inbox و server-side fake verification؛ route باید خارج از local/testing یا با driver غیر fake همیشه 404 بدهد. سپس Local Browser E2E موفق/ناموفق/replay در Chromium و Firefox و exact-SHA CI. Issue #192 تا تکمیل کل ماتریس باز می‌ماند.
+
+---
+
 ## آخرین وضعیت اجرایی Otragh — 2026-12-30 18:28 UTC
 
 این Snapshot بر وضعیت‌های قدیمی‌تر این فایل اولویت دارد؛ GitHub همچنان مرجع SHA، PR و CI است.

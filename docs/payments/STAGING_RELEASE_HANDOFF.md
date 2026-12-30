@@ -1,3 +1,50 @@
+## وضعیت جاری Fake Payment Link callback — 2026-12-30 19:11 UTC
+
+- PR #460 exact head: `3c8946133b74d8744bfd43413a0f120e47b7cae4`; Draft/Open، هنوز در Develop ادغام نشده است.
+- Exact-head Backend Quality #52819841149 PASS (28/28)؛ Local Browser E2E #52819841152 PASS در Chromium و Firefox؛ Staging Admin SPA Auth harness #52819841184 PR-safe PASS و credentialed Staging job SKIPPED.
+- Browser E2E واقعی از صفحه عمومی Payment Link آغاز می‌شود، Fake callback را دنبال می‌کند، paid state را در صفحه عمومی و Admin تأیید می‌کند و replay را بدون Payment تکراری می‌سنجد؛ هر دو مرورگر PASS.
+- مسیر Fake callback در route فقط local/testing ثبت می‌شود؛ Controller و PaymentService نیز هر دو environment + driver=fake را enforce می‌کنند. خارج از local/testing یا با driver غیر fake پاسخ 404 است.
+- Fake provider authority عددی 18 رقمی تولید می‌کند و callback contract با `trackId`، `success` و `status` سازگار است.
+- PaymentService callback را با provider identity مربوطه پردازش می‌کند؛ callback inbox، idempotency، retry و server-side verification حفظ شده‌اند. مسیر Zibal با provider=`zibal` جداست.
+- Callback زودرس پس از ثبت authority با provider صحیح دوباره پردازش می‌شود.
+- Payment start limiter همچنان 10 درخواست در دقیقه است؛ کلید نام‌دار بر اساس IP + SHA-256 توکن لینک است تا لینک‌های مختلف یکدیگر را محدود نکنند.
+- Feature tests: موفقیت، exactly-once، replay، unknown/malformed callback، env/driver guard، amount mismatch و لینک disabled/cancelled/expired.
+- هیچ migration یا تغییر runtime/secret عملیاتی وجود ندارد. هیچ Zibal/Sandbox، پرداخت واقعی، SMS واقعی، Staging mutation/deployment یا Production operation انجام نشده است.
+
+### مرز انتشار
+- این PR به Staging deploy یا real Zibal sandbox test نیاز ندارد؛ هدف، اثبات local Fake path و عدم دسترسی آن در Staging/Production است.
+- Staging deployment فقط از Release Gate #33، package identity، preflight و approval خصوصی برای SHA دقیق مجاز است.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+
+---
+
+## وضعیت جاری Payment Link و Fake callback — 2026-12-30 18:38 UTC
+
+- Develop HEAD: `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`; PR #457 merged; post-merge Backend Quality #52814005404، Local Browser E2E #52814005409، Staging Admin SPA Auth #52814005495 و runner policy #52814005750 PASS.
+- PR #457 فقط Browser E2E وضعیت amount_changed را در Chromium و Firefox اثبات می‌کند؛ Staging Auth run صرفاً auth-session بوده و هیچ Payment business scenario اجرا نکرده است.
+- Issue #192 باز می‌ماند. Issue #458 برای Fake Payment Link callback و Browser success path در local/testing ایجاد شده است.
+
+### یافته سورس — Fake callback
+- `FakePaymentProvider::requestPayment()` در baseline فعلی authority با پیشوند `FAKE...` می‌سازد و callback URL را با queryهای `Authority` و `Status` برمی‌گرداند.
+- `ZibalCallbackController` فقط `trackId` عددی را می‌پذیرد و به `PaymentService::handleZibalCallback` می‌رسد.
+- `PaymentService::providerName()` برای driver=fake مقدار `fake` برمی‌گرداند؛ اما callback event/lookup فعلی در مسیر Zibal از provider identity=`zibal` استفاده می‌کند.
+- بنابراین Fake provider فعلی برای اجرای موفق Browser flow از صفحه عمومی Payment Link تا callback و paid state سازگار نیست. این یافته صرفاً مربوط به test harness محلی است؛ هیچ باگ live/Staging/Production از آن استنتاج نمی‌شود.
+
+### معیار پیاده‌سازی #458
+1. تست Red که ناسازگاری callback contract و provider identity را بازتولید کند.
+2. callback path مستقل fake با provider identity `fake` و reuse از callback inbox/idempotency و settlement invariants.
+3. route در local/testing و driver=fake فعال باشد؛ در Staging/Production یا driver غیر fake همیشه 404.
+4. server-side verification با FakePaymentProvider و کنترل amount/order/link snapshot انجام شود؛ callback replay نباید Payment یا attempt تکراری بسازد.
+5. Local Browser E2E در Chromium/Firefox: create link → public page → fake payment → callback → paid state؛ همراه با invalid/replay/amount-changed negative cases.
+6. هیچ cookie/session/token/OTP/PII ذخیره یا چاپ نشود؛ هیچ provider خارجی، پول واقعی یا SMS واقعی استفاده نشود.
+
+### مرز انتشار
+- این تغییر به Staging deploy یا real Zibal sandbox test نیاز ندارد؛ هدف، اثبات local fake path و عدم دسترسی آن در Staging/Production است.
+- هر تغییر واقعی در Zibal callback/verify، Payment Link، SMS یا release باید پیش از اقدام با این سند و Owner Access Guide تطبیق داده شود.
+- Staging deployment فقط از Release Gate #33، package identity، preflight و approval خصوصی برای SHA دقیق مجاز است. Production و `deploy/production` FROZEN / NO TOUCH.
+
+---
+
 ## وضعیت جاری امنیت وابستگی‌ها — 2026-12-10
 
 - Develop snapshot base پیش از این refresh مستنداتی: `1abcc52931d561a3c7eea4edd33d51e88a67a4be` (Merge PR #244)؛ آخرین code-bearing baseline: `95d9c027afbc427a0e6f6ce852246b13aab927e6`.
