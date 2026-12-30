@@ -175,6 +175,9 @@ class AdminOrdersApiTest extends ApiTestCase
                 'delivery_address',
                 'delivery_date',
                 'delivery_slot_id',
+                'delivery_type',
+                'packaging_type',
+                'packaging_fee',
                 'notes',
                 'accepted_terms_version',
                 'feedback_rating',
@@ -252,6 +255,35 @@ class AdminOrdersApiTest extends ApiTestCase
             ->assertJsonPath('meta.snapshot_max_id', $snapshotMaxId)
             ->assertJsonPath('meta.has_more', false)
             ->assertJsonPath('meta.next_cursor', null);
+    }
+
+
+    public function test_admin_order_detail_exposes_persisted_pos_fulfillment_snapshot(): void
+    {
+        $order = $this->createCustomerOrder('cash', 120000);
+        $order->forceFill([
+            'delivery_type' => 'delivery',
+            'packaging_type' => 'special',
+            'packaging_fee' => 50000,
+            'delivery_fee' => 25000,
+            'delivery_address_snapshot' => [
+                'label' => 'خانه',
+                'recipient_name' => $order->customer->name,
+                'recipient_phone' => $order->customer->normalized_phone,
+                'address_line' => 'ساری، خیابان نمونه',
+            ],
+        ])->save();
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/orders/'.$order->id)
+            ->assertOk()
+            ->assertJsonPath('data.delivery_type', 'delivery')
+            ->assertJsonPath('data.packaging_type', 'special')
+            ->assertJsonPath('data.packaging_fee', 50000)
+            ->assertJsonPath('data.delivery_address.address_line', 'ساری، خیابان نمونه');
     }
 
     private function createCustomerOrder(string $paymentMethod, int $itemPrice): Order
