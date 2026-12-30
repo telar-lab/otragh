@@ -46,7 +46,10 @@ class BusinessDataOwnershipScopeTest extends TestCase
         $secondBusiness = $this->business('scope-order-b');
         $firstCustomer = Customer::factory()->create(['business_id' => $firstBusiness->id]);
         $secondCustomer = Customer::factory()->create(['business_id' => $secondBusiness->id]);
-        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $channel = SalesChannel::query()->firstOrCreate(
+            ['code' => 'pos'],
+            ['name' => 'POS', 'is_active' => true],
+        );
 
         $validOrder = $this->order($firstBusiness, $firstCustomer, $channel);
         $crossBusinessCustomerOrder = $this->order($firstBusiness, $secondCustomer, $channel);
