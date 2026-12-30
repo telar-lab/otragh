@@ -1058,6 +1058,286 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   await closeDossier.click().catch(() => {});
 }
 
+async function verifyAdminCatalogCrudAvailability(page, browserName) {
+  if (apiTargetLabel !== 'Local CI') {
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'admin-catalog-crud-availability',
+      result: 'skipped',
+      reason: 'local-ci-only',
+    }));
+    return;
+  }
+
+  const suffix = browserName + '-' + randomInt(100000, 999999);
+  const categoryName = 'Local E2E Catalog ' + suffix;
+  const renamedCategoryName = categoryName + ' Updated';
+  const itemName = 'Local E2E Menu Item ' + suffix;
+  const updatedItemName = itemName + ' Updated';
+  let categoryId = null;
+  let itemId = null;
+  let scenarioError = null;
+  const cleanupErrors = [];
+
+  const readAdminItems = async (name) => {
+    const result = await adminApi(
+      page,
+      'GET',
+      '/api/v1/admin/menu/items?search=' + encodeURIComponent(name) + '&per_page=100&page=1',
+    );
+    return Array.isArray(result) ? result : [];
+  };
+
+  const readStorefrontItems = async () => {
+    const storefront = await adminApi(page, 'GET', '/api/v1/storefront?include=categories');
+    return Array.isArray(storefront?.items) ? storefront.items : [];
+  };
+
+  const waitForMutation = async (method, path, expectedStatus, action) => {
+    const responsePromise = page.waitForResponse(
+      (response) => response.url().includes(path) && response.request().method() === method,
+      { timeout: 30000 },
+    );
+    await action();
+    const response = await responsePromise;
+    if (response.status() !== expectedStatus) {
+      throw new Error(
+        browserName + ': catalog ' + method + ' ' + path + ' returned HTTP ' + response.status() + ', expected ' + expectedStatus + '.',
+      );
+    }
+    return response.json();
+  };
+
+  try {
+    const menuNavigation = page.getByRole('navigation').getByRole('button', {
+      name: 'مدیریت منوی غذاها',
+      exact: true,
+    });
+    await menuNavigation.waitFor({ state: 'visible', timeout: 15000 });
+    await menuNavigation.click();
+    await page.getByText('اصلاح و بارگذاری آیتم‌های منو', { exact: true }).waitFor({
+      state: 'visible',
+      timeout: 20000,
+    });
+
+    await page.getByRole('button', { name: 'مدیریت دسته‌بندی‌ها', exact: true }).click();
+    let categoryModal = page.locator('div.fixed.inset-0').last();
+    const categoryNameInput = categoryModal.locator('input[placeholder^="نام دسته"]');
+    await categoryNameInput.waitFor({ state: 'visible', timeout: 10000 });
+    await categoryNameInput.fill(categoryName);
+
+    const createdCategoryPayload = await waitForMutation(
+      'POST',
+      '/api/v1/admin/menu/categories',
+      201,
+      async () => {
+        await categoryModal.getByRole('button', { name: 'افزودن دسته‌بندی', exact: true }).click();
+      },
+    );
+    categoryId = Number(createdCategoryPayload?.data?.id);
+    if (!Number.isInteger(categoryId) || categoryId <= 0) {
+      throw new Error(browserName + ': category create response did not contain a valid synthetic category ID.');
+    }
+
+    await categoryModal.getByText(categoryName, { exact: true }).waitFor({
+      state: 'visible',
+      timeout: 15000,
+    });
+    let categoryRow = categoryModal.getByText(categoryName, { exact: true }).locator('xpath=../..');
+    await categoryRow.getByRole('button', { name: 'ویرایش', exact: true }).click();
+    await categoryRow.locator('input[type="text"]').first().fill(renamedCategoryName);
+
+    await waitForMutation(
+      'PATCH',
+      '/api/v1/admin/menu/categories/' + categoryId,
+      200,
+      async () => {
+        await categoryRow.getByRole('button', { name: 'ذخیره', exact: true }).click();
+      },
+    );
+    await categoryModal.getByText(renamedCategoryName, { exact: true }).waitFor({
+      state: 'visible',
+      timeout: 15000,
+    });
+    await categoryModal.getByRole('button', { name: 'بستن', exact: true }).click();
+
+    await page.getByRole('button', { name: 'تعریف غذای جدید منو', exact: true }).click();
+    let itemModal = page.locator('div.fixed.inset-0').last();
+    await itemModal.getByRole('heading', { name: 'افزودن آیتم جدید به منو', exact: true }).waitFor({
+      state: 'visible',
+      timeout: 10000,
+    });
+    await itemModal.locator('input[placeholder="مثال: بریونی طعم لیمویی (۸ تایی)"]').fill(itemName);
+    await itemModal.locator('input[inputmode="numeric"]').first().fill('195000');
+    await itemModal.locator('select').nth(1).selectOption(String(categoryId));
+    await itemModal.locator('textarea').first().fill('Synthetic Local CI catalog browser fixture.');
+
+    const createdItemPayload = await waitForMutation(
+      'POST',
+      '/api/v1/admin/menu/items',
+      201,
+      async () => {
+        await itemModal.getByRole('button', { name: 'ذخیره و افزودن به منو', exact: true }).click();
+      },
+    );
+    itemId = Number(createdItemPayload?.data?.id);
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      throw new Error(browserName + ': menu item create response did not contain a valid synthetic item ID.');
+    }
+
+    const initialAdminItem = (await readAdminItems(itemName)).find((item) => Number(item.id) === itemId);
+    if (
+      !initialAdminItem
+      || initialAdminItem.is_available !== true
+      || Number(initialAdminItem.category_id) !== categoryId
+    ) {
+      throw new Error(browserName + ': newly created menu item did not persist in the Admin catalog under the synthetic category.');
+    }
+    const initiallyVisible = (await readStorefrontItems()).some((item) => Number(item.id) === itemId);
+    if (!initiallyVisible) {
+      throw new Error(browserName + ': available synthetic menu item was not visible in the public storefront.');
+    }
+
+    const menuSearch = page.getByPlaceholder('جستجو در نام و دسته‌بندی...');
+    await menuSearch.fill(itemName);
+    let itemRow = page.locator('tbody tr').filter({ hasText: itemName }).first();
+    await itemRow.waitFor({ state: 'visible', timeout: 15000 });
+    await itemRow.getByText('موجود', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await itemRow.getByRole('button', { name: 'ویرایش', exact: true }).click();
+
+    itemModal = page.locator('div.fixed.inset-0').last();
+    await itemModal.getByRole('heading', { name: 'ویرایش آیتم غذایی منو', exact: true }).waitFor({
+      state: 'visible',
+      timeout: 10000,
+    });
+    await itemModal.locator('input[placeholder="مثال: بریونی طعم لیمویی (۸ تایی)"]').fill(updatedItemName);
+    await itemModal.locator('input[inputmode="numeric"]').first().fill('210000');
+    await itemModal.locator('textarea').first().fill('Updated synthetic catalog description.');
+    await itemModal.locator('label').filter({ hasText: 'ناموجود موقت' }).locator('input[type="radio"]').check({ force: true });
+
+    await waitForMutation(
+      'PATCH',
+      '/api/v1/admin/menu/items/' + itemId,
+      200,
+      async () => {
+        await itemModal.getByRole('button', { name: 'ثبت و بروزرسانی تغییرات', exact: true }).click();
+      },
+    );
+
+    const unavailableAdminItem = (await readAdminItems(updatedItemName)).find((item) => Number(item.id) === itemId);
+    if (
+      !unavailableAdminItem
+      || unavailableAdminItem.is_available !== false
+      || unavailableAdminItem.archived_at !== null
+      || unavailableAdminItem.description !== 'Updated synthetic catalog description.'
+    ) {
+      throw new Error(browserName + ': unavailable item was not retained with updated fields in the Admin catalog.');
+    }
+    const hiddenFromStorefront = !(await readStorefrontItems()).some((item) => Number(item.id) === itemId);
+    if (!hiddenFromStorefront) {
+      throw new Error(browserName + ': unavailable synthetic menu item remained visible in the public storefront.');
+    }
+
+    await menuSearch.fill(updatedItemName);
+    itemRow = page.locator('tbody tr').filter({ hasText: updatedItemName }).first();
+    await itemRow.waitFor({ state: 'visible', timeout: 15000 });
+    await itemRow.getByText('ناموجود', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('navigation').getByRole('button', {
+      name: 'مدیریت منوی غذاها',
+      exact: true,
+    }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByRole('navigation').getByRole('button', {
+      name: 'مدیریت منوی غذاها',
+      exact: true,
+    }).click();
+    const reloadedSearch = page.getByPlaceholder('جستجو در نام و دسته‌بندی...');
+    await reloadedSearch.waitFor({ state: 'visible', timeout: 20000 });
+    await reloadedSearch.fill(updatedItemName);
+    itemRow = page.locator('tbody tr').filter({ hasText: updatedItemName }).first();
+    await itemRow.waitFor({ state: 'visible', timeout: 15000 });
+    await itemRow.getByText('ناموجود', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+
+    await itemRow.getByRole('button', { name: 'ویرایش', exact: true }).click();
+    itemModal = page.locator('div.fixed.inset-0').last();
+    await itemModal.getByRole('heading', { name: 'ویرایش آیتم غذایی منو', exact: true }).waitFor({
+      state: 'visible',
+      timeout: 10000,
+    });
+    await itemModal.locator('label').filter({ hasText: 'موجود در منو' }).locator('input[type="radio"]').check({ force: true });
+
+    await waitForMutation(
+      'PATCH',
+      '/api/v1/admin/menu/items/' + itemId,
+      200,
+      async () => {
+        await itemModal.getByRole('button', { name: 'ثبت و بروزرسانی تغییرات', exact: true }).click();
+      },
+    );
+
+    const availableAdminItem = (await readAdminItems(updatedItemName)).find((item) => Number(item.id) === itemId);
+    if (!availableAdminItem || availableAdminItem.is_available !== true) {
+      throw new Error(browserName + ': re-enabled item did not persist as available in the Admin catalog.');
+    }
+    const visibleAfterReenable = (await readStorefrontItems()).some((item) => Number(item.id) === itemId);
+    if (!visibleAfterReenable) {
+      throw new Error(browserName + ': re-enabled synthetic menu item did not return to the public storefront.');
+    }
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'admin-catalog-crud-availability',
+      result: 'passed',
+      categoryCreatedAndRenamed: true,
+      itemCreatedAndEdited: true,
+      unavailableRetainedInAdmin: true,
+      unavailableHiddenFromStorefront: true,
+      availabilityRestoredAfterReload: true,
+    }));
+  } catch (error) {
+    scenarioError = error;
+    throw error;
+  } finally {
+    try {
+      if (!itemId) {
+        const possibleItems = await readAdminItems(itemName).catch(() => []);
+        const recoveredItem = possibleItems.find((item) => item?.id);
+        if (recoveredItem) itemId = Number(recoveredItem.id);
+      }
+      if (!categoryId) {
+        const possibleCategories = await adminApi(page, 'GET', '/api/v1/admin/menu/categories?per_page=100&page=1').catch(() => []);
+        const recoveredCategory = (Array.isArray(possibleCategories) ? possibleCategories : [])
+          .find((category) => category?.name === categoryName || category?.name === renamedCategoryName);
+        if (recoveredCategory) categoryId = Number(recoveredCategory.id);
+      }
+      if (itemId) {
+        await adminApi(page, 'DELETE', '/api/v1/admin/menu/items/' + itemId, {
+          reason: 'Local CI E2E cleanup — synthetic catalog browser fixture',
+        });
+      }
+      if (categoryId) {
+        await adminApi(page, 'DELETE', '/api/v1/admin/menu/categories/' + categoryId, {
+          reason: 'Local CI E2E cleanup — synthetic catalog browser fixture',
+        });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      cleanupErrors.push(message.slice(0, 300));
+      console.error(JSON.stringify({
+        browser: browserName,
+        scenario: 'admin-catalog-crud-availability',
+        cleanup: 'failed',
+        error: message.slice(0, 300),
+      }));
+    }
+
+    if (cleanupErrors.length > 0 && !scenarioError) {
+      throw new Error(browserName + ': synthetic catalog cleanup failed: ' + cleanupErrors.join('; '));
+    }
+  }
+}
+
 async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
   const customerName = `Otragh Invoice SMS E2E ${browserName}`;
   const customerPhone = `0997${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
@@ -2318,6 +2598,19 @@ async function runBrowser(name, browserType) {
         });
       }
   
+      try {
+        await verifyAdminCatalogCrudAvailability(page, name);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        independentScenarioErrors.push(name + '/admin-catalog-crud-availability: ' + message);
+        console.log(JSON.stringify({
+          browser: name,
+          scenario: 'admin-catalog-crud-availability',
+          result: 'failed',
+          message,
+        }));
+      }
+
       // Customer 360 is read-only here: reuse the synthetic customer/order
       // created by Reorder and verify search, dossier, financial summary and tabs.
       if (reorderFixture !== null) {
