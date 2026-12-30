@@ -1307,7 +1307,7 @@ paths:
           schema: { type: integer, minimum: 1, default: 25, maximum: 100 }
         - name: sort
           in: query
-          schema: { type: string, enum: [created_at, name, total_orders, total_spent, last_purchase_at], default: created_at }
+          schema: { type: string, enum: [created_at, name, total_orders, total_spent, last_purchase_at, outstanding], default: created_at }
         - name: direction
           in: query
           schema: { type: string, enum: [asc, desc], default: desc }
