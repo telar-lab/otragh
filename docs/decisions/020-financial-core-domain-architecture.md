@@ -230,9 +230,9 @@ The dedicated immutable collection-event alternative remains viable if multiple 
 
 ## 6. Money, time and currency
 
-- Keep current persisted values unchanged until an audit establishes whether each legacy integer is rial, toman or another unit and documents all UI/API conversions.
-- Every financial document/event must carry an explicit currency; currency code alone does not define the integer scale.
-- Future multi-currency support requires currency minor-unit metadata, rounding policy, FX rate/source/time and realized/unrealized FX treatment.
+- Source audit confirms current DB/API money amounts are integer **Toman**; frontend default display is **Rial**, converted at 10 Rial per Toman. `src/utils/currency.ts` defines `API_MONEY_UNIT = 'toman'`, and rejects Rial input not divisible by 10 to avoid silent rounding. Existing DB/API amounts must remain Toman; never multiply or divide persisted values during this architecture migration.
+- Current payment/receipt rows use currency code `IRT`; this code must be documented as the current Toman-denominated application contract and must not be interpreted as a standard ISO minor-unit rule. API integer unit and currency code are separate pieces of metadata.
+- Every future financial document/event must carry explicit currency plus unit/scale metadata. Future multi-currency support requires currency minor-unit metadata, rounding policy, FX rate/source/time and realized/unrealized FX treatment. No multi-currency conversion is part of the current single-store migration.
 - Use event-specific `effective_at` (e.g. `paid_at` / `received_at`) for collection reports and a separate immutable `recorded_at` for audit/reconciliation.
 - Store timestamps in UTC and render using the business timezone policy. Tehran-day business reporting is a separate calendar-boundary concern.
 
@@ -299,7 +299,7 @@ Separate permissions for recording receipts, reversing receipts, editing financi
 
 ## 12. Open design questions before implementation
 
-1. Confirm current amount unit and conversion boundaries for every API/DB field.
+1. **Resolved from source:** current API/DB unit is integer Toman and default UI display is Rial (10:1); the full audit should still check every legacy/report/export boundary before any new conversion feature.
 2. Confirm business timezone source and whether multiple branches may use distinct timezones.
 3. Decide whether the current POS will require an open shift for cash/card-reader collection, and how the active shift is selected for each operator/register.
 4. Finalize event attribution schema (direct foreign key vs collection event).
