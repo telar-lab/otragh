@@ -619,6 +619,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [posDeliveryFeeFixedError, setPosDeliveryFeeFixedError] = useState<string | null>(null);
   const [showPackagingSettings, setShowPackagingSettings] = useState(false);
 
+  useEffect(() => {
+    if (!settings.packagingPrices) return;
+    const next = settings.packagingPrices;
+    setPackagingPrices(next);
+    setPackagingPriceInputs({
+      none: formatInputMoneyValue(next.none, displayUnit),
+      simple: formatInputMoneyValue(next.simple, displayUnit),
+      special: formatInputMoneyValue(next.special, displayUnit),
+    });
+  }, [
+    settings.packagingPrices?.none,
+    settings.packagingPrices?.simple,
+    settings.packagingPrices?.special,
+    displayUnit,
+  ]);
+
   // Per-tab POS snapshots (#269). The visible form belongs to activeTabId; a
   // tab switch captures the current values and restores the target tab.
   const posInstancesRef = useRef<PosInstanceStateMap>({});
