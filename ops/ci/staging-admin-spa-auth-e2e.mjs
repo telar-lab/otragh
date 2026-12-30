@@ -133,6 +133,14 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     // above retains CDP touch-drag coverage.
     await page.mouse.move(startX, pointY);
     await page.mouse.wheel(-500, 0);
+    await page.waitForTimeout(100);
+    const firstWheelPosition = await region.evaluate((element) => Math.abs(element.scrollLeft));
+    if (firstWheelPosition <= 0) {
+      // RTL overflow can expose opposite scrollLeft conventions depending on
+      // browser and table content direction. Try the reverse horizontal wheel
+      // direction before concluding that native panning is unavailable.
+      await page.mouse.wheel(500, 0);
+    }
   } else {
     await page.mouse.move(startX, pointY);
     await page.mouse.down();
@@ -145,7 +153,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     top: element.scrollTop,
   }));
   if (horizontal.left <= 0) {
-    throw new Error(`${browserName}/${viewportName}: horizontal drag did not pan ${options.regionLabel}.`);
+    throw new Error(`${browserName}/${viewportName}: horizontal drag did not pan ${options.regionLabel} (scrollLeft=${horizontal.left}, clientWidth=${geometry.clientWidth}, scrollWidth=${geometry.scrollWidth}).`);
   }
   const synced = await topScrollbar.evaluate((bar, element) => Math.abs(bar.scrollLeft - element.scrollLeft), await region.elementHandle());
   if (synced > 1) {
