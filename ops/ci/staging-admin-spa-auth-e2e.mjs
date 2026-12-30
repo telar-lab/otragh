@@ -1058,6 +1058,136 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   await closeDossier.click().catch(() => {});
 }
 
+async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
+  const customerName = \`Otragh Invoice SMS E2E \${browserName}\`;
+  const customerPhone = \`0997\${String(randomInt(0, 10_000_000)).padStart(7, '0')}\`;
+  const customer = await adminApi(page, 'POST', '/api/v1/admin/customers', {
+    name: customerName,
+    phone: customerPhone,
+    address: {
+      label: 'E2E',
+      recipient_name: customerName,
+      recipient_phone: customerPhone,
+      address_line: \`Synthetic invoice SMS address — \${browserName}\`,
+    },
+  });
+  if (!customer?.id) {
+    throw new Error(\`\${browserName}: could not create the isolated invoice SMS customer.\`);
+  }
+
+  const orderResponse = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+    customer_id: Number(customer.id),
+    items: [{
+      menu_item_id: fixture.menuItemId,
+      quantity: 1,
+      options: fixture.optionValueIds.map((value_id) => ({ value_id })),
+    }],
+    payment_method: 'pos',
+    settlement_terms: 'deferred',
+    initial_payment: 0,
+    delivery_type: 'delivery',
+    delivery_fee: 0,
+    packaging_type: 'simple',
+    delivery_address: {
+      label: 'E2E',
+      recipient_name: customerName,
+      recipient_phone: customerPhone,
+      address_line: \`Synthetic invoice SMS order — \${browserName}\`,
+    },
+  }, \`e2e-invoice-sms-order-\${browserName}-\${customer.id}\`);
+  const order = orderResponse.order ?? orderResponse;
+  if (!order?.id || !order?.order_number) {
+    throw new Error(\`\${browserName}: could not create the isolated invoice SMS order.\`);
+  }
+
+  const customersNavigation = page.getByRole('navigation').first().getByRole('button', {
+    name: 'مدیریت مشتریان',
+    exact: true,
+  });
+  await customersNavigation.evaluate((button) => button.click());
+  await page.waitForFunction(() => window.location.pathname === '/admin/customers', null, { timeout: 15000 });
+
+  const search = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...', { exact: true });
+  await search.waitFor({ state: 'visible', timeout: 15000 });
+  await search.fill(customerName);
+  const customerRow = page.locator('tr').filter({ hasText: customerName }).first();
+  await customerRow.waitFor({ state: 'visible', timeout: 20000 });
+  await customerRow.getByRole('button', {
+    name: 'مشاهده سوابق و فاکتورها',
+    exact: true,
+  }).click();
+
+  const dossierHeading = page.getByRole('heading', {
+    name: 'سوابق خرید و پرونده مشتری',
+    exact: true,
+  });
+  await dossierHeading.waitFor({ state: 'visible', timeout: 15000 });
+  const dossier = page.locator('div.fixed.inset-0').filter({ has: dossierHeading }).last();
+  await dossier.waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
+
+  const persianOrderNumber = String(order.order_number).replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+  await page.waitForFunction(({ raw, persian }) => {
+    const text = document.body.innerText;
+    return text.includes(raw) || text.includes(persian);
+  }, { raw: String(order.order_number), persian: persianOrderNumber }, { timeout: 15000 });
+
+  const printInvoiceButton = dossier.getByRole('button', { name: 'چاپ فاکتور', exact: true }).last();
+  await printInvoiceButton.waitFor({ state: 'visible', timeout: 10000 });
+  await printInvoiceButton.click();
+
+  const invoiceModal = page.locator('div.fixed.inset-0').last();
+  const sendSmsButton = invoiceModal.getByRole('button', {
+    name: 'ارسال پیامکی فاکتور 📱',
+    exact: true,
+  });
+  await sendSmsButton.waitFor({ state: 'visible', timeout: 10000 });
+
+  const smsResponsePromise = page.waitForResponse((response) =>
+    response.url().includes(\`/api/v1/admin/orders/\${order.id}/invoice-sms\`)
+      && response.request().method() === 'POST',
+  { timeout: 20000 });
+  await sendSmsButton.click();
+  const smsResponse = await smsResponsePromise;
+  const smsPayload = await smsResponse.json().catch(() => ({}));
+  const sms = smsPayload?.data ?? {};
+
+  if (smsResponse.status() !== 200
+    || sms.status !== 'sent'
+    || sms.invoice_sms_status !== 'sent'
+    || Number(sms.invoice_sms_count) !== 1
+    || Number(sms.cost) !== 0
+    || typeof sms.provider_message_id !== 'string'
+    || !sms.provider_message_id.startsWith('fake-')
+    || Number(sms.order_id) !== Number(order.id)
+    || sms.sms_campaign_id !== null
+    || typeof sms.body !== 'string'
+    || !sms.body.includes(String(order.order_number))
+    || !sms.body.includes('مبلغ:')
+    || !sms.body.includes('کد اشتراک')
+    || sms.body.includes('Otragh Reorder E2E Item')) {
+    throw new Error(\`\${browserName}: invoice SMS did not satisfy the local FakeSmsProvider contract (HTTP \${smsResponse.status()}).\`);
+  }
+
+  await invoiceModal.getByText(/پیامک شد/).waitFor({ state: 'visible', timeout: 10000 });
+
+  console.log(JSON.stringify({
+    browser: browserName,
+    scenario: 'invoice-sms-fake-provider',
+    result: 'passed',
+    invoiceUiAction: true,
+    fakeProviderAccepted: true,
+    zeroCost: true,
+    campaignBulkNotUsed: true,
+    smsStatusReflectedInUi: true,
+    syntheticDataOnly: true,
+    noExternalSmsProvider: true,
+  }));
+
+  await invoiceModal.getByRole('button', { name: 'بستن پیش‌نمایش', exact: true }).click().catch(() => {});
+  await dossier.getByRole('button').first().click().catch(() => {});
+}
+
 async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture) {
   const receiptCustomerName = `Otragh Receipt Retry E2E ${browserName}`;
   const receiptCustomerPhone = `0998${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
@@ -2141,6 +2271,16 @@ async function runBrowser(name, browserType) {
         }
       }
   
+      if (reorderFixture !== null) {
+        try {
+          await verifyInvoiceSmsFakeProvider(page, name, reorderFixture);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          independentScenarioErrors.push(`${name}/invoice-sms-fake-provider: ${message}`);
+          console.log(JSON.stringify({ browser: name, scenario: 'invoice-sms-fake-provider', result: 'failed', message }));
+        }
+      }
+
       if (reorderFixture !== null) {
         try {
           await verifyCustomerReceiptLostResponseRetry(page, name, reorderFixture);
