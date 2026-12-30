@@ -1,3 +1,11 @@
+## Unreleased — Customer checkout idempotency Browser E2E — 2026-12-30
+
+- PR #455 ادغام شد: 36b108aa0640305be14dbd394d970ba6f6c7f836.
+- Checkout واقعی مشتری در Local Browser E2E با داده synthetic اجرا شد؛ درخواست اول و replay دقیق همان payload با همان `Idempotency-Key` به یک Order ID رسیدند و تاریخچه مشتری دقیقاً یک سفارش متناظر داشت.
+- هر سه Workflow روی head دقیق `ab9b56450abf74d80876a3a808a47de6820d403b` موفق شدند: Staging Admin SPA Auth E2E، Local Admin SPA Browser E2E (Chromium + Firefox) و Backend quality gates.
+- هیچ درگاه، پرداخت واقعی، SMS واقعی، Staging runtime یا Production استفاده نشد. این نتیجه فقط CI/local behavior را اثبات می‌کند، نه Staging verification.
+- Issue #192 باز می‌ماند؛ Payment Link UI/Sandbox callback و پوشش‌های دیگر هنوز معیار پذیرش مستقل دارند. Production همچنان FROZEN / NO TOUCH است.
+
 ## Unreleased — Customer OTP Browser E2E and environment profile isolation — 2026-12-30
 
 - PR #450 merged local/testing-only OTP debug retrieval, invalid-token protection and Staging/Production 404 tests at `f50f44549e8fb2f07abf820bc7403267ab99568f`.
