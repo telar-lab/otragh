@@ -1313,3 +1313,17 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - PR #430 / #192 latest observed head `5f8a490e81b3cb50ad905d3784101d4800f28059`; local E2E #52756541129 and Backend Quality #52756541208 IN_PROGRESS; Staging harness #52756541157 and runner policy #52756541149 PASS. Previous head #52755864037 failed with HTTP 500 on Admin login; new commits added local API exception diagnostics. Current result remains pending.
 - PR #433 / #372 permission catalog tranche latest head `a13dc74c87ba18a946090bbb8bb051ac46e61a32`; Backend Quality #52756672581 IN_PROGRESS. Typed permission/role enums and unit-tested default matrix are added; no membership persistence or route enforcement yet.
 - PR #432 docs handoff exact head `64b6782e0ffd52b9e70e367c003bd4dede536336`; Backend Quality #52756240059 PASS. Current follow-up corrects the #431 merge and latest #430/#433 state.
+
+
+---
+
+## Otragh continuity handoff — 2026-12-30 16:42 Asia/Tehran
+
+- Current Develop HEAD: `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`.
+- ADR-020 financial domain design and ADR-021 RBAC design are accepted/merged baselines; neither means runtime finance/RBAC is complete.
+- PR #430 / #192: head `a843f314dd94de708b24daf5805dd3d3de4f8e26`; local isolated Admin SPA Browser E2E #52757102387 and Backend Quality #52757102411 are in progress. Staging auth harness #52757102393 and hosted-runner policy #52757102377 passed. At this checkpoint Playwright installation is still in progress; no browser E2E pass claim.
+- PR #433 / #372: head `26f70207d3e5966e335e0557bd01b041952b776e`; Backend Quality #52757571836 in progress. Adds typed permission/role catalog, additive membership/role/permission tables and explicit membership resolution. No existing Admin role mapping, grants, route enforcement or UI capability manifest is complete yet.
+- RBAC review fix: `BusinessMembership::hasPermission()` now denies a non-null `suspended_at` even if status remains active. Feature tests assert the User and Membership permission resolvers agree. Exact-head CI pending.
+- Canonical order: finish #192 Browser E2E foundation → finish #372 RBAC route/service enforcement and direct API tests → #360 → #376 → #363 → #367 revalidation → #373/#362 → #368. Then Sprint 2 #366/#374 and #358/#359; Sprint 3 #370/#369; Sprint 4 #371; Sprint 5 #352/#192/#33 acceptance.
+- PR #432 is the docs-only continuity update. Refresh its exact-head CI after this snapshot.
+- Staging release manifest remains source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build #52346956274; no staging dispatch/deploy/QC. Production and `deploy/production` remain FROZEN / NO TOUCH.
