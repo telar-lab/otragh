@@ -1,3 +1,12 @@
+## Unreleased — PR #402 merged and trusted Reorder E2E pending (2026-12-30)
+
+- PR #402 merged at `7c6cfa92fd544888e15abd70746e28f44f43bd05` after exact-head Backend quality #52709624424 and E2E harness #52709624425 passed.
+- The trusted Reorder E2E now provisions/reuses a synthetic menu item with a required, available option value, instead of depending on pre-existing Staging catalog data.
+- Post-merge Backend quality #52710056049 and trusted Staging Admin SPA E2E #52710056059 are running. #378 remains open until the actual Chromium/Firefox Reorder flow passes.
+- No final Staging release/deployment or Production mutation.
+
+---
+
 ## Unreleased — Admin/Finance execution checkpoint (2026-12-30)
 
 - Closed Issue #381 after successful trusted Staging Chromium/Firefox scroll and workspace E2E.
