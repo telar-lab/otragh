@@ -15,7 +15,7 @@ import { PublicView } from './components/PublicView';
 import { AuthModal } from './components/AuthModal';
 import { ClubLandingPage } from './components/club/ClubLandingPage';
 import { ClubReviewPage } from './components/club/ClubReviewPage';
-import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
+import { useAppRoute, navigate, getCurrentPath, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, resolveAdminAuthSuccessDestination, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
 import { installFormErrorLogging } from './utils';
 import { clearAdminWorkspaceSession } from './api/adminWorkspaceSession';
 
@@ -538,7 +538,9 @@ export default function App() {
     // storefront snapshot must not keep the Admin API in an offline state.
     setApiOnline(true);
     setShowAuthModal(false);
-    const roleSafeDestination = resolvePostLoginDestination(route.returnTo, user.role);
+    const roleSafeDestination = user.role === 'admin'
+      ? resolveAdminAuthSuccessDestination(getCurrentPath(), route.returnTo)
+      : resolvePostLoginDestination(route.returnTo, user.role);
     const invoicePath = invoiceReturnPath(route.invoiceNumber);
 
     let pendingClubToken: string | null = null;
