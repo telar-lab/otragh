@@ -1134,7 +1134,7 @@ async function verifyFakePaymentLinkCallback(page, browserName, fixture) {
     const payButton = publicPage.getByRole('button', { name: /پرداخت آنلاین \(/ });
     await payButton.waitFor({ state: 'visible', timeout: 20000 });
     const paymentStartPromise = publicPage.waitForResponse(
-      (response) => response.url().includes(`/api/v1/payment-links/${token}/payments')
+      (response) => response.url().includes(`/api/v1/payment-links/${token}/payments`)
         && response.request().method() === 'POST',
       { timeout: 30000 },
     );
