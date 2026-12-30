@@ -1261,6 +1261,7 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
 
 async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
   let orderId = null;
+  let publicContext = null;
   try {
     const created = await adminApi(page, 'POST', '/api/v1/admin/orders', {
       customer_id: fixture.customerId,
@@ -1304,14 +1305,23 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
       delivery_fee: 10000,
     });
 
-    await page.goto(`${baseUrl}/pay/${encodeURIComponent(token)}`, {
+    // Keep the authenticated Admin page in its original browser context. The
+    // public payment page is intentionally anonymous and must not share or
+    // rotate the Admin session while this scenario verifies the no-attempt state.
+    const browser = page.context().browser();
+    if (!browser) {
+      throw new Error(`${browserName}: browser instance is unavailable for isolated public payment-page coverage.`);
+    }
+    publicContext = await browser.newContext();
+    const publicPage = await publicContext.newPage();
+    await publicPage.goto(`${baseUrl}/pay/${encodeURIComponent(token)}`, {
       waitUntil: 'domcontentloaded',
       timeout: 30000,
     });
-    await page.getByText('مبلغ فاکتور پس از صدور این لینک تغییر کرده است', { exact: false })
+    await publicPage.getByText('مبلغ فاکتور پس از صدور این لینک تغییر کرده است', { exact: false })
       .waitFor({ state: 'visible', timeout: 20000 });
 
-    const publicState = await page.evaluate(async (publicToken) => {
+    const publicState = await publicPage.evaluate(async (publicToken) => {
       const response = await fetch(`/api/v1/payment-links/${encodeURIComponent(publicToken)}`, {
         credentials: 'same-origin',
         cache: 'no-store',
@@ -1335,12 +1345,12 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
       throw new Error(`${browserName}: public payment page did not expose the changed invoice amount safely: ${JSON.stringify(publicState)}.`);
     }
 
-    const paymentCtaCount = await page.getByRole('button', { name: /پرداخت آنلاین/ }).count();
+    const paymentCtaCount = await publicPage.getByRole('button', { name: /پرداخت آنلاین/ }).count();
     if (paymentCtaCount !== 0) {
       throw new Error(`${browserName}: changed-amount payment link still exposes an online payment action.`);
     }
 
-    const paymentStart = await page.evaluate(async (publicToken) => {
+    const paymentStart = await publicPage.evaluate(async (publicToken) => {
       const response = await fetch(`/api/v1/payment-links/${encodeURIComponent(publicToken)}/payments`, {
         method: 'POST',
         credentials: 'same-origin',
@@ -1353,6 +1363,8 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
       throw new Error(`${browserName}: changed-amount payment start was not rejected with HTTP 409.`);
     }
 
+    // The Admin context remains authenticated and independent of the anonymous
+    // public page. Verify the persisted link has no payment attempts or Payment.
     const paymentLinksState = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}/payment-links`);
     const matchingLink = (Array.isArray(paymentLinksState.links) ? paymentLinksState.links : [])
       .find((link) => link.status === 'amount_changed');
@@ -1373,6 +1385,9 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
       noProviderRedirectOrRealPayment: true,
     }));
   } finally {
+    if (publicContext) {
+      await publicContext.close().catch(() => {});
+    }
     if (orderId !== null) {
       await adminApi(page, 'POST', `/api/v1/admin/orders/${orderId}/transitions`, {
         to_status: 'cancelled',
