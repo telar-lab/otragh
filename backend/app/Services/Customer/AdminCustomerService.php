@@ -88,7 +88,7 @@ final class AdminCustomerService
             $query->where('created_at', '<=', $filters['to']);
         }
 
-        $sort = in_array($filters['sort'] ?? null, ['created_at', 'name', 'total_orders', 'total_spent', 'last_purchase_at'], true)
+        $sort = in_array($filters['sort'] ?? null, ['created_at', 'name', 'total_orders', 'total_spent', 'last_purchase_at', 'outstanding'], true)
             ? $filters['sort']
             : 'created_at';
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
@@ -101,6 +101,35 @@ final class AdminCustomerService
                     ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]),
                 $direction,
             );
+        } elseif ($sort === 'outstanding') {
+            $paymentTotals = DB::table('payments')
+                ->select('order_id', 'customer_id')
+                ->selectRaw(
+                    'COUNT(*) as payment_count, SUM(CASE WHEN status = ? THEN amount ELSE 0 END) as paid_amount',
+                    [PaymentStatus::Paid->value],
+                )
+                ->groupBy('customer_id', 'order_id');
+
+            $legacyPos = 'COALESCE(payment_totals.payment_count, 0) = 0 '.
+                "AND customer_channels.code = 'pos' ".
+                "AND customer_orders.settlement_terms = 'immediate' ".
+                "AND customer_orders.payment_method IN ('cash', 'pos')";
+            $paidAmount = 'COALESCE(payment_totals.paid_amount, 0)';
+            $outstandingAmount = DB::table('orders as customer_orders')
+                ->leftJoin('sales_channels as customer_channels', 'customer_channels.id', '=', 'customer_orders.sales_channel_id')
+                ->leftJoinSub($paymentTotals, 'payment_totals', function ($join): void {
+                    $join->on('payment_totals.order_id', '=', 'customer_orders.id')
+                        ->on('payment_totals.customer_id', '=', 'customer_orders.customer_id');
+                })
+                ->whereColumn('customer_orders.customer_id', 'customers.id')
+                ->whereNotIn('customer_orders.status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
+                ->selectRaw(
+                    'COALESCE(SUM(CASE WHEN '.$legacyPos.' THEN 0 '.
+                    'WHEN customer_orders.total_amount > ('.$paidAmount.') '.
+                    'THEN customer_orders.total_amount - ('.$paidAmount.') ELSE 0 END), 0)'
+                );
+
+            $query->orderBy($outstandingAmount, $direction);
         } elseif ($sort === 'total_spent') {
             $query->orderBy(
                 Payment::query()
