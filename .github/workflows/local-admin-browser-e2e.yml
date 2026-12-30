@@ -101,6 +101,7 @@ jobs:
             -e 's/^OTRAGH_ADMIN_PHONE=.*/OTRAGH_ADMIN_PHONE=09110000000/' \
             -e 's/^OTRAGH_ADMIN_NAME=.*/OTRAGH_ADMIN_NAME="Local E2E Admin"/' \
             .env
+          grep -q '^OTRAGH_API_RATE_LIMIT_PER_MINUTE=' .env || echo 'OTRAGH_API_RATE_LIMIT_PER_MINUTE=600' >> .env
           php artisan key:generate --force
           php artisan config:clear
 
