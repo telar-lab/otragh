@@ -1,3 +1,11 @@
+## Unreleased — Reorder customer hydration fix pending (2026-12-30)
+
+- Trusted Staging E2E #52710056059 passed workspace tabs and provisioned/reused synthetic fixtures, then timed out waiting for the synthetic customer in the loaded/paginated customer UI collection. No payment, SMS or refund was triggered.
+- PR #404 adds ID-based customer hydration for Reorder when the source customer is absent from the current paginated state, with fail-closed behavior on lookup failure; E2E harness passed and exact-head quality is pending.
+- No final Staging release/deployment or Production mutation.
+
+---
+
 ## Unreleased — PR #402 merged and trusted Reorder E2E pending (2026-12-30)
 
 - PR #402 merged at `7c6cfa92fd544888e15abd70746e28f44f43bd05` after exact-head Backend quality #52709624424 and E2E harness #52709624425 passed.
