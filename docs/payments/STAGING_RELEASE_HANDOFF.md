@@ -1,3 +1,11 @@
+## Hardening حریم خصوصی Diagnostics در PR #463 — 2026-12-30
+
+- ممیزی logهای failure در Run #52822789981 نشان داد trace مرورگر می‌تواند token opaque لینک پرداخت را به‌صورت بخشی از pathname چاپ کند.
+- در PR #463 helper `redactPaymentLinkPath()` برای مسیرهای API و صفحه عمومی اضافه شده است؛ هم trace و هم currentPath تشخیصی باید قبل از log شدن redact شوند.
+- این موضوع به‌عنوان شکاف diagnostics ثبت می‌شود؛ هیچ token واقعی در این سند تکرار نشده است. exact-head E2E باید اجرای جدید را تأیید کند.
+
+---
+
 ## اصلاحیه پس از ادغام و رگرسیون Browser E2E — 2026-12-30 19:30 UTC
 
 - PR #460 ادغام شده و Develop روی `96263c123b320db8bb1082e016fdc7200d93a6b5` است.
