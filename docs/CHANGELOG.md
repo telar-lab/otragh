@@ -1,3 +1,15 @@
+# Changelog — 2026-12-31 latest continuity correction
+
+## Sprint 0 / POS UI regression and dependency security blocker
+- Current Develop HEAD at this refresh: c6184cece2df249405443a433a3a8a5f5455bffa; deploy/staging and deploy/production remain 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0.
+- Branch compare remains DIVERGED, 986 ahead / 143 behind, merge base 7a2563019adff4fb4be4410c81bada949dad3f71.
+- PR #476 / Issue #474 remain OPEN / NOT ACCEPTED. Local Browser #52856231065 failed POS-UI-01D in Chromium and Firefox; downstream Customer Dossier/Invoice SMS actions were blocked by modal overlay. Backend Quality #52856231084 failed npm audit.
+- PR #477 is OPEN at head fcc06ddf2f12189c0e233be86b41d0162e1d4fe6; Backend Quality #52857395333 failed only at npm production audit after earlier gates passed.
+- Confirmed lockfile ws@8.23.1 is below patched 8.23.2; advisories GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr. New Issue #478 tracks dependency tracing, safe update and full audit.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED. #357 open; #378/#382 local PASS but Staging acceptance pending; #192/#33 open. #372 RBAC and #352 Admin/Finance audit remain open.
+- No Staging dispatch/deploy, migration, business/payment mutation, real payment/SMS, Cron edit or Production operation. Production FROZEN / NO TOUCH.
+
+---
 # Admin catalog Browser E2E and category display-order editing — PRs #472/#473
 
 - Added category display-order editing in Admin UI; frontend maps API `sort_order` to `sortOrder` and submits it with the current version.
