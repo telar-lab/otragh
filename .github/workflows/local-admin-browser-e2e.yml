@@ -135,6 +135,7 @@ jobs:
       - name: Start local Vite SPA with local API proxy
         env:
           VITE_DEV_API_PROXY: http://127.0.0.1:8000
+          VITE_PAYMENT_LINKS: 'true'
         run: |
           npm run dev -- --host 127.0.0.1 --port 3000 --strictPort > /tmp/otragh-local-spa.log 2>&1 &
           echo $! > /tmp/otragh-local-spa.pid
