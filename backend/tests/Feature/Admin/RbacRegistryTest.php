@@ -6,7 +6,6 @@ use App\Enums\UserRole;
 use App\Models\Business;
 use App\Models\BusinessMembership;
 use App\Models\Permission;
-use App\Models\Permission;
 use App\Models\StaffRole;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
