@@ -536,4 +536,54 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->assertSame([$stale75->id, $stale120->id], $churnIds);
         $this->assertSame(60, $settings->fresh()->customer_churn_days);
     }
+
+    public function test_admin_customer_list_sorts_by_reconciled_outstanding_balance(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
+
+        $debtor = Customer::factory()->create(['name' => 'Outstanding customer']);
+        $paid = Customer::factory()->create(['name' => 'Settled customer']);
+
+        $debtOrder = $this->createOrderAt($debtor, $channel, now('UTC')->subDays(10));
+        $debtOrder->forceFill([
+            'payment_method' => PaymentMethod::Online,
+            'settlement_terms' => 'deferred',
+        ])->save();
+        Payment::query()->create([
+            'order_id' => $debtOrder->id,
+            'customer_id' => $debtor->id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 1000,
+            'currency' => 'IRT',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $paidOrder = $this->createOrderAt($paid, $channel, now('UTC')->subDays(5));
+        $paidOrder->forceFill([
+            'payment_method' => PaymentMethod::Online,
+            'settlement_terms' => 'deferred',
+        ])->save();
+        Payment::query()->create([
+            'order_id' => $paidOrder->id,
+            'customer_id' => $paid->id,
+            'provider' => 'zibal',
+            'status' => PaymentStatus::Paid,
+            'amount' => 5000,
+            'currency' => 'IRT',
+            'paid_at' => now('UTC'),
+            'version' => 1,
+        ]);
+
+        $response = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?sort=outstanding&direction=desc&per_page=100');
+
+        $response->assertOk();
+        $ids = collect($response->json('data'))->pluck('id')->all();
+        $this->assertLessThan(array_search($paid->id, $ids, true), array_search($debtor->id, $ids, true));
+    }
+
 }
