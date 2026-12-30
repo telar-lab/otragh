@@ -8,6 +8,7 @@ export interface Category {
   name: string;
   slug?: string;
   version?: number;
+  sortOrder?: number;
   backgroundColor?: string; // Hex color for visual identification (e.g., '#ea580c')
 }
 
