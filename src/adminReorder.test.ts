@@ -18,10 +18,14 @@ test('reorder focuses the destination POS tab before applying the restored invoi
 test('reorder completes first POS hydration before navigation so the empty draft cannot overwrite it', () => {
   const hydrationIndex = handler.indexOf('initialPosWorkspaceHydratedRef.current = true;');
   const workspaceReadyIndex = handler.indexOf('setPosWorkspaceHydrated(true);');
+  const pendingResetIndex = handler.indexOf('setPosDraftRestorePending(false)');
+  const blockedResetIndex = handler.indexOf('setPosDraftRestoreBlocked(false)');
   const focusIndex = handler.indexOf("focusAdminBrowserTab('pos')");
   assert.ok(hydrationIndex >= 0, 'reorder must close the first-hydration race');
   assert.ok(workspaceReadyIndex > hydrationIndex, 'POS draft persistence must be enabled after hydration is marked complete');
-  assert.ok(focusIndex > workspaceReadyIndex, 'hydration must be completed before navigating to the POS workspace');
+  assert.ok(pendingResetIndex > workspaceReadyIndex, 'a stale pending restore must not block the replacement draft');
+  assert.ok(blockedResetIndex > pendingResetIndex, 'a stale restore warning must be cleared for the new draft');
+  assert.ok(focusIndex > blockedResetIndex, 'hydration and stale restore guards must be resolved before navigating to POS');
 });
 
 test('reorder starts a fresh POS invoice and does not inherit old settlement or campaign state', () => {
