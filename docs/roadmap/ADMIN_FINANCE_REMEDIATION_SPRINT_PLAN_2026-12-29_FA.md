@@ -1,3 +1,33 @@
+# وضعیت معتبر Sprint 0 — ۳۱ دسامبر ۲۰۲۶، ۰۱:۵۵ +۰۳:۳۰
+
+## آخرین توسعه و شواهد پس از ادغام
+- `develop` اکنون روی `89a2d0a86b8d658890be94f2992d533ef90f2385` است؛ PR #469 ادغام شد.
+- پس از ادغام روی SHA دقیق: Backend Quality #52846029866 PASS؛ Local Admin SPA Browser E2E #52846029882 PASS در Chromium و Firefox؛ Staging Admin SPA Auth #52846029951 PASS (صرفاً احراز هویت، نه QC تجاری/مالی Staging).
+- Issue #468 بسته شد؛ PR #469 دکمه پیامک فاکتور را برای سفارش‌های `cancelled` و `voided` مخفی می‌کند و سناریوی کامل FakeSmsProvider را به Browser E2E افزود.
+- در هر دو مرورگر: ارسال پیامک از UI با `status=sent`، `invoice_sms_status=sent`، count=1، cost=0، شناسه `fake-*`، بدون campaign و با متن امن موفق شد؛ سپس فاکتور مصنوعی void و پس از reload عدم نمایش CTA پیامک تأیید شد.
+- Customer checkout/profile و checkout idempotency در هر دو مرورگر PASS؛ timezone مرورگر تست برای checkout روی `Asia/Tehran` هم‌تراز شد. اعتبارسنجی Backend تغییر نکرد.
+
+## وضعیت شاخه‌ها و گیت Staging
+- `develop`: `89a2d0a86b8d658890be94f2992d533ef90f2385`.
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- مقایسه تازه: DIVERGED؛ تعداد ۹۸۲ Ahead و ۱۴۳ Behind؛ merge-base برابر `7a2563019adff4fb4be4410c81bada949dad3f71`. ادغام مستقیم یا Cherry-pick گسترده ممنوع.
+- #378: Local Reorder در Chromium/Firefox PASS؛ پذیرش Staging همچنان به نسخه هم‌تراز و fixture قطعی نیاز دارد.
+- #382: Local lost-response retry در Chromium/Firefox PASS؛ همان idempotency key و exactly-one Receipt و Allocation؛ پذیرش Staging mock-data باقی است.
+- #357 باز برای edge caseهای Reorder؛ #192 باز برای پوشش جریان‌های حیاتی باقی‌مانده؛ #468 بسته شد؛ #33 باز برای Release/QC رسمی.
+
+## ترتیب ادامه
+1. #378 نسخه هم‌تراز Staging و QC قطعی، فقط پس از مجوز رسمی Release Gate.
+2. #382 پذیرش mock-data در Staging، پس از نسخه هم‌تراز.
+3. #357 تکمیل قرارداد و edge caseهای Reorder.
+4. #192 پوشش E2E جریان‌های حیاتی باقی‌مانده؛ سناریوی Invoice SMS به‌عنوان child #468 تکمیل شد.
+5. #33 انتشار رسمی Staging و QC نهایی.
+
+**گیت مالک:** پیش از هر dispatch، تصویر تازه cPanel که command دقیق Cron مربوط به Staging backend poll/deploy و schedule اصلی را نشان دهد لازم است. موجودی Cron فعلی تاریخی است؛ هیچ Cron تغییر نکند.
+
+هیچ dispatch/package/deploy، migration، mutation مالی/تجاری Staging، پرداخت/SMS واقعی یا عملیات Production انجام نشده است. Production FROZEN / NO TOUCH. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
+
+---
+
 # وضعیت معتبر Sprint 0 — ۳۱ دسامبر ۲۰۲۶، ۰۰:۴۶ +۰۳:۳۰
 
 ## بازبینی زنده پس از PR #466
