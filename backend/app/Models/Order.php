@@ -267,7 +267,7 @@ class Order extends Model
         $isManualTender = in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)
             || ($this->payment_method === PaymentMethod::CardToCard && (bool) $this->is_snappfood);
 
-        if (!$isManualTender) {
+        if (! $isManualTender) {
             return false;
         }
 
