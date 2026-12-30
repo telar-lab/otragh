@@ -372,25 +372,42 @@ async function verifyWorkspaceTabNavigation(page, name) {
       }, { customerName: draft.customer.name, itemName: draft.item.name, storageKey, expectedItemId: draft.item.id });
       throw new Error(`${name}/${step}: POS draft restore timed out; non-PII diagnostics=${JSON.stringify(diagnostics)}.`, { cause: error });
     }
-    const result = await page.evaluate(({ customerName, itemName, packagingLabel, deliveryLabel }) => {
-      const packagingButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === packagingLabel);
+    const result = await page.evaluate(({ customerName, itemName, packagingLabel, deliveryLabel, adminUserId, tabId }) => {
+      const buttonLabel = (button) => (button.innerText || '').split('\n')[0].trim();
+      const packagingButton = [...document.querySelectorAll('button')].find((button) => buttonLabel(button) === packagingLabel);
       const deliveryButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === deliveryLabel);
       const cartItem = [...document.querySelectorAll('p')].find((node) =>
         node.textContent?.trim() === itemName && node.parentElement?.innerText.includes('مقدار:'),
       );
+      const storageKey = tabId === 'pos-1'
+        ? `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`
+        : `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}:${tabId}`;
+      const rawDraft = window.sessionStorage.getItem(storageKey);
+      let storedDraft = null;
+      try { storedDraft = rawDraft ? JSON.parse(rawDraft) : null; } catch { /* diagnostic only */ }
+      const packagingButtons = [...document.querySelectorAll('button')]
+        .filter((button) => ['بدون بسته', 'بسته ساده', 'بسته ویژه'].includes(buttonLabel(button)))
+        .map((button) => ({
+          label: buttonLabel(button),
+          selected: button.className.includes('bg-orange-600'),
+        }));
       return {
         customerRestored: document.body.innerText.includes(customerName),
         distinctCartItemRestored: Boolean(cartItem),
         packagingRestored: Boolean(packagingButton?.className.includes('bg-orange-600')),
         deliveryRestored: Boolean(deliveryButton?.className.includes('bg-orange-600')),
+        storedPackagingType: typeof storedDraft?.packagingType === 'string' ? storedDraft.packagingType : null,
+        packagingButtons,
       };
     }, {
       customerName: draft.customer.name,
       itemName: draft.item.name,
       packagingLabel: draft.packagingType === 'none' ? 'بدون بسته' : draft.packagingType === 'simple' ? 'بسته ساده' : 'بسته ویژه',
       deliveryLabel: draft.deliveryType === 'delivery' ? 'ارسال با پیک' : 'تحویل حضوری',
+      adminUserId,
+      tabId: draft.tabId,
     });
-    if (Object.values(result).some((value) => value !== true)) {
+    if (!result.customerRestored || !result.distinctCartItemRestored || !result.packagingRestored || !result.deliveryRestored) {
       throw new Error(`${name}/${step}: POS instance draft was not restored independently: ${JSON.stringify(result)}`);
     }
   };
