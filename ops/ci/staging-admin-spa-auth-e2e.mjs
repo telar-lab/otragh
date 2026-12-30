@@ -1664,15 +1664,17 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       throw new Error(browserName + ': deferred zero-initial-payment POS invoice unexpectedly created a Customer Receipt.');
     }
     const paymentLinksPayload = await adminApi(page, 'GET', '/api/v1/admin/orders/' + orderId + '/payment-links');
-    const paymentLinkRows = Array.isArray(paymentLinksPayload)
-      ? paymentLinksPayload
-      : Array.isArray(paymentLinksPayload?.data)
-        ? paymentLinksPayload.data
-        : Array.isArray(paymentLinksPayload?.items)
-          ? paymentLinksPayload.items
-          : [];
-    if (paymentLinkRows.length !== 0) {
-      throw new Error(browserName + ': deferred zero-initial-payment POS invoice unexpectedly created a Payment Link.');
+    const paymentLinkRows = Array.isArray(paymentLinksPayload?.links)
+      ? paymentLinksPayload.links
+      : Array.isArray(paymentLinksPayload)
+        ? paymentLinksPayload
+        : Array.isArray(paymentLinksPayload?.data)
+          ? paymentLinksPayload.data
+          : Array.isArray(paymentLinksPayload?.items)
+            ? paymentLinksPayload.items
+            : [];
+    if (paymentLinkRows.length !== 0 || paymentLinksPayload?.can_create_link !== false) {
+      throw new Error(browserName + ': deferred zero-initial-payment POS invoice unexpectedly exposed a Payment Link.');
     }
 
     console.log(JSON.stringify({
