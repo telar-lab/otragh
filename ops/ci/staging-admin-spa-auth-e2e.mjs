@@ -1361,6 +1361,11 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
     const syntheticAddress = `Local E2E synthetic address - ${browserName}`;
     await profileNameInput.fill(updatedProfileName);
     await profileAddressInput.fill(syntheticAddress);
+    const submittedNameMatches = (await profileNameInput.inputValue()) === updatedProfileName;
+    const submittedAddressMatches = (await profileAddressInput.inputValue()) === syntheticAddress;
+    if (!submittedNameMatches || !submittedAddressMatches) {
+      throw new Error(`${browserName}: controlled customer profile inputs did not retain the synthetic values before submit (name=${submittedNameMatches}, address=${submittedAddressMatches}).`);
+    }
 
     const profileUpdatePromise = page.waitForResponse(
       (response) => response.url().includes('/api/v1/customer/profile')
@@ -1381,6 +1386,9 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
     if (profileUpdateResponse.status() !== 200 || addressSaveResponse.status() !== addressSaveExpectedStatus) {
       throw new Error(`${browserName}: customer profile/address save did not return the expected success statuses (address method: ${addressSaveResponse.request().method()}).`);
     }
+
+    const profileUpdatePayload = await profileUpdateResponse.json();
+    const updateResponseNameMatches = profileUpdatePayload?.data?.name === updatedProfileName;
 
     await page.waitForFunction(() => window.location.pathname === '/', { timeout: 15000 });
     if (profileSaveDialogMessage !== 'تغییرات مشخصات و آدرس‌های شما با موفقیت ثبت شد!') {
@@ -1446,8 +1454,18 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
       throw new Error(`${browserName}: account reload mismatch; backendName=${backendProfileNameMatches}, backendPhone=${backendProfilePhoneMatches}, backendDefaultAddress=${backendDefaultAddressMatches}, ui=${JSON.stringify(uiState)}.`);
     });
 
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'customer-account-profile-persistence-diagnostics',
+      submittedNameMatches,
+      submittedAddressMatches,
+      updateResponseNameMatches,
+      reloadResponseNameMatches: backendProfileNameMatches,
+      reloadResponsePhoneMatches: backendProfilePhoneMatches,
+      reloadDefaultAddressMatches: backendDefaultAddressMatches,
+    }));
     if (!backendProfileNameMatches || !backendProfilePhoneMatches || !backendDefaultAddressMatches) {
-      throw new Error(`${browserName}: account UI loaded but backend profile/address persistence did not match the saved synthetic values.`);
+      throw new Error(`${browserName}: account UI loaded but backend profile/address persistence did not match the saved synthetic values (updateResponseName=${updateResponseNameMatches}).`);
     }
 
     if (pageErrors.length > 0) {
