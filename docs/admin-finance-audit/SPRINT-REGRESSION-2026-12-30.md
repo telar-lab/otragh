@@ -1,3 +1,35 @@
+## Snapshot معتبر — 2026-12-30 12:20 UTC (پس از PR #420/#421/#422 و بازگشایی #382)
+
+**Develop HEAD:** `c1e878c13a89512067738184c85042bf67ca5dce`  
+**deploy/staging HEAD:** `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`  
+**Post-merge Backend Quality:** run #52746069889 — SUCCESS، 22/22 مراحل.  
+**Trusted Develop E2E:** run #52744430869 (rerun job #163251258603 روی Develop SHA بالا) — workflow FAILURE فقط به‌دلیل سناریوی مستقل Reorder در #378؛ نتایج هر سناریو جداگانه ثبت شده‌اند.  
+**Staging release/deployment:** انجام نشده؛ Production FROZEN / NO TOUCH.
+
+### وضعیت Issueها و PRهای اخیر
+- **#269 — CLOSED / COMPLETED.** Workspace/POS draft persistence، isolation، close cleanup و logout/session cleanup در Chromium و Firefox PASS شده‌اند.
+- **#374 — CLOSED / COMPLETED.** PR #414 merged؛ exact-head CI #52742335871 و post-merge CI #52742841261 PASS.
+- **#367 — CLOSED / COMPLETED.** PRهای #408/#412 و post-merge CI #52734312360/#52734884068 PASS.
+- **#381 — CLOSED / COMPLETED.** PR #421 merged at `01aa3d439def099e1f981acd93c1334090495dbb`; trusted run #52744430869 rerun روی Develop فعلی تمام سناریوهای مستقل #381 را PASS کرد: Chromium desktop pointer-drag، Chromium mobile touch-drag، Firefox desktop horizontal wheel/keyboard fallback، scrollbar sync، document-level vertical scroll و no nested vertical scroll. Workflow کلّی به علت #378 fail شد، نه #381.
+- **#270 — OPEN / IMPLEMENTATION MERGED.** PR #420 merged at `2d6eab4208851ceb68d3d0b31120124aa2ae8d67`; exact-head CI #52743823476 و post-merge CI #52744562886 PASS. Legacy POS-online بدون Payment ledger اکنون bucket مستقل `legacy_online_unreconciled` دارد و از بدهی/وصول قطعی جداست. هیچ backfill یا تغییر داده تاریخی انجام نشده است. Staging acceptance و بررسی کامل reconciliation هنوز لازم است.
+- **#378 — OPEN / DEVELOP IMPLEMENTATION MERGED / STAGING VERSION GATE.** PR #418 merged at `26309ade5afb4b8129d7050941fac9b121268a87`; exact-head CI #52741663647 PASS. PR #422 برای hydrate کردن MenuItem جاری با ID پیش از availability check merged at `c1e878c13a89512067738184c85042bf67ca5dce`; exact-head CI #52745251507 و post-merge CI #52746069889 PASS. Trusted Reorder همچنان fail-closed است، اما علت واقعی در نسخه Staging مشخص شد: `deploy/staging` در `OrderService::createPosOrder()` گزینه‌های POS را با `options => []` دور می‌اندازد و migration `2026_12_30_071500_add_pos_fulfillment_snapshot_to_orders.php` را ندارد. Develop گزینه‌ها را validate و snapshot می‌کند. این شکست version/deployment gate است؛ تست یا fail-closed تضعیف نمی‌شود.
+- **#382 — REOPENED / BACKEND IDEMPOTENCY GAP.** ممیزی سورس نشان داد frontend attempt key پایدار دارد، اما backend در replay فقط customer_id را تطبیق می‌دهد و same key + different payload را بی‌صدا replay می‌کند. تست‌های جدید در PR #424 draft اضافه شده‌اند؛ exact-head CI باید red را اثبات کند، سپس request fingerprint پایدار در backend پیاده شود. PR #424 فعلاً test-first و unmerged است.
+- **#423 — CLOSED / DUPLICATE.** هیچ تغییری از آن merge نشده؛ مسیر واحد #422 نگه داشته شد.
+
+### وضعیت Trusted E2E دقیق
+Run #52744430869 پس از merge PR #422 با checkout واقعی `origin/develop` روی SHA `c1e878c13a89512067738184c85042bf67ca5dce` اجرا شد. Chromium و Firefox workspace/logout و تمام #381 scroll checks PASS شدند؛ Reorder در هر دو مرورگر fail شد. بررسی read-only سورس `deploy/staging` ثابت کرد نسخه Backend قدیمی، option snapshots را در POS نمی‌نویسد؛ بنابراین منبع سفارش مبنا فاقد گزینه اجباری است و Reorder مطابق طراحی fail-closed می‌شود. هیچ پرداخت، SMS یا Refund اجرا نشد.
+
+### Sprint ledger / ترتیب جاری
+1. **Sprint 0.2 — #378:** کد در Develop و CI سبز؛ Staging acceptance تا package مجاز شامل POS option persistence و migration fulfillment مسدود است.
+2. **Sprint 0.4 — #270/#382:** classification #270 merged؛ تکمیل backend idempotency fingerprint در #382 فعال و در PR #424 test-first است. این مورد قبل از پذیرش نهایی #270 تکمیل شود.
+3. **Sprint 0.5 — #192:** پس از تثبیت #378/#270/#382، تکمیل browser coverage مستقل برای invoice/customer/catalog، customer auth/account، guest-cart merge، exactly-once checkout، payment-link sandbox/mock و SMS mock.
+4. **Sprint 0.5 — #33:** فقط پس از تکمیل Sprint 0، exact-head/post-merge CI، manifest/source/package identity، read-only payment preflight و approval مقید به package SHA، Staging release/QC طبق runbook. ابزار متصل dispatch دستی workflow را انجام نمی‌دهد؛ مسیر رسمی GitHub Actions UI باقی است.
+5. **Sprint 1:** #364 → #372 → #360 → #376 → #363 → #367 (بسته) → #373/#362 → #368. تا پایان Sprint 0 و release acceptance وارد #373 نشوید.
+
+**Handoff:** در ادامه ابتدا PR #424 و runهای آن، Develop HEAD، #378/#270/#382/#192/#33 را refresh کنید. PRهای #420/#421/#422 و issueهای #269/#374/#367/#381 تکرار نشوند. هیچ Staging/Production deployment، backfill، real payment/refund یا SMS انجام نشده است.
+
+---
+
 ## اصلاح Snapshot — 2026-12-30 (پس از بررسی run #52711098747)
 
 **Develop HEAD:** `53d202462c378dd670655c6421ec8d47ec44d422`  

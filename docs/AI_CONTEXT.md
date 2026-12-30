@@ -1,3 +1,18 @@
+## Latest Otragh handoff — 2026-12-30 12:20 UTC
+
+- Current Develop HEAD: `c1e878c13a89512067738184c85042bf67ca5dce`; post-merge Backend Quality #52746069889 SUCCESS (22/22).
+- Closed with evidence: #269, #367, #374, #381. PR #420/#421/#422 merged; do not repeat their work.
+- #270 remains open after PR #420: legacy POS-online without Payment ledger is `legacy_online_unreconciled`, excluded from confirmed debt/paid/aging; exact-head #52743823476 and post-merge #52744562886 passed. Staging reconciliation acceptance remains.
+- #378 remains open: PR #418 and #422 merged; CI #52741663647, #52745251507 and post-merge #52746069889 passed. Trusted Develop E2E rerun #52744430869 on exact Develop SHA above still failed only in Reorder. Read-only comparison proves `deploy/staging` POS OrderService hardcodes `options => []` while Develop persists option snapshots; Staging also lacks `2026_12_30_071500_add_pos_fulfillment_snapshot_to_orders.php`. Treat as version/deployment gate; never weaken fail-closed or E2E.
+- #381's own scenarios all passed in that same trusted run: Chromium desktop/mobile, Firefox desktop wheel/keyboard fallback, vertical page scroll, horizontal sync and no nested vertical scroll. Issue #381 is closed; the workflow failure belongs to #378.
+- #382 reopened after source audit: backend idempotency replay checks customer only and silently replays same key with changed payload. PR #424 is test-first/draft, adding changed amount/tender/reference/note/allocation conflict tests plus equivalent allocation-order canonicalization. Confirm Red, then add persisted canonical request fingerprint and compare on normal replay and unique-key race recovery.
+- #423 is a closed unmerged duplicate of #422. No code from #423 merged.
+- Next dependency order: finish #382 → verify full #270 semantics/acceptance → expand #192 E2E critical workflows → execute #33 only after Sprint 0 gates. Do not start Sprint 1 #373 ahead of Sprint 0 acceptance.
+- No Staging release/deployment, manual migration, poller/Cron change, real payment/refund/SMS, historical backfill, or Production mutation. Production and `deploy/production` remain FROZEN / NO TOUCH.
+- Notion continuity page: https://app.notion.com/422b73a448ec81f2a8a6fbc8e5d9efd9
+
+---
+
 ## اصلاح Snapshot — 2026-12-30 (پس از بررسی run #52711098747)
 
 **Develop HEAD:** `53d202462c378dd670655c6421ec8d47ec44d422`  

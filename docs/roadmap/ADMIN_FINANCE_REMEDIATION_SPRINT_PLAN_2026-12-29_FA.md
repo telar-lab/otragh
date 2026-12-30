@@ -1,3 +1,19 @@
+
+
+---
+
+## Superseding execution snapshot — 2026-12-30 12:20 UTC
+
+- Develop HEAD: `c1e878c13a89512067738184c85042bf67ca5dce`; post-merge Backend Quality run #52746069889 PASS (22/22).
+- #269, #367, #374 و #381 بسته شده‌اند؛ برای هرکدام شواهد CI و browser acceptance در سند Regression ثبت شده است.
+- #270: PR #420 ادغام و exact-head/post-merge CI هر دو سبز؛ legacy POS-online بدون Payment ledger به bucket مستقل Unknown منتقل شد. Issue تا Staging acceptance و reconciliation کامل باز است.
+- #378: PR #418 و follow-up #422 ادغام و CI سبز؛ Reorder گزینه‌های فعلی را اعتبارسنجی می‌کند و MenuItem را با ID از API جاری hydrate می‌کند. Trusted E2E در برابر Backend قدیمی Staging هنوز fail-closed می‌شود؛ بررسی read-only نشان داد `deploy/staging` در `createPosOrder()` گزینه‌ها را خالی ذخیره می‌کند و migration fulfillment جدید را ندارد. این version gate است، نه مجوز تضعیف تست.
+- #382 دوباره باز شد: frontend attempt key پایدار است، اما Backend هنوز same key + different payload را reject نمی‌کند. PR #424 تست‌های regression را به‌صورت test-first اضافه کرده و منتظر CI است؛ بعد از اثبات Red، fingerprint canonical در DB/Service پیاده می‌شود.
+- #192 همچنان پوشش Browser E2E برای invoice/customer/catalog، customer auth/account، guest cart، checkout exactly-once، payment-link sandbox و SMS mock را کم دارد.
+- #33 هنوز release gate نهایی است؛ Staging workflow دستی است و هیچ dispatch/deploy انجام نشده. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+- ترتیب فعال: #378 version gate → #382 backend idempotency → #270 final reconciliation/acceptance → #192 coverage → #33 Staging release/QC؛ سپس Sprint 1 طبق dependency graph.
+- از اعلام درصد پیشرفت جدید بدون ممیزی وزنی کل Issueها خودداری شود؛ درصدهای تاریخی در Snapshotهای قبلی فقط سابقه‌اند و وضعیت جاری را تعیین نمی‌کنند.
+
 # برنامه اجرایی و Sprint Plan بازطراحی پنل مدیریت و هسته مالی Otragh
 
 - تاریخ مبنا: 2026-12-29
