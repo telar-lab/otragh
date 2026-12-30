@@ -1,3 +1,30 @@
+# Sprint 0 authoritative status — 2026-12-30 20:32 UTC
+
+## #458 closeout and new cross-workstream evidence
+- #458 CLOSED / COMPLETED. PR #463 merged at `796c17a2bdceb102233e1a525c103122f7027065`; exact post-merge Develop Backend Quality #52832109153 PASS (28/28), Local Admin SPA Browser E2E #52832109099 PASS in Chromium/Firefox, Staging Admin SPA Auth #52832109122 PASS.
+- PAY-05 Local CI-only Payment Link matrix merged via PR #464 at `6552bbf0b336438567f6886a21545e6c3957fb1f`; docs PR Backend Quality #52832843947 PASS.
+- PR #465 superseded AI_CONTEXT, CHANGELOG, Payment/Staging handoff and Sprint Plan snapshots; merged at `cff2aace4a5bcbd69dbce47b5e50bbee612b1ffb`.
+- The same full Local Browser E2E run #52832109099 also passed `pos-reorder` and `customer-receipt-lost-response-retry` in Chromium and Firefox. For receipt retry: first response lost after commit, same idempotency key reused, exactly one Receipt and one active Allocation linked to Payment. This is new Develop/local evidence for #378/#382, not Staging business acceptance.
+
+## Current version gate — read-only evidence
+- Current Develop: `cff2aace4a5bcbd69dbce47b5e50bbee612b1ffb`.
+- Current `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- GitHub compare result: DIVERGED, Develop 979 commits ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. Compare response capped at 300 changed files.
+- Do not merge branch histories or cherry-pick broad ranges. Only the official artifact/package workflow may publish a release candidate after dependency gates and required approval.
+- Prior Staging Reorder attempt #52774028660 was inconclusive (synthetic menu item not currently orderable in Chromium; Firefox hit HTTP 429). It did not commit a new order. #378 remains OPEN until deterministic fixture + version-aligned Staging QC pass.
+- #382 remains OPEN: Develop/local lost-response retry is now verified in both browsers, but Staging mock-data acceptance remains outstanding.
+- #357 remains OPEN for full Reorder contract/edge-case acceptance. #192 remains OPEN for remaining critical workflow coverage. #33 remains OPEN; no package dispatch or Staging deployment.
+
+## Safe continuation order
+1. #378 version-aligned Staging acceptance (read-only preparation only until official release gate allows it; preserve fail-closed behavior).
+2. #382 Staging mock-data acceptance; local browser retry and Backend Quality evidence are already green.
+3. #357 remaining Reorder edge cases/contract gaps, coordinated with #378.
+4. #192 remaining critical workflow matrix.
+5. #33 official Staging release/QC.
+No Staging business/payment mutation, real payment/SMS, or Production operation. Production remains FROZEN / NO TOUCH.
+
+---
+
 # Sprint 0 status supersession — 2026-12-30 20:26 UTC
 
 ## Completed since prior snapshot
