@@ -372,7 +372,7 @@ async function verifyWorkspaceTabNavigation(page, name) {
       }, { customerName: draft.customer.name, itemName: draft.item.name, storageKey, expectedItemId: draft.item.id });
       throw new Error(`${name}/${step}: POS draft restore timed out; non-PII diagnostics=${JSON.stringify(diagnostics)}.`, { cause: error });
     }
-    const result = await page.evaluate(({ customerName, itemName, packagingLabel, deliveryLabel }) => {
+    const result = await page.evaluate(({ customerName, itemName, packagingLabel, deliveryLabel, adminUserId, tabId }) => {
       const packagingButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === packagingLabel);
       const deliveryButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === deliveryLabel);
       const cartItem = [...document.querySelectorAll('p')].find((node) =>
@@ -403,6 +403,8 @@ async function verifyWorkspaceTabNavigation(page, name) {
       itemName: draft.item.name,
       packagingLabel: draft.packagingType === 'none' ? 'بدون بسته' : draft.packagingType === 'simple' ? 'بسته ساده' : 'بسته ویژه',
       deliveryLabel: draft.deliveryType === 'delivery' ? 'ارسال با پیک' : 'تحویل حضوری',
+      adminUserId,
+      tabId: draft.tabId,
     });
     if (Object.values(result).some((value) => value !== true)) {
       throw new Error(`${name}/${step}: POS instance draft was not restored independently: ${JSON.stringify(result)}`);
