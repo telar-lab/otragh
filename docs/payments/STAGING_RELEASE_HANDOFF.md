@@ -1369,3 +1369,14 @@ The same runner_id=0 / steps=[] failure is also observed on central engineering-
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+## وضعیت اجرایی Release Gate — 2026-12-31 02:55 +03:30
+
+- Develop: `c6184cece2df249405443a433a3a8a5f5455bffa`; deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Branch comparison DIVERGED: 986 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge/broad cherry-pick.
+- #33 remains OPEN/BLOCKED. Official backend release workflow is manual workflow_dispatch from exact Develop; no dispatch/package/deploy occurred.
+- Owner gate: obtain fresh cPanel screenshot showing exact live Staging backend poll/deploy Cron command and original schedule. Existing inventory is historical. Do not edit Cron before evidence and explicit approval.
+- #378/#382 Local Browser evidence is PASS but Staging behavioral acceptance remains pending until official version-aligned package/runtime and deterministic synthetic QC are available.
+- #476 current Local-only PR has a dependency-audit failure (1 high severity production frontend dependency); its Browser E2E was still running at last check. This must be resolved before it can enter release candidate.
+- Staging Admin Auth harness PASS is not business/payment/financial QC.
+- Production and deploy/production remain FROZEN / NO TOUCH. No real SMS/payment, Staging mutation, migration, Cron/secret/config change or deployment has been performed in this refresh.
