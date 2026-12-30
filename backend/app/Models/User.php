@@ -78,7 +78,7 @@ class User extends Authenticatable
      */
     public function hasBusinessPermission(int $businessId, string $permissionKey): bool
     {
-        if ($businessId < 1 || trim($permissionKey) === '') {
+        if (!$this->isAdmin() || $businessId < 1 || trim($permissionKey) === '') {
             return false;
         }
 
