@@ -1059,8 +1059,8 @@ async function verifyCustomerDossier(page, browserName, fixture) {
 }
 
 async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
-  const customerName = \`Otragh Invoice SMS E2E \${browserName}\`;
-  const customerPhone = \`0997\${String(randomInt(0, 10_000_000)).padStart(7, '0')}\`;
+  const customerName = `Otragh Invoice SMS E2E ${browserName}`;
+  const customerPhone = `0997${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
   const customer = await adminApi(page, 'POST', '/api/v1/admin/customers', {
     name: customerName,
     phone: customerPhone,
@@ -1068,11 +1068,11 @@ async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
       label: 'E2E',
       recipient_name: customerName,
       recipient_phone: customerPhone,
-      address_line: \`Synthetic invoice SMS address — \${browserName}\`,
+      address_line: `Synthetic invoice SMS address — ${browserName}`,
     },
   });
   if (!customer?.id) {
-    throw new Error(\`\${browserName}: could not create the isolated invoice SMS customer.\`);
+    throw new Error(`${browserName}: could not create the isolated invoice SMS customer.`);
   }
 
   const orderResponse = await adminApi(page, 'POST', '/api/v1/admin/orders', {
@@ -1092,12 +1092,12 @@ async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
       label: 'E2E',
       recipient_name: customerName,
       recipient_phone: customerPhone,
-      address_line: \`Synthetic invoice SMS order — \${browserName}\`,
+      address_line: `Synthetic invoice SMS order — ${browserName}`,
     },
-  }, \`e2e-invoice-sms-order-\${browserName}-\${customer.id}\`);
+  }, `e2e-invoice-sms-order-${browserName}-${customer.id}`);
   const order = orderResponse.order ?? orderResponse;
   if (!order?.id || !order?.order_number) {
-    throw new Error(\`\${browserName}: could not create the isolated invoice SMS order.\`);
+    throw new Error(`${browserName}: could not create the isolated invoice SMS order.`);
   }
 
   const customersNavigation = page.getByRole('navigation').first().getByRole('button', {
@@ -1144,7 +1144,7 @@ async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
   await sendSmsButton.waitFor({ state: 'visible', timeout: 10000 });
 
   const smsResponsePromise = page.waitForResponse((response) =>
-    response.url().includes(\`/api/v1/admin/orders/\${order.id}/invoice-sms\`)
+    response.url().includes(`/api/v1/admin/orders/${order.id}/invoice-sms`)
       && response.request().method() === 'POST',
   { timeout: 20000 });
   await sendSmsButton.click();
@@ -1166,7 +1166,7 @@ async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
     || !sms.body.includes('مبلغ:')
     || !sms.body.includes('کد اشتراک')
     || sms.body.includes('Otragh Reorder E2E Item')) {
-    throw new Error(\`\${browserName}: invoice SMS did not satisfy the local FakeSmsProvider contract (HTTP \${smsResponse.status()}).\`);
+    throw new Error(`${browserName}: invoice SMS did not satisfy the local FakeSmsProvider contract (HTTP ${smsResponse.status()}).`);
   }
 
   await invoiceModal.getByText(/پیامک شد/).waitFor({ state: 'visible', timeout: 10000 });
