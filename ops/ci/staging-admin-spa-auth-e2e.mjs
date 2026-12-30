@@ -1357,10 +1357,11 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      return { status: response.status };
+      const payload = await response.json().catch(() => ({}));
+      return { status: response.status, code: payload?.code ?? null };
     }, token);
     if (paymentStart.status !== 409) {
-      throw new Error(`${browserName}: changed-amount payment start was not rejected with HTTP 409.`);
+      throw new Error(`${browserName}: changed-amount payment start was not rejected with HTTP 409 (status=${paymentStart.status}, code=${paymentStart.code ?? 'unknown'}).`);
     }
 
     // The Admin context remains authenticated and independent of the anonymous
@@ -1453,12 +1454,45 @@ async function verifyPaymentLinkFakeCallback(page, browserName, fixture) {
     const paymentButton = publicPage.getByRole('button', { name: /پرداخت آنلاین/ });
     await paymentButton.waitFor({ state: 'visible', timeout: 20000 });
 
+    const paymentTrace = [];
+    publicPage.on('response', (response) => {
+      const url = new URL(response.url());
+      if (url.pathname.includes('/payment-links/') || url.pathname.includes('/payments/fake/callback')) {
+        paymentTrace.push(`${response.status()} ${response.request().method()} ${url.pathname}`);
+      }
+    });
+    const startResponsePromise = publicPage.waitForResponse(
+      (response) => response.url().includes('/api/v1/payment-links/')
+        && response.request().method() === 'POST'
+        && response.url().includes('/payments'),
+      { timeout: 20000 },
+    );
     const callbackResponsePromise = publicPage.waitForResponse(
       (response) => response.url().includes('/api/v1/payments/fake/callback'),
-      { timeout: 30000 },
+      { timeout: 10000 },
     );
     await paymentButton.click();
-    const callbackResponse = await callbackResponsePromise;
+    const startResponse = await startResponsePromise;
+    const startPayload = await startResponse.json().catch(() => ({}));
+    const redirectUrl = startPayload?.data?.next_action?.redirect_url;
+    const redirectPath = typeof redirectUrl === 'string'
+      ? new URL(redirectUrl, baseUrl).pathname
+      : null;
+    if (![200, 201].includes(startResponse.status()) || redirectPath !== '/api/v1/payments/fake/callback') {
+      throw new Error(`${browserName}: public Fake Payment start did not return the local callback redirect (status=${startResponse.status()}, code=${startPayload?.code ?? 'unknown'}, redirectPath=${redirectPath ?? 'missing'}, trace=${JSON.stringify(paymentTrace)}).`);
+    }
+
+    let callbackResponse;
+    try {
+      callbackResponse = await callbackResponsePromise;
+    } catch (error) {
+      const currentPath = new URL(publicPage.url()).pathname;
+      const actionError = await publicPage.getByRole('alert').innerText().catch(() => '');
+      throw new Error(
+        `${browserName}: local Fake callback navigation was not observed (currentPath=${currentPath}, actionError=${actionError.slice(0, 120)}, trace=${JSON.stringify(paymentTrace)}).`,
+        { cause: error },
+      );
+    }
     if (callbackResponse.status() !== 302) {
       throw new Error(`${browserName}: local Fake callback did not return an HTTP 302 result.`);
     }
