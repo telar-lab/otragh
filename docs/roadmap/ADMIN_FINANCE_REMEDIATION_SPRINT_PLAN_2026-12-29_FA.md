@@ -235,3 +235,32 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 - #378: ۴۵٪؛ یافته جدید نشان می‌دهد API/backend هنوز delivery type، packaging، address و schedule را کامل round-trip نمی‌کنند. Reorder برای metadata نامشخص fail-closed است.
 - Exact assessed SHA `55a5a98ed47c758ff57dc488d2c596e69890d978`: quality #52630745161 با ۲۲/۲۲ PASS؛ SPA harness #52630745195 syntax PASS؛ Staging-authenticated E2E SKIPPED.
 - گزارش canonical: [SPRINT-REGRESSION-2026-12-30.md](../admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md).
+
+
+---
+
+## Superseding execution snapshot — 2026-12-30 12:50 UTC
+
+**Develop HEAD:** `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf` (PR #424 merged).  
+**PR #424 exact-head Backend Quality:** run #52750169505 — SUCCESS; dedicated MySQL/InnoDB customer receipt concurrency step PASS.  
+**Post-merge Develop Backend Quality:** run #52752546813 — IN PROGRESS; do not close #382 until this completes successfully.  
+**Production / deploy/production:** FROZEN / NO TOUCH. No Staging release, migration, real payment/refund/SMS, historical backfill or Production write.
+
+### Corrected sprint order and current task state
+
+- **Sprint 0:** #269 CLOSED; #367 CLOSED; #374 CLOSED; #381 CLOSED. #378 implementation is in Develop but Staging acceptance remains pending due the old Staging backend version/option snapshot contract. #270 was closed after its legacy-online classification tranche; do not infer that the full customer finance roadmap is complete. #192 and #33 remain open; no Staging package has been dispatched.
+- **#382:** implementation PR #424 merged at `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`; canonical request fingerprint, legacy replay fallback, changed-payload conflict and two-process MySQL concurrency coverage are in Develop. Post-merge CI #52752546813 is running.
+- **Sprint 1 — next ordered work:** #364 → #372 → #360 → #376 → #363 → #367 (already closed; revalidate report semantics after #363) → #373/#362 → #368. Do not start #373 ahead of the event model, RBAC, adjustment/refund and reconciliation dependencies.
+- **#364 current work:** proposed ADR-020 created on branch `docs/364-financial-core-domain-adr`. It documents source event boundaries, invariants, refund/void/credit separation, register/branch attribution, KPI dictionary, migration strategy and test matrix. It is a design proposal, not an accepted or implemented ledger. Draft PR and exact-head CI are the next gates.
+- **#373:** source audit confirms current ShiftService still totals invoice amounts by payment_method, hard-codes refunds to zero and sets net_sales=gross_sales. Existing comments already document missing register linkage. No duplicate ShiftService patch was started; it remains sequenced after #367/#376.
+- **Sprint 2:** #366, #358, #359 remain in dependency order; #374 is closed.
+- **Sprint 3:** #370/#369 planned after #364/#372 and Sprint 1.
+- **Sprint 4:** #371 after financial core/RBAC/accounting/inventory design.
+- **Sprint 5:** #352 final audit, #192 browser coverage and #33 Staging release/QC.
+
+### Exact evidence and non-claims
+
+- PR #424 exact SHA `54eeece400e60ceb925c889599930e5522578bc1`, run #52750169505 SUCCESS.
+- Develop merge SHA `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`, run #52752546813 IN PROGRESS at this snapshot.
+- No current overall completion percentage is asserted; previous percentages are historical and superseded. Per-Issue completion requires source, tests, exact-head CI, post-merge CI and applicable Staging acceptance.
+- Authenticated Staging E2E and Staging deployment are not implied by PR-context syntax checks or backend CI.
