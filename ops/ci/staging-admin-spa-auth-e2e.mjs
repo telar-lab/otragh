@@ -785,12 +785,21 @@ async function verifyPosReorder(page, browserName) {
 
   const currentOrderResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
   sourceOrder = currentOrderResponse.order ?? currentOrderResponse;
+  if (Number(sourceOrder.customer_id) !== Number(customer.id)) {
+    throw new Error(
+      `${browserName}: Reorder fixture customer mismatch (expected=${customer.id}, source=${sourceOrder.customer_id}).`,
+    );
+  }
   console.log(JSON.stringify({
     browser: browserName,
     scenario: 'pos-reorder-source-snapshot',
+    sourceOrderId: Number(sourceOrder.id),
+    expectedCustomerId: Number(customer.id),
+    sourceCustomerId: Number(sourceOrder.customer_id),
+    sourceCustomerName: sourceOrder.customer_name ?? sourceOrder.customer?.name ?? null,
     deliveryType: sourceOrder.delivery_type ?? null,
     packagingType: sourceOrder.packaging_type ?? null,
-    deliveryAddressPresent: Boolean(sourceOrder.delivery_address?.address_line),
+    deliveryAddress: sourceOrder.delivery_address?.address_line ?? null,
     settlementTerms: sourceOrder.settlement_terms ?? null,
     itemCount: sourceOrder.items?.length ?? 0,
     optionSnapshotCount: sourceOrder.items?.reduce((total, item) => total + (item.options?.length ?? 0), 0) ?? 0,
@@ -855,14 +864,17 @@ async function verifyPosReorder(page, browserName) {
 
   const draftState = await page.evaluate(({ customerName, itemName, valueNames }) => {
     const body = document.body.innerText;
+    const customerCard = document.querySelector('div[class*="bg-orange-50/40"]');
+    const customerCardText = customerCard?.innerText ?? '';
     const deliveryButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').includes('ارسال با پیک'));
     const packagingButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').includes('بسته ساده'));
     const deferredCheckbox = [...document.querySelectorAll('input[type="checkbox"]')].find((input) =>
       input.parentElement?.innerText.includes('فروش نسیه'),
     );
     return {
-      customerRestored: body.includes(customerName),
-      deliveryAddressRestored: body.includes('نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'),
+      customerRestored: customerCardText.includes(customerName),
+      deliveryAddressRestored: customerCardText.includes('نشانی آزمایشی — فقط برای تست سفارش مجدد Otragh'),
+      customerCardText: customerCardText.slice(0, 500),
       itemRestored: body.includes(itemName),
       optionsRestored: valueNames.every((name) => body.includes(name)),
       deliverySelected: Boolean(deliveryButton?.className.includes('bg-orange-600')),
@@ -1150,7 +1162,16 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
     await submitReceipt.click();
     await page.getByText('Synthetic response lost after server commit.', { exact: true })
       .waitFor({ state: 'visible', timeout: 15000 });
+    const retryResponsePromise = page.waitForResponse(
+      (response) => response.url().includes(`/api/v1/admin/customers/${customerId}/receipts`)
+        && response.request().method() === 'POST',
+      { timeout: 20000 },
+    );
     await submitReceipt.click();
+    const retryResponse = await retryResponsePromise;
+    if (!retryResponse.ok()) {
+      throw new Error(`${browserName}: receipt retry returned HTTP ${retryResponse.status()}.`);
+    }
 
     if (!firstResponseLost || receiptKeys.length !== 2 || !receiptKeys[0] || receiptKeys[0] !== receiptKeys[1]) {
       throw new Error(`${browserName}: receipt retry did not reuse the exact same idempotency key: ${JSON.stringify(receiptKeys)}.`);
