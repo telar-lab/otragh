@@ -3,7 +3,7 @@
  * Synchronizes browser URL path/hash with App view states.
  */
 
-import { useState, useEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 export interface PaymentCallbackParams {
   trackId: string | null;
@@ -448,7 +448,11 @@ export function navigate(targetPath: string, options?: { replace?: boolean }) {
 export function useAppRoute(): [AppRoute, typeof navigate] {
   const [route, setRoute] = useState<AppRoute>(() => parseRoute(getCurrentPath()));
 
-  useEffect(() => {
+  // Register before the first paint. Admin workspace controls can dispatch
+  // `approutechange` immediately after the dashboard becomes visible; a passive
+  // effect leaves a small window where history changes but this route state does
+  // not observe the event, allowing the stale route to restore the previous tab.
+  useLayoutEffect(() => {
     const handleRouteChange = () => {
       setRoute(parseRoute(getCurrentPath()));
     };
