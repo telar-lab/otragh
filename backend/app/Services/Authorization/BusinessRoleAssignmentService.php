@@ -3,6 +3,7 @@
 namespace App\Services\Authorization;
 
 use App\Models\Business;
+use App\Models\Business;
 use App\Models\BusinessMembership;
 use App\Models\BusinessRoleAudit;
 use App\Models\StaffRole;
@@ -28,6 +29,7 @@ final class BusinessRoleAssignmentService
                 ->lockForUpdate()
                 ->findOrFail($membership->id);
             $selectedRole = StaffRole::query()->findOrFail($role->id);
+            $this->lockBusiness($target->business_id);
 
             $this->assertActorCanAssignRoles($actor, $target->business_id);
             $this->assertActiveStaffMembership($target);
@@ -79,6 +81,11 @@ final class BusinessRoleAssignmentService
 
             return true;
         });
+    }
+
+    private function lockBusiness(int $businessId): void
+    {
+        Business::query()->whereKey($businessId)->lockForUpdate()->firstOrFail();
     }
 
     private function assertActorCanAssignRoles(User $actor, int $businessId): void
