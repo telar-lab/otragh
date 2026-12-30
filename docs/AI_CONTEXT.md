@@ -1363,3 +1363,12 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - PR #430 / #192: head `b826334ed777a5fe088a2e92f2e90243481f015e`; Local E2E #52758762942 و Backend Quality #52758762919 در حال اجرا هستند. Run قبلی #52758029598 شکست Reorder را بازتولید کرد و ریشه‌یابی/اصلاح آن در #436 ثبت شده است.
 - PR #432: docs head `d480c208021438b4f4d48af95a8614880cb134a5`; Backend Quality #52758869125 در حال اجراست.
 - هیچ Staging/Production release یا mutation انجام نشده؛ Production FROZEN / NO TOUCH.
+
+
+## Refresh دقیق شاخه‌ها — 2026-12-30 13:25 UTC
+
+- PR #433 current head: `f0225aa7c8727ce645ef11dfc816c74134dafb36`; exact-head Backend Quality run **#52759128722** در حال اجراست. Migration index correction `bm_role_unique` در history شاخه وجود دارد؛ run #52758943987 روی SHA قبل‌تر superseded شده و run #52759091167 نیز cancelled است.
+- PR #436 current head: `11741684a097cc7f1623982c1c50875fb105c2e3`; exact-head Backend Quality **#52758900340** در حال اجراست. علاوه بر fix hydration، test فایل `src/adminReorder.test.ts` ترتیب mark-hydrated → workspace-ready → navigation را بررسی می‌کند. E2E browser proof همچنان باید در #430 انجام شود.
+- PR #430 current head: `18820028916fb1da770067e5686cf9048cbe3969`; Local Browser E2E **#52759080660** در صف/در حال اجرا و Backend Quality **#52759080595** در حال اجراست. Staging-auth syntax #52759080588 و hosted-runner policy #52759080754 موفق‌اند.
+- PR #432 current head: `814adeb0fe6b5d9a630263d928d70764f7c434bd`; exact-head Backend Quality **#52759093691** در حال اجراست.
+- نتیجه هیچ‌یک از Runهای in-progress هنوز PASS محسوب نمی‌شود. Sprint 0 و Issueهای #378/#192 همچنان OPEN/NOT ACCEPTED؛ Production FROZEN / NO TOUCH.
