@@ -420,4 +420,24 @@ class CustomerOtpTest extends ApiTestCase
         $this->assertNotSame('', $challengeId);
         $this->assertFalse(Cache::has('otp:test:'.$challengeId));
     }
+
+    public function test_debug_otp_endpoint_rejects_an_invalid_token_in_testing_environment(): void
+    {
+        config(['otragh.debug_api.token' => 'local-e2e-only-debug-token']);
+
+        $this->getJson('/api/v1/_debug/otp-test/00000000-0000-4000-8000-000000000000', [
+            'X-Debug-Token' => 'incorrect-token',
+        ])->assertNotFound();
+    }
+
+    public function test_debug_otp_endpoint_is_hidden_in_production_even_with_valid_token(): void
+    {
+        config(['otragh.debug_api.token' => 'local-e2e-only-debug-token']);
+        $this->app['env'] = 'production';
+
+        $this->getJson('/api/v1/_debug/otp-test/00000000-0000-4000-8000-000000000000', [
+            'X-Debug-Token' => 'local-e2e-only-debug-token',
+        ])->assertNotFound();
+    }
+
 }
