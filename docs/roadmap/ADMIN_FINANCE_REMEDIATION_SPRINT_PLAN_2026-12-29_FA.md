@@ -395,3 +395,12 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - PR #433 Backend Quality on head `134ee154a3c63759825fddb6e81f1f713157ba6d` passed the 482-test / 3,198-assertion backend suite but failed the MySQL idempotency gate because MySQL limits identifier names to 64 characters and the generated pivot unique index name exceeded that limit.
 - Fixed in migration with explicit short index name `bm_role_unique`, commit `5818f92003427cf7b887f16e5c74948807a35ded`. Exact-head run #52758943987 is in progress.
 - #372 stays OPEN; no merge until full exact-head MySQL/InnoDB and remaining quality gates pass.
+
+
+### وضعیت دقیق اجرای PRها — 2026-12-30 13:25 UTC
+
+- #372 / PR #433: head `f0225aa7c8727ce645ef11dfc816c74134dafb36`, exact-head run #52759128722 در حال اجرا؛ index fix در migration حاضر است.
+- #378 / PR #436: head `11741684a097cc7f1623982c1c50875fb105c2e3`, run #52758900340 در حال اجرا؛ regression ordering test به مجموعه تست افزوده شده است.
+- #192 / PR #430: head `18820028916fb1da770067e5686cf9048cbe3969`, Local Browser E2E #52759080660 و Backend Quality #52759080595 در حال اجرا.
+- PR #432 مستندات head `814adeb0fe6b5d9a630263d928d70764f7c434bd`, run #52759093691 در حال اجرا.
+- هیچ‌یک از این اجراها هنوز نتیجه نهایی ندارند؛ هیچ Issue/ Sprint به‌خاطر صرفاً شروع workflow بسته نمی‌شود.
