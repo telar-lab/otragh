@@ -489,3 +489,15 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 ### Release boundary
 - Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment, migration or behavioral QC.
 - Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/refund, SMS/campaign send or historical backfill.
+
+
+## Duplicate Admin login route reset and current parallel slices — 2026-12-30 13:45 UTC
+
+- PR #430 run #52761040475: Chromium passed Reorder/workspace/scroll/logout. Firefox trace proves the POS route was pushed and event emitted, then a later replaceState to /admin reset the active workspace.
+- Root cause: AuthModal's successful auto-login clears the attempt key before its delayed success hand-off/reset; an automatic or manual duplicate login can schedule a second onSuccess and replace the POS route.
+- PR #443 head 63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97; exact-head Backend Quality #52762624822 running. Fix adds a success-pending guard and holds the attempt key until resetForm.
+- PR #438 merged business-scoped permission middleware foundation; no current route enforcement.
+- PR #440 audited role grant/revoke + explicit Owner bootstrap head 4b77bd3e212fd8b2800ad10aa3e72dbd58afee70; CI #52762693408 running. Shared business-row lock added to serialize last-owner invariant; bootstrap remains dry-run by default.
+- PR #441 scoped read permissions head 68e76caf59981035d966daff19d69f7a1b8f0a9b; CI #52762545525 running.
+- PR #432 docs head 486b11c77e4ed8f56ba6a2ff04fca23ae601a24a; exact-head quality #52761188106 passed; next docs commit requires a new run.
+- No Staging/Production release. #270 closed; #382/#378/#192/#372/#33 remain open for their distinct gates.
