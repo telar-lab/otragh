@@ -1,3 +1,37 @@
+## وضعیت اجرایی معتبر — 2026-12-30 (پس از PR #400 و پیش از پذیرش نهایی #378)
+
+**Develop head:** `17128f9bcea2352cc89dcb1e92c8b8ee2d2c90cd`  
+**Sprint 0:** در حال اجرا؛ هنوز پذیرفته نشده است.  
+**برآورد پیشرفت پیاده‌سازی:** حدود **52%** (تخمین وزنی ۱۲ Workstream؛ نه درصد تست یا کد).  
+**برآورد پذیرش مبتنی بر شواهد:** حدود **48%**؛ هنوز چندین مسیر مالی/نقش/گزارش و E2E کامل باقی است.
+
+### وضعیت Issueها
+- **#381 — CLOSED / COMPLETED:** Post-merge Staging E2E run #52703839904 موفق؛ Chromium desktop/mobile و Firefox desktop، احراز هویت، workspace tabs، horizontal pan، scrollbar sync و page-level vertical scroll همگی PASS.
+- **#378 — OPEN / حدود 75% پیاده‌سازی:** snapshot آدرس/نوع تحویل/بسته‌بندی، تعرفهٔ بسته‌بندی سمت سرور، اعتبارسنجی گزینه‌ها و fail-closed برای schedule/notes غیرقابل‌بازیابی پیاده شده‌اند. E2E واقعی Reorder هنوز پذیرش نشده است.
+- **#269 — 75%، #270 — 65%، #358 — 70%، #360 — 0%، #367 — 60%، #372 — 0%، #373 — 15%، #374 — 50%، #376 — 15%، #382 — 100% (merged).**
+
+### PRهای مهم
+- ادغام‌شده: **#383، #387، #389، #391، #392، #395، #396، #397، #398، #399، #400**.
+- **#402 OPEN:** fixture مستقل برای E2E سفارش مجدد؛ Exact-head Backend quality run #52709624424 در حال اجرا و E2E harness run #52709624425 موفق است.
+- #401 و #394 به‌عنوان مسیرهای superseded بسته شدند؛ #380 نیز مسیر مستنداتی قدیمی و superseded است؛ #353 بدون merge بسته شده است.
+
+### شواهد و رگرسیون
+- #381: run #52703839904 — SUCCESS.
+- #396: exact-head run #52704750971 — SUCCESS؛ post-merge backend run #52705177978 — SUCCESS.
+- #398: exact-head run #52705845186 — SUCCESS؛ post-merge run #52706243273 — SUCCESS.
+- #400: exact-head run #52707583164 — SUCCESS؛ post-merge run #52707983328 — SUCCESS.
+- #399: exact-head CI #52708108580 — SUCCESS؛ اولین trusted Staging E2E run #52708909776 به‌دلیل نبود menu item قابل‌فروش با option فعال در Staging متوقف شد. Workspace tabs PASS بود و **هیچ سفارش/پرداختی در آن اجرای ناموفق ساخته نشد**.
+- #402 برای ایجاد/استفاده مجدد از MenuItem مصنوعی دارای گزینهٔ اجباری فعال ثبت شده است. پس از ادغام باید trusted Staging E2E مجدداً اجرا و هر خطای واقعی برطرف شود.
+
+### مرز انتشار و داده
+- **Staging release/deployment نهایی انجام نشده و تا تکمیل همه Issueها، Sprintها و PRهای لازم متوقف است.**
+- Production دست‌نخورده و FROZEN است.
+- هیچ پرداخت واقعی، SMS، refund یا تغییر دادهٔ Production برای این تست‌ها انجام نشده است. E2E جدید فقط یک مشتری/کالای مصنوعی پایدار و یک سفارش unpaid/cancelled را در Staging استفاده می‌کند؛ پیش‌نویس Reorder قبل از Submit باید سفارش دوم ایجاد نکند.
+
+> این Snapshot بر هر جدول/وضعیت تاریخی پایین‌تر در همین سند اولویت دارد؛ بخش‌های بعدی سابقهٔ ممیزی و برنامهٔ پایه را حفظ می‌کنند و نباید به‌عنوان وضعیت امروز تفسیر شوند.
+
+---
+
 # Otragh Admin & Finance Audit — Sprint / Regression Report
 
 **Snapshot:** 2026-12-30  
@@ -167,3 +201,13 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 5. Keep #360/#372/#373/#376 in their planned independently reviewable workstreams; no silent settlement edits, refund/void conflation, UI-only RBAC or order-total-based Z reconciliation.
 
 **Current accepted evidence boundary:** exact-head CI green; authenticated Staging E2E not run; Sprint 0 not accepted; no merge/deployment; Production untouched.
+
+
+## 2026-12-30 — Continuation checkpoint: fulfillment persistence and scroll E2E
+
+- PR [#390](https://github.com/telar-lab/otragh/pull/390) was merged to `develop` after exact-head Backend quality run [#52701856853](https://github.com/telar-lab/otragh/actions/runs/52701856853) passed. Merge commit: `56df3725c2e0861827957762fe5a83abfbf3e722`. It adds persisted POS delivery type, packaging type/fee, delivery-address snapshot, optional schedule metadata and server-side inclusion of packaging fee in order total.
+- #378 remains OPEN / NOT ACCEPTED. Existing option snapshot mapping and server-side option validation are present in develop, but complete reorder E2E, legacy/invalid-option behavior, end-to-end fulfillment restoration, and authoritative packaging-price configuration still need evidence. PR [#392](https://github.com/telar-lab/otragh/pull/392) added an API-level create/persistence regression test and merged after exact-head Backend quality PASS (#52702346037); merge commit `f52fa382a795be1d660368be27b91dacf8ef796f`.
+- Post-merge Staging Admin SPA run [#52701275588](https://github.com/telar-lab/otragh/actions/runs/52701275588) failed in the vertical-wheel assertion after Chromium workspace-tab checks passed. Root cause: the test inspected `document.scrollingElement`, but Admin uses its `main` element (`max-h-screen overflow-y-auto`) as the page-level scroll container. This was an assertion target/geometry issue, not evidence that the table itself needs nested vertical scrolling.
+- PR [#391](https://github.com/telar-lab/otragh/pull/391) corrected the test to inspect the Admin `main` scroll owner and reacquire table geometry after resetting the page shell. Exact head `c55e97204614f9880340dadb7c75ceef8723d677` passed Backend quality run [#52702478930](https://github.com/telar-lab/otragh/actions/runs/52702478930) and merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. PR-context Staging SPA workflow [#52702479008](https://github.com/telar-lab/otragh/actions/runs/52702479008) passed harness checks but skipped authenticated Staging E2E. Post-merge trusted Develop Backend quality [#52702880867](https://github.com/telar-lab/otragh/actions/runs/52702880867) is still IN PROGRESS. Staging Admin SPA E2E [#52702880862](https://github.com/telar-lab/otragh/actions/runs/52702880862) FAILED only at Firefox desktop horizontal mouse-drag: Chromium desktop/mobile table checks and Chromium authenticated Admin login/dashboard/reload passed; Firefox workspace-tab flow passed. PR [#395](https://github.com/telar-lab/otragh/pull/395) changes Firefox desktop to native horizontal wheel validation while preserving Chromium drag and mobile touch drag.
+- #381 remains OPEN pending successful post-merge trusted Chromium/Firefox E2E and real-device touch gesture verification. PR #391 is merged; acceptance remains blocked on post-merge runtime evidence.
+- No Staging release/deployment has occurred. Production remains untouched.
