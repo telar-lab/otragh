@@ -13,6 +13,7 @@ use App\Models\SalesChannel;
 use App\Models\StoreSetting;
 use App\Models\User;
 use Database\Seeders\SalesChannelSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\ApiTestCase;
 use Tests\Support\CreatesMarketingConsent;
@@ -584,6 +585,37 @@ class AdminCustomerManagementTest extends ApiTestCase
         $response->assertOk();
         $ids = collect($response->json('data'))->pluck('id')->all();
         $this->assertLessThan(array_search($paid->id, $ids, true), array_search($debtor->id, $ids, true));
+    }
+
+
+    public function test_customer_list_uses_one_consent_exists_query_for_the_entire_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customers = Customer::factory()->count(5)->create();
+        $this->grantMarketingConsent($customers[0]);
+        $this->grantMarketingConsent($customers[2]);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $response = $this->actingAs($admin)
+            ->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/customers?per_page=100');
+
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $response->assertOk();
+        $consentQueries = array_filter(
+            $queries,
+            static fn (array $query): bool => str_contains(strtolower($query['query']), 'customer_consents'),
+        );
+        $this->assertCount(1, $consentQueries, 'The page should calculate active consent with one query, not one query per customer.');
+
+        $rows = collect($response->json('data'))->keyBy('id');
+        $this->assertTrue($rows[$customers[0]->id]['sms_marketing_consent_is_current']);
+        $this->assertTrue($rows[$customers[2]->id]['sms_marketing_consent_is_current']);
+        $this->assertFalse($rows[$customers[1]->id]['sms_marketing_consent_is_current']);
     }
 
 }
