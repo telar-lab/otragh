@@ -1044,6 +1044,14 @@ paths:
                     properties:
                       menu_item_id: { type: integer }
                       quantity: { type: number }
+                      options:
+                        type: array
+                        maxItems: 20
+                        items:
+                          type: object
+                          required: [value_id]
+                          properties:
+                            value_id: { type: integer }
                 payment_method:
                   type: string
                   enum: [online, pos, cash]
@@ -1059,6 +1067,28 @@ paths:
                 discount: { type: integer, minimum: 0 }
                 coupon_code: { type: string, maxLength: 64 }
                 delivery_fee: { type: integer, minimum: 0 }
+                delivery_type:
+                  type: string
+                  enum: [pickup, delivery]
+                  default: pickup
+                delivery_address:
+                  type: object
+                  description: Required when delivery_type=delivery; stored as an immutable order snapshot.
+                  required: [recipient_name, recipient_phone, address_line]
+                  properties:
+                    label: { type: string, nullable: true, maxLength: 120 }
+                    recipient_name: { type: string, maxLength: 120 }
+                    recipient_phone: { type: string, maxLength: 32 }
+                    address_line: { type: string, maxLength: 2000 }
+                    postal_code: { type: string, nullable: true, maxLength: 20 }
+                    latitude: { type: number, nullable: true, minimum: -90, maximum: 90 }
+                    longitude: { type: number, nullable: true, minimum: -180, maximum: 180 }
+                packaging_type:
+                  type: string
+                  enum: [none, simple, special]
+                  default: none
+                delivery_date: { type: string, format: date, nullable: true }
+                delivery_slot_id: { type: string, maxLength: 64, nullable: true }
                 is_snappfood: { type: boolean }
                 notes: { type: string, maxLength: 2000 }
       responses:
@@ -1970,6 +2000,13 @@ paths:
                   type: string
                 delivery_fee:
                   type: integer
+                packaging_prices:
+                  type: object
+                  required: [none, simple, special]
+                  properties:
+                    none: { type: integer, minimum: 0 }
+                    simple: { type: integer, minimum: 0 }
+                    special: { type: integer, minimum: 0 }
                 free_delivery_enabled:
                   type: boolean
                 free_delivery_minimum_subtotal:
@@ -2282,7 +2319,7 @@ components:
           $ref: '#/components/schemas/MenuCategory'
     StoreSettings:
       type: object
-      required: [store_name, delivery_fee, display_money_unit, version]
+      required: [store_name, delivery_fee, packaging_prices, display_money_unit, version]
       properties:
         store_name: { type: string }
         phone: { type: string, nullable: true }
@@ -2293,6 +2330,13 @@ components:
         tax_enabled: { type: boolean }
         tax_percent: { type: integer }
         delivery_fee: { type: integer }
+        packaging_prices:
+          type: object
+          required: [none, simple, special]
+          properties:
+            none: { type: integer, minimum: 0 }
+            simple: { type: integer, minimum: 0 }
+            special: { type: integer, minimum: 0 }
         free_delivery_enabled: { type: boolean }
         free_delivery_minimum_subtotal: { type: integer }
         display_money_unit: { type: string, enum: [toman, rial] }
