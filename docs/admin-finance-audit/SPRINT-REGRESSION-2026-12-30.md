@@ -332,3 +332,11 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - PR #431 / #428 finance UX protocol #52755799325 IN_PROGRESS. No participant research is claimed; role-based task walkthroughs remain a human validation gate.
 - Staging remains on package source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No release or behavioral Staging acceptance.
 - Next: complete #192 local Admin E2E, implement #372 backend RBAC test-first, then #360/#376/#363 and dependent reporting. Production remains FROZEN / NO TOUCH.
+
+
+## Correction — UX protocol and latest E2E evidence — 2026-12-30 13:09 UTC
+
+- PR #431 / #428 merged the finance UX validation protocol at `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`; exact-head Backend Quality #52755799325 SUCCESS. Human role-based walkthroughs have not occurred; issue #428 remains open.
+- PR #430 / #192 latest observed head `5f8a490e81b3cb50ad905d3784101d4800f28059`: Local Admin SPA E2E #52756541129 IN_PROGRESS, Backend Quality #52756541208 IN_PROGRESS, Staging harness #52756541157 SUCCESS and runner policy #52756541149 SUCCESS. Previous exact head #52755864037 failed at Admin login with HTTP 500; diagnostic steps were added in subsequent commits. Current exact-head browser result is pending.
+- PR #433 / #372 permission catalog tranche latest head `a13dc74c87ba18a946090bbb8bb051ac46e61a32`; Backend Quality #52756672581 IN_PROGRESS. No RBAC runtime enforcement yet.
+- PR #432 docs handoff exact head `64b6782e0ffd52b9e70e367c003bd4dede536336`, Backend Quality #52756240059 SUCCESS; this follow-up records the later #431 merge and exact latest run states.
