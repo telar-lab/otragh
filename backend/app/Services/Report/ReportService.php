@@ -92,6 +92,22 @@ final class ReportService
             $paidByMethod[$method] += (int) $amount;
         }
 
+        // Old manual_receipt Payment rows may predate the allocation->payment_id
+        // link. If no receipt allocation can account for the row, retain the
+        // collected amount as unclassified instead of guessing its tender.
+        $orphanManualReceiptAmount = Payment::query()
+            ->where('status', PaymentStatus::Paid->value)
+            ->where('provider', 'manual_receipt')
+            ->whereBetween('paid_at', [$from, $to])
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('customer_receipt_allocations as receipt_allocations')
+                    ->whereColumn('receipt_allocations.order_id', 'payments.order_id')
+                    ->whereColumn('receipt_allocations.amount', 'payments.amount');
+            })
+            ->sum('amount');
+        $paidByMethod['unclassified'] += (int) $orphanManualReceiptAmount;
+
         $paidByMethod = array_filter($paidByMethod, static fn (int $amount): bool => $amount > 0);
 
         $totals = [
