@@ -380,11 +380,17 @@ async function verifyPosReorder(page, browserName) {
   if (!customer?.id) throw new Error('Staging E2E could not resolve the synthetic reorder customer.');
   const customerPhone = customer.phone;
 
-  const menuResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
+  const menuResponse = await stagingApi(
+    page,
+    'GET',
+    `/api/v1/admin/menu/items?search=${encodeURIComponent('Otragh Reorder E2E Item')}&per_page=100&page=1`,
+  );
   const menuItems = Array.isArray(menuResponse) ? menuResponse : [];
   let candidate = menuItems.find((item) => item.slug === 'otragh-reorder-e2e-item');
   if (!candidate) {
-    const categoryId = menuItems.find((item) => item.category_id)?.category_id;
+    const catalogResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
+    const catalogItems = Array.isArray(catalogResponse) ? catalogResponse : [];
+    const categoryId = catalogItems.find((item) => item.category_id)?.category_id;
     if (!categoryId) throw new Error('Staging E2E cannot create its synthetic menu item because no active category exists.');
     candidate = await stagingApi(page, 'POST', '/api/v1/admin/menu/items', {
       name: 'Otragh Reorder E2E Item',
