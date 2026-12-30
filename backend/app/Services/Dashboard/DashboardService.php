@@ -31,26 +31,24 @@ final class DashboardService
         $pendingOrdersCount = (clone $orders)->whereIn('status', [OrderStatus::Pending->value, OrderStatus::Confirmed->value])->count();
         $avgTicket = $ordersCount > 0 ? (int) round($salesTotal / $ordersCount) : 0;
 
-        // Payment provider identifies the actual tender for direct payments.
-        // Manual receipts are aggregated from their source receipt events below,
-        // never inferred from the invoice's original payment method.
+        // For direct payments, orders.payment_method is the tender selected
+        // on the invoice. The provider is only the technical processor and can
+        // be a test adapter (for example "fake"), so it must not replace tender.
+        // Manual receipts are aggregated from their source receipt events below.
         $paidByMethod = [];
-        $providerTotals = Payment::query()
-            ->where('status', PaymentStatus::Paid->value)
-            ->where('provider', '!=', 'manual_receipt')
-            ->whereBetween('paid_at', [$start, $end])
-            ->selectRaw('provider, SUM(amount) as paid_amount')
-            ->groupBy('provider')
-            ->pluck('paid_amount', 'provider');
+        $paymentTotals = Payment::query()
+            ->join('orders', 'orders.id', '=', 'payments.order_id')
+            ->where('payments.status', PaymentStatus::Paid->value)
+            ->where('payments.provider', '!=', 'manual_receipt')
+            ->whereBetween('payments.paid_at', [$start, $end])
+            ->selectRaw('orders.payment_method as payment_method, SUM(payments.amount) as paid_amount')
+            ->groupBy('orders.payment_method')
+            ->pluck('paid_amount', 'payment_method');
 
-        foreach ($providerTotals as $provider => $amount) {
-            $method = match (strtolower((string) $provider)) {
-                'cash' => 'cash',
-                'pos' => 'pos',
-                'card_to_card' => 'card_to_card',
-                'snappfood', 'zibal', 'fake' => 'online',
-                default => 'unclassified',
-            };
+        foreach ($paymentTotals as $paymentMethod => $amount) {
+            $method = in_array($paymentMethod, ['cash', 'pos', 'online', 'card_to_card'], true)
+                ? $paymentMethod
+                : 'unclassified';
             $paidByMethod[$method] = ($paidByMethod[$method] ?? 0) + (int) $amount;
         }
 
