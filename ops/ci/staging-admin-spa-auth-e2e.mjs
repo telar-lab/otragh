@@ -972,6 +972,271 @@ async function verifyPosReorder(page, browserName) {
   };
 }
 
+async function resolvePaymentLinkFixture(page, browserName) {
+  const customerName = 'Otragh Payment Link E2E';
+  const customerSearch = await adminApi(
+    page,
+    'GET',
+    `/api/v1/admin/customers?search=${encodeURIComponent(customerName)}&per_page=20`,
+  );
+  let customer = (Array.isArray(customerSearch) ? customerSearch : []).find((item) => item.name === customerName);
+  if (!customer) {
+    let customerPhone = '';
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const phone = `0998${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+      const collision = await adminApi(
+        page,
+        'GET',
+        `/api/v1/admin/customers?search=${encodeURIComponent(phone)}&per_page=20`,
+      );
+      if (!(Array.isArray(collision) ? collision : []).some((item) => item.phone === phone)) {
+        customerPhone = phone;
+        break;
+      }
+    }
+    if (!customerPhone) {
+      throw new Error(`${browserName}: could not allocate a unique synthetic Payment Link customer phone.`);
+    }
+    customer = await adminApi(page, 'POST', '/api/v1/admin/customers', {
+      name: customerName,
+      phone: customerPhone,
+      address: {
+        label: 'E2E',
+        recipient_name: customerName,
+        recipient_phone: customerPhone,
+        address_line: 'نشانی آزمایشی — فقط برای تست Payment Link Otragh',
+      },
+    });
+  }
+  if (!customer?.id) throw new Error(`${browserName}: could not resolve the synthetic Payment Link customer.`);
+
+  const menuResponse = await adminApi(
+    page,
+    'GET',
+    `/api/v1/admin/menu/items?search=${encodeURIComponent('Otragh Payment Link E2E Item')}&per_page=100&page=1`,
+  );
+  const menuItems = Array.isArray(menuResponse) ? menuResponse : [];
+  let candidate = menuItems.find((item) => item.slug === 'otragh-payment-link-e2e-item');
+  if (!candidate) {
+    const catalogResponse = await adminApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
+    const catalogItems = Array.isArray(catalogResponse) ? catalogResponse : [];
+    const categoryId = catalogItems.find((item) => item.category_id)?.category_id;
+    if (!categoryId) {
+      throw new Error(`${browserName}: no active menu category is available for the Payment Link fixture.`);
+    }
+    candidate = await adminApi(page, 'POST', '/api/v1/admin/menu/items', {
+      name: 'Otragh Payment Link E2E Item',
+      slug: 'otragh-payment-link-e2e-item',
+      category_id: Number(categoryId),
+      price: 100000,
+      is_available: true,
+      is_featured: false,
+      tracks_daily_stock: false,
+      option_groups: [{
+        name: 'گزینه آزمایشی Payment Link',
+        key: 'payment-link-e2e-option',
+        selection_type: 'single',
+        is_required: true,
+        min_selections: 1,
+        max_selections: 1,
+        sort_order: 0,
+        values: [{
+          name: 'مقدار آزمایشی Payment Link',
+          price_delta: 25000,
+          is_default: true,
+          is_available: true,
+          sort_order: 0,
+        }],
+      }],
+    });
+  }
+  if (!candidate?.id) throw new Error(`${browserName}: could not resolve the synthetic Payment Link menu item.`);
+  const detailsResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
+  candidate = detailsResponse.item ?? detailsResponse;
+  if (!candidate.is_available || !candidate.is_sellable_today
+    || !Array.isArray(candidate.option_groups) || candidate.option_groups.length === 0) {
+    throw new Error(`${browserName}: synthetic Payment Link menu item is not sellable or its option group is missing.`);
+  }
+
+  const selectedValues = [];
+  let selectedOptional = false;
+  for (const group of candidate.option_groups || []) {
+    const values = (group.values || []).filter((value) => value.is_available);
+    const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
+    const desired = minimum > 0 ? minimum : (!selectedOptional && values.length > 0 ? 1 : 0);
+    if (desired > 0) {
+      selectedValues.push(...values.slice(0, desired));
+      if (minimum === 0) selectedOptional = true;
+    }
+  }
+  if (selectedValues.length === 0) {
+    throw new Error(`${browserName}: no available option value exists for the synthetic Payment Link item.`);
+  }
+
+  return {
+    customerId: Number(customer.id),
+    menuItemId: Number(candidate.id),
+    optionValueIds: selectedValues.map((value) => Number(value.id)),
+  };
+}
+
+async function verifyFakePaymentLinkCallback(page, browserName, fixture) {
+  let orderId = null;
+  let publicContext = null;
+  let settled = false;
+  try {
+    const created = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+      customer_id: fixture.customerId,
+      items: [{
+        menu_item_id: fixture.menuItemId,
+        quantity: 1,
+        options: fixture.optionValueIds.map((value_id) => ({ value_id })),
+      }],
+      payment_method: 'online',
+      settlement_terms: 'deferred',
+      initial_payment: 0,
+      delivery_type: 'pickup',
+      delivery_fee: 0,
+      packaging_type: 'none',
+    }, `payment-link-fake-success-e2e-${browserName}-${randomInt(100000, 999999)}`);
+    const order = created.order ?? created;
+    orderId = Number(order.id);
+    if (!Number.isInteger(orderId) || orderId <= 0 || Number(order.total_amount) <= 0) {
+      throw new Error(`${browserName}: synthetic Payment Link invoice was not created with a payable amount.`);
+    }
+
+    const createdLink = await adminApi(
+      page,
+      'POST',
+      `/api/v1/admin/orders/${orderId}/payment-links`,
+      { expires_in_hours: 24, send_sms: false },
+      `payment-link-fake-create-e2e-${browserName}-${randomInt(100000, 999999)}`,
+    );
+    const linkUrl = createdLink.link?.url;
+    const linkId = Number(createdLink.link?.id);
+    if (typeof linkUrl !== 'string' || !linkUrl || !Number.isInteger(linkId) || linkId <= 0) {
+      throw new Error(`${browserName}: Fake Payment Link creation returned an invalid public link.`);
+    }
+    const token = new URL(linkUrl, baseUrl).pathname.split('/').filter(Boolean).at(-1);
+    if (!token || !/^[A-Za-z0-9]{24}$/.test(token)) {
+      throw new Error(`${browserName}: Fake Payment Link URL did not contain a valid opaque token.`);
+    }
+
+    const browser = page.context().browser();
+    if (!browser) throw new Error(`${browserName}: browser instance is unavailable for isolated public payment coverage.`);
+    publicContext = await browser.newContext();
+    const publicPage = await publicContext.newPage();
+    await publicPage.goto(`${baseUrl}/pay/${encodeURIComponent(token)}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30000,
+    });
+
+    const payButton = publicPage.getByRole('button', { name: /پرداخت آنلاین \(/ });
+    await payButton.waitFor({ state: 'visible', timeout: 20000 });
+    const paymentStartPromise = publicPage.waitForResponse(
+      (response) => response.url().includes(`/api/v1/payment-links/${token}/payments')
+        && response.request().method() === 'POST',
+      { timeout: 30000 },
+    );
+    await payButton.click();
+    const paymentStart = await paymentStartPromise;
+    if (paymentStart.status() !== 200) {
+      throw new Error(`${browserName}: Fake Payment Link start returned HTTP ${paymentStart.status()}.`);
+    }
+    const startPayload = await paymentStart.json();
+    const redirectUrl = startPayload?.data?.next_action?.redirect_url;
+    if (typeof redirectUrl !== 'string' || !redirectUrl) {
+      throw new Error(`${browserName}: Fake Payment Link start did not return a callback redirect.`);
+    }
+    const callback = new URL(redirectUrl, baseUrl);
+    const trackId = callback.searchParams.get('trackId') || '';
+    if (callback.pathname !== '/api/v1/payments/fake/callback' || !/^[0-9]{10,18}$/.test(trackId)) {
+      throw new Error(`${browserName}: Fake provider returned an invalid local callback contract.`);
+    }
+
+    await publicPage.waitForURL((url) => url.pathname === `/pay/${token}`
+      && url.searchParams.get('payment') === 'paid'
+      && url.searchParams.get('trackId') === trackId, { timeout: 30000 });
+    await publicPage.getByText('این فاکتور با موفقیت پرداخت و تسویه شده است', { exact: false })
+      .waitFor({ state: 'visible', timeout: 20000 });
+
+    const publicState = await publicPage.evaluate(async (publicToken) => {
+      const response = await fetch(`/api/v1/payment-links/${encodeURIComponent(publicToken)}`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+      });
+      const payload = response.ok ? await response.json() : null;
+      return {
+        status: response.status,
+        linkStatus: payload?.data?.link_status ?? null,
+        paymentStatus: payload?.data?.payment_status ?? null,
+        latestPaymentStatus: payload?.data?.latest_payment?.status ?? null,
+        latestGateway: payload?.data?.latest_payment?.gateway ?? null,
+      };
+    }, token);
+    if (publicState.status !== 200 || publicState.linkStatus !== 'paid'
+      || publicState.paymentStatus !== 'paid' || publicState.latestPaymentStatus !== 'paid'
+      || publicState.latestGateway !== 'fake') {
+      throw new Error(`${browserName}: public Payment Link did not reach the verified paid state: ${JSON.stringify(publicState)}.`);
+    }
+
+    const adminState = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}/payment-links`);
+    const matchingLink = (Array.isArray(adminState.links) ? adminState.links : [])
+      .find((link) => Number(link.id) === linkId);
+    const linkPayments = (Array.isArray(adminState.attempts) ? adminState.attempts : [])
+      .filter((attempt) => Number(attempt.payment_link_id) === linkId);
+    if (!matchingLink || matchingLink.status !== 'paid' || Number(matchingLink.attempts_count) !== 1
+      || linkPayments.length !== 1 || linkPayments[0].gateway !== 'fake'
+      || linkPayments[0].status !== 'paid' || String(linkPayments[0].track_id) !== trackId) {
+      throw new Error(`${browserName}: Admin payment-link state did not show one verified fake payment.`);
+    }
+
+    // Replay the exact callback URL. It must return to the same public link and
+    // must not create another Payment or verification attempt.
+    await publicPage.goto(redirectUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await publicPage.waitForURL((url) => url.pathname === `/pay/${token}`
+      && url.searchParams.get('payment') === 'already_processed'
+      && url.searchParams.get('trackId') === trackId, { timeout: 30000 });
+    await publicPage.getByText('این فاکتور با موفقیت پرداخت و تسویه شده است', { exact: false })
+      .waitFor({ state: 'visible', timeout: 20000 });
+
+    const afterReplay = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}/payment-links`);
+    const replayPayments = (Array.isArray(afterReplay.attempts) ? afterReplay.attempts : [])
+      .filter((attempt) => Number(attempt.payment_link_id) === linkId);
+    const replayLink = (Array.isArray(afterReplay.links) ? afterReplay.links : [])
+      .find((link) => Number(link.id) === linkId);
+    if (!replayLink || replayLink.status !== 'paid' || Number(replayLink.attempts_count) !== 1
+      || replayPayments.length !== 1 || replayPayments[0].status !== 'paid') {
+      throw new Error(`${browserName}: replay changed the settled Payment Link or duplicated its Payment.`);
+    }
+
+    settled = true;
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'payment-link-fake-callback',
+      result: 'passed',
+      publicPagePaymentStarted: true,
+      fakeCallbackVerifiedServerSide: true,
+      paymentLinkSettled: true,
+      callbackReplayIdempotent: true,
+      onePaymentOnly: true,
+      syntheticDataOnly: true,
+      noExternalProviderOrRealPayment: true,
+    }));
+  } finally {
+    if (publicContext) await publicContext.close().catch(() => {});
+    if (orderId !== null && !settled) {
+      await adminApi(page, 'POST', `/api/v1/admin/orders/${orderId}/transitions`, {
+        to_status: 'cancelled',
+        reason: 'Automated E2E cleanup — unpaid synthetic fake Payment Link invoice',
+      }).catch(() => {});
+    }
+    await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 }).catch(() => {});
+  }
+}
+
 async function verifyCustomerDossier(page, browserName, fixture) {
   const navigation = page.getByRole('navigation').first();
   const customersNavigation = navigation.getByRole('button', {
@@ -1951,13 +2216,31 @@ async function runBrowser(name, browserType) {
         }
       }
 
-      if (reorderFixture !== null) {
+      let paymentLinkFixture = reorderFixture;
+      if (paymentLinkFixture === null) {
         try {
-          await verifyPaymentLinkAmountChanged(page, name, reorderFixture);
+          paymentLinkFixture = await resolvePaymentLinkFixture(page, name);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          independentScenarioErrors.push(`${name}/payment-link-fixture: ${message}`);
+          console.log(JSON.stringify({ browser: name, scenario: 'payment-link-fixture', result: 'failed', message }));
+        }
+      }
+
+      if (paymentLinkFixture !== null) {
+        try {
+          await verifyPaymentLinkAmountChanged(page, name, paymentLinkFixture);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           independentScenarioErrors.push(`${name}/payment-link-amount-changed: ${message}`);
           console.log(JSON.stringify({ browser: name, scenario: 'payment-link-amount-changed', result: 'failed', message }));
+        }
+        try {
+          await verifyFakePaymentLinkCallback(page, name, paymentLinkFixture);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          independentScenarioErrors.push(`${name}/payment-link-fake-callback: ${message}`);
+          console.log(JSON.stringify({ browser: name, scenario: 'payment-link-fake-callback', result: 'failed', message }));
         }
       }
     } else {
