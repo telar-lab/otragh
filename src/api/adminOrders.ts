@@ -52,6 +52,7 @@ export interface ApiAdminOrder {
     quantity: number;
     unit?: string;
     line_subtotal: number;
+    options?: Array<{ option_id: number; value_id: number; option_key: string; option_name: string; value_name: string; price_delta: number }>;
   }>;
   status_history?: Array<{
     from_status?: string | null;
