@@ -257,6 +257,55 @@ class AdminOrdersApiTest extends ApiTestCase
             ->assertJsonPath('meta.next_cursor', null);
     }
 
+    public function test_admin_pos_create_persists_delivery_and_packaging_snapshot_and_total(): void
+    {
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create([
+            'price' => 120000,
+            'tracks_daily_stock' => false,
+        ]);
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $headers = array_merge($this->sessionHeaders(), [
+            'Idempotency-Key' => 'pos-fulfillment-'.Str::uuid(),
+        ]);
+
+        $response = $this->withHeaders($headers)->postJson('/api/v1/admin/orders', [
+            'customer_id' => $customer->id,
+            'items' => [[
+                'menu_item_id' => $item->id,
+                'quantity' => 1,
+            ]],
+            'payment_method' => 'pos',
+            'delivery_type' => 'delivery',
+            'delivery_fee' => 25000,
+            'packaging_type' => 'special',
+            'packaging_fee' => 50000,
+            'delivery_address' => [
+                'label' => 'خانه',
+                'recipient_name' => $customer->name,
+                'recipient_phone' => $customer->normalized_phone,
+                'address_line' => 'ساری، خیابان نمونه',
+                'postal_code' => '4810000000',
+            ],
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.order.delivery_type', 'delivery')
+            ->assertJsonPath('data.order.packaging_type', 'special')
+            ->assertJsonPath('data.order.packaging_fee', 50000)
+            ->assertJsonPath('data.order.delivery_address.address_line', 'ساری، خیابان نمونه')
+            ->assertJsonPath('data.order.total_amount', 195000);
+
+        $order = Order::query()->findOrFail($response->json('data.order.id'));
+        $this->assertSame('delivery', $order->delivery_type);
+        $this->assertSame('special', $order->packaging_type);
+        $this->assertSame(50000, $order->packaging_fee);
+        $this->assertSame(195000, $order->total_amount);
+        $this->assertSame('4810000000', $order->delivery_address_snapshot['postal_code']);
+    }
+
     public function test_admin_order_detail_exposes_persisted_pos_fulfillment_snapshot(): void
     {
         $order = $this->createCustomerOrder('cash', 120000);
