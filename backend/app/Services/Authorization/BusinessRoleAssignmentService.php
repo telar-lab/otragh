@@ -22,13 +22,19 @@ final class BusinessRoleAssignmentService
         $reason = $this->validatedReason($reason);
 
         return DB::transaction(function () use ($membership, $role, $actor, $reason): bool {
-            Business::query()->lockForUpdate()->findOrFail($membership->business_id);
+            $businessId = (int) $membership->business_id;
+            $this->lockBusiness($businessId);
             $target = BusinessMembership::query()
                 ->with(['business', 'user'])
                 ->lockForUpdate()
                 ->findOrFail($membership->id);
+            if ((int) $target->business_id !== $businessId) {
+                throw ValidationException::withMessages(['membership' => 'The membership business context changed.']);
+            }
+            if ((int) $target->business_id !== $businessId) {
+                throw ValidationException::withMessages(['membership' => 'The membership business context changed.']);
+            }
             $selectedRole = StaffRole::query()->findOrFail($role->id);
-            $this->lockBusiness($target->business_id);
 
             $this->assertActorCanAssignRoles($actor, $target->business_id);
             $this->assertActiveStaffMembership($target);
@@ -133,6 +139,8 @@ final class BusinessRoleAssignmentService
             ->whereNull('suspended_at')
             ->whereHas('business', static fn ($query) => $query->where('status', 'active'))
             ->whereHas('roles', static fn ($query) => $query->where('staff_roles.key', 'owner'))
+            ->lockForUpdate()
+            ->get(['business_memberships.id'])
             ->count();
     }
 
