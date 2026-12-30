@@ -480,6 +480,15 @@ async function verifyWorkspaceTabNavigation(page, name) {
     throw new Error(`${name}: closing all POS workspace tabs left persisted drafts behind.`);
   }
 
+  console.log(JSON.stringify({
+    browser: name,
+    workspaceTabs: 'passed',
+    independentPosTabs: 3,
+    independentPosDraftRestore: 'passed',
+    closedTabDraftCleanup: 'passed',
+    stripTabSwitchingWithout404: true,
+  }));
+
   return async () => {
     const seededSessionKeys = await page.evaluate((adminUserId) => {
         const encodedId = encodeURIComponent(adminUserId);
@@ -511,14 +520,6 @@ async function verifyWorkspaceTabNavigation(page, name) {
     console.log(JSON.stringify({ browser: name, workspaceLogoutCleanup: 'passed' }));
   };
 
-  console.log(JSON.stringify({
-    browser: name,
-    workspaceTabs: 'passed',
-    independentPosTabs: 3,
-    independentPosDraftRestore: 'passed',
-    closedTabDraftCleanup: 'passed',
-    stripTabSwitchingWithout404: true,
-  }));
 }
 
 async function stagingApi(page, method, path, body, idempotencyKey) {
@@ -820,6 +821,15 @@ async function runBrowser(name, browserType) {
   const page = await context.newPage();
   const pageErrors = [];
   const independentScenarioErrors = [];
+  const runTableScrollerCheck = async (viewport, region, options) => {
+    try {
+      await verifyAdminTableScroller(page, name, viewport, options);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      independentScenarioErrors.push(`${name}/${viewport}/${region}: ${message}`);
+      console.log(JSON.stringify({ browser: name, scenario: 'table-scroller', viewport, region, result: 'failed', message }));
+    }
+  };
 
   page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
 
@@ -871,12 +881,12 @@ async function runBrowser(name, browserType) {
     // Exercise both affected tables with deterministic DOM-only rows. The
     // proposed SPA is used with the read-only Staging API; no business data is written.
     await page.setViewportSize({ width: 1024, height: 768 });
-    await verifyAdminTableScroller(page, name, 'desktop', {
+    await runTableScrollerCheck('desktop', 'فهرست مشتریان', {
       mobile: false,
       buttonName: 'مدیریت مشتریان',
       regionLabel: 'فهرست مشتریان',
     });
-    await verifyAdminTableScroller(page, name, 'desktop', {
+    await runTableScrollerCheck('desktop', 'سوابق فروش و فاکتورها', {
       mobile: false,
       buttonName: 'سوابق و فیلتر فروش',
       regionLabel: 'سوابق فروش و فاکتورها',
@@ -884,12 +894,12 @@ async function runBrowser(name, browserType) {
 
     if (name === 'chromium') {
       await page.setViewportSize({ width: 390, height: 844 });
-      await verifyAdminTableScroller(page, name, 'mobile-viewport', {
+      await runTableScrollerCheck('mobile-viewport', 'فهرست مشتریان', {
         mobile: true,
         buttonName: 'مدیریت مشتریان',
         regionLabel: 'فهرست مشتریان',
       });
-      await verifyAdminTableScroller(page, name, 'mobile-viewport', {
+      await runTableScrollerCheck('mobile-viewport', 'سوابق فروش و فاکتورها', {
         mobile: true,
         buttonName: 'سوابق و فیلتر فروش',
         regionLabel: 'سوابق فروش و فاکتورها',
