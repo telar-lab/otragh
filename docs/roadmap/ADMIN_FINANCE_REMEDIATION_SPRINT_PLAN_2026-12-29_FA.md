@@ -532,3 +532,18 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - #192 is still a foundation only; customer/invoice/catalog/checkout/payment-link/SMS-mock flows remain in its acceptance matrix.
 - After #192/#372 gates: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368; then Sprint 2 #366/#374 and #358/#359, Sprint 3 #370/#369, Sprint 4 #371, Sprint 5 #352 and final #192/#33 acceptance.
 - Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment/QC. Production remains FROZEN / NO TOUCH.
+
+
+### وضعیت نهایی بعد از ادغام E2E foundation — 2026-12-30 14:00 UTC
+
+- PR #430 (#192) merged: `a9925b18aab320f1d9712708e16a29c88bd5aac6`. Exact-head Local E2E #52764127695 PASS در Chromium و Firefox؛ Backend Quality #52764127696 PASS. این فقط foundation و سناریوهای workspace/POS/Reorder/session/scroll/logout است؛ full invoice/customer/catalog/checkout/payment-link/SMS coverage باقی است.
+- PR #443 (#192) merged: duplicate AuthModal success navigation fixed; exact-head quality #52762624822 PASS.
+- PR #436/#437 (#378/#269) merged: hydration and route listener fixes; exact-head quality passed. PR #438/#433/#441 (#372) merged: permission middleware foundation, catalog and scoped-read matrix; no route enforcement for narrow roles yet.
+- PR #440 (#372) current head `21bafd91a08b504ee5a5801f5ffd3439ba721a9e`; Backend Quality #52764527242 running. Includes business row lock and MySQL concurrent last-Owner revocation gate. No Owner bootstrap command executed.
+- ترتیب ادامه:
+  1. Complete PR #440 exact-head full quality and MySQL concurrency; merge on pass.
+  2. Implement redacted scoped customer/order projections and route/API enforcement with separation-of-duties and audited role lifecycle under #372.
+  3. Extend #192 E2E to invoice/customer/catalog/checkout/payment-link/sandbox callback/idempotency/SMS and warm-profile Firefox release transition.
+  4. Run Staging version-aligned QC for #378 and #382 using synthetic fixtures.
+  5. Release through #33 protected Staging gate only after all preflight checks pass; Production stays FROZEN / NO TOUCH.
+- #270 CLOSED; #269/#378/#382/#372/#192/#33 OPEN for their distinct remaining acceptance criteria.
