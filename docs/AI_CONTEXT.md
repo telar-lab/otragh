@@ -1,3 +1,37 @@
+## وضعیت اجرایی معتبر — 2026-12-30 (پس از PR #400 و پیش از پذیرش نهایی #378)
+
+**Develop head:** `17128f9bcea2352cc89dcb1e92c8b8ee2d2c90cd`  
+**Sprint 0:** در حال اجرا؛ هنوز پذیرفته نشده است.  
+**برآورد پیشرفت پیاده‌سازی:** حدود **52%** (تخمین وزنی ۱۲ Workstream؛ نه درصد تست یا کد).  
+**برآورد پذیرش مبتنی بر شواهد:** حدود **48%**؛ هنوز چندین مسیر مالی/نقش/گزارش و E2E کامل باقی است.
+
+### وضعیت Issueها
+- **#381 — CLOSED / COMPLETED:** Post-merge Staging E2E run #52703839904 موفق؛ Chromium desktop/mobile و Firefox desktop، احراز هویت، workspace tabs، horizontal pan، scrollbar sync و page-level vertical scroll همگی PASS.
+- **#378 — OPEN / حدود 75% پیاده‌سازی:** snapshot آدرس/نوع تحویل/بسته‌بندی، تعرفهٔ بسته‌بندی سمت سرور، اعتبارسنجی گزینه‌ها و fail-closed برای schedule/notes غیرقابل‌بازیابی پیاده شده‌اند. E2E واقعی Reorder هنوز پذیرش نشده است.
+- **#269 — 75%، #270 — 65%، #358 — 70%، #360 — 0%، #367 — 60%، #372 — 0%، #373 — 15%، #374 — 50%، #376 — 15%، #382 — 100% (merged).**
+
+### PRهای مهم
+- ادغام‌شده: **#383، #387، #389، #391، #392، #395، #396، #397، #398، #399، #400**.
+- **#402 OPEN:** fixture مستقل برای E2E سفارش مجدد؛ Exact-head Backend quality run #52709624424 در حال اجرا و E2E harness run #52709624425 موفق است.
+- #401 و #394 به‌عنوان مسیرهای superseded بسته شدند؛ #380 نیز مسیر مستنداتی قدیمی و superseded است؛ #353 بدون merge بسته شده است.
+
+### شواهد و رگرسیون
+- #381: run #52703839904 — SUCCESS.
+- #396: exact-head run #52704750971 — SUCCESS؛ post-merge backend run #52705177978 — SUCCESS.
+- #398: exact-head run #52705845186 — SUCCESS؛ post-merge run #52706243273 — SUCCESS.
+- #400: exact-head run #52707583164 — SUCCESS؛ post-merge run #52707983328 — SUCCESS.
+- #399: exact-head CI #52708108580 — SUCCESS؛ اولین trusted Staging E2E run #52708909776 به‌دلیل نبود menu item قابل‌فروش با option فعال در Staging متوقف شد. Workspace tabs PASS بود و **هیچ سفارش/پرداختی در آن اجرای ناموفق ساخته نشد**.
+- #402 برای ایجاد/استفاده مجدد از MenuItem مصنوعی دارای گزینهٔ اجباری فعال ثبت شده است. پس از ادغام باید trusted Staging E2E مجدداً اجرا و هر خطای واقعی برطرف شود.
+
+### مرز انتشار و داده
+- **Staging release/deployment نهایی انجام نشده و تا تکمیل همه Issueها، Sprintها و PRهای لازم متوقف است.**
+- Production دست‌نخورده و FROZEN است.
+- هیچ پرداخت واقعی، SMS، refund یا تغییر دادهٔ Production برای این تست‌ها انجام نشده است. E2E جدید فقط یک مشتری/کالای مصنوعی پایدار و یک سفارش unpaid/cancelled را در Staging استفاده می‌کند؛ پیش‌نویس Reorder قبل از Submit باید سفارش دوم ایجاد نکند.
+
+> این Snapshot بر هر جدول/وضعیت تاریخی پایین‌تر در همین سند اولویت دارد؛ بخش‌های بعدی سابقهٔ ممیزی و برنامهٔ پایه را حفظ می‌کنند و نباید به‌عنوان وضعیت امروز تفسیر شوند.
+
+---
+
 ## Snapshot اجرای جاری Admin/Finance — 2026-12-29
 
 Sprint Plan به‌روزشده: docs/roadmap/ADMIN_FINANCE_REMEDIATION_SPRINT_PLAN_2026-12-29_FA.md
@@ -1200,3 +1234,12 @@ PR #387 (`fix/admin-panel-audit-consolidated-2026-12-29`) exact head `f1339d6f45
 - PR #387 remains OPEN/DRAFT/unmerged. Sprint 0 remains unaccepted. No Staging/Production deployment; Production FROZEN / NO TOUCH.
 
 Continuation priority is #378 fulfillment contract/persistence round-trip (address, delivery date/slot, order type, packaging, fee and notes), then #269 independent POS-draft behavioral E2E, then #270/#367 financial reconciliation. Keep payment/receipt/refund history out of reorder drafts. Any new commit requires exact-head CI.
+
+
+## 2026-12-30 — Latest Otragh execution continuity
+
+- PR #390 merged to develop at `56df3725c2e0861827957762fe5a83abfbf3e722` after exact-head Backend quality run #52701856853 passed. POS delivery/packaging snapshots and packaging fee in server total are now in develop.
+- #378 remains open: API-level create/persistence coverage is being added in PR #392; reorder E2E and authoritative packaging-price configuration are still unaccepted.
+- #381 post-merge E2E run #52701275588 failed because the test checked document.scrollingElement while the actual page-level scroll owner is Admin <main>. PR #391 fixes the target and reacquires the table geometry after resetting the shell.
+- PR #391 exact head `c55e97204614f9880340dadb7c75ceef8723d677` passed Backend quality #52702478930 and merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. PR #392 exact-head Backend quality #52702346037 passed and merged at `f52fa382a795be1d660368be27b91dacf8ef796f`. Post-merge trusted Develop Backend quality #52702880867 is in progress. Staging Admin SPA E2E #52702880862 failed only at Firefox desktop horizontal mouse-drag; Chromium desktop/mobile table checks and Chromium authenticated Admin login/dashboard/reload passed, and Firefox workspace tabs passed. PR #395 changes the Firefox desktop interaction to native horizontal wheel while preserving Chromium drag and mobile touch drag. PR-context authenticated Staging E2E was skipped; this is not acceptance.
+- No Staging release/deployment. Production remains frozen and untouched. Canonical Sprint & Regression report: `docs/admin-finance-audit/SPRINT-REGRESSION-2026-12-30.md`.
