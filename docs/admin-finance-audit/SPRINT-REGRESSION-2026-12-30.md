@@ -307,3 +307,16 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - Post-merge Develop MySQL concurrency gate: PASS in run #52752546813.
 - Staging authenticated E2E, full Reorder runtime acceptance, #192 critical-flow coverage and #33 release QC: NOT RUN / NOT ACCEPTED in this checkpoint.
 - Production remains FROZEN / NO TOUCH; no real financial operation, SMS, backfill or deployment.
+
+
+
+---
+
+## Superseding architecture checkpoint — 2026-12-30 12:57 UTC
+
+- PR #426 merged ADR-020 at `bc04a2ab2b7854f470821b93025ae81e6b4fc7ea`; exact-head Backend Quality #52754223743 SUCCESS. The ADR defines accepted financial domain boundaries and invariants only; no runtime ledger/refund/adjustment/multi-business implementation was introduced.
+- Follow-up PR #428 changes ADR-020 status to Accepted design baseline and updates the Sprint Plan with the corrected dependency order. Its exact-head CI is pending at this checkpoint.
+- PR #427 / #372 proposes ADR-021 RBAC. Exact head `57a017b8ed79f222d141f6a3ad49d58b50f38253`; Backend Quality #52754379761 was in progress at checkpoint. It must remain gated on ADR-020 and must not be interpreted as runtime access control.
+- Next runtime order: #372 design acceptance → #360 adjustment-backed invoice editing → #376 refund/void/credit separation → #363 partial/reversal reconciliation → #367 regression verification → #373/#362 register and Z-report event accounting → #368 customer statement.
+- Sprint 0 release gates #378/#192/#33 remain open. Staging manifest source is `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` (build run `52346956274`), while Develop was `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`; no Staging package dispatch or deployment occurred.
+- Production remains FROZEN / NO TOUCH. No real financial operations, SMS, backfill, or Production mutation.
