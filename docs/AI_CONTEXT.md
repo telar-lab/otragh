@@ -1305,3 +1305,11 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - Staging manifest remains on source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build #52346956274; no deployment or runtime QC.
 - Next dependency order: complete #192 → implement #372 RBAC → #360 adjustment ledger → #376 refund/void/credit → #363 partial/reversal reconciliation → #367 report regression revalidation → #373/#362 register/Z-report → #368 statement.
 - Production remains FROZEN / NO TOUCH. No real payment/refund, SMS/campaign send, historical backfill or Production mutation.
+
+
+## Correction — 2026-12-30 13:09 UTC
+
+- PR #431 / #428 finance UX protocol merged at `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`; exact-head Backend Quality #52755799325 PASS. No human participant sessions/findings have been completed; #428 remains open.
+- PR #430 / #192 latest observed head `5f8a490e81b3cb50ad905d3784101d4800f28059`; local E2E #52756541129 and Backend Quality #52756541208 IN_PROGRESS; Staging harness #52756541157 and runner policy #52756541149 PASS. Previous head #52755864037 failed with HTTP 500 on Admin login; new commits added local API exception diagnostics. Current result remains pending.
+- PR #433 / #372 permission catalog tranche latest head `a13dc74c87ba18a946090bbb8bb051ac46e61a32`; Backend Quality #52756672581 IN_PROGRESS. Typed permission/role enums and unit-tested default matrix are added; no membership persistence or route enforcement yet.
+- PR #432 docs handoff exact head `64b6782e0ffd52b9e70e367c003bd4dede536336`; Backend Quality #52756240059 PASS. Current follow-up corrects the #431 merge and latest #430/#433 state.
