@@ -33,6 +33,7 @@ class StoreSettingFactory extends Factory
             'daily_capacity' => 50,
             'preorder_enabled' => true,
             'preorder_horizon_days' => 3,
+            'customer_churn_days' => 90,
             'preorder_slots' => [
                 '۱۷:۰۰ الی ۱۸:۳۰',
                 '۱۸:۳۰ الی ۲۰:۰۰',
