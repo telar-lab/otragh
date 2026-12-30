@@ -77,7 +77,6 @@ class InventoryAndSettingsTest extends ApiTestCase
         $this->assertSame(180000, $settings->fresh()->packaging_prices['special']);
     }
 
-
     public function test_admin_rejects_out_of_range_customer_lifecycle_settings(): void
     {
         $admin = User::factory()->admin()->create();
@@ -93,7 +92,6 @@ class InventoryAndSettingsTest extends ApiTestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['customer_churn_days', 'customer_churn_min_orders']);
     }
-
 
     public function test_admin_rejects_negative_server_packaging_prices(): void
     {
