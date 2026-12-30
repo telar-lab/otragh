@@ -443,7 +443,7 @@ class PaymentLinkTest extends ApiTestCase
     {
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
-        $token = 'ChangedInvoiceAmountToken123';
+        $token = 'ChangedAmountToken123456';
         $this->createActiveLink($order, $token, $admin);
 
         $order->forceFill([
@@ -454,6 +454,7 @@ class PaymentLinkTest extends ApiTestCase
         $this->getJson('/api/v1/payment-links/'.$token)
             ->assertOk()
             ->assertJsonPath('data.amount_changed', true)
+            ->assertJsonPath('data.link_status', 'amount_changed')
             ->assertJsonPath('data.total_amount', 30000)
             ->assertJsonPath('data.payable_amount', 25000);
 
@@ -463,7 +464,8 @@ class PaymentLinkTest extends ApiTestCase
         $this->assertSame(0, Payment::query()->where('order_id', $order->id)->count());
         $this->assertDatabaseHas('payment_links', [
             'token_hash' => hash('sha256', $token),
-            'status' => 'active',
+            'status' => 'amount_changed',
+            'active_order_id' => null,
             'payable_amount' => 25000,
         ]);
     }
