@@ -68,11 +68,17 @@ class RbacRegistryTest extends TestCase
         $membership->roles()->attach(StaffRole::query()->where('key', 'cashier')->value('id'));
 
         $this->assertTrue($cashier->fresh()->hasBusinessPermission($business->id, 'pos.sell'));
+        $this->assertTrue($membership->fresh()->hasPermission('pos.sell'));
         $this->assertFalse($cashier->fresh()->hasBusinessPermission($business->id, 'refunds.approve'));
         $this->assertFalse($cashier->fresh()->hasBusinessPermission($business->id, 'permissions.grant'));
 
-        $membership->update(['status' => 'suspended', 'suspended_at' => now('UTC')]);
+        $membership->update(['activated_at' => null]);
         $this->assertFalse($cashier->fresh()->hasBusinessPermission($business->id, 'pos.sell'));
+        $this->assertFalse($membership->fresh()->hasPermission('pos.sell'));
+
+        $membership->update(['activated_at' => now('UTC'), 'status' => 'suspended', 'suspended_at' => now('UTC')]);
+        $this->assertFalse($cashier->fresh()->hasBusinessPermission($business->id, 'pos.sell'));
+        $this->assertFalse($membership->fresh()->hasPermission('pos.sell'));
     }
 
     public function test_permission_resolution_fails_closed_for_unknown_keys_and_inactive_business(): void
