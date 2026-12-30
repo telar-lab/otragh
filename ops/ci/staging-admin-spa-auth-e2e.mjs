@@ -276,7 +276,7 @@ async function verifyWorkspaceTabNavigation(page, name) {
     });
   });
 
-  const posSidebarButton = page.getByRole('button', { name: 'ثبت سفارش جدید', exact: true }).first();
+  const posSidebarButton = page.locator('aside').getByRole('button', { name: 'ثبت سفارش جدید', exact: true }).first();
   await posSidebarButton.waitFor({ state: 'visible', timeout: 15000 });
   await posSidebarButton.click();
 
