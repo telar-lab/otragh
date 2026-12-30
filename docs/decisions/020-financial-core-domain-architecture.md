@@ -320,6 +320,23 @@ RBAC (#372) must be default-deny and enforced server-side. Permission checks inc
 
 Separate permissions for recording receipts, reversing receipts, editing financial documents, approving adjustments, requesting/approving/completing refunds, closing/reopening shifts, changing accounts, exporting sensitive reports and managing roles. High-risk operations require reason, audit, re-authentication and optionally a second approver.
 
+
+## 10.1 Guided UX for non-accountants and accounting users
+
+The product must expose one consistent financial truth through two levels of detail:
+
+- **Operational mode:** plain-language tasks such as “ثبت دریافت”، “مانده قابل دریافت”، “اعتبار مشتری”، “برگشت دریافت” and “مغایرت نیازمند بررسی”. Avoid requiring cashiers or business owners to understand debit/credit terminology.
+- **Accounting mode:** expose source document, tender/provider, account mapping, journal posting, allocation, reversal, effective/recorded timestamps, reconciliation status and audit details.
+- Before a financial action, show a preview with source document, amount, current paid/remaining balance, tender, expected balance impact and whether the action changes cash, customer credit or only the invoice ledger.
+- Never present “unreconciled legacy” as a confirmed debt or paid amount. Provide a separate queue with evidence status, reviewer, decision reason and source links.
+- A receipt workflow should select a customer, show eligible open invoices and current balances, accept one or more allocations, distinguish allocated from unallocated amount, show the selected tender and shift, and require confirmation before posting.
+- A refund workflow must show the original settlement, refundable remainder, prior refunds, tender/provider, actual return channel, approval status and effect on the current shift. Void and credit are separate choices.
+- Every KPI should drill down to source documents and explain its date basis (invoice date versus collection/refund effective time).
+- UI must remain Persian RTL, responsive and accessible; terminology, number formatting and currency display must follow the verified API Toman / UI Rial contract without changing the stored unit.
+- Forms should use scenario-based labels and contextual explanations; advanced accounting details remain available without overwhelming an ordinary operator.
+
+This UX contract is a design constraint for #360/#376/#363/#367/#373/#368, not a request to ship all screens in the ADR PR.
+
 ## 11. Test matrix
 
 - Unpaid cash-intent invoice: invoiced amount is present; collected cash and expected cash remain zero.
