@@ -216,6 +216,40 @@ class CustomerReceiptTest extends ApiTestCase
         $this->assertSame(500_000, $order->fresh()->paidAmount());
     }
 
+    public function test_legacy_receipt_without_fingerprint_replays_only_matching_persisted_payload(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $order = $this->deferredOrder($customer, 700_000);
+        $key = (string) Str::uuid();
+        $payload = [
+            'amount' => 300_000,
+            'tender' => 'cash',
+            'reference' => 'legacy-terminal-001',
+            'note' => 'legacy retry',
+            'allocations' => [['order_id' => $order->id, 'amount' => 300_000]],
+            'idempotency_key' => $key,
+        ];
+
+        $first = $this->recordReceipt($admin, $customer, $payload)->assertCreated();
+        $receiptId = (int) $first->json('data.receipt.id');
+        CustomerReceipt::query()->whereKey($receiptId)->update(['request_fingerprint' => null]);
+
+        $this->recordReceipt($admin, $customer, $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.created', false);
+
+        $this->recordReceipt($admin, $customer, [
+            ...$payload,
+            'note' => 'different legacy retry',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('idempotency_key');
+
+        $this->assertDatabaseCount('customer_receipts', 1);
+        $this->assertDatabaseCount('customer_receipt_allocations', 1);
+        $this->assertDatabaseCount('payments', 1);
+    }
+
     public function test_same_receipt_idempotency_key_accepts_reordered_equivalent_allocations(): void
     {
         $admin = User::factory()->admin()->create();
