@@ -1555,6 +1555,98 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
       throw new Error(`${browserName}: account UI loaded but backend profile/address persistence did not match the saved synthetic values (updateResponseName=${updateResponseNameMatches}).`);
     }
 
+    // Exercise the real storefront checkout with synthetic data and a no-payment method.
+    await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const addToCartButton = page.getByRole('button', { name: 'افزودن به سبد', exact: true }).first();
+    await addToCartButton.waitFor({ state: 'visible', timeout: 20000 });
+    await addToCartButton.click();
+    await page.locator('button[title="سبد خرید"]').click();
+    await page.getByRole('button', { name: 'ادامه — تحویل و پرداخت', exact: true }).click();
+    await page.getByRole('button', { name: 'پیش‌سفارش (روزهای آینده)', exact: true }).click();
+    const dateAndSlotButtons = page.locator('.grid.grid-cols-3 button');
+    if (await dateAndSlotButtons.count() < 2) {
+      throw new Error(browserName + ': checkout preorder date/slot choices were not available.');
+    }
+    await dateAndSlotButtons.first().click();
+    await dateAndSlotButtons.last().click();
+    const checkoutAddress = page.locator('textarea[placeholder="خیابان، کوچه، پلاک، واحد..."]');
+    await checkoutAddress.fill('Synthetic checkout address - ' + browserName);
+    await page.getByRole('button', { name: 'نقدی / پیک', exact: true }).click();
+    await page.getByRole('checkbox').last().check();
+
+    const orderCreateRequests = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/orders') {
+        orderCreateRequests.push(request);
+      }
+    });
+    const orderCreateResponsePromise = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/v1/orders'
+        && response.request().method() === 'POST',
+      { timeout: 30000 },
+    );
+    await page.getByRole('button', { name: 'ثبت سفارش', exact: true }).click();
+    const orderCreateResponse = await orderCreateResponsePromise;
+    if (orderCreateResponse.status() !== 201) {
+      throw new Error(browserName + ': customer checkout order creation returned HTTP ' + orderCreateResponse.status() + '.');
+    }
+    const createdOrderPayload = await orderCreateResponse.json();
+    const createdOrderId = Number(createdOrderPayload?.data?.order?.id);
+    if (!Number.isInteger(createdOrderId) || createdOrderId <= 0) {
+      throw new Error(browserName + ': customer checkout response did not contain a valid order id.');
+    }
+    const originalOrderRequest = orderCreateRequests[0];
+    const originalIdempotencyKey = originalOrderRequest?.headers()['idempotency-key'];
+    const originalOrderBody = originalOrderRequest?.postDataJSON();
+    if (!originalIdempotencyKey || !originalOrderBody) {
+      throw new Error(browserName + ': customer checkout request did not expose the expected idempotency contract to the test.');
+    }
+
+    // Replay the exact same request/key after the first response; it must return the same order.
+    const replayResponse = await page.evaluate(async ({ body, idempotencyKey }) => {
+      const response = await fetch('/api/v1/orders', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify(body),
+      });
+      const payload = response.ok ? await response.json() : null;
+      return { status: response.status, orderId: Number(payload?.data?.order?.id) };
+    }, { body: originalOrderBody, idempotencyKey: originalIdempotencyKey });
+    if (replayResponse.status < 200 || replayResponse.status >= 300 || replayResponse.orderId !== createdOrderId) {
+      throw new Error(browserName + ': duplicate checkout replay did not return the original order (status=' + replayResponse.status + ', sameOrder=' + (replayResponse.orderId === createdOrderId) + ').');
+    }
+    const persistedOrders = await page.evaluate(async (expectedOrderId) => {
+      const response = await fetch('/api/v1/orders', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+      });
+      const payload = response.ok ? await response.json() : null;
+      return {
+        status: response.status,
+        matchingOrderCount: Array.isArray(payload?.data)
+          ? payload.data.filter((order) => Number(order.id) === expectedOrderId).length
+          : null,
+      };
+    }, createdOrderId);
+    if (orderCreateRequests.length !== 2 || persistedOrders.status !== 200 || persistedOrders.matchingOrderCount !== 1) {
+      throw new Error(browserName + ': checkout idempotency invariant failed (same-key requests=' + orderCreateRequests.length + ', history=' + persistedOrders.status + ', matchingOrders=' + persistedOrders.matchingOrderCount + ').');
+    }
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'customer-checkout-idempotency',
+      result: 'passed',
+      sameKeyReplayReturnedOriginalOrder: true,
+      exactlyOnePersistedOrder: true,
+      noPaymentProviderUsed: true,
+      syntheticDataOnly: true,
+    }));
+
     if (pageErrors.length > 0) {
       throw new Error(`${browserName}: customer OTP/account flow emitted an uncaught page error.`);
     }
