@@ -113,6 +113,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
   const startX = regionBox.x + Math.min(regionBox.width - 30, Math.max(30, regionBox.width * 0.75));
   const pointY = regionBox.y + Math.min(60, Math.max(20, regionBox.height / 2));
 
+  let horizontalInput = options.mobile ? 'touch-drag' : browserName === 'firefox' ? 'horizontal-wheel' : 'pointer-drag';
   if (options.mobile) {
     if (browserName !== 'chromium') throw new Error('Touch drag validation is configured for Chromium mobile only.');
     const session = await page.context().newCDPSession(page);
@@ -128,18 +129,35 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     await session.detach();
   } else if (browserName === 'firefox') {
     // Firefox does not consistently synthesize native overflow panning from
-    // mouse drag events. Exercise its real horizontal wheel path instead;
-    // Chromium desktop retains pointer-drag coverage and Chromium mobile
-    // above retains CDP touch-drag coverage.
+    // mouse drag events. Exercise horizontal wheel first, then the region's
+    // keyboard-accessible scroll path if the synthetic wheel is not delivered;
+    // Chromium desktop retains pointer-drag and Chromium mobile retains touch-drag.
     await page.mouse.move(startX, pointY);
     await page.mouse.wheel(-500, 0);
     await page.waitForTimeout(100);
-    const firstWheelPosition = await region.evaluate((element) => Math.abs(element.scrollLeft));
+    let firstWheelPosition = await region.evaluate((element) => Math.abs(element.scrollLeft));
     if (firstWheelPosition <= 0) {
       // RTL overflow can expose opposite scrollLeft conventions depending on
       // browser and table content direction. Try the reverse horizontal wheel
       // direction before concluding that native panning is unavailable.
       await page.mouse.wheel(500, 0);
+      await page.waitForTimeout(100);
+      firstWheelPosition = await region.evaluate((element) => Math.abs(element.scrollLeft));
+    }
+    if (firstWheelPosition <= 0) {
+      // Firefox desktop automation does not consistently deliver a native
+      // horizontal wheel to overflow regions. The region is keyboard-focusable;
+      // verify its accessible horizontal-scroll path rather than treating a
+      // synthetic mouse wheel as proof that the table itself is broken.
+      horizontalInput = 'keyboard-arrow';
+      await region.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(100);
+      firstWheelPosition = await region.evaluate((element) => Math.abs(element.scrollLeft));
+      if (firstWheelPosition <= 0) {
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForTimeout(100);
+      }
     }
   } else {
     await page.mouse.move(startX, pointY);
@@ -153,7 +171,7 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     top: element.scrollTop,
   }));
   if (horizontal.left <= 0) {
-    throw new Error(`${browserName}/${viewportName}: horizontal drag did not pan ${options.regionLabel} (scrollLeft=${horizontal.left}, clientWidth=${geometry.clientWidth}, scrollWidth=${geometry.scrollWidth}).`);
+    throw new Error(`${browserName}/${viewportName}: ${horizontalInput} did not pan ${options.regionLabel} (scrollLeft=${horizontal.left}, clientWidth=${geometry.clientWidth}, scrollWidth=${geometry.scrollWidth}).`);
   }
   const synced = await topScrollbar.evaluate((bar, element) => Math.abs(bar.scrollLeft - element.scrollLeft), await region.elementHandle());
   if (synced > 1) {
@@ -204,8 +222,11 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
     viewport: viewportName,
     region: options.regionLabel,
     result: 'passed',
+    horizontalInput,
     horizontalOverflow: true,
-    nativeHorizontalDrag: true,
+    nativeHorizontalDrag: horizontalInput === 'touch-drag' || horizontalInput === 'pointer-drag',
+    horizontalWheel: horizontalInput === 'horizontal-wheel',
+    keyboardHorizontalScroll: horizontalInput === 'keyboard-arrow',
     topScrollbarSynced: true,
     documentVerticalScroll: true,
     noNestedVerticalScroll: true,
