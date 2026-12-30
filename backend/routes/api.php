@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\V1\MenuItemController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Payments\CardToCardPaymentController;
+use App\Http\Controllers\Api\V1\Payments\FakePaymentCallbackController;
 use App\Http\Controllers\Api\V1\Payments\PaymentLinkController;
 use App\Http\Controllers\Api\V1\Payments\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\Payments\ZibalCallbackController;
@@ -91,8 +92,11 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::get('/payments/zibal/callback', ZibalCallbackController::class);
+    if (app()->environment(['local', 'testing'])) {
+        Route::get('/payments/fake/callback', FakePaymentCallbackController::class);
+    }
     Route::get('/payment-links/{token}', [PaymentLinkController::class, 'showPublic'])->middleware('throttle:60,1');
-    Route::post('/payment-links/{token}/payments', [PaymentLinkController::class, 'startPublic'])->middleware('throttle:10,1');
+    Route::post('/payment-links/{token}/payments', [PaymentLinkController::class, 'startPublic'])->middleware('throttle:payment-link-start');
     Route::post('/payment-links/{token}/card-to-card', [CardToCardPaymentController::class, 'submitPublic'])->middleware('throttle:5,1');
     Route::get('/payment-links/{token}/status', [PaymentLinkController::class, 'statusPublic'])->middleware('throttle:60,1');
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class);

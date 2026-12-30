@@ -1,3 +1,35 @@
+## آخرین گیت انتشار PR #460 — 2026-12-30
+
+- PR #460 همچنان Draft/Open است؛ آخرین تغییر E2E، APP_URL را به SPA/Vite origin تغییر داده و مرورگر باید redirect و replay را به همان Payment Link دنبال کند.
+- شواهد قطعی قبلی روی implementation code SHA `3c8946133b74d8744bfd43413a0f120e47b7cae4`: Backend Quality #52819841149 (28/28) و Local Browser E2E #52819841152 (Chromium + Firefox) PASS؛ Staging Auth harness #52819841184 PR-safe PASS و credentialed Staging job SKIPPED.
+- Commitهای بعدی شامل refinement مسیر browser redirect و مستندات‌اند؛ exact current SHA را فقط از PR #460 بخوانید و پیش از Merge، Backend Quality، Local Browser E2E، runner policy و PR-safe Staging harness را روی همان SHA تأیید کنید.
+- Issue #458 تا post-merge Develop CI باز می‌ماند؛ Issue #192 و Sprint 0 نیز باز/NOT ACCEPTED هستند.
+
+---
+
+## Snapshot اجرایی معتبر — 2026-12-30 19:11 UTC
+
+- **Develop HEAD:** `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`؛ PR #459 مستندات تداوم را با موفقیت ادغام کرد.
+- **Issue #458 / PR #460:** پیاده‌سازی Fake Payment Link callback آماده است؛ PR #460 هنوز Draft/Open و ادغام‌نشده است. Current PR head و same-origin E2E refinement commit: `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59`؛ implementation commit: `3c8946133b74d8744bfd43413a0f120e47b7cae4`. Backend/Browser exact-code CI روی implementation commit PASS شده؛ latest-head CI پس از callback Browser E2E validation و docs refresh گیت نهایی Merge است.
+- **Backend Quality #52819841149:** SUCCESS، 28/28 steps.
+- **Local Admin SPA Browser E2E #52819841152:** SUCCESS؛ Chromium و Firefox هر دو PASS. سناریوهای amount_changed و Fake callback موفق‌اند؛ paid state در صفحه عمومی و Admin یکسان، replay بدون duplicate Payment.
+- **Staging Admin SPA Auth E2E #52819841184:** PR-safe harness PASS؛ credentialed Staging job عمداً SKIPPED. این run به معنی Staging runtime QC یا deploy نیست.
+- **Fake callback safety:** route فقط در local/testing ثبت می‌شود؛ Controller و PaymentService هر دو Environment + driver=fake را enforce می‌کنند. Fake authority عددی 18 رقمی است. Callback inbox از provider identity خودش استفاده می‌کند و server-side Fake verification/settlement مشترک و idempotent است.
+- **Rate limit:** سقف 10/min حفظ شده؛ named limiter برای شروع پرداخت با کلید IP + SHA-256 توکن لینک مستقل است تا لینک‌های متفاوت یکدیگر را محدود نکنند.
+- **Regression coverage:** success، exactly-once، replay، unknown/malformed callback، driver/env guard، amount mismatch، disabled/cancelled/expired links و Browser E2E Chromium/Firefox.
+- **No migration** و هیچ تغییر runtime/secret/config عملیاتی انجام نشده است. هیچ Zibal/Sandbox، پول واقعی یا SMS واقعی استفاده نشده است.
+- **Issue #192:** OPEN؛ فقط این child task تکمیل شده و کل ماتریس E2E و Release Gate/Staging QC هنوز تمام نشده است. **Sprint 0 = IN PROGRESS / NOT ACCEPTED**.
+- **Sprint 1 / #372:** همچنان فعال؛ permission registry، middleware foundation، scoped-read matrix، audited role lifecycle و business ownership spine ادغام شده‌اند؛ write propagation، scoped DTO، route enforcement، branch/register scope، SoD و UI context باقی‌اند.
+- **Canonical branches:** `main` = `6667cbd6a646752f4693eef88d5e6910615ce863`; `develop` = `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`; `deploy/frontend` = `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; `deploy/staging` و `deploy/production` = `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- **Divergence:** Develop نسبت به Staging/Production برابر 975 ahead / 143 behind؛ نسبت به main برابر 850 ahead / 30 behind؛ هر دو diverged. هیچ sync/merge مستقیم انجام نشود.
+- آخرین Branch API پنج شاخه canonical را `protected=false` گزارش کرده است؛ protection فعال فرض نشود.
+- **Staging:** هیچ package/build/deploy/migration/business QC در این نوبت انجام نشده؛ فقط harness PR-safe اجرا شد. **Production و deploy/production = FROZEN / NO TOUCH**.
+
+### گام بعدی
+پس از افزودن این Snapshot و اجرای مجدد exact-head CI، PR #460 با squash در Develop ادغام شود؛ post-merge Develop CI بررسی گردد؛ Issue #458 بسته شود. PR #461 نسخه موازی/تکراری همین task است و پس از تثبیت PR #460 با ارجاع به آن بسته شود. Issue #192 و Sprint 0 باز می‌مانند تا بقیه ماتریس و Gate #33 تکمیل شود.
+
+---
+
 ## آخرین وضعیت اجرایی Otragh — 2026-12-30 18:38 UTC
 
 این Snapshot بر وضعیت‌های قبلی این فایل اولویت دارد؛ برای وضعیت زنده همیشه GitHub را Refresh کنید.

@@ -3,7 +3,6 @@
 namespace App\Services\Payment;
 
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * Deterministic in-memory provider used for local/testing environments so payment
@@ -13,12 +12,12 @@ final class FakePaymentProvider implements PaymentProvider
 {
     public function requestPayment(int $amountTomans, string $orderId, string $description, string $callbackUrl, ?string $mobile = null): array
     {
-        $authority = 'FAKE'.strtoupper(substr(md5(Str::uuid()->toString()), 0, 32));
+        $authority = (string) random_int(100000000000000000, 999999999999999999);
         $separator = str_contains($callbackUrl, '?') ? '&' : '?';
 
         return [
             'authority' => $authority,
-            'redirect_url' => $callbackUrl.$separator.'Authority='.$authority.'&Status=OK',
+            'redirect_url' => $callbackUrl.$separator.http_build_query(['trackId' => $authority, 'success' => '1', 'status' => '2']),
             'expires_at' => Carbon::now('UTC')->addMinutes(30),
         ];
     }

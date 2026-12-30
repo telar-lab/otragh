@@ -1,3 +1,14 @@
+## Unreleased — Local Fake Payment Link callback E2E verified in Chromium/Firefox — 2026-12-30
+
+- Issue #458 implementation is ready in PR #460. Implementation commit `3c8946133b74d8744bfd43413a0f120e47b7cae4` passed Backend Quality and Local Browser E2E; documentation-only refresh commit/current PR head is `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59`. Local Browser E2E captures the callback redirect, opens the public Payment Link on the SPA origin, verifies authoritative paid state, and replays the callback without creating a duplicate Payment.
+- Added local/testing-only Fake callback route with route-registration, controller and service-level Environment+driver guards; Staging/Production remain fail-closed.
+- Fake provider now uses an 18-digit numeric track ID and `trackId/success/status` callback contract. Callback inbox processing is provider-aware and reuses server-side verification, idempotency and settlement invariants; Zibal remains isolated as provider=`zibal`.
+- Preserved 10/min payment-start rate limit while scoping its key to IP + SHA-256 Payment Link token, preventing unrelated links from exhausting one shared bucket.
+- Feature coverage: successful settlement, exactly-once, replay, unknown/malformed callback, env/driver guard, amount mismatch, and disabled/cancelled/expired links.
+- Exact-head Backend Quality #52819841149 — PASS (28/28 steps); Local Admin SPA Browser E2E #52819841152 — PASS in Chromium and Firefox, including amount_changed and Fake callback success/replay; Staging Auth harness #52819841184 — PR-safe validation PASS, credentialed Staging job SKIPPED.
+- No migration, real Zibal/Sandbox, real payment, real SMS, Staging mutation/deployment, or Production operation. Production remains FROZEN / NO TOUCH.
+- Issue #192 remains OPEN; Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
+
 ## Unreleased — PR #457 merged; post-merge Browser E2E verified — 2026-12-30
 
 - PR #457 با squash در Develop ادغام شد: `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`.

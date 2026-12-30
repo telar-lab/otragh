@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 final class PaymentService
@@ -282,7 +283,7 @@ final class PaymentService
 
         // A browser callback can race TX2. Any callback received before authority persistence
         // is durably queued and retried immediately after the provider result is committed.
-        $this->processPendingCallbackEvents((string) $result['authority']);
+        $this->processPendingCallbackEvents((string) $result['authority'], $this->providerName());
         $payment->refresh();
 
         if ($payment->status === PaymentStatus::Paid) {
@@ -331,6 +332,37 @@ final class PaymentService
             throw new HttpException(404, 'Invalid Zibal track ID.');
         }
 
+        return $this->handleProviderCallback('zibal', $trackId, $metadata, $paymentLinkId, $paymentLinkSignature);
+    }
+
+    public function handleFakeCallback(
+        string $trackId,
+        array $metadata = [],
+        ?int $paymentLinkId = null,
+        ?string $paymentLinkSignature = null,
+    ): array {
+        if (! app()->environment(['local', 'testing']) || (string) config('otragh.payment.driver') !== 'fake') {
+            throw new NotFoundHttpException('Fake payment callback is unavailable.');
+        }
+
+        if (preg_match('/^[0-9]{11,64}$/D', $trackId) !== 1) {
+            throw new HttpException(404, 'Invalid fake payment track ID.');
+        }
+
+        return $this->handleProviderCallback('fake', $trackId, $metadata, $paymentLinkId, $paymentLinkSignature);
+    }
+
+    /**
+     * @param  array{success?: string|null, status?: string|null, orderId?: string|null}  $metadata
+     * @return array{payment: ?Payment, outcome: string, payment_link_id: ?int}
+     */
+    private function handleProviderCallback(
+        string $provider,
+        string $trackId,
+        array $metadata,
+        ?int $paymentLinkId,
+        ?string $paymentLinkSignature,
+    ): array {
         $verifiedLinkId = $this->verifiedPaymentLinkId($paymentLinkId, $paymentLinkSignature);
         $payload = [
             'trackId' => $trackId,
@@ -342,7 +374,7 @@ final class PaymentService
         $payloadHash = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
 
         DB::table('payment_callback_events')->insertOrIgnore([
-            'provider' => 'zibal',
+            'provider' => $provider,
             'track_id' => $trackId,
             'payment_link_id' => $verifiedLinkId,
             'payload_hash' => $payloadHash,
@@ -355,7 +387,7 @@ final class PaymentService
         ]);
 
         $event = PaymentCallbackEvent::query()
-            ->where('provider', 'zibal')
+            ->where('provider', $provider)
             ->where('track_id', $trackId)
             ->firstOrFail();
 
@@ -367,10 +399,10 @@ final class PaymentService
         ];
     }
 
-    public function processPendingCallbackEvents(string $trackId): void
+    public function processPendingCallbackEvents(string $trackId, string $provider = 'zibal'): void
     {
         PaymentCallbackEvent::query()
-            ->where('provider', 'zibal')
+            ->where('provider', $provider)
             ->where('track_id', $trackId)
             ->whereIn('status', ['pending', 'processing'])
             ->where(function ($query): void {
@@ -423,7 +455,7 @@ final class PaymentService
      */
     private function processCallbackEvent(PaymentCallbackEvent $event): array
     {
-        $payment = Payment::query()->where('authority', $event->track_id)->where('provider', 'zibal')->first();
+        $payment = Payment::query()->where('authority', $event->track_id)->where('provider', $event->provider)->first();
         if ($payment === null) {
             return ['payment' => null, 'outcome' => 'queued'];
         }
@@ -498,7 +530,7 @@ final class PaymentService
             ];
         }
 
-        $result = $this->completeCallback($event->track_id, false, 'Provider returned non-OK status.', 'zibal');
+        $result = $this->completeCallback($event->track_id, false, 'Provider returned non-OK status.', $event->provider);
         $terminal = in_array($result['outcome'], ['paid', 'failed', 'already_paid', 'review_required'], true)
             || ($result['payment'] !== null && ! in_array(
                 $result['payment']->status,
@@ -1225,12 +1257,14 @@ final class PaymentService
     private function callbackUrl(?int $paymentLinkId = null): string
     {
         $driver = $this->providerName();
-        $configured = (string) config('services.'.$driver.'.callback_url', '');
 
-        if ($configured !== '') {
-            $callback = $configured;
+        if ($driver === 'fake') {
+            $callback = rtrim((string) config('app.url'), '/').'/api/v1/payments/fake/callback';
         } else {
-            $callback = rtrim((string) config('app.url'), '/').'/api/v1/payments/zibal/callback';
+            $configured = (string) config('services.zibal.callback_url', '');
+            $callback = $configured !== ''
+                ? $configured
+                : rtrim((string) config('app.url'), '/').'/api/v1/payments/zibal/callback';
         }
 
         if ($paymentLinkId === null) {

@@ -611,3 +611,16 @@ No dependent financial implementation is started ahead of its accepted event/aut
 - Develop در قیاس با Staging/Production 974 ahead / 143 behind و در قیاس با main 849 ahead / 30 behind است؛ diverged. هیچ sync/merge مستقیم انجام نشود.
 - `deploy/staging` و `deploy/production` هر دو HEAD برابر `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` دارند؛ هیچ build/deploy/QC در این نوبت انجام نشده است. Production FROZEN / NO TOUCH.
 
+
+## Snapshot تکمیلی — 2026-12-30 19:11 UTC
+
+- Issue #458 / PR #460: Fake Payment Link callback local/testing implementation آماده است؛ PR Draft/Open؛ current branch head پس از docs refresh `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59`؛ implementation code commit `3c8946133b74d8744bfd43413a0f120e47b7cae4`.
+- Exact-head CI: Backend Quality #52819841149 PASS (28/28)؛ Local Browser E2E #52819841152 PASS در Chromium/Firefox؛ Staging Auth harness #52819841184 فقط PR-safe PASS و credentialed job SKIPPED.
+- Browser scenarios: amount_changed و Fake success/callback/paid-state/replay در هر دو مرورگر PASS؛ Admin و public state برابر و duplicate Payment ایجاد نشد.
+- Fake callback route فقط local/testing ثبت می‌شود؛ controller و service guard مستقل دارند؛ provider-aware inbox/idempotency و server-side verification استفاده می‌شود؛ Zibal flow با provider identity خودش حفظ شده است.
+- Payment start limiter همچنان 10/min است و اکنون بر اساس IP + hash توکن لینک key مجزا دارد.
+- PR #461 به‌عنوان branch/PR موازی همین child task شناسایی شد؛ PR #460 مسیر canonical است و پس از تثبیت، PR #461 به‌عنوان duplicate بسته خواهد شد.
+- Issue #192 باز است و Sprint 0 NOT ACCEPTED؛ این child فقط بخشی از ماتریس E2E را تکمیل می‌کند. ترتیب بعدی: ادغام #460 و post-merge CI؛ سپس ادامه ماتریس #192 و پس از آن #372 طبق dependencyهای ثبت‌شده.
+- Develop نسبت به Staging/Production: 975 ahead / 143 behind؛ نسبت به main: 850 ahead / 30 behind؛ diverged. هیچ sync/merge مستقیم انجام نشود.
+- هیچ Staging deployment/QC/migration یا Production action انجام نشده است. Production FROZEN / NO TOUCH.
+

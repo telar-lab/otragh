@@ -1357,10 +1357,11 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      return { status: response.status };
+      const payload = await response.json().catch(() => ({}));
+      return { status: response.status, code: payload?.code ?? null };
     }, token);
     if (paymentStart.status !== 409) {
-      throw new Error(`${browserName}: changed-amount payment start was not rejected with HTTP 409.`);
+      throw new Error(`${browserName}: changed-amount payment start was not rejected with HTTP 409 (status=${paymentStart.status}, code=${paymentStart.code ?? 'unknown'}).`);
     }
 
     // The Admin context remains authenticated and independent of the anonymous
@@ -1393,6 +1394,196 @@ async function verifyPaymentLinkAmountChanged(page, browserName, fixture) {
         to_status: 'cancelled',
         reason: 'Automated E2E cleanup — unpaid synthetic payment-link invoice',
       }).catch(() => {});
+    }
+    await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 }).catch(() => {});
+  }
+}
+
+
+async function verifyPaymentLinkFakeCallback(page, browserName, fixture) {
+  let orderId = null;
+  let publicContext = null;
+  try {
+    const created = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+      customer_id: fixture.customerId,
+      items: [{
+        menu_item_id: fixture.menuItemId,
+        quantity: 1,
+        options: fixture.optionValueIds.map((value_id) => ({ value_id })),
+      }],
+      payment_method: 'online',
+      settlement_terms: 'deferred',
+      initial_payment: 0,
+      delivery_type: 'pickup',
+      delivery_fee: 0,
+      packaging_type: 'none',
+    }, `payment-link-fake-callback-e2e-${browserName}-${randomInt(100000, 999999)}`);
+    const order = created.order ?? created;
+    orderId = Number(order.id);
+    if (!Number.isInteger(orderId) || orderId <= 0 || Number(order.total_amount) <= 0) {
+      throw new Error(`${browserName}: synthetic online invoice was not created with a payable amount.`);
+    }
+
+    const createdLink = await adminApi(
+      page,
+      'POST',
+      `/api/v1/admin/orders/${orderId}/payment-links`,
+      { expires_in_hours: 24, send_sms: false },
+      `payment-link-fake-create-e2e-${browserName}-${randomInt(100000, 999999)}`,
+    );
+    const linkUrl = createdLink.link?.url;
+    if (typeof linkUrl !== 'string' || !linkUrl) {
+      throw new Error(`${browserName}: Fake Payment E2E link creation did not return a public URL.`);
+    }
+    const token = new URL(linkUrl, baseUrl).pathname.split('/').filter(Boolean).at(-1);
+    if (!token || !/^[A-Za-z0-9]{24}$/.test(token)) {
+      throw new Error(`${browserName}: Fake Payment E2E link URL did not contain a valid opaque token.`);
+    }
+
+    const browser = page.context().browser();
+    if (!browser) {
+      throw new Error(`${browserName}: browser instance is unavailable for isolated public payment-page coverage.`);
+    }
+    publicContext = await browser.newContext();
+    const publicPage = await publicContext.newPage();
+    await publicPage.goto(`${baseUrl}/pay/${encodeURIComponent(token)}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30000,
+    });
+    const paymentButton = publicPage.getByRole('button', { name: /پرداخت آنلاین/ });
+    await paymentButton.waitFor({ state: 'visible', timeout: 20000 });
+
+    const paymentTrace = [];
+    publicPage.on('response', (response) => {
+      const url = new URL(response.url());
+      if (url.pathname.includes('/payment-links/') || url.pathname.includes('/payments/fake/callback')) {
+        paymentTrace.push(`${response.status()} ${response.request().method()} ${url.pathname}`);
+      }
+    });
+    const startResponsePromise = publicPage.waitForResponse(
+      (response) => response.url().includes('/api/v1/payment-links/')
+        && response.request().method() === 'POST'
+        && response.url().includes('/payments'),
+      { timeout: 20000 },
+    );
+    const callbackResponsePromise = publicPage.waitForResponse(
+      (response) => response.url().includes('/api/v1/payments/fake/callback'),
+      { timeout: 10000 },
+    );
+    await paymentButton.click();
+    const startResponse = await startResponsePromise;
+    const startPayload = await startResponse.json().catch(() => ({}));
+    const redirectUrl = startPayload?.data?.next_action?.redirect_url;
+    const redirectPath = typeof redirectUrl === 'string'
+      ? new URL(redirectUrl, baseUrl).pathname
+      : null;
+    if (![200, 201].includes(startResponse.status()) || redirectPath !== '/api/v1/payments/fake/callback') {
+      throw new Error(`${browserName}: public Fake Payment start did not return the local callback redirect (status=${startResponse.status()}, code=${startPayload?.code ?? 'unknown'}, redirectPath=${redirectPath ?? 'missing'}, trace=${JSON.stringify(paymentTrace)}).`);
+    }
+
+    let callbackResponse;
+    try {
+      callbackResponse = await callbackResponsePromise;
+    } catch (error) {
+      const currentPath = new URL(publicPage.url()).pathname;
+      const actionError = await publicPage.getByRole('alert').innerText().catch(() => '');
+      throw new Error(
+        `${browserName}: local Fake callback navigation was not observed (currentPath=${currentPath}, actionError=${actionError.slice(0, 120)}, trace=${JSON.stringify(paymentTrace)}).`,
+        { cause: error },
+      );
+    }
+    if (callbackResponse.status() !== 302) {
+      throw new Error(`${browserName}: local Fake callback did not return an HTTP 302 result.`);
+    }
+
+    const location = callbackResponse.headers().location;
+    if (typeof location !== 'string' || !location) {
+      throw new Error(`${browserName}: local Fake callback did not provide a safe return location.`);
+    }
+    const callbackTarget = new URL(location, callbackResponse.url());
+    const trackId = callbackTarget.searchParams.get('trackId');
+    if (!trackId || !/^[0-9]{11,64}$/.test(trackId) || callbackTarget.searchParams.get('payment') !== 'paid') {
+      throw new Error(`${browserName}: local Fake callback did not return the authoritative paid result.`);
+    }
+
+    // Local CI serves the SPA on Vite and the API on a separate origin. The
+    // callback response is observed first, then its public return path/query
+    // is opened on the SPA origin so the real page re-fetches authoritative state.
+    await publicPage.goto(`${baseUrl}/pay/${encodeURIComponent(token)}${callbackTarget.search}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30000,
+    });
+    await publicPage.getByText('این فاکتور با موفقیت پرداخت و تسویه شده است', { exact: true })
+      .waitFor({ state: 'visible', timeout: 20000 });
+
+    const publicState = await publicPage.evaluate(async ({ publicToken, publicTrackId }) => {
+      const response = await fetch(
+        `/api/v1/payment-links/${encodeURIComponent(publicToken)}/status?trackId=${encodeURIComponent(publicTrackId)}`,
+        { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } },
+      );
+      const payload = response.ok ? await response.json() : null;
+      return {
+        status: response.status,
+        linkStatus: payload?.data?.link_status ?? null,
+        paymentStatus: payload?.data?.payment_status ?? null,
+        latestPaymentStatus: payload?.data?.latest_payment?.status ?? null,
+        latestGateway: payload?.data?.latest_payment?.gateway ?? null,
+      };
+    }, { publicToken: token, publicTrackId: trackId });
+    if (
+      publicState.status !== 200
+      || publicState.linkStatus !== 'paid'
+      || publicState.paymentStatus !== 'paid'
+      || publicState.latestPaymentStatus !== 'paid'
+      || publicState.latestGateway !== 'fake'
+    ) {
+      throw new Error(`${browserName}: public page did not expose authoritative Fake Payment settlement: ${JSON.stringify(publicState)}.`);
+    }
+
+    const adminState = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}/payment-links`);
+    const matchingLink = (Array.isArray(adminState.links) ? adminState.links : [])
+      .find((link) => link.status === 'paid' && Number(link.order_id) === orderId);
+    if (!matchingLink || Number(matchingLink.attempts_count) !== 1) {
+      throw new Error(`${browserName}: Admin payment-link list did not show exactly one settled payment.`);
+    }
+
+    const replay = await publicPage.request.get(callbackResponse.url(), { maxRedirects: 0 });
+    if (replay.status() !== 302) {
+      throw new Error(`${browserName}: duplicate Fake callback replay did not return a safe redirect.`);
+    }
+    const afterReplay = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}/payment-links`);
+    const replayedLink = (Array.isArray(afterReplay.links) ? afterReplay.links : [])
+      .find((link) => Number(link.order_id) === orderId && link.status === 'paid');
+    if (!replayedLink || Number(replayedLink.attempts_count) !== 1) {
+      throw new Error(`${browserName}: duplicate Fake callback replay created an additional payment.`);
+    }
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'payment-link-fake-callback',
+      result: 'passed',
+      callbackVerified: true,
+      paymentLinkSettled: true,
+      publicAndAdminStateMatched: true,
+      replayDidNotDuplicatePayment: true,
+      syntheticDataOnly: true,
+      noSmsOrExternalProvider: true,
+    }));
+  } finally {
+    if (publicContext) {
+      await publicContext.close().catch(() => {});
+    }
+    if (orderId !== null) {
+      const state = await adminApi(page, 'GET', `/api/v1/admin/orders/${orderId}/payment-links`).catch(() => null);
+      const isPaid = state?.payment_status === 'paid'
+        || (Array.isArray(state?.links) && state.links.some((link) => link.status === 'paid'));
+      if (!isPaid) {
+        await adminApi(page, 'POST', `/api/v1/admin/orders/${orderId}/transitions`, {
+          to_status: 'cancelled',
+          reason: 'Automated E2E cleanup — unpaid synthetic Fake Payment Link invoice',
+        }).catch(() => {});
+      }
     }
     await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
     await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 15000 }).catch(() => {});
@@ -1958,6 +2149,16 @@ async function runBrowser(name, browserType) {
           const message = error instanceof Error ? error.message : String(error);
           independentScenarioErrors.push(`${name}/payment-link-amount-changed: ${message}`);
           console.log(JSON.stringify({ browser: name, scenario: 'payment-link-amount-changed', result: 'failed', message }));
+        }
+      }
+
+      if (reorderFixture !== null) {
+        try {
+          await verifyPaymentLinkFakeCallback(page, name, reorderFixture);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          independentScenarioErrors.push(`${name}/payment-link-fake-callback: ${message}`);
+          console.log(JSON.stringify({ browser: name, scenario: 'payment-link-fake-callback', result: 'failed', message }));
         }
       }
     } else {

@@ -1,3 +1,35 @@
+## Snapshot معتبر — 2026-12-30 19:11 UTC — Fake Payment Link callback E2E PASS
+
+**Develop HEAD:** `8ff4c90ae1d0cf538969a4ea78b2a074733f4ae5`  
+**PR #460 current head:** `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59` (docs refresh after validated implementation)  
+**Implementation code commit:** `3c8946133b74d8744bfd43413a0f120e47b7cae4`  
+**Issue #458:** implementation/validation complete; PR pending merge  
+**Issue #192:** OPEN  
+**Sprint 0:** IN PROGRESS / NOT ACCEPTED
+
+### Exact-head evidence
+- Backend Quality #52819841149 — SUCCESS, 28/28 steps.
+- Local Admin SPA Browser E2E #52819841152 — SUCCESS; full suite in Chromium and Firefox.
+- Staging Admin SPA Auth E2E #52819841184 — PR-safe harness SUCCESS; credentialed Staging job SKIPPED.
+- In both browsers, `payment-link-amount-changed` PASS: CTA hidden, start rejected HTTP 409, no Payment/attempt.
+- In both browsers, `payment-link-fake-callback` PASS: actual public Payment Link start → Fake callback → server-side verification → paid state; public and Admin state matched; callback replay did not create duplicate Payment.
+- No browser failures or 429 after the payment-start rate-limit key was scoped by IP + hashed link token.
+
+### Implementation / regression coverage
+- Fake callback route is registered only in local/testing; controller and PaymentService independently require environment local/testing and configured driver fake. Staging/Production are fail-closed.
+- Fake provider uses 18-digit numeric trackId and compatible callback query contract.
+- Callback inbox, provider identity, retry processing, server-side verification and settlement remain idempotent. Zibal provider path stays separate.
+- Payment-start limiter remains 10/min per IP+link token hash.
+- Feature tests cover success/exactly-once/replay, unknown/malformed IDs, environment/driver guards, amount mismatch, and disabled/cancelled/expired links.
+- No migration, real provider, real payment/SMS, Staging mutation/deploy, or Production operation.
+
+### Remaining release gates
+- PR #460 still needs docs refresh, exact-head CI re-run and squash merge.
+- Post-merge Develop CI must pass before closing #458.
+- Issue #192 remains open until the broader E2E matrix and Gate #33/Staging QC are independently complete. Production remains FROZEN / NO TOUCH.
+
+---
+
 ## Snapshot معتبر — 2026-12-30 18:38 UTC (PR #457 merged; post-merge CI PASS)
 
 **Develop HEAD:** `8b3eefebe4efbe9517e63aa96c6ece844d0336f7`  
