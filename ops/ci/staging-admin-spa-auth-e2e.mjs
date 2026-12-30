@@ -1343,18 +1343,42 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
       await dialog.accept();
     });
 
+    const initialProfileLoadPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/profile')
+        && response.request().method() === 'GET',
+      { timeout: 20000 },
+    );
+    const initialAddressesLoadPromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/customer/addresses')
+        && response.request().method() === 'GET',
+      { timeout: 20000 },
+    );
     await page.goto(`${baseUrl}/account`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     const profileNameInput = page.locator('input[placeholder="مثال: سینا الطافی"]');
     const profilePhoneInput = page.locator('input[placeholder="مثال: 09117400281"]');
     const profileAddressInput = page.locator('textarea[placeholder="خیابان مهدیه، کوچه..."]');
     await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
+    const [initialProfileResponse, initialAddressesResponse] = await Promise.all([
+      initialProfileLoadPromise,
+      initialAddressesLoadPromise,
+    ]);
+    if (initialProfileResponse.status() !== 200 || initialAddressesResponse.status() !== 200) {
+      throw new Error(`${browserName}: initial customer account hydration did not return successful profile and address responses.`);
+    }
+    const initialProfilePayload = await initialProfileResponse.json();
+    if (
+      initialProfilePayload?.data?.name !== 'Local E2E Customer'
+      || initialProfilePayload?.data?.phone !== phone
+    ) {
+      throw new Error(`${browserName}: initial customer profile API response did not match its synthetic fixture.`);
+    }
     await page.waitForFunction(({ expectedPhone }) => {
       const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
-      const phone = document.querySelector('input[placeholder="مثال: 09117400281"]');
+      const phoneInput = document.querySelector('input[placeholder="مثال: 09117400281"]');
       return name instanceof HTMLInputElement
         && name.value === 'Local E2E Customer'
-        && phone instanceof HTMLInputElement
-        && phone.value === expectedPhone;
+        && phoneInput instanceof HTMLInputElement
+        && phoneInput.value === expectedPhone;
     }, { expectedPhone: phone }, { timeout: 15000 });
 
     const updatedProfileName = 'Local E2E Customer Verified';
