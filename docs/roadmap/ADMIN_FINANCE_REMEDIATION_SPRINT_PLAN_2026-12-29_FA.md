@@ -380,3 +380,11 @@ No dependent financial implementation is started ahead of its accepted event/aut
 
 ### اجرای موازی مجاز
 تا وقتی CI/Browser runs در جریان‌اند، کار مستنداتی، code review، طراحی فاز بعد و بررسی dependencyها ادامه می‌یابد؛ هیچ PR تا عبور exact-head CI و مرور امنیتی لازم merge نمی‌شود. تست‌ها ضعیف/skip نمی‌شوند. Staging/Production و عملیات مالی واقعی خارج از این مرحله باقی می‌مانند.
+
+
+### اصلاح Sprint 0.2 — کشف رگرسیون Reorder در E2E (2026-12-30 13:22 UTC)
+
+- Local Browser E2E در PR #430 (run #52758029598) نشان داد source order از API به‌درستی delivery/packaging/address/options را دارد، اما در اولین navigation بعد از reload به POS، hydration اولیه draft خالی را روی state جدید Reorder اعمال می‌کند.
+- PR #436 اصلاح race را در handleAdminReorder اضافه کرده است؛ head `ec42a3974d8cdae91664e267b77ed08f527aa9d9`; Backend Quality #52758751968 در حال اجرا.
+- شرط پذیرش #378: exact-head quality موفق، merge، سپس اجرای مجدد local Chromium/Firefox روی Develop جدید و PASS سناریوی Reorder. شکست فعلی به‌عنوان رگرسیون واقعی کد ثبت شده، نه Staging version gate.
+- #192 نیز هنوز کامل نیست؛ PR #430 فقط foundation است و سناریوهای Invoice/Customer/Catalog/Checkout/Payment Link/SMS در فازهای بعدی باقی‌اند.
