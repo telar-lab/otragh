@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildAdminReorderContext, reconcileReorderOptionSelection, validateReorderOptionSelection } from './adminReorderDraft';
-import type { Order } from '../types';
+import { buildAdminReorderContext, reconcileReorderOptionSelection, resolveAdminReorderCustomer, validateReorderOptionSelection } from './adminReorderDraft';
+import type { Customer, Order } from '../types';
 
 const base = {
   customerId: 'customer-1',
@@ -15,6 +15,54 @@ const base = {
   preOrderTargetSlot: undefined,
   notes: undefined,
 } as Pick<Order, 'customerId' | 'paymentMethod' | 'isSnappfood' | 'couponCode' | 'deliveryType' | 'deliveryFee' | 'packagingType' | 'preOrderTargetDate' | 'preOrderTargetSlot' | 'notes'>;
+
+describe('admin reorder customer resolution', () => {
+  const staleCustomer: Customer = {
+    id: 'customer-1',
+    name: 'Stale paginated customer',
+    phone: '000',
+    address: 'Stale address',
+    joinDate: '',
+    totalOrders: 0,
+    totalSpent: 0,
+  };
+
+  it('prefers the authoritative customer fetched by ID over a stale same-ID collection entry', async () => {
+    const authoritativeCustomer: Customer = {
+      ...staleCustomer,
+      name: 'Authoritative source-order customer',
+      address: 'Authoritative source-order address',
+    };
+    const fetchedIds: string[] = [];
+    const resolved = await resolveAdminReorderCustomer(
+      'customer-1',
+      [staleCustomer],
+      async (id) => {
+        fetchedIds.push(id);
+        return authoritativeCustomer;
+      },
+    );
+
+    assert.deepEqual(fetchedIds, ['customer-1']);
+    assert.equal(resolved, authoritativeCustomer);
+    assert.equal(resolved?.name, 'Authoritative source-order customer');
+    assert.equal(resolved?.address, 'Authoritative source-order address');
+  });
+
+  it('uses the in-memory collection only when no API resolver is available', async () => {
+    const resolved = await resolveAdminReorderCustomer('customer-1', [staleCustomer]);
+    assert.equal(resolved, staleCustomer);
+  });
+
+  it('does not silently fall back to stale customer data when authoritative lookup fails', async () => {
+    await assert.rejects(
+      () => resolveAdminReorderCustomer('customer-1', [staleCustomer], async () => {
+        throw new Error('authoritative customer lookup failed');
+      }),
+      /authoritative customer lookup failed/,
+    );
+  });
+});
 
 describe('admin reorder context', () => {
   it('preserves delivery, coupon, source, payment intent and packaging without carrying paid status', () => {
