@@ -942,10 +942,10 @@ async function verifyCustomerDossier(page, browserName, fixture) {
     exact: true,
   });
   await customersNavigation.waitFor({ state: 'visible', timeout: 15000 });
-  // Customer navigation sits below the first viewport in the narrow sidebar.
-  // Scroll the navigation container itself rather than asking Playwright to
-  // scroll the document behind the fixed Admin shell.
-  await navigation.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  // The preceding table-scroller scenarios deliberately move the document
+  // vertically. Return the Admin shell to its top before activating the
+  // fixed sidebar navigation control.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await customersNavigation.scrollIntoViewIfNeeded();
   await customersNavigation.click({ timeout: 15000 });
   await page.waitForFunction(() => window.location.pathname === '/admin/customers', null, { timeout: 15000 });
