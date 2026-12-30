@@ -1,3 +1,39 @@
+## Snapshot معتبر — 2026-12-30 18:28 UTC (PR #457 exact-head CI PASS)
+
+**Develop HEAD:** `ff90408938f46a44992dd45820f1c5c2587ac46e`  
+**PR #457 HEAD:** `f9426f13cd8d7210a72bbeeee042a97d2c1919f9`  
+**PR:** https://github.com/telar-lab/otragh/pull/457  
+**Issue:** #192 — OPEN
+
+### شواهد exact-head
+- Backend Quality #52812376689: SUCCESS.
+- Local Admin SPA Browser E2E #52812376547: SUCCESS؛ سناریوهای موجود و Payment Link amount-changed در Chromium و Firefox اجرا شدند.
+- Staging Auth harness #52812376533: SUCCESS در validation؛ authenticated Staging behavior در PR context عمداً اجرا/اثبات نشده است.
+- GitHub-hosted runner policy #52812376512: SUCCESS.
+- هر چهار نتیجه به SHA دقیق PR #457 متصل‌اند؛ این‌ها post-merge یا Staging QC نیستند.
+
+### سناریوی جدید Payment Link
+- ساخت فاکتور synthetic آنلاین با settlement deferred و بدون Payment اولیه.
+- ایجاد Payment Link با SMS خاموش؛ تغییر مبلغ فاکتور از Admin API.
+- بازکردن صفحه عمومی در Browser Context ناشناس مستقل از نشست Admin.
+- تأیید وضعیت عمومی `amount_changed`، نمایش مبلغ جاری در برابر snapshot لینک، مخفی بودن CTA پرداخت، رد شروع پرداخت با HTTP 409 و صفر بودن payment attempts.
+- نشست Admin در context اصلی حفظ می‌شود تا بررسی persisted state و cleanup مستقل از صفحه عمومی باشد.
+- فقط Local isolated MySQL و fake providers؛ هیچ cookie/session/token/OTP ذخیره یا چاپ نمی‌شود.
+
+### ریشه‌یابی و اصلاحات این PR
+1. Exact head قبلی `33f478933922bcc125f64c27a406735153a67741` در Backend Quality و Staging Auth harness موفق بود، اما Local Browser E2E پس از بازکردن صفحه عمومی، در هر دو مرورگر برای Admin payment-link attempts پاسخ 401 گرفت.
+2. شواهد failure فقط نشان‌دهنده از دست‌رفتن احراز هویت درخواست نهایی در همان Browser Context بود؛ باگ محصول یا علت ریشه‌ای session rotation اثبات نشد.
+3. Harness اصلاح شد تا صفحه عمومی در Context ناشناس مستقل اجرا شود و Context احراز‌شده Admin برای بررسی نهایی باقی بماند. هیچ cookie یا session بین Contextها منتقل نمی‌شود.
+4. یک failure قبلی نیز ناشی از غیرفعال بودن feature flag در Vite test runtime بود؛ `VITE_PAYMENT_LINKS=true` فقط در Local Browser E2E workflow تنظیم شد، نه در Production/Staging.
+
+### وضعیت باقیمانده
+- PR #457 OPEN و هنوز merge نشده است.
+- #192 همچنان OPEN: Payment Link callback/server verification/Sandbox، replay/idempotency و amount mismatch منفی، SMS Mock، سایر گردش‌های حیاتی و Firefox warm-profile release transition باقی‌اند.
+- Sprint 0 هنوز NOT ACCEPTED تا تکمیل #192، #378/#382 و Gate #33 با package identity و Staging QC.
+- هیچ Staging package/deployment/migration/QC، پرداخت/SMS واقعی، backfill یا Production operation انجام نشده است. Production و `deploy/production` FROZEN / NO TOUCH هستند.
+
+---
+
 ## Snapshot معتبر — 2026-12-30 15:31 UTC (پس از ادغام PR #448)
 
 **Develop HEAD:** f16002cfc132c54b02e93b50e67d9f385e009be2

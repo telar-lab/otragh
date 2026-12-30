@@ -575,3 +575,28 @@ No dependent financial implementation is started ahead of its accepted event/aut
 4. Sprint 2 #366 → #374 و #358 → #359؛ Sprint 3 #370 → #369؛ Sprint 4 #371؛ Sprint 5 #352 و final #192/#33.
 5. Staging فقط از Gate #33 پس از package SHA/preflight/owner approval/QC؛ Production فقط با دستور صریح جداگانه.
 
+
+## Snapshot تکمیلی — 2026-12-30 18:28 UTC
+
+### وضعیت زنده و ترتیب اجرایی
+- Develop HEAD: `ff90408938f46a44992dd45820f1c5c2587ac46e`.
+- Sprint 0 همچنان **IN PROGRESS / NOT ACCEPTED** است؛ Issue #192 کامل نشده و #378/#382 هنوز نیازمند Staging version-aligned acceptance هستند. Gate #33 هنوز اجرا نشده است.
+- Sprint 1 فعال است؛ #364 و ADRهای مالی پایه ادغام شده‌اند. #372 در حال اجراست و Phaseهای permission registry، middleware، scoped-read matrix، audited role lifecycle و nullable business ownership برای customer/order تا Develop ادغام شده‌اند. route/projection enforcement، write propagation، branch/register scope، SoD و UI business context باقی‌اند.
+- Issue #192: PR #455 checkout exactly-once و PRهای #450/#451/#452 customer OTP/browser profile isolation قبلاً ادغام شده‌اند؛ PR #456 amount-changed backend regression ادغام شده است. PR #457 اکنون روی exact head `f9426f13cd8d7210a72bbeeee042a97d2c1919f9` چهار CI gate را PASS کرده، اما هنوز OPEN و ادغام‌نشده است.
+- PR #457 نتیجه قابل پذیرش محلی: Chromium و Firefox هر دو وضعیت amount_changed، پنهان‌بودن CTA، HTTP 409 و صفر بودن payment attempts را تأیید کرده‌اند. این نتیجه نه Staging verification است و نه پایان Issue #192.
+- ترتیب بعدی: تکمیل #192 payment-link callback/Sandbox + SMS Mock + warm-profile Firefox؛ سپس ادامه #372؛ بعد #360 → #376 → #363 → #367 revalidation → #373/#362 → #368. Sprintهای بعدی طبق dependency map حفظ شوند.
+
+### شاخه‌ها و Release
+| شاخه | HEAD |
+|---|---|
+| `develop` | `ff90408938f46a44992dd45820f1c5c2587ac46e` |
+| `main` | `6667cbd6a646752f4693eef88d5e6910615ce863` |
+| `deploy/frontend` | `eaf49a524fa6bbfb6c2e0cd4daf842338d518150` |
+| `deploy/staging` | `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` |
+| `deploy/production` | `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` |
+
+- Develop در قیاس با Staging/Production: 973 ahead / 143 behind؛ diverged.
+- Develop در قیاس با main: 848 ahead / 30 behind؛ diverged.
+- شاخه‌های canonical در Branch API برابر `protected=false` گزارش شده‌اند؛ هیچ کنترل حفاظتی فعال فرض نشود.
+- هیچ Staging dispatch/deploy/migration/QC انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+

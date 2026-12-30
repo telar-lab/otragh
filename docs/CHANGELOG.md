@@ -1,3 +1,11 @@
+## Unreleased — Payment Link amount-changed Browser E2E — 2026-12-30
+
+- PR #457 روی branch `test/192-payment-link-amount-changed-browser-e2e-2026-12-30` سناریوی Browser E2E برای Payment Link با مبلغ تغییرکرده را اضافه کرد؛ exact head پس از اصلاح Harness: `f9426f13cd8d7210a72bbeeee042a97d2c1919f9`.
+- در Chromium و Firefox: نمایش وضعیت `amount_changed`، پنهان‌بودن CTA پرداخت، رد شروع پرداخت با HTTP 409 و نبود Payment attempt تأیید شد.
+- صفحه عمومی در Browser Context ناشناس مستقل اجرا می‌شود؛ نشست Admin برای بررسی attemptها و cleanup حفظ می‌شود.
+- Exact-head CI: Backend Quality #52812376689، Local Browser E2E #52812376547، Staging Auth harness #52812376533 و hosted-runner policy #52812376512 همگی PASS.
+- فقط داده synthetic، Local isolated MySQL و fake providers؛ بدون SMS/پرداخت واقعی، Staging runtime یا Production. Issue #192 باز می‌ماند و این سناریو به‌تنهایی پذیرش کامل E2E نیست.
+
 ## Unreleased — Customer checkout idempotency Browser E2E — 2026-12-30
 
 - PR #455 ادغام شد: 36b108aa0640305be14dbd394d970ba6f6c7f836.

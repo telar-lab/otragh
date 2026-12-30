@@ -1,3 +1,24 @@
+## آخرین وضعیت اجرایی Otragh — 2026-12-30 18:28 UTC
+
+این Snapshot بر وضعیت‌های قدیمی‌تر این فایل اولویت دارد؛ GitHub همچنان مرجع SHA، PR و CI است.
+
+- **Develop HEAD:** `ff90408938f46a44992dd45820f1c5c2587ac46e`؛ آخرین تغییر ادغام‌شده PR #456 است. PR #457 هنوز ادغام نشده و روی شاخه مستقل قرار دارد.
+- **PR #457 / Issue #192:** Branch `test/192-payment-link-amount-changed-browser-e2e-2026-12-30`، exact head `f9426f13cd8d7210a72bbeeee042a97d2c1919f9`. سناریوی Browser E2E برای Payment Link با وضعیت `amount_changed` در Chromium و Firefox PASS شد.
+- **CI دقیق همین SHA:** Backend Quality #52812376689 PASS؛ Local Admin SPA Browser E2E #52812376547 PASS؛ Staging Auth harness #52812376533 PASS؛ GitHub-hosted runner policy #52812376512 PASS.
+- **اصلاح Harness:** صفحه عمومی پرداخت در Browser Context ناشناس مستقل اجرا می‌شود؛ Admin context احراز‌شده برای بررسی وضعیت persisted link و نبود attempt حفظ می‌شود. هیچ cookie/session/token کپی یا ذخیره نمی‌شود.
+- **Issue #192:** همچنان OPEN؛ این PR فقط یک سناریو را پوشش می‌دهد. Payment Link callback/Sandbox، SMS Mock، سایر گردش‌های حیاتی و Firefox warm-profile release transition هنوز باقی‌اند.
+- **Issue #372 / Sprint 1:** Phaseهای permission registry، middleware foundation، scoped-read matrix، audited role lifecycle و business ownership spine ادغام شده‌اند. write-path propagation، scoped/redacted DTO، route-by-route enforcement، branch/register scope، SoD و UI business context هنوز تکمیل نشده‌اند.
+- **Sprint 0:** هنوز NOT ACCEPTED؛ CI محلی به‌تنهایی جایگزین Staging runtime QC و Release Gate #33 نیست.
+- **پنج شاخه Canonical:** `develop` = `ff90408938f46a44992dd45820f1c5c2587ac46e`؛ `main` = `6667cbd6a646752f4693eef88d5e6910615ce863`؛ `deploy/frontend` = `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`؛ `deploy/staging` = `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ `deploy/production` = `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- **Divergence:** Develop نسبت به Staging/Production برابر 973 ahead / 143 behind و diverged است؛ Develop نسبت به main برابر 848 ahead / 30 behind و diverged است. هیچ sync یا merge مستقیم انجام نشود.
+- تمام شاخه‌های canonical در آخرین Branch API خوانش‌شده `protected=false` بودند؛ enforcement حفاظتی فعال ادعا نمی‌شود.
+- **Staging/Production:** هیچ dispatch، package، deploy، migration، QC یا عملیات داده انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+
+### گام بعدی واحد
+پس از مستندسازی و بازبینی PR #457، ادامه ماتریس #192 با سناریوی Payment Link callback و server-side verification فقط با fake/sandbox provider و assertions منفی برای replay، amount mismatch و لینک‌های terminal؛ سپس CI دقیق SHA و regression. Staging فقط از Gate #33 و پس از preflight و تأیید مالک برای Package SHA دقیق؛ Production فقط با مجوز مستقل.
+
+---
+
 ## آخرین تحویل Otragh — 2026-12-30 16:47 UTC
 
 - **Develop HEAD:** `a6c599dbad021a3d1cc8165b99e5fe4c2ea773ee`; PRهای #450، #451 و #452 ادغام شده‌اند.
