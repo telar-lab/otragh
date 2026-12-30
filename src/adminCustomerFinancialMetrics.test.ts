@@ -31,3 +31,21 @@ test('new customer form resets gender to unknown after both API and demo creatio
   const resets = dashboardSource.match(/setNewCustBirthDate\(''\);\s*setNewCustGender\(''\);/g) ?? [];
   assert.ok(resets.length >= 2, 'both creation paths must reset to the unknown gender state');
 });
+
+
+test('customer churn uses server lifecycle fields online and a single-pass recency map offline', () => {
+  assert.match(dashboardSource, /latestCompletedPurchaseByCustomer = useMemo\(\(\) =>/);
+  assert.match(dashboardSource, /if \(isApiConnected\) return Boolean\(customer\.isChurnRisk\)/);
+  assert.match(dashboardSource, /customerChurnDays \* 24 \* 60 \* 60 \* 1000/);
+  assert.doesNotMatch(dashboardSource, /orders\.filter\(\s*o => o\.status === 'completed' && \(o\.customerId === cust\.id/);
+});
+
+test('customer directory exposes the last completed purchase date and sortable lifecycle field', () => {
+  assert.match(dashboardSource, /toggleCustomerSort\('lastPurchaseAt'\)/);
+  assert.match(dashboardSource, /cust\.lastPurchaseAt \? formatOrderDateTime\(cust\.lastPurchaseAt\)/);
+  const adminCustomersSource = readFileSync(new URL('./api/adminCustomers.ts', import.meta.url), 'utf8');
+  assert.match(adminCustomersSource, /last_purchase_at\?: string \| null/);
+  assert.match(adminCustomersSource, /is_churn_risk\?: boolean/);
+  assert.match(adminCustomersSource, /lastPurchaseAt: c\.last_purchase_at/);
+  assert.match(adminCustomersSource, /isChurnRisk: Boolean\(c\.is_churn_risk\)/);
+});
