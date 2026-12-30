@@ -588,6 +588,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // POS Packaging and Delivery state
   const [posPackagingType, setPosPackagingType] = useState<'none' | 'simple' | 'special'>(() => initialPosDraft?.packagingType ?? 'none');
   const [packagingPrices, setPackagingPrices] = useState<{ none: number; simple: number; special: number }>(() => {
+    if (settings.packagingPrices) return settings.packagingPrices;
     try {
       const saved = localStorage.getItem('otragh_packaging_prices');
       if (saved) return JSON.parse(saved);
@@ -596,8 +597,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
   const [packagingPriceInputs, setPackagingPriceInputs] = useState<{ none: string; simple: string; special: string }>(() => ({
     none: formatInputMoneyValue(0, displayUnit),
-    simple: formatInputMoneyValue(50000, displayUnit),
-    special: formatInputMoneyValue(150000, displayUnit),
+    simple: formatInputMoneyValue(settings.packagingPrices?.simple ?? 50000, displayUnit),
+    special: formatInputMoneyValue(settings.packagingPrices?.special ?? 150000, displayUnit),
   }));
   const [packagingPriceErrors, setPackagingPriceErrors] = useState<Partial<Record<'none' | 'simple' | 'special', string>>>({});
   const [posDeliveryType, setPosDeliveryType] = useState<'pickup' | 'delivery'>(() => initialPosDraft?.deliveryType ?? 'pickup');
@@ -3755,7 +3756,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           delivery_fee: deliveryFeeAmount,
           delivery_type: posDeliveryType,
           packaging_type: posPackagingType,
-          packaging_fee: packagingFee,
           delivery_address: posDeliveryType === 'delivery' ? {
             label: 'تحویل',
             recipient_name: customer.name,
@@ -4372,6 +4372,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           address: settingsAddress,
           working_hours: settingsHours,
           delivery_fee: nextDeliveryFixed,
+          packaging_prices: nextPackaging,
           tax_enabled: false,
           tax_percent: 0,
           is_open: isStoreOpen,
