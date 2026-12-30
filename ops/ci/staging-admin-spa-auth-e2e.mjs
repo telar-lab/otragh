@@ -1268,7 +1268,38 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];
+  const accountApiResponses = [];
   page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 240)));
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname;
+    if (
+      path === '/api/v1/me'
+      || path === '/api/v1/customer/profile'
+      || path === '/api/v1/customer/addresses'
+      || path.startsWith('/api/v1/auth/customer/otp/')
+    ) {
+      accountApiResponses.push({
+        path,
+        method: response.request().method(),
+        status: response.status(),
+      });
+    }
+  });
+  page.on('requestfailed', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      path === '/api/v1/me'
+      || path === '/api/v1/customer/profile'
+      || path === '/api/v1/customer/addresses'
+      || path.startsWith('/api/v1/auth/customer/otp/')
+    ) {
+      accountApiResponses.push({
+        path,
+        method: request.method(),
+        failure: request.failure()?.errorText || 'request-failed',
+      });
+    }
+  });
 
   try {
     await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -1521,6 +1552,13 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
       defaultAddressPersisted: true,
       noOtpOrSessionSecretsOrCustomerDataLogged: true,
     }));
+  } catch (error) {
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'customer-account-flow-network-diagnostics',
+      apiResponses: accountApiResponses.slice(-30),
+    }));
+    throw error;
   } finally {
     await context.close();
     await browser.close();
