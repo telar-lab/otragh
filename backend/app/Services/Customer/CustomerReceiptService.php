@@ -42,9 +42,10 @@ final class CustomerReceiptService
         $receivedAt = isset($input['received_at'])
             ? Carbon::parse($input['received_at'], 'UTC')
             : Carbon::now('UTC');
+        $requestFingerprint = $this->requestFingerprint($customer, $input);
 
         try {
-            return DB::transaction(function () use ($customer, $input, $actor, $amount, $receivedAt, $idempotencyKey): array {
+            return DB::transaction(function () use ($customer, $input, $actor, $amount, $receivedAt, $idempotencyKey, $requestFingerprint): array {
                 // Serialize receipts for one customer so two operators cannot over-allocate
                 // the same invoice balance at the same time.
                 Customer::query()->whereKey($customer->id)->lockForUpdate()->firstOrFail();
@@ -56,11 +57,7 @@ final class CustomerReceiptService
                         ->first();
 
                     if ($existing !== null) {
-                        if ((int) $existing->customer_id !== (int) $customer->id) {
-                            throw ValidationException::withMessages([
-                                'idempotency_key' => ['کلید تکرار قبلاً برای مشتری دیگری استفاده شده است.'],
-                            ]);
-                        }
+                        $this->assertIdempotencyReplayMatches($existing, $customer, $input, $requestFingerprint);
 
                         return ['receipt' => $existing->load('allocations'), 'created' => false];
                     }
@@ -97,6 +94,7 @@ final class CustomerReceiptService
                     'received_at' => $receivedAt,
                     'recorded_by_user_id' => $actor->id,
                     'idempotency_key' => $idempotencyKey,
+                    'request_fingerprint' => $requestFingerprint,
                 ]);
 
                 foreach ($allocations as $row) {
@@ -176,13 +174,112 @@ final class CustomerReceiptService
                 throw $exception;
             }
 
-            if ((int) $existing->customer_id !== (int) $customer->id) {
-                throw ValidationException::withMessages([
-                    'idempotency_key' => ['کلید تکرار قبلاً برای مشتری دیگری استفاده شده است.'],
-                ]);
-            }
+            $this->assertIdempotencyReplayMatches($existing, $customer, $input, $requestFingerprint);
 
             return ['receipt' => $existing->load('allocations'), 'created' => false];
+        }
+    }
+
+    /**
+     * Canonicalize a receipt attempt so equivalent allocation orderings hash identically.
+     * received_at is included only when the caller supplied it; server-generated timestamps
+     * must not make an otherwise identical retry look like a different request.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function requestFingerprint(Customer $customer, array $input): string
+    {
+        $payload = [
+            'customer_id' => (int) $customer->id,
+            'amount' => (int) $input['amount'],
+            'tender' => (string) $input['tender'],
+            'reference' => $input['reference'] ?? null,
+            'note' => $input['note'] ?? null,
+            'allocations' => $this->normalizeAllocations($input['allocations'] ?? []),
+        ];
+
+        if (isset($input['received_at'])) {
+            $payload['received_at'] = Carbon::parse($input['received_at'], 'UTC')
+                ->utc()
+                ->format('Y-m-d\\TH:i:s.u\\Z');
+        }
+
+        return hash('sha256', json_encode(
+            $payload,
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        ));
+    }
+
+    /**
+     * @param  array<int, array{order_id: int|string, amount: int|string}>  $allocations
+     * @return array<int, array{order_id: int, amount: int}>
+     */
+    private function normalizeAllocations(array $allocations): array
+    {
+        return collect($allocations)
+            ->map(fn (array $row): array => [
+                'order_id' => (int) $row['order_id'],
+                'amount' => (int) $row['amount'],
+            ])
+            ->sortBy('order_id')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Rejects a reused key unless it identifies the exact same receipt attempt.
+     * Legacy rows without a stored fingerprint are compared against their immutable
+     * receipt and allocation fields before they can be replayed.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function assertIdempotencyReplayMatches(
+        CustomerReceipt $existing,
+        Customer $customer,
+        array $input,
+        string $requestFingerprint,
+    ): void {
+        if ((int) $existing->customer_id !== (int) $customer->id) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => ['کلید تکرار قبلاً برای مشتری دیگری استفاده شده است.'],
+            ]);
+        }
+
+        if ($existing->request_fingerprint !== null) {
+            $matches = hash_equals($existing->request_fingerprint, $requestFingerprint);
+        } else {
+            $existing->loadMissing('allocations');
+            $expected = [
+                'amount' => (int) $input['amount'],
+                'tender' => (string) $input['tender'],
+                'reference' => $input['reference'] ?? null,
+                'note' => $input['note'] ?? null,
+                'allocations' => $this->normalizeAllocations($input['allocations'] ?? []),
+            ];
+            $actual = [
+                'amount' => (int) $existing->amount,
+                'tender' => (string) $existing->tender,
+                'reference' => $existing->reference,
+                'note' => $existing->note,
+                'allocations' => $this->normalizeAllocations(
+                    $existing->allocations->map(fn (CustomerReceiptAllocation $allocation): array => [
+                        'order_id' => (int) $allocation->order_id,
+                        'amount' => (int) $allocation->amount,
+                    ])->all(),
+                ),
+            ];
+            $matches = $expected === $actual;
+
+            if ($matches && isset($input['received_at'])) {
+                $requestedAt = Carbon::parse($input['received_at'], 'UTC');
+                $matches = $existing->received_at?->equalTo($requestedAt) ?? false;
+            }
+        }
+
+        if (! $matches) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => ['کلید تکرار قبلاً با محتوای متفاوت استفاده شده است.'],
+            ]);
         }
     }
 
