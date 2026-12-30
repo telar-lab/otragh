@@ -1,3 +1,14 @@
+## اصلاحیه پس از ادغام و رگرسیون Browser E2E — 2026-12-30 19:30 UTC
+
+- PR #460 ادغام شده و Develop روی `96263c123b320db8bb1082e016fdc7200d93a6b5` است.
+- Backend Quality پس از ادغام #52822789962 PASS؛ Staging Admin SPA Auth #52822790035 PASS در محدوده harness/auth. این Run اثبات‌کننده Staging business/payment QC یا deployment نیست.
+- Local Browser E2E پس از ادغام #52822789981 در Chromium به علت assertion نادرست در harness FAIL شد: تست انتظار داشت JSON شروع پرداخت حتماً `data.next_action.redirect_url` داشته باشد؛ اما trace نشان می‌دهد مرورگر به callback محلی GET زده و 302 دریافت کرده است. چون تست پیش از بررسی نهایی paid state متوقف شد، نتیجه کامل payment flow هنوز NOT VERIFIED است.
+- اصلاح تست در branch `fix/458-postmerge-e2e-redirect-observation-2026-12-30`، commit `46075ed3e7592f2537e3e5691c8511bb9848705b`: مشاهده واقعی callback مرورگر با path/method/status سنجیده می‌شود و بررسی callback target، paid state عمومی/Admin و replay حفظ می‌شود.
+- گیت پذیرش: همه CIهای exact PR head و سپس post-merge Backend Quality + Local Browser E2E Chromium/Firefox + Staging Auth harness. تا PASS کامل، Issue #458 باز می‌ماند.
+- هیچ Staging deploy/mutation، migration، SMS یا پرداخت واقعی انجام نشده است. Production و `deploy/production` همچنان FROZEN / NO TOUCH.
+
+---
+
 ## وضعیت جاری Fake Payment Link callback — 2026-12-30 19:11 UTC
 
 - PR #460 current head: `3d2d0796db1287da35fbe2ccb31fc0fabbfc0a59` (docs refresh after validated implementation)؛ implementation code commit: `3c8946133b74d8744bfd43413a0f120e47b7cae4`. PR Draft/Open و هنوز در Develop ادغام نشده است.
