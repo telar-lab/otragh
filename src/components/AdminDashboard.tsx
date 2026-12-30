@@ -169,6 +169,8 @@ interface AdminDashboardProps {
   onExit: () => void;
   /** When true, catalog/settings mutations go to Laravel (Phase 2). */
   catalogFromApi?: boolean;
+  /** True only after the complete Admin catalog has finished loading for this session. */
+  catalogReady?: boolean;
   /** Alias-compatible online flag; treat as connected when true or catalogFromApi. */
   apiOnline?: boolean;
   onLogout?: () => void | Promise<void>;
@@ -303,6 +305,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   settings, setSettings,
   onExit,
   catalogFromApi = false,
+  catalogReady = false,
   apiOnline = false,
   onLogout,
   onCatalogRefresh,
@@ -639,6 +642,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // tab switch captures the current values and restores the target tab.
   const posInstancesRef = useRef<PosInstanceStateMap>({});
   const initialPosWorkspaceHydratedRef = useRef(false);
+  const [posWorkspaceHydrated, setPosWorkspaceHydrated] = useState(false);
   const posStateTabIdRef = useRef<string>(activeTabId);
   const applyingPosSnapshotRef = useRef(false);
 
@@ -783,15 +787,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     if (initialPosWorkspaceHydratedRef.current || isNewTabScreen || activeTab !== 'pos') return;
-    // A persisted POS draft cannot be reconstructed until the menu catalogue is
-    // available. On a cold reload the first render may run before the async
-    // catalogue fetch completes; defer initial hydration rather than restoring
-    // an empty cart and permanently treating the draft's item IDs as missing.
-    if (menuItems.length === 0) return;
+    // Wait for the complete Admin catalogue, not merely a non-empty array.
+    // The App shell can become API-connected before fetchAdminMenuItems has
+    // finished; saving the still-empty POS form during that gap overwrites the
+    // persisted draft before restorePosState can read it.
+    if (isApiConnected && !catalogReady) return;
 
     initialPosWorkspaceHydratedRef.current = true;
     restorePosStateRef.current(activeTabId);
-  }, [activeTab, activeTabId, isNewTabScreen, menuItems.length]);
+    setPosWorkspaceHydrated(true);
+  }, [activeTab, activeTabId, isNewTabScreen, isApiConnected, catalogReady]);
 
 
   useEffect(() => {
@@ -1967,7 +1972,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [initialPosDraft, isApiConnected, menuItems, posDraftRestorePending, activeTabId]);
 
   useEffect(() => {
-    if (posDraftRestorePending || posDraftRestoreBlocked) return;
+    if (!posWorkspaceHydrated || posDraftRestorePending || posDraftRestoreBlocked) return;
     if (activeTab !== 'pos' || isNewTabScreen) return;
     if (applyingPosSnapshotRef.current) return;
     if (posStateTabIdRef.current !== activeTabId) return;
@@ -1989,7 +1994,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       deliveryFee: posDeliveryFee,
       packagingType: posPackagingType,
     }, Date.now(), undefined, posDraftInstanceId(activeTabId));
-  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDeferredSettlement, posInitialPayment, posCouponCode, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
+  }, [adminUserId, activeTab, activeTabId, isNewTabScreen, posWorkspaceHydrated, posCart, posDraftRestoreBlocked, posDraftRestorePending, posIdempotencyKey, posPaymentMethod, posIsSnappfood, posDeferredSettlement, posInitialPayment, posCouponCode, posDiscountMode, posDiscount, posDiscountPercent, posDiscountInput, posDeliveryType, posDeliveryFee, posPackagingType, selectedCustomerId]);
 
   const restoredCustomerLookupRef = useRef<string | null>(null);
   useEffect(() => {
