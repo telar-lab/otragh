@@ -479,7 +479,7 @@ class PaymentLinkTest extends ApiTestCase
 
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
-        $token = 'FakeLinkCallbackToken123456';
+        $token = 'FakeLinkCbToken123456789';
         $this->createActiveLink($order, $token, $admin);
         $linkId = (int) DB::table('payment_links')
             ->where('token_hash', hash('sha256', $token))
