@@ -393,3 +393,12 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - PR #430 current head `b826334ed777a5fe088a2e92f2e90243481f015e`; Local Browser E2E #52758762942 and Backend Quality #52758762919 are in progress. Previous Local E2E #52758029598 failed the Reorder hydration scenario and supplied the root-cause evidence recorded above.
 - PR #432 docs head `797a87ed0e83d055811712ce3bb59f7310eea85c`; exact-head Backend Quality run must be refreshed after this documentation commit.
 - No Staging/Production release or real financial/SMS action.
+
+
+## Latest exact-head refresh — 2026-12-30 13:25 UTC
+
+- PR #433 current head `f0225aa7c8727ce645ef11dfc816c74134dafb36`; exact-head Backend Quality #52759128722 is running. Migration's pivot unique index uses explicit short name `bm_role_unique`; previous runs on earlier heads are superseded/cancelled.
+- PR #436 current head `11741684a097cc7f1623982c1c50875fb105c2e3`; exact-head Backend Quality #52758900340 is running. Includes hydration ordering fix plus `src/adminReorder.test.ts` regression assertion.
+- PR #430 current head `18820028916fb1da770067e5686cf9048cbe3969`; Local Browser E2E #52759080660 is pending/in progress and Backend Quality #52759080595 is running. Staging-auth syntax #52759080588 and hosted-runner policy #52759080754 passed.
+- PR #432 current head `814adeb0fe6b5d9a630263d928d70764f7c434bd`; exact-head Backend Quality #52759093691 is running.
+- No current run is treated as PASS until its exact head and final conclusion are verified.
