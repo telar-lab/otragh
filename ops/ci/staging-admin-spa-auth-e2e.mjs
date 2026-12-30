@@ -1374,12 +1374,41 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
       await dialog.accept();
     });
 
-    const initialMePromise = page.waitForResponse(
-      (response) => response.url().includes('/api/v1/me')
-        && response.request().method() === 'GET'
-        && response.status() === 200,
-      { timeout: 20000 },
-    );
+    const readFreshCustomerAccountSnapshot = async () => page.evaluate(async () => {
+      const read = async (path) => {
+        const response = await fetch(path, {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/json',
+            'Cache-Control': 'no-cache',
+          },
+        });
+        const body = response.ok ? await response.json() : null;
+        return { status: response.status, body };
+      };
+      const [me, profile, addresses] = await Promise.all([
+        read('/api/v1/me'),
+        read('/api/v1/customer/profile'),
+        read('/api/v1/customer/addresses'),
+      ]);
+      return {
+        meStatus: me.status,
+        customerRole: me.body?.data?.role === 'customer' && Boolean(me.body?.data?.user?.id),
+        profileStatus: profile.status,
+        profileName: profile.body?.data?.name ?? null,
+        profilePhone: profile.body?.data?.phone ?? null,
+        addressesStatus: addresses.status,
+        addresses: Array.isArray(addresses.body?.data)
+          ? addresses.body.data.map((address) => ({
+            addressLine: address.address_line,
+            isDefault: address.is_default === true,
+          }))
+          : null,
+      };
+    });
+
     const initialProfileLoadPromise = page.waitForResponse(
       (response) => response.url().includes('/api/v1/customer/profile')
         && response.request().method() === 'GET',
@@ -1395,25 +1424,17 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
     const profilePhoneInput = page.locator('input[placeholder="مثال: 09117400281"]');
     const profileAddressInput = page.locator('textarea[placeholder="خیابان مهدیه، کوچه..."]');
     await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
-    const [initialMeResponse, initialProfileResponse, initialAddressesResponse] = await Promise.all([
-      initialMePromise,
-      initialProfileLoadPromise,
-      initialAddressesLoadPromise,
-    ]);
-    const initialMePayload = await initialMeResponse.json();
+    await Promise.all([initialProfileLoadPromise, initialAddressesLoadPromise]);
+    const initialAccountSnapshot = await readFreshCustomerAccountSnapshot();
     if (
-      initialProfileResponse.status() !== 200
-      || initialAddressesResponse.status() !== 200
-      || initialMePayload?.data?.role !== 'customer'
+      initialAccountSnapshot.meStatus !== 200
+      || !initialAccountSnapshot.customerRole
+      || initialAccountSnapshot.profileStatus !== 200
+      || initialAccountSnapshot.addressesStatus !== 200
+      || initialAccountSnapshot.profileName !== 'Local E2E Customer'
+      || initialAccountSnapshot.profilePhone !== phone
     ) {
-      throw new Error(`${browserName}: customer session/account hydration failed (me=${initialMeResponse.status()}, customerRole=${initialMePayload?.data?.role === 'customer'}, profile=${initialProfileResponse.status()}, addresses=${initialAddressesResponse.status()}).`);
-    }
-    const initialProfilePayload = await initialProfileResponse.json();
-    if (
-      initialProfilePayload?.data?.name !== 'Local E2E Customer'
-      || initialProfilePayload?.data?.phone !== phone
-    ) {
-      throw new Error(`${browserName}: initial customer profile API response did not match its synthetic fixture.`);
+      throw new Error(`${browserName}: fresh customer account snapshot failed (me=${initialAccountSnapshot.meStatus}, customerRole=${initialAccountSnapshot.customerRole}, profile=${initialAccountSnapshot.profileStatus}, addresses=${initialAccountSnapshot.addressesStatus}, profileFixtureMatches=${initialAccountSnapshot.profileName === 'Local E2E Customer'}, phoneFixtureMatches=${initialAccountSnapshot.profilePhone === phone}).`);
     }
     await page.waitForFunction(({ expectedPhone }) => {
       const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
@@ -1474,21 +1495,20 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
     );
     await page.goto(`${baseUrl}/account`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await profileNameInput.waitFor({ state: 'visible', timeout: 20000 });
-    const [profileLoadResponse, addressesLoadResponse] = await Promise.all([
-      profileLoadPromise,
-      addressesLoadPromise,
-    ]);
-    if (profileLoadResponse.status() !== 200 || addressesLoadResponse.status() !== 200) {
-      throw new Error(`${browserName}: customer account reload did not return successful profile and address responses.`);
+    await Promise.all([profileLoadPromise, addressesLoadPromise]);
+    const reloadedAccountSnapshot = await readFreshCustomerAccountSnapshot();
+    const backendProfileNameMatches = reloadedAccountSnapshot.profileName === updatedProfileName;
+    const backendProfilePhoneMatches = reloadedAccountSnapshot.profilePhone === phone;
+    const backendDefaultAddressMatches = Array.isArray(reloadedAccountSnapshot.addresses)
+      && reloadedAccountSnapshot.addresses.some((address) => address.addressLine === syntheticAddress && address.isDefault);
+    if (
+      reloadedAccountSnapshot.meStatus !== 200
+      || !reloadedAccountSnapshot.customerRole
+      || reloadedAccountSnapshot.profileStatus !== 200
+      || reloadedAccountSnapshot.addressesStatus !== 200
+    ) {
+      throw new Error(`${browserName}: fresh customer account reload failed (me=${reloadedAccountSnapshot.meStatus}, customerRole=${reloadedAccountSnapshot.customerRole}, profile=${reloadedAccountSnapshot.profileStatus}, addresses=${reloadedAccountSnapshot.addressesStatus}).`);
     }
-    const [profilePayload, addressesPayload] = await Promise.all([
-      profileLoadResponse.json(),
-      addressesLoadResponse.json(),
-    ]);
-    const backendProfileNameMatches = profilePayload?.data?.name === updatedProfileName;
-    const backendProfilePhoneMatches = profilePayload?.data?.phone === phone;
-    const backendDefaultAddressMatches = Array.isArray(addressesPayload?.data)
-      && addressesPayload.data.some((address) => address.address_line === syntheticAddress && address.is_default === true);
 
     await page.waitForFunction(({ expectedName, expectedPhone, expectedAddress }) => {
       const name = document.querySelector('input[placeholder="مثال: سینا الطافی"]');
