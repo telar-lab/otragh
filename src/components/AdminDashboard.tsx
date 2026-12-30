@@ -70,6 +70,7 @@ import {
   createCategory,
   createMenuItem,
   updateAdminSettings,
+  fetchAdminMenuItemDetails,
   updateCategory,
   updateMenuItem,
   uploadMedia,
@@ -84,7 +85,7 @@ import {
   updateAdminCustomer,
   type CustomerSegment,
 } from '../api/adminCustomers';
-import { buildAdminReorderContext } from '../api/adminReorderDraft';
+import { buildAdminReorderContext, reconcileReorderOptionSelection } from '../api/adminReorderDraft';
 import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
 import {
   createAdminOrder,
@@ -2895,24 +2896,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     const unavailable: string[] = [];
-    const reordered = sourceOrder.items.flatMap((item) => {
+    const reordered: OrderItem[] = [];
+    for (const item of sourceOrder.items) {
       if ((item.unrestorableOptionsCount ?? 0) > 0) {
         unavailable.push(`${item.name} (گزینه‌های قدیمی قابل بازیابی نیستند)`);
-        return [];
+        continue;
       }
       const menuItem = menuItems.find((candidate) => candidate.id === item.menuItemId);
       if (!menuItem || !menuItem.isAvailable || (menuItem.dailyStock !== undefined && menuItem.dailyStock <= 0)) {
         unavailable.push(item.name);
-        return [];
+        continue;
       }
+
+      let currentOptions = item.options ?? [];
+      if (isApiConnected) {
+        try {
+          const currentItem = await fetchAdminMenuItemDetails(item.menuItemId);
+          if (!currentItem.is_available || !currentItem.is_sellable_today) {
+            unavailable.push(`${item.name} (کالا دیگر قابل فروش نیست)`);
+            continue;
+          }
+          const reconciled = reconcileReorderOptionSelection(
+            currentOptions.map((option) => ({ optionId: option.optionId, valueId: option.valueId })),
+            currentItem.option_groups,
+          );
+          if (reconciled.errors.length > 0) {
+            unavailable.push(`${item.name} (گزینه‌ها تغییر کرده یا دیگر قابل انتخاب نیستند)`);
+            continue;
+          }
+          currentOptions = reconciled.options;
+        } catch {
+          unavailable.push(`${item.name} (اعتبارسنجی گزینه‌های فعلی از سرور ناموفق بود)`);
+          continue;
+        }
+      } else if (currentOptions.length > 0) {
+        unavailable.push(`${item.name} (اعتبارسنجی گزینه‌ها در حالت آفلاین ممکن نیست)`);
+        continue;
+      }
+
       const quantity = menuItem.dailyStock !== undefined
         ? Math.min(item.quantity, menuItem.dailyStock)
         : item.quantity;
       if (quantity < item.quantity) unavailable.push(`${item.name} (موجودی کافی نیست)`);
-      const options = item.options ?? [];
-      const optionDelta = options.reduce((sum, option) => sum + option.priceDelta, 0);
-      return [{ menuItemId: menuItem.id, name: menuItem.name, price: menuItem.price + optionDelta, quantity, unit: menuItem.unit, options }];
-    });
+      const optionDelta = currentOptions.reduce((sum, option) => sum + option.priceDelta, 0);
+      reordered.push({
+        menuItemId: menuItem.id,
+        name: menuItem.name,
+        price: menuItem.price + optionDelta,
+        quantity,
+        unit: menuItem.unit,
+        options: currentOptions,
+      });
+    }
 
     if (reordered.length === 0) {
       alert(`هیچ‌یک از اقلام سفارش «${sourceOrder.orderNumber}» در حال حاضر قابل سفارش نیست.`);
