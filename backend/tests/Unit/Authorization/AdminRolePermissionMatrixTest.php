@@ -93,10 +93,16 @@ class AdminRolePermissionMatrixTest extends TestCase
     public function cashier_and_customer_service_do_not_receive_sensitive_customer_financial_fields(): void
     {
         $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::Cashier, AdminPermission::CustomersView),
+        );
+        $this->assertFalse(
             AdminRolePermissionMatrix::allows(AdminRole::Cashier, AdminPermission::CustomersFinancialView),
         );
         $this->assertTrue(
             AdminRolePermissionMatrix::allows(AdminRole::CustomerService, AdminPermission::CustomersSupportView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::CustomerService, AdminPermission::CustomersView),
         );
         $this->assertFalse(
             AdminRolePermissionMatrix::allows(AdminRole::CustomerService, AdminPermission::CustomersFinancialView),
@@ -200,6 +206,73 @@ class AdminRolePermissionMatrixTest extends TestCase
                     $role->value.':'.$permission->value,
                 );
             }
+        }
+    }
+
+    #[Test]
+    public function scoped_read_permissions_do_not_grant_broad_customer_or_order_access(): void
+    {
+        $this->assertTrue(
+            AdminRolePermissionMatrix::allows(AdminRole::Cashier, AdminPermission::CustomersPosLookupView),
+        );
+        $this->assertTrue(
+            AdminRolePermissionMatrix::allows(AdminRole::Cashier, AdminPermission::OrdersCurrentShiftView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::Cashier, AdminPermission::CustomersView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::Cashier, AdminPermission::OrdersView),
+        );
+
+        $this->assertTrue(
+            AdminRolePermissionMatrix::allows(AdminRole::CustomerService, AdminPermission::OrdersSupportView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::CustomerService, AdminPermission::OrdersView),
+        );
+
+        $this->assertTrue(
+            AdminRolePermissionMatrix::allows(AdminRole::InventoryPurchasing, AdminPermission::OrdersFulfilmentView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::InventoryPurchasing, AdminPermission::OrdersView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::InventoryPurchasing, AdminPermission::CustomersView),
+        );
+
+        $this->assertTrue(
+            AdminRolePermissionMatrix::allows(AdminRole::Marketing, AdminPermission::MarketingConsentView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::Marketing, AdminPermission::CustomersView),
+        );
+        $this->assertFalse(
+            AdminRolePermissionMatrix::allows(AdminRole::Marketing, AdminPermission::OrdersView),
+        );
+    }
+
+    #[Test]
+    public function every_staff_role_can_manage_only_its_own_account_and_sessions(): void
+    {
+        foreach ([
+            AdminRole::Manager,
+            AdminRole::Accountant,
+            AdminRole::Cashier,
+            AdminRole::CustomerService,
+            AdminRole::InventoryPurchasing,
+            AdminRole::Marketing,
+            AdminRole::AuditorViewer,
+        ] as $role) {
+            $this->assertTrue(
+                AdminRolePermissionMatrix::allows($role, AdminPermission::AccountSelfManage),
+                $role->value.':account.self.manage',
+            );
+            $this->assertTrue(
+                AdminRolePermissionMatrix::allows($role, AdminPermission::AccountSessionsRevoke),
+                $role->value.':account.sessions.revoke',
+            );
         }
     }
 }

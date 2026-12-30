@@ -55,7 +55,8 @@ The route inventory below uses the following additional keys. These are part of 
 
 - Club/loyalty: `club.view`, `club.manage`, `club.vouchers.revoke`, `club.referrals.review`.
 - Discounts/legal: `discounts.view`, `discounts.manage`, `legal.view`, `legal.manage`, `legal.publish`.
-- Customer/finance: `customers.support.view`, `customers.financial.view`, `finance.reconciliation.view`.
+- Customer/finance: `customers.support.view`, `customers.pos_lookup.view`, `customers.financial.view`, `finance.reconciliation.view`.
+- Scoped order reads: `orders.current_shift.view`, `orders.support.view`, `orders.fulfilment.view`.
 - Order/communications: `orders.transition`, `invoices.view`, `communications.invoice.send`, `marketing.transactional_sms.send`.
 - Marketing/SMS: `marketing.templates.view`, `marketing.campaigns.preview`, `marketing.messages.view`.
 - Payment links/review: `payments.links.view`, `payments.links.create`, `payments.links.manage`, `payments.links.resend`, `payments.submissions.review`, `payments.submissions.view`.
@@ -75,7 +76,7 @@ Legend: **A** = allow by default; **R** = read-only; **S** = scoped to assigned 
 | Dashboard and operational reports | A | A/S | R/S | R/S | R/S | R/S | R/S | R/S |
 | Financial reports and statement view | A | R/S (summary only) | A/S | R/S (own shift only) | — | — | — | R/S |
 | Financial report export | A | — | A/S | — | — | — | — | R/S (separately granted) |
-| Order list/detail | A | A/S | R/S | A/S (own/current shift) | A/S | R/S (fulfillment subset) | — | R/S |
+| Order list/detail | A | A/S | R/S | S (current shift/register only) | S (support projection only) | S (fulfilment projection only) | — | R/S |
 | Create POS/order | A | A/S | A/S | A/S | — | — | — | — |
 | Edit unsettled order metadata | A | A/S | A/S (financially relevant fields audited) | S (own draft only) | — | — | — | — |
 | Cancel/void order | A | A/S (non-financial only) | A/S (document correction) | — | — | — | — | — |
@@ -83,7 +84,7 @@ Legend: **A** = allow by default; **R** = read-only; **S** = scoped to assigned 
 | Apply discount | A | A/S (policy limits) | A/S | S (bounded policy only) | — | — | — | — |
 | Register open/close | A | A/S | R/S | A/S (assigned register) | — | — | — | R/S |
 | Register cash adjustment/withdrawal | A | — | A/S (record/review) | — | — | — | — | R/S |
-| Customer profile view/update | A | A/S | A/S (minimum required fields) | A/S (minimum required fields) | A/S | — | R/S (consent-filtered) | R/S |
+| Customer profile view/update | A | A/S | A/S (minimum required fields) | S (POS lookup projection only) | S (support projection only) | — | R/S (consent-filtered fields only) | R/S |
 | Customer merge/archive | A | — | — | — | — | — | — | R/S |
 | Receipt view/create/allocate | A | R/S | A/S | A/S (current shift, allowed tender) | R/S (summary only) | — | — | R/S |
 | Receipt reversal | A (approval) | — | A (separate approver) | — | — | — | — | R/S |
@@ -102,6 +103,7 @@ Legend: **A** = allow by default; **R** = read-only; **S** = scoped to assigned 
 | Permission grant/revoke | A | — | — | — | — | — | — | R/S |
 | Audit log view | A | R/S (operational subset) | R/S (financial subset) | R/S (own actions) | R/S (own actions) | R/S (own actions) | R/S (own actions) | A/S |
 | Audit export | A | — | A/S (financial scope) | — | — | — | — | A/S (separately granted) |
+| Self account/session management | A | A/S (own account only) | A/S (own account only) | A/S (own account only) | A/S (own account only) | A/S (own account only) | A/S (own account only) | A/S (own account only) |
 
 This matrix is the proposed default, not an exhaustive route inventory. Before implementation, every route/controller/action, background job, webhook and internal service entry point must be mapped to one or more exact permission keys and record scopes. Any unmapped endpoint remains denied to non-owner roles until reviewed. UI action visibility must use the same permission keys but cannot override server denial.
 
@@ -109,7 +111,13 @@ This matrix is the proposed default, not an exhaustive route inventory. Before i
 
 - **S** never means all records. It means the active business membership plus explicit branch/register/record assignments.
 - Cashier POS, tender, register and shift actions are limited to the assigned open register; a UI-selected register is not authorization evidence.
-- Customer Service may see contact and order-support fields only; no receipt amount, tender, balance, refund or adjustment details unless a separate explicit permission is granted.
+- Customer Service uses customers.support.view and orders.support.view against dedicated redacted projections only; no receipt amount, tender, balance, refund or adjustment details unless a separate explicit permission is granted.
+- Cashier uses customers.pos_lookup.view and orders.current_shift.view against the minimum POS identity/lookup and assigned current-shift/register projections only. These permissions do not authorize the full customer or order endpoints.
+- Inventory/Purchasing uses orders.fulfilment.view against a fulfillment-only projection; no customer financial details or broad order history.
+- Broad customers.view and orders.view are reserved to Owner, Manager, Accountant and Auditor/Viewer, always within business/branch scope. Cashier, Customer Service, Inventory/Purchasing and Marketing must not receive these broad keys.
+- Marketing's marketing.consent.view is a consent/purpose-filtered capability, not a grant to read the general customer profile or order endpoints.
+- account.self.manage and account.sessions.revoke are self-only capabilities granted to every staff role; they never grant user-list or other-user session access.
+- Payment-link create/manage/resend remain Owner-only in the first release until ownership, register scope, audit and idempotent approval rules are implemented.
 - Marketing sees only consent-valid, purpose-compatible customer fields. Campaign send permission is independent from template/campaign edit permission.
 - Accountant access to financial records is scoped to the business/branches assigned and does not imply user management, security settings or marketing.
 - Auditor is read-only. Export is a separate capability because read access does not imply bulk data extraction.
@@ -150,7 +158,7 @@ Verified from `backend/routes/api.php` on Develop. All paths below are under `/a
 | POST /legal/documents, PATCH /legal/documents/{document} | AdminLegalDocumentController@store/update | `legal.manage` |
 | POST /legal/documents/{document}/publish | AdminLegalDocumentController@publish | `legal.publish` |
 | GET /consents | AdminConsentController@index | `marketing.consent.view` |
-| GET /customers, /customers/{customer}, /customers/{customer}/orders | AdminCustomerController index/show/orders | `customers.view` |
+| GET /customers, /customers/{customer}, /customers/{customer}/orders | AdminCustomerController index/show/orders | `customers.view` only (Owner/Manager/Accountant/Auditor); narrow roles remain denied until separate redacted projections exist |
 | POST /customers | AdminCustomerController@store | `customers.create` |
 | PATCH /customers/{customer} | AdminCustomerController@update | `customers.update` |
 | DELETE /customers/{customer} | AdminCustomerController@destroy | `customers.archive` |
@@ -180,7 +188,7 @@ Verified from `backend/routes/api.php` on Develop. All paths below are under `/a
 | GET /retention-policy | AdminRetentionPolicyController@show | `data.retention.view` |
 | PATCH /retention-policy | AdminRetentionPolicyController@update | `data.retention.manage` |
 | POST /orders | AdminOrderController@store | `orders.create` + `pos.sell` when source is POS |
-| GET /orders, /orders/summary, /orders/{order}, /orders/{order}/invoice | AdminOrderController read actions | `orders.view` (financial fields additionally require scoped financial read) |
+| GET /orders, /orders/summary, /orders/{order}, /orders/{order}/invoice | AdminOrderController read actions | `orders.view` only (Owner/Manager/Accountant/Auditor; financial fields additionally require scoped financial read) |
 | PATCH /orders/{order} | AdminOrderController@update | `orders.update_unsettled` or `adjustments.create` according to effective financial state |
 | POST /orders/{order}/transitions | AdminOrderController@transitions | `orders.transition` with transition-specific policy |
 | POST /orders/{order}/void | AdminOrderController@void | `orders.void`; refund/credit remain separate workflows |
@@ -306,3 +314,15 @@ Implementation sequence after ADR approval:
 ## 11. Safety
 
 No Production role changes, user grants, financial operations, real customer-data exports, campaign sends or historical backfills are part of this ADR. Production remains FROZEN / NO TOUCH.
+
+### Narrow projection endpoints required before scoped role activation
+
+The existing broad Admin endpoints return full customer/order resources and must remain restricted to customers.view / orders.view. The scoped permissions above are not an alias for those routes. Before a narrow role is allowed into the API, add dedicated endpoints and resources such as:
+
+- GET /customers/pos-lookup → customers.pos_lookup.view (minimal identity and POS lookup fields only).
+- GET /customers/support and GET /customers/{customer}/support → customers.support.view (contact, consent and support-safe fields only).
+- GET /orders/current-shift → orders.current_shift.view (assigned open register/current shift only).
+- GET /orders/support → orders.support.view (support-safe order state and fulfillment context only).
+- GET /orders/fulfilment → orders.fulfilment.view (items, preparation and delivery data only; no payment/receipt/balance fields).
+
+These are proposed routes, not existing endpoints. No route should accept these scoped permissions until its dedicated DTO, record scope and direct API allow/deny tests are merged. Existing broad endpoints remain default-deny for narrow roles.
