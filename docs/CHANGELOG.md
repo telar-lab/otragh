@@ -1,4 +1,11 @@
 
+## Unreleased — Finance UX protocol and E2E diagnostics update (2026-12-30)
+
+- PR #431 merged the task-based finance UX validation protocol at `a0454fa7e7f3c8c9bcec7e4bdad616b3b5dc1500`; exact-head Backend Quality #52755799325 passed. Human participant research remains outstanding.
+- PR #430 local Admin SPA E2E now emits local API exception diagnostics on failure; latest observed head `5f8a490e81b3cb50ad905d3784101d4800f28059`, browser E2E #52756541129 and Backend Quality #52756541208 in progress.
+- PR #433 adds typed Admin permission/role catalogs and default role matrix; latest observed head `a13dc74c87ba18a946090bbb8bb051ac46e61a32`, Backend Quality #52756672581 in progress.
+
+
 ## Unreleased — RBAC design and Browser E2E foundation (2026-12-30)
 
 - PR #427 merged ADR-021 RBAC design at `e6e3ea24218c0327a2d764c375ed10fbb351da05`; exact-head Backend Quality #52755654216 passed. The design includes the proposed role-permission matrix and full current Admin API route/controller mapping. Runtime RBAC is not yet implemented.
