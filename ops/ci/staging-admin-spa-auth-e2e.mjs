@@ -461,7 +461,7 @@ async function verifyPosReorder(page, browserName) {
   await region.waitFor({ state: 'visible', timeout: 20000 });
 
   const rawOrderNumber = String(sourceOrder.order_number);
-  const persianOrderNumber = rawOrderNumber.replace(/\\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+  const persianOrderNumber = rawOrderNumber.replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
   await page.waitForFunction(({ raw, persian }) => {
     const text = document.querySelector('[role="region"][aria-label="سوابق فروش و فاکتورها"]')?.innerText || '';
     return text.includes(raw) || text.includes(persian);
