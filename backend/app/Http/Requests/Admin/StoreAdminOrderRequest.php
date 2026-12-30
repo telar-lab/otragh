@@ -33,7 +33,6 @@ class StoreAdminOrderRequest extends FormRequest
             'delivery_fee' => ['sometimes', 'integer', 'min:0'],
             'delivery_type' => ['sometimes', Rule::in(['pickup', 'delivery'])],
             'packaging_type' => ['sometimes', Rule::in(['none', 'simple', 'special'])],
-            'packaging_fee' => ['sometimes', 'integer', 'min:0'],
             'delivery_address' => ['required_if:delivery_type,delivery', 'array'],
             'delivery_address.label' => ['sometimes', 'nullable', 'string', 'max:120'],
             'delivery_address.recipient_name' => ['required_if:delivery_type,delivery', 'string', 'max:120'],
