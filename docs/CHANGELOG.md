@@ -1,6 +1,4 @@
-# Changelog — 2026-12-31
-
-## Admin invoice SMS guard and FakeSmsProvider Browser E2E — PR #469
+# Admin invoice SMS guard and FakeSmsProvider Browser E2E — PR #469
 - Added Local CI-only Browser E2E coverage for invoice SMS through the Admin UI and FakeSmsProvider in Chromium and Firefox.
 - Verified `status=sent`, invoice SMS state/count, zero cost, `fake-*` provider message ID, no campaign association, safe invoice body, and visible success state.
 - Fixed Admin invoice preview to hide the SMS action for `cancelled` and `voided` invoices; after voiding a synthetic order, both browsers confirmed the CTA is absent after reload.
