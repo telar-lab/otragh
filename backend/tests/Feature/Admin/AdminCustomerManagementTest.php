@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\SalesChannel;
+use App\Models\StoreSetting;
 use App\Models\User;
 use Database\Seeders\SalesChannelSeeder;
 use Illuminate\Support\Str;
@@ -532,10 +533,7 @@ class AdminCustomerManagementTest extends ApiTestCase
         $this->assertContains($stale75->id, $churnIds);
         $this->assertContains($stale120->id, $churnIds);
         $this->assertNotContains($recent->id, $churnIds);
-        $this->assertSame([$stale75->id, $stale120->id], array_values(array_intersect(
-            [$stale75->id, $stale120->id],
-            $churnIds,
-        )));
+        $this->assertSame([$stale75->id, $stale120->id], $churnIds);
         $this->assertSame(60, $settings->fresh()->customer_churn_days);
     }
 
