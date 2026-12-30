@@ -2059,3 +2059,11 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - #378 remains open; PR #392 adds API create/persistence regression coverage; exact-head CI #52702346037 passed and it merged at `f52fa382a795be1d660368be27b91dacf8ef796f`.
 - #381 root cause was a test checking document scrolling instead of the Admin page shell. PR #391 updates the test to check <main> and reacquire live geometry; exact-head CI #52702478930 passed and it merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. Post-merge Backend quality #52702880867 is in progress. Trusted Staging Admin SPA E2E #52702880862 failed only at Firefox desktop horizontal mouse-drag after Chromium desktop/mobile table checks and Chromium authenticated Admin login passed; PR #395 updates the Firefox interaction path.
 - No Staging release/deployment or Production mutation.
+
+## 2026-12-31 — Continuity, Sprint and Regression refresh
+
+- Updated canonical handoff with current Develop/Staging SHAs and divergent compare (986 ahead / 143 behind; merge base unchanged).
+- Recorded closed Local E2E slices: Payment Link Fake Callback (#458/#463), invoice SMS FakeSmsProvider (#468/#469), catalog CRUD/availability (#471/#472/#473), including exact post-merge evidence.
+- Recorded active POS UI invoice/draft workflow (#474/#476) as NOT ACCEPTED: Backend Quality failed at npm production dependency audit (1 high severity); Local Browser run was in progress at the last observation.
+- Added POS-UI-01 QC matrix with pending status; no Staging behavioral acceptance is claimed.
+- Reaffirmed Sprint 0 NOT ACCEPTED, RBAC/finance sprint dependencies, owner-controlled Staging gate, and Production FROZEN / NO TOUCH.
