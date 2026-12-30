@@ -1430,3 +1430,16 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 ### Release boundary
 - Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging dispatch, deployment, migration or behavioral QC has occurred.
 - Production and `deploy/production` remain **FROZEN / NO TOUCH**. No real payment/refund, SMS/campaign send or historical backfill.
+
+
+## Latest regression root cause and parallel Sprint 1 slices — 2026-12-30 13:45 UTC
+
+- PR #438 merged to Develop at 8bc506e562fb6fe7f5259a53790e9bfa37825b53: business-scoped permission middleware/alias foundation. No current Admin route has been switched to it.
+- PR #440 / #372 Phase 2B: audited role grant/revoke + explicit Owner bootstrap command. Latest head 4b77bd3e212fd8b2800ad10aa3e72dbd58afee70; exact-head Backend Quality #52762693408 running. Security review identified a last-owner concurrency race; service now locks the shared Business row before membership changes and a sequential retention test proves one active Owner remains. The bootstrap command is dry-run by default and has not been executed. CI must pass before merge.
+- PR #441 / #372 Phase 2A: scoped customer/order read permissions and role defaults. Latest head 68e76caf59981035d966daff19d69f7a1b8f0a9b; exact-head Backend Quality #52762545525 running. It removes broad customer/order reads from narrow roles and defines proposed redacted projection endpoints; no runtime route access is granted.
+- PR #443 / #192: duplicate Admin login success navigation guard. Latest head 63ebdf7a92cfe2c45a03b9dbda8b7c98bf291f97; Backend Quality #52762624822 running. Firefox trace proved POS pushState succeeds, then a later second AuthModal success callback replaces path with /admin. The fix blocks duplicate manual/automatic submission during the 400ms success hand-off and retains the attempt key until reset.
+- PR #430 / #192: current Local E2E evidence on head 383fccf8dac10e351c31c90751fbe6e73d17d8f9, run #52761040475 failed in Firefox only. Chromium Reorder/workspace/scroll/logout scenarios all passed. Firefox trace: pushState /admin/pos → approutechange /admin/pos → replaceState /admin → approutechange /admin; root cause is duplicate AuthModal success, not route listener. Rerun after #443 merge.
+- PR #432 docs head 486b11c77e4ed8f56ba6a2ff04fca23ae601a24a; exact-head Backend Quality #52761188106 SUCCESS. A new snapshot update will trigger fresh CI.
+- PR #436 and #437 merged and exact-head quality passed; PR #433 RBAC Phase1 merged and quality passed. #372 remains OPEN until Phase2 scoped projections, audited lifecycle, route enforcement and separation-of-duties complete.
+- #270 CLOSED; #382 OPEN for mock/Staging retry acceptance; #378 OPEN pending Reorder cross-browser and staging version gate; #192 OPEN pending full critical workflow coverage; #33 OPEN release/QC.
+- No Staging deployment. Production FROZEN / NO TOUCH.
