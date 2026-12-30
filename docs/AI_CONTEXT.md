@@ -1,3 +1,28 @@
+## آخرین تحویل Otragh — 2026-12-30 15:31 UTC
+
+- **Develop HEAD:** f16002cfc132c54b02e93b50e67d9f385e009be2؛ PR #448 با موفقیت ادغام شد.
+- **PR #448 exact-head:** ee6caba10b921548e9d21e9e19654499da85c43f. Backend Quality #52779986519 PASS؛ Local Browser E2E #52779986488 PASS در Chromium و Firefox؛ Staging Auth harness #52779986501 PASS؛ hosted-runner policy #52779986611 PASS.
+- **Post-merge Develop:** Backend Quality #52780737185 PASS؛ Local Browser E2E #52780737070 PASS در Chromium و Firefox؛ Staging Auth harness #52780737183 PASS؛ hosted-runner policy #52780737192 PASS.
+- Backend در exact-head و post-merge: 508 تست / 3,292 assertions؛ MySQL/InnoDB gates نیز PASS: idempotency storage 4/22، receipt concurrency 1/11، payment reservation 1/9، Owner revocation 1/5، session persistence 2/14. مجموع این مجموعه‌ها: 517 تست و 3,353 assertions.
+- Browser E2E هر دو مرورگر: سه POS tab و Draft recovery، Reorder و option/fulfillment fidelity، پرونده 360 درجه، پیش‌نمایش حرارتی فاکتور، lost-response receipt retry با همان idempotency key و دقیقاً یک Receipt/Allocation فعال، scroll و recovery/cleanup نشست PASS.
+- Staging authenticated Chromium/Firefox در PR context عمداً SKIPPED است؛ harness syntax/policy موفق بودن به‌معنی Staging behavioral acceptance نیست.
+- PR #447 در بررسی زنده برخلاف Snapshot قبلی OPEN/DRAFT بود؛ به‌عنوان مسیر superseded بسته شد و هیچ Commit آن ادغام نشد. مسیر canonical #448 است.
+- Issueها: #269 OPEN (باقی‌مانده: submit-success draft cleanup، cap/TTL/warnings، workspace sectionهای غیر-POS، corruption/expiry و Staging QC)؛ #270 CLOSED؛ #358 OPEN؛ #360 OPEN؛ #364 CLOSED (ADR-020، طراحی نه ledger runtime)؛ #367 CLOSED (پس از #363 revalidation لازم)؛ #372 OPEN (Phase 1/2/2A/3/4A merged؛ write path، projection، route enforcement، multi-branch، SoD و UI business context باقی)؛ #373 OPEN؛ #374 CLOSED؛ #376 OPEN؛ #378 OPEN (Local Chromium/Firefox PASS، Staging version gate باقی)؛ #381 CLOSED؛ #382 OPEN (backend fingerprint/concurrency و Local retry دو مرورگر PASS؛ post-merge CI PASS، Mock/Staging acceptance باقی)؛ #192 و #33 OPEN.
+- **ممیزی وزنی 12 Workstream:** پیاده‌سازی **67.5%**؛ پذیرش مبتنی بر شواهد **55.8%**. روش: میانگین حسابی هم‌وزن همان 12 Issue در گزارش canonical؛ تخمین محافظه‌کارانه بر اساس Acceptance، نه خطوط کد یا تعداد PR. این عدد دامنه Admin/Finance است، نه درصد کل محصول Otragh؛ همچنین به معنی پذیرش Sprint 0 یا Staging نیست.
+- Breakdown پیاده‌سازی/پذیرش: #269 75/65، #270 100/100، #358 70/30، #360 0/0، #367 100/85، #372 70/40، #373 15/0، #374 100/100، #376 0/0، #378 90/75، #381 100/100، #382 90/75.
+- **پنج شاخه canonical:** main 6667cbd6a646752f4693eef88d5e6910615ce863؛ develop f16002cfc132c54b02e93b50e67d9f385e009be2؛ deploy/frontend eaf49a524fa6bbfb6c2e0cd4daf842338d518150؛ deploy/staging و deploy/production هر دو 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0.
+- Branch comparison: develop نسبت به deploy/staging و deploy/production دارای 964 commit جلو و 143 عقب است (diverged)؛ main نسبت به develop دارای 839 جلو و 30 عقب است؛ deploy/frontend با develop common ancestor ندارد. هیچ merge مستقیم یا sync بین این شاخه‌ها انجام نشود.
+- Staging manifest همچنان source d00fe3924e74dfe21c14129ae89a64cd772fa9f2 / build #52346956274 با built_at برابر 2026-12-28 است. هیچ Staging dispatch/deploy/migration/QC در این نوبت انجام نشده است. Production و deploy/production همچنان **FROZEN / NO TOUCH**.
+- Branch protection روی پنج شاخه غیرفعال است؛ این وضعیت باید به‌عنوان governance exception ثبت بماند، نه اینکه enforcement ادعا شود.
+
+### ترتیب اجرایی بعدی
+1. تکمیل #192: customer login، guest-cart merge، checkout exactly-once، payment-link/callback با Sandbox/Mock، SMS Mock و warm-profile Firefox transition.
+2. تکمیل #372: propagation در write path، scoped customer/order projections، route/service allow/deny، business/branch/register scope، separation-of-duties و Admin business-context UI؛ bootstrap Owner همچنان dry-run و اجرا‌نشده.
+3. سپس #360 → #376 → #363 → #367 revalidation → #373/#362 → #368.
+4. Sprint 2: #366 → #374 و #358 → #359؛ Sprint 3: #370 → #369؛ Sprint 4: #371؛ Sprint 5: #352 و پذیرش نهایی #192/#33.
+5. Staging فقط از Release Gate #33، پس از package identity، exact-SHA preflight، مجوز مالک و QC نسخه هم‌تراز. Production فقط با مجوز صریح جداگانه؛ تا آن زمان FROZEN.
+
+---
 ## Latest Otragh handoff — 2026-12-30 12:50 UTC
 
 - Develop HEAD: `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf` (PR #424 merged).
