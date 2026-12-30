@@ -1,19 +1,19 @@
-## وضعیت اجرایی معتبر — 2026-12-30 (پس از ادغام PR #402؛ اصلاح بعدی #404 در انتظار CI)
+## وضعیت اجرایی معتبر — 2026-12-30 (پس از ادغام PR #404)
 
-**Develop head:** `7c6cfa92fd544888e15abd70746e28f44f43bd05`  
+**Develop head:** `53d202462c378dd670655c6421ec8d47ec44d422`  
 **Sprint 0:** در حال اجرا؛ هنوز پذیرفته نشده است.  
 **برآورد پیشرفت پیاده‌سازی:** حدود **52%** (تخمین وزنی ۱۲ Workstream؛ نه درصد تست یا کد).  
 **برآورد پذیرش مبتنی بر شواهد:** حدود **48%**؛ مسیرهای مالی، RBAC، گزارش شیفت و چند E2E هنوز باقی است.
 
 ### وضعیت Issueها
 - **#381 — CLOSED / COMPLETED:** Post-merge Staging E2E run #52703839904 موفق؛ Chromium desktop/mobile و Firefox desktop، احراز هویت، workspace tabs، horizontal pan، scrollbar sync و page-level vertical scroll همگی PASS.
-- **#378 — OPEN / حدود 75% پیاده‌سازی:** snapshot آدرس/نوع تحویل/بسته‌بندی، تعرفهٔ بسته‌بندی سمت سرور، اعتبارسنجی گزینه‌ها و fail-closed برای schedule/notes غیرقابل‌بازیابی پیاده شده‌اند. E2E واقعی Reorder هنوز پذیرش نشده است.
+- **#378 — OPEN / حدود 80% پیاده‌سازی:** snapshot آدرس/نوع تحویل/بسته‌بندی، تعرفهٔ بسته‌بندی سمت سرور، اعتبارسنجی گزینه‌ها، fail-closed برای schedule/notes و hydration مشتری خارج از صفحهٔ جاری پیاده شده‌اند. E2E واقعی Reorder هنوز پذیرش نشده است.
 - **#269 — 75%، #270 — 65%، #358 — 70%، #360 — 0%، #367 — 60%، #372 — 0%، #373 — 15%، #374 — 50%، #376 — 15%، #382 — 100% (merged).**
 
 ### PRهای مهم
-- ادغام‌شده: **#383، #387، #389، #391، #392، #395، #396، #397، #398، #399، #400، #402**.
-- **#404 OPEN:** اصلاح واقعی hydration مشتری در Reorder؛ اگر مشتری در صفحهٔ فعلی collection/pagination نیست، با ID از API خوانده می‌شود و در صورت شکست، Reorder متوقف می‌شود. Exact-head frontend/backend quality در حال اجرا؛ E2E harness PASS.
+- ادغام‌شده: **#383، #387، #389، #391، #392، #395، #396، #397، #398، #399، #400، #402، #404**.
 - #401 و #394 به‌عنوان مسیرهای superseded بسته شدند؛ #380 نیز مسیر مستنداتی قدیمی و superseded است؛ #353 بدون merge بسته شده است.
+- PR مستندات #403 باز است و وضعیت فعلی را در Notion و GitHub همگام می‌کند.
 
 ### شواهد و رگرسیون
 - #381: run #52703839904 — SUCCESS.
@@ -22,8 +22,9 @@
 - #400: exact-head run #52707583164 — SUCCESS؛ post-merge run #52707983328 — SUCCESS.
 - #399: exact-head CI #52708108580 — SUCCESS؛ اولین trusted Staging E2E run #52708909776 به‌دلیل نبود menu item قابل‌فروش با option فعال در Staging متوقف شد. Workspace tabs PASS بود و هیچ سفارش/پرداختی در آن اجرا ساخته نشد.
 - #402: exact-head Backend quality #52709624424 — SUCCESS؛ E2E harness #52709624425 — SUCCESS؛ PR ادغام شد.
-- Trusted run پس از #402، یعنی #52710056059، workspace tabs را PASS کرد و fixture مصنوعی مشتری/کالا و یک سفارش unpaid را ساخت و لغو کرد؛ سپس در انتظار نمایش مشتری در collection فعلی UI timeout شد. **هیچ پرداخت، SMS یا refund اجرا نشد.** این شکست نشان‌دهندهٔ یک شکاف واقعی pagination/hydration بود، نه شکست داده یا پرداخت.
-- #404 برای رفع همین شکاف ثبت شده است. Trusted E2E باید پس از ادغام #404 دوباره اجرا شود؛ نتیجهٔ Reorder هنوز پذیرش نشده است.
+- Trusted run #52710056059 پس از #402، fixture مصنوعی مشتری/کالا و یک سفارش unpaid را ساخت و لغو کرد؛ workspace tabs PASS بود اما نمایش مشتری در collection فعلی UI timeout شد. هیچ پرداخت، SMS یا refund اجرا نشد.
+- #404: exact-head quality #52710633101 — SUCCESS؛ PR ادغام شد. Reorder اکنون مشتری را در صورت نبودن در collection صفحه‌بندی‌شده با ID از API hydrate می‌کند و در صورت شکست fail-closed است.
+- پس از #404، trusted Backend quality #52711098686 در حال اجرا و Staging Admin SPA E2E #52711098747 در صف/در حال اجرا است. پذیرش #378 منوط به PASS کامل Chromium و Firefox است.
 
 ### مرز انتشار و داده
 - **Staging release/deployment نهایی انجام نشده و تا تکمیل همه Issueها، Sprintها و PRهای لازم متوقف است.**
