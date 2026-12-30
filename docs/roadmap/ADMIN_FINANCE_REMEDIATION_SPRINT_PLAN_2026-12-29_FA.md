@@ -1,3 +1,15 @@
+## Superseding Sprint 0 acceptance snapshot — 2026-12-30 19:43 UTC
+
+- PR #463 code/test baseline: `1a0704d0bcc5c35e281c4fa487118ae113c5253a`.
+- Backend Quality #52825347027: PASS (28/28).
+- Local Browser E2E #52825346887: PASS در Chromium و Firefox؛ Fake Payment Link callback success، authoritative paid state، Admin/public consistency و replay exactly-once همگی PASS؛ amount_changed نیز PASS.
+- Staging Auth harness #52825346866: PASS، اما credentialed Staging job اجرا نشد؛ بنابراین هیچ ادعای Staging business QC یا deployment نداریم.
+- GitHub-hosted runner policy enforcement در Browser job PASS.
+- Token redaction برای public Payment Link path diagnostics اعمال شده است.
+- #458 هنوز باز می‌ماند تا post-merge Develop Backend Quality، Browser E2E و Staging Auth harness روی exact merge SHA تأیید شوند. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ هیچ Release یا Staging/Production اقدام نشده است.
+
+---
+
 ## تکمیل کنترل Privacy برای Browser E2E — 2026-12-30 19:38 UTC
 
 - ممیزی post-merge E2E یک شکاف diagnostics را آشکار کرد: URL path عمومی Payment Link می‌تواند حاوی opaque token باشد و در failure trace ثبت شود.
