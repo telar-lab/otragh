@@ -965,15 +965,23 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   });
   await dossierHeading.waitFor({ state: 'visible', timeout: 15000 });
 
-  await page.getByText(fixture.customerName, { exact: true }).last().waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByText(fixture.customerPhone, { exact: true }).last().waitFor({ state: 'visible', timeout: 10000 });
+  const dossier = page.locator('div.fixed.inset-0').filter({ has: dossierHeading }).last();
+  await dossier.waitFor({ state: 'visible', timeout: 10000 });
+  const dossierText = await dossier.innerText();
+  if (!dossierText.includes(fixture.customerName) || !dossierText.includes(fixture.customerPhone)) {
+    throw new Error(`${browserName}: customer dossier did not display the matching synthetic customer identity.`);
+  }
 
-  await page.getByText('مجموع مبلغ فاکتورها', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByText('پرداخت قطعی', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
-  await page.getByText('مانده بدهی', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  await dossier.getByText('مجموع مبلغ فاکتورها', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  await dossier.getByText('پرداخت قطعی', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  await dossier.getByText('مانده بدهی', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
 
   await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
-  await page.getByText(fixture.orderNumber, { exact: false }).last().waitFor({ state: 'visible', timeout: 15000 });
+  const persianOrderNumber = fixture.orderNumber.replace(/\\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+  await page.waitForFunction(({ raw, persian }) => {
+    const text = document.body.innerText;
+    return text.includes(raw) || text.includes(persian);
+  }, { raw: fixture.orderNumber, persian: persianOrderNumber }, { timeout: 15000 });
 
   await page.getByRole('button', { name: 'دریافت‌ها و تسویه', exact: true }).click();
   await page.waitForTimeout(300);
@@ -991,7 +999,7 @@ async function verifyCustomerDossier(page, browserName, fixture) {
     noCustomerOrFinancialMutation: true,
   }));
 
-  const closeDossier = page.locator('div.fixed.inset-0').filter({ has: dossierHeading }).getByRole('button').first();
+  const closeDossier = dossier.getByRole('button').first();
   await closeDossier.click().catch(() => {});
 }
 
