@@ -31,7 +31,7 @@ class FakePaymentLinkCallbackTest extends ApiTestCase
     {
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
-        $token = 'FakePayLinkToken123456789';
+        $token = 'FakePayLinkToken12345678';
         $this->createActiveLink($order, $token, $admin);
 
         $started = $this->postJson('/api/v1/payment-links/'.$token.'/payments')
@@ -131,7 +131,7 @@ class FakePaymentLinkCallbackTest extends ApiTestCase
     {
         $admin = User::factory()->admin()->create();
         $order = $this->createUnpaidOrder();
-        $token = 'FakeAmountChangeToken123456';
+        $token = 'FakeAmountToken123456789';
         $this->createActiveLink($order, $token, $admin);
 
         $started = $this->postJson('/api/v1/payment-links/'.$token.'/payments')
