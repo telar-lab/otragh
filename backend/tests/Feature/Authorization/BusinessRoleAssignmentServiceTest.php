@@ -133,6 +133,41 @@ class BusinessRoleAssignmentServiceTest extends TestCase
         app(BusinessRoleAssignmentService::class)->revokeRole($target, $owner, $actor, 'Attempt to remove final owner');
     }
 
+    public function test_business_keeps_one_active_owner_after_sequential_owner_revocations(): void
+    {
+        $this->seed(RbacSeeder::class);
+        $business = $this->business('rbac-owner-retention');
+        $actor = User::factory()->create(['role' => UserRole::Admin]);
+        $actorMembership = $this->membership($business, $actor, 'manager');
+        $rolesAssign = Permission::query()->where('key', 'roles.assign')->firstOrFail();
+        $actorMembership->roles()->firstOrFail()->permissions()->attach($rolesAssign->id);
+
+        $firstOwner = $this->membership($business, User::factory()->create(['role' => UserRole::Admin]), 'owner');
+        $secondOwner = $this->membership($business, User::factory()->create(['role' => UserRole::Admin]), 'owner');
+        $ownerRole = StaffRole::query()->where('key', 'owner')->firstOrFail();
+        $service = app(BusinessRoleAssignmentService::class);
+
+        $this->assertTrue($service->revokeRole($firstOwner, $ownerRole, $actor, 'Remove first owner'));
+
+        try {
+            $service->revokeRole($secondOwner, $ownerRole, $actor, 'Attempt to remove final owner');
+            $this->fail('The last active Owner must not be revoked.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('role', $exception->errors());
+        }
+
+        $this->assertSame(
+            1,
+            BusinessMembership::query()
+                ->where('business_id', $business->id)
+                ->where('status', 'active')
+                ->whereNotNull('activated_at')
+                ->whereNull('suspended_at')
+                ->whereHas('roles', static fn ($query) => $query->where('staff_roles.key', 'owner'))
+                ->count(),
+        );
+    }
+
     public function test_role_audit_records_cannot_be_updated_or_deleted(): void
     {
         $this->seed(RbacSeeder::class);
