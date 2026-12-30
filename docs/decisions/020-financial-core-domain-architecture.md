@@ -166,6 +166,29 @@ sequenceDiagram
 | `Refund` (not yet implemented) | Actual returned money | Count only completed events, linked to source settlement and tender |
 | `RegisterShift` | Opening/counting/closing record | Must be explicitly linked to each collection/outflow event |
 
+
+## 3.8 Proposed source-to-ledger posting map (illustrative, not yet enabled)
+
+The mapping below defines the minimum accounting intent to validate with an accountant before implementing JournalEntry posting. Account codes and tax treatment are deliberately symbolic.
+
+| Source event | Debit | Credit | Posting boundary |
+|---|---|---|---|
+| Invoice issued | Accounts Receivable (effective invoice total) | Sales Revenue (net of discount), Delivery/Service Revenue, Output Tax Payable as applicable | Post once per invoice version; discount is contra-revenue or embedded in net sales per approved policy |
+| Verified gateway settlement | Gateway Clearing / Bank | Accounts Receivable | Only after provider Verify confirms exact amount |
+| Immediate POS cash tender | Cash Drawer | Accounts Receivable | Only when an operator confirms cash receipt and an open register shift is linked |
+| Immediate POS card-reader tender | POS Clearing | Accounts Receivable | Operator-confirmed tender; do not claim terminal integration |
+| Snappfood/platform settlement | Platform Clearing | Accounts Receivable | Separate provider/platform receivable and settlement reconciliation |
+| Allocated manual customer receipt | Cash Drawer / POS Clearing / Other Clearing by receipt tender | Accounts Receivable | Receipt is counted once; child allocation Payment rows are subledger links only |
+| Unallocated manual receipt | Cash Drawer / POS Clearing / Other Clearing | Customer Advances / Unallocated Customer Credit | Do not reduce invoice AR until a separate allocation event |
+| Allocation of prior customer credit | Customer Advances / Unallocated Customer Credit | Accounts Receivable | No second cash movement |
+| Completed refund | Refunds / Customer Credit liability / contra-revenue per approved policy | Cash Drawer / POS Clearing / Bank / Gateway Clearing | Only completed actual refund; link source settlement and current refund shift |
+| Receipt reversal without money returned | Accounts Receivable or Customer Advances, depending original allocation | Reverse original allocation posting | No cash outflow unless a separate Refund event proves money was returned |
+| Invoice void before settlement | Reverse original AR/revenue/tax posting | Reverse original AR/revenue/tax posting | Inventory/coupon reversal is separate; no refund is implied |
+| Financial debit/credit adjustment | AR and relevant revenue/tax/expense accounts | Corresponding balancing account | New immutable adjustment; never rewrite source invoice or Payment |
+| COGS recognition (future inventory phase) | Cost of Goods Sold | Inventory Asset | Only after recipe/stock valuation and cost-layer policy are implemented |
+
+This table is a target accounting map, not an instruction to create these accounts or post them in the current application. Exact recognition timing, tax, returns, delivery/packaging and refund account selection require explicit policy.
+
 ## 4. Core invariants
 
 1. A posted financial source event has a stable identity, source type/id/version, effective time, recorded time, actor, currency, amount and audit trail.
