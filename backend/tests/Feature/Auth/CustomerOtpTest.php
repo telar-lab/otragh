@@ -439,5 +439,4 @@ class CustomerOtpTest extends ApiTestCase
             'X-Debug-Token' => 'local-e2e-only-debug-token',
         ])->assertNotFound();
     }
-
 }
