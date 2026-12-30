@@ -280,22 +280,57 @@ async function verifyWorkspaceTabNavigation(page, name) {
   // seed isolated POS drafts. No order is submitted by this workspace check.
   const me = await stagingApi(page, 'GET', '/api/v1/me');
   const adminUserId = String(me.user?.id ?? me.id ?? '');
-  const customerResponse = await stagingApi(page, 'GET', '/api/v1/admin/customers?per_page=100&page=1');
   const menuResponse = await stagingApi(page, 'GET', '/api/v1/admin/menu/items?per_page=100&page=1');
-  const draftCustomers = (Array.isArray(customerResponse) ? customerResponse : [])
-    .filter((customer) => customer?.id && customer?.name);
   const draftItems = (Array.isArray(menuResponse) ? menuResponse : [])
     .filter((item) => item?.id && item?.name);
-  const uniqueCustomers = [...new Map(draftCustomers.map((customer) => [String(customer.id), customer])).values()].slice(0, 3);
   const uniqueItems = [...new Map(draftItems.map((item) => [String(item.id), item])).values()].slice(0, 3);
-  if (!adminUserId || uniqueCustomers.length !== 3 || uniqueItems.length !== 3) {
-    throw new Error(`${name}: workspace draft isolation requires an authenticated Admin and three distinct customer/catalog records.`);
+  if (!adminUserId || uniqueItems.length !== 3) {
+    throw new Error(`${name}: workspace draft isolation requires an authenticated Admin and three catalog items.`);
+  }
+
+  const workspaceCustomers = [];
+  for (let index = 1; index <= 3; index += 1) {
+    const customerName = `Otragh Workspace E2E Customer ${index}`;
+    const search = await stagingApi(
+      page,
+      'GET',
+      `/api/v1/admin/customers?search=${encodeURIComponent(customerName)}&per_page=20`,
+    );
+    let customer = (Array.isArray(search) ? search : []).find((item) => item.name === customerName);
+    if (!customer) {
+      let customerPhone = '';
+      for (let candidate = 1; candidate <= 50; candidate += 1) {
+        const phone = `0998${String(candidate).padStart(7, '0')}`;
+        const collision = await stagingApi(
+          page,
+          'GET',
+          `/api/v1/admin/customers?search=${encodeURIComponent(phone)}&per_page=20`,
+        );
+        if (!(Array.isArray(collision) ? collision : []).some((item) => item.phone === phone)) {
+          customerPhone = phone;
+          break;
+        }
+      }
+      if (!customerPhone) throw new Error(`${name}: could not allocate a unique synthetic workspace customer phone.`);
+      customer = await stagingApi(page, 'POST', '/api/v1/admin/customers', {
+        name: customerName,
+        phone: customerPhone,
+        address: {
+          label: 'E2E',
+          recipient_name: customerName,
+          recipient_phone: customerPhone,
+          address_line: 'نشانی آزمایشی — فقط برای تست Workspace Otragh',
+        },
+      });
+    }
+    if (!customer?.id) throw new Error(`${name}: could not resolve synthetic workspace customer ${index}.`);
+    workspaceCustomers.push(customer);
   }
 
   const workspaceDrafts = [
-    { tabId: 'pos-1', customer: uniqueCustomers[0], item: uniqueItems[0], quantity: 1, packagingType: 'none', deliveryType: 'pickup' },
-    { tabId: 'pos-2', customer: uniqueCustomers[1], item: uniqueItems[1], quantity: 2, packagingType: 'simple', deliveryType: 'delivery' },
-    { tabId: 'pos-3', customer: uniqueCustomers[2], item: uniqueItems[2], quantity: 3, packagingType: 'special', deliveryType: 'pickup' },
+    { tabId: 'pos-1', customer: workspaceCustomers[0], item: uniqueItems[0], quantity: 1, packagingType: 'none', deliveryType: 'pickup' },
+    { tabId: 'pos-2', customer: workspaceCustomers[1], item: uniqueItems[1], quantity: 2, packagingType: 'simple', deliveryType: 'delivery' },
+    { tabId: 'pos-3', customer: workspaceCustomers[2], item: uniqueItems[2], quantity: 3, packagingType: 'special', deliveryType: 'pickup' },
   ];
   const draftTimestamp = Date.now();
   await page.evaluate(({ adminUserId, workspaceDrafts, draftTimestamp }) => {
