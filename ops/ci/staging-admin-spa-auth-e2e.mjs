@@ -1059,7 +1059,11 @@ async function verifyCustomerReceiptLostResponseRetry(page, browserName, fixture
     }));
   } finally {
     await page.unroute(receiptEndpoint).catch(() => {});
-    if (receiptId) {
+    const cleanupList = await adminApi(page, 'GET', `/api/v1/admin/customers/${fixture.customerId}/receipts`).catch(() => null);
+    const cleanupReceipt = (Array.isArray(cleanupList?.receipts) ? cleanupList.receipts : [])
+      .find((receipt) => receipt.reference === reference);
+    receiptId = receiptId ?? (cleanupReceipt ? Number(cleanupReceipt.id) : null);
+    if (receiptId && cleanupReceipt?.reversed !== true) {
       await adminApi(page, 'POST', `/api/v1/admin/customers/${fixture.customerId}/receipts/${receiptId}/reverse`, {
         reason: `Automated ${apiTargetLabel} E2E cleanup — synthetic receipt retry`,
       }).catch(() => {});
