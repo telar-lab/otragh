@@ -744,6 +744,7 @@ async function verifyPosReorder(page, browserName) {
     settlementTerms: sourceOrder.settlement_terms ?? null,
     itemCount: sourceOrder.items?.length ?? 0,
     optionSnapshotCount: sourceOrder.items?.reduce((total, item) => total + (item.options?.length ?? 0), 0) ?? 0,
+    optionValueNames: sourceOrder.items?.flatMap((item) => (item.options ?? []).map((option) => option.value_name ?? option.valueName)) ?? [],
   }));
   if (sourceOrder.status !== 'cancelled' && sourceOrder.status !== 'voided') {
     await adminApi(page, 'POST', `/api/v1/admin/orders/${sourceOrder.id}/transitions`, {
@@ -817,6 +818,11 @@ async function verifyPosReorder(page, browserName) {
       deliverySelected: Boolean(deliveryButton?.className.includes('bg-orange-600')),
       packagingSelected: Boolean(packagingButton?.className.includes('bg-orange-600')),
       deferredUnpaidDraft: Boolean(deferredCheckbox?.checked),
+      route: window.location.pathname,
+      deliveryButtonClass: deliveryButton?.className ?? null,
+      packagingButtonClass: packagingButton?.className ?? null,
+      deferredCheckboxCount: document.querySelectorAll('input[type="checkbox"]').length,
+      bodyExcerpt: body.slice(-2200),
     };
   }, {
     customerName,
