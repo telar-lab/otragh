@@ -86,6 +86,7 @@ jobs:
       - name: Run real Admin SPA auth flow in Chromium and Firefox
         env:
           SPA_E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_SCENARIO_PROFILE: auth-session
           STAGING_BASE_URL: https://dev.otragh3.ir
           STAGING_ADMIN_USERNAME: ${{ secrets.STAGING_ADMIN_USERNAME }}
           STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
