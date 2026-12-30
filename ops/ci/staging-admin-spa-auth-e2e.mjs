@@ -1268,7 +1268,7 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];
-  page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
+  page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 240)));
 
   try {
     await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -1496,7 +1496,7 @@ async function runBrowser(name, browserType) {
     }
   };
 
-  page.on('pageerror', () => pageErrors.push('uncaught-page-error'));
+  page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 240)));
 
   try {
     // Open the protected route directly; the SPA must preserve the requested
@@ -1687,7 +1687,7 @@ async function runBrowser(name, browserType) {
       throw new Error(`${name}: transient /me 401 was not followed by a confirmation request.`);
     }
     if (pageErrors.length > 0) {
-      throw new Error(`${name}: SPA emitted an uncaught page error.`);
+      throw new Error(`${name}: SPA emitted uncaught page errors: ${JSON.stringify(pageErrors)}.`);
     }
 
     if (independentScenarioErrors.length > 0) {
