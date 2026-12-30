@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Legal\MarketingConsentService;
 use App\Support\CustomerSearchNormalizer;
 use App\Support\CustomerSubscriptionCode;
 use App\Support\PhoneNormalizer;
@@ -30,6 +31,7 @@ final class AdminCustomerService
         private readonly CustomerAddressService $addresses,
         private readonly AuditLogger $auditLogger,
         private readonly CustomerFinancialSummary $financialSummary,
+        private readonly MarketingConsentService $marketingConsent,
     ) {
         // Dependencies are initialized through constructor property promotion.
     }
@@ -144,6 +146,7 @@ final class AdminCustomerService
             $query->orderBy($sort, $direction);
         }
 
+        $this->marketingConsent->withCurrentConsentExists($query);
         $paginator = $query->with('addresses')->paginate($perPage);
         $summaries = $this->financialSummary->calculateMany($paginator->getCollection()->pluck('id')->all());
 
