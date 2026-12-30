@@ -316,9 +316,10 @@ class ReportHistoryTest extends ApiTestCase
             ->assertJsonMissingPath('data.payments.by_method.online');
 
         $report = app(ReportService::class)->sales(['from' => $date, 'to' => $date]);
-        $this->assertSame(90_000, $report['totals']['collected_amount']);
+        $this->assertSame(100_000, $report['totals']['collected_amount']);
         $this->assertSame(40_000, $report['totals']['collected_by_tender']['pos']);
         $this->assertSame(50_000, $report['totals']['collected_by_tender']['cash']);
+        $this->assertSame(10_000, $report['totals']['collected_by_tender']['unclassified']);
         $this->assertArrayNotHasKey('online', $report['totals']['collected_by_tender']);
     }
 }
