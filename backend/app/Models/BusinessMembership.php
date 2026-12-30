@@ -39,7 +39,7 @@ class BusinessMembership extends Model
 
     public function hasPermission(string $permissionKey): bool
     {
-        if ($this->status !== 'active' || $this->activated_at === null || $this->suspended_at !== null || $this->business?->status !== 'active') {
+        if (!$this->user?->isAdmin() || $this->status !== 'active' || $this->activated_at === null || $this->suspended_at !== null || $this->business?->status !== 'active') {
             return false;
         }
 
