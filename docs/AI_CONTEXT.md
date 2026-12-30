@@ -1292,3 +1292,16 @@ Continuation priority is #378 fulfillment contract/persistence round-trip (addre
 - Canonical Sprint 1 sequence: #364 accepted design → #372 RBAC design and endpoint matrix → #360 adjustment-backed invoice editing → #376 refund/void/credit separation → #363 partial/reversal reconciliation → #367 report regression revalidation → #373/#362 register/Z-report/accounting reports → #368 customer statement.
 - Sprint 0 release gates #378/#192/#33 remain open. Staging `public/release.json` and `release-manifest.json` identify source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build run `52346956274`; current Develop is 55 commits ahead of that source at `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`. No Staging dispatch or deployment occurred.
 - No real payment/refund, SMS/campaign send, historical backfill or Production mutation. Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+
+## Latest Sprint 1 / Browser E2E handoff — 2026-12-30 13:06 UTC
+
+- Develop HEAD: `e6e3ea24218c0327a2d764c375ed10fbb351da05`.
+- ADR-020 accepted baseline merged via PR #429 at `7e04f35497dfb43a92bfa8c14b244b27763582de`; exact-head Backend Quality #52754853853 SUCCESS.
+- ADR-021 RBAC design merged via PR #427 at `e6e3ea24218c0327a2d764c375ed10fbb351da05`; exact-head Backend Quality #52755654216 SUCCESS. The merged design contains role-permission matrix and full current Admin API route/controller mapping. It is not runtime RBAC.
+- #372 runtime implementation remains open: canonical permission registry, membership/role/permission schema, audited grants, service-level default-deny, route enforcement and direct API allow/deny tests.
+- PR #430 / #192 latest observed head `63a41cda84422520235d5bbf7316a082f78a51bb`; local browser E2E #52755864037 and Backend Quality #52755863994 IN_PROGRESS; Staging harness #52755863974 PASS; runner policy #52755864172 PASS. Earlier local run failed because the test identifier did not match the supported Admin login trigger; later commits corrected the synthetic login identifier. Check exact-head results before merge.
+- PR #431 / #428 finance UX validation protocol is in progress on head `cfbd65971a7b89fda5b3ceea0d117504f2bc91cb`; CI #52755799325 IN_PROGRESS. No human participant research has been conducted.
+- Staging manifest remains on source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build #52346956274; no deployment or runtime QC.
+- Next dependency order: complete #192 → implement #372 RBAC → #360 adjustment ledger → #376 refund/void/credit → #363 partial/reversal reconciliation → #367 report regression revalidation → #373/#362 register/Z-report → #368 statement.
+- Production remains FROZEN / NO TOUCH. No real payment/refund, SMS/campaign send, historical backfill or Production mutation.

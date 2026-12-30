@@ -113,7 +113,7 @@ This matrix is the proposed default, not an exhaustive route inventory. Before i
 - Marketing sees only consent-valid, purpose-compatible customer fields. Campaign send permission is independent from template/campaign edit permission.
 - Accountant access to financial records is scoped to the business/branches assigned and does not imply user management, security settings or marketing.
 - Auditor is read-only. Export is a separate capability because read access does not imply bulk data extraction.
-- Owner is the default compatibility mapping for reviewed existing Admin accounts only; new staff must not inherit Owner automatically.
+- Legacy Admin is a temporary compatibility state, not an automatic Owner grant. Review each existing account individually; only the verified business owner receives Owner, and other existing Admin accounts receive the least-privilege bundle matching their documented duties. Never infer owner identity from creation order, email or the legacy role; new staff must not inherit Owner automatically.
 
 ## 3.2 Current Admin API route inventory and proposed permission mapping
 

@@ -293,3 +293,26 @@ develop → PR CI سبز → merge → post-merge CI سبز → Backend Staging 
 - Current `deploy/staging` package manifest identifies source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2`, build run `52346956274`; branch/package commit observed `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. Develop is 55 commits ahead of that source at `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`; Staging is stale and does not contain current reorder/finance fixes.
 - No workflow_dispatch, package approval, deployment, migration, poller/Cron modification or live behavioral QC occurred. Release remains blocked on exact candidate CI, read-only preflight and owner approval bound to the exact package SHA.
 - No real payment/refund, SMS/campaign send, historical backfill or Production mutation. Production and `deploy/production` remain FROZEN / NO TOUCH.
+
+
+---
+
+## Superseding execution snapshot — 2026-12-30 13:06 UTC
+
+**Develop HEAD:** `e6e3ea24218c0327a2d764c375ed10fbb351da05`.  
+**PR #427 / #372:** merged at `e6e3ea24218c0327a2d764c375ed10fbb351da05`; exact-head Backend Quality #52755654216 SUCCESS on `57674b0f50a545d5a5ae4bb30e644b217867252c`. ADR-021 is the accepted RBAC design baseline, not runtime authorization. Issue #372 remains open for implementation.
+**PR #430 / #192:** current head `63a41cda84422520235d5bbf7316a082f78a51bb`; Local Admin SPA E2E #52755864037 IN_PROGRESS, Backend Quality #52755863994 IN_PROGRESS, Staging harness #52755863974 SUCCESS, runner policy #52755864172 SUCCESS. Earlier local E2E head `a738b3b3...` failed because the test identifier did not trigger Admin mode; this was corrected in subsequent commits. Earlier runs on superseded heads were cancelled; only current exact-head results count.
+**PR #431 / #428:** finance UX validation protocol, exact head `cfbd65971a7b89fda5b3ceea0d117504f2bc91cb`; Backend Quality #52755799325 IN_PROGRESS. The document explicitly records that no human participant research has been conducted; participant validation remains open.
+
+### Current sprint order
+
+1. **Sprint 0.5 — #192:** complete isolated local Admin SPA E2E foundation and then expand critical workflows (checkout/order lifecycle, receipt, refund/void, payment-link, consent/SMS with fake drivers). Keep issue open until the required workflow coverage is present and green.
+2. **Sprint 1 — #372:** accepted RBAC design is merged; implement canonical permission registry, membership/role/permission schema, audited grants, service-level default-deny enforcement, route map and direct API allow/deny tests. No UI-only authorization.
+3. **#360:** adjustment-backed invoice edits after the RBAC foundation; immutable original invoice/payment and before/after adjustment snapshots.
+4. **#376 → #363 → #367 revalidation → #373/#362 → #368:** preserve event dependencies and test in sequence.
+5. **#428:** task-based finance UX validation protocol is ready for human participant sessions; no participant findings are claimed. Keep UI acceptance dependent on actual role-based walkthrough evidence.
+
+### Release and safety
+
+- Staging remains on source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274, package branch commit `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; Develop is far ahead. No Staging dispatch, package approval, deployment, migration, poller/Cron modification or behavioral QC occurred.
+- Production and `deploy/production` remain FROZEN / NO TOUCH. No real payment/refund, SMS/campaign send, historical backfill or Production mutation.

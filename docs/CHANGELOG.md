@@ -1,4 +1,12 @@
 
+## Unreleased — RBAC design and Browser E2E foundation (2026-12-30)
+
+- PR #427 merged ADR-021 RBAC design at `e6e3ea24218c0327a2d764c375ed10fbb351da05`; exact-head Backend Quality #52755654216 passed. The design includes the proposed role-permission matrix and full current Admin API route/controller mapping. Runtime RBAC is not yet implemented.
+- PR #430 / #192 introduces an isolated local Admin SPA Playwright workflow with ephemeral MySQL, fake payment/SMS drivers, synthetic fixtures and Chromium/Firefox coverage. Latest exact-head local E2E and Backend Quality remain in progress; Staging harness and runner-policy checks passed.
+- PR #431 / #428 adds a finance UX validation protocol. No human participant findings are claimed; role-based task walkthroughs remain outstanding.
+- Staging remains on an older package source; no new deployment or Production change.
+
+
 ## Unreleased — accepted financial-core architecture baseline (2026-12-30)
 
 - PR #426 merged ADR-020 at `bc04a2ab2b7854f470821b93025ae81e6b4fc7ea`; exact-head Backend Quality #52754223743 passed. The ADR is the accepted design baseline for #364, covering financial source events, payment/receipt/allocation/refund/void/credit/adjustment boundaries, register/branch attribution, KPI definitions, migration/rollback and regression invariants.

@@ -320,3 +320,15 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - Next runtime order: #372 design acceptance → #360 adjustment-backed invoice editing → #376 refund/void/credit separation → #363 partial/reversal reconciliation → #367 regression verification → #373/#362 register and Z-report event accounting → #368 customer statement.
 - Sprint 0 release gates #378/#192/#33 remain open. Staging manifest source is `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` (build run `52346956274`), while Develop was `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf`; no Staging package dispatch or deployment occurred.
 - Production remains FROZEN / NO TOUCH. No real financial operations, SMS, backfill, or Production mutation.
+
+
+---
+
+## Superseding RBAC / Browser E2E checkpoint — 2026-12-30 13:06 UTC
+
+- PR #427 merged ADR-021 RBAC design at `e6e3ea24218c0327a2d764c375ed10fbb351da05`; exact-head Backend Quality #52755654216 SUCCESS on `57674b0f50a545d5a5ae4bb30e644b217867252c`. Design includes role-permission matrix and all current Admin API route/controller mappings. No runtime RBAC schema or middleware was introduced.
+- Issue #372 remains open for implementation of the canonical permission registry, membership/role/permission schema, audited grants, service-level default-deny enforcement and direct API allow/deny tests.
+- PR #430 / #192 latest observed head `63a41cda84422520235d5bbf7316a082f78a51bb`: local Admin SPA E2E #52755864037 IN_PROGRESS; Backend Quality #52755863994 IN_PROGRESS; Staging harness #52755863974 SUCCESS; runner policy #52755864172 SUCCESS. A prior local run on `a738b3b3...` failed because the test identifier was not a supported Admin login trigger; the screenshot confirmed customer OTP mode. Later commits corrected the synthetic login trigger. Do not mark the latest run green until its exact-head browser result completes.
+- PR #431 / #428 finance UX protocol #52755799325 IN_PROGRESS. No participant research is claimed; role-based task walkthroughs remain a human validation gate.
+- Staging remains on package source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No release or behavioral Staging acceptance.
+- Next: complete #192 local Admin E2E, implement #372 backend RBAC test-first, then #360/#376/#363 and dependent reporting. Production remains FROZEN / NO TOUCH.
