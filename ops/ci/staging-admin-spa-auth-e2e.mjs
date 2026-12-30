@@ -337,12 +337,41 @@ async function verifyWorkspaceTabNavigation(page, name) {
   }, { adminUserId, workspaceDrafts, draftTimestamp });
 
   const assertRestoredDraft = async (draft, step) => {
-    await page.waitForFunction(({ customerName, itemName }) => {
-      const body = document.body.innerText;
-      return body.includes(customerName) && [...document.querySelectorAll('p')].some((node) =>
-        node.textContent?.trim() === itemName && node.parentElement?.innerText.includes('مقدار:'),
-      );
-    }, { customerName: draft.customer.name, itemName: draft.item.name }, { timeout: 15000 });
+    const storageKey = draft.tabId === 'pos-1'
+      ? `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`
+      : `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}:${draft.tabId}`;
+    try {
+      await page.waitForFunction(({ customerName, itemName }) => {
+        const body = document.body.innerText;
+        return body.includes(customerName) && [...document.querySelectorAll('p')].some((node) =>
+          node.textContent?.trim() === itemName && node.parentElement?.innerText.includes('مقدار:'),
+        );
+      }, { customerName: draft.customer.name, itemName: draft.item.name }, { timeout: 15000 });
+    } catch (error) {
+      // Keep diagnostics non-PII: never emit customer names, phone numbers,
+      // tokens, or raw sessionStorage values into GitHub Actions logs.
+      const diagnostics = await page.evaluate(({ customerName, itemName, storageKey }) => {
+        const body = document.body.innerText;
+        const rawDraft = window.sessionStorage.getItem(storageKey);
+        let parsedDraft = null;
+        try { parsedDraft = rawDraft ? JSON.parse(rawDraft) : null; } catch { /* diagnostic only */ }
+        return {
+          route: window.location.pathname,
+          customerVisible: body.includes(customerName),
+          itemVisible: [...document.querySelectorAll('p')].some((node) =>
+            node.textContent?.trim() === itemName && node.parentElement?.innerText.includes('مقدار:'),
+          ),
+          draftPresent: rawDraft !== null,
+          draftItemCount: Array.isArray(parsedDraft?.items) ? parsedDraft.items.length : 0,
+          expectedItemInDraft: Array.isArray(parsedDraft?.items)
+            && parsedDraft.items.some((item) => String(item.menuItemId) === String(expectedItemId)),
+          missingItemWarningVisible: body.includes('برخی اقلام پیش‌نویس این تب در منوی فعلی وجود ندارند'),
+          posTabVisible: body.includes('ثبت سفارش جدید'),
+          bodyLength: body.length,
+        };
+      }, { customerName: draft.customer.name, itemName: draft.item.name, storageKey, expectedItemId: draft.item.id });
+      throw new Error(`${name}/${step}: POS draft restore timed out; non-PII diagnostics=${JSON.stringify(diagnostics)}.`, { cause: error });
+    }
     const result = await page.evaluate(({ customerName, itemName, packagingLabel, deliveryLabel }) => {
       const packagingButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === packagingLabel);
       const deliveryButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === deliveryLabel);
