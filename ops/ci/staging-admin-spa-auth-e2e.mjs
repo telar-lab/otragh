@@ -419,13 +419,13 @@ async function verifyWorkspaceTabNavigation(page, name) {
     window.sessionStorage.setItem(workspaceKey, JSON.stringify({
       version: 1,
       updatedAt: Date.now(),
-      tabs: [{ id: 'pos-1', section: 'pos' }, { id: 'pos-logout-2', section: 'pos' }],
-      activeTabId: 'pos-logout-2',
+      tabs: [{ id: 'pos-1', section: 'pos' }, { id: 'pos-2', section: 'pos' }],
+      activeTabId: 'pos-2',
       isNewTabScreen: false,
     }));
     window.sessionStorage.setItem(draftPrefix, JSON.stringify({ fixture: 'logout-cleanup-default' }));
-    window.sessionStorage.setItem(`${draftPrefix}:pos-logout-2`, JSON.stringify({ fixture: 'logout-cleanup-secondary' }));
-    return [workspaceKey, draftPrefix, `${draftPrefix}:pos-logout-2`];
+    window.sessionStorage.setItem(`${draftPrefix}:pos-2`, JSON.stringify({ fixture: 'logout-cleanup-secondary' }));
+    return [workspaceKey, draftPrefix, `${draftPrefix}:pos-2`];
   }, adminUserId);
 
   const logoutButton = page.getByRole('button', { name: 'خروج از پنل مدیریت', exact: true });
