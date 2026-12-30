@@ -1,3 +1,21 @@
+# Authoritative continuation update — 2026-12-30 20:26 UTC
+
+## Payment Link Fake Callback (#458) — CLOSED / COMPLETED
+- Implementation PR #463 squash-merged to `develop`: `796c17a2bdceb102233e1a525c103122f7027065`.
+- Exact post-merge Develop CI on that SHA: Backend Quality #52832109153 PASS (28/28); Local Admin SPA Browser E2E #52832109099 PASS in Chromium and Firefox; Staging Admin SPA Auth E2E #52832109122 PASS.
+- Both browsers passed `payment-link-fake-callback` (callback verification, Payment/PaymentLink settlement, public/Admin state parity, replay without duplicate Payment) and `payment-link-amount-changed`; full profile also passed POS reorder, customer dossier, lost-response receipt retry, checkout idempotency, OTP/profile and Admin session.
+- GitHub-hosted runner policy step PASS; sanitized Browser logs had zero opaque Payment Link token path occurrences.
+- Canonical QC checklist PAY-05 added by PR #464, merged at `6552bbf0b336438567f6886a21545e6c3957fb1f`; Backend Quality #52832843947 PASS.
+- #458 CLOSED. Umbrella #192 remains OPEN for remaining critical workflow coverage.
+
+## Safety / release boundary
+No Staging deployment or business/payment mutation, real payment/SMS, live migration, Cron/secret/config change or Production operation occurred. Production and `deploy/production` remain FROZEN / NO TOUCH. Do not infer Staging business/payment QC from the Staging Auth E2E pass.
+
+## Current continuation
+Re-read current Sprint 0 dependency graph before selecting the next task. Latest plan: #378 version gate → #382 backend idempotency/Staging acceptance → #270 final reconciliation/acceptance → #192 remaining coverage → #33 Staging release/QC. #357/#378 are the Reorder workstream; #378 code is in Develop, while version-aligned Staging acceptance remains blocked by stale `deploy/staging`. Do not weaken fail-closed behavior or mutate Staging to bypass the gate.
+
+---
+
 ## پذیرش Exact-code CI برای اصلاح Fake Payment Link E2E — 2026-12-30 19:43 UTC
 
 - PR #463: `https://github.com/telar-lab/otragh/pull/463`; کد/test baseline دقیق `1a0704d0bcc5c35e281c4fa487118ae113c5253a`.
