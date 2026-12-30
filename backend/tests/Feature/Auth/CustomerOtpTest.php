@@ -368,4 +368,75 @@ class CustomerOtpTest extends ApiTestCase
         // Logout must invalidate the server-side session, not only clear frontend state.
         $this->getJson('/api/v1/me')->assertUnauthorized();
     }
+
+    public function test_debug_otp_endpoint_returns_code_only_in_testing_environment_with_token(): void
+    {
+        config(['otragh.debug_api.token' => 'local-e2e-only-debug-token']);
+
+        $customer = Customer::factory()->adminCreated()->create([
+            'normalized_phone' => '09129990001',
+        ]);
+
+        $request = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $customer->normalized_phone,
+            'purpose' => 'login',
+        ]);
+
+        $request->assertOk();
+        $challengeId = (string) $request->json('data.challenge_id');
+
+        $this->getJson('/api/v1/_debug/otp-test/'.$challengeId, [
+            'X-Debug-Token' => 'local-e2e-only-debug-token',
+        ])->assertOk()
+            ->assertJsonPath('challenge_id', $challengeId)
+            ->assertJsonStructure(['code']);
+    }
+
+    public function test_debug_otp_endpoint_is_hidden_in_staging_even_with_valid_token(): void
+    {
+        config(['otragh.debug_api.token' => 'local-e2e-only-debug-token']);
+        $this->app['env'] = 'staging';
+
+        $this->getJson('/api/v1/_debug/otp-test/00000000-0000-4000-8000-000000000000', [
+            'X-Debug-Token' => 'local-e2e-only-debug-token',
+        ])->assertNotFound();
+    }
+
+    public function test_raw_otp_code_is_not_cached_outside_local_or_testing(): void
+    {
+        $this->app['env'] = 'staging';
+        $customer = Customer::factory()->adminCreated()->create([
+            'normalized_phone' => '09129990002',
+        ]);
+
+        $request = $this->withHeaders($this->sessionHeaders())->postJson('/api/v1/auth/customer/otp/request', [
+            'phone' => $customer->normalized_phone,
+            'purpose' => 'login',
+        ]);
+
+        $request->assertOk();
+        $challengeId = (string) $request->json('data.challenge_id');
+
+        $this->assertNotSame('', $challengeId);
+        $this->assertFalse(Cache::has('otp:test:'.$challengeId));
+    }
+
+    public function test_debug_otp_endpoint_rejects_an_invalid_token_in_testing_environment(): void
+    {
+        config(['otragh.debug_api.token' => 'local-e2e-only-debug-token']);
+
+        $this->getJson('/api/v1/_debug/otp-test/00000000-0000-4000-8000-000000000000', [
+            'X-Debug-Token' => 'incorrect-token',
+        ])->assertNotFound();
+    }
+
+    public function test_debug_otp_endpoint_is_hidden_in_production_even_with_valid_token(): void
+    {
+        config(['otragh.debug_api.token' => 'local-e2e-only-debug-token']);
+        $this->app['env'] = 'production';
+
+        $this->getJson('/api/v1/_debug/otp-test/00000000-0000-4000-8000-000000000000', [
+            'X-Debug-Token' => 'local-e2e-only-debug-token',
+        ])->assertNotFound();
+    }
 }

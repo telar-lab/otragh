@@ -478,7 +478,7 @@ final class OtpService
 
     private function storeOtpCodeForTesting(OtpChallenge $challenge, string $code): void
     {
-        if (! app()->environment('production')) {
+        if (app()->environment(['local', 'testing'])) {
             cache()->put('otp:test:'.$challenge->id, $code, $challenge->expires_at);
         }
     }

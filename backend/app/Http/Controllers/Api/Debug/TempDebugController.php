@@ -66,6 +66,7 @@ final class TempDebugController extends Controller
 
     public function otpTest(Request $request, string $challengeId): JsonResponse
     {
+        abort_unless(app()->environment(['local', 'testing']), 404);
         $this->assertAllowed($request);
 
         if (! preg_match('/^[0-9a-fA-F-]{36}$/', $challengeId)) {
