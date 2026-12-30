@@ -960,7 +960,15 @@ async function runBrowser(name, browserType) {
 
     // Logout is deliberately the final authenticated action so it cannot
     // invalidate the session needed by independent Reorder and recovery tests.
-    await verifyLogoutCleanup();
+    // Restore the desktop layout because the mobile viewport hides the sidebar action.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    try {
+      await verifyLogoutCleanup();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      independentScenarioErrors.push(`${name}/workspace-logout-cleanup: ${message}`);
+      console.log(JSON.stringify({ browser: name, scenario: 'workspace-logout-cleanup', result: 'failed', message }));
+    }
 
     if (!injected401 || meRequestCount < 2) {
       throw new Error(`${name}: transient /me 401 was not followed by a confirmation request.`);
