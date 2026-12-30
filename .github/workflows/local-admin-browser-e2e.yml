@@ -95,7 +95,7 @@ jobs:
             -e 's/^CACHE_STORE=.*/CACHE_STORE=database/' \
             -e 's/^OTRAGH_SMS_DRIVER=.*/OTRAGH_SMS_DRIVER=fake/' \
             -e 's/^OTRAGH_PAYMENT_DRIVER=.*/OTRAGH_PAYMENT_DRIVER=fake/' \
-            -e 's/^OTRAGH_ADMIN_USERNAME=.*/OTRAGH_ADMIN_USERNAME=local-e2e-admin/' \
+            -e 's/^OTRAGH_ADMIN_USERNAME=.*/OTRAGH_ADMIN_USERNAME=admin/' \
             -e 's/^OTRAGH_ADMIN_PASSWORD=.*/OTRAGH_ADMIN_PASSWORD=local-e2e-only-password/' \
             -e 's/^OTRAGH_ADMIN_PHONE=.*/OTRAGH_ADMIN_PHONE=09110000000/' \
             -e 's/^OTRAGH_ADMIN_NAME=.*/OTRAGH_ADMIN_NAME="Local E2E Admin"/' \
@@ -148,7 +148,7 @@ jobs:
         env:
           SPA_E2E_BASE_URL: http://127.0.0.1:3000
           E2E_API_TARGET: Local CI
-          E2E_ADMIN_USERNAME: local-e2e-admin
+          E2E_ADMIN_USERNAME: admin
           E2E_ADMIN_PASSWORD: local-e2e-only-password
           E2E_CAPTURE_FAILURE_SCREENSHOTS: '1'
         run: node ops/ci/staging-admin-spa-auth-e2e.mjs
