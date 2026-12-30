@@ -44,8 +44,8 @@ Use stable, namespaced permission identifiers. Initial catalogue (final endpoint
 - `adjustments.create`, `adjustments.approve`, `credit_notes.create`, `credit_notes.approve`
 - `catalog.view`, `catalog.manage`, `inventory.view`, `inventory.adjust`
 - `purchasing.view`, `purchasing.manage`, `suppliers.manage`, `recipes.manage`
-- `marketing.consent.view`, `marketing.templates.manage`, `marketing.campaigns.manage`, `marketing.campaigns.send`
-- `settings.business.manage`, `settings.payment.manage`, `settings.security.manage`
+- `marketing.consent.view`, `marketing.templates.view`, `marketing.templates.manage`, `marketing.campaigns.view`, `marketing.campaigns.manage`, `marketing.campaigns.preview`, `marketing.campaigns.cancel`, `marketing.campaigns.send`
+- `settings.business.view`, `settings.business.manage`, `settings.payment.manage`, `settings.security.manage`
 - `users.view`, `users.invite`, `users.manage`, `roles.assign`, `permissions.grant`
 - `audit.view`, `audit.export`, `data.retention.manage`
 
@@ -262,7 +262,7 @@ Do not leak permissions for other businesses or branches. Do not send sensitive 
 
 1. Inventory all routes, controllers, policies, jobs, commands and frontend actions; map each to a permission and scope.
 2. Add permission/role/membership tables additively, with unique constraints and audit metadata. Avoid destructive enum replacement in the first migration.
-3. Preserve existing Admin accounts with a reviewed one-time mapping to the Owner role for the current single business. Do not silently map all future Admin accounts to Owner.
+3. Preserve existing Admin accounts through an explicit compatibility adapter. Review each account individually: only the verified business owner may receive Owner; all other existing Admin accounts receive the least-privilege bundle matching documented duties. Never infer owner identity from creation order, email or legacy role, and never auto-map future Admin accounts to Owner.
 4. Keep existing customer role and customer ownership policies intact.
 5. Run a shadow authorization report (log decisions without granting access) against synthetic staging scenarios; compare old Admin access with the proposed matrix.
 6. Enable the new authorization path for read-only endpoints first, then low-risk writes, then high-risk workflows behind explicit feature gates.
