@@ -1,0 +1,196 @@
+name: Local Admin SPA Browser E2E
+
+on:
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - 'backend/**'
+      - 'src/**'
+      - 'ops/ci/staging-admin-spa-auth-e2e.mjs'
+      - '.github/workflows/local-admin-browser-e2e.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+  push:
+    branches:
+      - develop
+    paths:
+      - 'backend/**'
+      - 'src/**'
+      - 'ops/ci/staging-admin-spa-auth-e2e.mjs'
+      - '.github/workflows/local-admin-browser-e2e.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-admin-browser-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-admin-browser-e2e:
+    name: Run Admin SPA against isolated local API
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      mysql:
+        image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: otragh_e2e
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=root --password=root --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Enforce GitHub-hosted runner policy
+        run: bash scripts/test-github-hosted-runner-policy.sh
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, bcmath, intl, gd, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          cp .env.example .env
+          sed -i \
+            -e 's/^APP_ENV=.*/APP_ENV=testing/' \
+            -e 's/^OTRAGH_API_RATE_LIMIT_PER_MINUTE=.*/OTRAGH_API_RATE_LIMIT_PER_MINUTE=600/' \
+            -e 's/^APP_DEBUG=.*/APP_DEBUG=false/' \
+            -e 's#^APP_URL=.*#APP_URL=http://127.0.0.1:8000#' \
+            -e 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' \
+            -e 's/^DB_PORT=.*/DB_PORT=3306/' \
+            -e 's/^DB_DATABASE=.*/DB_DATABASE=otragh_e2e/' \
+            -e 's/^DB_USERNAME=.*/DB_USERNAME=root/' \
+            -e 's/^DB_PASSWORD=.*/DB_PASSWORD=root/' \
+            -e 's/^SESSION_DRIVER=.*/SESSION_DRIVER=database/' \
+            -e 's/^SESSION_COOKIE=.*/SESSION_COOKIE=otragh-local-e2e-session/' \
+            -e 's/^SESSION_SECURE_COOKIE=.*/SESSION_SECURE_COOKIE=false/' \
+            -e 's/^SESSION_DOMAIN=.*/SESSION_DOMAIN=null/' \
+            -e 's/^SESSION_SAME_SITE=.*/SESSION_SAME_SITE=lax/' \
+            -e 's/^SANCTUM_STATEFUL_DOMAINS=.*/SANCTUM_STATEFUL_DOMAINS=127.0.0.1:3000,localhost:3000,127.0.0.1:8000,localhost:8000/' \
+            -e 's/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=sync/' \
+            -e 's/^CACHE_STORE=.*/CACHE_STORE=database/' \
+            -e 's/^OTRAGH_SMS_DRIVER=.*/OTRAGH_SMS_DRIVER=fake/' \
+            -e 's/^OTRAGH_PAYMENT_DRIVER=.*/OTRAGH_PAYMENT_DRIVER=fake/' \
+            -e 's/^OTRAGH_ADMIN_USERNAME=.*/OTRAGH_ADMIN_USERNAME=admin/' \
+            -e 's/^OTRAGH_ADMIN_PASSWORD=.*/OTRAGH_ADMIN_PASSWORD=local-e2e-only-password/' \
+            -e 's/^OTRAGH_ADMIN_PHONE=.*/OTRAGH_ADMIN_PHONE=09110000000/' \
+            -e 's/^OTRAGH_ADMIN_NAME=.*/OTRAGH_ADMIN_NAME="Local E2E Admin"/' \
+            .env
+          grep -q '^OTRAGH_API_RATE_LIMIT_PER_MINUTE=' .env || echo 'OTRAGH_API_RATE_LIMIT_PER_MINUTE=600' >> .env
+          php artisan key:generate --force
+          php artisan config:clear
+
+      - name: Migrate and seed isolated synthetic database
+        working-directory: backend
+        run: |
+          php artisan migrate:fresh --seed --force
+          php artisan db:seed --class=LocalE2eSeeder --force
+
+      - name: Start local Laravel API
+        working-directory: backend
+        run: |
+          php artisan serve --host 127.0.0.1 --port 8000 > /tmp/otragh-local-api.log 2>&1 &
+          echo $! > /tmp/otragh-local-api.pid
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:8000/up > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -n 80 /tmp/otragh-local-api.log
+          exit 1
+
+      - name: Install frontend dependencies and Playwright
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium firefox
+
+      - name: Start local Vite SPA with local API proxy
+        env:
+          VITE_DEV_API_PROXY: http://127.0.0.1:8000
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 3000 --strictPort > /tmp/otragh-local-spa.log 2>&1 &
+          echo $! > /tmp/otragh-local-spa.pid
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -n 80 /tmp/otragh-local-spa.log
+          exit 1
+
+      - name: Run local Admin SPA E2E in Chromium and Firefox
+        env:
+          SPA_E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_API_TARGET: Local CI
+          E2E_ADMIN_USERNAME: admin
+          E2E_ADMIN_PASSWORD: local-e2e-only-password
+          E2E_CAPTURE_FAILURE_SCREENSHOTS: '1'
+        run: node ops/ci/staging-admin-spa-auth-e2e.mjs
+
+      - name: Print local API exception summary
+        if: failure()
+        run: |
+          if [ -f /tmp/otragh-local-api.log ]; then
+            grep -E 'production.ERROR|local.ERROR|testing.ERROR|SQLSTATE|Exception|Error:' /tmp/otragh-local-api.log | tail -n 40 || true
+          fi
+
+      - name: Emit sanitized local backend diagnostics on failure
+        if: failure()
+        run: |
+          echo '--- Sanitized Laravel exception tail ---'
+          if [ -f backend/storage/logs/laravel.log ]; then
+            tail -n 180 backend/storage/logs/laravel.log | sed -E 's/((password|token|secret|authorization|cookie|otp|xsrf)[^:=]*[=:])[[:space:]]*[^,[:space:]]+/\1 [REDACTED]/Ig'
+          else
+            echo 'Laravel log not present.'
+          fi
+          echo '--- Local API server tail ---'
+          if [ -f /tmp/otragh-local-api.log ]; then
+            tail -n 80 /tmp/otragh-local-api.log | sed -E 's/((password|token|secret|authorization|cookie|otp|xsrf)[^:=]*[=:])[[:space:]]*[^,[:space:]]+/\1 [REDACTED]/Ig'
+          fi
+
+      - name: Upload sanitized local synthetic failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: local-admin-spa-e2e-failure-screenshots
+          path: artifacts/e2e/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop local servers
+        if: always()
+        run: |
+          if [ -f /tmp/otragh-local-api.pid ]; then
+            kill "$(cat /tmp/otragh-local-api.pid)" || true
+          fi
+          if [ -f /tmp/otragh-local-spa.pid ]; then
+            kill "$(cat /tmp/otragh-local-spa.pid)" || true
+          fi
