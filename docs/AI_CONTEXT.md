@@ -1,3 +1,41 @@
+# Authoritative continuation snapshot — 2026-12-31 (latest verified GitHub state)
+
+> This block supersedes older snapshots below. Always re-check the live branch/PR/Actions state before starting new work.
+
+## Canonical repository state
+- Repository: [telar-lab/otragh](https://github.com/telar-lab/otragh); default branch is main; active product development branch is develop.
+- Current Develop HEAD at this refresh: c6184cece2df249405443a433a3a8a5f5455bffa (PR #475 docs closeout after catalog E2E).
+- deploy/staging and deploy/production: 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0.
+- Fresh compare: DIVERGED, Develop 986 ahead / 143 behind; merge base 7a2563019adff4fb4be4410c81bada949dad3f71. Never merge these histories or broad-cherry-pick. Staging publication is only through the approved exact-SHA package workflow.
+- PR #477 (this continuity documentation PR) is OPEN, not merged; head fcc06ddf2f12189c0e233be86b41d0162e1d4fe6. Backend Quality #52857395333 FAILED only at npm production audit; all prior steps, including backend and MySQL/InnoDB gates, passed.
+- PR #476 / Issue #474 remain OPEN and unaccepted. PR head 5dea3c0b66706c494798601882d14af1a8727c31; Backend Quality #52856231084 failed npm audit; Local Browser E2E #52856231065 failed POS-UI-01D in Chromium and Firefox, with subsequent Dossier/Invoice-SMS click failures due to modal overlay/cleanup isolation. No assertions may be weakened.
+
+## Sprint 0 — Stabilization
+**Status: IN PROGRESS / NOT ACCEPTED.**
+- Completed local Browser coverage: Fake Payment Link callback/amount-changed (#458), FakeSmsProvider invoice SMS and voided-invoice CTA guard (#468), catalog CRUD/availability/reload persistence (#471), receipt lost-response idempotency local tests (#382), and Reorder local path (#378). Evidence and exact SHAs are in the Sprint Regression report.
+- #474/#476: actual Quick Customer modal → POS selection → draft restore → invoice creation path is still FAIL/NOT ACCEPTED. Fix the persisted invoice contract assertion/root cause, then isolate and close modal state between scenarios; retain full cleanup assertions.
+- #478 is the newly opened security blocker for ws@8.23.1 in production dependency graph. Both GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr affect >=8.0.0 <8.23.2. Update dependency resolution/lockfile to patched >=8.23.2 after tracing the dependency path; no audit suppression.
+- #357 remains open for Reorder correctness/edge cases; #378 local PASS but Staging version-aligned acceptance pending; #382 local exactly-once receipt retry PASS but Staging mock-data acceptance pending.
+- #192 remains the umbrella for critical Browser E2E. Do not close until all critical scenarios and acceptance gates are complete.
+- #33 remains the official Staging release/QC gate. Owner must provide a fresh cPanel screenshot showing the exact live Staging backend poll/deploy Cron command and original schedule before any release dispatch.
+
+## Sprint 1 — Finance/RBAC foundations
+- #364 is CLOSED as an architecture/design milestone. ADR-020 was accepted via PR #429; this approves the financial-core architecture only, not ledger/runtime implementation, refunds, adjustments, register attribution or multi-business behavior.
+- #372 remains OPEN. ADR-021 / RBAC architecture is documented, but complete backend route enforcement, scoped DTO/projections, branch/register/business scoping, separation-of-duties, audit and runtime acceptance are not complete. Phase 4A business ownership columns/relationship checks must not be mistaken for full Admin route isolation.
+- #352 remains OPEN as the comprehensive Admin/Finance audit umbrella. Continue by evidence-backed child issues and preserve dependency order in the Sprint Plan.
+
+## Release / safety boundaries
+- Staging is not version-aligned; no dispatch, package publication, deployment or business/payment mutation is authorized by this snapshot.
+- Production and deploy/production remain FROZEN / NO TOUCH.
+- No real payment, refund, settlement, campaign/bulk SMS, Cron edit, private env/secret change or destructive migration.
+- cPanel has no usable Terminal/SSH. Never ask the owner to run shell/CLI commands. Hosting owner actions use cPanel GUI only; phpMyAdmin is read-only for checks.
+- PASS means exact evidence at exact SHA. Authentication smoke is not behavioral Staging QC. A local Browser PASS is not Staging acceptance.
+
+## Handoff rule
+Read this file, AGENTS.md, Sprint Plan, Sprint Regression report, QC checklist and Staging release handoff first. Then refresh GitHub issues/PRs/Actions and current branch SHAs. Pick the highest-priority unblocked task, avoid duplicating completed tests, test-first, and update all affected records before declaring completion.
+
+---
+
 # Authoritative Sprint 0 update — 2026-12-31 02:35 +03:30
 
 ## Admin catalog Browser E2E — completed
