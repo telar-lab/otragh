@@ -34,6 +34,7 @@ class StoreSettingFactory extends Factory
             'preorder_enabled' => true,
             'preorder_horizon_days' => 3,
             'customer_churn_days' => 90,
+            'customer_churn_min_orders' => 3,
             'preorder_slots' => [
                 '۱۷:۰۰ الی ۱۸:۳۰',
                 '۱۸:۳۰ الی ۲۰:۰۰',
