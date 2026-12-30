@@ -90,7 +90,7 @@ jobs:
             -e 's/^SESSION_SECURE_COOKIE=.*/SESSION_SECURE_COOKIE=false/' \
             -e 's/^SESSION_DOMAIN=.*/SESSION_DOMAIN=null/' \
             -e 's/^SESSION_SAME_SITE=.*/SESSION_SAME_SITE=lax/' \
-            -e 's/^SANCTUM_STATEFUL_DOMAINS=.*/SANCTUM_STATEFUL_DOMAINS=127.0.0.1:3000,localhost:3000/' \
+            -e 's/^SANCTUM_STATEFUL_DOMAINS=.*/SANCTUM_STATEFUL_DOMAINS=127.0.0.1:3000,localhost:3000,127.0.0.1:8000,localhost:8000/' \
             -e 's/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=sync/' \
             -e 's/^CACHE_STORE=.*/CACHE_STORE=database/' \
             -e 's/^OTRAGH_SMS_DRIVER=.*/OTRAGH_SMS_DRIVER=fake/' \
