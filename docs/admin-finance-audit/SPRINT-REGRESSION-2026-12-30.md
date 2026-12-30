@@ -780,3 +780,49 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - PR #440 current head `21bafd91a08b504ee5a5801f5ffd3439ba721a9e`; Backend Quality #52764527242 running. Includes Business row lock, last-Owner retention test and MySQL/InnoDB two-process concurrent revocation test. Bootstrap remains dry-run only.
 - #378 local browser proof passed, but Staging version-aligned QC remains. #382 still requires mock/Staging retry acceptance. #269 remains open for broader workspace acceptance. #192 remains open for invoice/customer/catalog/checkout/payment-link/SMS and warm-profile Firefox transition coverage.
 - No Staging deployment, real payment, real SMS or Production operation.
+
+## Regression snapshot — 2026-12-31 02:55 +03:30 (authoritative continuation)
+
+### Repository / environment identity
+- Develop at refresh start: `c6184cece2df249405443a433a3a8a5f5455bffa`.
+- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Compare: DIVERGED, 986 ahead / 143 behind, merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge or broad cherry-pick.
+- Production remains FROZEN / NO TOUCH.
+
+### Newly closed local regression slices
+| Workstream | Evidence | Result / boundary |
+|---|---|---|
+| Payment Link Fake Callback | PR #463 merged; post-merge Backend #52832109153 and Browser #52832109099 PASS (Chromium/Firefox) | Local fake callback/server verification/replay/amount mismatch; no real payment |
+| Invoice SMS | PR #469 merged; post-merge #52846029866, #52846029882, #52846029951 PASS | FakeSmsProvider only; no real SMS; auth run is auth-only |
+| Catalog CRUD/availability | PR #472/#473 merged; post-merge #52853111644, #52853111613, #52853111666 PASS | category name/order, item price/description, availability/storefront, reload and archive cleanup; Staging Auth is not behavioral QC |
+
+### Active POS UI path — #474 / PR #476
+- PR #476 is OPEN/DRAFT, head `5dea3c0b66706c494798601882d14af1a8727c31`.
+- Backend Quality #52856231084 FAILED at production frontend dependency audit: `npm audit production: high=1 critical=0`. The workflow steps before the audit passed: typecheck, unit tests, production build, backend quality, MySQL idempotency/concurrency/session gates. Do not mark the overall quality workflow PASS. Exact vulnerable package/advisory still needs to be identified from lockfile/audit output; no package update or broad `npm audit fix` is authorized by this evidence.
+- Local Browser E2E #52856231065 was IN_PROGRESS at last read. No final result may be inferred.
+- Staging Admin Auth #52856231073 PASS only for the PR-safe auth harness; credentialed behavioral Staging scenarios are not run.
+- Browser scenario scope: synthetic Local CI only; Quick Customer UI creation, POS item/customer selection, deferred draft restore after reload, invoice creation via UI, same-key replay, unpaid/zero-paid state, no receipt/payment link, cancel/archive cleanup. It is not Staging acceptance.
+
+### Existing regression evidence that must not be rerun without a relevant code change
+- #458 fake payment callback + replay + amount mismatch.
+- #468 fake invoice SMS, zero cost and voided invoice CTA guard.
+- #471 catalog CRUD/availability/reload and cleanup.
+- #378 Reorder local proof (options/fulfillment snapshot) and #382 lost-response receipt retry local proof. Both still require separate Staging acceptance; local green is not a reason to repeat the same test.
+- Customer OTP/profile, checkout idempotency, Customer 360 dossier, receipt retry and payment link scenarios from prior exact-SHA runs remain valid for the SHA on which they ran; rerun only for changed affected code or post-merge required gates.
+
+### Regression decision matrix
+- PASS: exact run conclusion=success and relevant browser scenario logged passed in Chromium and Firefox.
+- FAIL: any required workflow fails, assertion fails, cleanup fails, or security/dependency gate fails.
+- BLOCKED: environment/version/owner gate prevents safe execution; do not convert to skipped/pass.
+- SKIPPED: only a deliberately excluded scenario; never evidence of acceptance.
+- Staging Auth PASS is authentication evidence only.
+- Any test-created order/customer/item must be synthetic, scoped to the run, and cleanup verified; cleanup error makes the scenario FAIL.
+
+### Remaining regression order
+1. Resolve PR #476 production dependency audit and finish Browser run; then exact-head re-run required workflows.
+2. #192 uncovered Local UI workflows only; no duplicate scenarios.
+3. #357 Reorder contract options/fulfillment plus regression; #378 Staging gate remains separate.
+4. #382 Staging mock-data acceptance only after version alignment.
+5. #372 RBAC scope, projection, route and SoD matrix.
+6. Finance integrity #360/#376/#363/#367/#373/#362/#368.
+7. #33 official Staging package/deployment/QC after owner gates; Production stays frozen.
