@@ -1,17 +1,16 @@
-## Latest Otragh handoff — 2026-12-30 12:20 UTC
+## Latest Otragh handoff — 2026-12-30 12:50 UTC
 
-- Current Develop HEAD: `c1e878c13a89512067738184c85042bf67ca5dce`; post-merge Backend Quality #52746069889 SUCCESS (22/22).
-- Closed with evidence: #269, #367, #374, #381. PR #420/#421/#422 merged; do not repeat their work.
-- #270 remains open after PR #420: legacy POS-online without Payment ledger is `legacy_online_unreconciled`, excluded from confirmed debt/paid/aging; exact-head #52743823476 and post-merge #52744562886 passed. Staging reconciliation acceptance remains.
-- #378 remains open: PR #418 and #422 merged; CI #52741663647, #52745251507 and post-merge #52746069889 passed. Trusted Develop E2E rerun #52744430869 on exact Develop SHA above still failed only in Reorder. Read-only comparison proves `deploy/staging` POS OrderService hardcodes `options => []` while Develop persists option snapshots; Staging also lacks `2026_12_30_071500_add_pos_fulfillment_snapshot_to_orders.php`. Treat as version/deployment gate; never weaken fail-closed or E2E.
-- #381's own scenarios all passed in that same trusted run: Chromium desktop/mobile, Firefox desktop wheel/keyboard fallback, vertical page scroll, horizontal sync and no nested vertical scroll. Issue #381 is closed; the workflow failure belongs to #378.
-- #382 reopened after source audit: backend idempotency replay checks customer only and silently replays same key with changed payload. PR #424 is test-first/draft, adding changed amount/tender/reference/note/allocation conflict tests plus equivalent allocation-order canonicalization. Confirm Red, then add persisted canonical request fingerprint and compare on normal replay and unique-key race recovery.
-- #423 is a closed unmerged duplicate of #422. No code from #423 merged.
-- Next dependency order: finish #382 → verify full #270 semantics/acceptance → expand #192 E2E critical workflows → execute #33 only after Sprint 0 gates. Do not start Sprint 1 #373 ahead of Sprint 0 acceptance.
-- No Staging release/deployment, manual migration, poller/Cron change, real payment/refund/SMS, historical backfill, or Production mutation. Production and `deploy/production` remain FROZEN / NO TOUCH.
-- Notion continuity page: https://app.notion.com/422b73a448ec81f2a8a6fbc8e5d9efd9
+- Develop HEAD: `8c50981e4c6ac91ab4f32e0a85b5472764dbf3bf` (PR #424 merged).
+- PR #424 exact-head `54eeece400e60ceb925c889599930e5522578bc1`, Backend Quality #52750169505 SUCCESS, including dedicated MySQL/InnoDB two-process receipt concurrency.
+- Post-merge Develop Backend Quality #52752546813 IN PROGRESS. Do not close #382 until it passes.
+- #382 implementation is merged: canonical request fingerprint, changed-payload conflict, legacy-row safe fallback and concurrent exactly-once MySQL test. No duplicate frontend idempotency work is needed.
+- Sprint 1 order is authoritative: #364 → #372 → #360 → #376 → #363 → #367 (closed; revalidate after upstream changes) → #373/#362 → #368. #373 was audited but not prematurely patched.
+- #364 is the active design task. Proposed ADR-020 on branch `docs/364-financial-core-domain-adr` records financial source-event boundaries, invariants, register/branch attribution, KPI definitions, migration/rollback, diagrams and regression matrix. It is a proposal, not an accepted or implemented accounting ledger.
+- #269/#367/#374/#381 are closed with issue-specific evidence. #270 is closed after the legacy-online unknown classification slice. #378 remains open pending Staging runtime acceptance. #192 and #33 remain open; no Staging package has been dispatched.
+- #373 source audit: ShiftService still calculates tender totals from invoice totals/payment_method, refunds=0, net_sales=gross_sales; RegisterShift has no reliable link to order/payment/receipt events. Wait for #364/#376/#367 event model and explicit register attribution.
+- No Staging release/deployment, real payment/refund/SMS, historical backfill or Production write. Production and deploy/production remain FROZEN / NO TOUCH.
+- Next: finish ADR-020 and its review/CI, then proceed to #372 per Sprint 1 dependency order. Keep Notion and repository docs synchronized with exact SHA/run evidence.
 
----
 
 ## اصلاح Snapshot — 2026-12-30 (پس از بررسی run #52711098747)
 
