@@ -891,7 +891,7 @@ export function aggregateSoldMenuItems(
 }
 
 export interface PaymentGatewayShare {
-  key: 'pos' | 'cash' | 'online' | 'card_to_card';
+  key: 'pos' | 'cash' | 'online' | 'card_to_card' | 'unclassified';
   name: string;
   value: number;
   percent: number;
@@ -899,7 +899,7 @@ export interface PaymentGatewayShare {
 }
 
 export function computePaymentGatewayShares(
-  sales: { pos: number; cash: number; online: number; cardToCard: number },
+  sales: { pos: number; cash: number; online: number; cardToCard: number; unclassified?: number },
   includeCardToCard: boolean,
 ): PaymentGatewayShare[] {
   const raw: Array<Omit<PaymentGatewayShare, 'percent'>> = [
@@ -909,6 +909,7 @@ export function computePaymentGatewayShares(
     ...(includeCardToCard
       ? [{ key: 'card_to_card' as const, name: 'کارت به کارت', value: Math.max(0, sales.cardToCard || 0), color: '#a855f7' }]
       : []),
+    { key: 'unclassified', name: 'نامشخص / نیازمند تطبیق', value: Math.max(0, sales.unclassified || 0), color: '#64748b' },
   ];
 
   const positive = raw.filter((d) => d.value > 0);

@@ -246,12 +246,25 @@ class ReportHistoryTest extends ApiTestCase
         $this->assertSame((int) $order->total_amount, $sales['totals']['paid_by_method']['cash']);
         $this->assertArrayNotHasKey('online', $sales['totals']['paid_by_method']);
 
+        $dashboard = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/dashboard?range=custom&from='.$today.'&to='.$today);
+        $dashboard->assertOk()
+            ->assertJsonPath('data.payments.paid_amount', (int) $order->total_amount)
+            ->assertJsonPath('data.payments.by_method.cash', (int) $order->total_amount)
+            ->assertJsonMissingPath('data.payments.by_method.online');
+
         CustomerReceipt::query()->whereKey($receiptResult['receipt']->id)->update([
             'reversed_at' => Carbon::now('UTC'),
             'reversal_reason' => 'test reversal',
         ]);
         $reversed = $reports->sales(['from' => $today, 'to' => $today]);
         $this->assertSame(0, $reversed['totals']['paid_amount']);
+
+        $reversedDashboard = $this->withHeaders($this->sessionHeaders())
+            ->getJson('/api/v1/admin/dashboard?range=custom&from='.$today.'&to='.$today);
+        $reversedDashboard->assertOk()
+            ->assertJsonPath('data.payments.paid_amount', 0)
+            ->assertJsonMissingPath('data.payments.by_method.cash');
     }
 
     public function test_dashboard_and_collection_report_split_mixed_receipt_tenders_without_double_counting(): void
