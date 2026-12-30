@@ -1,4 +1,4 @@
-import type { Customer, Order, OrderItemOptionSnapshot } from '../types';
+import type { Order, OrderItemOptionSnapshot } from '../types';
 
 interface AdminReorderContextBase {
   customerId: string;
@@ -7,20 +7,6 @@ interface AdminReorderContextBase {
   couponCode: string;
   deliveryFee: number;
   unsupportedContextFields: Array<'schedule' | 'notes'>;
-}
-
-/**
- * Resolve the source-order customer from the authoritative API when connected.
- * The in-memory Admin collection is paginated and may contain a stale object
- * with the same identifier; it must not override the server's current record.
- */
-export async function resolveAdminReorderCustomer(
-  customerId: string,
-  customers: Customer[],
-  fetchById?: (id: string) => Promise<Customer>,
-): Promise<Customer | null> {
-  if (fetchById) return fetchById(customerId);
-  return customers.find((customer) => customer.id === customerId) ?? null;
 }
 
 /** Context that can be safely restored to the current POS form. */
