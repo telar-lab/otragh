@@ -1653,15 +1653,17 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       'GET',
       '/api/v1/admin/customers/' + customerId + '/receipts?per_page=100&page=1',
     );
-    const receiptRows = Array.isArray(receiptPayload)
-      ? receiptPayload
-      : Array.isArray(receiptPayload?.data)
-        ? receiptPayload.data
-        : Array.isArray(receiptPayload?.items)
-          ? receiptPayload.items
-          : [];
-    if (receiptRows.length !== 0) {
-      throw new Error(browserName + ': deferred zero-initial-payment POS invoice unexpectedly created a Customer Receipt.');
+    const receiptRows = Array.isArray(receiptPayload?.receipts)
+      ? receiptPayload.receipts
+      : Array.isArray(receiptPayload)
+        ? receiptPayload
+        : Array.isArray(receiptPayload?.data)
+          ? receiptPayload.data
+          : Array.isArray(receiptPayload?.items)
+            ? receiptPayload.items
+            : [];
+    if (receiptRows.length !== 0 || Number(receiptPayload?.allocated_total ?? 0) !== 0) {
+      throw new Error(browserName + ': deferred zero-initial-payment POS invoice unexpectedly created a Customer Receipt or Allocation.');
     }
     const paymentLinksPayload = await adminApi(page, 'GET', '/api/v1/admin/orders/' + orderId + '/payment-links');
     const paymentLinkRows = Array.isArray(paymentLinksPayload?.links)
