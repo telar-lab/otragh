@@ -49,11 +49,11 @@ class CustomerResource extends JsonResource
             'financial_summary' => $financialSummary,
             'last_purchase_at' => $this->when(
                 array_key_exists('last_purchase_at', $attributes),
-                fn () => $this->last_purchase_at ? Carbon::parse($this->last_purchase_at, 'UTC')->toIso8601String() : null,
+                fn () => $this->resource->getAttribute('last_purchase_at') ? Carbon::parse($this->resource->getAttribute('last_purchase_at'), 'UTC')->toIso8601String() : null,
             ),
             'is_churn_risk' => $this->when(
                 array_key_exists('is_churn_risk', $attributes),
-                fn () => (bool) $this->is_churn_risk,
+                fn () => (bool) $this->resource->getAttribute('is_churn_risk'),
             ),
             'archived_at' => $this->archived_at?->toIso8601String(),
             'version' => $this->version,
