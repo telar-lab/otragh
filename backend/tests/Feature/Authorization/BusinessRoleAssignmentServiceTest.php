@@ -12,9 +12,9 @@ use App\Models\User;
 use App\Services\Authorization\BusinessRoleAssignmentService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
-use LogicException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 use Tests\TestCase;
 
 class BusinessRoleAssignmentServiceTest extends TestCase
