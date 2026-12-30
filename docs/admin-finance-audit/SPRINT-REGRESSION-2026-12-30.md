@@ -1,3 +1,27 @@
+## Regression snapshot — 2026-12-31 02:35 +03:30
+
+**Develop:** `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`  
+**Deploy/Staging:** `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`  
+**Compare:** DIVERGED; 985 ahead / 143 behind; merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+
+### Exact post-merge evidence for PR #472/#473
+- PR #472 merged at `5881a5ec3282a35b2320aceb3249c89392dc9aa0`; added category sort-order editing and catalog CRUD/availability Browser scenario.
+- PR #473 merged at `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`; adds fresh API reads after full reload for category name/order and item price/description/availability.
+- Backend Quality #52853111644 PASS.
+- Local Admin SPA Browser E2E #52853111613 PASS in Chromium and Firefox.
+- Staging Admin SPA Auth E2E #52853111666 PASS; authentication only, not business/payment QC.
+- Catalog scenario passed in both browsers: category create/rename/sort order; item create/edit; unavailable item retained in Admin and hidden from Storefront; re-enable restores visibility; category/item fields remain persisted after full page reload; synthetic item/category archive cleanup.
+- Issue #471 CLOSED. #474 OPEN for full Quick Customer → POS selection → draft reload → UI invoice creation.
+
+### Remaining release/acceptance gaps
+- #378: Local Reorder PASS; Staging version alignment and deterministic synthetic QC pending.
+- #382: Local lost-response retry PASS with same idempotency key and exactly one Receipt + active Allocation; Staging mock-data acceptance pending.
+- #357: remaining Reorder contract/edge cases open.
+- #192: remaining critical workflow matrix open; #474 is next Local-only child.
+- #33: official Staging release/QC open; fresh owner cPanel Cron screenshot is required before dispatch.
+
+No Staging package dispatch/deployment, migration, business/payment mutation, real SMS/payment or Production operation. Production FROZEN / NO TOUCH.
+
 ## Regression snapshot — 2026-12-31 01:55 +03:30
 
 **Develop:** `89a2d0a86b8d658890be94f2992d533ef90f2385`  
