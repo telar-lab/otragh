@@ -373,7 +373,7 @@ async function verifyWorkspaceTabNavigation(page, name) {
       throw new Error(`${name}/${step}: POS draft restore timed out; non-PII diagnostics=${JSON.stringify(diagnostics)}.`, { cause: error });
     }
     const result = await page.evaluate(({ customerName, itemName, packagingLabel, deliveryLabel, adminUserId, tabId }) => {
-      const buttonLabel = (button) => (button.innerText || '').split('\\n')[0].trim();
+      const buttonLabel = (button) => (button.innerText || '').split('\n')[0].trim();
       const packagingButton = [...document.querySelectorAll('button')].find((button) => buttonLabel(button) === packagingLabel);
       const deliveryButton = [...document.querySelectorAll('button')].find((button) => (button.innerText || '').trim() === deliveryLabel);
       const cartItem = [...document.querySelectorAll('p')].find((node) =>
