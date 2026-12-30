@@ -20,22 +20,51 @@ class AdminRolePermissionMatrixTest extends TestCase
     }
 
     #[Test]
-    public function every_registered_permission_is_assigned_to_at_least_one_default_role(): void
+    public function every_registered_permission_is_either_granted_to_a_non_owner_role_or_explicitly_owner_only(): void
     {
-        $assigned = [];
+        $assignedToStaff = [];
 
         foreach (AdminRole::cases() as $role) {
+            if ($role === AdminRole::Owner) {
+                continue;
+            }
+
             foreach (AdminRolePermissionMatrix::permissionsFor($role) as $permission) {
-                $assigned[$permission->value] = true;
+                $assignedToStaff[$permission->value] = true;
             }
         }
+
+        $ownerOnly = array_map(
+            static fn (AdminPermission $permission): string => $permission->value,
+            AdminRolePermissionMatrix::ownerOnlyPermissions(),
+        );
 
         $registered = array_map(
             static fn (AdminPermission $permission): string => $permission->value,
             AdminPermission::cases(),
         );
 
-        $this->assertEqualsCanonicalizing($registered, array_keys($assigned));
+        $this->assertEqualsCanonicalizing(
+            $registered,
+            array_values(array_unique([...array_keys($assignedToStaff), ...$ownerOnly])),
+        );
+    }
+
+    #[Test]
+    public function owner_only_permissions_are_not_granted_to_any_staff_role(): void
+    {
+        foreach (AdminRole::cases() as $role) {
+            if ($role === AdminRole::Owner) {
+                continue;
+            }
+
+            foreach (AdminRolePermissionMatrix::ownerOnlyPermissions() as $permission) {
+                $this->assertFalse(
+                    AdminRolePermissionMatrix::allows($role, $permission),
+                    $role->value.':'.$permission->value,
+                );
+            }
+        }
     }
 
     #[Test]
