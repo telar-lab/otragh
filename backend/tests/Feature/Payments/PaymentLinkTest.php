@@ -514,7 +514,15 @@ class PaymentLinkTest extends ApiTestCase
         ]);
 
         $attemptCount = DB::table('payment_attempts')->where('payment_id', $payment->id)->count();
-        $this->assertSame(1, $attemptCount);
+        $this->assertSame(2, $attemptCount);
+        $this->assertSame(1, DB::table('payment_attempts')
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', 'request')
+            ->count());
+        $this->assertSame(1, DB::table('payment_attempts')
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', 'verify')
+            ->count());
 
         // A replay of the exact callback must reuse the processed inbox event.
         $this->get($redirectUrl)->assertRedirect();
@@ -526,25 +534,34 @@ class PaymentLinkTest extends ApiTestCase
         $this->assertSame($attemptCount, DB::table('payment_attempts')
             ->where('payment_id', $payment->id)
             ->count());
+        $this->assertSame(1, DB::table('payment_attempts')
+            ->where('payment_id', $payment->id)
+            ->where('attempt_type', 'verify')
+            ->count());
     }
 
     public function test_fake_payment_callback_is_hidden_outside_local_testing_or_fake_driver(): void
     {
-        config([
-            'app.env' => 'production',
-            'otragh.payment.driver' => 'fake',
-        ]);
+        $application = app();
+        $originalEnvironment = $application->environment();
+        $originalDriver = config('otragh.payment.driver');
 
-        $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
-            ->assertNotFound();
+        try {
+            config(['otragh.payment.driver' => 'fake']);
+            $application->detectEnvironment(static fn (): string => 'production');
 
-        config([
-            'app.env' => 'testing',
-            'otragh.payment.driver' => 'zibal',
-        ]);
+            $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
+                ->assertNotFound();
 
-        $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
-            ->assertNotFound();
+            $application->detectEnvironment(static fn (): string => 'testing');
+            config(['otragh.payment.driver' => 'zibal']);
+
+            $this->get('/api/v1/payments/fake/callback?trackId=12345678901')
+                ->assertNotFound();
+        } finally {
+            $application->detectEnvironment(static fn (): string => $originalEnvironment);
+            config(['otragh.payment.driver' => $originalDriver]);
+        }
     }
 
     private function createUnpaidOrder(PaymentMethod $paymentMethod = PaymentMethod::Online): Order
