@@ -1467,7 +1467,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
         'GET',
         '/api/v1/admin/customers?search=' + encodeURIComponent(candidatePhone) + '&per_page=20',
       );
-      if (!(Array.isArray(collisions) ? collisions : []).some((customer) => customer?.phone === candidatePhone)) {
+      if (Array.isArray(collisions) && collisions.length === 0) {
         customerPhone = candidatePhone;
         break;
       }
@@ -1640,6 +1640,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       Number(persistedOrder?.customer_id) !== customerId
       || persistedOrder?.settlement_terms !== 'deferred'
       || persistedOrder?.payment_status !== 'unpaid'
+      || ['online', 'card_to_card'].includes(persistedOrder?.payment_method)
       || Number(persistedOrder?.paid_amount) !== 0
       || Number(persistedOrder?.remaining_amount) !== Number(persistedOrder?.total_amount)
       || !persistedItem
