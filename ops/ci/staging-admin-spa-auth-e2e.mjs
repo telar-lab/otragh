@@ -159,7 +159,17 @@ async function verifyAdminTableScroller(page, browserName, viewportName, options
       + `(scrollHeight=${pageScrollBefore.height}, clientHeight=${pageScrollBefore.client}).`,
     );
   }
-  await page.mouse.move(regionBox.x + Math.min(50, regionBox.width / 2), regionBox.y + Math.min(90, regionBox.height / 2));
+  // Resetting the page shell above can move the table out of the viewport;
+  // reacquire its live geometry before dispatching the wheel event.
+  await region.scrollIntoViewIfNeeded();
+  const verticalRegionBox = await region.boundingBox();
+  if (!verticalRegionBox) {
+    throw new Error(`${browserName}/${viewportName}: table region has no vertical-test bounding box.`);
+  }
+  await page.mouse.move(
+    verticalRegionBox.x + Math.min(50, verticalRegionBox.width / 2),
+    verticalRegionBox.y + Math.min(90, verticalRegionBox.height / 2),
+  );
   await page.mouse.wheel(0, 500);
   await page.waitForTimeout(150);
   const vertical = await page.evaluate(() => ({
