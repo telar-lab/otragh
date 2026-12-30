@@ -951,7 +951,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [resetBusy, setResetBusy] = useState(false);
   const [resetIdempotencyKey, setResetIdempotencyKey] = useState('');
   const [resetResult, setResetResult] = useState<PrelaunchResetResult | null>(null);
-  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate'>('customerCode');
+  const [customerSortField, setCustomerSortField] = useState<'newest' | 'membershipCode' | 'customerCode' | 'name' | 'totalOrders' | 'totalSpent' | 'joinDate' | 'lastPurchaseAt'>('customerCode');
   const [customerSortOrder, setCustomerSortOrder] = useState<'asc' | 'desc'>('asc');
   const [customerPage, setCustomerPage] = useState(1);
   const [dashboardOrdersPage, setDashboardOrdersPage] = useState(1);
@@ -4521,6 +4521,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
       }
 
+      if (customerSortField === 'lastPurchaseAt') {
+        const timeA = a.lastPurchaseAt ? Date.parse(a.lastPurchaseAt) : 0;
+        const timeB = b.lastPurchaseAt ? Date.parse(b.lastPurchaseAt) : 0;
+        return customerSortOrder === 'asc' ? timeA - timeB : timeB - timeA;
+      }
+
       if (customerSortField === 'customerCode' || customerSortField === 'membershipCode') {
         const codeA = parseInt(a.customerCode?.replace(/\D/g, '') || a.membershipCode?.replace(/\D/g, '') || '0', 10);
         const codeB = parseInt(b.customerCode?.replace(/\D/g, '') || b.membershipCode?.replace(/\D/g, '') || '0', 10);
@@ -6907,7 +6913,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <th className="p-4 font-bold">
                       <button
                         type="button"
-                        onClick={() => toggleCustomerSort('totalSpent')}
+                        onClick={() => toggleCustomerSort('lastPurchaseAt')}
+                        className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
+                      >
+                        <span>آخرین خرید</span>
+                        <ArrowUpDown className={`w-3 h-3 ${customerSortField === 'lastPurchaseAt' ? 'text-orange-600' : 'text-slate-300'}`} />
+                      </button>
+                    </th>
+                    <th className="p-4 font-bold">
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerSort('totalSpent')
                         className="flex items-center gap-1 font-extrabold text-slate-500 hover:text-slate-800 border-none bg-transparent cursor-pointer text-xs"
                       >
                         <span>وصول‌شده</span>
@@ -6969,6 +6985,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         )}
                       </td>
                       <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} فاکتور</td>
+                      <td className="p-4 text-xs whitespace-nowrap">{cust.lastPurchaseAt ? formatOrderDateTime(cust.lastPurchaseAt) : '—'}</td>
                       <td className="p-4 font-bold text-emerald-700">{formatMoney(cust.financialSummary?.paidAmount ?? cust.totalSpent, displayUnit)}</td>
                       <td className="p-4 font-bold text-slate-900">{formatMoney(cust.financialSummary?.orderValue ?? 0, displayUnit)}</td>
                       <td className="p-4 font-bold text-amber-700">{formatMoney(cust.financialSummary?.outstandingAmount ?? 0, displayUnit)}</td>
