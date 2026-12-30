@@ -152,6 +152,25 @@
 - برای CACHE-01، Hard Reload فقط ابزار تشخیص است و جایگزین Reload معمولی نیست.
 - هیچ‌گاه Cookie، Session ID، CSRF Token، OTP، API Key یا مقدار خصوصی `.env` را در Screenshot/Network/Issue ثبت نکن.
 
+## PAY-05 — Payment Link Fake Callback (Local CI only)
+
+**Gate:** این سناریو در CI روی دیتابیس MySQL ایزوله و FakePaymentProvider اجرا می‌شود؛ اجرای آن روی `dev.otragh3.ir`، Staging یا Production مجاز/لازم نیست. وضعیت پذیرش پس از Merge در Develop با لینک Run و SHA ثبت شود.
+
+| ID | تست | نتیجه مورد انتظار | محدودیت |
+|---|---|---|---|
+| PAY-05A | ایجاد Payment Link از Admin و بازکردن صفحه عمومی | لینک به Payment و فاکتور درست متصل باشد؛ مبلغ از منبع سرور باشد | فقط داده مصنوعی Local CI |
+| PAY-05B | شروع Fake Payment و دنبال‌کردن callback محلی | callback فقط در `local/testing` با driver=`fake` در دسترس باشد؛ نتیجه امن به همان Payment Link بازگردد | هیچ provider خارجی |
+| PAY-05C | تأیید سمت سرور و settlement | Payment و PaymentLink دقیقاً یک بار Paid شوند؛ public و Admin state یکسان باشد | FakePaymentProvider |
+| PAY-05D | replay callback | inbox/idempotency از Payment یا verification تکراری جلوگیری کند | fixture ایزوله |
+| PAY-05E | تغییر مبلغ فاکتور/لینک terminal | لینک غیرقابل پرداخت بماند؛ Payment جدید یا redirect ایجاد نشود | بدون پول واقعی |
+| PAY-05F | callback با شناسه ناشناخته/نامعتبر | پاسخ امن، بدون افشای وجود سفارش و بدون mutation | فقط CI |
+| PAY-05G | کنترل مسیرهای callback در محیط نامجاز | در Staging/Production و هر ترکیب driver/environment نامعتبر، fake endpoint پاسخ 404 بدهد | هیچ Staging mutation |
+| PAY-05H | بررسی diagnostics | opaque Payment Link token، Cookie، Session، CSRF، OTP، Authorization، PII و raw HAR در log/trace ثبت نشوند | بررسی sanitized log |
+
+**Evidence ثبت‌شده برای اصلاح callback:** PR #463، Merge Commit `796c17a2bdceb102233e1a525c103122f7027065`؛ Post-merge Backend Quality #52832109153، Local Browser E2E #52832109099 و Staging Admin Auth E2E #52832109122 همگی PASS روی exact merge SHA. در Chromium و Firefox، سناریوهای `payment-link-fake-callback` و `payment-link-amount-changed` PASS شدند. این شواهد به معنی اجرای Staging business/payment QC یا deploy نیست.
+
+---
+
 ## گزارش پایان اجرای QC
 
 ```text
