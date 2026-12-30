@@ -1310,7 +1310,7 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
       otpFixture.status !== 200
       || otpFixture.challengeId !== challengeId
       || typeof otpFixture.code !== 'string'
-      || !/^\\d{6}$/.test(otpFixture.code)
+      || !/^\d{6}$/.test(otpFixture.code)
     ) {
       throw new Error(`${browserName}: isolated OTP fixture endpoint failed its local-only contract (HTTP ${otpFixture.status}).`);
     }
