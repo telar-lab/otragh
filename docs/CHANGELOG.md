@@ -1,3 +1,12 @@
+## Unreleased — Admin/Finance execution checkpoint (2026-12-30)
+
+- Closed Issue #381 after successful trusted Staging Chromium/Firefox scroll and workspace E2E.
+- Merged server-authoritative POS packaging prices (#396), fail-closed reorder metadata guard (#397), option validation/price snapshot API tests (#398), option min/max cardinality tests (#400), and trusted Reorder E2E harness (#399).
+- Reorder E2E first trusted run (#52708909776) stopped safely because Staging had no sellable item with an available option; no order/payment was created. PR #402 adds a stable synthetic menu fixture; trusted E2E must pass before #378 acceptance.
+- No final Staging deployment or Production mutation.
+
+---
+
 ### Sprint 0 follow-up — 2026-12-29
 
 - Reorder safety: draft جدید با وضعیت deferred/unpaid و بدون انتقال tender قبلی؛ options/fulfillment کامل در #378 پیگیری می‌شود.
@@ -1854,3 +1863,11 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Staging Admin SPA run #52631769811 succeeded with E2E harness syntax validation passing; authenticated Chromium/Firefox Staging E2E was skipped because PR context has no Staging credentials.
 - No merge, Staging deployment, Production deployment, or Production mutation. Sprint 0 remains unaccepted; Production remains frozen.
 - Next: complete #378 fulfillment metadata API/persistence round-trip and regression, then #269 independent POS-tab browser coverage and financial reconciliation #270/#367.
+
+
+## [Unreleased] — POS fulfillment and Admin scroll regression — 2026-12-30
+
+- PR #390 merged at `56df3725c2e0861827957762fe5a83abfbf3e722` after exact-head Backend quality PASS (#52701856853); POS delivery/packaging snapshot persistence is in develop.
+- #378 remains open; PR #392 adds API create/persistence regression coverage; exact-head CI #52702346037 passed and it merged at `f52fa382a795be1d660368be27b91dacf8ef796f`.
+- #381 root cause was a test checking document scrolling instead of the Admin page shell. PR #391 updates the test to check <main> and reacquire live geometry; exact-head CI #52702478930 passed and it merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. Post-merge Backend quality #52702880867 is in progress. Trusted Staging Admin SPA E2E #52702880862 failed only at Firefox desktop horizontal mouse-drag after Chromium desktop/mobile table checks and Chromium authenticated Admin login passed; PR #395 updates the Firefox interaction path.
+- No Staging release/deployment or Production mutation.
