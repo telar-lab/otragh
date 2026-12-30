@@ -230,7 +230,7 @@ final class OrderService
         $deliveryFee = (int) ($input['delivery_fee'] ?? 0);
         $deliveryType = ($input['delivery_type'] ?? 'pickup') === 'delivery' ? 'delivery' : 'pickup';
         $packagingType = in_array($input['packaging_type'] ?? 'none', ['none', 'simple', 'special'], true) ? ($input['packaging_type'] ?? 'none') : 'none';
-        $packagingPrices = StoreSetting::query()->value('packaging_prices') ?? ['none' => 0, 'simple' => 50000, 'special' => 150000];
+        $packagingPrices = StoreSetting::query()->first()?->packaging_prices ?? ['none' => 0, 'simple' => 50000, 'special' => 150000];
         $packagingFee = $packagingType === 'none' ? 0 : max(0, (int) ($packagingPrices[$packagingType] ?? 0));
         $deliveryAddress = $deliveryType === 'delivery' ? [
             'label' => $input['delivery_address']['label'] ?? 'تحویل',
