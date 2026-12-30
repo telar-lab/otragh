@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { getCurrentPath, getRequiredAuthRole, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
+import { getCurrentPath, getRequiredAuthRole, invoiceReturnPath, isCustomerProtectedRoute, loginPathForDestination, loginPathForInvoice, parseInvoiceNumber, parseRoute, resolveAdminAuthSuccessDestination, resolvePostLoginDestination, shouldRedirectAdminRouteToLogin } from './router';
 
 describe('hash fragments never become routes', () => {
   it('ignores plain in-page anchors and keeps the pathname', () => {
@@ -85,6 +85,15 @@ describe('protected deep-link authentication return paths', () => {
   it('restores a valid Admin destination only for an Admin identity', () => {
     assert.equal(resolvePostLoginDestination('/admin/pos?filter=open', 'admin'), '/admin/pos?filter=open');
     assert.equal(resolvePostLoginDestination('/admin/pos', 'customer'), null);
+  });
+
+  it('preserves a more specific Admin subroute when a late login callback completes', () => {
+    assert.equal(resolveAdminAuthSuccessDestination('/admin/pos', null), '/admin/pos');
+    assert.equal(resolveAdminAuthSuccessDestination('/admin/pos', '/admin'), '/admin/pos');
+    assert.equal(resolveAdminAuthSuccessDestination('/admin', '/admin/pos'), '/admin/pos');
+    assert.equal(resolveAdminAuthSuccessDestination('/login', '/admin/pos'), '/admin/pos');
+    assert.equal(resolveAdminAuthSuccessDestination('/admin', null), '/admin');
+    assert.equal(resolveAdminAuthSuccessDestination('/admin/not-real', '/admin/pos'), '/admin/pos');
   });
 
   it('restores customer order history and preserves a validated invoice identifier', () => {
