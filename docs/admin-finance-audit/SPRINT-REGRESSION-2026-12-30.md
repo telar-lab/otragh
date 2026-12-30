@@ -1,3 +1,37 @@
+## Regression snapshot — 2026-12-31 (latest verified state)
+
+**Develop:** c6184cece2df249405443a433a3a8a5f5455bffa  
+**deploy/staging:** 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0  
+**Compare:** DIVERGED; 986 ahead / 143 behind; merge-base 7a2563019adff4fb4be4410c81bada949dad3f71.
+
+### New FAIL evidence / blockers
+- PR #476 head 5dea3c0b66706c494798601882d14af1a8727c31: Local Browser E2E #52856231065 FAIL in Chromium and Firefox at POS-UI-01D; persisted invoice did not satisfy expected deferred/unpaid contract. Customer Dossier and Invoice SMS later failed because a modal overlay intercepted clicks; investigate modal cleanup and test isolation rather than treating downstream failures as independent product defects.
+- Backend Quality #52856231084 FAIL: npm production audit high=1, critical=0.
+- Documentation PR #477 head fcc06ddf2f12189c0e233be86b41d0162e1d4fe6: Backend Quality #52857395333 FAIL at the same npm audit step. Runner policy, secret scan, frontend typecheck/unit/build, backend quality, Composer audit and MySQL/InnoDB gates passed before the npm audit failure.
+- Root package finding: lockfile package-lock.json resolves ws@8.23.1; advisories GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr affect >=8.0.0 <8.23.2. Issue #478 tracks dependency-path investigation and safe patched upgrade. Do not suppress or bypass audit.
+- #474/#476 remain OPEN / NOT ACCEPTED; no code merge or successful full POS-UI scenario is claimed.
+
+### Existing PASS evidence retained
+- #458 Fake Payment Link callback, server verification, exactly-once replay and amount-changed non-payable behavior: Local Browser PASS in Chromium/Firefox.
+- #468 Invoice SMS via FakeSmsProvider: Local Browser PASS in Chromium/Firefox; zero cost, fake provider ID, no campaign association, safe body, visible success, and CTA hidden after void.
+- #471 catalog CRUD, category sort order, item availability/Storefront visibility and after-reload API persistence: post-merge Local Browser PASS in Chromium/Firefox; Backend Quality PASS.
+- #378 Reorder local scenario: PASS in Develop CI; Staging acceptance remains pending.
+- #382 lost-response receipt retry: PASS locally with same idempotency key and exactly one Receipt + active Allocation; Staging mock-data acceptance pending.
+- Customer checkout/profile, checkout idempotency, customer OTP/profile and relevant Admin session tests have prior PASS evidence at their exact SHAs; do not transfer these results to an unrelated code head without path-aware and exact-SHA justification.
+
+### BLOCKED / NOT VERIFIED
+- Staging behavioral acceptance for #378/#382: BLOCKED pending official version-aligned artifact and deterministic synthetic fixture.
+- #33 Staging release/QC: BLOCKED pending fresh owner screenshot of exact live backend poll/deploy Cron command and original schedule, then exact-SHA release gates and approval.
+- #357 remaining Reorder option/fulfillment edge cases: OPEN / NOT COMPLETE.
+- #192 full critical workflow matrix: OPEN / NOT ACCEPTED.
+- #372 RBAC full runtime route/data-scope enforcement: OPEN / NOT COMPLETE.
+- Production: FROZEN / NO TOUCH; no release or transaction.
+
+### Regression decision
+Do not call Sprint 0 accepted. Do not treat Staging Auth PASS as Staging business QC. Do not treat local CI PASS as live Staging acceptance. Do not close #474/#192/#33 based on partial scenarios. Next order: #478 security audit → #476 POS UI failure → #357/#378 → #382 → remaining #192 → #33 release gate.
+
+---
+
 ## Regression snapshot — 2026-12-31 02:35 +03:30
 
 **Develop:** `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`  
