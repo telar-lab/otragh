@@ -13,6 +13,7 @@ enum AdminPermission: string
     case ReportsOperationalView = 'reports.operational.view';
     case ReportsFinancialView = 'reports.financial.view';
     case ReportsExport = 'reports.export';
+    case ReportsShiftView = 'reports.shift.view';
 
     case OrdersView = 'orders.view';
     case OrdersCreate = 'orders.create';
@@ -20,6 +21,8 @@ enum AdminPermission: string
     case OrdersCancel = 'orders.cancel';
     case OrdersVoid = 'orders.void';
     case OrdersTransition = 'orders.transition';
+    case InvoicesView = 'invoices.view';
+    case CommunicationsInvoiceSend = 'communications.invoice.send';
 
     case PosOpen = 'pos.open';
     case PosSell = 'pos.sell';
@@ -31,6 +34,9 @@ enum AdminPermission: string
     case RegisterCashAdjust = 'register.cash_adjust';
 
     case CustomersView = 'customers.view';
+    case CustomersSupportView = 'customers.support.view';
+    case CustomersFinancialView = 'customers.financial.view';
+    case FinanceReconciliationView = 'finance.reconciliation.view';
     case CustomersCreate = 'customers.create';
     case CustomersUpdate = 'customers.update';
     case CustomersArchive = 'customers.archive';
@@ -67,6 +73,7 @@ enum AdminPermission: string
     case MarketingCampaignsManage = 'marketing.campaigns.manage';
     case MarketingCampaignsSend = 'marketing.campaigns.send';
     case MarketingCampaignsCancel = 'marketing.campaigns.cancel';
+    case MarketingMessagesView = 'marketing.messages.view';
     case MarketingTransactionalSmsSend = 'marketing.transactional_sms.send';
 
     case SettingsBusinessView = 'settings.business.view';
