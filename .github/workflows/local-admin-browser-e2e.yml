@@ -150,7 +150,6 @@ jobs:
       - name: Run local Admin and Customer SPA E2E in Chromium and Firefox
         env:
           SPA_E2E_BASE_URL: http://127.0.0.1:3000
-          E2E_DEBUG_TOKEN: local-e2e-only-debug-token
           E2E_API_TARGET: Local CI
           E2E_SCENARIO_PROFILE: full
           E2E_ADMIN_USERNAME: admin
