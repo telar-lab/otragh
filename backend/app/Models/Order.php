@@ -156,7 +156,7 @@ class Order extends Model
      * Scope orders to a business and require the linked customer to belong
      * to the same business. Unassigned legacy rows remain outside this scope.
      *
-     * @param Builder<Order> $query
+     * @param  Builder<Order>  $query
      * @return Builder<Order>
      */
     public function scopeForBusiness(Builder $query, int $businessId): Builder
@@ -267,7 +267,7 @@ class Order extends Model
         $isManualTender = in_array($this->payment_method, [PaymentMethod::Cash, PaymentMethod::Pos], true)
             || ($this->payment_method === PaymentMethod::CardToCard && (bool) $this->is_snappfood);
 
-        if (! $isManualTender) {
+        if (!$isManualTender) {
             return false;
         }
 
