@@ -178,6 +178,73 @@ class CustomerReceiptTest extends ApiTestCase
         $this->assertDatabaseCount('payments', 1);
     }
 
+    public function test_same_customer_cannot_reuse_receipt_idempotency_key_with_a_different_payload(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $order = $this->deferredOrder($customer, 1_000_000);
+        $key = (string) Str::uuid();
+        $original = [
+            'amount' => 500_000,
+            'tender' => 'cash',
+            'reference' => 'terminal-001',
+            'note' => 'first receipt attempt',
+            'allocations' => [['order_id' => $order->id, 'amount' => 500_000]],
+            'idempotency_key' => $key,
+        ];
+
+        $this->recordReceipt($admin, $customer, $original)->assertCreated();
+
+        $mutations = [
+            'amount' => 600_000,
+            'tender' => 'pos',
+            'reference' => 'terminal-002',
+            'note' => 'changed receipt note',
+            'allocations' => [['order_id' => $order->id, 'amount' => 400_000]],
+        ];
+
+        foreach ($mutations as $field => $value) {
+            $changed = [...$original, $field => $value];
+            $this->recordReceipt($admin, $customer, $changed)
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('idempotency_key');
+        }
+
+        $this->assertDatabaseCount('customer_receipts', 1);
+        $this->assertDatabaseCount('customer_receipt_allocations', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertSame(500_000, $order->fresh()->paidAmount());
+    }
+
+    public function test_same_receipt_idempotency_key_accepts_reordered_equivalent_allocations(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $firstOrder = $this->deferredOrder($customer, 400_000);
+        $secondOrder = $this->deferredOrder($customer, 600_000);
+        $key = (string) Str::uuid();
+        $payload = [
+            'amount' => 1_000_000,
+            'tender' => 'cash',
+            'allocations' => [
+                ['order_id' => $firstOrder->id, 'amount' => 400_000],
+                ['order_id' => $secondOrder->id, 'amount' => 600_000],
+            ],
+            'idempotency_key' => $key,
+        ];
+
+        $this->recordReceipt($admin, $customer, $payload)->assertCreated();
+        $this->recordReceipt($admin, $customer, [
+            ...$payload,
+            'allocations' => array_reverse($payload['allocations']),
+        ])->assertCreated()
+            ->assertJsonPath('data.created', false);
+
+        $this->assertDatabaseCount('customer_receipts', 1);
+        $this->assertDatabaseCount('customer_receipt_allocations', 2);
+        $this->assertDatabaseCount('payments', 2);
+    }
+
     public function test_idempotency_key_cannot_be_reused_for_another_customer(): void
     {
         $admin = User::factory()->admin()->create();
