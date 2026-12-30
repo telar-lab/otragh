@@ -5,6 +5,7 @@ namespace App\Services\Dashboard;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
+use App\Models\CustomerReceipt;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
