@@ -2210,7 +2210,7 @@ components:
           type: string
     Customer:
       type: object
-      required: [id, phone, membership_code, customer_code, total_orders, total_spent, financial_summary, last_purchase_at, is_churn_risk, version]
+      required: [id, phone, membership_code, customer_code, total_orders, total_spent, financial_summary, version]
       properties:
         id: { type: integer }
         name: { type: string, nullable: true }
