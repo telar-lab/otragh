@@ -898,7 +898,12 @@ async function runBrowser(name, browserType) {
     await signInForm.locator('button[type="submit"]').click();
     const loginResponse = await loginResponsePromise;
     if (loginResponse.status() !== 200) {
-      throw new Error(`${name}: Admin login endpoint returned HTTP ${loginResponse.status()}.`);
+      const errorPayload = await loginResponse.json().catch(() => ({}));
+      const errorCode = typeof errorPayload?.code === 'string' ? errorPayload.code : 'unknown';
+      const errorMessage = typeof errorPayload?.message === 'string' ? errorPayload.message.slice(0, 300) : 'No API error message.';
+      throw new Error(
+        `${name}: Admin login endpoint returned HTTP ${loginResponse.status()} (${errorCode}): ${errorMessage}`,
+      );
     }
 
     await page.waitForResponse(
