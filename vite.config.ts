@@ -42,12 +42,35 @@ export default defineConfig(({mode}) => {
                 changeOrigin: true,
                 secure: false,
                 cookieDomainRewrite: '',
+                configure: (proxy) => {
+                  proxy.on('proxyReq', (proxyRequest, request) => {
+                    // Same-origin browser fetches may omit Origin. Sanctum's
+                    // statefulApi middleware needs the original SPA host, not
+                    // the rewritten upstream API Host from changeOrigin.
+                    const origin = request.headers.origin
+                      || (request.headers.host ? `http://${request.headers.host}` : undefined);
+                    if (origin) proxyRequest.setHeader('origin', origin);
+                    if (!request.headers.referer && origin) {
+                      proxyRequest.setHeader('referer', `${origin}/`);
+                    }
+                  });
+                },
               },
               '/sanctum': {
                 target: proxyTarget,
                 changeOrigin: true,
                 secure: false,
                 cookieDomainRewrite: '',
+                configure: (proxy) => {
+                  proxy.on('proxyReq', (proxyRequest, request) => {
+                    const origin = request.headers.origin
+                      || (request.headers.host ? `http://${request.headers.host}` : undefined);
+                    if (origin) proxyRequest.setHeader('origin', origin);
+                    if (!request.headers.referer && origin) {
+                      proxyRequest.setHeader('referer', `${origin}/`);
+                    }
+                  });
+                },
               },
             },
           }
