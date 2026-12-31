@@ -1243,28 +1243,43 @@ async function verifyPosReorder(page, browserName) {
     noPartialOrderCreated: true,
   }));
 
-  const closeButton = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).first();
-  if (await closeButton.count()) {
-    // The Reorder scenario intentionally leaves a non-empty draft. Since tab
-    // close now warns before discarding it, the E2E cleanup must explicitly
-    // accept that warning instead of allowing Playwright to auto-dismiss it.
-    const closeDialogPromise = page.waitForEvent('dialog', { timeout: 10000 });
-    const closeClickPromise = closeButton.evaluate((button) => {
+  // Close every remaining POS tab, not merely the first close control in
+  // document order. The Reorder fixture may have created or focused an
+  // independent instance, and the next scenario must start with no POS draft.
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const posTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
+    if (await posTabs.count() === 0) break;
+
+    await posTabs.last().click();
+    const activeCloseButton = page.locator(
+      '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
+    );
+    await activeCloseButton.waitFor({ state: 'visible', timeout: 10000 });
+
+    const closeDialogPromise = page.waitForEvent('dialog', { timeout: 3000 }).catch(() => null);
+    const closeClickPromise = activeCloseButton.evaluate((button) => {
       button.click();
       return true;
     });
-    const closeDialog = await closeDialogPromise;
-    if (!closeDialog.message().includes('پیش‌نویس')) {
-      await closeDialog.dismiss();
-      throw new Error(`${browserName}: Reorder cleanup close confirmation did not explain draft deletion.`);
+    const closeDialog = await Promise.race([
+      closeDialogPromise,
+      closeClickPromise.then(() => null),
+    ]);
+    if (closeDialog) {
+      if (!closeDialog.message().includes('پیش‌نویس')) {
+        await closeDialog.dismiss();
+        throw new Error(`${browserName}: Reorder cleanup close confirmation did not explain draft deletion.`);
+      }
+      await closeDialog.accept();
     }
-    await closeDialog.accept();
     if (!(await closeClickPromise)) {
-      throw new Error(`${browserName}: Reorder cleanup could not trigger POS tab close.`);
+      throw new Error(`${browserName}: Reorder cleanup could not trigger active POS tab close.`);
     }
-    await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((button) => (
-      (button.getAttribute('aria-label') || '').startsWith('بستن تب ثبت سفارش جدید')
-    )), null, { timeout: 10000 });
+  }
+
+  const remainingPosTabs = await page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' }).count();
+  if (remainingPosTabs > 0) {
+    throw new Error(`${browserName}: Reorder cleanup left ${remainingPosTabs} POS workspace tab(s) open.`);
   }
 
   return {
