@@ -1,10 +1,10 @@
 # Current branch-head correction — 2026-12-31
 
-- Current Develop HEAD after the documentation-only merge: `3e842f1d8b5d97e9db2fb1162d3b99f550000496`.
+- Last product-code HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`. Resolve the current Develop branch HEAD live from GitHub; documentation-only commits advance it and must not be hard-coded here.
 - Last product-code HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`; post-merge Backend Quality #52931818137, Local Browser E2E #52931818118 and Staging Admin Auth #52931818156 all PASS on that product-code SHA.
 - Security: PR #480 merged, Issue #478 CLOSED, Develop lockfile confirms ws@8.23.4.
 - POS UI: PR #481 merged, Issue #474 CLOSED; exact PR-head Backend Quality, Chromium/Firefox E2E and Staging Auth PASS.
-- Current deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; compare is DIVERGED, Develop 989 ahead / 143 behind, merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge or broad cherry-pick.
+- Current deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; last observed before this docs PR: DIVERGED, Develop 989 ahead / 143 behind, merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge or broad cherry-pick.
 - Current documentation correction is tracked by PR #483. Sprint 0 remains IN PROGRESS / NOT ACCEPTED: #357, #378, #382, #192 and #33 remain open or await Staging acceptance.
 - Production FROZEN / NO TOUCH.
 
