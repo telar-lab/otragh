@@ -1,3 +1,14 @@
+# Reorder hardening جاری — ۳۱ دسامبر ۲۰۲۶
+
+- PR #484 برای #357/#378 فعال است؛ latest head `eb937f8f71d17a00612724a0a3a658938654ca18`.
+- در صورت نامعتبر بودن حتی یک قلم/گزینه یا ناکافی بودن موجودی برای تعداد کامل، کل Reorder قبل از تغییر POS Draft متوقف می‌شود؛ Draft ناقص یا تعداد کاهش‌یافته ساخته نمی‌شود.
+- fee/payment method/coupon تاریخی از context حذف شده؛ هزینه ارسال از settings.deliveryFee جاری می‌آید و اپراتور باید آن را بررسی کند.
+- E2E منفی جدید، availability و قیمت گزینه جاری را تغییر می‌دهد، immutable بودن snapshot نام و قیمت فاکتور مبدأ را می‌سنجد و توقف Reorder بدون سفارش ناقص را assert می‌کند.
+- Backend Quality #52934472148 و Browser E2E #52934472154 روی latest head در حال اجرا هستند. #357 باز؛ #378 Local PASS اما Staging acceptance pending.
+- PR #484 هنوز merge/accepted نشده؛ Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
+
+---
+
 # تصحیح HEAD جاری مخزن — ۳۱ دسامبر ۲۰۲۶
 
 - آخرین HEAD دارای تغییرات محصول: `43c13db9a0c203456b357064e1a197d9e7ac5752`. HEAD فعلی شاخه Develop را همیشه به‌صورت زنده از GitHub بخوان؛ Mergeهای مستنداتی آن را تغییر می‌دهند.
