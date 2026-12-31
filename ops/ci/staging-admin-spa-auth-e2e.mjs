@@ -1763,6 +1763,42 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
   }
 }
 
+const THERMAL_INVOICE_MODAL_SELECTOR = '[data-testid="thermal-invoice-modal"]';
+const POS_WORKSPACE_TAB_SELECTOR = '[data-testid="admin-workspace-tab"][data-tab-section="pos"]';
+const ACTIVE_POS_TAB_CLOSE_SELECTOR = '[data-testid="admin-workspace-tab"][data-tab-section="pos"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]';
+const POS_TAB_CLOSE_BUTTONS_SELECTOR = POS_WORKSPACE_TAB_SELECTOR + ' button[aria-label^="بستن تب ثبت سفارش جدید"]';
+
+async function closeThermalInvoicePreview(page, { waitForOpen = false, timeout = 15000, viaDom = false } = {}) {
+  const modal = page.locator(THERMAL_INVOICE_MODAL_SELECTOR);
+  if (waitForOpen) {
+    await modal.waitFor({ state: 'visible', timeout });
+  } else {
+    const appeared = await modal.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false);
+    if (!appeared) return false;
+  }
+  const closeButton = modal.getByRole('button', { name: 'بستن پیش‌نمایش فاکتور', exact: true });
+  await closeButton.waitFor({ state: 'visible', timeout });
+  if (viaDom) {
+    await closeButton.evaluate((button) => { button.click(); return true; });
+  } else {
+    await closeButton.click({ timeout });
+  }
+  await modal.waitFor({ state: 'detached', timeout });
+  return true;
+}
+
+async function describeVisibleAdminOverlays(page) {
+  return page.evaluate(() => [...document.querySelectorAll('div.fixed.inset-0')]
+    .filter((element) => {
+      const style = window.getComputedStyle(element);
+      return style.display !== 'none' && style.visibility !== 'hidden' && element.getBoundingClientRect().width > 0;
+    })
+    .map((element) => ({
+      testId: element.getAttribute('data-testid') || '',
+      text: (element.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+    })));
+}
+
 async function verifyAdminPosUiInvoiceCreation(page, browserName) {
   if (apiTargetLabel !== 'Local CI') {
     console.log(JSON.stringify({
@@ -2124,12 +2160,12 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
 
     // Close the invoice preview, then prove the surviving pos-1 draft still
     // restores through the real workspace UI rather than merely remaining in storage.
-    const invoiceCloseButton = page.getByRole('button', {
-      name: 'بستن پیش‌نمایش فاکتور',
-      exact: true,
-    });
-    if (await invoiceCloseButton.count()) await invoiceCloseButton.click();
-    await page.locator('[role="tab"]').filter({ hasText: '(۱)' }).locator('button').first().click();
+    // Wait for the preview explicitly: resolving the POST response can race
+    // ahead of React mounting the modal in slower engines (observed in Firefox),
+    // which previously let a count()==0 check skip the close and left the overlay
+    // blocking the POS tab click and every later scenario.
+    await closeThermalInvoicePreview(page, { waitForOpen: true });
+    await page.locator(POS_WORKSPACE_TAB_SELECTOR).filter({ hasText: '(۱)' }).locator('button').first().click();
     await page.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
     await page.locator('p').filter({ hasText: itemName }).last().waitFor({ state: 'visible', timeout: 15000 });
     const restoredOtherDraft = await page.evaluate((adminUserId) => {
@@ -2145,9 +2181,8 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
 
     // Close the preserved draft through the product UI, accepting its warning.
     const closeFirstTabDialogPromise = page.waitForEvent('dialog', { timeout: 10000 });
-    const closeFirstTabClickPromise = page.locator(
-      '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
-    ).evaluate((button) => { button.click(); return true; });
+    const closeFirstTabClickPromise = page.locator(ACTIVE_POS_TAB_CLOSE_SELECTOR)
+      .evaluate((button) => { button.click(); return true; });
     const closeFirstTabDialog = await closeFirstTabDialogPromise;
     if (!closeFirstTabDialog.message().includes('پیش‌نویس')) {
       await closeFirstTabDialog.dismiss();
@@ -2155,15 +2190,20 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     }
     await closeFirstTabDialog.accept();
     await closeFirstTabClickPromise;
-    const remainingPosTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
+    const remainingPosTabs = page.locator(POS_WORKSPACE_TAB_SELECTOR);
+    await page.waitForFunction(({ selector, expected }) => document.querySelectorAll(selector).length === expected, {
+      selector: POS_WORKSPACE_TAB_SELECTOR,
+      expected: 1,
+    }, { timeout: 10000 }).catch(() => {});
     if (await remainingPosTabs.count() !== 1) {
       throw new Error(browserName + ': closing the preserved POS instance did not leave exactly one POS tab.');
     }
     await remainingPosTabs.last().locator('button').first().click();
-    await page.locator(
-      '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
-    ).click();
-    if (await page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' }).count() !== 0) {
+    await page.locator(ACTIVE_POS_TAB_CLOSE_SELECTOR).click();
+    await page.waitForFunction(({ selector }) => document.querySelectorAll(selector).length === 0, {
+      selector: POS_WORKSPACE_TAB_SELECTOR,
+    }, { timeout: 10000 }).catch(() => {});
+    if (await page.locator(POS_WORKSPACE_TAB_SELECTOR).count() !== 0) {
       throw new Error(browserName + ': POS test cleanup left workspace tabs open.');
     }
 
@@ -2188,13 +2228,9 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     scenarioError = error instanceof Error ? error : new Error(String(error));
   } finally {
     try {
-      const invoiceCloseButton = page.getByRole('button', {
-        name: 'بستن پیش‌نمایش فاکتور',
-        exact: true,
-      });
-      if (await invoiceCloseButton.count()) {
-        await invoiceCloseButton.click({ timeout: 5000 });
-      }
+      // Deterministic cleanup: wait briefly for a late-mounting preview, close
+      // it through the product control, and verify the overlay is really gone.
+      await closeThermalInvoicePreview(page, { timeout: 10000, viaDom: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       cleanupErrors.push('invoice-modal: ' + message.slice(0, 250));
@@ -2203,15 +2239,11 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     // Always clean up workspace tabs through the product UI, including the
     // preserved synthetic draft if an earlier assertion failed.
     for (let attempt = 0; attempt < 8; attempt += 1) {
-      const posTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
-      if (await posTabs.count() === 0) break;
-      await posTabs.last().click();
-      const closeButton = page.locator(
-        '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
-      );
-      if (!(await closeButton.count())) break;
+      const closeButtons = page.locator(POS_TAB_CLOSE_BUTTONS_SELECTOR);
+      const beforeCount = await closeButtons.count();
+      if (beforeCount === 0) break;
       const dialogPromise = page.waitForEvent('dialog', { timeout: 1500 }).catch(() => null);
-      const clickPromise = closeButton.evaluate((button) => { button.click(); return true; });
+      const clickPromise = closeButtons.last().evaluate((button) => { button.click(); return true; });
       const dialog = await Promise.race([dialogPromise, clickPromise.then(() => null)]);
       if (dialog) {
         if (!dialog.message().includes('پیش‌نویس')) {
@@ -2222,7 +2254,27 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
         await dialog.accept();
       }
       await clickPromise;
-      await page.waitForTimeout(100);
+      const reduced = await page.waitForFunction(({ selector, previous }) => (
+        document.querySelectorAll(selector).length < previous
+      ), { selector: POS_TAB_CLOSE_BUTTONS_SELECTOR, previous: beforeCount }, { timeout: 10000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!reduced) {
+        cleanupErrors.push('workspace-tabs: close did not remove the POS tab');
+        break;
+      }
+    }
+
+    if (cleanupErrors.length > 0) {
+      const overlays = await describeVisibleAdminOverlays(page).catch(() => []);
+      console.error(JSON.stringify({
+        browser: browserName,
+        scenario: 'admin-pos-ui-invoice-creation',
+        cleanup: 'failed',
+        errors: cleanupErrors,
+        visibleOverlays: overlays,
+        urlPath: (() => { try { return new URL(page.url()).pathname; } catch { return '[unknown]'; } })(),
+      }));
     }
 
     if (!customerId) {
