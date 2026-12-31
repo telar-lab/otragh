@@ -224,6 +224,11 @@ final class OrderService
     public function createPosOrder(array $input, User $admin): Order
     {
         $customer = Customer::query()->findOrFail($input['customer_id']);
+        if ($customer->isArchived()) {
+            throw ValidationException::withMessages([
+                'customer_id' => ['Archived customers cannot be used for new POS orders.'],
+            ]);
+        }
         $isSnappfood = (bool) ($input['is_snappfood'] ?? false);
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
         $manualDiscount = (int) ($input['discount'] ?? 0);
@@ -258,6 +263,15 @@ final class OrderService
         }
 
         $order = DB::transaction(function () use ($input, $admin, $customer, $channel, $manualDiscount, $deliveryFee, $paymentMethod, $couponCode, $isSnappfood, $settlementTerms, $initialPayment, $deliveryType, $packagingType, $packagingFee, $deliveryAddress): Order {
+            // Re-read and lock the customer inside the transaction so an archive
+            // racing with invoice creation cannot slip past the early guard.
+            $customer = Customer::query()->lockForUpdate()->findOrFail($customer->id);
+            if ($customer->isArchived()) {
+                throw ValidationException::withMessages([
+                    'customer_id' => ['Archived customers cannot be used for new POS orders.'],
+                ]);
+            }
+
             $lines = [];
             $subtotal = 0;
             foreach ($input['items'] as $index => $row) {
@@ -265,6 +279,7 @@ final class OrderService
                     ->with(['options.values'])
                     ->available()
                     ->whereKey($row['menu_item_id'])
+                    ->lockForUpdate()
                     ->firstOrFail();
                 $qty = $item->salesUnit()->normalizeOrderQuantity($row['quantity'], "items.{$index}.quantity");
                 $optionSnapshots = [];

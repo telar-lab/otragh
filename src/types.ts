@@ -305,6 +305,7 @@ export interface Customer {
   totalSpent: number;
   lastPurchaseAt?: string | null;
   isChurnRisk?: boolean;
+  archivedAt?: string | null;
   financialSummary?: {
     currency: string;
     orderCount: number;

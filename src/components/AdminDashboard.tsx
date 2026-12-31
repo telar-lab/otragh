@@ -3007,6 +3007,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       alert('مشتری سفارش مبنا در داده‌های فعلی قابل بازیابی نیست؛ سفارش مجدد متوقف شد.');
       return;
     }
+    if (reorderCust.archivedAt) {
+      alert('مشتری سفارش مبنا بایگانی شده و برای ثبت فاکتور جدید مجاز نیست. ابتدا مشتری فعال و مجاز دیگری را در POS انتخاب کنید.');
+      return;
+    }
     if (reorderContext.deliveryType === 'delivery' && !sourceOrder.customerAddress.trim()) {
       alert('نشانی تحویل سفارش مبنا قابل بازیابی نیست؛ سفارش مجدد متوقف شد.');
       return;

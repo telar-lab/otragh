@@ -85,6 +85,7 @@ export function mapAdminCustomer(c: ApiAdminCustomer): Customer {
     totalSpent: c.total_spent,
     lastPurchaseAt: c.last_purchase_at ?? null,
     isChurnRisk: Boolean(c.is_churn_risk),
+    archivedAt: c.archived_at ?? null,
     financialSummary: c.financial_summary ? {
       currency: c.financial_summary.currency,
       orderCount: c.financial_summary.order_count,
