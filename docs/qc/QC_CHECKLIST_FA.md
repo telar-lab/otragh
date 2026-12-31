@@ -1,3 +1,72 @@
+## وضعیت رگرسیون پس از Merge — ۳۱ دسامبر ۲۰۲۶
+
+- #478 امنیت npm بسته شد؛ ws@8.23.4 در Develop.
+- #474 POS UI بسته شد؛ PR #481 merged. تست کامل Chromium و Firefox و Backend Quality و Staging Auth روی exact PR head PASS.
+- قرارداد API صحیح: payment_status=pending برای فاکتور deferred با صفر پرداخت؛ مبلغ پرداختی صفر، مانده کامل و بدون Receipt/Allocation/Payment Link. Modal preview با accessible close label و cleanup قطعی بسته می‌شود.
+- Post-merge Develop exact SHA `43c13db9a0c203456b357064e1a197d9e7ac5752`: Backend Quality #52931818137، Browser E2E #52931818118 و Staging Auth #52931818156 در آخرین بررسی در حال اجرا هستند.
+- #357/#378/#382/#192/#33 باز یا منتظر پذیرش محیطی هستند؛ Sprint 0 NOT ACCEPTED.
+
+---
+
+## POS-UI-01 — وضعیت پذیرش روی base امن
+
+- ریشه failure اصلاح شد: PaymentStatus::Pending wire value برابر pending است؛ invariant مالی deferred/paid=0/remaining=total/no receipt/allocation/payment link حفظ شده.
+- ThermalInvoice close action برچسب دسترس‌پذیر دارد و E2E در finally پیش‌نمایش را می‌بندد.
+- اجرای قبلی #52930305446 در Chromium/Firefox PASS شد؛ PR #476 قدیمی به دلیل امنیت dependency بسته شد.
+- PR #481 روی base امن با head `4fedbe0e1595b69fe8fb3f9db07dd07765a7a823`: Backend Quality و Browser E2E در حال اجرا، Staging Admin Auth queued.
+- #474 تا PASS کامل #481 NOT ACCEPTED.
+
+## SEC-DEP-01
+- ws@8.23.4 از طریق PR #480 ادغام شد؛ تمام گیت‌های exact-head از جمله npm audit و Browser E2E PASS؛ Issue #478 CLOSED.
+
+---
+
+## وضعیت تازه ماتریس POS-UI-01 — ۳۱ دسامبر ۲۰۲۶
+
+- اجرای کامل Browser E2E در PR #476، run #52930305446، روی Chromium و Firefox PASS شد؛ POS-UI-01A تا H و سناریوهای بعدی Dossier/Invoice SMS در این اجرا بدون failure مستقل گذشتند.
+- اصلاح قرارداد API به payment_status=pending و cleanup پیش‌نمایش فاکتور مؤثر بود.
+- Backend Quality PR #476 فقط به دلیل npm audit روی ws@8.23.1 fail است؛ بعد از ورود dependency امن باید مجدداً اجرا شود.
+- PR #480 با ws@8.23.4: verifier و Backend Quality PASS؛ Browser run #52930415917 هنوز در حال اجراست. وضعیت #474 تا green شدن تمام گیت‌ها NOT ACCEPTED باقی می‌ماند.
+
+---
+
+## POS-UI-01 — اصلاح انتظار قرارداد و cleanup
+
+- فیلد `payment_status` برای فاکتور deferred با صفر پرداخت و بدون Payment row از enum به مقدار `pending` serialize می‌شود؛ مقدار `unpaid` در PaymentStatus تعریف نشده است.
+- معیار پذیرش صحیح: `settlement_terms=deferred`, `payment_status=pending`, `payment_reconciliation_required=false`, `paid_amount=0`, `remaining_amount=total_amount`, بدون Receipt/Allocation/Payment Link.
+- پس از ثبت موفق سفارش، ThermalInvoice preview باز می‌شود. تست باید آن را با دکمه دارای accessible name «بستن پیش‌نمایش فاکتور» در finally ببندد تا overlay به سناریوهای بعدی نشت نکند.
+- PR #476 head فعلی `e322730d745e9aec22e5dd3ec74a04dabfc27043`; اجرای جدید Browser E2E در حال انجام است. نتیجه هنوز NOT ACCEPTED است.
+
+## SEC-DEP-01
+- `ws@8.23.2` کافی نبود؛ npm audit exact-head هنوز بازه آسیب‌پذیر تا 8.23.3 را گزارش کرد.
+- نسخه هدف `ws@8.23.4` در PR #480؛ Dedicated npm verifier #52930416020 PASS، اما Backend Quality و Browser E2E هنوز در انتظارند.
+
+---
+
+## افزوده به چک‌لیست رگرسیون — ۳۱ دسامبر ۲۰۲۶
+
+### POS-UI-01 — مسیر واقعی ایجاد مشتری و فاکتور از Admin UI
+| ID | کنترل | نتیجه فعلی | وضعیت |
+|---|---|---|---|
+| POS-UI-01A | ساخت مشتری از Quick Customer modal واقعی | در اجرای #52856231065 به‌عنوان checkpoint قبل از failure ثبت شده؛ پذیرش مستقل و نهایی نیازمند اجرای مجدد | NOT ACCEPTED |
+| POS-UI-01B | انتخاب مشتری و آیتم از UI واقعی POS | در سناریوی #476 اجرا شده؛ نتیجه نهایی مسیر کامل به علت شکست D نامعتبر است | NOT ACCEPTED |
+| POS-UI-01C | ذخیره Draft و بازیابی customer/cart/deferred پس از reload | assertions اجرا شده‌اند؛ مسیر end-to-end در همان اجرا fail شده | NOT ACCEPTED |
+| POS-UI-01D | صدور فاکتور از UI و تطبیق persisted contract با API | Chromium و Firefox: FAIL در #52856231065؛ انتظار deferred/unpaid و مبلغ پرداختی صفر با رکورد persisted تطبیق نداشت | FAIL |
+| POS-UI-01E | replay همان idempotency key و جلوگیری از Order دوم | به دلیل failure قبلی، نتیجه کامل قابل اتکا نیست | NOT VERIFIED |
+| POS-UI-01F | عدم ساخت Payment/Receipt/Allocation/PaymentLink | نتیجه نهایی مستقل/کامل اثبات نشده | NOT VERIFIED |
+| POS-UI-01G | Cleanup و جداسازی modal state بین سناریوها | Customer Dossier و Invoice SMS بعدی به علت modal overlay کلیک‌پذیر نبودند؛ isolation/cleanup باید اصلاح شود | FAIL / INVESTIGATE |
+| POS-UI-01H | اجرای کامل suite در Chromium و Firefox | Full suite FAIL؛ exact head #476 = 5dea3c0b66706c494798601882d14af1a8727c31 | FAIL |
+
+**قاعده:** failure را با حذف assertion یا تبدیل آن به soft assertion پنهان نکن. ابتدا API response و persisted order را در داده synthetic امن تطبیق بده؛ سپس modal close/cleanup و isolation را deterministic کن. اجرای کامل دو مرورگر دوباره لازم است.
+
+### SEC-DEP-01 — npm production dependency audit
+- آخرین exact evidence: Backend Quality #52857395333 روی PR #477؛ high=1, critical=0.
+- Lockfile: ws@8.23.1; advisories GHSA-rx28-c24h-x234 و GHSA-w7p6-25gg-jppr، affected range >=8.0.0 <8.23.2.
+- Issue #478 برای trace dependency path، upgrade به patched >=8.23.2، clean install و full audit سبز ایجاد شد.
+- نتیجه فعلی: FAIL / RELEASE BLOCKER. هرگونه audit suppression یا حذف gate ممنوع.
+
+---
+
 # چک‌لیست QC اتراق
 
 این چک‌لیست برای تست روی `dev.otragh3.ir` است. هدف پیدا کردن باگ با کمترین فشار و کمترین مصرف پیامک/پرداخت است.
@@ -255,3 +324,32 @@ Release recommendation: PASS / FAIL / PASS WITH KNOWN ISSUES
 - [ ] در این مرحله هیچ OTP واقعی ارسال نکن؛ ابتدا fake/dry-run یا mock. تست SMS واقعی فقط با شماره تحت کنترل مالک و تأیید صریح همان ارسال.
 - [ ] درخواست recovery برای حساب موجود و ناموجود باید همان encrypted queue job را enqueue کند؛ job برای challenge ساختگی (`user_id=null`) نباید هیچ channel/provider را صدا بزند.
 - [ ] پس از تأیید queue/cache/worker، چند نمونه زمان پاسخ recovery حساب موجود/ناموجود را روی Staging مقایسه کن؛ همسان بودن مسیر enqueue به‌تنهایی اثبات timing equivalence نیست. تا ثبت شواهد، این مورد NOT TESTED/BLOCKED بماند.
+
+## POS UI — Quick Customer, Draft Restore و صدور فاکتور (PAY/POS-UI-01)
+
+**Status:** تعریف سناریو در PR #476؛ هنوز پذیرفته نشده است. فقط Local CI و دیتابیس MySQL موقت.
+
+| ID | کنترل | انتظار | وضعیت |
+|---|---|---|---|
+| POS-UI-01A | ساخت مشتری از Quick Customer modal | POST واقعی UI، پاسخ 201 و شناسه معتبر | PASS در هر دو مرورگر |
+| POS-UI-01B | انتخاب مشتری و آیتم در POS | customer/item واقعی در UI و API قابل تطبیق | PASS تا مرحله صدور |
+| POS-UI-01C | Draft persistence | customer/item/quantity/deferred/idempotency key پس از reload بازیابی شود | PASS تا مرحله صدور |
+| POS-UI-01D | صدور فاکتور از UI | دقیقاً یک Order/Invoice با settlement=deferred، unpaid و paid_amount=0 | FAIL در assertion قرارداد Order persisted |
+| POS-UI-01E | replay | همان idempotency key همان Order را برگرداند؛ Order دوم ساخته نشود | PASS؛ replay همان Order را برگرداند |
+| POS-UI-01F | عدم side effect مالی | Receipt/Allocation/Payment Link صفر؛ provider call صفر | NOT VERIFIED؛ اجرای سناریو پیش از assertionهای نهایی متوقف شد |
+| POS-UI-01G | cleanup | Order مصنوعی cancel؛ Customer و Menu Item مصنوعی archive؛ cleanup error باعث FAIL | نیازمند بازبینی مستقل cleanup/isolation |
+| POS-UI-01H | browser matrix | Chromium و Firefox روی Local CI | FAIL؛ 01D در هر دو مرورگر |
+
+**Evidence status:** Backend Quality #52856231084 FAIL به علت یک high severity production dependency در npm audit؛ Browser #52856231065 FAIL در Chromium و Firefox روی POS-UI-01D. سناریو NOT ACCEPTED است. Staging Auth #52856231073 فقط auth harness است.
+
+**Safety:** E2E_API_TARGET=Local CI، APP_ENV=testing، fake providers؛ بدون Staging/Production mutation، payment/SMS واقعی، migration، Cron/secret/config change یا deployment.
+
+## Correction — PR #476 first full Browser run completed with failures (2026-12-31 03:00 +03:30)
+
+The earlier statement that Local Browser E2E was still in progress is superseded by completed run #52856231065:
+- Run result: **FAIL** on head `5dea3c0b66706c494798601882d14af1a8727c31`.
+- Both Chromium and Firefox completed the scenario set, but `admin-pos-ui-invoice-creation` failed in both browsers at the persisted order contract assertion: `persisted POS UI invoice did not match the synthetic deferred/unpaid order contract`.
+- After that primary scenario failure, Customer Dossier and Invoice SMS scenarios also failed because a modal overlay intercepted clicks. This is a downstream harness-state/cleanup symptom until proven otherwise; do not claim a product defect or dismiss it as harmless without reproducing and fixing isolation.
+- Existing independent scenarios still logged PASS in both browsers: `pos-reorder`, `admin-catalog-crud-availability`, `customer-receipt-lost-response-retry`, `payment-link-amount-changed`, `payment-link-fake-callback`, `customer-checkout-idempotency`, and `customer-otp-login-and-account-profile`. The full suite nevertheless FAILS.
+- Backend Quality #52856231084 also FAILS because npm production dependency audit reports `high=1 critical=0`. All preceding typecheck/unit/build/backend/MySQL gates passed. Exact vulnerable dependency/advisory is not yet identified in the retained log evidence.
+- Next: inspect the persisted order's safe non-PII fields (settlement_terms, payment_status, payment_method, paid_amount, remaining_amount, total_amount and item snapshot) and the response/resource mapping; identify whether the mismatch is implementation or assertion. Then fix the actual cause, ensure modal closure and per-scenario isolation in `finally`, and separately identify/remediate the exact production dependency advisory. Do not weaken assertions, use blanket `npm audit fix`, or mark #474 complete.
