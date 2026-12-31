@@ -1,3 +1,12 @@
+# Changelog — 2026-12-31 merged security and POS E2E fixes
+
+- PR #480 merged at `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; ws@8.23.4, Issue #478 closed. All PR-head npm, Backend Quality, MySQL/InnoDB and Browser checks PASS.
+- PR #481 merged at `43c13db9a0c203456b357064e1a197d9e7ac5752`; POS UI E2E contract corrected and ThermalInvoice close action made accessible; Issue #474 closed. Backend Quality, Chromium/Firefox Browser E2E and Staging Auth PASS on exact PR head.
+- Post-merge Develop checks on SHA `43c13db9a0c203456b357064e1a197d9e7ac5752` were running at the last refresh: #52931818137, #52931818118, #52931818156.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED due to remaining Reorder, receipt retry Staging acceptance, umbrella E2E and Staging release/QC.
+
+---
+
 # Changelog — 2026-12-31 security merged / POS revalidation
 
 - PR #480 merged at `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; Develop lockfile confirmed `ws@8.23.4`.
