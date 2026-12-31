@@ -1,3 +1,14 @@
+# Canonical handoff — 2026-12-31 (security + POS UI merged)
+
+- Security PR #480 merged: `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; Develop locks `ws@8.23.4`. Issue #478 CLOSED after npm verifier, advisory inventory, Backend Quality, MySQL/InnoDB and Browser E2E PASS.
+- POS UI PR #481 merged: `43c13db9a0c203456b357064e1a197d9e7ac5752`; Issue #474 CLOSED. Exact-head Backend Quality #52931152971 PASS, Browser E2E #52931152963 PASS in Chromium/Firefox (POS invoice, Dossier, Invoice SMS; zero independent failures), Staging Admin Auth #52931152965 PASS.
+- Post-merge Develop checks on exact SHA `43c13db9a0c203456b357064e1a197d9e7ac5752`: Backend Quality #52931818137, Local Browser E2E #52931818118, Staging Admin Auth #52931818156 are IN_PROGRESS at last refresh. Do not treat merged-head validation as complete until these finish.
+- Documentation PR #477 is the only active continuity-doc change; its current branch contains six updated canonical documents. Re-run exact-head CI after this snapshot; do not merge on a stale failed run.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED because #357/#378/#382/#192 and formal Staging release/QC remain open.
+- Production FROZEN / NO TOUCH. No Staging deployment, Cron edits, manual migration, real payment/SMS or secret changes.
+
+---
+
 # Latest canonical state — 2026-12-31 (security merge complete)
 
 - Security remediation [PR #480](https://github.com/telar-lab/otragh/pull/480) MERGED; merge commit `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`. Develop lockfile read-back confirms `ws@8.23.4`, exact npm registry tarball and integrity.
