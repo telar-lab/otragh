@@ -1,3 +1,13 @@
+# اصلاح وضعیت CI — ۳۱ دسامبر ۲۰۲۶
+
+- PR #476 Browser E2E شماره #52930305446 روی head `e322730d745e9aec22e5dd3ec74a04dabfc27043` در Chromium و Firefox کامل PASS شد؛ POS UI invoice، پرونده مشتری، Invoice SMS و سایر سناریوها موفق؛ zero independent failures.
+- Backend Quality همان PR در #52930305381 فقط در مرحله npm production audit به علت ws@8.23.1 fail شد؛ سایر گیت‌های گزارش‌شده مشکل نداشتند.
+- PR #480 با ws@8.23.4: verifier #52930416020 PASS، npm advisory inventory #52930415895 PASS، Backend Quality #52930415913 PASS شامل MySQL/InnoDB. Browser E2E شماره #52930415917 هنوز در حال اجراست.
+- ادغام #480 تا PASS شدن Browser خودش ممنوع؛ سپس Backend Quality #476 روی base امن دوباره اجرا شود.
+- PR #477 مستندات باز می‌ماند تا CI exact-head سبز شود. Production FROZEN / NO TOUCH.
+
+---
+
 # اصلاح اولویت و وضعیت Sprint — ۳۱ دسامبر ۲۰۲۶
 
 ## Security blocker #478
