@@ -30,7 +30,8 @@
 | Reorder happy path | PR #481 / Browser #52931152963 PASS; fulfillment/options restored; new draft not submitted; source immutable | Staging version-aligned QC pending | LOCAL PASS / STAGING PENDING |
 | Reorder unavailable option | PR #484 / Browser #52936397994 PASS in Chromium/Firefox; abort before draft mutation; no partial order; source snapshot immutable; fixture restored | Staging pending | LOCAL PASS |
 | Reorder insufficient stock | handler/unit regression in PR #484 exact-head Backend Quality #52936397573 PASS | Staging pending | CODE/UNIT PASS |
-| Reorder deleted customer/item/option and version race | customer hydration and fail-closed paths exist; dedicated E2E coverage not yet complete | Pending | OPEN |
+| Reorder archived customer | test-first backend regression proved 201 instead of 422; PR #487 adds backend rejection and frontend archivedAt guard; exact-head CI pending | Pending | IN PROGRESS |
+| Reorder deleted item/option and version race | item/option fail-closed paths exist; dedicated E2E coverage not yet complete | Pending | OPEN |
 | Receipt lost-response retry | Browser #52931152963 + MySQL/InnoDB Backend Quality #52931152971 PASS; exactly one Receipt and active Allocation | Staging mock-data QC pending | LOCAL PASS |
 | Multi-POS workspace | post-merge Browser #52937015311 logged 3 independent POS tabs, refresh restore, close-tab cleanup and no-404 switching PASS in both browsers | Successful-submit cleanup, storage TTL/cap/corruption/fallback and Staging pending | PARTIAL |
 | Admin catalog CRUD/availability | post-merge Browser #52937015311 PASS in both browsers | Staging business QC pending | LOCAL PASS |
