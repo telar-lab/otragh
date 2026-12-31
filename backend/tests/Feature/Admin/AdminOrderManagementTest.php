@@ -34,9 +34,8 @@ class AdminOrderManagementTest extends ApiTestCase
     public function test_pos_order_rejects_archived_customer_without_creating_an_order(): void
     {
         $admin = User::factory()->admin()->create();
-        $customer = Customer::factory()->claimed()->create([
-            'archived_at' => now('UTC'),
-        ]);
+        $customer = Customer::factory()->claimed()->create();
+        $customer->forceFill(['archived_at' => now('UTC')])->save();
         $item = MenuItem::factory()->create(['price' => 80_000]);
 
         $response = $this->actingAs($admin)
