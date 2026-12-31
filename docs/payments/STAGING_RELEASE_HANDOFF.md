@@ -1,3 +1,12 @@
+# Staging release handoff — Reorder hardening status
+
+- PR #484 latest head `eb937f8f71d17a00612724a0a3a658938654ca18` hardens Reorder for #357/#378: fail-closed on unavailable source lines/options and insufficient stock, no historical fee/tender/coupon reuse, current store delivery fee with operator confirmation.
+- Negative Browser E2E verifies unavailable option + changed current price do not alter historical source invoice snapshot and do not create a partial order.
+- Backend Quality #52934472148 and Browser E2E #52934472154 are running; no Staging business acceptance claimed.
+- Existing Staging release gates remain unchanged; Production FROZEN / NO TOUCH.
+
+---
+
 # Staging release handoff — current branch refs 2026-12-31
 
 - Last product-code SHA: `43c13db9a0c203456b357064e1a197d9e7ac5752`; resolve current Develop branch HEAD live because documentation-only merges advance it.
