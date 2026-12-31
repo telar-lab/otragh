@@ -2,11 +2,11 @@
 
 > This block is the current operating snapshot. Older dated entries below are preserved as audit history and must not override this section. Always refresh GitHub branch/PR/Actions state before execution.
 
-- Current Develop HEAD: `52d4f69ac74219058a4d2e26a807f0b399736579` (PR #485 merged); product behavior PR #484 merged at `42effe585765f8fae705c7009cb7c8393769f1ba`.
+- Current Develop HEAD: `8319bbb22d179ac193f8e748852168b6f08b5d02` (PR #487 merged); product behavior PR #484 merged at `42effe585765f8fae705c7009cb7c8393769f1ba`, diagnostics PR #485 at `52d4f69ac74219058a4d2e26a807f0b399736579`.
 - PR #484: Reorder fail-closed hardening. Exact PR-head Backend Quality #52936397573 PASS; Local Browser E2E #52936397994 PASS in Chromium and Firefox, including unavailable-option negative case, immutable source invoice snapshot, no partial order and fixture restoration.
 - Post-merge Develop Backend Quality #52937015231 PASS (28 gates); trusted Staging Admin Auth #52937015318 PASS (authentication only).
-- PR #485 merged at `52d4f69ac74219058a4d2e26a807f0b399736579`; exact-head Backend Quality #52942923384 PASS, full Browser E2E #52942923287 PASS in Chromium/Firefox, and Staging harness validation #52942923288 PASS. Post-merge Develop checks on exact SHA `52d4f69ac74219058a4d2e26a807f0b399736579`: Backend Quality #52943607391 PASS (28/28), full Browser E2E #52943607469 PASS in Chromium/Firefox with zero independent failures, and trusted Staging Admin Auth #52943607421 PASS (authentication only). The earlier Firefox AbortError did not reproduce on the instrumented rerun; no suppression or test weakening was introduced.
-- PR #487 active for #357 archived-customer safety. Red test #52943926001 proved archived customer was incorrectly accepted (HTTP 201 vs expected 422). Implementation now blocks archived customers server-side and before frontend draft mutation; exact-head Backend/Browser runs #52944447334/#52944447370 are running on `2f6daf2cb1b24c0bfb6847a4bcbecc9bf86c41ac`.
+- PR #485 merged at `52d4f69ac74219058a4d2e26a807f0b399736579`; exact-head Backend #52942923384, Browser #52942923287 and Staging harness #52942923288 PASS. Post-merge Develop Backend #52943607391 PASS (28/28), Browser #52943607469 PASS Chromium/Firefox with zero independent failures, Staging Admin Auth #52943607421 PASS (auth only); prior Firefox AbortError did not reproduce.
+- PR #487 merged at `8319bbb22d179ac193f8e748852168b6f08b5d02`: archived customers are rejected before POS Order/Payment creation; customer and menu-item rows are locked within POS transaction; archived menu items and deleted option values are rejected. Exact-head Backend #52945071317 PASS (525 tests / 3373 assertions incl. MySQL/InnoDB), Browser #52945071306 PASS Chromium/Firefox. Post-merge Develop Backend #52945696642 and Browser #52945696628 are queued.
 - Sprint 0 remains **IN PROGRESS / NOT ACCEPTED**:
   - #357 OPEN: #484 hardening merged; remaining edge cases include deleted/archived customer/item/option, version conflicts and full contract coverage.
   - #378 OPEN: Local Reorder positive/negative scenarios PASS; Staging business/fulfillment acceptance pending official version alignment.
@@ -16,8 +16,8 @@
 - #269 OPEN: multi-POS tabs, independent restore and closed-tab cleanup have E2E evidence; per-instance successful-submit cleanup, storage TTL/cap/corruption/fallback, broader workspace duplication and Staging acceptance remain.
 - Sprint 1 #372 OPEN: RBAC architecture/business ownership groundwork is not complete route-level runtime enforcement. Parent audit #352 remains OPEN.
 - Financial dependency sequence remains #360 → #376 → #363 → #367 revalidation → #373/#362 → #368. Later scope: #366/#374 and #358/#359; then #370/#369; #371 platform readiness; #352 final Admin UX and acceptance.
-- Develop vs `deploy/staging` and `deploy/production`: DIVERGED, Develop 991 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. `deploy/staging` and `deploy/production` both remain at `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
-- Develop vs `main`: DIVERGED, Develop 866 ahead / 30 behind; merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. `deploy/frontend` has no common ancestor with Develop; do not merge/cherry-pick branch histories.
+- Develop vs `deploy/staging` and `deploy/production`: DIVERGED, Develop 992 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. `deploy/staging` and `deploy/production` both remain at `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Develop vs `main`: DIVERGED, Develop 867 ahead / 30 behind; merge base `fe48031cdb4fdd158759512e991655fcd14b2368`. `deploy/frontend` has no common ancestor with Develop; do not merge/cherry-pick branch histories.
 - No current percentage is published: prior weighting snapshots are stale and no approved current denominator exists. Report per workstream and acceptance evidence instead.
 - No Staging dispatch/deployment, business/payment mutation, migration, Cron/secret/config change, real payment/SMS or Production operation. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
 - Staging release requires fresh owner screenshot of exact live backend poll/deploy Cron command and original schedule, official artifact/workflow path, explicit exact-SHA approval, and deterministic synthetic behavioral QC. Auth smoke is not business acceptance.
@@ -30,8 +30,9 @@
 | Reorder happy path | PR #481 / Browser #52931152963 PASS; fulfillment/options restored; new draft not submitted; source immutable | Staging version-aligned QC pending | LOCAL PASS / STAGING PENDING |
 | Reorder unavailable option | PR #484 / Browser #52936397994 PASS in Chromium/Firefox; abort before draft mutation; no partial order; source snapshot immutable; fixture restored | Staging pending | LOCAL PASS |
 | Reorder insufficient stock | handler/unit regression in PR #484 exact-head Backend Quality #52936397573 PASS | Staging pending | CODE/UNIT PASS |
-| Reorder archived customer | test-first backend regression proved 201 instead of 422; PR #487 adds backend rejection and frontend archivedAt guard; exact-head CI pending | Pending | IN PROGRESS |
-| Reorder deleted item/option and version race | item/option fail-closed paths exist; dedicated E2E coverage not yet complete | Pending | OPEN |
+| Reorder archived customer | PR #487 merged; backend 422/no Order or Payment; frontend archivedAt guard before draft mutation; Backend #52945071317 + Browser #52945071306 PASS | Pending | LOCAL PASS |
+| Reorder archived item / deleted option | PR #487 backend tests reject both with no Order/Payment side effects; Backend #52945071317 PASS | Pending | LOCAL PASS |
+| Reorder version/race | Customer/menu item rows locked during POS creation; additional explicit concurrency/race coverage remains | Pending | OPEN |
 | Receipt lost-response retry | Browser #52931152963 + MySQL/InnoDB Backend Quality #52931152971 PASS; exactly one Receipt and active Allocation | Staging mock-data QC pending | LOCAL PASS |
 | Multi-POS workspace | post-merge Browser #52937015311 logged 3 independent POS tabs, refresh restore, close-tab cleanup and no-404 switching PASS in both browsers | Successful-submit cleanup, storage TTL/cap/corruption/fallback and Staging pending | PARTIAL |
 | Admin catalog CRUD/availability | post-merge Browser #52937015311 PASS in both browsers | Staging business QC pending | LOCAL PASS |
@@ -42,7 +43,7 @@
 | Staging Admin Auth | trusted Develop #52937015318 PASS | Auth only; not behavioral acceptance | AUTH PASS ONLY |
 | Official Staging release | no package dispatch/deploy; Develop vs Staging DIVERGED 990/143 | fresh Cron screenshot + exact-SHA approval + official workflow + synthetic QC required | BLOCKED |
 
-**Latest browser diagnostic:** PR #485 merged; exact-head Browser #52942923287 and post-merge Develop Browser #52943607469 PASS in Chromium/Firefox with zero independent failures. The previous AbortError did not reproduce on the instrumented rerun; error guard remains active.
+**Latest browser diagnostic:** PR #485 merged; exact-head and post-merge Browser PASS in Chromium/Firefox. PR #487 exact-head Browser #52945071306 PASS with Reorder and all independent scenarios. Post-merge runs after PR #487 are queued.
 
 **Safety:** no Production operation, real payment/SMS, Staging deployment, manual migration, Cron edit or secret/config change. Production remains FROZEN / NO TOUCH.
 
