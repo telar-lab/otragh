@@ -1,3 +1,13 @@
+# Final continuity snapshot — 2026-12-31
+
+- Security PR #480 merged: b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6; Develop locks ws@8.23.4. Issue #478 CLOSED after all exact-head security, Backend Quality, MySQL/InnoDB and Browser checks PASS.
+- POS UI PR #481 merged: 43c13db9a0c203456b357064e1a197d9e7ac5752; Issue #474 CLOSED. Exact-head Backend Quality, Chromium/Firefox Browser E2E (POS invoice, Dossier, Invoice SMS; zero independent failures) and Staging Admin Auth PASS.
+- Post-merge Develop checks on exact SHA 43c13db9a0c203456b357064e1a197d9e7ac5752: Backend Quality #52931818137, Browser E2E #52931818118 and Staging Admin Auth #52931818156 were IN_PROGRESS at last refresh; re-check before handoff.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED because #357, #378, #382, #192 and #33 remain open or await Staging acceptance.
+- Production FROZEN / NO TOUCH. No Staging dispatch, Cron edit, migration, real payment/SMS or secret change.
+
+---
+
 ## Security verification correction — 2026-12-31
 - Initial patched candidate `ws@8.23.2` was rejected by the dedicated npm audit verifier: npm audit reported `ws` affected through `8.23.3`, with two additional High DoS advisories (GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525).
 - The lockfile candidate is therefore advanced to `ws@8.23.4`, the first release identified as fixing both December 31 advisories, while preserving the `@google/genai` declared range `^8.18.0`.
