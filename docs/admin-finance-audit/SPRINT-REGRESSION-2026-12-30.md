@@ -5,7 +5,7 @@
 - PR #494: deleted Customer/MenuItem cannot proceed to Order/Payment creation; Backend (529 tests / 3,388 assertions), npm audit high=0/critical=0, Chromium/Firefox Browser E2E passed.
 - PR #497: POS draft close confirmation and safe cancellation, final-tab orphan-draft cleanup, shared-form reset, and Reorder cleanup-before-navigation merged. Exact-head Backend #52959701331, Browser #52959701209, PR-safe Staging harness #52959701291 passed; credentialed Staging Auth skipped.
 - Post-merge Backend Quality #52961890222 and Local Browser E2E #52961890232 were IN_PROGRESS at last refresh.
-- #269 remains OPEN for persistence cap/TTL/fallback/corruption/expiry, duplicate non-POS sections and Staging QC.
+- #269 remains OPEN. Existing source already implements the 12-tab cap, 7-day workspace TTL, 12-hour POS-draft TTL, malformed/expired-state fallback and best-effort storage exception handling. Remaining acceptance: E2E proof that successful submit clears only the active draft while preserving another POS instance, broader duplicate non-POS sections and formal Staging QC.
 - #357 local code/test slice complete; #378 Staging acceptance pending. #33 formal Staging release/QC gate remains blocked on owner evidence/authorization.
 - Sprint 0/#192: IN PROGRESS / NOT ACCEPTED. Production FROZEN / NO TOUCH.
 
