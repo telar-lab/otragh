@@ -194,10 +194,17 @@ final class ReportService
         [$from, $to] = $this->bounds($filters);
 
         $acquired = Customer::query()->whereBetween('created_at', [$from, $to])->whereNull('archived_at')->count();
+        // Repeat customers are derived from the authoritative order history,
+        // not from the cached customers.total_orders counter, which can drift.
         $repeat = Customer::query()
             ->whereNull('archived_at')
-            ->where('total_orders', '>=', 2)
-            ->whereHas('orders', fn ($q) => $q->whereBetween('created_at', [$from, $to]))
+            ->whereHas(
+                'orders',
+                fn ($q) => $q->whereBetween('created_at', [$from, $to])
+                    ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value]),
+                '>=',
+                2,
+            )
             ->count();
         $spend = (int) Order::query()
             ->whereBetween('created_at', [$from, $to])

@@ -27,8 +27,9 @@ Endpoint: `GET /api/v1/admin/dashboard`
 - ذخیره‌سازی timestampها در دیتابیس UTC باقی می‌ماند.
 
 ## محاسبات
-
-- Sales: تعداد و جمع مبلغ سفارش‌ها به‌جز `cancelled` و `voided`.
+- Sales: تعداد و جمع مبلغ سفارش‌ها به‌جز `cancelled` و `voided`. `sales.total_amount` ارزش فاکتورهای فعال است و با وجه وصول‌شده یکی نیست.
+- `sales.completed_total_amount`: ارزش فاکتورهای فعال با وضعیت `completed`.
+- Receivables: `receivables.open_amount` ارزش فاکتورهای فعال منهای Paymentهای تأییدشده است. سفارش‌های POS قدیمی بدون هیچ ردیف Payment که تسویهٔ فوری دارند در `receivables.legacy_unreconciled_amount` جدا می‌شوند و نه وصول قطعی و نه طلب محسوب می‌شوند؛ این تعریف با `CustomerFinancialSummary` یکسان است.
 - Orders: شمارش سفارش‌های `completed` و مجموع وضعیت‌های `pending` و `confirmed` به‌صورت server-side.
 - Payments: فقط Paymentهای `paid` که به سفارش فعال (غیر `cancelled` و غیر `voided`) تعلق دارند، به تفکیک روش پرداخت؛ همین مقادیر مبنای نمودار تفکیک روش پرداخت در تب all-time هستند.
 - Customers: تعداد مشتریان غیرآرشیوشده که در بازه ایجاد شده‌اند.
@@ -44,6 +45,9 @@ Endpoint: `GET /api/v1/admin/dashboard`
 - custom is an inclusive start/end range. Both dates are required, normalized and validated; a reversed or invalid range must not be applied.
 - The Admin UI keeps draft date inputs separate from the currently applied filter. Single-day and custom values take effect only after the user presses «اعمال فیلتر». Today/Yesterday shortcuts apply their exact day directly.
 - All dashboard counts and the visible order list, including pending/confirmed kitchen orders, must use the same applied date window. Active orders from outside that window must not be appended to the result.
+
+## گزارش مشتریان: مشتری تکراری
+از ۳۱ دسامبر ۲۰۲۶، `repeat_customers` در `GET /api/v1/admin/reports/customers` از تاریخ واقعی سفارش‌ها محاسبه می‌شود: مشتری غیرآرشیوشده با حداقل دو سفارش فعال (غیر `cancelled` و غیر `voided`) که `created_at` آن در بازه است. فیلد ذخیره‌شده `customers.total_orders` مبنای این شمارش نیست.
 
 ## Rollback
 

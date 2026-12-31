@@ -1,5 +1,12 @@
 # Changelog — وضعیت مرجع 2026-12-31
 
+### Issue #29 — تفکیک شاخص‌های مالی داشبورد و محاسبه مشتری تکراری از تاریخ سفارش‌ها
+- `GET /api/v1/admin/dashboard` اکنون `sales.completed_total_amount` و `receivables.open_amount` و `receivables.legacy_unreconciled_amount` را برمی‌گرداند؛ تعریف این شاخص‌ها با `CustomerFinancialSummary` یکسان است.
+- UI داشبورد سه کارت جدا دارد: «فروش فاکتورهای تکمیل‌شده»، «طلب باز فاکتورها» و «وصول قطعی نشده / تطبیق‌نشده قدیمی». ارزش فاکتور با وجه وصول‌شده یکی گرفته نمی‌شود.
+- `repeat_customers` در گزارش مشتریان از سفارش‌های فعال در بازه محاسبه می‌شود، نه از فیلد ذخیره‌شده `customers.total_orders`.
+- تست‌های Feature جدید در `backend/tests/Feature/Admin/DashboardMetricSemanticsTest.php` و تست واحد `src/adminDashboardFinanceMetrics.test.ts`.
+- تأیید رفتاری روی Staging منوط به انتشار #33 است.
+
 ### PR #504 — جداسازی state نمایشی تب‌های غیر POS (#269)
 - merge commit: `ef335c1a9fa484f7914a096a0c04239ff56c04a0`.
 - ماژول `src/api/adminSectionViewState.ts` با ۴ تست واحد و سناریوی E2E `admin-duplicate-non-pos-view-state` برای دو تب Customers و دو تب History.

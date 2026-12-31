@@ -1502,7 +1502,8 @@ paths:
                       sales:
                         type: object
                         properties:
-                          total_amount: { type: integer }
+                          total_amount: { type: integer, description: Active invoice value (all non-cancelled, non-voided invoices), not collected cash. }
+                          completed_total_amount: { type: integer, description: Invoice value of active invoices whose status is completed. }
                           orders_count: { type: integer }
                           average_ticket: { type: integer }
                       orders:
@@ -1516,8 +1517,13 @@ paths:
                           paid_amount: { type: integer }
                           by_method:
                             type: object
-                            description: Paid ledger amounts grouped by payment method for non-cancelled and non-voided orders.
+                            description: Paid ledger and manual receipt amounts by actual tender and event date for non-cancelled and non-voided orders.
                             additionalProperties: { type: integer }
+                      receivables:
+                        type: object
+                        properties:
+                          open_amount: { type: integer, description: Active invoice value minus confirmed paid ledger rows; legacy unreconciled tenders are excluded. }
+                          legacy_unreconciled_amount: { type: integer, description: Historical immediate POS orders without any payment row; neither confirmed collected nor receivable until reconciled. }
                       customers:
                         type: object
                         properties:

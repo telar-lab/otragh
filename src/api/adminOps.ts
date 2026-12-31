@@ -5,6 +5,7 @@ export interface AdminDashboardData {
   range: { from: string; to: string };
   sales: {
     total_amount: number;
+    completed_total_amount?: number;
     orders_count: number;
     average_ticket: number;
   };
@@ -15,6 +16,10 @@ export interface AdminDashboardData {
   payments: {
     paid_amount: number;
     by_method?: Record<string, number>;
+  };
+  receivables?: {
+    open_amount?: number;
+    legacy_unreconciled_amount?: number;
   };
   customers: { new_count: number };
   top_items: Array<{ name: string; quantity: number; revenue: number; unit?: string }>;
