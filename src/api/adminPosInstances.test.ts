@@ -4,6 +4,7 @@ import {
   createEmptyPosInstance,
   deletePosInstance,
   getPosInstance,
+  hasUnsavedPosInstance,
   posDraftInstanceId,
   setPosInstance,
   type PosInstanceState,
@@ -25,6 +26,17 @@ describe('posDraftInstanceId', () => {
     assert.equal(posDraftInstanceId('POS-2'), 'default');
     assert.equal(posDraftInstanceId('pos-0'), 'default');
     assert.equal(posDraftInstanceId('../../secret'), 'default');
+  });
+});
+
+describe('POS draft loss detection', () => {
+  it('only treats operator-entered POS data as an unsaved draft', () => {
+    assert.equal(hasUnsavedPosInstance(instance()), false);
+    assert.equal(hasUnsavedPosInstance(instance({ cart: [{ menuItemId: '10', name: 'پیتزا', price: 250000, quantity: 1, unit: 'count' }] })), true);
+    assert.equal(hasUnsavedPosInstance(instance({ customerId: 'customer-1' })), true);
+    assert.equal(hasUnsavedPosInstance(instance({ discount: 1000 })), true);
+    assert.equal(hasUnsavedPosInstance(instance({ deliveryType: 'delivery' })), true);
+    assert.equal(hasUnsavedPosInstance(null), false);
   });
 });
 
