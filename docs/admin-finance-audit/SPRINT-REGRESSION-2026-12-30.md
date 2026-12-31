@@ -1,10 +1,10 @@
 ## Current regression baseline — 2026-12-31 (branch-head correction)
 
-- Current Develop HEAD after docs-only merge: `3e842f1d8b5d97e9db2fb1162d3b99f550000496`.
+- Last product-code SHA: `43c13db9a0c203456b357064e1a197d9e7ac5752`. Resolve the current Develop branch HEAD live; docs-only merges advance it.
 - Last product-code SHA: `43c13db9a0c203456b357064e1a197d9e7ac5752`; post-merge Backend Quality #52931818137, Browser E2E #52931818118 and Staging Admin Auth #52931818156 PASS.
 - Security #478 CLOSED; PR #480 merged; ws@8.23.4.
 - POS UI #474 CLOSED; PR #481 merged; exact PR-head Backend Quality, Chromium/Firefox Browser E2E and Staging Auth PASS.
-- Staging HEAD: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; DIVERGED 989 ahead / 143 behind; merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+- Staging HEAD: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; last observed before this docs PR: DIVERGED 989 ahead / 143 behind; merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
 - PR #483 corrects current HEAD references in canonical docs. Sprint 0 remains IN PROGRESS / NOT ACCEPTED due to #357/#378/#382/#192/#33.
 - Production FROZEN / NO TOUCH.
 
