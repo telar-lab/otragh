@@ -1,3 +1,17 @@
+# وضعیت جاری و اولویت Sprint — ۳۱ دسامبر ۲۰۲۶
+
+- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
+- Staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ DIVERGED، 988 Ahead / 143 Behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. ادغام مستقیم ممنوع.
+- امنیت #478 بسته شد؛ PR #480 merged و ws@8.23.4؛ همه گیت‌های امنیتی، Backend، MySQL/InnoDB و Browser PASS.
+- POS UI #474 بسته شد؛ PR #481 merged؛ Backend Quality، Browser Chromium/Firefox و Staging Auth PASS؛ post-merge Develop checks نیز PASS.
+- PR #482 مرجع جاری مستندات است؛ Backend Quality #52932160899 برای exact docs head در حال اجراست.
+- Sprint 0 هنوز IN PROGRESS / NOT ACCEPTED؛ #357، #378، #382، #192 و #33 باز یا منتظر پذیرش محیطی هستند.
+- Production FROZEN / NO TOUCH؛ Staging release فقط با گیت رسمی، Cron screenshot تازه مالک و approval exact-SHA.
+
+> بخش‌های تاریخی پایین‌تر برای ردگیری نگه داشته شده‌اند؛ وضعیت قدیمی آن‌ها مرجع جاری نیست.
+
+---
+
 # وضعیت نهایی تغییرات اجراشده — ۳۱ دسامبر ۲۰۲۶
 
 ## موارد تکمیل‌شده
