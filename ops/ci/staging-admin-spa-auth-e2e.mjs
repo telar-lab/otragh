@@ -1275,6 +1275,16 @@ async function verifyPosReorder(page, browserName) {
     if (!(await closeClickPromise)) {
       throw new Error(`${browserName}: Reorder cleanup could not trigger active POS tab close.`);
     }
+    await page.waitForTimeout(100);
+    const closeProgress = await page.evaluate(() => ({
+      posTabLabels: [...document.querySelectorAll('[role="tab"]')]
+        .map((tab) => (tab.textContent || '').trim())
+        .filter((label) => label.includes('ثبت سفارش جدید')),
+      posDraftKeys: Object.keys(window.sessionStorage).filter((key) => (
+        key.startsWith('otragh:admin:pos-draft:v1:')
+      )),
+    }));
+    console.log(JSON.stringify({ browser: browserName, scenario: 'pos-reorder-close-progress', attempt, ...closeProgress }));
   }
 
   const remainingPosTabs = await page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' }).count();
