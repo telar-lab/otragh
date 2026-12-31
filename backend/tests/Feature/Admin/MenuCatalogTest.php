@@ -5,8 +5,10 @@ namespace Tests\Feature\Admin;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\User;
+use App\Services\Catalog\MenuCatalogService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\ApiTestCase;
 
 class MenuCatalogTest extends ApiTestCase
@@ -213,5 +215,64 @@ class MenuCatalogTest extends ApiTestCase
                 'id' => $item->id,
                 'is_available' => true,
             ]);
+    }
+
+    public function test_stale_menu_item_model_cannot_overwrite_a_newer_catalog_version(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000, 'version' => 1]);
+
+        // Simulate two requests that both resolved the route-bound model at version 1.
+        $firstRequestModel = MenuItem::query()->findOrFail($item->id);
+        $staleRequestModel = MenuItem::query()->findOrFail($item->id);
+        $catalog = app(MenuCatalogService::class);
+
+        $catalog->updateItem($firstRequestModel, [
+            'version' => 1,
+            'price' => 120_000,
+        ], $admin);
+
+        try {
+            $catalog->updateItem($staleRequestModel, [
+                'version' => 1,
+                'price' => 130_000,
+            ], $admin);
+            $this->fail('A stale concurrent catalog update must return HTTP 409.');
+        } catch (HttpException $exception) {
+            $this->assertSame(409, $exception->getStatusCode());
+        }
+
+        $this->assertDatabaseHas('menu_items', [
+            'id' => $item->id,
+            'price' => 120_000,
+            'version' => 2,
+        ]);
+    }
+
+    public function test_stale_menu_item_model_cannot_update_an_item_archived_by_another_request(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $item = MenuItem::factory()->create(['price' => 100_000, 'version' => 1]);
+        $staleRequestModel = MenuItem::query()->findOrFail($item->id);
+        $catalog = app(MenuCatalogService::class);
+
+        $catalog->archiveItem($item, 'catalog concurrency regression', $admin);
+
+        try {
+            $catalog->updateItem($staleRequestModel, [
+                'version' => 1,
+                'price' => 130_000,
+            ], $admin);
+            $this->fail('A stale update must not modify a menu item archived after route binding.');
+        } catch (HttpException $exception) {
+            $this->assertSame(404, $exception->getStatusCode());
+        }
+
+        $this->assertDatabaseHas('menu_items', [
+            'id' => $item->id,
+            'price' => 100_000,
+            'version' => 2,
+        ]);
+        $this->assertNotNull($item->fresh()->archived_at);
     }
 }
