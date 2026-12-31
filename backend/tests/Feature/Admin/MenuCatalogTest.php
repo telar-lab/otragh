@@ -249,7 +249,6 @@ class MenuCatalogTest extends ApiTestCase
         ]);
     }
 
-
     public function test_stale_menu_item_model_cannot_update_an_item_archived_by_another_request(): void
     {
         $admin = User::factory()->admin()->create();
