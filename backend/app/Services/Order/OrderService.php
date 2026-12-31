@@ -224,6 +224,11 @@ final class OrderService
     public function createPosOrder(array $input, User $admin): Order
     {
         $customer = Customer::query()->findOrFail($input['customer_id']);
+        if ($customer->isArchived()) {
+            throw ValidationException::withMessages([
+                'customer_id' => ['Archived customers cannot be used for new POS orders.'],
+            ]);
+        }
         $isSnappfood = (bool) ($input['is_snappfood'] ?? false);
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
         $manualDiscount = (int) ($input['discount'] ?? 0);
