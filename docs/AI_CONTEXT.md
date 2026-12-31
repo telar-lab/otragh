@@ -1981,3 +1981,12 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - Remaining #372 work: propagate business context into every write path; redacted/scoped customer/order projections and direct API allow/deny tests; route-by-route permission enforcement; branch/location/register scope; separation-of-duties; append-only grant/revoke audit; Admin business-context/capability manifest. Owner bootstrap remains dry-run-only and unexecuted.
 - #269 remains OPEN after multi-POS browser foundation. Still required: clear only the submitted tab's draft after successful submit, storage cap/TTL/warning/fallback, corruption/expiry handling, broader non-POS workspace section duplication and full Staging QC.
 - Do not treat #445 as full RBAC completion or #430/#448 multi-POS foundation as complete #269 acceptance.
+
+
+## Firefox AbortError regression — 2026-12-31 (supersedes any assumption that PR #485 fixed it)
+- PR #485 merged, but exact-head Browser E2E #52941985587 FAILS at the final uncaught-page-error guard: Firefox reports one sanitized `The operation was aborted.` runtime error. Exact-head Backend Quality #52941985562 PASS; PR-safe harness validation #52941985555 PASS.
+- All recorded functional scenarios completed in Chromium and Firefox before Firefox failed the final guard; Chromium had zero independent scenario failures. This remains a real required-gate failure, not a PASS.
+- PR #485 improved sanitized diagnostics only. It did not identify/fix the source cancellation or make Browser E2E green. Do not suppress AbortError or relax fail-on-any-unhandled-page-error.
+- Next: add sanitized stack trace; trace the originating request/effect and cancellation lifecycle; fix expected cancellation at its owner while preserving visibility of unexpected failures; add deterministic cross-browser regression; rerun exact-head quality + full Browser E2E.
+- Evidence: https://github.com/telar-lab/otragh/actions/runs/52941985587 and screenshot artifact https://github.com/telar-lab/otragh/actions/runs/52941985587/artifacts/18319419314.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED; #192 remains OPEN. No Staging dispatch/deployment or Production action is authorized by this evidence. Production remains FROZEN / NO TOUCH.
