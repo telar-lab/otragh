@@ -1,3 +1,14 @@
+# Changelog — 2026-12-31 security merged / POS revalidation
+
+- PR #480 merged at `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; Develop lockfile confirmed `ws@8.23.4`.
+- Four security checks passed: npm verifier #52930416020, advisory inventory #52930415895, Backend Quality #52930415913, Browser E2E #52930415917. Issue #478 closed.
+- PR #476 old branch closed as superseded. Its Browser E2E #52930305446 had passed in both browsers; Backend Quality was blocked only by old ws.
+- PR #481 is the authoritative POS follow-up on secure Develop, head `4fedbe0e1595b69fe8fb3f9db07dd07765a7a823`; Backend Quality/Browser running and Staging Auth queued.
+- PR #477 docs branch current; Backend Quality #52930963891 running.
+- No Staging/Production release or real transaction.
+
+---
+
 # Changelog — 2026-12-31 CI progress correction
 
 - PR #476 Browser E2E #52930305446 PASS on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`, full Chromium/Firefox, zero independent failures; POS UI, Dossier and Invoice SMS scenarios pass.
