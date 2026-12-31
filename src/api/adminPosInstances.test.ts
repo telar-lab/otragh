@@ -131,6 +131,7 @@ describe('closing workspace tabs', () => {
     const tabMarkupStart = source.indexOf('role="tab"');
     const tabMarkup = source.slice(tabMarkupStart, tabMarkupStart + 500);
     assert.ok(tabMarkupStart >= 0, 'workspace tab markup must remain discoverable');
+    assert.match(tabMarkup, /data-testid="admin-workspace-tab"/);
     assert.match(tabMarkup, /data-tab-id=\{tabKey\}/);
     assert.match(tabMarkup, /data-tab-section=\{tab\.section\}/);
   });
