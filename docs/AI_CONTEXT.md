@@ -1999,3 +1999,12 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - The prior #52941985587 Firefox `The operation was aborted.` failure is not reproduced by the post-merge full run. It is not a confirmed source-level fix: the new stack-trace diagnostic path was not exercised because no page errors occurred. Keep the fail-closed page-error guard; do not suppress AbortError.
 - Scope warning: the Develop push workflow automatically ran the `auth-session` profile against `https://dev.otragh3.ir` with configured Staging credentials. It performed Admin login/session/dashboard/reload recovery in Chromium and Firefox; business scenarios were explicitly not run. No deployment, migration, business/payment mutation, real SMS or Production operation is evidenced. This happened automatically on merge because the workflow watches the E2E harness path; it was not a manually requested Staging release. Future Staging dispatch/deployment remains blocked on the release gate and explicit owner authorization.
 - PR #489 documentation update is still open; its Backend Quality #52952276823 passed. Update its evidence before merge. Sprint 0 / #192 remain OPEN / NOT ACCEPTED. Production remains FROZEN / NO TOUCH.
+
+
+## Latest POS/Reorder safety baseline — 2026-12-31
+
+- PR #487 merged as Develop SHA `8319bbb22d179ac193f8e748852168b6f08b5d02`. It adds transactional guards/locks for archived customer and catalog state, Admin archived-customer mapping, and backend regressions for archived customer, archived item and deleted option value with no Order/Payment side effects.
+- Exact PR-head Backend Quality #52945071317 and Local Browser E2E #52945071306 both PASS. Post-merge Develop Backend Quality #52945696642 and Local Browser E2E #52945696628 both PASS.
+- #357 remains OPEN for deterministic stale-version/concurrent catalog conflict acceptance; archived-customer/catalog-race slice is implemented and green. #378 remains pending Staging acceptance, separately gated by #33.
+- The post-merge full Browser E2E on latest product-code head 8319bbb passed in Chromium and Firefox, so the prior Firefox AbortError is currently not reproduced. Its original root cause remains unproven; do not weaken the uncaught-page-error guard.
+- No Staging release/migration/business-payment mutation, real SMS or Production operation was part of PR #487's local test gates. Production remains FROZEN / NO TOUCH.
