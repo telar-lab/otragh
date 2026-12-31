@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   createEmptyPosInstance,
@@ -37,6 +38,18 @@ describe('POS draft loss detection', () => {
     assert.equal(hasUnsavedPosInstance(instance({ discount: 1000 })), true);
     assert.equal(hasUnsavedPosInstance(instance({ deliveryType: 'delivery' })), true);
     assert.equal(hasUnsavedPosInstance(null), false);
+  });
+});
+
+describe('successful POS submission cleanup contract', () => {
+  it('clears only the active instance after the server confirms the invoice', () => {
+    const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    const confirmed = source.indexOf("// The server confirmed the order. Only this workspace tab's draft is discarded.");
+    assert.ok(confirmed >= 0, 'successful server response boundary must be explicit');
+    const instanceCleanup = source.indexOf('deletePosInstance(posInstancesRef.current, activeTabId)', confirmed);
+    const draftCleanup = source.indexOf('clearAdminPosDraft(adminUserId, undefined, posDraftInstanceId(activeTabId))', confirmed);
+    assert.ok(instanceCleanup > confirmed, 'only the active in-memory instance is removed after success');
+    assert.ok(draftCleanup > instanceCleanup, 'only the active persisted draft is removed after success');
   });
 });
 
