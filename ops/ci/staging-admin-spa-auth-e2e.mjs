@@ -1228,6 +1228,64 @@ async function verifyPosReorder(page, browserName) {
         throw new Error(`${browserName}: negative Reorder option fixture was not restored after the test.`);
       }
     }
+    const preCleanupState = await page.evaluate(() => ({
+      path: window.location.pathname,
+      posTabLabels: [...document.querySelectorAll('[role="tab"]')]
+        .map((tab) => (tab.textContent || '').trim())
+        .filter((label) => label.includes('ثبت سفارش جدید')),
+      posDraftKeys: Object.keys(window.sessionStorage).filter((key) => (
+        key.startsWith('otragh:admin:pos-draft:v1:')
+      )),
+      workspaceKeys: Object.keys(window.sessionStorage).filter((key) => (
+        key.startsWith('otragh:admin:workspace:v1:')
+      )),
+    }));
+    console.log(JSON.stringify({ browser: browserName, scenario: 'pos-reorder-pre-cleanup', ...preCleanupState }));
+
+      // Close every remaining POS tab, not merely the first close control in
+      // document order. The Reorder fixture may have created or focused an
+      // independent instance, and the next scenario must start with no POS draft.
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const posTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
+        if (await posTabs.count() === 0) break;
+    
+        await posTabs.last().click();
+        const activeCloseButton = page.locator(
+          '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
+        );
+        await activeCloseButton.waitFor({ state: 'visible', timeout: 10000 });
+    
+        const closeDialogPromise = page.waitForEvent('dialog', { timeout: 3000 }).catch(() => null);
+        const closeClickPromise = activeCloseButton.evaluate((button) => {
+          button.click();
+          return true;
+        });
+        const closeDialog = await Promise.race([
+          closeDialogPromise,
+          closeClickPromise.then(() => null),
+        ]);
+        if (closeDialog) {
+          if (!closeDialog.message().includes('پیش‌نویس')) {
+            await closeDialog.dismiss();
+            throw new Error(`${browserName}: Reorder cleanup close confirmation did not explain draft deletion.`);
+          }
+          await closeDialog.accept();
+        }
+        if (!(await closeClickPromise)) {
+          throw new Error(`${browserName}: Reorder cleanup could not trigger active POS tab close.`);
+        }
+        await page.waitForTimeout(100);
+        const closeProgress = await page.evaluate(() => ({
+          posTabLabels: [...document.querySelectorAll('[role="tab"]')]
+            .map((tab) => (tab.textContent || '').trim())
+            .filter((label) => label.includes('ثبت سفارش جدید')),
+          posDraftKeys: Object.keys(window.sessionStorage).filter((key) => (
+            key.startsWith('otragh:admin:pos-draft:v1:')
+          )),
+        }));
+        console.log(JSON.stringify({ browser: browserName, scenario: 'pos-reorder-close-progress', attempt, ...closeProgress }));
+      }
+
     await page.goto(new URL('/admin', page.url()).toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
   }
@@ -1242,50 +1300,6 @@ async function verifyPosReorder(page, browserName) {
     syntheticOptionFixtureRestored: true,
     noPartialOrderCreated: true,
   }));
-
-  // Close every remaining POS tab, not merely the first close control in
-  // document order. The Reorder fixture may have created or focused an
-  // independent instance, and the next scenario must start with no POS draft.
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const posTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
-    if (await posTabs.count() === 0) break;
-
-    await posTabs.last().click();
-    const activeCloseButton = page.locator(
-      '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
-    );
-    await activeCloseButton.waitFor({ state: 'visible', timeout: 10000 });
-
-    const closeDialogPromise = page.waitForEvent('dialog', { timeout: 3000 }).catch(() => null);
-    const closeClickPromise = activeCloseButton.evaluate((button) => {
-      button.click();
-      return true;
-    });
-    const closeDialog = await Promise.race([
-      closeDialogPromise,
-      closeClickPromise.then(() => null),
-    ]);
-    if (closeDialog) {
-      if (!closeDialog.message().includes('پیش‌نویس')) {
-        await closeDialog.dismiss();
-        throw new Error(`${browserName}: Reorder cleanup close confirmation did not explain draft deletion.`);
-      }
-      await closeDialog.accept();
-    }
-    if (!(await closeClickPromise)) {
-      throw new Error(`${browserName}: Reorder cleanup could not trigger active POS tab close.`);
-    }
-    await page.waitForTimeout(100);
-    const closeProgress = await page.evaluate(() => ({
-      posTabLabels: [...document.querySelectorAll('[role="tab"]')]
-        .map((tab) => (tab.textContent || '').trim())
-        .filter((label) => label.includes('ثبت سفارش جدید')),
-      posDraftKeys: Object.keys(window.sessionStorage).filter((key) => (
-        key.startsWith('otragh:admin:pos-draft:v1:')
-      )),
-    }));
-    console.log(JSON.stringify({ browser: browserName, scenario: 'pos-reorder-close-progress', attempt, ...closeProgress }));
-  }
 
   const remainingPosTabs = await page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' }).count();
   if (remainingPosTabs > 0) {
