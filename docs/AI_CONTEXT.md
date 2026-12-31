@@ -1,3 +1,13 @@
+# CI progress correction — 2026-12-31
+
+- PR #476 Local Browser E2E #52930305446 PASS on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`: full Chromium and Firefox suites; POS UI invoice creation, Customer Dossier, Invoice SMS and all other independent scenarios PASS; zero independent failures.
+- PR #476 Backend Quality #52930305381 failed only at production npm audit because its tested head still has ws@8.23.1. No other Backend Quality gate failure was reported. It must be revalidated after the secure dependency lands.
+- PR #480 candidate ws@8.23.4: dedicated npm verifier #52930416020 PASS; npm advisory inventory #52930415895 PASS; Backend Quality #52930415913 PASS including all MySQL/InnoDB and production audit gates. Its own Local Browser E2E #52930415917 remains IN_PROGRESS at latest refresh.
+- Do not merge #480 until its own Browser E2E passes. Then revalidate #476 Backend Quality on the secure base. PR #477 documentation remains open until its exact-head CI is green.
+- Production FROZEN / NO TOUCH; no Staging dispatch or data mutation.
+
+---
+
 # Latest continuation correction — 2026-12-31 (post-CI investigation)
 
 - Security path confirmed: `@google/genai@2.10.0` → `ws@^8.18.0`. Original lockfile 8.23.1 was vulnerable.
