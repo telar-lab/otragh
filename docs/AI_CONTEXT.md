@@ -1,12 +1,34 @@
-# Current authoritative handoff — 2026-12-31
+# Authoritative continuation — 2026-12-31 (Develop HEAD 444e67727925)
 
-- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
-- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; compare is DIVERGED, Develop 988 ahead / 143 behind, merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge/cherry-pick; Staging only through official release workflow.
-- PR #480 security merged; `ws@8.23.4` locked; Issue #478 CLOSED. npm verifier, advisory inventory, Backend Quality, MySQL/InnoDB and Browser checks PASS.
-- PR #481 POS UI merged; Issue #474 CLOSED. Exact-head Backend Quality, Chromium/Firefox E2E and Staging Auth PASS. Post-merge Develop Backend Quality #52931818137, Browser E2E #52931818118 and Staging Auth #52931818156 also PASS.
-- PR #482 is the authoritative documentation PR; always read its live head and exact-head CI before merging.
-- Sprint 0 remains IN PROGRESS / NOT ACCEPTED: #357, #378, #382, #192 and #33 remain open or await Staging acceptance.
-- Production FROZEN / NO TOUCH. No Staging deployment, Cron/secret edits, manual migration, real payment/SMS or production operation.
+> This block is the current handoff. Older dated sections remain historical evidence and must not override it.
+
+## Repository and release boundaries
+- Repository: `telar-lab/otragh`; active development branch: `develop`.
+- Current Develop HEAD after PR #497: `444e677279253ba95dfa3a80fe1f650b893278f7`.
+- Production and `deploy/production`: FROZEN / NO TOUCH.
+- No Staging deployment, credentialed Staging auth, migration, Cron/secret/config change, real payment/SMS, or Production data operation was performed in this continuation.
+- PR-safe Staging harness validation is not Staging business acceptance. Credentialed Staging Auth remains skipped unless the formal #33 release gate and owner authorization explicitly permit it.
+
+## Confirmed merged product changes
+- PR #493 merged: MenuItem update/archive is serialized against POS order creation; stale-version update returns HTTP 409 and update after archive returns 404. Exact-head Backend (527 tests / 3,378 assertions), Chromium/Firefox Browser E2E, and post-merge checks passed.
+- PR #494 merged: physically deleted Customer/MenuItem records are rejected before Order/Payment side effects. Exact-head Backend: 529 tests / 3,388 assertions; npm audit high=0, critical=0; Chromium/Firefox Browser E2E passed.
+- PR #497 merged at `444e677279253ba95dfa3a80fe1f650b893278f7`: POS draft close confirmation, cancel-preserves-draft, accepted close removes only the intended draft, final-POS-tab cleanup clears orphaned drafts and resets the shared form/instance owner, and Reorder E2E cleanup closes POS tabs before route navigation. Exact-head Backend Quality run #52959701331, Chromium/Firefox Browser E2E #52959701209, and PR-safe Staging harness #52959701291 passed. Credentialed Staging Auth was skipped.
+- Post-merge Develop Backend Quality #52961890222 PASS and Local Browser E2E #52961890232 PASS on exact merge SHA `444e677279253ba95dfa3a80fe1f650b893278f7`.
+
+## Open work and acceptance
+- PR #488 is CLOSED as superseded by PR #497; it was not merged.
+- PR #495 documentation snapshot is CLOSED as superseded; PR #498 is the current continuity-doc PR, based on this merge SHA.
+- Issue #269 remains OPEN. Source audit confirms the 12-tab cap, 7-day workspace TTL, 12-hour POS-draft TTL, malformed/expired-state fallback and best-effort storage exception handling already exist. Remaining work: E2E proof that successful submit clears only the active draft while preserving another instance, broader duplicate non-POS sections, and Staging QC.
+- Issue #357 local code/test slice is complete through PRs #493/#494; keep open while child #378 Staging acceptance remains pending.
+- Issue #378: Staging acceptance pending.
+- Issue #33: formal Staging package/deployment/QC remains blocked by owner/release gates, including the fresh owner screenshot of the exact live Staging backend poll/deploy Cron command and original schedule.
+- Sprint 0 and umbrella #192 remain IN PROGRESS / NOT ACCEPTED. Local CI success does not equal Staging behavioral acceptance.
+
+## Safety
+- No deployment or dispatch to Staging; no migration; no Cron/secret/config edits; no real payment/SMS; no Production access or data mutation.
+- Preserve Production FROZEN / NO TOUCH and do not directly merge/cherry-pick to `deploy/staging`.
+ 
+---
 
 > Historical snapshot notice: every dated status section below this block is retained for audit/history. Older PR numbers, SHAs and OPEN/FAIL statuses are historical and must not override this current block. Re-check live GitHub before continuing.
 
