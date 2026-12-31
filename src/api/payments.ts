@@ -178,6 +178,7 @@ export interface OrderPaymentStatusResponse {
   remaining_amount: number | null;
   currency: 'IRT';
   can_retry_payment: boolean;
+  can_continue_payment: boolean;
   latest_payment: PaymentSummaryRecord | null;
   attempts: PaymentAttemptRecord[];
 }
