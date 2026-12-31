@@ -1,35 +1,53 @@
-# Authoritative continuation — 2026-12-31 (Develop HEAD 444e67727925)
+# Authoritative continuation — 2026-12-31 (Develop HEAD 41c338457df8)
 
-> This block is the current handoff. Older dated sections remain historical evidence and must not override it.
+> This current block supersedes older snapshots below. Always re-check live GitHub/Actions before continuing.
 
-## Repository and release boundaries
-- Repository: `telar-lab/otragh`; active development branch: `develop`.
-- Current Develop HEAD after PR #497: `444e677279253ba95dfa3a80fe1f650b893278f7`.
+## Repository and release identity
+- Repository: `telar-lab/otragh`; active product branch: `develop`.
+- Develop HEAD after PR #500: `41c338457df8a4042a6adf6440a5ed6c552f738c`.
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; compare Develop → Staging is DIVERGED, 999 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge or broad cherry-pick.
 - Production and `deploy/production`: FROZEN / NO TOUCH.
-- No Staging deployment, credentialed Staging auth, migration, Cron/secret/config change, real payment/SMS, or Production data operation was performed in this continuation.
-- PR-safe Staging harness validation is not Staging business acceptance. Credentialed Staging Auth remains skipped unless the formal #33 release gate and owner authorization explicitly permit it.
 
-## Confirmed merged product changes
-- PR #493 merged: MenuItem update/archive is serialized against POS order creation; stale-version update returns HTTP 409 and update after archive returns 404. Exact-head Backend (527 tests / 3,378 assertions), Chromium/Firefox Browser E2E, and post-merge checks passed.
-- PR #494 merged: physically deleted Customer/MenuItem records are rejected before Order/Payment side effects. Exact-head Backend: 529 tests / 3,388 assertions; npm audit high=0, critical=0; Chromium/Firefox Browser E2E passed.
-- PR #497 merged at `444e677279253ba95dfa3a80fe1f650b893278f7`: POS draft close confirmation, cancel-preserves-draft, accepted close removes only the intended draft, final-POS-tab cleanup clears orphaned drafts and resets the shared form/instance owner, and Reorder E2E cleanup closes POS tabs before route navigation. Exact-head Backend Quality run #52959701331, Chromium/Firefox Browser E2E #52959701209, and PR-safe Staging harness #52959701291 passed. Credentialed Staging Auth was skipped.
-- Post-merge Develop Backend Quality #52961890222 PASS and Local Browser E2E #52961890232 PASS on exact merge SHA `444e677279253ba95dfa3a80fe1f650b893278f7`.
+## Latest merged work
+- PR #493: MenuItem update/archive serialized against POS order creation; stale version returns 409 and update after archive returns 404. Exact Backend 527 tests / 3,378 assertions, Chromium/Firefox and post-merge checks passed.
+- PR #494: deleted Customer/MenuItem rejected before Order/Payment side effects. Exact Backend 529 tests / 3,388 assertions; npm audit high=0/critical=0; Chromium/Firefox passed.
+- PR #497: POS draft close warning/cancel/accept, scoped deletion, final-tab orphan cleanup and Reorder E2E cleanup-before-navigation. Exact-head and post-merge Backend/Browser gates passed.
+- PR #498: documentation refresh before PR #500.
+- PR #500 merged at current Develop HEAD: successful invoice submit from `pos-2` clears only its draft, preserves `pos-1`, and restores `pos-1` through the real UI. Exact-head Backend #52963582342 PASS; full Chromium/Firefox Browser #52963582469 PASS; PR-safe Staging harness #52963582430 PASS; credentialed Staging Auth SKIPPED.
 
-## Open work and acceptance
-- PR #488 is CLOSED as superseded by PR #497; it was not merged.
-- PR #495 documentation snapshot is CLOSED as superseded; PR #498 is the current continuity-doc PR, based on this merge SHA.
-- Issue #269 remains OPEN. Source audit confirms the 12-tab cap, 7-day workspace TTL, 12-hour POS-draft TTL, malformed/expired-state fallback and best-effort storage exception handling already exist. Remaining work: E2E proof that successful submit clears only the active draft while preserving another instance, broader duplicate non-POS sections, and Staging QC.
-- Issue #357 local code/test slice is complete through PRs #493/#494; keep open while child #378 Staging acceptance remains pending.
-- Issue #378: Staging acceptance pending.
-- Issue #33: formal Staging package/deployment/QC remains blocked by owner/release gates, including the fresh owner screenshot of the exact live Staging backend poll/deploy Cron command and original schedule.
-- Sprint 0 and umbrella #192 remain IN PROGRESS / NOT ACCEPTED. Local CI success does not equal Staging behavioral acceptance.
+## Latest post-merge regression — blocking
+- Backend Quality #52964248763: PASS.
+- Local Admin SPA Browser E2E #52964248738: FAIL. Chromium full profile PASS with zero independent failures. Firefox failed in `admin-pos-ui-invoice-creation` because a modal overlay intercepted pointer events while the test attempted to click a POS tab; subsequent Customer Dossier and Invoice SMS clicks were also intercepted by the same overlay. Diagnose modal/fixture cleanup and determine whether product runtime or test isolation is responsible. Do not weaken assertions.
+- PR-safe Staging harness is not Staging business acceptance. Credentialed Staging Auth remains SKIPPED.
+
+## Current open work
+- #269 OPEN: 12-tab cap, 7-day Workspace TTL, 12-hour POS draft TTL, malformed/expired fallback and best-effort storage handling exist in source. PR #497 covers close warnings/final-tab cleanup; PR #500 covers successful-submit cross-instance preservation. Remaining: independent state for duplicate non-POS sections (at least Customers and History/Reports), state-bleed/restore E2E and Staging QC.
+- #192 OPEN: Fake Payment Link callback/replay/amount-changed, FakeSmsProvider invoice SMS, catalog CRUD/reload, POS invoice, Customer Dossier, Reorder, receipt retry and workspace flows have Local CI evidence. Remaining: complete critical workflow matrix, Firefox warm-profile release transition, responsive/visual breadth and Staging behavioral acceptance.
+- #357 OPEN: local Reorder safety and deleted/archived entity protections are partly covered by PRs #493/#494/#484; deleted/archived customer/item/option and version-conflict edge cases plus Staging acceptance remain.
+- #378 OPEN: Local Reorder positive/negative Chromium/Firefox PASS; Staging version-aligned fulfillment acceptance pending.
+- #382 OPEN: Local lost-response retry uses the same idempotency key and creates exactly one Receipt plus one active Allocation; MySQL/InnoDB concurrency PASS; Staging mock-data acceptance pending.
+- #33 OPEN: official Staging package/deployment/QC blocked by release/owner gates. Fresh owner evidence of the exact live backend poll/deploy Cron command and original schedule, exact-SHA preflight, explicit release approval and official workflow are required.
+- #352 Admin/Finance audit OPEN. #364 is closed only as ADR-020 architecture approval, not complete financial ledger implementation.
+- #372 RBAC runtime remains incomplete. #360 adjustment ledger, #376 refund ledger, #363 partial-payment/reversal, #362 accounting/report redesign, #373 shift/Z-report, #368 customer statement, #358/#359 campaign/consent, #366 CRM, #369 inventory costing, #370 accounting, #371 multi-business architecture and #428 finance UX research remain open.
+- Legacy open issues: #97 invoice editing/audit, #83 customer account/payment lifecycle, #27 admin orders contract, #158 dashboard date-range consistency, #29 range=all/report semantics and #273 performance baseline/optimization.
+
+## Sprint status
+- Sprint 0: IN PROGRESS / NOT ACCEPTED. Local implementation is substantially advanced; Browser post-merge Firefox regression and Staging acceptance remain blockers.
+- Sprint 1: Finance integrity and RBAC foundations remain in progress/not accepted.
+- Later workstreams: customer/marketing UX, inventory/accounting, and modular multi-business architecture remain open.
+- Last documented 12-workstream Admin/Finance audit: 67.5% implementation / 55.8% evidence-backed acceptance. This is a scope-limited historical baseline, not total Otragh; PR #500 improves #269 acceptance but the same-rubric audit has not yet been recomputed.
+
+## Inventory / stale PRs
+- GitHub currently returns 27 open Issues and 2 open PRs (#496 and #486); these include parent/child and legacy work, not 29 independent feature units.
+- PR #496 remains open after PR #497 merged; reconcile its diff and close as superseded only if no unique unmerged change remains.
+- PR #486 remains open; reconcile against merged docs PR #498 before closure.
 
 ## Safety
-- No deployment or dispatch to Staging; no migration; no Cron/secret/config edits; no real payment/SMS; no Production access or data mutation.
-- Preserve Production FROZEN / NO TOUCH and do not directly merge/cherry-pick to `deploy/staging`.
- 
----
+- No Staging deployment/dispatch, migration, Cron/secret/config change, real payment/SMS, or Production operation occurred in this continuation.
+- No direct merge/cherry-pick to `deploy/staging`. Use only the approved exact-SHA release workflow after owner evidence and authorization.
+- Production and `deploy/production` remain FROZEN / NO TOUCH.
 
+---
 > Historical snapshot notice: every dated status section below this block is retained for audit/history. Older PR numbers, SHAs and OPEN/FAIL statuses are historical and must not override this current block. Re-check live GitHub before continuing.
 
 ---
