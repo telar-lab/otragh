@@ -1,3 +1,20 @@
+## Regression update — 2026-12-31
+
+### SEC-DEP-01
+- Dependency path: `@google/genai@2.10.0` → `ws@^8.18.0`.
+- 8.23.2 was rejected: dedicated exact-head audit found High advisories through 8.23.3.
+- Current candidate `ws@8.23.4` in PR #480, head `9463894bf54454aa9fe68af25b24d5a6794fbafd`.
+- Dedicated verification #52930416020 PASS: npm audit zero advisories, lockfile stable, npm ci, frontend typecheck, unit, build, canonical production audit. Backend Quality and Browser E2E pending.
+- No merge until all exact-head checks pass.
+
+### POS-UI-01D / modal cleanup
+- Previous failure in run #52856231065 was partly an invalid expected API enum: `PaymentStatus::Pending` serializes as `pending`; there is no `unpaid` enum. The expected contract now uses pending plus reconciliation_required=false, paid=0, remaining=total and no receipt/allocation/payment link.
+- Modal overlay cause: `setSelectedInvoiceOrder(newOrder)` intentionally opens ThermalInvoice after successful POS submission. The E2E now closes it in finally; ThermalInvoice close button has accessible label.
+- PR #476 current head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; new Browser E2E and Backend Quality pending.
+- This is not PASS yet. Do not mark #474 accepted until both browsers pass and cleanup evidence is clean.
+
+---
+
 ## Regression snapshot — 2026-12-31 (latest verified state)
 
 **Develop:** c6184cece2df249405443a433a3a8a5f5455bffa  
