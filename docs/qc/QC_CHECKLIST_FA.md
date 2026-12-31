@@ -1,11 +1,14 @@
 ## وضعیت جاری چک‌لیست QC — ۳۱ دسامبر ۲۰۲۶
 
-- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`; ws@8.23.4.
-- Security #478 CLOSED؛ PR #480 merged و تمام گیت‌های npm/Backend/MySQL/Browser PASS.
-- POS UI #474 CLOSED؛ PR #481 merged؛ Browser E2E Chromium/Firefox، Backend Quality و Staging Auth PASS؛ post-merge Develop checks نیز PASS.
-- PR #482 اسناد continuity را به‌روز می‌کند؛ Backend Quality #52932160899 در حال اجرا.
-- Sprint 0 هنوز NOT ACCEPTED تا تکمیل #357/#378/#382/#192 و release/QC رسمی #33.
-- Production FROZEN / NO TOUCH.
+- Develop HEAD: `192684f8bb9dcf1ac51806a807411178e059109f` (PR #502 merged).
+- PR #502 رگرسیون Firefox overlay پس از #500 را رفع کرد: بستن قطعی Modal پیش‌نمایش فاکتور، صفت‌های پایدار تب Workspace و cleanup تأییدشده. بدون ضعیف‌کردن assertion.
+- exact-head #502 (`cb572901b`): Backend Quality #52972917503 PASS؛ Browser E2E #52972917530 (Chromium+Firefox) PASS؛ Staging Auth #52972917447 PASS.
+- post-merge `192684f8b`: Backend Quality #52973603927 PASS؛ Browser E2E #52973604035 در rerun attempt 2 PASS (attempt 1 FAIL بدون تغییر کد؛ flake تحت پایش).
+- PR #496/#486 بسته شدند؛ PR باز وجود ندارد. مستندات #501/#502 به‌روز است.
+- Sprint 0 هنوز NOT ACCEPTED تا تکمیل #269 (state بخش‌های غیر POS)، #357/#378/#382/#192 و release/QC رسمی #33.
+- Production FROZEN / NO TOUCH؛ هیچ dispatch/deployment انجام نشده.
+
+> تمام بخش‌های تاریخی پایین‌تر فقط برای audit هستند و وضعیت قدیمی آن‌ها مرجع جاری نیست.
 
 > تمام بخش‌های تاریخی پایین‌تر فقط برای audit هستند و وضعیت قدیمی آن‌ها مرجع جاری نیست.
 

@@ -1,5 +1,22 @@
 # Changelog — وضعیت مرجع 2026-12-31
 
+## PR #502 — Firefox invoice overlay regression fix and cleanup
+- Merged at `192684f8bb9dcf1ac51806a807411178e059109f` (head `cb572901bb528f622d86440987c6dad12ddaeb3b`).
+- E2E now waits for the ThermalInvoice preview, closes it via its accessible control, waits for detachment, and verifies workspace-tab cleanup with stable `data-testid`/`data-tab-id`/`data-tab-section` selectors. Modal and tabs carry stable test ids. No assertion weakened.
+- Exact-head: Backend Quality #52972917503 PASS; Local Browser E2E #52972917530 PASS (Chromium + Firefox); Staging Auth #52972917447 PASS (harness/auth only).
+- Post-merge on `192684f8b`: Backend Quality #52973603927 PASS; Local Browser E2E #52973604035 PASS on rerun attempt 2. Attempt 1 failed with exit code 1 on identical code; no reproducible code failure identified — residual flake risk under monitoring.
+- PR #496 and #486 closed as superseded; PR #501 docs progress refresh merged at `7ff99c0495d5c9068de2236737a85f5b4e5bd784`.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED (#269 non-POS state isolation, #357/#378/#382/#192, Staging #33 owner gates). Production FROZEN / NO TOUCH.
+
+### Previous snapshot (superseded)
+- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
+- PR #480 security merged؛ ws@8.23.4؛ Issue #478 CLOSED؛ تمام npm، Backend, MySQL/InnoDB و Browser gates PASS.
+- PR #481 POS UI merged؛ Issue #474 CLOSED؛ Backend Quality، Chromium/Firefox E2E و Staging Auth PASS؛ post-merge Develop Backend Quality/Browser/Auth نیز PASS.
+- PR #482 handoff docs فعال است؛ Backend Quality #52932160899 در حال اجرا.
+- Sprint 0 هنوز IN PROGRESS / NOT ACCEPTED؛ #357/#378/#382/#192/#33 باقی‌مانده‌اند.
+- Production FROZEN / NO TOUCH؛ هیچ Staging/Production release یا تراکنش واقعی انجام نشده است.
+
+
 - Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
 - PR #480 security merged؛ ws@8.23.4؛ Issue #478 CLOSED؛ تمام npm، Backend, MySQL/InnoDB و Browser gates PASS.
 - PR #481 POS UI merged؛ Issue #474 CLOSED؛ Backend Quality، Chromium/Firefox E2E و Staging Auth PASS؛ post-merge Develop Backend Quality/Browser/Auth نیز PASS.

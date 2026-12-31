@@ -1,10 +1,10 @@
 # Staging release handoff — وضعیت جاری ۳۱ دسامبر ۲۰۲۶
 
-- Develop: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
-- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; DIVERGED 988 ahead / 143 behind; merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
-- Security #478 و POS UI #474 بسته شده‌اند؛ PR #480 و #481 merged؛ تمام گیت‌های exact PR-head و post-merge Develop مربوطه PASS.
-- PR #482 handoff docs در حال بررسی CI است؛ Backend Quality #52932160899 running.
-- گیت انتشار Staging همچنان باز است: تصویر تازه مالک از Cron دقیق و schedule، workflow رسمی، approval exact-SHA و QC رفتاری. هیچ dispatch/deployment انجام نشده.
+- Develop: `192684f8bb9dcf1ac51806a807411178e059109f` (PR #502 merged).
+- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ طبق compare گیت‌هاب DIVERGED، 1005 ahead / 143 behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. ادغام مستقیم ممنوع.
+- رگرسیون Firefox پس از #500 با PR #502 رفع شد؛ exact-head و post-merge گیت‌ها PASS (Browser post-merge در rerun attempt 2؛ attempt 1 FAIL بدون تغییر کد و تحت پایش flake).
+- PR #496/#486 superseded بسته شدند؛ PR باز وجود ندارد.
+- گیت انتشار Staging همچنان باز است: تصویر تازه مالک از cPanel شامل دستور دقیق Cron و schedule، preflight روی exact SHA، approval صریح exact-SHA، سپس workflow رسمی و QC رفتاری. هیچ dispatch/deployment انجام نشده.
 - Production FROZEN / NO TOUCH؛ بدون Cron/secret change، migration، پرداخت/SMS واقعی.
 
 > تاریخچه پایین‌تر برای ردیابی نگه داشته شده و بیانگر وضعیت فعلی نیست.
