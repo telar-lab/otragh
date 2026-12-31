@@ -821,7 +821,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setIsNewTabScreen(false);
     restorePosStateRef.current(result.nextTabId);
     navigate('/admin/' + nextSection);
-  }, [activeTabId, hasUnsavedPosDraft, isNewTabScreen, workspaceTabs]);
+  }, [activeTabId, adminUserId, applyPosInstanceState, hasUnsavedPosDraft, isNewTabScreen, workspaceTabs]);
 
   const closeOtherAdminBrowserTabs = useCallback(() => {
     if (isNewTabScreen) return;
