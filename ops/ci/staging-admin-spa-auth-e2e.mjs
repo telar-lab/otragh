@@ -1243,54 +1243,55 @@ async function verifyPosReorder(page, browserName) {
     noPartialOrderCreated: true,
   }));
 
-  // Close every remaining POS tab, not merely the first close control in
-  // document order. The Reorder fixture may have created or focused an
-  // independent instance, and the next scenario must start with no POS draft.
+  // Close every remaining POS tab through its real close control. This
+  // intentionally handles the native confirm before awaiting the click, and
+  // waits for both DOM and persisted workspace state to reflect each close.
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const posTabs = page.locator('[role="tab"][data-tab-section="pos"]');
-    if (await posTabs.count() === 0) break;
+    const closeButtons = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ });
+    const beforeCount = await closeButtons.count();
+    if (beforeCount === 0) break;
 
-    await posTabs.last().locator('button').first().click();
-    const activeCloseButton = page.locator(
-      '[role="tab"][aria-selected="true"][data-tab-section="pos"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
-    );
-    await activeCloseButton.waitFor({ state: 'visible', timeout: 10000 });
+    const dialogMessages = [];
+    const dialogHandler = (dialog) => {
+      dialogMessages.push(dialog.message());
+      void dialog.accept();
+    };
+    page.on('dialog', dialogHandler);
+    await closeButtons.last().click();
+    await page.waitForFunction((previousCount) => (
+      document.querySelectorAll('button[aria-label^="بستن تب ثبت سفارش جدید"]').length < previousCount
+    ), beforeCount, { timeout: 10000 });
+    page.off('dialog', dialogHandler);
 
-    const closeDialogPromise = page.waitForEvent('dialog', { timeout: 3000 }).catch(() => null);
-    const closeClickPromise = activeCloseButton.evaluate((button) => {
-      button.click();
-      return true;
-    });
-    const closeDialog = await Promise.race([
-      closeDialogPromise,
-      closeClickPromise.then(() => null),
-    ]);
-    if (closeDialog) {
-      if (!closeDialog.message().includes('پیش‌نویس')) {
-        await closeDialog.dismiss();
-        throw new Error(`${browserName}: Reorder cleanup close confirmation did not explain draft deletion.`);
-      }
-      await closeDialog.accept();
+    if (dialogMessages.some((message) => !message.includes('پیش‌نویس'))) {
+      throw new Error(`${browserName}: Reorder cleanup received an unexpected tab-close confirmation.`);
     }
-    if (!(await closeClickPromise)) {
-      throw new Error(`${browserName}: Reorder cleanup could not trigger active POS tab close.`);
-    }
-    await page.waitForTimeout(100);
-    const closeProgress = await page.evaluate(() => ({
-      posTabLabels: [...document.querySelectorAll('[role="tab"]')]
-        .map((tab) => (tab.textContent || '').trim())
-        .filter((label) => label.includes('ثبت سفارش جدید')),
-      posDraftKeys: Object.keys(window.sessionStorage).filter((key) => (
-        key.startsWith('otragh:admin:pos-draft:v1:')
-      )),
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'pos-reorder-close-progress',
+      attempt,
+      remainingPosCloseButtons: await page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).count(),
+      acceptedDraftWarnings: dialogMessages.length,
     }));
-    console.log(JSON.stringify({ browser: browserName, scenario: 'pos-reorder-close-progress', attempt, ...closeProgress }));
   }
 
-  const remainingPosTabs = await page.locator('[role="tab"][data-tab-section="pos"]').count();
-  if (remainingPosTabs > 0) {
-    throw new Error(`${browserName}: Reorder cleanup left ${remainingPosTabs} POS workspace tab(s) open.`);
+  const remainingPosCloseButtons = await page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).count();
+  if (remainingPosCloseButtons > 0) {
+    throw new Error(`${browserName}: Reorder cleanup left ${remainingPosCloseButtons} POS close controls open.`);
   }
+
+  await page.waitForFunction(() => {
+    const workspaceKey = Object.keys(window.sessionStorage).find((key) => (
+      key.startsWith('otragh:admin:workspace:v1:')
+    ));
+    if (!workspaceKey) return true;
+    try {
+      const workspace = JSON.parse(window.sessionStorage.getItem(workspaceKey) || 'null');
+      return !Array.isArray(workspace?.tabs) || !workspace.tabs.some((tab) => tab.section === 'pos');
+    } catch {
+      return false;
+    }
+  }, null, { timeout: 10000 });
 
   const residualDraftState = await page.evaluate(() => {
     const relevantKeys = Object.keys(window.sessionStorage).filter((key) => (
@@ -1318,6 +1319,7 @@ async function verifyPosReorder(page, browserName) {
         key,
         tabs: Array.isArray(value?.tabs) ? value.tabs.map((tab) => ({ id: tab.id, section: tab.section })) : [],
         activeTabId: value?.activeTabId || null,
+        isNewTabScreen: value?.isNewTabScreen ?? null,
       };
     });
   });
