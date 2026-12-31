@@ -1,3 +1,12 @@
+## Regression status correction — 2026-12-31
+
+- PR #476 Browser E2E #52930305446: PASS on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`, full Chromium and Firefox, zero independent scenario failures. POS-UI-01 and downstream Customer Dossier/Invoice SMS all pass.
+- PR #476 Backend Quality #52930305381: FAIL only at production npm audit on vulnerable ws@8.23.1; other gates passed.
+- PR #480 ws@8.23.4: dedicated verifier #52930416020 PASS; advisory inventory #52930415895 PASS; Backend Quality #52930415913 PASS; Local Browser E2E #52930415917 still IN_PROGRESS.
+- #474 remains NOT ACCEPTED until #476 Backend Quality is green on the secure dependency and exact-head CI passes.
+
+---
+
 ## Regression update — 2026-12-31
 
 ### SEC-DEP-01
