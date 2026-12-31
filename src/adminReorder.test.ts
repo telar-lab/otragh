@@ -28,7 +28,7 @@ test('reorder completes first POS hydration before navigation so the empty draft
   assert.ok(focusIndex > blockedResetIndex, 'hydration and stale restore guards must be resolved before navigating to POS');
 });
 
-test('reorder starts a fresh POS invoice and does not inherit old settlement or campaign state', () => {
+test('reorder starts a fresh POS invoice and recalculates settlement, discounts and delivery fee', () => {
   assert.match(handler, /setPosIdempotencyKey\(createIdempotencyKey\('pos'\)\)/);
   assert.match(handler, /setPosPaymentMethod\(preserveSnappfood \? 'online' : 'pos'\)/);
   assert.match(handler, /setPosDeferredSettlement\(!preserveSnappfood\)/);
@@ -37,7 +37,10 @@ test('reorder starts a fresh POS invoice and does not inherit old settlement or 
   assert.match(handler, /setPosCouponCode\(''\)/);
   assert.match(handler, /setPosIsSnappfood\(preserveSnappfood\)/);
   assert.match(handler, /setPosDeliveryType\(reorderContext\.deliveryType\)/);
-  assert.match(handler, /setPosDeliveryFee\(reorderContext\.deliveryFee\)/);
+  assert.match(handler, /setPosDeliveryFee\(currentDeliveryFee\)/);
+  assert.match(handler, /settings\.deliveryFee/);
+  assert.match(handler, /هزینه ارسال از نرخ پیش‌فرض فعلی فروشگاه بارگذاری شده است/);
+  assert.doesNotMatch(handler, /reorderContext\.deliveryFee/);
   assert.match(handler, /setPosPackagingType\(reorderContext\.packagingType\)/);
 });
 
@@ -54,7 +57,12 @@ test('reorder and POS draft preserve item option snapshots through the API bound
 });
 
 
-test('reorder refuses to silently omit deleted or non-replayable option snapshots', () => {
+test('reorder refuses to silently omit deleted, unavailable or non-replayable source lines', () => {
   assert.match(handler, /item\.unrestorableOptionsCount \?\? 0/);
   assert.match(handler, /گزینه‌های قدیمی قابل بازیابی نیستند/);
+  const unavailableGuard = handler.indexOf('if (unavailable.length > 0) {');
+  const cartMutation = handler.indexOf('setPosCart(reordered)');
+  assert.ok(unavailableGuard >= 0 && unavailableGuard < cartMutation, 'any unavailable source line must abort before the destination draft is mutated');
+  assert.match(handler.slice(unavailableGuard, cartMutation), /alert\([\s\S]*?\);[\s\S]*?return;/);
+  assert.match(handler, /menuItem\.dailyStock < item\.quantity/);
 });
