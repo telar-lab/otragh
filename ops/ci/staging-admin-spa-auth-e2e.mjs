@@ -947,16 +947,80 @@ async function verifyPosReorder(page, browserName) {
     throw new Error(`${browserName}: source invoice changed or lost its option snapshot during reorder.`);
   }
 
+  // Negative regression: mutate the current option definition after the source invoice
+  // was created. Its historical value ID is now unavailable; Reorder must abort
+  // before changing the already-open destination POS draft.
+  await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${candidate.id}`, {
+    version: Number(candidate.version ?? 1),
+    option_groups: (candidate.option_groups || []).map((group) => ({
+      name: group.name,
+      key: group.key,
+      selection_type: group.selection_type,
+      is_required: group.is_required,
+      min_selections: group.min_selections,
+      max_selections: group.max_selections,
+      sort_order: group.sort_order,
+      values: (group.values || []).map((value) => ({
+        name: value.name,
+        price_delta: value.price_delta,
+        is_default: value.is_default,
+        is_available: false,
+        sort_order: value.sort_order,
+      })),
+    })),
+  });
+
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
+  await historyNav.waitFor({ state: 'visible', timeout: 15000 });
+  await historyNav.click();
+  await region.waitFor({ state: 'visible', timeout: 20000 });
+
+  let unavailableDialogMessage = '';
+  const unavailableDialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
+  page.once('dialog', (dialog) => {
+    unavailableDialogMessage = dialog.message();
+    void dialog.accept();
+  });
+  const unavailableTarget = await region.evaluate((root, identity) => {
+    const rows = [...root.querySelectorAll('tr')].filter((row) => {
+      const text = row.innerText || '';
+      return (text.includes(identity.raw) || text.includes(identity.persian))
+        && text.includes(identity.customerName)
+        && text.includes(identity.itemName);
+    });
+    if (rows.length !== 1) return { clicked: false, matchingRows: rows.length };
+    const button = [...rows[0].querySelectorAll('button')]
+      .find((candidateButton) => (candidateButton.innerText || '').includes('سفارش مجدد'));
+    if (!button) return { clicked: false, matchingRows: 1, reason: 'missing-reorder-button' };
+    button.click();
+    return { clicked: true, matchingRows: 1 };
+  }, {
+    raw: rawOrderNumber,
+    persian: persianOrderNumber,
+    customerName,
+    itemName: candidate.name,
+  });
+  if (!unavailableTarget.clicked) {
+    throw new Error(`${browserName}: unavailable-option Reorder target was not unique: ${JSON.stringify(unavailableTarget)}`);
+  }
+  await unavailableDialogPromise;
+  if (!unavailableDialogMessage.includes('ثبت مجدد سفارش') || !unavailableDialogMessage.includes('متوقف شد')) {
+    throw new Error(`${browserName}: unavailable option did not fail closed: ${unavailableDialogMessage}`);
+  }
+  const afterUnavailableAttempt = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+  const afterUnavailableCount = Array.isArray(afterUnavailableAttempt) ? afterUnavailableAttempt.length : 0;
+  if (afterUnavailableCount !== beforeCount) {
+    throw new Error(`${browserName}: unavailable-option Reorder created an order (before=${beforeCount}, after=${afterUnavailableCount}).`);
+  }
+
   console.log(JSON.stringify({
     browser: browserName,
+    scenario: 'pos-reorder-unavailable-option',
     result: 'passed',
-    syntheticUnpaidSourceOrder: true,
-    sourceOrderCancelled: true,
-    optionSnapshotRestored: true,
-    deliveryAddressAndTypeRestored: true,
-    packagingTypeRestored: true,
-    newDraftRemainsUnsubmitted: true,
-    sourceInvoiceUnchanged: true,
+    historicalOptionValueUnavailable: true,
+    reorderAbortedBeforeDraftMutation: true,
+    noPartialOrderCreated: true,
   }));
 
   const closeButton = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).first();
