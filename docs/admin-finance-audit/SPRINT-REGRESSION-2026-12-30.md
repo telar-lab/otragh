@@ -951,3 +951,35 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - Remaining #372 work: propagate business context into every write path; redacted/scoped customer/order projections and direct API allow/deny tests; route-by-route permission enforcement; branch/location/register scope; separation-of-duties; append-only grant/revoke audit; Admin business-context/capability manifest. Owner bootstrap remains dry-run-only and unexecuted.
 - #269 remains OPEN after multi-POS browser foundation. Still required: clear only the submitted tab's draft after successful submit, storage cap/TTL/warning/fallback, corruption/expiry handling, broader non-POS workspace section duplication and full Staging QC.
 - Do not treat #445 as full RBAC completion or #430/#448 multi-POS foundation as complete #269 acceptance.
+
+
+## Firefox uncaught AbortError follow-up — 2026-12-31
+
+- PR #485 merged, but exact-head Browser E2E run #52941985587 is **FAIL**. Exact-head Backend Quality #52941985562 is **PASS**; PR-safe harness validation #52941985555 is **PASS**.
+- The full recorded functional scenario set completed in Chromium and Firefox, but Firefox failed the final fail-closed uncaught-page-error guard with one sanitized runtime message: `The operation was aborted.` (count=1; category=other-runtime-error).
+- Chromium completed with zero independent scenario failures. Firefox passed the multi-POS workspace, Reorder positive/negative, table scrolling, payment-link amount-changed and fake-callback scenarios before the final guard.
+- Sanitized screenshot artifact: https://github.com/telar-lab/otragh/actions/runs/52941985587/artifacts/18319419314
+- This proves PR #485 improved observability but did **not** close the Firefox regression. Do not suppress AbortError or weaken the uncaught-error guard.
+- Next: capture a sanitized stack trace; correlate with the last route transition, fetch/XHR cancellation, component unmount and AbortController lifecycle; identify the owning request/effect; handle only expected cancellation at its source; add deterministic Firefox + Chromium regression; rerun exact-head Backend Quality and full Browser E2E.
+- No Staging/Production deployment, mutation, real payment or real SMS occurred. #192 and Sprint 0 remain OPEN / NOT ACCEPTED.
+
+
+## Post-merge verification — 2026-12-31 (supersedes prior pending diagnosis)
+
+- PR #485 merge commit `52d4f69ac74219058a4d2e26a807f0b399736579` completed exact post-merge gates successfully: Local Admin SPA Browser E2E run #52943607469 **PASS**; Backend Quality #52943607391 **PASS**; Staging Admin SPA Auth E2E #52943607421 **PASS**.
+- The full local Browser E2E run completed in Chromium and Firefox with `scenarioProfile=full`, zero independent scenario failures, and all logged POS/Reorder/catalog/invoice/customer/receipt-retry/payment-link/customer-checkout/OTP scenarios passing. The final uncaught-page-error guard did not emit an error in either browser. This is the first passing full browser run after PR #485; the earlier #52941985587 failure remains historical evidence and was not a post-merge run.
+- Exact PR-head checks for #485 also completed successfully on head `16395b4289541ba8b3f98cbed221a15af18f140b`: Local Browser E2E #52942923287 PASS; Backend Quality #52942923384 PASS; Staging Admin SPA Auth E2E #52942923288 PASS.
+- Important scope distinction: the automatic Develop push workflow also ran its `auth-session` profile against `https://dev.otragh3.ir` using configured Staging credentials. It performed real Admin login/session/dashboard/reload-recovery checks in Chromium and Firefox; business scenarios were explicitly `not-run`. No deployment, migration, business/payment mutation, real SMS or Production operation is evidenced by this run. This was an automatic workflow consequence of merging a change to the watched E2E harness path, not a manually requested Staging release. Preserve this distinction in future reports; do not dispatch or deploy Staging without the release gate and explicit owner authorization.
+- PR #485's sanitized stack-trace path was not exercised by the passing run because there were no uncaught page errors. The earlier failure's root cause was therefore not diagnosed; record it as a regression not reproduced in the subsequent full run, not as a confirmed source-level fix. Keep the fail-on-any-uncaught-page-error guard intact.
+- PR #489 remains a documentation-only PR and has Backend Quality #52952276823 PASS. Its changes must be updated to include this superseding evidence before merge; no Staging/Production deployment is requested.
+- Sprint 0 and parent E2E matrix #192 remain OPEN / NOT ACCEPTED pending the remaining acceptance gates; Production remains FROZEN / NO TOUCH.
+
+
+## Reorder safety follow-up — PR #487 merged (2026-12-31)
+
+- PR #487 merged to Develop as `8319bbb22d179ac193f8e748852168b6f08b5d02`. It closes the archived-customer/catalog-race slice: reject archived customers before Order/Payment creation; re-read and lock the customer in the transaction; lock MenuItem rows before current availability/options validation; preserve `archivedAt` in Admin mapping; block archived-customer Reorder before destination draft mutation.
+- Added backend regressions for archived customer, archived menu item and deleted option value; each asserts no Order/Payment side effects.
+- Exact PR head `11d592f98286c688b54bde89b9905838f8d2b8c3`: Backend Quality #52945071317 PASS; Local Browser E2E #52945071306 PASS.
+- Post-merge Develop head `8319bbb22d179ac193f8e748852168b6f08b5d02`: Backend Quality #52945696642 PASS; Local Browser E2E #52945696628 PASS.
+- #357 remains OPEN only for deterministic stale-version/concurrent catalog conflict contract and any uncovered edge acceptance; do not close based solely on #487. #378 Staging acceptance remains pending under #33.
+- The full browser PASS on this latest product-code head supersedes the earlier Firefox AbortError non-reproduction evidence on 52d4f69. No Staging release, migration, business/payment mutation, real SMS or Production operation occurred in PR #487's local test gates. Production remains FROZEN / NO TOUCH.

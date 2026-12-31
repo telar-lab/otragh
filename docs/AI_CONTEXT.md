@@ -1981,3 +1981,30 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - Remaining #372 work: propagate business context into every write path; redacted/scoped customer/order projections and direct API allow/deny tests; route-by-route permission enforcement; branch/location/register scope; separation-of-duties; append-only grant/revoke audit; Admin business-context/capability manifest. Owner bootstrap remains dry-run-only and unexecuted.
 - #269 remains OPEN after multi-POS browser foundation. Still required: clear only the submitted tab's draft after successful submit, storage cap/TTL/warning/fallback, corruption/expiry handling, broader non-POS workspace section duplication and full Staging QC.
 - Do not treat #445 as full RBAC completion or #430/#448 multi-POS foundation as complete #269 acceptance.
+
+
+## Firefox AbortError regression — 2026-12-31 (supersedes any assumption that PR #485 fixed it)
+- PR #485 merged, but exact-head Browser E2E #52941985587 FAILS at the final uncaught-page-error guard: Firefox reports one sanitized `The operation was aborted.` runtime error. Exact-head Backend Quality #52941985562 PASS; PR-safe harness validation #52941985555 PASS.
+- All recorded functional scenarios completed in Chromium and Firefox before Firefox failed the final guard; Chromium had zero independent scenario failures. This remains a real required-gate failure, not a PASS.
+- PR #485 improved sanitized diagnostics only. It did not identify/fix the source cancellation or make Browser E2E green. Do not suppress AbortError or relax fail-on-any-unhandled-page-error.
+- Next: add sanitized stack trace; trace the originating request/effect and cancellation lifecycle; fix expected cancellation at its owner while preserving visibility of unexpected failures; add deterministic cross-browser regression; rerun exact-head quality + full Browser E2E.
+- Evidence: https://github.com/telar-lab/otragh/actions/runs/52941985587 and screenshot artifact https://github.com/telar-lab/otragh/actions/runs/52941985587/artifacts/18319419314.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED; #192 remains OPEN. No Staging dispatch/deployment or Production action is authorized by this evidence. Production remains FROZEN / NO TOUCH.
+
+
+## Post-merge browser regression verification — 2026-12-31
+
+- PR #485 merge commit `52d4f69ac74219058a4d2e26a807f0b399736579`: exact post-merge Local Admin SPA Browser E2E #52943607469 **PASS**; Backend Quality #52943607391 **PASS**; Staging Admin SPA Auth E2E #52943607421 **PASS**.
+- Full local browser profile passed in both Chromium and Firefox; all logged functional scenarios passed and the uncaught-page-error guard emitted no errors. PR #485 head checks also passed: Browser E2E #52942923287, Backend Quality #52942923384, and Auth E2E #52942923288.
+- The prior #52941985587 Firefox `The operation was aborted.` failure is not reproduced by the post-merge full run. It is not a confirmed source-level fix: the new stack-trace diagnostic path was not exercised because no page errors occurred. Keep the fail-closed page-error guard; do not suppress AbortError.
+- Scope warning: the Develop push workflow automatically ran the `auth-session` profile against `https://dev.otragh3.ir` with configured Staging credentials. It performed Admin login/session/dashboard/reload recovery in Chromium and Firefox; business scenarios were explicitly not run. No deployment, migration, business/payment mutation, real SMS or Production operation is evidenced. This happened automatically on merge because the workflow watches the E2E harness path; it was not a manually requested Staging release. Future Staging dispatch/deployment remains blocked on the release gate and explicit owner authorization.
+- PR #489 documentation update is still open; its Backend Quality #52952276823 passed. Update its evidence before merge. Sprint 0 / #192 remain OPEN / NOT ACCEPTED. Production remains FROZEN / NO TOUCH.
+
+
+## Latest POS/Reorder safety baseline — 2026-12-31
+
+- PR #487 merged as Develop SHA `8319bbb22d179ac193f8e748852168b6f08b5d02`. It adds transactional guards/locks for archived customer and catalog state, Admin archived-customer mapping, and backend regressions for archived customer, archived item and deleted option value with no Order/Payment side effects.
+- Exact PR-head Backend Quality #52945071317 and Local Browser E2E #52945071306 both PASS. Post-merge Develop Backend Quality #52945696642 and Local Browser E2E #52945696628 both PASS.
+- #357 remains OPEN for deterministic stale-version/concurrent catalog conflict acceptance; archived-customer/catalog-race slice is implemented and green. #378 remains pending Staging acceptance, separately gated by #33.
+- The post-merge full Browser E2E on latest product-code head 8319bbb passed in Chromium and Firefox, so the prior Firefox AbortError is currently not reproduced. Its original root cause remains unproven; do not weaken the uncaught-page-error guard.
+- No Staging release/migration/business-payment mutation, real SMS or Production operation was part of PR #487's local test gates. Production remains FROZEN / NO TOUCH.
