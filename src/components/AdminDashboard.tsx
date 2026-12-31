@@ -688,7 +688,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!tabId.startsWith('pos-')) return;
     posInstancesRef.current = deletePosInstance(posInstancesRef.current, tabId);
     clearAdminPosDraft(adminUserId, undefined, posDraftInstanceId(tabId));
-  }, [adminUserId]);
+
+    // The form is shared React state for the currently visible POS instance.
+    // If its owning tab is removed while another section is active, reset it
+    // now so a later POS tab cannot inherit the closed tab's cart/customer.
+    if (posStateTabIdRef.current === tabId) {
+      applyPosInstanceState(tabId, createEmptyPosInstance(createIdempotencyKey('pos')));
+    }
+  }, [adminUserId, applyPosInstanceState]);
 
   const restorePosState = useCallback((tabId: string) => {
     if (!tabId.startsWith('pos-')) return;
