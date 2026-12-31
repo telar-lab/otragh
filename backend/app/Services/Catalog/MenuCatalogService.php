@@ -145,6 +145,11 @@ final class MenuCatalogService
     public function updateItem(MenuItem $item, array $data, User $actor): MenuItem
     {
         return DB::transaction(function () use ($item, $data, $actor): MenuItem {
+            // Route model binding may have resolved this row before another
+            // request committed. Lock and re-read the current version before
+            // validating the optimistic concurrency token or mutating options.
+            $item = MenuItem::query()->lockForUpdate()->findOrFail($item->id);
+            abort_if($item->archived_at !== null, 404);
             $item->assertVersion($data['version'] ?? null);
             $before = $item->load(['options.values'])->toArray();
 
@@ -209,24 +214,31 @@ final class MenuCatalogService
 
     public function archiveItem(MenuItem $item, string $reason, User $actor): MenuItem
     {
-        $before = $item->toArray();
-        $item->is_available = false;
-        $item->archived_at = now('UTC');
-        $item->bumpVersion();
-        $item->save();
+        return DB::transaction(function () use ($item, $reason, $actor): MenuItem {
+            // Archive must share the same row lock as POS order creation and
+            // catalog edits, otherwise a stale route-bound model can race them.
+            $item = MenuItem::query()->lockForUpdate()->findOrFail($item->id);
+            abort_if($item->archived_at !== null, 404);
 
-        $this->auditLogger->record(
-            action: 'menu_item.archived',
-            resourceType: 'menu_item',
-            resourceId: (string) $item->id,
-            before: $before,
-            after: [...$item->toArray(), 'reason' => $reason],
-            actor: $actor,
-        );
+            $before = $item->toArray();
+            $item->is_available = false;
+            $item->archived_at = now('UTC');
+            $item->bumpVersion();
+            $item->save();
 
-        $this->catalogCache->flush();
+            $this->auditLogger->record(
+                action: 'menu_item.archived',
+                resourceType: 'menu_item',
+                resourceId: (string) $item->id,
+                before: $before,
+                after: [...$item->toArray(), 'reason' => $reason],
+                actor: $actor,
+            );
 
-        return $item;
+            $this->catalogCache->flush();
+
+            return $item->fresh();
+        });
     }
 
     private function uniqueSlug(string $name, string $table): string
