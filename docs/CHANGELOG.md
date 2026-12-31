@@ -1,5 +1,12 @@
 # Changelog — وضعیت مرجع 2026-12-31
 
+### Issue #373 (بخش اول) — محاسبه صندوق و Z-Report از دریافت واقعی دفترکل
+- `ShiftService::close()` دیگر `cash/pos/online` را از `total_amount` فاکتورها بر اساس روش ثبت اولیه محاسبه نمی‌کند؛ جمع هر tender از Paymentهای `paid` با `paid_at` در بازه شیفت (شامل پرداخت فاکتور قدیمی در شیفت جاری) و رسیدهای دستی از طریق `CustomerReceipt.tender` ساخته می‌شود.
+- `CustomerReceiptAllocation.reversed_at` در بازه شیفت، مبلغ همان tender را کم و به `refunds` اضافه می‌کند؛ `net_sales = gross - discounts - refunds`.
+- فاکتورهای نقدی/POS فوری بدون Payment قطعی (Legacy) در `payload.legacy_unreconciled_amount` جدا می‌مانند و وارد `expected_cash` نمی‌شوند.
+- تست Feature: `backend/tests/Feature/Admin/ShiftZReportReconciliationTest.php`.
+- تأیید رفتاری روی Staging منوط به انتشار #33 است.
+
 ### Issue #363 (بخش اول) — وضعیت «پرداخت جزئی» بر اساس دفترکل
 - enum `PaymentStatus` مقدار `partially_paid` گرفت و `Order::effectivePaymentStatus()` اکنون از مجموع Paymentهای `paid` در برابر `total_amount` مشتق می‌شود: صفر = وضعیت قبلی، کمتر از مبلغ فاکتور = `partially_paid`، مساوی یا بیشتر = `paid`.
 - `Order::isInvoiceEditable()` برای هر فاکتور دارای پرداخت قطعی (حتی جزئی) قفل مالی را حفظ می‌کند؛ هیچ Payment تاریخی بازنویسی نمی‌شود.
