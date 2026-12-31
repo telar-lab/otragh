@@ -125,10 +125,25 @@ final class ShiftService
                 ->where('reversed_at', '<=', $closedAt)
                 ->with('receipt:id,tender')
                 ->get();
+            $reversedPaymentIds = $reversedAllocations->pluck('payment_id')->filter()->unique()->all();
+            $reversedPaymentPaidAt = $reversedPaymentIds === []
+                ? []
+                : Payment::query()
+                    ->whereIn('id', $reversedPaymentIds)
+                    ->get(['id', 'paid_at'])
+                    ->mapWithKeys(static fn (Payment $payment): array => [$payment->id => $payment->paid_at])
+                    ->all();
             $refunds = 0;
             foreach ($reversedAllocations as $allocation) {
                 $amount = (int) $allocation->amount;
                 $refunds += $amount;
+                $paidAt = $reversedPaymentPaidAt[$allocation->payment_id] ?? null;
+                // A receipt collected in this same window is already excluded
+                // from the Paid query above; only reverse collections that were
+                // paid before the shift start (or have no paid timestamp).
+                if ($paidAt !== null && $paidAt >= $locked->opened_at) {
+                    continue;
+                }
                 $tender = (string) $allocation->receipt->tender;
                 if (! array_key_exists($tender, $collected)) {
                     $tender = 'other';
