@@ -973,3 +973,13 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - PR #485's sanitized stack-trace path was not exercised by the passing run because there were no uncaught page errors. The earlier failure's root cause was therefore not diagnosed; record it as a regression not reproduced in the subsequent full run, not as a confirmed source-level fix. Keep the fail-on-any-uncaught-page-error guard intact.
 - PR #489 remains a documentation-only PR and has Backend Quality #52952276823 PASS. Its changes must be updated to include this superseding evidence before merge; no Staging/Production deployment is requested.
 - Sprint 0 and parent E2E matrix #192 remain OPEN / NOT ACCEPTED pending the remaining acceptance gates; Production remains FROZEN / NO TOUCH.
+
+
+## Reorder safety follow-up — PR #487 merged (2026-12-31)
+
+- PR #487 merged to Develop as `8319bbb22d179ac193f8e748852168b6f08b5d02`. It closes the archived-customer/catalog-race slice: reject archived customers before Order/Payment creation; re-read and lock the customer in the transaction; lock MenuItem rows before current availability/options validation; preserve `archivedAt` in Admin mapping; block archived-customer Reorder before destination draft mutation.
+- Added backend regressions for archived customer, archived menu item and deleted option value; each asserts no Order/Payment side effects.
+- Exact PR head `11d592f98286c688b54bde89b9905838f8d2b8c3`: Backend Quality #52945071317 PASS; Local Browser E2E #52945071306 PASS.
+- Post-merge Develop head `8319bbb22d179ac193f8e748852168b6f08b5d02`: Backend Quality #52945696642 PASS; Local Browser E2E #52945696628 PASS.
+- #357 remains OPEN only for deterministic stale-version/concurrent catalog conflict contract and any uncovered edge acceptance; do not close based solely on #487. #378 Staging acceptance remains pending under #33.
+- The full browser PASS on this latest product-code head supersedes the earlier Firefox AbortError non-reproduction evidence on 52d4f69. No Staging release, migration, business/payment mutation, real SMS or Production operation occurred in PR #487's local test gates. Production remains FROZEN / NO TOUCH.
