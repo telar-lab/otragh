@@ -800,6 +800,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     clearPosInstanceStateRef.current(tabId);
     const result = closeTab(workspaceTabs, tabId);
+    if (tabToClose.section === 'pos' && !result.tabs.some(tab => tab.section === 'pos')) {
+      // The final POS tab is gone: remove any orphaned per-user draft keys and
+      // clear the shared live form so a future POS instance starts empty.
+      clearAllAdminPosDrafts(adminUserId);
+      posInstancesRef.current = {};
+      applyPosInstanceState(tabId, createEmptyPosInstance(createIdempotencyKey('pos')));
+      posStateTabIdRef.current = '';
+    }
     setWorkspaceTabs(result.tabs);
     if (result.nextTabId === null) {
       setIsNewTabScreen(true);
