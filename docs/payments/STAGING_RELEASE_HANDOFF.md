@@ -1,3 +1,13 @@
+# Release handoff correction — 2026-12-31
+
+- Security PR #480 proposes `ws@8.23.4`. Dedicated npm verification #52930416020 PASS on exact head `9463894bf54454aa9fe68af25b24d5a6794fbafd`; full Backend Quality and Browser E2E still pending.
+- PR #476 POS UI E2E assertion and modal cleanup fixes are on head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; new exact-head Backend Quality/Browser runs are pending.
+- Neither PR is merged. No Staging deployment/dispatch occurred.
+- Existing Staging blockers remain: DIVERGED refs, fresh owner screenshot of exact live Cron command/schedule, official workflow and exact-SHA approval.
+- Production FROZEN / NO TOUCH. No manual migrations, real payments, SMS, Cron/secret edits.
+
+---
+
 # Staging release gate — authoritative refresh 2026-12-31
 
 ## Current exact refs
