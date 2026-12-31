@@ -2200,6 +2200,31 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       cleanupErrors.push('invoice-modal: ' + message.slice(0, 250));
     }
 
+    // Always clean up workspace tabs through the product UI, including the
+    // preserved synthetic draft if an earlier assertion failed.
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const posTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
+      if (await posTabs.count() === 0) break;
+      await posTabs.last().click();
+      const closeButton = page.locator(
+        '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
+      );
+      if (!(await closeButton.count())) break;
+      const dialogPromise = page.waitForEvent('dialog', { timeout: 1500 }).catch(() => null);
+      const clickPromise = closeButton.evaluate((button) => { button.click(); return true; });
+      const dialog = await Promise.race([dialogPromise, clickPromise.then(() => null)]);
+      if (dialog) {
+        if (!dialog.message().includes('پیش‌نویس')) {
+          await dialog.dismiss();
+          cleanupErrors.push('workspace-tabs: close warning did not explain draft deletion');
+          break;
+        }
+        await dialog.accept();
+      }
+      await clickPromise;
+      await page.waitForTimeout(100);
+    }
+
     if (!customerId) {
       const recoveredCustomer = await readCustomerByPhone();
       if (recoveredCustomer?.id) {
