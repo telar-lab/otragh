@@ -1,3 +1,28 @@
+# وضعیت مرجع Sprint — ۳۱ دسامبر ۲۰۲۶ (رفع امنیت ادغام شد)
+
+## Security #478
+- PR #480 MERGED با commit `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`.
+- Develop lockfile: `ws@8.23.4`؛ زنجیره @google/genai@2.10.0 → ws@^8.18.0 حفظ شده.
+- npm verifier، advisory inventory، Backend Quality، MySQL/InnoDB و Browser E2E همگی PASS روی exact head؛ Issue #478 CLOSED.
+
+## POS UI #474
+- PR #476 قدیمی CLOSED as superseded؛ Browser E2E قبلی PASS در Chromium/Firefox اما Backend Quality به علت lockfile قدیمی fail بود.
+- PR جایگزین [#481](https://github.com/telar-lab/otragh/pull/481)، head `4fedbe0e1595b69fe8fb3f9db07dd07765a7a823`، روی Develop امن ایجاد شد.
+- Backend Quality #52931152971 و Browser E2E #52931152963 در حال اجرا؛ Staging Auth #52931152965 در صف.
+- #474 تا PASS تمام گیت‌های #481 و پذیرش لازم باز می‌ماند.
+
+## Documentation PR #477
+- شش سند مرجع در branch مستندات به‌روز شده‌اند؛ Backend Quality #52930963891 در حال اجراست. پس از پایان گیت‌ها PR را نهایی کن.
+
+## ترتیب
+1. تکمیل #481 exact-head gates.
+2. Merge #481 پس از PASS و update Issue #474.
+3. نهایی‌سازی PR #477 docs.
+4. #357/#378/#382، سپس #192 و گیت #33.
+Production FROZEN / NO TOUCH؛ Staging release gate #33 همچنان owner Cron screenshot و exact-SHA approval می‌خواهد.
+
+---
+
 # اصلاح وضعیت CI — ۳۱ دسامبر ۲۰۲۶
 
 - PR #476 Browser E2E شماره #52930305446 روی head `e322730d745e9aec22e5dd3ec74a04dabfc27043` در Chromium و Firefox کامل PASS شد؛ POS UI invoice، پرونده مشتری، Invoice SMS و سایر سناریوها موفق؛ zero independent failures.
