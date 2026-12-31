@@ -1,3 +1,13 @@
+# Changelog — 2026-12-31 (latest verification findings)
+
+- Traced production vulnerable dependency: `@google/genai@2.10.0` → `ws@^8.18.0`.
+- Candidate 8.23.2 was rejected by exact-head audit because new High advisories affected versions through 8.23.3; current lockfile candidate in PR #480 is 8.23.4.
+- Dedicated npm lockfile verifier #52930416020 PASS on exact head `9463894bf54454aa9fe68af25b24d5a6794fbafd`: zero npm advisories, stable lockfile, clean npm ci, typecheck, unit tests, production build and canonical production audit. Backend Quality and Browser E2E pending.
+- POS UI E2E correction in PR #476: API enum returns `payment_status=pending` for deferred unpaid invoice (not `unpaid`); invariant checks remain. ThermalInvoice preview now has accessible close action; E2E finally closes it to prevent modal overlay from contaminating following scenarios. Latest head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; CI pending.
+- PR #479 closed as duplicate; PR #480 is authoritative. No Staging/Production release or data mutation.
+
+---
+
 # Changelog — 2026-12-31 latest continuity correction
 
 ## Sprint 0 / POS UI regression and dependency security blocker
