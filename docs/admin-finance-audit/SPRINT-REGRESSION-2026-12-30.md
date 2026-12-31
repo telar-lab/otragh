@@ -983,3 +983,17 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - Post-merge Develop head `8319bbb22d179ac193f8e748852168b6f08b5d02`: Backend Quality #52945696642 PASS; Local Browser E2E #52945696628 PASS.
 - #357 remains OPEN only for deterministic stale-version/concurrent catalog conflict contract and any uncovered edge acceptance; do not close based solely on #487. #378 Staging acceptance remains pending under #33.
 - The full browser PASS on this latest product-code head supersedes the earlier Firefox AbortError non-reproduction evidence on 52d4f69. No Staging release, migration, business/payment mutation, real SMS or Production operation occurred in PR #487's local test gates. Production remains FROZEN / NO TOUCH.
+
+
+## Continuation update — 2026-12-31 (Develop HEAD 7432fff; PRs #488/#494)
+
+- Develop HEAD: `7432fff485c704b17652cee5f94faa97ad7bcf55`.
+- PR #493 merged: stale MenuItem version now returns HTTP 409; stale route-bound update after archive returns 404; update/archive share the transactional row lock used by POS creation. Exact-head Backend (527 tests / 3,378 assertions) and Chromium/Firefox Browser E2E passed; post-merge Backend and Browser runs passed.
+- PR #494 head `c27522653cd09654c0139fcce3311a6890aab013` adds physical-deletion cases for customer and MenuItem. Backend Quality #52957798264 PASS (529 tests / 3,388 assertions; Production npm audit high=0 critical=0). Browser #52957798263 was still running at this snapshot. Issue #357 remains OPEN until the Browser gate passes; #378 Staging acceptance remains pending.
+- PR #488 previous head `9dd5a8f228bf394ba0eb2cb8ae4f910cbd0adb85`: Backend Quality #52957496737 PASS (527 tests / 3,378 assertions). Browser #52957496634 FAIL in both Chromium and Firefox. Draft close warnings, cancellation preservation, accepted deletion, 3 POS tabs and switching/restore passed. However, after Reorder cleanup the legacy first-instance draft key `otragh:admin:pos-draft:v1:1` remained; subsequent invoice creation restored the required Reorder option and returned HTTP 422.
+- PR #488 latest diagnostic head `ca72b1e94dcb339e21e4861c37b26dfcef93096f` adds per-close traces of POS tab labels and storage-key names. Exact-head Backend #52958186047 and Browser #52958185995 were running; harness-only Staging validation #52958185979 passed and credentialed Staging auth was skipped.
+- Do not suppress the 422 or blanket-clear the storage in E2E. Diagnose whether the legacy key is not removed by the close handler or is recreated by a later effect; fix the owning path and prove a new POS instance starts empty in both browsers.
+- PR #492 removed automatic push-triggered credentialed Staging Admin Auth E2E; credentialed execution is explicit `workflow_dispatch` only. No dispatch/deployment/migration/Cron/secret/payment/SMS/Production action was taken here.
+- Sprint 0/#192 remain IN PROGRESS / NOT ACCEPTED; #269/#357/#378/#33 remain open or pending acceptance. Production FROZEN / NO TOUCH.
+
+---
