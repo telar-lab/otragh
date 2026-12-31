@@ -1784,6 +1784,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
   const itemSlug = 'local-pos-ui-' + suffix.toLowerCase();
   let customerId = null;
   let customerVersion = 1;
+  let adminUserId = null;
   let itemId = null;
   let orderId = null;
   let idempotencyKey = null;
@@ -1873,6 +1874,29 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       timeout: 20000,
     });
 
+    // Open a second POS instance. The invoice will be submitted from pos-2
+    // while a separate pos-1 draft is retained and restored afterwards.
+    await page.evaluate(() => {
+      const plus = [...document.querySelectorAll('button')].find((button) =>
+        (button.getAttribute('aria-label') || '').includes('باز کردن بخش در تب جدید'),
+      );
+      if (!plus) throw new Error('POS workspace duplicate-tab control was not found.');
+      plus.click();
+    });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {
+      const item = [...document.querySelectorAll('button')].find((candidate) =>
+        (candidate.textContent || '').trim().startsWith('ثبت سفارش جدید (POS)')
+        && candidate.closest('.absolute'),
+      );
+      if (!item) throw new Error('POS workspace picker item was not found.');
+      item.click();
+    });
+    await page.waitForFunction(() => {
+      const labels = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent || '');
+      return labels.some((label) => label.includes('(۱)')) && labels.some((label) => label.includes('(۲)'));
+    }, null, { timeout: 15000 });
+
     const quickCustomerButton = page.getByRole('button', { name: 'مشتری جدید', exact: true }).last();
     await quickCustomerButton.click();
     const quickCustomerModal = page.locator('div.fixed.inset-0').last();
@@ -1897,6 +1921,9 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     if (!Number.isInteger(customerId) || customerId <= 0) {
       throw new Error(browserName + ': Quick Customer UI response did not contain a valid synthetic customer ID.');
     }
+    const me = await adminApi(page, 'GET', '/api/v1/me');
+    adminUserId = String(me.user?.id ?? me.id ?? '');
+    if (!adminUserId) throw new Error(browserName + ': Admin identity was unavailable for cross-instance draft assertions.');
 
     await page.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
 
@@ -1943,6 +1970,32 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       throw new Error(browserName + ': POS draft did not persist a valid idempotency key before reload.');
     }
 
+    // Seed a valid, distinct pos-1 draft after capturing pos-2's live draft.
+    // This lets the UI submit pos-2 and prove that only its own key is removed.
+    const preservedDraftKey = `pos-e2e-preserved-${suffix.toLowerCase()}`;
+    await page.evaluate(({ adminUserId, customerId, itemId, preservedDraftKey }) => {
+      const key = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+      window.sessionStorage.setItem(key, JSON.stringify({
+        version: 1,
+        updatedAt: Date.now(),
+        customerId: String(customerId),
+        items: [{ menuItemId: String(itemId), quantity: 2, options: [] }],
+        idempotencyKey: preservedDraftKey,
+        paymentMethod: 'pos',
+        isSnappfood: false,
+        deferredSettlement: false,
+        initialPayment: 0,
+        couponCode: '',
+        discountMode: 'amount',
+        discount: 0,
+        discountPercent: 0,
+        discountInput: '',
+        deliveryType: 'pickup',
+        deliveryFee: 0,
+        packagingType: 'none',
+      }));
+    }, { adminUserId, customerId, itemId, preservedDraftKey });
+
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 30000 });
     await page.getByText('۲. انتخاب مشتری فاکتور', { exact: true }).waitFor({
@@ -1984,6 +2037,28 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     orderId = Number(createdOrder?.id);
     if (!Number.isInteger(orderId) || orderId <= 0) {
       throw new Error(browserName + ': POS UI invoice response did not contain a valid order ID.');
+    }
+
+    const draftKeysAfterSubmit = await page.evaluate((adminUserId) => {
+      const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+      const activeKey = `${baseKey}:pos-2`;
+      const otherRaw = window.sessionStorage.getItem(baseKey);
+      let otherDraft = null;
+      try { otherDraft = otherRaw ? JSON.parse(otherRaw) : null; } catch { /* assertion below fails closed */ }
+      return {
+        submittedInstanceDraftPresent: window.sessionStorage.getItem(activeKey) !== null,
+        otherInstanceDraftPresent: otherRaw !== null,
+        otherInstanceDraftItemCount: Array.isArray(otherDraft?.items) ? otherDraft.items.length : 0,
+        otherInstanceDraftQuantity: Number(otherDraft?.items?.[0]?.quantity ?? 0),
+      };
+    }, adminUserId);
+    if (
+      draftKeysAfterSubmit.submittedInstanceDraftPresent
+      || !draftKeysAfterSubmit.otherInstanceDraftPresent
+      || draftKeysAfterSubmit.otherInstanceDraftItemCount !== 1
+      || draftKeysAfterSubmit.otherInstanceDraftQuantity !== 2
+    ) {
+      throw new Error(browserName + ': successful POS submit did not clear only pos-2 draft: ' + JSON.stringify(draftKeysAfterSubmit));
     }
 
     const orderRequestBody = orderResponse.request().postDataJSON();
@@ -2047,6 +2122,51 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       throw new Error(browserName + ': deferred zero-initial-payment POS invoice unexpectedly exposed a Payment Link.');
     }
 
+    // Close the invoice preview, then prove the surviving pos-1 draft still
+    // restores through the real workspace UI rather than merely remaining in storage.
+    const invoiceCloseButton = page.getByRole('button', {
+      name: 'بستن پیش‌نمایش فاکتور',
+      exact: true,
+    });
+    if (await invoiceCloseButton.count()) await invoiceCloseButton.click();
+    await page.locator('[role="tab"]').filter({ hasText: '(۱)' }).getByRole('button').click();
+    await page.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('p').filter({ hasText: itemName }).last().waitFor({ state: 'visible', timeout: 15000 });
+    const restoredOtherDraft = await page.evaluate((adminUserId) => {
+      const key = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+      const raw = window.sessionStorage.getItem(key);
+      let draft = null;
+      try { draft = raw ? JSON.parse(raw) : null; } catch { /* assertion below fails closed */ }
+      return Boolean(raw && draft?.items?.length === 1 && Number(draft.items[0].quantity) === 2);
+    }, adminUserId);
+    if (!restoredOtherDraft) {
+      throw new Error(browserName + ': the non-submitted POS instance draft did not survive UI restore.');
+    }
+
+    // Close the preserved draft through the product UI, accepting its warning.
+    const closeFirstTabDialogPromise = page.waitForEvent('dialog', { timeout: 10000 });
+    const closeFirstTabClickPromise = page.locator(
+      '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
+    ).evaluate((button) => { button.click(); return true; });
+    const closeFirstTabDialog = await closeFirstTabDialogPromise;
+    if (!closeFirstTabDialog.message().includes('پیش‌نویس')) {
+      await closeFirstTabDialog.dismiss();
+      throw new Error(browserName + ': preserved POS draft close did not show its deletion warning.');
+    }
+    await closeFirstTabDialog.accept();
+    await closeFirstTabClickPromise;
+    const remainingPosTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
+    if (await remainingPosTabs.count() !== 1) {
+      throw new Error(browserName + ': closing the preserved POS instance did not leave exactly one POS tab.');
+    }
+    await remainingPosTabs.last().click();
+    await page.locator(
+      '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
+    ).click();
+    if (await page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' }).count() !== 0) {
+      throw new Error(browserName + ': POS test cleanup left workspace tabs open.');
+    }
+
     console.log(JSON.stringify({
       browser: browserName,
       scenario: 'admin-pos-ui-invoice-creation',
@@ -2060,6 +2180,8 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       orderPersistedAsUnpaidDeferred: true,
       zeroInitialPayment: true,
       noCustomerReceiptOrAllocation: true,
+      submittedInstanceDraftCleared: true,
+      otherPosDraftPreservedAndRestored: true,
       syntheticDataOnly: true,
     }));
   } catch (error) {
