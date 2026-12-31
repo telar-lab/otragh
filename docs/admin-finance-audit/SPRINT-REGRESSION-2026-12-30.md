@@ -1,3 +1,16 @@
+## Current regression baseline — 2026-12-31
+
+- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`; Staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; DIVERGED 988 ahead / 143 behind.
+- Security #478: CLOSED; PR #480 merged with ws@8.23.4; npm verifier, advisory inventory, Backend Quality, MySQL/InnoDB, Browser E2E all PASS.
+- POS UI #474: CLOSED; PR #481 merged; exact PR-head Backend Quality, Chromium/Firefox Browser E2E and Staging Auth PASS; post-merge Develop Backend Quality #52931818137, Browser #52931818118 and Staging Auth #52931818156 PASS.
+- Documentation PR #482 is active; exact-head Backend Quality #52932160899 is running.
+- Remaining Sprint 0 gates: #357 Reorder edge cases, #378 Staging acceptance, #382 Staging mock-data acceptance, #192 remaining critical workflows, #33 formal Staging release/QC.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED. Production FROZEN / NO TOUCH.
+
+> Historical regression snapshots below are retained for audit. They describe the state at their original timestamps, not the current state.
+
+---
+
 ## Regression snapshot — 2026-12-31 (merged implementation state)
 
 ### Completed / merged
