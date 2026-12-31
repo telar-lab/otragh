@@ -1,14 +1,29 @@
-## Current regression baseline — 2026-12-31
+## Current regression baseline — 2026-12-31 (after PR #500)
 
-- Develop HEAD: `444e677279253ba95dfa3a80fe1f650b893278f7`; this is the PR #497 merge commit.
-- PR #493: stale MenuItem version returns 409; update after archive returns 404; Backend (527 tests / 3,378 assertions), Chromium/Firefox Browser E2E and post-merge gates passed.
-- PR #494: deleted Customer/MenuItem cannot proceed to Order/Payment creation; Backend (529 tests / 3,388 assertions), npm audit high=0/critical=0, Chromium/Firefox Browser E2E passed.
-- PR #497: POS draft close confirmation and safe cancellation, final-tab orphan-draft cleanup, shared-form reset, and Reorder cleanup-before-navigation merged. Exact-head Backend #52959701331, Browser #52959701209, PR-safe Staging harness #52959701291 passed; credentialed Staging Auth skipped.
-- Post-merge Backend Quality #52961890222 PASS and Local Browser E2E #52961890232 PASS on exact merge SHA `444e677279253ba95dfa3a80fe1f650b893278f7`.
-- #269 remains OPEN. Existing source already implements the 12-tab cap, 7-day workspace TTL, 12-hour POS-draft TTL, malformed/expired-state fallback and best-effort storage exception handling. Remaining acceptance: E2E proof that successful submit clears only the active draft while preserving another POS instance, broader duplicate non-POS sections and formal Staging QC.
-- #357 local code/test slice complete; #378 Staging acceptance pending. #33 formal Staging release/QC gate remains blocked on owner evidence/authorization.
-- Sprint 0/#192: IN PROGRESS / NOT ACCEPTED. Production FROZEN / NO TOUCH.
+- Develop HEAD: `41c338457df8a4042a6adf6440a5ed6c552f738c`.
+- PR #493: stale MenuItem version 409; update after archive 404; Backend 527 tests / 3,378 assertions; Chromium/Firefox and post-merge passed.
+- PR #494: deleted Customer/MenuItem rejected before Order/Payment; Backend 529 tests / 3,388 assertions; npm audit high=0/critical=0; Chromium/Firefox passed.
+- PR #497: POS close warning/cancel/accept, final-tab orphan cleanup and Reorder cleanup-before-navigation; exact-head and post-merge Backend/Browser passed.
+- PR #498: docs-only continuity refresh before PR #500.
+- PR #500: successful submit clears only `pos-2`, preserves and restores `pos-1`; exact-head Backend #52963582342 PASS; full Chromium/Firefox Browser #52963582469 PASS with explicit `submittedInstanceDraftCleared=true` and `otherPosDraftPreservedAndRestored=true`; PR-safe harness #52963582430 PASS; credentialed Staging Auth skipped.
 
+### Post-merge Develop checks
+- Backend Quality #52964248763: PASS.
+- Local Admin SPA Browser E2E #52964248738: FAIL. Chromium full profile PASS, zero independent failures. Firefox first failed in `admin-pos-ui-invoice-creation` because a modal overlay intercepted the POS-tab click; subsequent Customer Dossier and Invoice SMS steps also failed because the overlay continued intercepting clicks. Root cause still under investigation; do not weaken the gate.
+
+### Remaining Sprint 0 / Staging acceptance
+- #269: duplicate non-POS instance state isolation/restore and formal Staging QC remain; source already includes 12-tab cap, 7-day Workspace TTL, 12-hour POS draft TTL and malformed/expired fallback. PR #497 and #500 cover POS close and successful-submit preservation.
+- #357: Reorder edge cases (deleted/archived customer/item/option, version conflicts) and Staging acceptance remain.
+- #378: Local Reorder positive/negative Chromium/Firefox PASS; Staging version-aligned fulfillment acceptance pending.
+- #382: Local receipt lost-response retry with same key and exactly one Receipt/Allocation PASS; MySQL/InnoDB concurrency PASS; Staging mock-data acceptance pending.
+- #192: full critical workflow matrix, Firefox warm-profile release transition, responsive/visual breadth and Staging behavioral acceptance remain.
+- #33: formal Staging package/deployment/QC blocked by fresh owner Cron evidence, exact-SHA preflight and explicit approval.
+- Develop vs deploy/staging: DIVERGED, 999 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge/cherry-pick.
+- Sprint 0: IN PROGRESS / NOT ACCEPTED. Production FROZEN / NO TOUCH.
+
+> Historical regression snapshots below are retained for audit. They describe the state at their original timestamps, not the current state.
+
+---
 > Historical regression snapshots below are retained for audit. They describe the state at their original timestamps, not the current state.
 
 ---
