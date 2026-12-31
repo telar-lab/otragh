@@ -38,6 +38,14 @@ import {
 } from '../api/adminWorkspaceTabs';
 import { readAdminWorkspace, saveAdminWorkspace } from '../api/adminWorkspaceStorage';
 import {
+  createDefaultAdminSectionViewState,
+  deleteAdminSectionViewState,
+  getAdminSectionViewState,
+  setAdminSectionViewState,
+  type AdminSectionViewSnapshot,
+  type AdminSectionViewStateMap,
+} from '../api/adminSectionViewState';
+import {
   createEmptyPosInstance,
   deletePosInstance,
   getPosInstance,
@@ -351,6 +359,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const capturePosStateRef = useRef<() => void>(() => {});
   const restorePosStateRef = useRef<(tabId: string) => void>(() => {});
   const clearPosInstanceStateRef = useRef<(tabId: string) => void>(() => {});
+  // Per-tab view state for non-POS sections (#269): two Customers tabs or two
+  // History tabs keep independent filters, search, sort and page.
+  const sectionViewInstancesRef = useRef<AdminSectionViewStateMap>({});
+  const captureSectionViewStateRef = useRef<() => void>(() => {});
+  const restoreSectionViewStateRef = useRef<(tabId: string, section: AdminTab) => void>(() => {});
 
   const ADMIN_SECTION_TITLES: Record<AdminTab, string> = {
     reports: 'داشبورد و گزارشات',
@@ -406,6 +419,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
     capturePosStateRef.current();
+    captureSectionViewStateRef.current();
     const opened = openSectionTab(workspaceTabs, targetSection);
     setWorkspaceTabs(opened.tabs);
     setActiveTabId(opened.tabId);
@@ -415,6 +429,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSelectedCustomerDetail(null);
     setMobileMenuOpen(false);
     restorePosStateRef.current(opened.tabId);
+    restoreSectionViewStateRef.current(opened.tabId, targetSection);
     navigate('/admin/' + targetSection);
   }, [workspaceTabs]);
 
@@ -423,6 +438,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const section = sectionOfTab(workspaceTabs, tabId);
     if (!section) return;
     capturePosStateRef.current();
+    captureSectionViewStateRef.current();
     setActiveTabId(tabId);
     setActiveTab(section);
     setIsNewTabScreen(false);
@@ -430,6 +446,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSelectedCustomerDetail(null);
     setMobileMenuOpen(false);
     restorePosStateRef.current(tabId);
+    restoreSectionViewStateRef.current(tabId, section);
     navigate('/admin/' + section);
   }, [activeTabId, isNewTabScreen, workspaceTabs]);
 
@@ -460,19 +477,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const existing = workspaceTabs.find(tab => tab.section === routeSection);
     if (existing) {
       capturePosStateRef.current();
+      captureSectionViewStateRef.current();
       setActiveTabId(existing.id);
       setActiveTab(routeSection);
       setIsNewTabScreen(false);
       restorePosStateRef.current(existing.id);
+      restoreSectionViewStateRef.current(existing.id, routeSection);
       return;
     }
     if (!canOpenMoreTabs(workspaceTabs)) return;
+    captureSectionViewStateRef.current();
     const opened = openSectionTab(workspaceTabs, routeSection);
     setWorkspaceTabs(opened.tabs);
     setActiveTabId(opened.tabId);
     setActiveTab(routeSection);
     setIsNewTabScreen(false);
     restorePosStateRef.current(opened.tabId);
+    restoreSectionViewStateRef.current(opened.tabId, routeSection);
   }, [route.view, route.adminTab, workspaceTabs, activeTabId]);
 
   const handleTabChange = (tab: AdminTab) => {
@@ -793,7 +814,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const tabToClose = workspaceTabs.find(tab => tab.id === tabId);
     if (!tabToClose) return;
     const closingActive = tabId === activeTabId && !isNewTabScreen;
-    if (closingActive) capturePosStateRef.current();
+    if (closingActive) {
+      capturePosStateRef.current();
+      captureSectionViewStateRef.current();
+    }
+    sectionViewInstancesRef.current = deleteAdminSectionViewState(sectionViewInstancesRef.current, tabId);
     if (tabToClose.section === 'pos' && hasUnsavedPosDraft(tabId)) {
       const confirmed = window.confirm('این تب دارای پیش‌نویس ثبت سفارش است. با بستن تب، پیش‌نویس حذف می‌شود. آیا ادامه می‌دهید؟');
       if (!confirmed) return;
@@ -820,13 +845,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setActiveTab(nextSection);
     setIsNewTabScreen(false);
     restorePosStateRef.current(result.nextTabId);
+    restoreSectionViewStateRef.current(result.nextTabId, nextSection);
     navigate('/admin/' + nextSection);
   }, [activeTabId, adminUserId, applyPosInstanceState, hasUnsavedPosDraft, isNewTabScreen, workspaceTabs]);
 
   const closeOtherAdminBrowserTabs = useCallback(() => {
     if (isNewTabScreen) return;
     if (activeTab === 'pos') capturePosStateRef.current();
+    else captureSectionViewStateRef.current();
     const tabsToClose = workspaceTabs.filter(tab => tab.id !== activeTabId);
+    for (const tab of tabsToClose) {
+      sectionViewInstancesRef.current = deleteAdminSectionViewState(sectionViewInstancesRef.current, tab.id);
+    }
     const unsavedPosDrafts = tabsToClose.filter(tab => tab.section === 'pos' && hasUnsavedPosDraft(tab.id)).length;
     if (unsavedPosDrafts > 0) {
       const confirmed = window.confirm(`در ${unsavedPosDrafts} تب POS پیش‌نویس ذخیره‌نشده وجود دارد. با بستن سایر تب‌ها، این پیش‌نویس‌ها حذف می‌شوند. آیا ادامه می‌دهید؟`);
@@ -1145,6 +1175,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setPosIdempotencyKey(createIdempotencyKey('pos'));
       setPosDraftRestoreBlocked(false);
       posInstancesRef.current = {};
+      sectionViewInstancesRef.current = {};
       clearAllAdminPosDrafts(adminUserId);
       setMenuItems([]);
       setCategories?.([]);
@@ -2144,6 +2175,150 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [historyInvoiceSmsFilter, setHistoryInvoiceSmsFilter] = useState<'all' | 'sent' | 'unsent'>('all');
   const [historySearchQuery, setHistorySearchQuery] = useState('');
   const [historyOrdersPage, setHistoryOrdersPage] = useState(1);
+
+  // Per-tab non-POS view state (#269). The hooks above are shared by the
+  // visible section; before switching tabs we snapshot the values for the
+  // current tab id and afterwards restore the target tab's snapshot (or fresh
+  // defaults so a new duplicate tab never inherits another tab's filters).
+  const captureSectionViewState = useCallback(() => {
+    if (isNewTabScreen || activeTab === 'pos') return;
+    let snapshot: AdminSectionViewSnapshot;
+    switch (activeTab) {
+      case 'customers':
+        snapshot = {
+          section: 'customers',
+          state: {
+            sortField: customerSortField,
+            sortOrder: customerSortOrder,
+            page: customerPage,
+            filter: customerFilter,
+            search: customerSearch,
+          },
+        };
+        break;
+      case 'history':
+        snapshot = {
+          section: 'history',
+          state: {
+            dateFilter: historyDateFilter,
+            startDate: historyStartDate,
+            endDate: historyEndDate,
+            statusFilter: historyStatusFilter,
+            paymentFilter: historyPaymentFilter,
+            channelFilter: historyChannelFilter,
+            paymentStatusFilter: historyPaymentStatusFilter,
+            debtFilter: historyDebtFilter,
+            orderTypeFilter: historyOrderTypeFilter,
+            invoiceSmsFilter: historyInvoiceSmsFilter,
+            searchQuery: historySearchQuery,
+            page: historyOrdersPage,
+          },
+        };
+        break;
+      case 'reports':
+        snapshot = {
+          section: 'reports',
+          state: {
+            dateFilter: dashboardDateFilter,
+            singleDate: dashboardSingleDate,
+            startDate: dashboardStartDate,
+            endDate: dashboardEndDate,
+            appliedSingleDate: appliedDashboardSingleDate,
+            appliedStartDate: appliedDashboardStartDate,
+            appliedEndDate: appliedDashboardEndDate,
+            soldItemsViewMode,
+            soldItemsSortBy,
+            soldItemsPage,
+            dashboardOrdersPage,
+          },
+        };
+        break;
+      case 'menu':
+        snapshot = {
+          section: 'menu',
+          state: { search: menuSearch, categoryFilter: selectedCategoryFilter },
+        };
+        break;
+      default:
+        return;
+    }
+    sectionViewInstancesRef.current = setAdminSectionViewState(
+      sectionViewInstancesRef.current,
+      activeTabId,
+      snapshot,
+    );
+  }, [
+    activeTab, activeTabId, isNewTabScreen,
+    customerSortField, customerSortOrder, customerPage, customerFilter, customerSearch,
+    historyDateFilter, historyStartDate, historyEndDate, historyStatusFilter,
+    historyPaymentFilter, historyChannelFilter, historyPaymentStatusFilter,
+    historyDebtFilter, historyOrderTypeFilter, historyInvoiceSmsFilter,
+    historySearchQuery, historyOrdersPage,
+    dashboardDateFilter, dashboardSingleDate, dashboardStartDate, dashboardEndDate,
+    appliedDashboardSingleDate, appliedDashboardStartDate, appliedDashboardEndDate,
+    soldItemsViewMode, soldItemsSortBy, soldItemsPage, dashboardOrdersPage,
+    menuSearch, selectedCategoryFilter,
+  ]);
+
+  const restoreSectionViewState = useCallback((tabId: string, section: AdminTab) => {
+    if (section === 'pos') return;
+    let snapshot = getAdminSectionViewState(sectionViewInstancesRef.current, tabId);
+    if (section === 'customers' || section === 'history' || section === 'reports' || section === 'menu') {
+      if (!snapshot || snapshot.section !== section) {
+        snapshot = createDefaultAdminSectionViewState(section, getTehranTodayDate());
+      }
+    } else {
+      return;
+    }
+    switch (snapshot.section) {
+      case 'customers':
+        setCustomerSortField(snapshot.state.sortField);
+        setCustomerSortOrder(snapshot.state.sortOrder);
+        setCustomerPage(snapshot.state.page);
+        setCustomerFilter(snapshot.state.filter);
+        setCustomerSearch(snapshot.state.search);
+        break;
+      case 'history':
+        setHistoryDateFilter(snapshot.state.dateFilter);
+        setHistoryStartDate(snapshot.state.startDate);
+        setHistoryEndDate(snapshot.state.endDate);
+        setHistoryStatusFilter(snapshot.state.statusFilter);
+        setHistoryPaymentFilter(snapshot.state.paymentFilter);
+        setHistoryChannelFilter(snapshot.state.channelFilter);
+        setHistoryPaymentStatusFilter(snapshot.state.paymentStatusFilter);
+        setHistoryDebtFilter(snapshot.state.debtFilter);
+        setHistoryOrderTypeFilter(snapshot.state.orderTypeFilter);
+        setHistoryInvoiceSmsFilter(snapshot.state.invoiceSmsFilter);
+        setHistorySearchQuery(snapshot.state.searchQuery);
+        setHistoryOrdersPage(snapshot.state.page);
+        break;
+      case 'reports':
+        setDashboardDateFilter(snapshot.state.dateFilter);
+        setDashboardSingleDate(snapshot.state.singleDate);
+        setDashboardStartDate(snapshot.state.startDate);
+        setDashboardEndDate(snapshot.state.endDate);
+        setAppliedDashboardSingleDate(snapshot.state.appliedSingleDate);
+        setAppliedDashboardStartDate(snapshot.state.appliedStartDate);
+        setAppliedDashboardEndDate(snapshot.state.appliedEndDate);
+        setSoldItemsViewMode(snapshot.state.soldItemsViewMode);
+        setSoldItemsSortBy(snapshot.state.soldItemsSortBy);
+        setSoldItemsPage(snapshot.state.soldItemsPage);
+        setDashboardOrdersPage(snapshot.state.dashboardOrdersPage);
+        break;
+      case 'menu':
+        setMenuSearch(snapshot.state.search);
+        setSelectedCategoryFilter(snapshot.state.categoryFilter);
+        break;
+    }
+  }, []);
+
+  useEffect(() => {
+    captureSectionViewStateRef.current = captureSectionViewState;
+  }, [captureSectionViewState]);
+
+  useEffect(() => {
+    restoreSectionViewStateRef.current = restoreSectionViewState;
+  }, [restoreSectionViewState]);
 
   // The admin API returns invoice SMS state (nullable for orders never attempted).
   // Enable the filter whenever connected order data is available, including when
@@ -6954,6 +7129,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="relative w-full md:w-64 shrink-0">
                 <input
                   type="text"
+                  data-testid="admin-customers-search"
                   placeholder="جستجو نام، تلفن یا کد اشتراک..."
                   value={customerSearch}
                   onChange={(e) => {
@@ -7419,6 +7595,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="relative">
                       <input
                         type="text"
+                        data-testid="admin-history-search"
                         placeholder="مثال: سینا الطافی، PA-1042..."
                         value={historySearchQuery}
                         onChange={(e) => setHistorySearchQuery(e.target.value)}
@@ -8559,6 +8736,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowNewTabPicker(prev => !prev)}
+                      data-testid="admin-new-tab-button"
                       title="باز کردن بخش در تب جدید"
                       aria-label="باز کردن بخش در تب جدید"
                       className={`w-7 h-7 rounded-lg flex items-center justify-center border-none cursor-pointer transition-colors ${
@@ -8593,6 +8771,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <button
                           key={tabKey}
                           type="button"
+                          data-testid="admin-new-tab-option"
+                          data-tab-section={tabKey}
                           onClick={() => openAdminBrowserTab(tabKey)}
                           className="w-full px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-orange-600 bg-transparent border-none cursor-pointer flex items-center justify-between gap-2 text-right transition-colors"
                         >

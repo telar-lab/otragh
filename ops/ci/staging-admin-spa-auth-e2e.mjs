@@ -1799,6 +1799,126 @@ async function describeVisibleAdminOverlays(page) {
     })));
 }
 
+async function verifyDuplicateNonPosWorkspaceState(page, browserName) {
+  if (apiTargetLabel !== 'Local CI') {
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'admin-duplicate-non-pos-view-state',
+      result: 'skipped',
+      reason: 'local-ci-only',
+    }));
+    return;
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(baseUrl + '/admin', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('admin-new-tab-button').waitFor({ state: 'visible', timeout: 20000 });
+
+  const workspaceTab = (section, index) =>
+    page.locator(`[data-testid="admin-workspace-tab"][data-tab-section="${section}"]`).nth(index);
+
+  const closeTabsOfSection = async (section) => {
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const count = await page.locator(`[data-testid="admin-workspace-tab"][data-tab-section="${section}"]`).count();
+      if (count === 0) return;
+      await page.locator(`[data-testid="admin-workspace-tab"][data-tab-section="${section}"] button[aria-label^="بستن تب"]`).last().click();
+      await page.waitForFunction((selector) => document.querySelectorAll(selector).length === 0, `[data-testid="admin-workspace-tab"][data-tab-section="${section}"]`, { timeout: 10000 }).catch(() => {});
+    }
+    if (await page.locator(`[data-testid="admin-workspace-tab"][data-tab-section="${section}"]`).count() !== 0) {
+      throw new Error(`${browserName}: could not close ${section} workspace tabs before duplicate-state check.`);
+    }
+  };
+
+  const openSectionTabViaPicker = async (section) => {
+    await page.getByTestId('admin-new-tab-button').click();
+    const option = page.locator(`[data-testid="admin-new-tab-option"][data-tab-section="${section}"]`);
+    await option.waitFor({ state: 'visible', timeout: 10000 });
+    await option.click();
+    await page.waitForFunction((sectionName) => {
+      const active = document.querySelector('[data-testid="admin-workspace-tab"][aria-selected="true"]');
+      return Boolean(active && active.getAttribute('data-tab-section') === sectionName);
+    }, section, { timeout: 10000 });
+  };
+
+  try {
+    const waitActiveTabId = async (tabId) => {
+      await page.waitForFunction((id) => {
+        const active = document.querySelector('[data-testid="admin-workspace-tab"][aria-selected="true"]');
+        return active?.getAttribute('data-tab-id') === id;
+      }, tabId, { timeout: 10000 });
+    };
+
+    // --- Duplicate Customers tabs: search state must not bleed. ---
+    await closeTabsOfSection('customers');
+    await openSectionTabViaPicker('customers');
+    await openSectionTabViaPicker('customers');
+    await waitActiveTabId('customers-2');
+    const customerSearch = page.getByTestId('admin-customers-search');
+    await customerSearch.waitFor({ state: 'visible', timeout: 15000 });
+    if ((await customerSearch.inputValue()) !== '') {
+      throw new Error(`${browserName}: a new duplicate Customers tab inherited another tab's search value.`);
+    }
+    await customerSearch.fill('09120000002');
+    await workspaceTab('customers', 0).locator('button').first().click();
+    await waitActiveTabId('customers-1');
+    if ((await customerSearch.inputValue()) !== '') {
+      throw new Error(`${browserName}: Customers tab 2 search bled into Customers tab 1.`);
+    }
+    await customerSearch.fill('09120000001');
+    await workspaceTab('customers', 1).locator('button').first().click();
+    await waitActiveTabId('customers-2');
+    if ((await customerSearch.inputValue()) !== '09120000002') {
+      throw new Error(`${browserName}: Customers tab 2 search was lost after switching away.`);
+    }
+    await workspaceTab('customers', 0).locator('button').first().click();
+    await waitActiveTabId('customers-1');
+    if ((await customerSearch.inputValue()) !== '09120000001') {
+      throw new Error(`${browserName}: Customers tab 1 search was lost after switching back.`);
+    }
+
+    // --- Duplicate History tabs: search state must not bleed. ---
+    await closeTabsOfSection('history');
+    await openSectionTabViaPicker('history');
+    await openSectionTabViaPicker('history');
+    await waitActiveTabId('history-2');
+    const historySearch = page.getByTestId('admin-history-search');
+    await historySearch.waitFor({ state: 'visible', timeout: 15000 });
+    if ((await historySearch.inputValue()) !== '') {
+      throw new Error(`${browserName}: a new duplicate History tab inherited another tab's search value.`);
+    }
+    await historySearch.fill('E2E-HISTORY-2');
+    await workspaceTab('history', 0).locator('button').first().click();
+    await waitActiveTabId('history-1');
+    if ((await historySearch.inputValue()) !== '') {
+      throw new Error(`${browserName}: History tab 2 search bled into History tab 1.`);
+    }
+    await historySearch.fill('E2E-HISTORY-1');
+    await workspaceTab('history', 1).locator('button').first().click();
+    await waitActiveTabId('history-2');
+    if ((await historySearch.inputValue()) !== 'E2E-HISTORY-2') {
+      throw new Error(`${browserName}: History tab 2 search was lost after switching away.`);
+    }
+    await workspaceTab('history', 0).locator('button').first().click();
+    await waitActiveTabId('history-1');
+    if ((await historySearch.inputValue()) !== 'E2E-HISTORY-1') {
+      throw new Error(`${browserName}: History tab 1 search was lost after switching back.`);
+    }
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'admin-duplicate-non-pos-view-state',
+      result: 'passed',
+      duplicateCustomersIsolated: true,
+      duplicateHistoryIsolated: true,
+      independentRestore: true,
+      noStateBleed: true,
+    }));
+  } finally {
+    await closeTabsOfSection('history').catch(() => {});
+    await closeTabsOfSection('customers').catch(() => {});
+  }
+}
+
 async function verifyAdminPosUiInvoiceCreation(page, browserName) {
   if (apiTargetLabel !== 'Local CI') {
     console.log(JSON.stringify({
@@ -3637,6 +3757,19 @@ async function runBrowser(name, browserType) {
         console.log(JSON.stringify({
           browser: name,
           scenario: 'admin-catalog-crud-availability',
+          result: 'failed',
+          message,
+        }));
+      }
+
+      try {
+        await verifyDuplicateNonPosWorkspaceState(page, name);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        independentScenarioErrors.push(name + '/admin-duplicate-non-pos-view-state: ' + message);
+        console.log(JSON.stringify({
+          browser: name,
+          scenario: 'admin-duplicate-non-pos-view-state',
           result: 'failed',
           message,
         }));
