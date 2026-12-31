@@ -31,6 +31,52 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->seed(SalesChannelSeeder::class);
     }
 
+    public function test_pos_order_rejects_deleted_customer_without_creating_an_order(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $customerId = $customer->id;
+        $customer->delete();
+        $item = MenuItem::factory()->create(['price' => 80_000]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-deleted-customer-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customerId,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['customer_id']);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_pos_order_rejects_deleted_menu_item_without_creating_an_order(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 80_000]);
+        $itemId = $item->id;
+        $item->delete();
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-deleted-item-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $itemId, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.menu_item_id']);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_pos_order_rejects_archived_customer_without_creating_an_order(): void
     {
         $admin = User::factory()->admin()->create();
