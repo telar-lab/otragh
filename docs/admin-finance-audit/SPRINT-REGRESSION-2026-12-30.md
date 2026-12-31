@@ -21,6 +21,30 @@
 - Staging release requires fresh owner screenshot of exact live backend poll/deploy Cron command and original schedule, official artifact/workflow path, explicit exact-SHA approval, and deterministic synthetic behavioral QC. Auth smoke is not business acceptance.
 
 ---
+## Current acceptance matrix — 2026-12-31
+
+| Area | Local / CI evidence | Environment acceptance | Status |
+|---|---|---|---|
+| Reorder happy path | PR #481 / Browser #52931152963 PASS; fulfillment/options restored; new draft not submitted; source immutable | Staging version-aligned QC pending | LOCAL PASS / STAGING PENDING |
+| Reorder unavailable option | PR #484 / Browser #52936397994 PASS in Chromium/Firefox; abort before draft mutation; no partial order; source snapshot immutable; fixture restored | Staging pending | LOCAL PASS |
+| Reorder insufficient stock | handler/unit regression in PR #484 exact-head Backend Quality #52936397573 PASS | Staging pending | CODE/UNIT PASS |
+| Reorder deleted customer/item/option and version race | customer hydration and fail-closed paths exist; dedicated E2E coverage not yet complete | Pending | OPEN |
+| Receipt lost-response retry | Browser #52931152963 + MySQL/InnoDB Backend Quality #52931152971 PASS; exactly one Receipt and active Allocation | Staging mock-data QC pending | LOCAL PASS |
+| Multi-POS workspace | post-merge Browser #52937015311 logged 3 independent POS tabs, refresh restore, close-tab cleanup and no-404 switching PASS in both browsers | Successful-submit cleanup, storage TTL/cap/corruption/fallback and Staging pending | PARTIAL |
+| Admin catalog CRUD/availability | post-merge Browser #52937015311 PASS in both browsers | Staging business QC pending | LOCAL PASS |
+| POS invoice creation / Customer Dossier / fake SMS | post-merge Browser #52937015311 PASS in both browsers | Staging business QC pending | LOCAL PASS |
+| Payment-link amount changed / fake callback | post-merge Browser #52937015311 PASS in both browsers | Staging version-aligned QC pending | LOCAL PASS |
+| Full Browser suite | Chromium PASS with 0 independent failures; Firefox functional scenarios PASS but final uncaught page error `The operation was aborted.` | Not accepted | FAIL / INVESTIGATING |
+| Backend Quality | post-merge #52937015231 PASS 28/28; PR #485 #52942923384 PASS 28/28 | N/A | PASS |
+| Staging Admin Auth | trusted Develop #52937015318 PASS | Auth only; not behavioral acceptance | AUTH PASS ONLY |
+| Official Staging release | no package dispatch/deploy; Develop vs Staging DIVERGED 990/143 | fresh Cron screenshot + exact-SHA approval + official workflow + synthetic QC required | BLOCKED |
+
+**Latest browser diagnostic:** PR #485 head `16395b4289541ba8b3f98cbed221a15af18f140b` adds redacted error name/message/stack/path. Browser run #52942923287 is pending at this snapshot; do not suppress AbortError or claim full Browser PASS until the cause is understood and the full suite passes in both browsers.
+
+**Safety:** no Production operation, real payment/SMS, Staging deployment, manual migration, Cron edit or secret/config change. Production remains FROZEN / NO TOUCH.
+
+---
+
 
 ## Current regression baseline — 2026-12-31
 
