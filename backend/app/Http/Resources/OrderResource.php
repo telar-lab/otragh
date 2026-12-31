@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
+use App\Services\Payment\PaymentService;
 use App\Support\Quantity;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -42,6 +43,7 @@ class OrderResource extends JsonResource
             'remaining_amount' => $this->remainingAmount(),
             'payment_reconciliation_required' => $this->hasUnreconciledLegacyTender(),
             'can_retry_payment' => $this->canRetryOnlinePayment(),
+            'can_continue_payment' => app(PaymentService::class)->canContinuePayment($this->orderModel()),
             'invoice_editable' => $this->isInvoiceEditable(),
             'subtotal' => $this->subtotal,
             'discount_amount' => $this->discount_amount,
@@ -107,5 +109,13 @@ class OrderResource extends JsonResource
                 })->values()->all();
             }),
         ];
+    }
+
+    private function orderModel(): Order
+    {
+        /** @var Order $order */
+        $order = $this->resource;
+
+        return $order;
     }
 }

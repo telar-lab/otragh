@@ -1,5 +1,13 @@
 # Changelog — وضعیت مرجع 2026-12-31
 
+### Issue #83 (ادامه) — ادامه پرداخت از حساب مشتری با نشست فعال تازه
+- `PaymentService::canContinuePayment` وضعیت `can_continue_payment` را برای سفارش‌های آنلاین دارای Payment فعال قابل‌استفاده تعیین می‌کند.
+- این فیلد به `GET /api/v1/orders`، `GET /api/v1/orders/{order}` و `GET /api/v1/orders/{order}/payment-status` اضافه شد.
+- UI حساب مشتری در این حالت دکمهٔ «ادامه پرداخت» را روی مسیر احراز هویت‌شدهٔ `POST /api/v1/orders/{order}/payments` نشان می‌دهد؛ سرور همان Payment فعال را با HTTP 200 برمی‌گرداند و شارژ دوم ساخته نمی‌شود.
+- Payment فعال کهنه یا مبهم `can_continue_payment=false` و `can_retry_payment=false` دارد و فقط با «بررسی پرداخت» پیگیری می‌شود.
+- تست‌های Feature در `backend/tests/Feature/Payments/CustomerContinuePaymentTest.php` و تست‌های واحد در `src/orderPaymentActions.test.ts`.
+- تأیید رفتاری روی Staging منوط به انتشار #33 است.
+
 ### Issue #29 — تفکیک شاخص‌های مالی داشبورد و محاسبه مشتری تکراری از تاریخ سفارش‌ها
 - `GET /api/v1/admin/dashboard` اکنون `sales.completed_total_amount` و `receivables.open_amount` و `receivables.legacy_unreconciled_amount` را برمی‌گرداند؛ تعریف این شاخص‌ها با `CustomerFinancialSummary` یکسان است.
 - UI داشبورد سه کارت جدا دارد: «فروش فاکتورهای تکمیل‌شده»، «طلب باز فاکتورها» و «وصول قطعی نشده / تطبیق‌نشده قدیمی». ارزش فاکتور با وجه وصول‌شده یکی گرفته نمی‌شود.

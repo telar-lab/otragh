@@ -39,6 +39,14 @@ For each case record exact Staging source/package SHA, time/role, PASS/FAIL/BLOC
 - [ ] Invoice detail refresh updates payment state and retry eligibility; stale cached CTA is removed.
 - [ ] Callback query parameters alone never change payment state.
 
+## ادامه پرداخت از حساب مشتری — بروزرسانی ۳۱ دسامبر ۲۰۲۶
+
+- [ ] فاکتور آنلاین با Payment فعال و تازه، در `GET /api/v1/orders` و `GET /api/v1/orders/{id}/payment-status` مقدار `can_continue_payment=true` و `can_retry_payment=false` دارد.
+- [ ] دکمهٔ «ادامه پرداخت» در حساب مشتری همان Payment فعال را بازمی‌گرداند (HTTP 200) و تعداد Payment و PaymentAttempt تغییری نمی‌کند.
+- [ ] Payment فعال کهنه (بیش از ۳۰ دقیقه از `request_completed_at`) دیگر `can_continue_payment` ندارد؛ دکمهٔ ادامه پنهان است و تلاش مستقیم 409 می‌گیرد.
+- [ ] فاکتور پرداخت‌شده، لغوشده، باطل‌شده یا Card-to-Card هیچ‌گاه دکمهٔ «ادامه پرداخت» ندارد.
+- [ ] مشتری دیگر برای خواندن یا ادامهٔ پرداخت این فاکتور 403 می‌گیرد.
+
 Use fake/sandbox provider fixtures only. No real payment or SMS operation.
 
 ---

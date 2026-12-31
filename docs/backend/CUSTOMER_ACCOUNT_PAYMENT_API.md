@@ -61,5 +61,13 @@ Response fields: `order_id`, `order_number`, `order_status`, `payment_method`, `
 
 Customer invoice list and detail resources expose `can_retry_payment`; detail also returns paid/remaining amounts and reconciliation status. Cross-customer access returns 403.
 
+## ادامه پرداخت از حساب مشتری — ۳۱ دسامبر ۲۰۲۶
+
+- پاسخ‌های `GET /api/v1/orders`، `GET /api/v1/orders/{order}` و `GET /api/v1/orders/{order}/payment-status` اکنون فیلد `can_continue_payment` دارند.
+- مقدار `true` فقط وقتی است که یک Payment فعال با وضعیت `Redirected`، مبلغ برابر با مبلغ فاکتور، لینک تغییر مسیر معتبر و نشست تازه (کمتر از ۳۰ دقیقه از `request_completed_at` و `expires_at` در آینده) برای همان سفارش وجود دارد و سفارش پرداخت‌شده/لغوشده/باطل‌شده نیست.
+- UI حساب مشتری در این حالت دکمهٔ «ادامه پرداخت» را روی همان مسیر احراز هویت‌شدهٔ `POST /api/v1/orders/{order}/payments` با `Idempotency-Key` تازه نشان می‌دهد. سرور همان Payment فعال را برمی‌گرداند (HTTP 200 با `next_action.type=redirect`) و پرداخت یا PaymentAttempt دوم ساخته نمی‌شود.
+- Payment فعال کهنه یا مبهم (`can_continue_payment=false` و `can_retry_payment=false`) فقط مسیر «بررسی پرداخت» دارد؛ سرور آن را منقضی یا باطل نمی‌کند و تلاش برای شروع دوباره 409 می‌گیرد.
+- `can_continue_payment` هرگز برای فاکتور Card-to-Card، پرداخت‌شده، لغوشده یا باطل‌شده true نیست؛ دسترسی مشتری دیگر با 403 رد می‌شود.
+
 ---
 

@@ -117,6 +117,7 @@ function mapApiOrderSummary(o: ApiOrderSummary, currentUser?: User | null): Orde
       : o.remaining_amount ?? Math.max(0, o.total_amount - (o.paid_amount ?? 0)),
     paymentReconciliationRequired: Boolean(o.payment_reconciliation_required),
     canRetryPayment: Boolean(o.can_retry_payment),
+    canContinuePayment: Boolean(o.can_continue_payment),
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     isPreOrder: o.order_type === 'preorder',
@@ -159,6 +160,7 @@ function mapCreatedOrder(
     paymentMethod: mapPaymentMethod(o.payment_method),
     paymentStatus: o.payment_status,
     canRetryPayment: Boolean(o.can_retry_payment),
+    canContinuePayment: Boolean(o.can_continue_payment),
     status: mapOrderStatus(o.status),
     createdAt: o.created_at ? formatPersianOrderDateTime(o.created_at) : getPersianDateTime(new Date()),
     notes: o.notes ?? fallback.notes,
@@ -899,6 +901,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
               remainingAmount: detail.remaining_amount === null ? undefined : detail.remaining_amount ?? o.remainingAmount,
               paymentReconciliationRequired: Boolean(detail.payment_reconciliation_required ?? o.paymentReconciliationRequired),
               canRetryPayment: Boolean(detail.can_retry_payment ?? o.canRetryPayment),
+              canContinuePayment: Boolean(detail.can_continue_payment ?? o.canContinuePayment),
             };
           }
           return o;
@@ -4187,7 +4190,7 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                           </button>
 
                                           <div className="flex items-center gap-2 flex-wrap">
-                                            {(paymentActions.canCheckStatus || paymentActions.canRetry) && (
+                                            {(paymentActions.canCheckStatus || paymentActions.canRetry || paymentActions.canContinue) && (
                                               <>
                                                 {paymentActions.canCheckStatus && (
                                                   <button
@@ -4198,6 +4201,18 @@ export const PublicView: React.FC<PublicViewProps> = ({
                                                   >
                                                     <RefreshCw className={`w-3.5 h-3.5 ${verifyingPaymentOrderId === order.id ? 'animate-spin' : ''}`} />
                                                     <span>بررسی پرداخت</span>
+                                                  </button>
+                                                )}
+                                                {paymentActions.canContinue && (
+                                                  <button
+                                                    type="button"
+                                                    disabled={paymentRetryOrderId === order.id}
+                                                    onClick={() => void handleRetryOrderPayment(order)}
+                                                    className="px-4 py-1.5 bg-brand-primary hover:bg-brand-primary/95 disabled:opacity-60 text-white rounded-xl font-black text-[11px] cursor-pointer border-none transition-colors shadow-2xs inline-flex items-center gap-1.5"
+                                                    data-testid="customer-continue-payment"
+                                                  >
+                                                    <CreditCard className="w-3.5 h-3.5" />
+                                                    <span>{paymentRetryOrderId === order.id ? 'در حال انتقال...' : 'ادامه پرداخت'}</span>
                                                   </button>
                                                 )}
                                                 {paymentActions.canRetry && (

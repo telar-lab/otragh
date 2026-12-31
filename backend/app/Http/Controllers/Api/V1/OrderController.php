@@ -15,6 +15,7 @@ use App\Models\PaymentAttempt;
 use App\Models\User;
 use App\Services\Idempotency\IdempotencyService;
 use App\Services\Order\OrderService;
+use App\Services\Payment\PaymentService;
 use App\Support\ApiResponse;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
@@ -112,7 +113,7 @@ final class OrderController extends Controller
         return ApiResponse::success(OrderResource::make($order)->resolve());
     }
 
-    public function paymentStatus(Request $request, Order $order): JsonResponse
+    public function paymentStatus(Request $request, Order $order, PaymentService $payments): JsonResponse
     {
         $this->authorize('view', $order);
         $order->load(['payments.attempts']);
@@ -135,6 +136,7 @@ final class OrderController extends Controller
             'remaining_amount' => $remainingAmount,
             'currency' => 'IRT',
             'can_retry_payment' => $order->canRetryOnlinePayment(),
+            'can_continue_payment' => $payments->canContinuePayment($order),
             'latest_payment' => $latest === null ? null : [
                 'id' => $latest->id,
                 'order_id' => $latest->order_id,

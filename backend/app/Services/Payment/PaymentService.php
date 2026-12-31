@@ -1161,6 +1161,35 @@ final class PaymentService
         ]);
     }
 
+    /**
+     * A fresh, reusable redirect session exists for the active payment of this
+     * order, so the customer can safely continue it from the account without a
+     * new charge. Stale or ambiguous active payments return false and stay on
+     * the verify/reconcile path instead of being force-expired.
+     */
+    public function canContinuePayment(Order $order): bool
+    {
+        if (
+            $order->payment_method !== PaymentMethod::Online
+            || in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
+            || $order->hasUnreconciledLegacyTender()
+        ) {
+            return false;
+        }
+
+        $payments = $order->relationLoaded('payments') ? $order->payments : $order->payments()->get();
+
+        if ($payments->contains(fn (Payment $payment): bool => $payment->status === PaymentStatus::Paid)) {
+            return false;
+        }
+
+        $active = $payments->first(
+            fn (Payment $payment): bool => (int) $payment->active_order_id === (int) $order->id,
+        );
+
+        return $active !== null && $this->canReuseActivePayment($active, $order);
+    }
+
     private function canReuseActivePayment(Payment $payment, Order $order): bool
     {
         if (

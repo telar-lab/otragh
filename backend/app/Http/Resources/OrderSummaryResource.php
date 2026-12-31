@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Order;
+use App\Services\Payment\PaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,6 +25,7 @@ class OrderSummaryResource extends JsonResource
             'paid_amount' => $this->paidAmount(),
             'remaining_amount' => $this->remainingAmount(),
             'can_retry_payment' => $this->canRetryOnlinePayment(),
+            'can_continue_payment' => app(PaymentService::class)->canContinuePayment($this->orderModel()),
             'subtotal' => $this->subtotal,
             'discount_amount' => $this->discount_amount,
             'tax_amount' => $this->tax_amount,
@@ -33,5 +35,13 @@ class OrderSummaryResource extends JsonResource
             'version' => $this->version,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
+    }
+
+    private function orderModel(): Order
+    {
+        /** @var Order $order */
+        $order = $this->resource;
+
+        return $order;
     }
 }
