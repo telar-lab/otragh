@@ -2,10 +2,7 @@ import type { Order, OrderItemOptionSnapshot } from '../types';
 
 interface AdminReorderContextBase {
   customerId: string;
-  paymentMethod: Order['paymentMethod'];
   isSnappfood: boolean;
-  couponCode: string;
-  deliveryFee: number;
   unsupportedContextFields: Array<'schedule' | 'notes'>;
 }
 
@@ -24,7 +21,7 @@ export type AdminReorderContext =
 
 /** Copy safe customer/order-entry context only; never carry historical payment state. */
 export function buildAdminReorderContext(order: Pick<Order,
-  'customerId' | 'paymentMethod' | 'isSnappfood' | 'couponCode' | 'deliveryType' | 'deliveryFee' | 'packagingType' | 'preOrderTargetDate' | 'preOrderTargetSlot' | 'notes'
+  'customerId' | 'isSnappfood' | 'deliveryType' | 'packagingType' | 'preOrderTargetDate' | 'preOrderTargetSlot' | 'notes'
 >): AdminReorderContext {
   const deliveryType = order.deliveryType === 'delivery'
     ? 'delivery'
@@ -39,10 +36,7 @@ export function buildAdminReorderContext(order: Pick<Order,
   if (order.notes?.trim()) unsupportedContextFields.push('notes');
   const base = {
     customerId: order.customerId,
-    paymentMethod: order.paymentMethod,
     isSnappfood: Boolean(order.isSnappfood),
-    couponCode: order.couponCode ?? '',
-    deliveryFee: deliveryType === 'delivery' && Number.isFinite(order.deliveryFee) ? Math.max(0, order.deliveryFee) : 0,
     unsupportedContextFields,
   };
 
