@@ -1,3 +1,66 @@
+# Staging release handoff — 2026-12-31 after security and POS merge
+
+- Security PR #480 merged; ws@8.23.4, Issue #478 closed.
+- POS UI PR #481 merged; Issue #474 closed after exact-head Backend Quality, Chromium/Firefox E2E and Staging Auth PASS.
+- Post-merge Develop SHA `43c13db9a0c203456b357064e1a197d9e7ac5752`: Backend Quality #52931818137, Browser E2E #52931818118 and Staging Auth #52931818156 are still running at last refresh.
+- Remaining Staging release blockers unchanged: fresh owner screenshot of exact live Cron command/schedule, official release workflow, exact-SHA approval and business QC. No dispatch/deployment occurred.
+- Production FROZEN / NO TOUCH.
+
+---
+
+# Staging release handoff — 2026-12-31 after security merge
+
+- PR #480 merged: Develop now locks `ws@8.23.4`; all exact-head security, Backend Quality, MySQL/InnoDB and Browser gates passed. Issue #478 closed.
+- POS follow-up moved to PR #481 on secure Develop; Backend Quality #52931152971 and Browser E2E #52931152963 in progress, Staging Auth #52931152965 queued.
+- Docs PR #477 Backend Quality #52930963891 in progress.
+- No Staging dispatch/deployment occurred. Existing Cron owner screenshot and exact-SHA release gates remain mandatory.
+- Production FROZEN / NO TOUCH.
+
+---
+
+# Staging release handoff — 2026-12-31 progress update
+
+- PR #476 full Local Browser E2E #52930305446 PASS in Chromium and Firefox on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; its Backend Quality #52930305381 failed only the npm production audit due to ws@8.23.1.
+- PR #480 candidate ws@8.23.4: dedicated npm verifier, advisory inventory and Backend Quality PASS; its own Browser E2E #52930415917 still in progress.
+- No Staging dispatch/deployment occurred. Existing Cron owner screenshot and exact-SHA release gates remain mandatory. Production FROZEN / NO TOUCH.
+
+---
+
+# Release handoff correction — 2026-12-31
+
+- Security PR #480 proposes `ws@8.23.4`. Dedicated npm verification #52930416020 PASS on exact head `9463894bf54454aa9fe68af25b24d5a6794fbafd`; full Backend Quality and Browser E2E still pending.
+- PR #476 POS UI E2E assertion and modal cleanup fixes are on head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; new exact-head Backend Quality/Browser runs are pending.
+- Neither PR is merged. No Staging deployment/dispatch occurred.
+- Existing Staging blockers remain: DIVERGED refs, fresh owner screenshot of exact live Cron command/schedule, official workflow and exact-SHA approval.
+- Production FROZEN / NO TOUCH. No manual migrations, real payments, SMS, Cron/secret edits.
+
+---
+
+# Staging release gate — authoritative refresh 2026-12-31
+
+## Current exact refs
+- Develop: c6184cece2df249405443a433a3a8a5f5455bffa.
+- deploy/staging: 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0.
+- deploy/production: 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0.
+- Compare Develop → deploy/staging: DIVERGED, 986 ahead / 143 behind; merge base 7a2563019adff4fb4be4410c81bada949dad3f71. No direct merge/broad cherry-pick.
+
+## Current release blockers
+1. #478: npm production audit fails on ws@8.23.1 (high=1, critical=0; GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr; affected <8.23.2). Resolve via dependency/lockfile update and exact-head CI. Do not suppress audit.
+2. #476/#474: POS UI Browser scenario fails in both Chromium/Firefox at persisted invoice contract; subsequent Customer Dossier/Invoice SMS actions were blocked by modal overlay. Fix root cause and deterministic cleanup; do not weaken tests.
+3. #378/#382: local implementation/E2E evidence exists, but Staging behavioral acceptance is pending and cannot be inferred from local CI or Auth-only tests.
+4. #33: owner must provide a fresh screenshot showing the exact currently configured cPanel Staging backend poll/deploy Cron command and original schedule. Existing inventory is historical. No dispatch before this owner gate and exact-SHA approval.
+
+## Release safety
+- Only the official Backend cPanel workflow_dispatch from the exact approved Develop SHA may build/publish Staging.
+- No direct push/merge/cherry-pick to deploy/staging; no Cron/Scheduler/Queue changes.
+- No manual DB migration, write or preflight mutation. phpMyAdmin is read-only.
+- No real payment/refund/settlement or real/bulk SMS.
+- Production and deploy/production remain FROZEN / NO TOUCH.
+- Staging Admin Auth PASS is authentication-only; it does not prove business/payment behavior.
+- No Staging release/deployment occurred in this refresh.
+
+---
+
 # Current Staging Release Gate — 2026-12-31 02:35 +03:30
 
 ## Exact-SHA catalog E2E completion
@@ -1369,3 +1432,14 @@ The same runner_id=0 / steps=[] failure is also observed on central engineering-
 - Historical Issue #39 (branch protection) closed as not planned under the current GitHub Free plan; branch protection remains disabled and the governance exception remains documented. This is not a claim of enforcement.
 - Historical Issue #56 (customer Zibal/card-to-card choice) closed as not planned for the current release because card-to-card is deferred; the existing implementation remains outside this stabilization scope.
 - Detailed mapping, confirmed findings, risk boundaries and release gates: docs/reports/2026-12-14-owner-bug-stabilization-triage.md.
+
+## وضعیت اجرایی Release Gate — 2026-12-31 02:55 +03:30
+
+- Develop: `c6184cece2df249405443a433a3a8a5f5455bffa`; deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Branch comparison DIVERGED: 986 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge/broad cherry-pick.
+- #33 remains OPEN/BLOCKED. Official backend release workflow is manual workflow_dispatch from exact Develop; no dispatch/package/deploy occurred.
+- Owner gate: obtain fresh cPanel screenshot showing exact live Staging backend poll/deploy Cron command and original schedule. Existing inventory is historical. Do not edit Cron before evidence and explicit approval.
+- #378/#382 Local Browser evidence is PASS but Staging behavioral acceptance remains pending until official version-aligned package/runtime and deterministic synthetic QC are available.
+- #476 current Local-only PR has a dependency-audit failure (1 high severity production frontend dependency); its Browser E2E was still running at last check. This must be resolved before it can enter release candidate.
+- Staging Admin Auth harness PASS is not business/payment/financial QC.
+- Production and deploy/production remain FROZEN / NO TOUCH. No real SMS/payment, Staging mutation, migration, Cron/secret/config change or deployment has been performed in this refresh.
