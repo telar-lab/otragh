@@ -7129,6 +7129,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="relative w-full md:w-64 shrink-0">
                 <input
                   type="text"
+                  data-testid="admin-customers-search"
                   placeholder="جستجو نام، تلفن یا کد اشتراک..."
                   value={customerSearch}
                   onChange={(e) => {
@@ -7594,6 +7595,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="relative">
                       <input
                         type="text"
+                        data-testid="admin-history-search"
                         placeholder="مثال: سینا الطافی، PA-1042..."
                         value={historySearchQuery}
                         onChange={(e) => setHistorySearchQuery(e.target.value)}

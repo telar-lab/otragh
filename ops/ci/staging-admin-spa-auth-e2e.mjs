@@ -1853,7 +1853,7 @@ async function verifyDuplicateNonPosWorkspaceState(page, browserName) {
     await openSectionTabViaPicker('customers');
     await openSectionTabViaPicker('customers');
     await waitActiveTabId('customers-2');
-    const customerSearch = page.getByPlaceholder('جستجو نام، تلفن یا کد اشتراک...');
+    const customerSearch = page.getByTestId('admin-customers-search');
     await customerSearch.waitFor({ state: 'visible', timeout: 15000 });
     if ((await customerSearch.inputValue()) !== '') {
       throw new Error(`${browserName}: a new duplicate Customers tab inherited another tab's search value.`);
@@ -1881,7 +1881,7 @@ async function verifyDuplicateNonPosWorkspaceState(page, browserName) {
     await openSectionTabViaPicker('history');
     await openSectionTabViaPicker('history');
     await waitActiveTabId('history-2');
-    const historySearch = page.getByPlaceholder('جستجو بر اساس نام، تلفن یا شماره سفارش:');
+    const historySearch = page.getByTestId('admin-history-search');
     await historySearch.waitFor({ state: 'visible', timeout: 15000 });
     if ((await historySearch.inputValue()) !== '') {
       throw new Error(`${browserName}: a new duplicate History tab inherited another tab's search value.`);
