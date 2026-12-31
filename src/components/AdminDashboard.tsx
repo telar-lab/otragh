@@ -41,6 +41,7 @@ import {
   createEmptyPosInstance,
   deletePosInstance,
   getPosInstance,
+  hasUnsavedPosInstance,
   posDraftInstanceId,
   setPosInstance,
   type PosInstanceState,
@@ -443,34 +444,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     openAdminBrowserTab(targetSection);
   }, [workspaceTabs, focusWorkspaceTab, openAdminBrowserTab]);
 
-  const closeAdminBrowserTab = useCallback((tabId: string) => {
-    const closingActive = tabId === activeTabId && !isNewTabScreen;
-    if (closingActive) capturePosStateRef.current();
-    clearPosInstanceStateRef.current(tabId);
-    const result = closeTab(workspaceTabs, tabId);
-    if (result.tabs.length === workspaceTabs.length) return;
-    setWorkspaceTabs(result.tabs);
-    if (result.nextTabId === null) {
-      setIsNewTabScreen(true);
-      return;
-    }
-    if (!closingActive && !isNewTabScreen) return;
-    const nextSection = sectionOfTab(result.tabs, result.nextTabId);
-    if (!nextSection) return;
-    setActiveTabId(result.nextTabId);
-    setActiveTab(nextSection);
-    setIsNewTabScreen(false);
-    restorePosStateRef.current(result.nextTabId);
-    navigate('/admin/' + nextSection);
-  }, [activeTabId, isNewTabScreen, workspaceTabs]);
-
-  const closeOtherAdminBrowserTabs = useCallback(() => {
-    if (isNewTabScreen) return;
-    for (const tab of workspaceTabs) {
-      if (tab.id !== activeTabId) clearPosInstanceStateRef.current(tab.id);
-    }
-    setWorkspaceTabs(prev => prev.filter(tab => tab.id === activeTabId));
-  }, [activeTabId, isNewTabScreen, workspaceTabs]);
 
   const reorderAdminTabs = useCallback((sourceTabId: string, targetTabId: string) => {
     setWorkspaceTabs(prev => reorderTabs(prev, sourceTabId, targetTabId));
@@ -715,7 +688,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!tabId.startsWith('pos-')) return;
     posInstancesRef.current = deletePosInstance(posInstancesRef.current, tabId);
     clearAdminPosDraft(adminUserId, undefined, posDraftInstanceId(tabId));
-  }, [adminUserId]);
+
+    // The form is shared React state for the currently visible POS instance.
+    // If its owning tab is removed while another section is active, reset it
+    // now so a later POS tab cannot inherit the closed tab's cart/customer.
+    if (posStateTabIdRef.current === tabId) {
+      applyPosInstanceState(tabId, createEmptyPosInstance(createIdempotencyKey('pos')));
+    }
+  }, [adminUserId, applyPosInstanceState]);
 
   const restorePosState = useCallback((tabId: string) => {
     if (!tabId.startsWith('pos-')) return;
@@ -786,6 +766,75 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   useEffect(() => {
     clearPosInstanceStateRef.current = clearPosInstanceState;
   }, [clearPosInstanceState]);
+
+  const hasUnsavedPosDraft = useCallback((tabId: string) => {
+    if (!tabId.startsWith('pos-')) return false;
+    const liveSnapshot = getPosInstance(posInstancesRef.current, tabId);
+    if (hasUnsavedPosInstance(liveSnapshot)) return true;
+    const persistedDraft = readAdminPosDraft(adminUserId, Date.now(), undefined, posDraftInstanceId(tabId));
+    return Boolean(persistedDraft && (
+      persistedDraft.items.length > 0
+      || persistedDraft.customerId.trim() !== ''
+      || persistedDraft.discount > 0
+      || persistedDraft.discountInput.trim() !== ''
+      || persistedDraft.discountPercent > 0
+      || persistedDraft.paymentMethod !== 'pos'
+      || persistedDraft.deferredSettlement
+      || persistedDraft.initialPayment > 0
+      || persistedDraft.isSnappfood
+      || persistedDraft.couponCode.trim() !== ''
+      || persistedDraft.deliveryFee > 0
+      || persistedDraft.deliveryType !== 'pickup'
+      || persistedDraft.packagingType !== 'none'
+    ));
+  }, [adminUserId]);
+
+  const closeAdminBrowserTab = useCallback((tabId: string) => {
+    const tabToClose = workspaceTabs.find(tab => tab.id === tabId);
+    if (!tabToClose) return;
+    const closingActive = tabId === activeTabId && !isNewTabScreen;
+    if (closingActive) capturePosStateRef.current();
+    if (tabToClose.section === 'pos' && hasUnsavedPosDraft(tabId)) {
+      const confirmed = window.confirm('این تب دارای پیش‌نویس ثبت سفارش است. با بستن تب، پیش‌نویس حذف می‌شود. آیا ادامه می‌دهید؟');
+      if (!confirmed) return;
+    }
+    clearPosInstanceStateRef.current(tabId);
+    const result = closeTab(workspaceTabs, tabId);
+    if (tabToClose.section === 'pos' && !result.tabs.some(tab => tab.section === 'pos')) {
+      // The final POS tab is gone: remove any orphaned per-user draft keys and
+      // clear the shared live form so a future POS instance starts empty.
+      clearAllAdminPosDrafts(adminUserId);
+      posInstancesRef.current = {};
+      applyPosInstanceState(tabId, createEmptyPosInstance(createIdempotencyKey('pos')));
+      posStateTabIdRef.current = '';
+    }
+    setWorkspaceTabs(result.tabs);
+    if (result.nextTabId === null) {
+      setIsNewTabScreen(true);
+      return;
+    }
+    if (!closingActive && !isNewTabScreen) return;
+    const nextSection = sectionOfTab(result.tabs, result.nextTabId);
+    if (!nextSection) return;
+    setActiveTabId(result.nextTabId);
+    setActiveTab(nextSection);
+    setIsNewTabScreen(false);
+    restorePosStateRef.current(result.nextTabId);
+    navigate('/admin/' + nextSection);
+  }, [activeTabId, adminUserId, applyPosInstanceState, hasUnsavedPosDraft, isNewTabScreen, workspaceTabs]);
+
+  const closeOtherAdminBrowserTabs = useCallback(() => {
+    if (isNewTabScreen) return;
+    if (activeTab === 'pos') capturePosStateRef.current();
+    const tabsToClose = workspaceTabs.filter(tab => tab.id !== activeTabId);
+    const unsavedPosDrafts = tabsToClose.filter(tab => tab.section === 'pos' && hasUnsavedPosDraft(tab.id)).length;
+    if (unsavedPosDrafts > 0) {
+      const confirmed = window.confirm(`در ${unsavedPosDrafts} تب POS پیش‌نویس ذخیره‌نشده وجود دارد. با بستن سایر تب‌ها، این پیش‌نویس‌ها حذف می‌شوند. آیا ادامه می‌دهید؟`);
+      if (!confirmed) return;
+    }
+    for (const tab of tabsToClose) clearPosInstanceStateRef.current(tab.id);
+    setWorkspaceTabs(prev => prev.filter(tab => tab.id === activeTabId));
+  }, [activeTab, activeTabId, hasUnsavedPosDraft, isNewTabScreen, workspaceTabs]);
 
   useEffect(() => {
     if (initialPosWorkspaceHydratedRef.current || isNewTabScreen || activeTab !== 'pos') return;
@@ -6361,9 +6410,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
 
                   {/* Cart items list */}
-                  <div className="space-y-2 pr-1">
+                  <div data-testid="pos-cart-items" className="space-y-2 pr-1">
                     {posCart.map((item) => (
-                      <div key={item.menuItemId} className="flex items-center justify-between py-2 text-xs border-b border-slate-100">
+                      <div data-testid="pos-cart-item" key={item.menuItemId} className="flex items-center justify-between py-2 text-xs border-b border-slate-100">
                         <div className="space-y-1">
                           <p className="font-bold text-slate-800">{item.name}</p>
                           {item.options && item.options.length > 0 && (
