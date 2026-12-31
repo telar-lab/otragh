@@ -1,3 +1,17 @@
+# تصحیح HEAD جاری مخزن — ۳۱ دسامبر ۲۰۲۶
+
+- Develop HEAD فعلی پس از Merge مستندات: `3e842f1d8b5d97e9db2fb1162d3b99f550000496`.
+- آخرین HEAD دارای تغییرات محصول: `43c13db9a0c203456b357064e1a197d9e7ac5752`؛ post-merge Backend Quality #52931818137، Browser E2E #52931818118 و Staging Auth #52931818156 همگی PASS.
+- امنیت #478 بسته و PR #480 merged؛ ws@8.23.4 در lockfile.
+- POS UI #474 بسته و PR #481 merged؛ Backend Quality، Browser Chromium/Firefox و Staging Auth روی exact PR head PASS.
+- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ DIVERGED، Develop 989 Ahead / 143 Behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. ادغام مستقیم ممنوع.
+- PR #483 فقط برای اصلاح HEAD جاری در شش سند مرجع است. Sprint 0 هنوز IN PROGRESS / NOT ACCEPTED؛ #357/#378/#382/#192/#33 باقی‌اند.
+- Production FROZEN / NO TOUCH.
+
+> Snapshotهای تاریخ‌دار پایین‌تر تاریخچه‌اند و ممکن است HEAD/status قدیمی داشته باشند.
+
+---
+
 # وضعیت جاری و اولویت Sprint — ۳۱ دسامبر ۲۰۲۶
 
 - Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
