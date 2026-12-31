@@ -69,6 +69,25 @@ export function createEmptyPosInstance(idempotencyKey: string): PosInstanceState
   };
 }
 
+/** Returns whether closing a POS tab would discard operator-entered draft data. */
+export function hasUnsavedPosInstance(state: PosInstanceState | null | undefined): boolean {
+  if (!state) return false;
+
+  return state.cart.length > 0
+    || state.customerId.trim() !== ''
+    || state.discount > 0
+    || state.discountInput.trim() !== ''
+    || state.discountPercent > 0
+    || state.paymentMethod !== 'pos'
+    || state.deferredSettlement
+    || state.initialPayment > 0
+    || state.isSnappfood
+    || state.couponCode.trim() !== ''
+    || state.deliveryType !== 'pickup'
+    || state.deliveryFee > 0
+    || state.packagingType !== 'none';
+}
+
 export function getPosInstance(
   instances: PosInstanceStateMap,
   tabId: string,
