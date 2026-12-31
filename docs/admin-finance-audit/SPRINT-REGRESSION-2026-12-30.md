@@ -1,3 +1,17 @@
+## Regression state — 2026-12-31 (security merged)
+
+### SEC-DEP-01
+- PR #480 merged at `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; Develop lockfile verified at `ws@8.23.4`.
+- npm verifier #52930416020, advisory inventory #52930415895, Backend Quality #52930415913 and Browser E2E #52930415917 all PASS; Issue #478 CLOSED.
+
+### POS-UI-01
+- Previous PR #476 head Browser E2E #52930305446 PASS in Chromium/Firefox, zero independent failures; its Backend Quality was blocked only by vulnerable old ws lockfile.
+- Authoritative revalidation PR #481 uses secure Develop base; exact head `4fedbe0e1595b69fe8fb3f9db07dd07765a7a823`.
+- Current checks: Backend Quality #52931152971 IN_PROGRESS; Browser E2E #52931152963 IN_PROGRESS; Staging Admin Auth #52931152965 QUEUED.
+- #474 remains NOT ACCEPTED until all exact-head gates are green.
+
+---
+
 ## Regression status correction — 2026-12-31
 
 - PR #476 Browser E2E #52930305446: PASS on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`, full Chromium and Firefox, zero independent scenario failures. POS-UI-01 and downstream Customer Dossier/Invoice SMS all pass.
