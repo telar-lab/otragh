@@ -1,3 +1,17 @@
+# Current authoritative handoff — 2026-12-31
+
+- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
+- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; compare is DIVERGED, Develop 988 ahead / 143 behind, merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge/cherry-pick; Staging only through official release workflow.
+- PR #480 security merged; `ws@8.23.4` locked; Issue #478 CLOSED. npm verifier, advisory inventory, Backend Quality, MySQL/InnoDB and Browser checks PASS.
+- PR #481 POS UI merged; Issue #474 CLOSED. Exact-head Backend Quality, Chromium/Firefox E2E and Staging Auth PASS. Post-merge Develop Backend Quality #52931818137, Browser E2E #52931818118 and Staging Auth #52931818156 also PASS.
+- PR #482 is the authoritative documentation PR, head currently `ff58e2f4c050e755b955d69bd6a71d29fcbba62c`; Backend Quality #52932160899 is being run against these six documents.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED: #357, #378, #382, #192 and #33 remain open or await Staging acceptance.
+- Production FROZEN / NO TOUCH. No Staging deployment, Cron/secret edits, manual migration, real payment/SMS or production operation.
+
+> Historical snapshot notice: every dated status section below this block is retained for audit/history. Older PR numbers, SHAs and OPEN/FAIL statuses are historical and must not override this current block. Re-check live GitHub before continuing.
+
+---
+
 # Canonical handoff — 2026-12-31 (security + POS UI merged)
 
 - Security PR #480 merged: `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; Develop locks `ws@8.23.4`. Issue #478 CLOSED after npm verifier, advisory inventory, Backend Quality, MySQL/InnoDB and Browser E2E PASS.
