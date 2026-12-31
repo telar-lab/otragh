@@ -248,5 +248,4 @@ class MenuCatalogTest extends ApiTestCase
             'version' => 2,
         ]);
     }
-
 }
