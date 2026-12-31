@@ -171,7 +171,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `POST /admin/reports/exports` | `report_type`, filters, `format=csv|xlsx`; idempotent | Export job/status URL |
 | `GET /admin/shifts` | Status/cashier/date/pagination | Register shifts |
 | `POST /admin/shifts` | `opening_cash`, register identifier | Open shift |
-| `POST /admin/shifts/{shift}/close` | `counted_cash`, `notes`, `version`; idempotent | Z-report, expected/actual cash, variance |
+| `POST /admin/shifts/{shift}/close` | `counted_cash`, `notes`, `version`; idempotent | Z-report از دریافت واقعی Payment/Receipt در بازه شیفت؛ `cash_sales/pos_sales/online_sales` بر اساس tender وصول‌شده، `refunds` از برگشت رسیدها، `net_sales = gross - discounts - refunds`، `payload.legacy_unreconciled_amount` جدا از صندوق، و expected/actual cash و variance |
 | `GET /admin/shifts/{shift}/z-report` | Optional `format=json|pdf` | Z-report or PDF |
 
 ## Controlled legacy-data import

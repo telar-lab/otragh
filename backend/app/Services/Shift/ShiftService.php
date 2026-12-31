@@ -3,8 +3,10 @@
 namespace App\Services\Shift;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
+use App\Models\CustomerReceiptAllocation;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\RegisterShift;
 use App\Models\User;
 use App\Models\ZReport;
@@ -71,20 +73,97 @@ final class ShiftService
                 return $locked;
             }
 
+            $closedAt = now('UTC');
             $orders = Order::query()
                 ->where('created_at', '>=', $locked->opened_at)
-                ->where('created_at', '<=', now('UTC'))
+                ->where('created_at', '<=', $closedAt)
                 ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Voided->value])
                 ->get();
 
+            // Invoice value for the shift is based on invoice creation time.
             $gross = (int) $orders->sum('total_amount');
             $discounts = (int) $orders->sum('discount_amount');
-            $cash = (int) $orders->where('payment_method', PaymentMethod::Cash)->sum('total_amount');
-            $pos = (int) $orders->where('payment_method', PaymentMethod::Pos)->sum('total_amount');
-            $online = (int) $orders->where('payment_method', PaymentMethod::Online)->sum('total_amount');
+
+            // Collections are based on the authoritative paid ledger and the
+            // actual collection time, not on the invoice payment_method intent.
+            $collected = ['cash' => 0, 'pos' => 0, 'online' => 0, 'other' => 0];
+            $paidPayments = Payment::query()
+                ->where('status', PaymentStatus::Paid->value)
+                ->whereNotNull('paid_at')
+                ->where('paid_at', '>=', $locked->opened_at)
+                ->where('paid_at', '<=', $closedAt)
+                ->get(['id', 'provider', 'amount']);
+
+            $manualPaymentIds = $paidPayments
+                ->where('provider', 'manual_receipt')
+                ->pluck('id')
+                ->all();
+            $manualAllocations = $manualPaymentIds === []
+                ? collect()
+                : CustomerReceiptAllocation::query()
+                    ->whereIn('payment_id', $manualPaymentIds)
+                    ->with('receipt:id,tender')
+                    ->get()
+                    ->keyBy('payment_id');
+
+            foreach ($paidPayments as $payment) {
+                $tender = 'online';
+                if ($payment->provider === 'manual_receipt') {
+                    $tender = (string) ($manualAllocations->get($payment->id)?->receipt?->tender ?? 'other');
+                }
+                if (! array_key_exists($tender, $collected)) {
+                    $tender = 'other';
+                }
+                $collected[$tender] += (int) $payment->amount;
+            }
+
+            // Reversed receipts collected in this window (or collected earlier
+            // and reversed now) reduce the matching tender and are refunds.
+            $reversedAllocations = CustomerReceiptAllocation::query()
+                ->whereNotNull('reversed_at')
+                ->where('reversed_at', '>=', $locked->opened_at)
+                ->where('reversed_at', '<=', $closedAt)
+                ->with('receipt:id,tender')
+                ->get();
+            $refunds = 0;
+            foreach ($reversedAllocations as $allocation) {
+                $amount = (int) $allocation->amount;
+                $refunds += $amount;
+                $tender = (string) ($allocation->receipt?->tender ?? 'other');
+                if (! array_key_exists($tender, $collected)) {
+                    $tender = 'other';
+                }
+                $collected[$tender] -= $amount;
+            }
+
+            // Historical immediate cash/POS invoices without a paid ledger row
+            // stay in an explicit unknown bucket and never inflate expected cash.
+            $paidOrderIds = Payment::query()
+                ->whereIn('order_id', $orders->pluck('id')->all())
+                ->where('status', PaymentStatus::Paid->value)
+                ->distinct()
+                ->pluck('order_id')
+                ->all();
+            $legacyUnreconciled = 0;
+            foreach ($orders as $order) {
+                if (in_array((int) $order->id, array_map('intval', $paidOrderIds), true)) {
+                    continue;
+                }
+                $method = (string) $order->payment_method;
+                $isLegacyMethod = in_array($method, ['cash', 'pos'], true)
+                    || ($method === 'card_to_card' && (bool) $order->is_snappfood);
+                if ($order->settlement_terms === 'immediate' && $isLegacyMethod) {
+                    $legacyUnreconciled += (int) $order->total_amount;
+                }
+            }
+
+            $cash = $collected['cash'];
+            $pos = $collected['pos'];
+            $online = $collected['online'];
             $expectedCash = $locked->opening_cash + $cash;
             $counted = (int) $input['counted_cash'];
             $variance = $counted - $expectedCash;
+            $netSales = $gross - $discounts - $refunds;
 
             $z = ZReport::query()->updateOrCreate(
                 ['register_shift_id' => $locked->id],
@@ -92,8 +171,8 @@ final class ShiftService
                     'orders_count' => $orders->count(),
                     'gross_sales' => $gross,
                     'discounts' => $discounts,
-                    'refunds' => 0,
-                    'net_sales' => $gross,
+                    'refunds' => $refunds,
+                    'net_sales' => $netSales,
                     'cash_sales' => $cash,
                     'pos_sales' => $pos,
                     'online_sales' => $online,
@@ -102,6 +181,9 @@ final class ShiftService
                         'expected_cash' => $expectedCash,
                         'counted_cash' => $counted,
                         'variance' => $variance,
+                        'other_sales' => $collected['other'],
+                        'legacy_unreconciled_amount' => $legacyUnreconciled,
+                        'collections_by_tender' => $collected,
                     ],
                 ],
             );
