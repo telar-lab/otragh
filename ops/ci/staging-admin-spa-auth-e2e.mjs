@@ -947,15 +947,102 @@ async function verifyPosReorder(page, browserName) {
     throw new Error(`${browserName}: source invoice changed or lost its option snapshot during reorder.`);
   }
 
-  // Negative regression: mutate the current option definition after the source invoice
-  // was created. Its historical value ID is now unavailable; Reorder must abort
-  // before changing the already-open destination POS draft. Always restore the
-  // synthetic catalog fixture so later scenarios/browsers see sellable options.
+  // Negative regression uses a dedicated synthetic item. Never mutate the
+  // happy-path item because later independent scenarios reuse its option IDs.
+  const negativeItemName = 'Otragh Reorder Negative E2E Item';
+  const negativeItemSlug = 'otragh-reorder-negative-e2e-item';
+  const negativeMenuSearch = await adminApi(
+    page,
+    'GET',
+    `/api/v1/admin/menu/items?search=${encodeURIComponent(negativeItemName)}&per_page=100&page=1`,
+  );
+  let negativeCandidate = (Array.isArray(negativeMenuSearch) ? negativeMenuSearch : [])
+    .find((item) => item.slug === negativeItemSlug);
+  if (!negativeCandidate) {
+    negativeCandidate = await adminApi(page, 'POST', '/api/v1/admin/menu/items', {
+      name: negativeItemName,
+      slug: negativeItemSlug,
+      category_id: Number(candidate.category_id),
+      price: 100000,
+      is_available: true,
+      is_featured: false,
+      tracks_daily_stock: false,
+      option_groups: [{
+        name: 'گزینه منفی آزمایشی E2E',
+        key: 'e2e-negative-option',
+        selection_type: 'single',
+        is_required: true,
+        min_selections: 1,
+        max_selections: 1,
+        sort_order: 0,
+        values: [{
+          name: 'مقدار منفی آزمایشی E2E',
+          price_delta: 25000,
+          is_default: true,
+          is_available: true,
+          sort_order: 0,
+        }],
+      }],
+    });
+  }
+  if (!negativeCandidate?.id) throw new Error(`${browserName}: negative Reorder item could not be created.`);
+  const negativeDetailsResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${negativeCandidate.id}`);
+  negativeCandidate = negativeDetailsResponse.item ?? negativeDetailsResponse;
+  if (!negativeCandidate.is_available || !negativeCandidate.is_sellable_today || !Array.isArray(negativeCandidate.option_groups)) {
+    throw new Error(`${browserName}: negative Reorder item is not currently sellable.`);
+  }
+
+  const negativeSelectedValues = [];
+  for (const group of negativeCandidate.option_groups || []) {
+    const values = (group.values || []).filter((value) => value.is_available);
+    const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
+    const desired = minimum > 0 ? minimum : (negativeSelectedValues.length === 0 && values.length > 0 ? 1 : 0);
+    if (desired > 0) negativeSelectedValues.push(...values.slice(0, desired));
+  }
+  if (negativeSelectedValues.length === 0) {
+    throw new Error(`${browserName}: negative Reorder item has no available option values.`);
+  }
+  const negativeOptionValueIds = negativeSelectedValues.map((value) => Number(value.id));
+  const negativeCreateResponse = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+    customer_id: Number(customer.id),
+    items: [{
+      menu_item_id: Number(negativeCandidate.id),
+      quantity: 1,
+      options: negativeOptionValueIds.map((value_id) => ({ value_id })),
+    }],
+    payment_method: 'pos',
+    settlement_terms: 'deferred',
+    initial_payment: 0,
+    delivery_type: 'delivery',
+    delivery_fee: 0,
+    packaging_type: 'simple',
+    delivery_address: {
+      label: 'E2E',
+      recipient_name: customerName,
+      recipient_phone: customerPhone,
+      address_line: expectedAddress,
+    },
+  }, `pos-reorder-negative-e2e-${browserName}-${customer.id}-${negativeCandidate.id}-${negativeOptionValueIds.join('-')}`);
+  const negativeSourceOrder = negativeCreateResponse.order ?? negativeCreateResponse;
+  if (!negativeSourceOrder?.id || !negativeSourceOrder?.order_number) {
+    throw new Error(`${browserName}: negative Reorder source invoice could not be created.`);
+  }
+  if (negativeSourceOrder.status !== 'cancelled' && negativeSourceOrder.status !== 'voided') {
+    await adminApi(page, 'POST', `/api/v1/admin/orders/${negativeSourceOrder.id}/transitions`, {
+      to_status: 'cancelled',
+      reason: 'E2E: create a cancelled source invoice for unavailable-option Reorder coverage.',
+    });
+  }
+  const beforeNegativeOrders = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+  const beforeNegativeCount = Array.isArray(beforeNegativeOrders) ? beforeNegativeOrders.length : 0;
+
+  // Mutate only the dedicated negative-test item. Its source invoice must retain
+  // its old option name/price snapshot while the current option becomes unavailable.
   let optionDefinitionMutated = false;
   try {
-    await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${candidate.id}`, {
-      version: Number(candidate.version ?? 1),
-      option_groups: (candidate.option_groups || []).map((group) => ({
+    await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${negativeCandidate.id}`, {
+      version: Number(negativeCandidate.version ?? 1),
+      option_groups: (negativeCandidate.option_groups || []).map((group) => ({
         name: group.name,
         key: group.key,
         selection_type: group.selection_type,
@@ -965,7 +1052,6 @@ async function verifyPosReorder(page, browserName) {
         sort_order: group.sort_order,
         values: (group.values || []).map((value) => ({
           name: value.name,
-          // Change the live price too; the source invoice must retain its historical snapshot.
           price_delta: Number(value.price_delta) + 1000,
           is_default: value.is_default,
           is_available: false,
@@ -975,20 +1061,18 @@ async function verifyPosReorder(page, browserName) {
     });
     optionDefinitionMutated = true;
 
-    const sourceAfterOptionMutationResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
-    const sourceAfterOptionMutation = sourceAfterOptionMutationResponse.order ?? sourceAfterOptionMutationResponse;
-    const sourceSnapshotAfterMutation = sourceAfterOptionMutation.items?.[0]?.options ?? [];
+    const negativeSourceAfterMutationResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${negativeSourceOrder.id}`);
+    const negativeSourceAfterMutation = negativeSourceAfterMutationResponse.order ?? negativeSourceAfterMutationResponse;
+    const sourceSnapshotAfterMutation = negativeSourceAfterMutation.items?.[0]?.options ?? [];
     const sourceSnapshotNamesAfterMutation = sourceSnapshotAfterMutation.map((option) => option.value_name ?? option.valueName);
     const sourceSnapshotPricesAfterMutation = sourceSnapshotAfterMutation.map((option) => Number(option.price_delta ?? option.priceDelta));
-    if (sourceAfterOptionMutation.status !== 'cancelled'
-      || sourceSnapshotAfterMutation.length !== selectedValues.length
-      || selectedValues.some((value) => !sourceSnapshotNamesAfterMutation.includes(value.name))
-      || selectedValues.some((value) => !sourceSnapshotPricesAfterMutation.includes(Number(value.price_delta)))) {
-      throw new Error(`${browserName}: changing the current option definition altered the immutable source invoice snapshot.`);
+    if (negativeSourceAfterMutation.status !== 'cancelled'
+      || sourceSnapshotAfterMutation.length !== negativeSelectedValues.length
+      || negativeSelectedValues.some((value) => !sourceSnapshotNamesAfterMutation.includes(value.name))
+      || negativeSelectedValues.some((value) => !sourceSnapshotPricesAfterMutation.includes(Number(value.price_delta)))) {
+      throw new Error(`${browserName}: changing the negative item's current option altered its immutable source invoice snapshot.`);
     }
 
-    // We are still on the POS route; navigate directly to Sales History without
-    // reloading into a different path.
     await historyNav.waitFor({ state: 'visible', timeout: 15000 });
     await historyNav.click();
     await region.waitFor({ state: 'visible', timeout: 20000 });
@@ -1013,10 +1097,10 @@ async function verifyPosReorder(page, browserName) {
       button.click();
       return { clicked: true, matchingRows: 1 };
     }, {
-      raw: rawOrderNumber,
-      persian: persianOrderNumber,
+      raw: String(negativeSourceOrder.order_number),
+      persian: String(negativeSourceOrder.order_number).replace(/\\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]),
       customerName,
-      itemName: candidate.name,
+      itemName: negativeCandidate.name,
     });
     if (!unavailableTarget.clicked) {
       throw new Error(`${browserName}: unavailable-option Reorder target was not unique: ${JSON.stringify(unavailableTarget)}`);
@@ -1025,18 +1109,18 @@ async function verifyPosReorder(page, browserName) {
     if (!unavailableDialogMessage.includes('ثبت مجدد سفارش') || !unavailableDialogMessage.includes('متوقف شد')) {
       throw new Error(`${browserName}: unavailable option did not fail closed: ${unavailableDialogMessage}`);
     }
-    const afterUnavailableAttempt = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
-    const afterUnavailableCount = Array.isArray(afterUnavailableAttempt) ? afterUnavailableAttempt.length : 0;
-    if (afterUnavailableCount !== beforeCount) {
-      throw new Error(`${browserName}: unavailable-option Reorder created an order (before=${beforeCount}, after=${afterUnavailableCount}).`);
+    const afterUnavailableOrders = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+    const afterUnavailableCount = Array.isArray(afterUnavailableOrders) ? afterUnavailableOrders.length : 0;
+    if (afterUnavailableCount !== beforeNegativeCount) {
+      throw new Error(`${browserName}: unavailable-option Reorder created an order (before=${beforeNegativeCount}, after=${afterUnavailableCount}).`);
     }
   } finally {
     if (optionDefinitionMutated) {
-      const latestItemResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
-      const latestItem = latestItemResponse.item ?? latestItemResponse;
-      await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${candidate.id}`, {
-        version: Number(latestItem.version),
-        option_groups: (candidate.option_groups || []).map((group) => ({
+      const latestNegativeItemResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${negativeCandidate.id}`);
+      const latestNegativeItem = latestNegativeItemResponse.item ?? latestNegativeItemResponse;
+      await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${negativeCandidate.id}`, {
+        version: Number(latestNegativeItem.version),
+        option_groups: (negativeCandidate.option_groups || []).map((group) => ({
           name: group.name,
           key: group.key,
           selection_type: group.selection_type,
@@ -1053,15 +1137,15 @@ async function verifyPosReorder(page, browserName) {
           })),
         })),
       });
-      const restoredResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
+      const restoredResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${negativeCandidate.id}`);
       const restoredItem = restoredResponse.item ?? restoredResponse;
       const restoredValues = (restoredItem.option_groups || []).flatMap((group) => group.values || []);
-      if (selectedValues.some((value) => !restoredValues.some((restored) => (
+      if (negativeSelectedValues.some((value) => !restoredValues.some((restored) => (
         restored.name === value.name
         && Number(restored.price_delta) === Number(value.price_delta)
         && restored.is_available === true
       )))) {
-        throw new Error(`${browserName}: synthetic Reorder option fixture was not restored after the negative scenario.`);
+        throw new Error(`${browserName}: negative Reorder option fixture was not restored after the test.`);
       }
     }
     await page.goto(new URL('/admin', page.url()).toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
