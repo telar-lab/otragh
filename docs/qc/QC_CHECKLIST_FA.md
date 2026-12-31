@@ -1,3 +1,16 @@
+## POS-UI-01 — اصلاح انتظار قرارداد و cleanup
+
+- فیلد `payment_status` برای فاکتور deferred با صفر پرداخت و بدون Payment row از enum به مقدار `pending` serialize می‌شود؛ مقدار `unpaid` در PaymentStatus تعریف نشده است.
+- معیار پذیرش صحیح: `settlement_terms=deferred`, `payment_status=pending`, `payment_reconciliation_required=false`, `paid_amount=0`, `remaining_amount=total_amount`, بدون Receipt/Allocation/Payment Link.
+- پس از ثبت موفق سفارش، ThermalInvoice preview باز می‌شود. تست باید آن را با دکمه دارای accessible name «بستن پیش‌نمایش فاکتور» در finally ببندد تا overlay به سناریوهای بعدی نشت نکند.
+- PR #476 head فعلی `e322730d745e9aec22e5dd3ec74a04dabfc27043`; اجرای جدید Browser E2E در حال انجام است. نتیجه هنوز NOT ACCEPTED است.
+
+## SEC-DEP-01
+- `ws@8.23.2` کافی نبود؛ npm audit exact-head هنوز بازه آسیب‌پذیر تا 8.23.3 را گزارش کرد.
+- نسخه هدف `ws@8.23.4` در PR #480؛ Dedicated npm verifier #52930416020 PASS، اما Backend Quality و Browser E2E هنوز در انتظارند.
+
+---
+
 ## افزوده به چک‌لیست رگرسیون — ۳۱ دسامبر ۲۰۲۶
 
 ### POS-UI-01 — مسیر واقعی ایجاد مشتری و فاکتور از Admin UI
