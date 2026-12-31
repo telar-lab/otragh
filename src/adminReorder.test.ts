@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const dashboardSource = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
+const customerApiSource = readFileSync(new URL('./api/adminCustomers.ts', import.meta.url), 'utf8');
 const start = dashboardSource.indexOf('const handleAdminReorder = async (order: Order) => {');
 const end = dashboardSource.indexOf('// Today\'s EOD data calculated from active in-memory orders', start);
 const handler = dashboardSource.slice(start, end);
@@ -56,6 +57,14 @@ test('reorder and POS draft preserve item option snapshots through the API bound
   assert.match(dashboardSource, /options: \(it\.options \?\? \[\]\)\.map\(\(option\) => \(\{ value_id: option\.valueId \}\)\)/);
 });
 
+
+test('reorder blocks archived customers before mutating the destination POS draft', () => {
+  assert.match(customerApiSource, /archivedAt: c\\.archived_at \\?\\? null/);
+  const archivedGuard = handler.indexOf('if (reorderCust.archivedAt)');
+  const cartMutation = handler.indexOf('setPosCart(reordered)');
+  assert.ok(archivedGuard >= 0 && archivedGuard < cartMutation, 'archived customer must be rejected before destination draft mutation');
+  assert.match(handler, /fetchAdminCustomer\\(reorderContext\\.customerId\\)/);
+});
 
 test('reorder refuses to silently omit deleted, unavailable or non-replayable source lines', () => {
   assert.match(handler, /item\.unrestorableOptionsCount \?\? 0/);
