@@ -125,6 +125,16 @@ describe('closing workspace tabs', () => {
     assert.match(cleanup, /applyPosInstanceState\(tabId, createEmptyPosInstance\(createIdempotencyKey\('pos'\)\)\)/);
   });
 
+
+  it('exposes stable section identity on workspace tabs for deterministic lifecycle checks', () => {
+    const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    const tabMarkupStart = source.indexOf('role="tab"');
+    const tabMarkup = source.slice(tabMarkupStart, tabMarkupStart + 500);
+    assert.ok(tabMarkupStart >= 0, 'workspace tab markup must remain discoverable');
+    assert.match(tabMarkup, /data-tab-id=\{tabKey\}/);
+    assert.match(tabMarkup, /data-tab-section=\{tab\.section\}/);
+  });
+
   it('clears all orphaned drafts and the live form when the final POS tab closes', () => {
     const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
     const start = source.indexOf('const closeAdminBrowserTab = useCallback((tabId: string) => {');
