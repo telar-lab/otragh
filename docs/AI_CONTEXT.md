@@ -1,3 +1,15 @@
+# Latest continuation correction — 2026-12-31 (post-CI investigation)
+
+- Security path confirmed: `@google/genai@2.10.0` → `ws@^8.18.0`. Original lockfile 8.23.1 was vulnerable.
+- Candidate 8.23.2 was rejected by exact-head npm verifier because npm audit still found High ws advisories through 8.23.3. Current candidate is 8.23.4.
+- PR #480: [security lockfile remediation](https://github.com/telar-lab/otragh/pull/480), head `9463894bf54454aa9fe68af25b24d5a6794fbafd`. Dedicated verification #52930416020 PASS: zero npm advisories, lockfile stability, npm ci, frontend typecheck/unit/build and canonical production audit. Backend Quality and Browser E2E are still pending at last refresh.
+- POS test root cause: the API enum wire value for a deferred invoice with no Payment row is `payment_status=pending` (PaymentStatus::Pending), not `unpaid`. Keep the business invariants: deferred settlement, reconciliation_required=false, paid_amount=0, remaining_amount=total, no receipt/allocation/payment link.
+- The Customer Dossier/Invoice SMS downstream failures were caused by the E2E leaving the expected ThermalInvoice preview modal open after order creation. PR #476 now adds an accessible close label and deterministic finally cleanup; latest head `e322730d745e9aec22e5dd3ec74a04dabfc27043`. New Browser E2E/Backend Quality are running.
+- PR #479 was closed as duplicate; PR #480 is authoritative.
+- Do not merge either PR until exact-head gates are green. Production remains FROZEN / NO TOUCH.
+
+---
+
 # Authoritative continuation snapshot — 2026-12-31 (latest verified GitHub state)
 
 > This block supersedes older snapshots below. Always re-check the live branch/PR/Actions state before starting new work.
