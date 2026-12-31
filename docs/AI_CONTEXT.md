@@ -95,17 +95,19 @@
 
 ## Sprint 0 — Stabilization
 **Status: IN PROGRESS / NOT ACCEPTED.**
-- Completed local Browser coverage: Fake Payment Link callback/amount-changed (#458), FakeSmsProvider invoice SMS and voided-invoice CTA guard (#468), catalog CRUD/availability/reload persistence (#471), receipt lost-response idempotency local tests (#382), and Reorder local path (#378). Evidence and exact SHAs are in the Sprint Regression report.
-- #474/#476: actual Quick Customer modal → POS selection → draft restore → invoice creation path is still FAIL/NOT ACCEPTED. Fix the persisted invoice contract assertion/root cause, then isolate and close modal state between scenarios; retain full cleanup assertions.
-- #478 is the newly opened security blocker for ws@8.23.1 in production dependency graph. Both GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr affect >=8.0.0 <8.23.2. Update dependency resolution/lockfile to patched >=8.23.2 after tracing the dependency path; no audit suppression.
-- #357 remains open for Reorder correctness/edge cases; #378 local PASS but Staging version-aligned acceptance pending; #382 local exactly-once receipt retry PASS but Staging mock-data acceptance pending.
-- #192 remains the umbrella for critical Browser E2E. Do not close until all critical scenarios and acceptance gates are complete.
-- #33 remains the official Staging release/QC gate. Owner must provide a fresh cPanel screenshot showing the exact live Staging backend poll/deploy Cron command and original schedule before any release dispatch.
+
+- **#357 Reorder parent — OPEN:** PR #484 merged at `42effe585765f8fae705c7009cb7c8393769f1ba`. Fail-closed validation blocks any unavailable line/option or insufficient full quantity before mutating the POS draft; no partial draft or silent quantity reduction. Historical fee/tender/coupon are not reused; current store delivery fee is loaded for operator review. Exact PR-head Backend Quality #52936397573 and Browser E2E #52936397994 PASS in Chromium/Firefox, including immutable source snapshot, unavailable-option negative case, no partial order and fixture restoration. Remaining parent edge cases include deleted/archived customer/item, deleted option and version/race conflict coverage.
+- **#378 Reorder fulfillment — OPEN:** Local happy and unavailable-option negative scenarios PASS; Staging business/fulfillment acceptance remains pending official version-aligned package and deterministic synthetic QC.
+- **#382 receipt idempotency — OPEN:** Local lost-response retry and MySQL/InnoDB concurrency PASS; same key/same payload replays exactly one Receipt and active Allocation. Staging mock-data acceptance pending.
+- **#269 multi-workspace — OPEN:** 3 independent POS tabs, refresh/restore, close-tab cleanup and no-404 switching logged PASS in both browsers. Per-instance successful-submit cleanup, storage cap/TTL/warning/corruption/fallback, broader workspace duplication and Staging QC remain.
+- **#192 E2E umbrella — OPEN:** post-merge Browser #52937015311 failed at final Firefox uncaught-page-error guard after functional scenarios passed in both browsers. PR #485 diagnostic head `16395b4289541ba8b3f98cbed221a15af18f140b` adds sanitized error name/stack/path; exact-head Browser run is pending. Do not suppress the error or weaken the guard.
+- **#33 Staging release/QC — OPEN/BLOCKED:** no package dispatch/deployment or business QC. Requires fresh owner cPanel screenshot of exact live backend poll/deploy Cron command and original schedule, official artifact/workflow path, exact-SHA approval and deterministic synthetic behavioral QC.
+- **#474 POS UI child and #478 npm security — CLOSED:** PR #481 merged; lockfile ws@8.23.4 confirmed. Do not confuse these child completions with Sprint 0 completion.
 
 ## Sprint 1 — Finance/RBAC foundations
-- #364 is CLOSED as an architecture/design milestone. ADR-020 was accepted via PR #429; this approves the financial-core architecture only, not ledger/runtime implementation, refunds, adjustments, register attribution or multi-business behavior.
-- #372 remains OPEN. ADR-021 / RBAC architecture is documented, but complete backend route enforcement, scoped DTO/projections, branch/register/business scoping, separation-of-duties, audit and runtime acceptance are not complete. Phase 4A business ownership columns/relationship checks must not be mistaken for full Admin route isolation.
-- #352 remains OPEN as the comprehensive Admin/Finance audit umbrella. Continue by evidence-backed child issues and preserve dependency order in the Sprint Plan.
+- **#364 CLOSED** as architecture/design milestone (ADR-020 only); it does not prove complete double-entry ledger/runtime, refunds, adjustments or register attribution.
+- **#372 OPEN:** RBAC architecture and business ownership groundwork exist, but route-level backend enforcement, scoped DTO/projections, branch/register/business scope, separation of duties, audit and runtime acceptance remain incomplete. Default-deny remains mandatory.
+- **#352 OPEN:** comprehensive Admin/Finance audit umbrella. Continue via evidence-backed child issues and preserve dependency order in the Sprint Plan.
 
 ## Release / safety boundaries
 - Staging is not version-aligned; no dispatch, package publication, deployment or business/payment mutation is authorized by this snapshot.
