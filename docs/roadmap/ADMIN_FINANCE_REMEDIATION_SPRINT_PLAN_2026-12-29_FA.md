@@ -686,20 +686,38 @@ No dependent financial implementation is started ahead of its accepted event/aut
 
 این Snapshot جایگزین وضعیت اجرایی قبلی است؛ ترتیب وابستگی‌ها تغییر نکرده است.
 
-### Sprint 0
-- **#378:** implementation در Develop و CI قبلی سبز است؛ پذیرش رفتاری همچنان به Staging package هم‌تراز با Develop و اجرای Reorder در Chromium/Firefox نیاز دارد. به دلیل عقب‌ماندگی `deploy/staging`، این موضوع یک version/release gate است، نه مجوز تغییر fail-closed.
-- **#270:** classification قدیمی POS-online در Develop پیاده‌سازی و ادغام شده؛ reconciliation و acceptance نهایی هنوز باز است.
-- **#192:** PR #430 پایهٔ Local Browser E2E را اضافه می‌کند؛ head `410dbda756d5ab6a75fa41e380074ee0e050018e`. Local E2E #52758029598 و Backend Quality #52758029991 در حال اجرا هستند. PR-safe staging syntax و hosted-runner policy موفق‌اند، اما Browser E2E هنوز نتیجه نهایی ندارد.
-- **#33:** Release Gate بسته نشده و dispatch/deploy انجام نشده است. ابتدا تکمیل Sprint 0، سپس exact-SHA package/preflight/approval/QC طبق runbook.
+### Sprint 0 — Stabilization, POS safety and release readiness
+**Status: IN PROGRESS / NOT ACCEPTED.**
 
-### Sprint 1
-- **#364:** همچنان پیش‌نیاز معماری و مرجع مدل رویدادهای مالی است.
-- **#372:** PR #433 فاز اول RBAC runtime را آغاز کرده است؛ head `4aa92ad55d5e18fd9125929f3d3eb7306c4a13bc`, exact-head run #52758007400 در صف. فاز اول فقط registry/schema/default matrix/explicit membership resolver است؛ هنوز هیچ route enforce نشده و هیچ نقش به کاربر موجود اختصاص نیافته است. بنابراین #372 هنوز OPEN است و به‌عنوان RBAC کامل گزارش نمی‌شود.
-- پس از تثبیت #364 و تکمیل فازهای لازم #372، ترتیب #360 → #376 → #363 → #367 → #373/#362 → #368 حفظ می‌شود.
+- **#357 (P0 / OPEN):** PR #484 merged at `42effe585765f8fae705c7009cb7c8393769f1ba`. Reorder now fails closed before draft mutation on unavailable item/option or insufficient full quantity; no partial draft or silent quantity reduction. Historical fee/tender/coupon are excluded and current delivery fee is loaded for operator review. Exact PR-head Backend Quality #52936397573 and Chromium/Firefox Browser E2E #52936397994 PASS. Remaining parent edge cases: deleted/archived customer/item, deleted option and version/race conflict coverage.
+- **#378 (P0 / OPEN):** Local Reorder positive and unavailable-option negative scenarios PASS in Chromium/Firefox. Staging fulfillment/business acceptance remains blocked on official version-aligned package and deterministic synthetic QC.
+- **#382 (P0 / OPEN):** local lost-response retry and MySQL/InnoDB concurrency PASS; same key/same payload produces exactly one Receipt and active Allocation. Staging mock-data acceptance pending.
+- **#269 (P1 / OPEN):** multi-POS tabs, independent draft restore, tab close cleanup and no-404 switching have E2E evidence. Still required: clear only the submitted instance after successful submit, storage cap/TTL/warning/corruption/fallback, other repeated workspace sections and Staging QC.
+- **#192 (P0 / OPEN):** post-merge run #52937015311 functional scenarios logged PASS in both browsers but final Firefox uncaught-page-error guard failed. PR #485 latest diagnostic head `16395b4289541ba8b3f98cbed221a15af18f140b`; Backend Quality #52942923384 PASS, Staging harness #52942923288 PASS, Browser #52942923287 in progress at last check. Preserve fail-on-error; no suppression.
+- **#33 (P0 / OPEN/BLOCKED):** no official Staging package dispatch/deployment or business QC. Requires fresh owner Cron screenshot, official workflow/artifact path, explicit exact-SHA approval and deterministic synthetic Staging QC.
+- **Closed child issues:** #474 POS UI and #478 npm security; PR #481 merged, ws@8.23.4 confirmed. These do not close Sprint 0.
+
+### Sprint 1 — RBAC and finance integrity foundations
+- **#364 CLOSED:** ADR-020 architecture approval only; not complete ledger/runtime accounting.
+- **#372 OPEN:** continue backend route-level permission enforcement, scoped DTO/projections, business/branch/register context, separation-of-duties, immutable audit, legacy Admin mapping and UI permission manifest alignment. Default-deny.
+- **#352 OPEN:** parent Admin/Finance audit; maintain child issues and evidence.
+- **Financial implementation sequence:** #360 adjustment ledger → #376 refund/void separation → #363 partial/reversal/credit → #367 tender reporting revalidation → #373/#362 shift and Z-report → #368 customer statement.
+
+### Sprint 2 — Customer intelligence and marketing operations
+- #366 customer 360 metrics/data visibility; #374 customer directory/cohort/unknown gender; #358 campaign/template UX; #359 consent/unsubscribe/marketing safeguards.
+
+### Sprint 3 — Accounting operations, inventory and costing
+- #370 business ledger, expenses, cashbox and receivables/payables; #369 purchasing, suppliers, recipes and real cost-of-goods.
+
+### Sprint 4 — Business platform readiness
+- #371 modular multi-business architecture, tenant isolation, branch/register scope and operational scalability.
+
+### Sprint 5 — Admin UX completion and final acceptance
+- #352 comprehensive audit closure, cross-module regression, accessibility/responsive/RTL/performance review, full documentation and release acceptance.
+- #192/#33 remain cross-cutting gates; no Sprint 0 acceptance until all required child and environment gates pass.
 
 ### اجرای موازی مجاز
-تا وقتی CI/Browser runs در جریان‌اند، کار مستنداتی، code review، طراحی فاز بعد و بررسی dependencyها ادامه می‌یابد؛ هیچ PR تا عبور exact-head CI و مرور امنیتی لازم merge نمی‌شود. تست‌ها ضعیف/skip نمی‌شوند. Staging/Production و عملیات مالی واقعی خارج از این مرحله باقی می‌مانند.
-
+تا وقتی CI/Browser runs در جریان‌اند، مستندسازی، code review، بررسی وابستگی‌ها و طراحی فاز بعد ادامه می‌یابد. هیچ PR تا عبور exact-head CI و مرور امنیتی لازم merge نمی‌شود. تست‌ها ضعیف یا skip نمی‌شوند. Staging/Production و عملیات مالی واقعی خارج از این مرحله باقی می‌مانند.
 
 ### اصلاح Sprint 0.2 — کشف رگرسیون Reorder در E2E (2026-12-30 13:22 UTC)
 
