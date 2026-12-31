@@ -113,3 +113,15 @@ describe('POS workspace instance isolation', () => {
     assert.equal(deletePosInstance(map, 'pos-3'), map);
   });
 });
+
+describe('closing workspace tabs', () => {
+  it('clears the live POS form when its owning tab is removed', () => {
+    const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    const start = source.indexOf('const clearPosInstanceState = useCallback((tabId: string) => {');
+    const end = source.indexOf('const restorePosState = useCallback', start);
+    assert.ok(start >= 0 && end > start, 'POS instance cleanup callback must remain discoverable');
+    const cleanup = source.slice(start, end);
+    assert.match(cleanup, /posStateTabIdRef\.current === tabId/);
+    assert.match(cleanup, /applyPosInstanceState\(tabId, createEmptyPosInstance\(createIdempotencyKey\('pos'\)\)\)/);
+  });
+});
