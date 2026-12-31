@@ -16,6 +16,36 @@
 - Staging release requires fresh owner screenshot of exact live backend poll/deploy Cron command and original schedule, official artifact/workflow path, explicit exact-SHA approval, and deterministic synthetic behavioral QC. Auth smoke is not business acceptance.
 
 ---
+## Current release acceptance checklist — 2026-12-31
+
+### Develop code and automated evidence
+- [x] PR #484 Reorder safety merged on exact SHA `42effe585765f8fae705c7009cb7c8393769f1ba`.
+- [x] Backend Quality on PR #484 exact head #52936397573.
+- [x] Chromium/Firefox Reorder happy + unavailable-option negative E2E #52936397994; immutable source snapshot, no partial order and fixture restore verified.
+- [x] Post-merge Backend Quality #52937015231 (28/28).
+- [x] Trusted Develop Staging Admin Auth #52937015318 (authentication only).
+- [x] PR #485 sanitized Firefox runtime diagnostic harness syntax #52942923288 and Backend Quality #52942923384 (28/28).
+- [ ] Full post-merge Browser suite green in Chromium and Firefox. #52937015311 failed final Firefox guard with one uncaught `The operation was aborted.`; PR #485 Browser #52942923287 is being investigated.
+- [ ] Complete remaining #357 deleted/archived customer/item/option and version/race coverage.
+- [ ] Complete #269 successful-submit per-instance cleanup and storage cap/TTL/corruption/fallback tests.
+- [ ] Complete Staging behavioral acceptance for #378/#382/#192.
+
+### Staging release gate
+- [ ] Fresh owner-provided cPanel screenshot showing exact live Staging backend poll/deploy Cron command and original schedule.
+- [ ] Verify official package/artifact workflow and exact Develop source SHA.
+- [ ] Explicit owner approval for that exact SHA and specific Staging release.
+- [ ] Official workflow dispatch only; no direct branch merge/cherry-pick.
+- [ ] Deterministic synthetic Staging QC: Admin auth/session, POS Reorder, catalog, invoice, customer dossier, receipt retry, fake SMS, payment-link state/callback, responsive/RTL and financial invariants.
+- [ ] Capture sanitized evidence and update GitHub Issues, sprint plan, regression report, handoff and Notion.
+
+### Production boundary
+- [x] Production and `deploy/production` remain FROZEN / NO TOUCH.
+- [x] No real payment/SMS, production mutation, manual migration, Cron edit or secret/config change was performed in this refresh.
+
+**Acceptance rule:** Auth PASS is not business QC. Local PASS is not Staging PASS. No Sprint 0 acceptance until all required child issues and official Staging gates are accepted.
+
+---
+
 
 ## وضعیت جاری چک‌لیست QC — ۳۱ دسامبر ۲۰۲۶
 
