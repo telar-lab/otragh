@@ -1,11 +1,19 @@
 # Staging release handoff — وضعیت جاری ۳۱ دسامبر ۲۰۲۶
 
-- Develop: `192684f8bb9dcf1ac51806a807411178e059109f` (PR #502 merged).
-- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ طبق compare گیت‌هاب DIVERGED، 1005 ahead / 143 behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. ادغام مستقیم ممنوع.
-- رگرسیون Firefox پس از #500 با PR #502 رفع شد؛ exact-head و post-merge گیت‌ها PASS (Browser post-merge در rerun attempt 2؛ attempt 1 FAIL بدون تغییر کد و تحت پایش flake).
-- PR #496/#486 superseded بسته شدند؛ PR باز وجود ندارد.
-- گیت انتشار Staging همچنان باز است: تصویر تازه مالک از cPanel شامل دستور دقیق Cron و schedule، preflight روی exact SHA، approval صریح exact-SHA، سپس workflow رسمی و QC رفتاری. هیچ dispatch/deployment انجام نشده.
-- Production FROZEN / NO TOUCH؛ بدون Cron/secret change، migration، پرداخت/SMS واقعی.
+- Develop HEAD: `ef335c1a9fa484f7914a096a0c04239ff56c04a0` (ادغام PR #504).
+- Staging `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ طبق compare گیت‌هاب DIVERGED، 1005 Ahead / 143 Behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. `main`: `6667cbd6a646752f4693eef88d5e6910615ce863`. Production و `deploy/production`: FROZEN / NO TOUCH.
+- PR #503 (مستندات) با merge commit `6afc29bf49f96eb37e0a6c46f081edf01c175277` ادغام شد؛ Backend Quality #52975571810 PASS.
+- PR #504 (جداسازی state نمایشی تب‌های غیر POS برای هر نمونه، #269) با merge commit `ef335c1a9fa484f7914a096a0c04239ff56c04a0` ادغام شد.
+  - ماژول `src/api/adminSectionViewState.ts` + ۴ تست واحد؛ سناریوی Browser E2E جدید `admin-duplicate-non-pos-view-state` برای دو تب Customers و دو تب History در Chromium و Firefox.
+  - exact head `b6a62c4fb`: Backend Quality #52978762119 PASS؛ Local Admin SPA Browser E2E #52978762123 PASS (Chromium+Firefox)؛ Staging Admin Auth #52978762137 PASS (فقط harness/auth).
+  - post-merge روی `ef335c1a9f`: Backend Quality #52979436523 PASS؛ Local Admin SPA Browser E2E #52979436496 PASS در attempt اول.
+  - بررسی محلی: ۳۰۴ تست PASS، lint PASS، build PASS. هیچ assertion ضعیف نشد.
+- پاک‌سازی شاخه‌ها: در مجموع ۱۴۱ شاخه غیراصلی حذف شد. از ۱۹۶ شاخه remote در شروع ممیزی، ۱۳۶ شاخه با ادغام واقعی (PR merged یا ancestor در develop/main/staging) و ۳ شاخه با patch کاملاً اعمال‌شده حذف شدند؛ ۵۱ شاخه دارای کار یکتا/غیرادغام‌شده یا superseded باقی ماند و شاخه‌های PR #503 و #504 نیز پس از ادغام حذف شدند. ۵ شاخه اصلی (`develop`, `main`, `deploy/staging`, `deploy/production`, `deploy/frontend`) دست‌نخورده‌اند؛ اکنون ۵۶ شاخه remote وجود دارد.
+- PR #496 و #486 پیش‌تر superseded بسته شدند؛ در حال حاضر PR باز وجود ندارد.
+- رگرسیون Firefox پس از #500 با PR #502 رفع شد؛ post-merge Browser #52973604035 در attempt 2 PASS شد (attempt 1 بدون تغییر کد FAIL شد و علت قابل بازتولید یافت نشد؛ ریسک flake تحت پایش است).
+
+- گیت انتشار Staging همچنان باز است: تصویر تازه مالک از cPanel (دستور دقیق Cron و schedule)، preflight روی exact SHA، approval صریح exact-SHA، سپس workflow رسمی و QC رفتاری. هیچ dispatch/deployment انجام نشده.
+- Production FROZEN / NO TOUCH.
 
 > تاریخچه پایین‌تر برای ردیابی نگه داشته شده و بیانگر وضعیت فعلی نیست.
 
