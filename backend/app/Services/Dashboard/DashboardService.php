@@ -10,7 +10,9 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Support\Quantity;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 final class DashboardService
 {
@@ -28,6 +30,7 @@ final class DashboardService
         $salesTotal = (int) (clone $orders)->sum('total_amount');
         $ordersCount = (clone $orders)->count();
         $completedOrdersCount = (clone $orders)->where('status', OrderStatus::Completed->value)->count();
+        $completedSalesTotal = (int) (clone $orders)->where('status', OrderStatus::Completed->value)->sum('total_amount');
         $pendingOrdersCount = (clone $orders)->whereIn('status', [OrderStatus::Pending->value, OrderStatus::Confirmed->value])->count();
         $avgTicket = $ordersCount > 0 ? (int) round($salesTotal / $ordersCount) : 0;
 
@@ -88,6 +91,7 @@ final class DashboardService
         }
 
         $paymentsPaid = array_sum($paidByMethod);
+        $receivables = $this->receivablesSummary($start, $end);
 
         $newCustomers = Customer::query()
             ->whereBetween('created_at', [$start, $end])
@@ -118,6 +122,7 @@ final class DashboardService
             ],
             'sales' => [
                 'total_amount' => $salesTotal,
+                'completed_total_amount' => $completedSalesTotal,
                 'orders_count' => $ordersCount,
                 'average_ticket' => $avgTicket,
             ],
@@ -129,10 +134,62 @@ final class DashboardService
                 'paid_amount' => $paymentsPaid,
                 'by_method' => $paidByMethod,
             ],
+            'receivables' => $receivables,
             'customers' => [
                 'new_count' => $newCustomers,
             ],
             'top_items' => $topItems,
+        ];
+    }
+
+    /**
+     * Receivable figures mirror CustomerFinancialSummary: active invoice value
+     * minus confirmed paid ledger rows. Legacy POS orders without any payment
+     * row stay out of receivables until they are reconciled.
+     *
+     * @return array{open_amount: int, legacy_unreconciled_amount: int}
+     */
+    private function receivablesSummary(Carbon $start, Carbon $end): array
+    {
+        $paymentTotals = DB::table('payments')
+            ->select('order_id')
+            ->selectRaw(
+                'COUNT(*) as payment_count, SUM(CASE WHEN status = ? THEN amount ELSE 0 END) as paid_amount',
+                [PaymentStatus::Paid->value],
+            )
+            ->groupBy('order_id');
+
+        $legacyBase = 'COALESCE(receivable_payments.payment_count, 0) = 0 '.
+            'AND receivable_channels.code = \'pos\' '.
+            'AND receivable_orders.settlement_terms = \'immediate\' ';
+        $legacyPos = $legacyBase.
+            'AND (receivable_orders.payment_method IN (\'cash\', \'pos\') '.
+            'OR (receivable_orders.payment_method = \'card_to_card\' AND receivable_orders.is_snappfood = 1))';
+        $legacyOnline = $legacyBase."AND receivable_orders.payment_method = 'online'";
+        $legacyUnknown = '(('.$legacyPos.') OR ('.$legacyOnline.'))';
+        $paidAmount = 'COALESCE(receivable_payments.paid_amount, 0)';
+
+        $row = DB::table('orders as receivable_orders')
+            ->leftJoin('sales_channels as receivable_channels', 'receivable_channels.id', '=', 'receivable_orders.sales_channel_id')
+            ->leftJoinSub($paymentTotals, 'receivable_payments', function (JoinClause $join): void {
+                $join->on('receivable_payments.order_id', '=', 'receivable_orders.id');
+            })
+            ->whereBetween('receivable_orders.created_at', [$start, $end])
+            ->whereNotIn('receivable_orders.status', [
+                OrderStatus::Cancelled->value,
+                OrderStatus::Voided->value,
+            ])
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN '.$legacyUnknown.' THEN 0 '.
+                'WHEN receivable_orders.total_amount > ('.$paidAmount.') '.
+                'THEN receivable_orders.total_amount - ('.$paidAmount.') ELSE 0 END), 0) as open_amount, '.
+                'COALESCE(SUM(CASE WHEN '.$legacyUnknown.' THEN receivable_orders.total_amount ELSE 0 END), 0) as legacy_unreconciled_amount',
+            )
+            ->first();
+
+        return [
+            'open_amount' => (int) ($row->open_amount ?? 0),
+            'legacy_unreconciled_amount' => (int) ($row->legacy_unreconciled_amount ?? 0),
         ];
     }
 

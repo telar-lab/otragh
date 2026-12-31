@@ -3413,6 +3413,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       totalCustomersCount,
       averageTicket: totalOrdersCount > 0 ? Math.round(totalSales / totalOrdersCount) : 0,
       topItems: sortedItems,
+      completedSalesTotal: 0,
+      openReceivables: 0,
+      legacyUnreconciled: 0,
+      hasServerFinanceBreakdown: false,
       filteredOrders
     };
   }, [orders, customers, menuItems, dashboardDateFilter, appliedDashboardSingleDate, appliedDashboardStartDate, appliedDashboardEndDate, soldItemsSortBy]);
@@ -3451,6 +3455,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       averageTicket: dashboardApi.sales?.average_ticket ?? 0,
       totalCustomersCount: dashboardApi.customers?.new_count ?? 0,
       topItems: fallbackApiItems,
+      completedSalesTotal: dashboardApi.sales?.completed_total_amount ?? 0,
+      openReceivables: dashboardApi.receivables?.open_amount ?? 0,
+      legacyUnreconciled: dashboardApi.receivables?.legacy_unreconciled_amount ?? 0,
+      hasServerFinanceBreakdown: true,
     };
   }, [dashboardApi, localStats, soldItemsSortBy]);
 
@@ -5452,6 +5460,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Separate finance measures: invoice value is not collected cash */}
+            {stats.hasServerFinanceBreakdown && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="dashboard-finance-breakdown">
+                <div className="bg-white p-4 rounded-2xl border border-slate-200/60 shadow-xs">
+                  <span className="text-slate-400 text-[10px] font-bold">فروش فاکتورهای تکمیل‌شده</span>
+                  <p className="text-sm font-black text-slate-900 mt-1" data-testid="dashboard-completed-sales">
+                    {formatMoney(stats.completedSalesTotal, displayUnit)}
+                  </p>
+                </div>
+                <div className="bg-white p-4 rounded-2xl border border-slate-200/60 shadow-xs">
+                  <span className="text-slate-400 text-[10px] font-bold">طلب باز فاکتورها</span>
+                  <p className="text-sm font-black text-amber-700 mt-1" data-testid="dashboard-open-receivables">
+                    {formatMoney(stats.openReceivables, displayUnit)}
+                  </p>
+                </div>
+                <div className="bg-white p-4 rounded-2xl border border-slate-200/60 shadow-xs">
+                  <span className="text-slate-400 text-[10px] font-bold">وصول قطعی نشده / تطبیق‌نشده قدیمی</span>
+                  <p className="text-sm font-black text-slate-700 mt-1" data-testid="dashboard-legacy-unreconciled">
+                    {formatMoney(stats.legacyUnreconciled, displayUnit)}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Future Pre-Orders Section (Grouped by target date) */}
             {(() => {
