@@ -593,13 +593,24 @@ async function verifyWorkspaceTabNavigation(page, name) {
   await reportsTab.click();
   const closeOthers = page.getByRole('button', { name: 'بستن سایر تب‌ها', exact: true });
   const closeOthersCancelledPromise = page.waitForEvent('dialog', { timeout: 15000 });
-  await closeOthers.click();
+  // A native confirm blocks the page; trigger it without awaiting the Playwright
+  // locator click, then resolve the dialog before awaiting the click promise.
+  const closeOthersCancelledClick = page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')]
+      .find((candidate) => (candidate.textContent || '').trim() === 'بستن سایر تب‌ها');
+    if (!button) return false;
+    button.click();
+    return true;
+  });
   const closeOthersCancelledDialog = await closeOthersCancelledPromise;
   if (!closeOthersCancelledDialog.message().includes('پیش‌نویس')) {
     await closeOthersCancelledDialog.dismiss();
     throw new Error(`${name}: close-other confirmation did not explain draft deletion.`);
   }
   await closeOthersCancelledDialog.dismiss();
+  if (!(await closeOthersCancelledClick)) {
+    throw new Error(`${name}: could not trigger close-other cancellation confirmation.`);
+  }
   const draftsAfterCloseOthersCancel = await page.evaluate((adminUserId) => {
     const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
     return [baseKey, `${baseKey}:pos-2`].every((key) => window.sessionStorage.getItem(key) !== null);
@@ -609,9 +620,18 @@ async function verifyWorkspaceTabNavigation(page, name) {
   }
 
   const closeOthersAcceptedPromise = page.waitForEvent('dialog', { timeout: 15000 });
-  await closeOthers.click();
+  const closeOthersAcceptedClick = page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')]
+      .find((candidate) => (candidate.textContent || '').trim() === 'بستن سایر تب‌ها');
+    if (!button) return false;
+    button.click();
+    return true;
+  });
   const closeOthersAcceptedDialog = await closeOthersAcceptedPromise;
   await closeOthersAcceptedDialog.accept();
+  if (!(await closeOthersAcceptedClick)) {
+    throw new Error(`${name}: could not trigger close-other acceptance confirmation.`);
+  }
   const leftoverDrafts = await page.evaluate((adminUserId) => {
     const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
     return [baseKey, `${baseKey}:pos-2`, `${baseKey}:pos-3`].filter((key) => window.sessionStorage.getItem(key) !== null);
