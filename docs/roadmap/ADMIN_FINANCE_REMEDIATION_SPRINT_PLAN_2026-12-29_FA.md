@@ -1,3 +1,26 @@
+# اصلاح اولویت و وضعیت Sprint — ۳۱ دسامبر ۲۰۲۶
+
+## Security blocker #478
+- Dependency trace: `@google/genai@2.10.0` → `ws@^8.18.0`.
+- `ws@8.23.2` candidate رد شد: npm audit در exact-head CI هنوز High برای بازه تا 8.23.3 گزارش کرد.
+- Candidate فعلی `ws@8.23.4` در PR #480، head `9463894bf54454aa9fe68af25b24d5a6794fbafd`.
+- Dedicated verifier #52930416020: PASS برای zero advisories، npm ci، typecheck، unit، production build و production audit. Backend Quality و Browser E2E هنوز در حال اجرا هستند.
+- #478 تا تکمیل همه gateها باز می‌ماند.
+
+## POS UI regression #474 / PR #476
+- ریشه assertion مشخص شد: API مقدار enum برابر `pending` برمی‌گرداند؛ `unpaid` اصلاً عضو PaymentStatus enum نیست. قرارداد مالی همچنان deferred + zero paid + full remaining + no receipt/allocation/payment link است.
+- ریشه overlay مشخص شد: بعد از ثبت موفق سفارش، ThermalInvoice preview عمداً باز می‌شود؛ E2E آن را نمی‌بست. Close action اکنون accessible label دارد و در finally تست به‌صورت deterministic بسته می‌شود.
+- PR #476 head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; Backend Quality و Browser E2E تازه در حال اجرا هستند.
+- تا PASS کامل Chromium و Firefox، #474 پذیرفته نشده است.
+
+## Priority
+1. تکمیل CI دقیق PR #480؛ سپس پذیرش/ادغام امنیتی.
+2. تکمیل CI دقیق PR #476 پس از لحاظ‌کردن نسخه امن dependency؛ رفع هر regression باقی‌مانده.
+3. #357 / #378 / #382، سپس #192 و گیت #33.
+Production FROZEN / NO TOUCH؛ Staging dispatch همچنان به gate مالک Cron و approval exact-SHA نیاز دارد.
+
+---
+
 # وضعیت مرجع و اولویت اجرایی — ۳۱ دسامبر ۲۰۲۶
 
 > این بخش مرجع زنده و جایگزین Snapshotهای قدیمی‌تر همین فایل است. قبل از هر اقدام، وضعیت واقعی GitHub و CI دوباره بررسی شود.
