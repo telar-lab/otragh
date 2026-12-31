@@ -3138,6 +3138,18 @@ async function verifyCustomerOtpLogin(browserName, browserType) {
   }
 }
 
+function sanitizePageErrorForLog(message) {
+  return String(message || 'unknown-page-error')
+    .replace(/https?:\\/\\/[^\\s)]+/gi, '[url]')
+    .replace(/\\bBearer\\s+[^\\s]+/gi, 'Bearer [redacted]')
+    .replace(/\\b[A-Za-z0-9_-]{24,}\\b/g, '[opaque-value]')
+    .replace(/\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b/g, '[email]')
+    .replace(/\\b09\\d{9}\\b/g, '[phone]')
+    .replace(/[?&](?:token|key|code|otp|session|signature)=[^&\\s]+/gi, '[redacted-query]')
+    .replace(/\\s+/g, ' ')
+    .slice(0, 160);
+}
+
 async function captureFailureScreenshot(page, browserName) {
   if (!captureFailureScreenshots) return;
   await mkdir('artifacts/e2e', { recursive: true });
@@ -3422,6 +3434,7 @@ async function runBrowser(name, browserType) {
         scenario: 'uncaught-page-error',
         count: pageErrors.length,
         categories,
+        sanitizedMessages: pageErrors.map(sanitizePageErrorForLog),
       }));
       throw new Error(`${name}: SPA emitted uncaught page errors.`);
     }
