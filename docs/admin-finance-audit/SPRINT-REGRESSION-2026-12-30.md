@@ -5,7 +5,7 @@
 - Develop product merge HEAD: `42effe585765f8fae705c7009cb7c8393769f1ba` (PR #484 merged).
 - PR #484: Reorder fail-closed hardening. Exact PR-head Backend Quality #52936397573 PASS; Local Browser E2E #52936397994 PASS in Chromium and Firefox, including unavailable-option negative case, immutable source invoice snapshot, no partial order and fixture restoration.
 - Post-merge Develop Backend Quality #52937015231 PASS (28 gates); trusted Staging Admin Auth #52937015318 PASS (authentication only).
-- Post-merge Local Browser #52937015311 FAIL at the final Firefox uncaught-page-error guard after all recorded functional scenarios passed in both browsers. PR #485 adds bounded sanitized error-message diagnostics without suppressing errors. On PR #485 head `c264fb0cb495ee36fdba27f110310ba8c00e23a9`: Backend Quality #52941985562 PASS; harness syntax validation #52941985555 PASS; Browser E2E #52941985587 is the remaining in-progress gate at this snapshot.
+- PR #485 merged at `52d4f69ac74219058a4d2e26a807f0b399736579`; exact-head Backend Quality #52942923384 PASS, full Browser E2E #52942923287 PASS in Chromium/Firefox, and Staging harness validation #52942923288 PASS. Post-merge Develop checks on exact SHA `52d4f69ac74219058a4d2e26a807f0b399736579`: Backend Quality #52943607391 PASS (28/28), full Browser E2E #52943607469 PASS in Chromium/Firefox with zero independent failures, and trusted Staging Admin Auth #52943607421 PASS (authentication only). The earlier Firefox AbortError did not reproduce on the instrumented rerun; no suppression or test weakening was introduced.
 - Sprint 0 remains **IN PROGRESS / NOT ACCEPTED**:
   - #357 OPEN: #484 hardening merged; remaining edge cases include deleted/archived customer/item/option, version conflicts and full contract coverage.
   - #378 OPEN: Local Reorder positive/negative scenarios PASS; Staging business/fulfillment acceptance pending official version alignment.
@@ -39,7 +39,7 @@
 | Staging Admin Auth | trusted Develop #52937015318 PASS | Auth only; not behavioral acceptance | AUTH PASS ONLY |
 | Official Staging release | no package dispatch/deploy; Develop vs Staging DIVERGED 990/143 | fresh Cron screenshot + exact-SHA approval + official workflow + synthetic QC required | BLOCKED |
 
-**Latest browser diagnostic:** PR #485 head `16395b4289541ba8b3f98cbed221a15af18f140b` adds redacted error name/message/stack/path. Browser run #52942923287 is pending at this snapshot; do not suppress AbortError or claim full Browser PASS until the cause is understood and the full suite passes in both browsers.
+**Latest browser diagnostic:** PR #485 merged; exact-head Browser #52942923287 and post-merge Develop Browser #52943607469 PASS in Chromium/Firefox with zero independent failures. The previous AbortError did not reproduce on the instrumented rerun; error guard remains active.
 
 **Safety:** no Production operation, real payment/SMS, Staging deployment, manual migration, Cron edit or secret/config change. Production remains FROZEN / NO TOUCH.
 
