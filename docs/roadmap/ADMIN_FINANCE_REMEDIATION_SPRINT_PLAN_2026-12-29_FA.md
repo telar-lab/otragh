@@ -1,3 +1,23 @@
+# وضعیت نهایی تغییرات اجراشده — ۳۱ دسامبر ۲۰۲۶
+
+## موارد تکمیل‌شده
+- امنیت npm: PR #480 با commit `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6` ادغام شد؛ ws@8.23.4 در Develop؛ Issue #478 CLOSED. npm verifier، advisory inventory، Backend Quality، MySQL/InnoDB و Browser E2E همگی PASS.
+- POS UI: PR #481 با commit `43c13db9a0c203456b357064e1a197d9e7ac5752` ادغام شد؛ Issue #474 CLOSED. Backend Quality، Browser E2E در Chromium/Firefox و Staging Auth روی exact PR head PASS.
+- تست‌های post-merge روی Develop exact SHA `43c13db9a0c203456b357064e1a197d9e7ac5752`: Backend Quality #52931818137، Browser E2E #52931818118 و Staging Auth #52931818156 در آخرین بررسی IN_PROGRESS هستند.
+
+## موارد باز Sprint 0
+- #357: Reorder edge cases.
+- #378: Staging version-aligned acceptance.
+- #382: Staging mock-data acceptance.
+- #192: ماتریس کامل workflowهای بحرانی.
+- #33: release/QC رسمی Staging، نیازمند تصویر تازه Cron از مالک و approval exact-SHA.
+Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED تا تکمیل موارد بالا.
+
+## Continuity
+PR #477 تنها PR مستندات باز است؛ شش سند مرجع در branch آن همگام شده‌اند. CI باید روی آخرین head بعد از این تغییرات دوباره PASS شود. Production FROZEN / NO TOUCH.
+
+---
+
 # وضعیت مرجع Sprint — ۳۱ دسامبر ۲۰۲۶ (رفع امنیت ادغام شد)
 
 ## Security #478
