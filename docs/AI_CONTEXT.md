@@ -13,11 +13,11 @@
 - PR #493 merged: MenuItem update/archive is serialized against POS order creation; stale-version update returns HTTP 409 and update after archive returns 404. Exact-head Backend (527 tests / 3,378 assertions), Chromium/Firefox Browser E2E, and post-merge checks passed.
 - PR #494 merged: physically deleted Customer/MenuItem records are rejected before Order/Payment side effects. Exact-head Backend: 529 tests / 3,388 assertions; npm audit high=0, critical=0; Chromium/Firefox Browser E2E passed.
 - PR #497 merged at `444e677279253ba95dfa3a80fe1f650b893278f7`: POS draft close confirmation, cancel-preserves-draft, accepted close removes only the intended draft, final-POS-tab cleanup clears orphaned drafts and resets the shared form/instance owner, and Reorder E2E cleanup closes POS tabs before route navigation. Exact-head Backend Quality run #52959701331, Chromium/Firefox Browser E2E #52959701209, and PR-safe Staging harness #52959701291 passed. Credentialed Staging Auth was skipped.
-- Post-merge Develop Backend Quality #52961890222 and Browser E2E #52961890232 were still running at the last verified refresh; do not claim post-merge validation complete until both finish.
+- Post-merge Develop Backend Quality #52961890222 PASS and Local Browser E2E #52961890232 PASS on exact merge SHA `444e677279253ba95dfa3a80fe1f650b893278f7`.
 
 ## Open work and acceptance
 - PR #488 is CLOSED as superseded by PR #497; it was not merged.
-- PR #495 documentation snapshot is stale (based on prior Develop); refresh from current HEAD before merging.
+- PR #495 documentation snapshot is CLOSED as superseded; PR #498 is the current continuity-doc PR, based on this merge SHA.
 - Issue #269 remains OPEN. Source audit confirms the 12-tab cap, 7-day workspace TTL, 12-hour POS-draft TTL, malformed/expired-state fallback and best-effort storage exception handling already exist. Remaining work: E2E proof that successful submit clears only the active draft while preserving another instance, broader duplicate non-POS sections, and Staging QC.
 - Issue #357 local code/test slice is complete through PRs #493/#494; keep open while child #378 Staging acceptance remains pending.
 - Issue #378: Staging acceptance pending.
