@@ -545,25 +545,82 @@ async function verifyWorkspaceTabNavigation(page, name) {
     await assertRestoredDraft(draft, `switch to ${draft.tabId}`);
   }
 
-  // Close the temporary POS tabs so later checks start from the dashboard only.
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const closed = await page.evaluate(() => {
-      const close = [...document.querySelectorAll('button')].find((item) => (item.getAttribute('aria-label') || '').startsWith('بستن تب ثبت سفارش جدید'));
+  // Closing a POS tab with a non-empty draft must warn first. Dismissal
+  // preserves both the tab and its persisted draft; acceptance clears only it.
+  const closeThirdPosTab = async (accept) => {
+    const dialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
+    const clickPromise = page.evaluate(() => {
+      const close = [...document.querySelectorAll('button')].find((item) => (
+        (item.getAttribute('aria-label') || '').startsWith('بستن تب ثبت سفارش جدید')
+        && (item.getAttribute('aria-label') || '').includes('(۳)')
+      ));
       if (!close) return false;
       close.click();
       return true;
     });
-    if (!closed) break;
-    await page.waitForTimeout(300);
+    const dialog = await dialogPromise;
+    if (!dialog.message().includes('پیش‌نویس')) {
+      await dialog.dismiss();
+      throw new Error(`${name}: POS tab close confirmation did not explain draft deletion.`);
+    }
+    if (accept) await dialog.accept();
+    else await dialog.dismiss();
+    if (!(await clickPromise)) throw new Error(`${name}: could not click the third POS tab close control.`);
+  };
+
+  await closeThirdPosTab(false);
+  const draftsAfterCloseCancel = await page.evaluate((adminUserId) => {
+    const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+    return [baseKey, `${baseKey}:pos-2`, `${baseKey}:pos-3`]
+      .map((key) => window.sessionStorage.getItem(key) !== null);
+  }, adminUserId);
+  if (draftsAfterCloseCancel.some((exists) => !exists)) {
+    throw new Error(`${name}: dismissing POS close confirmation discarded a draft.`);
   }
-  await page.evaluate(() => { window.history.replaceState({}, '', '/admin'); });
+
+  await closeThirdPosTab(true);
+  const draftsAfterCloseAccept = await page.evaluate((adminUserId) => {
+    const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+    return [baseKey, `${baseKey}:pos-2`, `${baseKey}:pos-3`]
+      .map((key) => window.sessionStorage.getItem(key) !== null);
+  }, adminUserId);
+  if (!draftsAfterCloseAccept[0] || !draftsAfterCloseAccept[1] || draftsAfterCloseAccept[2]) {
+    throw new Error(`${name}: accepting one POS tab close did not clear only the selected draft.`);
+  }
+
+  // Close-other must also warn; cancellation keeps every remaining POS draft.
+  const reportsTab = page.getByRole('button', { name: 'داشبورد و گزارشات', exact: true }).last();
+  await reportsTab.click();
+  const closeOthers = page.getByRole('button', { name: 'بستن سایر تب‌ها', exact: true });
+  const closeOthersCancelledPromise = page.waitForEvent('dialog', { timeout: 15000 });
+  await closeOthers.click();
+  const closeOthersCancelledDialog = await closeOthersCancelledPromise;
+  if (!closeOthersCancelledDialog.message().includes('پیش‌نویس')) {
+    await closeOthersCancelledDialog.dismiss();
+    throw new Error(`${name}: close-other confirmation did not explain draft deletion.`);
+  }
+  await closeOthersCancelledDialog.dismiss();
+  const draftsAfterCloseOthersCancel = await page.evaluate((adminUserId) => {
+    const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+    return [baseKey, `${baseKey}:pos-2`].every((key) => window.sessionStorage.getItem(key) !== null);
+  }, adminUserId);
+  if (!draftsAfterCloseOthersCancel) {
+    throw new Error(`${name}: dismissing close-other confirmation discarded a POS draft.`);
+  }
+
+  const closeOthersAcceptedPromise = page.waitForEvent('dialog', { timeout: 15000 });
+  await closeOthers.click();
+  const closeOthersAcceptedDialog = await closeOthersAcceptedPromise;
+  await closeOthersAcceptedDialog.accept();
   const leftoverDrafts = await page.evaluate((adminUserId) => {
     const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
     return [baseKey, `${baseKey}:pos-2`, `${baseKey}:pos-3`].filter((key) => window.sessionStorage.getItem(key) !== null);
   }, adminUserId);
   if (leftoverDrafts.length > 0) {
-    throw new Error(`${name}: closing all POS workspace tabs left persisted drafts behind.`);
+    throw new Error(`${name}: accepting close-other left persisted POS drafts behind.`);
   }
+  console.log(JSON.stringify({ browser: name, workspaceDraftCloseWarning: 'passed', cancelPreservesDraft: true, acceptClearsOnlySelectedTab: true, closeOtherWarning: 'passed' }));
+  await page.evaluate(() => { window.history.replaceState({}, '', '/admin'); });
 
   console.log(JSON.stringify({
     browser: name,
