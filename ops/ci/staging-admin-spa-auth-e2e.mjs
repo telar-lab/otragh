@@ -3163,6 +3163,7 @@ async function runBrowser(name, browserType) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];
+  const pageErrorDetails = [];
   const independentScenarioErrors = [];
   const runTableScrollerCheck = async (viewport, region, options) => {
     try {
@@ -3174,7 +3175,15 @@ async function runBrowser(name, browserType) {
     }
   };
 
-  page.on('pageerror', (error) => pageErrors.push(error.message.slice(0, 240)));
+  page.on('pageerror', (error) => {
+    pageErrors.push(error.message.slice(0, 240));
+    pageErrorDetails.push({
+      name: error.name,
+      message: error.message,
+      stack: error.stack || '',
+      path: (() => { try { return new URL(page.url()).pathname; } catch { return '[unknown-path]'; } })(),
+    });
+  });
 
   try {
     // Open the protected route directly; the SPA must preserve the requested
@@ -3435,6 +3444,12 @@ async function runBrowser(name, browserType) {
         count: pageErrors.length,
         categories,
         sanitizedMessages: pageErrors.map(sanitizePageErrorForLog),
+        details: pageErrorDetails.map((detail) => ({
+          name: sanitizePageErrorForLog(detail.name),
+          message: sanitizePageErrorForLog(detail.message),
+          stack: sanitizePageErrorForLog(detail.stack.split('\\n').slice(0, 5).join(' | ')),
+          path: detail.path,
+        })),
       }));
       throw new Error(`${name}: SPA emitted uncaught page errors.`);
     }
