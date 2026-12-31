@@ -1,8 +1,8 @@
 # Staging release handoff — current branch refs 2026-12-31
 
-- Develop HEAD after docs-only merge: `3e842f1d8b5d97e9db2fb1162d3b99f550000496`.
+- Last product-code SHA: `43c13db9a0c203456b357064e1a197d9e7ac5752`; resolve current Develop branch HEAD live because documentation-only merges advance it.
 - Last product-code SHA: `43c13db9a0c203456b357064e1a197d9e7ac5752`; post-merge Backend Quality, Browser E2E and Staging Auth all PASS.
-- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; DIVERGED 989 ahead / 143 behind; merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; last observed before this docs PR: DIVERGED 989 ahead / 143 behind; merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
 - Security #478 and POS UI #474 closed; PR #480/#481 merged; ws@8.23.4.
 - PR #483 corrects current branch-head references in docs. Staging release still requires fresh owner Cron screenshot, official workflow, exact-SHA approval and behavioral QC. No dispatch/deployment occurred.
 - Production FROZEN / NO TOUCH.
