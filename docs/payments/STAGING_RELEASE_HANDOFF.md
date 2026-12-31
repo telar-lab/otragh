@@ -1,3 +1,22 @@
+# Authoritative execution snapshot — 2026-12-31
+
+> This block is the current operating snapshot. Older dated entries below are preserved as audit history and must not override this section. Always refresh GitHub branch/PR/Actions state before execution.
+
+- Develop product merge HEAD: `42effe585765f8fae705c7009cb7c8393769f1ba` (PR #484 merged).
+- PR #484: Reorder fail-closed hardening. Exact PR-head Backend Quality #52936397573 PASS; Local Browser E2E #52936397994 PASS in Chromium and Firefox, including unavailable-option negative case, immutable source invoice snapshot, no partial order and fixture restoration.
+- Post-merge Develop Backend Quality #52937015231 PASS (28 gates); trusted Staging Admin Auth #52937015318 PASS (authentication only).
+- Post-merge Local Browser #52937015311 FAIL at the final Firefox uncaught-page-error guard after all recorded functional scenarios passed in both browsers. PR #485 adds bounded sanitized error-message diagnostics without suppressing errors. On PR #485 head `c264fb0cb495ee36fdba27f110310ba8c00e23a9`: Backend Quality #52941985562 PASS; harness syntax validation #52941985555 PASS; Browser E2E #52941985587 is the remaining in-progress gate at this snapshot.
+- Sprint 0 remains **IN PROGRESS / NOT ACCEPTED**: #357 edge cases open; #378 local Reorder PASS but Staging acceptance pending; #382 local retry/concurrency PASS but Staging acceptance pending; #192 full suite needs clean post-merge browser PASS; #33 official Staging release/QC not run.
+- #269 OPEN: multi-POS tabs, independent restore and closed-tab cleanup have E2E evidence; successful-submit cleanup, storage TTL/cap/corruption/fallback, broader workspace duplication and Staging acceptance remain.
+- Sprint 1 #372 OPEN; RBAC architecture/business ownership groundwork is not complete route-level runtime enforcement. Parent audit #352 remains OPEN.
+- Financial sequence: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368. Later: #366/#374 and #358/#359; then #370/#369; #371 platform readiness; #352 final Admin UX and acceptance.
+- Develop vs `deploy/staging`: DIVERGED, Develop 990 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. Never merge histories or broad-cherry-pick.
+- No current percentage is published: prior weighting snapshots are stale and no approved current denominator exists. Report per workstream and acceptance evidence instead.
+- No Staging dispatch/deployment, business/payment mutation, migration, Cron/secret/config change, real payment/SMS or Production operation. Production and `deploy/production` remain **FROZEN / NO TOUCH**.
+- Staging release requires fresh owner screenshot of exact live backend poll/deploy Cron command and original schedule, official artifact/workflow path, explicit exact-SHA approval, and deterministic synthetic behavioral QC. Auth smoke is not business acceptance.
+
+---
+
 # Staging release handoff — وضعیت جاری ۳۱ دسامبر ۲۰۲۶
 
 - Develop: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
