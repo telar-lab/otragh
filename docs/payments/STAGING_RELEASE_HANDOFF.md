@@ -1,3 +1,11 @@
+# Staging release handoff — 2026-12-31 progress update
+
+- PR #476 full Local Browser E2E #52930305446 PASS in Chromium and Firefox on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; its Backend Quality #52930305381 failed only the npm production audit due to ws@8.23.1.
+- PR #480 candidate ws@8.23.4: dedicated npm verifier, advisory inventory and Backend Quality PASS; its own Browser E2E #52930415917 still in progress.
+- No Staging dispatch/deployment occurred. Existing Cron owner screenshot and exact-SHA release gates remain mandatory. Production FROZEN / NO TOUCH.
+
+---
+
 # Release handoff correction — 2026-12-31
 
 - Security PR #480 proposes `ws@8.23.4`. Dedicated npm verification #52930416020 PASS on exact head `9463894bf54454aa9fe68af25b24d5a6794fbafd`; full Backend Quality and Browser E2E still pending.
