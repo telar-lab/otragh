@@ -31,6 +31,29 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->seed(SalesChannelSeeder::class);
     }
 
+    public function test_pos_order_rejects_archived_customer_without_creating_an_order(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create([
+            'archived_at' => now('UTC'),
+        ]);
+        $item = MenuItem::factory()->create(['price' => 80_000]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-archived-customer-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['customer_id']);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_pos_order_replays_prefixed_idempotency_key_without_duplicate_order(): void
     {
         $admin = User::factory()->admin()->create();
