@@ -59,11 +59,11 @@ test('reorder and POS draft preserve item option snapshots through the API bound
 
 
 test('reorder blocks archived customers before mutating the destination POS draft', () => {
-  assert.match(customerApiSource, /archivedAt: c\\.archived_at \\?\\? null/);
+  assert.ok(customerApiSource.includes('archivedAt: c.archived_at ?? null'));
   const archivedGuard = handler.indexOf('if (reorderCust.archivedAt)');
   const cartMutation = handler.indexOf('setPosCart(reordered)');
   assert.ok(archivedGuard >= 0 && archivedGuard < cartMutation, 'archived customer must be rejected before destination draft mutation');
-  assert.match(handler, /fetchAdminCustomer\\(reorderContext\\.customerId\\)/);
+  assert.ok(handler.includes('fetchAdminCustomer(reorderContext.customerId)'));
 });
 
 test('reorder refuses to silently omit deleted, unavailable or non-replayable source lines', () => {
