@@ -1639,7 +1639,8 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     if (
       Number(persistedOrder?.customer_id) !== customerId
       || persistedOrder?.settlement_terms !== 'deferred'
-      || persistedOrder?.payment_status !== 'unpaid'
+      || persistedOrder?.payment_status !== 'pending'
+      || persistedOrder?.payment_reconciliation_required !== false
       || ['online', 'card_to_card'].includes(persistedOrder?.payment_method)
       || Number(persistedOrder?.paid_amount) !== 0
       || Number(persistedOrder?.remaining_amount) !== Number(persistedOrder?.total_amount)
@@ -1698,6 +1699,19 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
   } catch (error) {
     scenarioError = error instanceof Error ? error : new Error(String(error));
   } finally {
+    try {
+      const invoiceCloseButton = page.getByRole('button', {
+        name: 'بستن پیش‌نمایش فاکتور',
+        exact: true,
+      });
+      if (await invoiceCloseButton.count()) {
+        await invoiceCloseButton.click({ timeout: 5000 });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      cleanupErrors.push('invoice-modal: ' + message.slice(0, 250));
+    }
+
     if (!customerId) {
       const recoveredCustomer = await readCustomerByPhone();
       if (recoveredCustomer?.id) {
