@@ -1,5 +1,12 @@
 # Changelog — وضعیت مرجع 2026-12-31
 
+### Issue #363 (بخش اول) — وضعیت «پرداخت جزئی» بر اساس دفترکل
+- enum `PaymentStatus` مقدار `partially_paid` گرفت و `Order::effectivePaymentStatus()` اکنون از مجموع Paymentهای `paid` در برابر `total_amount` مشتق می‌شود: صفر = وضعیت قبلی، کمتر از مبلغ فاکتور = `partially_paid`، مساوی یا بیشتر = `paid`.
+- `Order::isInvoiceEditable()` برای هر فاکتور دارای پرداخت قطعی (حتی جزئی) قفل مالی را حفظ می‌کند؛ هیچ Payment تاریخی بازنویسی نمی‌شود.
+- UI: برچسب «پرداخت جزئی» در `PaymentStatusBadge` و `paymentStatusLabel`؛ فاکتور جزئی هیچ دکمهٔ پرداخت/بررسی اضافه ندارد.
+- تست‌ها: `backend/tests/Feature/Admin/PartialPaymentStatusTest.php` و `src/partialPaymentStatus.test.ts`.
+- گزارش‌های فروش/وصول وجه و بستن شیفت (بندهای دیگر #363) همچنان باز است.
+
 ### Issue #83 (ادامه) — ادامه پرداخت از حساب مشتری با نشست فعال تازه
 - `PaymentService::canContinuePayment` وضعیت `can_continue_payment` را برای سفارش‌های آنلاین دارای Payment فعال قابل‌استفاده تعیین می‌کند.
 - این فیلد به `GET /api/v1/orders`، `GET /api/v1/orders/{order}` و `GET /api/v1/orders/{order}/payment-status` اضافه شد.

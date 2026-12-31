@@ -384,6 +384,7 @@ export type PaymentStatus =
   | 'pending'
   | 'redirected'
   | 'processing'
+  | 'partially_paid'
   | 'paid'
   | 'failed'
   | 'cancelled'

@@ -26,6 +26,7 @@ export function normalizePaymentStatus(raw?: string | null): PaymentStatus {
     case 'unpaid':
     case 'pending':
     case 'processing':
+    case 'partially_paid':
     case 'paid':
     case 'failed':
     case 'cancelled':
