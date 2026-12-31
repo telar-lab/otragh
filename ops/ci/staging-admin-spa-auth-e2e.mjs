@@ -1249,7 +1249,7 @@ async function verifyPosReorder(page, browserName) {
         const posTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
         if (await posTabs.count() === 0) break;
     
-        await posTabs.last().click();
+        await posTabs.last().locator('button').first().click();
         const activeCloseButton = page.locator(
           '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
         );
@@ -2129,7 +2129,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       exact: true,
     });
     if (await invoiceCloseButton.count()) await invoiceCloseButton.click();
-    await page.locator('[role="tab"]').filter({ hasText: '(۱)' }).getByRole('button').click();
+    await page.locator('[role="tab"]').filter({ hasText: '(۱)' }).locator('button').first().click();
     await page.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
     await page.locator('p').filter({ hasText: itemName }).last().waitFor({ state: 'visible', timeout: 15000 });
     const restoredOtherDraft = await page.evaluate((adminUserId) => {
@@ -2159,7 +2159,7 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     if (await remainingPosTabs.count() !== 1) {
       throw new Error(browserName + ': closing the preserved POS instance did not leave exactly one POS tab.');
     }
-    await remainingPosTabs.last().click();
+    await remainingPosTabs.last().locator('button').first().click();
     await page.locator(
       '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
     ).click();
