@@ -1,3 +1,41 @@
+# Authoritative continuation — 2026-12-31 (latest verified Develop and CI state)
+
+> This block supersedes older snapshots below. Re-check live GitHub Actions before claiming a running gate is complete.
+
+## Repository / release boundaries
+- Repository: `telar-lab/otragh`; active product branch: `develop`.
+- Current Develop HEAD: `7432fff485c704b17652cee5f94faa97ad7bcf55` (PR #493 merge).
+- Production and `deploy/production`: FROZEN / NO TOUCH.
+- No Staging deployment, migration, Cron/secret/config change, real payment/SMS, or Production data operation was performed in this continuation.
+- PR validation now runs the Staging-auth harness without credentials; the credentialed Staging Auth job is skipped on PR. After PR #492, the push-triggered credentialed Staging Admin Auth run was removed; only an explicit `workflow_dispatch` can run it. Do not dispatch it without the formal release gate and owner authorization.
+
+## Confirmed merged product changes
+- PR #487 merged at `8319bbb22d179ac193f8e748852168b6f08b5d02`: archived-customer/catalog safety, transactional row locks, and no Order/Payment side effects for archived customer/item/deleted option regressions. Exact-head and post-merge Backend/Browser gates passed.
+- PR #493 merged at `7432fff485c704b17652cee5f94faa97ad7bcf55`: serialize MenuItem update/archive against POS order creation; stale version update returns HTTP 409; update after archive returns 404. Exact PR-head Backend Quality #52956193206 (527 tests / 3,378 assertions) and Browser E2E #52956193201 passed; post-merge Backend #52956957572 and Browser #52956957646 also passed.
+- PR #492 merged: remove automatic push-triggered credentialed Staging Admin Auth E2E. PR-safe harness remains; the real Staging auth job is skipped on PR.
+
+## Open PR #494 — deleted entity Reorder regressions / Issue #357
+- PR #494 head: `c27522653cd09654c0139fcce3311a6890aab013`.
+- Adds explicit deleted-customer and physically deleted MenuItem rejection tests, with no Order/Payment side effects. These cases are distinct from archived records already covered by #487.
+- Exact-head Backend Quality #52957798264 PASS: 529 backend tests / 3,388 assertions; MySQL/InnoDB gates and Production dependency audit pass (high=0, critical=0).
+- Browser E2E #52957798263 was IN_PROGRESS at this snapshot. #357 remains OPEN until Browser E2E passes and review confirms the original Reorder contract. #378 Staging acceptance remains separately PENDING under release gate #33.
+
+## Open PR #488 — POS draft close warning / Issue #269
+- Latest diagnostic head: `ca72b1e94dcb339e21e4861c37b26dfcef93096f`; previous head `9dd5a8f228bf394ba0eb2cb8ae4f910cbd0adb85`.
+- Backend Quality on previous head #52957496737 PASS: 527 backend tests / 3,378 assertions; Production npm audit high=0 / critical=0. Latest-head Backend #52958186047 is running.
+- Previous Browser run #52957496634 FAIL in Chromium and Firefox. The new close-warning flow and multi-POS tab switching/restore passed. The Reorder cleanup still leaves the legacy first-instance storage key `otragh:admin:pos-draft:v1:1`; the following invoice scenario restores the stale required option and receives HTTP 422. This is a confirmed state leak, not a validation rule to relax.
+- Latest head #52958185995 adds per-close diagnostics (remaining POS tab labels and draft-key names after each close) to establish whether the key is not cleared by the close handler or is recreated by a later effect. This exact-head Browser run was IN_PROGRESS at this snapshot.
+- Do not blanket-clear storage in the test harness or weaken the 422 assertion. Use per-close evidence to fix the owning cleanup/effect, then prove a new POS instance has an empty cart and no inherited draft in Chromium and Firefox.
+- PR Staging harness validation #52958185979 passed without Staging credentials; the credentialed Staging auth job was skipped.
+
+## Sprint / acceptance state
+- Sprint 0 and umbrella #192: IN PROGRESS / NOT ACCEPTED.
+- #357: OPEN pending PR #494 Browser E2E and review; #378 Staging acceptance still pending.
+- #269: OPEN; PR #488 is not accepted while the legacy draft key and 422 persist.
+- #33: official Staging package/deployment/QC remains blocked by owner/release gates, including the fresh owner screenshot of the exact live Staging backend poll/deploy Cron command and original schedule.
+- Keep production frozen; do not treat local CI or auth-only checks as Staging business acceptance.
+
+---
 # Current authoritative handoff — 2026-12-31
 
 - Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
