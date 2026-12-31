@@ -1244,7 +1244,28 @@ async function verifyPosReorder(page, browserName) {
   }));
 
   const closeButton = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).first();
-  await closeButton.click().catch(() => {});
+  if (await closeButton.count()) {
+    // The Reorder scenario intentionally leaves a non-empty draft. Since tab
+    // close now warns before discarding it, the E2E cleanup must explicitly
+    // accept that warning instead of allowing Playwright to auto-dismiss it.
+    const closeDialogPromise = page.waitForEvent('dialog', { timeout: 10000 });
+    const closeClickPromise = closeButton.evaluate((button) => {
+      button.click();
+      return true;
+    });
+    const closeDialog = await closeDialogPromise;
+    if (!closeDialog.message().includes('پیش‌نویس')) {
+      await closeDialog.dismiss();
+      throw new Error(`${browserName}: Reorder cleanup close confirmation did not explain draft deletion.`);
+    }
+    await closeDialog.accept();
+    if (!(await closeClickPromise)) {
+      throw new Error(`${browserName}: Reorder cleanup could not trigger POS tab close.`);
+    }
+    await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((button) => (
+      (button.getAttribute('aria-label') || '').startsWith('بستن تب ثبت سفارش جدید')
+    )), null, { timeout: 10000 });
+  }
 
   return {
     customerId: Number(customer.id),
