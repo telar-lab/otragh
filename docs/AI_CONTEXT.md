@@ -1,3 +1,15 @@
+# Latest canonical state — 2026-12-31 (security merge complete)
+
+- Security remediation [PR #480](https://github.com/telar-lab/otragh/pull/480) MERGED; merge commit `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`. Develop lockfile read-back confirms `ws@8.23.4`, exact npm registry tarball and integrity.
+- Issue #478 CLOSED after all exact-head checks: npm verifier #52930416020 PASS, advisory inventory #52930415895 PASS, Backend Quality #52930415913 PASS, Browser E2E #52930415917 PASS in Chromium and Firefox. Four advisories addressed.
+- Old PR #476 CLOSED as superseded. Its previous head Browser E2E #52930305446 passed Chromium/Firefox with zero independent failures, but Backend Quality failed only because that head still used ws@8.23.1.
+- Authoritative POS follow-up is [PR #481](https://github.com/telar-lab/otragh/pull/481), head `4fedbe0e1595b69fe8fb3f9db07dd07765a7a823`, based on secure Develop. Backend Quality #52931152971 and Browser E2E #52931152963 are running; Staging Admin Auth #52931152965 is queued.
+- Documentation PR #477 remains OPEN; latest Backend Quality #52930963891 is running on its updated branch. Do not merge until exact-head gates finish.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED until #481 full gates and remaining staging acceptance are complete.
+- Production FROZEN / NO TOUCH. No Staging deployment, Cron changes, migrations or real payment/SMS operations.
+
+---
+
 # CI progress correction — 2026-12-31
 
 - PR #476 Local Browser E2E #52930305446 PASS on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`: full Chromium and Firefox suites; POS UI invoice creation, Customer Dossier, Invoice SMS and all other independent scenarios PASS; zero independent failures.
