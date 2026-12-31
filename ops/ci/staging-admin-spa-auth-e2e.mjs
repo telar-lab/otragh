@@ -1247,12 +1247,12 @@ async function verifyPosReorder(page, browserName) {
   // document order. The Reorder fixture may have created or focused an
   // independent instance, and the next scenario must start with no POS draft.
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const posTabs = page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' });
+    const posTabs = page.locator('[role="tab"][data-tab-section="pos"]');
     if (await posTabs.count() === 0) break;
 
-    await posTabs.last().click();
+    await posTabs.last().locator('button').first().click();
     const activeCloseButton = page.locator(
-      '[role="tab"][aria-selected="true"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
+      '[role="tab"][aria-selected="true"][data-tab-section="pos"] button[aria-label^="بستن تب ثبت سفارش جدید"]',
     );
     await activeCloseButton.waitFor({ state: 'visible', timeout: 10000 });
 
@@ -1287,16 +1287,43 @@ async function verifyPosReorder(page, browserName) {
     console.log(JSON.stringify({ browser: browserName, scenario: 'pos-reorder-close-progress', attempt, ...closeProgress }));
   }
 
-  const remainingPosTabs = await page.locator('[role="tab"]').filter({ hasText: 'ثبت سفارش جدید' }).count();
+  const remainingPosTabs = await page.locator('[role="tab"][data-tab-section="pos"]').count();
   if (remainingPosTabs > 0) {
     throw new Error(`${browserName}: Reorder cleanup left ${remainingPosTabs} POS workspace tab(s) open.`);
   }
 
-  const residualDraftKeys = await page.evaluate(() => Object.keys(window.sessionStorage).filter((key) => (
-    key.startsWith('otragh:admin:pos-draft:v1:')
-  )));
+  const residualDraftState = await page.evaluate(() => {
+    const relevantKeys = Object.keys(window.sessionStorage).filter((key) => (
+      key.includes('pos-draft') || key.includes('workspace')
+    ));
+    return relevantKeys.map((key) => {
+      const raw = window.sessionStorage.getItem(key);
+      let value = null;
+      try {
+        value = raw ? JSON.parse(raw) : null;
+      } catch {
+        value = null;
+      }
+      if (key.includes('pos-draft')) {
+        return {
+          key,
+          itemRows: Array.isArray(value?.items) ? value.items.map((item) => ({
+            menuItemId: item.menuItemId,
+            quantity: item.quantity,
+            selectedOptionCount: Object.keys(item.selectedOptions || {}).length,
+          })) : [],
+        };
+      }
+      return {
+        key,
+        tabs: Array.isArray(value?.tabs) ? value.tabs.map((tab) => ({ id: tab.id, section: tab.section })) : [],
+        activeTabId: value?.activeTabId || null,
+      };
+    });
+  });
+  const residualDraftKeys = residualDraftState.filter((entry) => entry.key.includes('pos-draft'));
   if (residualDraftKeys.length > 0) {
-    throw new Error(`${browserName}: Reorder cleanup left POS draft storage keys: ${residualDraftKeys.join(', ')}.`);
+    throw new Error(`${browserName}: Reorder cleanup left POS draft state: ${JSON.stringify(residualDraftState)}.`);
   }
 
   // Open a fresh POS instance immediately after Reorder cleanup and assert
