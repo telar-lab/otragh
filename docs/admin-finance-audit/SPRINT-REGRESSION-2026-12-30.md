@@ -7,6 +7,7 @@
 - Post-merge Develop Backend Quality #52937015231 PASS (28 gates); trusted Staging Admin Auth #52937015318 PASS (authentication only).
 - PR #485 merged at `52d4f69ac74219058a4d2e26a807f0b399736579`; exact-head Backend #52942923384, Browser #52942923287 and Staging harness #52942923288 PASS. Post-merge Develop Backend #52943607391 PASS (28/28), Browser #52943607469 PASS Chromium/Firefox with zero independent failures, Staging Admin Auth #52943607421 PASS (auth only); prior Firefox AbortError did not reproduce.
 - PR #487 merged at `8319bbb22d179ac193f8e748852168b6f08b5d02`: archived customers are rejected before POS Order/Payment creation; customer and menu-item rows are locked within POS transaction; archived menu items and deleted option values are rejected. Exact-head Backend #52945071317 PASS (525 tests / 3373 assertions incl. MySQL/InnoDB), Browser #52945071306 PASS Chromium/Firefox. Post-merge Develop Backend #52945696642 and Browser #52945696628 are queued.
+- PR #488 active for #269 at head `0b4c52525f2780a6bba24231f1c2d9cbbef0b303`: confirm before deleting non-empty POS drafts on single close/close-other; cancel preserves state, accept clears only targeted tabs. Includes unit tests and Chromium/Firefox E2E; Backend #52946571194 pending, Browser #52946571186 pending, Staging harness #52946571184 in progress.
 - Sprint 0 remains **IN PROGRESS / NOT ACCEPTED**:
   - #357 OPEN: #484 hardening merged; remaining edge cases include deleted/archived customer/item/option, version conflicts and full contract coverage.
   - #378 OPEN: Local Reorder positive/negative scenarios PASS; Staging business/fulfillment acceptance pending official version alignment.
@@ -43,7 +44,7 @@
 | Staging Admin Auth | trusted Develop #52937015318 PASS | Auth only; not behavioral acceptance | AUTH PASS ONLY |
 | Official Staging release | no package dispatch/deploy; Develop vs Staging DIVERGED 990/143 | fresh Cron screenshot + exact-SHA approval + official workflow + synthetic QC required | BLOCKED |
 
-**Latest browser diagnostic:** PR #485 merged; exact-head and post-merge Browser PASS in Chromium/Firefox. PR #487 exact-head Browser #52945071306 PASS with Reorder and all independent scenarios. Post-merge runs after PR #487 are queued.
+**Latest browser diagnostic:** PR #485 merged; exact-head and post-merge Browser PASS in Chromium/Firefox. PR #487 exact-head Browser #52945071306 PASS; post-merge #52945696628 PASS. PR #488 current Browser #52946571186 is pending for POS draft-close confirmation E2E.
 
 **Safety:** no Production operation, real payment/SMS, Staging deployment, manual migration, Cron edit or secret/config change. Production remains FROZEN / NO TOUCH.
 
