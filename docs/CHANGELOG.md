@@ -1,3 +1,16 @@
+# Changelog — وضعیت مرجع 2026-12-31
+
+- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
+- PR #480 security merged؛ ws@8.23.4؛ Issue #478 CLOSED؛ تمام npm، Backend, MySQL/InnoDB و Browser gates PASS.
+- PR #481 POS UI merged؛ Issue #474 CLOSED؛ Backend Quality، Chromium/Firefox E2E و Staging Auth PASS؛ post-merge Develop Backend Quality/Browser/Auth نیز PASS.
+- PR #482 handoff docs فعال است؛ Backend Quality #52932160899 در حال اجرا.
+- Sprint 0 هنوز IN PROGRESS / NOT ACCEPTED؛ #357/#378/#382/#192/#33 باقی‌اند.
+- Production FROZEN / NO TOUCH؛ هیچ Staging/Production release یا تراکنش واقعی انجام نشده است.
+
+> Entries below this header are historical records and may contain superseded statuses.
+
+---
+
 # Final continuity snapshot — 2026-12-31
 
 - Security PR #480 merged: b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6; Develop locks ws@8.23.4. Issue #478 CLOSED after all exact-head security, Backend Quality, MySQL/InnoDB and Browser checks PASS.
