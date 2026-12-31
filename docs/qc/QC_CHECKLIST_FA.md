@@ -1,3 +1,12 @@
+## وضعیت تازه ماتریس POS-UI-01 — ۳۱ دسامبر ۲۰۲۶
+
+- اجرای کامل Browser E2E در PR #476، run #52930305446، روی Chromium و Firefox PASS شد؛ POS-UI-01A تا H و سناریوهای بعدی Dossier/Invoice SMS در این اجرا بدون failure مستقل گذشتند.
+- اصلاح قرارداد API به payment_status=pending و cleanup پیش‌نمایش فاکتور مؤثر بود.
+- Backend Quality PR #476 فقط به دلیل npm audit روی ws@8.23.1 fail است؛ بعد از ورود dependency امن باید مجدداً اجرا شود.
+- PR #480 با ws@8.23.4: verifier و Backend Quality PASS؛ Browser run #52930415917 هنوز در حال اجراست. وضعیت #474 تا green شدن تمام گیت‌ها NOT ACCEPTED باقی می‌ماند.
+
+---
+
 ## POS-UI-01 — اصلاح انتظار قرارداد و cleanup
 
 - فیلد `payment_status` برای فاکتور deferred با صفر پرداخت و بدون Payment row از enum به مقدار `pending` serialize می‌شود؛ مقدار `unpaid` در PaymentStatus تعریف نشده است.
