@@ -1,3 +1,13 @@
+## Reorder safety hardening — current PR #484
+
+- PR #484 latest head `eb937f8f71d17a00612724a0a3a658938654ca18` is active for #357/#378.
+- New fail-closed behavior aborts before POS draft mutation if any source line/option is unavailable or stock is below the full original quantity; no partial draft and no silent quantity reduction.
+- Historical delivery fee/payment method/coupon are excluded; current store delivery-fee default is loaded with explicit operator confirmation.
+- Negative Browser E2E mutates option availability and price, verifies source invoice snapshot immutability, and expects no partial reorder.
+- Backend Quality #52934472148 and Browser E2E #52934472154 are IN_PROGRESS. #357 remains OPEN; #378 happy path Local PASS, Staging acceptance pending. Not accepted until exact-head gates pass.
+
+---
+
 ## Current regression baseline — 2026-12-31 (branch-head correction)
 
 - Last product-code SHA: `43c13db9a0c203456b357064e1a197d9e7ac5752`. Resolve the current Develop branch HEAD live; docs-only merges advance it.
