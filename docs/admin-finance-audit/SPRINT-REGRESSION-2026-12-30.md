@@ -1,3 +1,24 @@
+## Regression snapshot — 2026-12-31 (merged implementation state)
+
+### Completed / merged
+- SEC-DEP-01: PR #480 merged at `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; ws@8.23.4. Issue #478 CLOSED. Dedicated npm verifier #52930416020, advisory inventory #52930415895, Backend Quality #52930415913 and Browser E2E #52930415917 PASS.
+- POS-UI-01: PR #481 merged at `43c13db9a0c203456b357064e1a197d9e7ac5752`; Issue #474 CLOSED. Backend Quality #52931152971 PASS; Browser E2E #52931152963 PASS in Chromium and Firefox, including POS invoice creation, Dossier and Invoice SMS; Staging Auth #52931152965 PASS.
+- POS API contract: PaymentStatus::Pending serializes as `pending`; deferred/zero-paid/full-remaining/no-receipt invariants remain asserted. ThermalInvoice modal has accessible close action and deterministic E2E cleanup.
+
+### Post-merge verification pending at last refresh
+- Develop exact SHA `43c13db9a0c203456b357064e1a197d9e7ac5752`: Backend Quality #52931818137, Browser E2E #52931818118 and Staging Admin Auth #52931818156 all IN_PROGRESS.
+- Do not mark post-merge verification complete until exact run conclusions are PASS.
+
+### Remaining Sprint 0
+- #357 Reorder edge cases OPEN.
+- #378 Staging acceptance PENDING.
+- #382 Staging mock-data acceptance PENDING.
+- #192 umbrella critical workflow matrix OPEN.
+- #33 formal Staging release/QC OPEN; owner Cron screenshot required.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
+
+---
+
 ## Regression state — 2026-12-31 (security merged)
 
 ### SEC-DEP-01
