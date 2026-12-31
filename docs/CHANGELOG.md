@@ -1,8 +1,15 @@
+## Security verification correction — 2026-12-31
+- Initial patched candidate `ws@8.23.2` was rejected by the dedicated npm audit verifier: npm audit reported `ws` affected through `8.23.3`, with two additional High DoS advisories (GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525).
+- The lockfile candidate is therefore advanced to `ws@8.23.4`, the first release identified as fixing both December 31 advisories, while preserving the `@google/genai` declared range `^8.18.0`.
+- Exact-head clean-install, full audit, Backend Quality, and Chromium/Firefox E2E must all pass before acceptance. No gate suppression.
+
+---
+
 # Changelog — 2026-12-31
 
 ## Security dependency remediation (PR pending)
-- Traced production dependency path: `@google/genai@2.10.0` declares `ws: ^8.18.0`; the root lockfile had resolved `ws@8.23.1`, which is affected by GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr.
-- Updated the locked `ws` artifact to `8.23.2`, the first patched release for both advisories, preserving the existing semver-compatible dependency declaration and peer metadata.
+- Traced production dependency path: `@google/genai@2.10.0` declares `ws: ^8.18.0`; the root lockfile had resolved `ws@8.23.1`, which is affected by GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525.
+- Updated the locked `ws` artifact to `8.23.4`, the patched release covering the December 31 advisory set, preserving the existing semver-compatible dependency declaration and peer metadata.
 - This is a lockfile-only dependency resolution change; CI must verify npm clean install, production audit high=0/critical=0, full Backend Quality and browser regression before acceptance.
 - No audit suppression, package manifest range weakening, deployment, migration, or production operation.
 
