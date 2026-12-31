@@ -1,3 +1,16 @@
+## وضعیت جاری چک‌لیست QC — ۳۱ دسامبر ۲۰۲۶
+
+- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`; ws@8.23.4.
+- Security #478 CLOSED؛ PR #480 merged و تمام گیت‌های npm/Backend/MySQL/Browser PASS.
+- POS UI #474 CLOSED؛ PR #481 merged؛ Browser E2E Chromium/Firefox، Backend Quality و Staging Auth PASS؛ post-merge Develop checks نیز PASS.
+- PR #482 اسناد continuity را به‌روز می‌کند؛ Backend Quality #52932160899 در حال اجرا.
+- Sprint 0 هنوز NOT ACCEPTED تا تکمیل #357/#378/#382/#192 و release/QC رسمی #33.
+- Production FROZEN / NO TOUCH.
+
+> تمام بخش‌های تاریخی پایین‌تر فقط برای audit هستند و وضعیت قدیمی آن‌ها مرجع جاری نیست.
+
+---
+
 ## وضعیت رگرسیون پس از Merge — ۳۱ دسامبر ۲۰۲۶
 
 - #478 امنیت npm بسته شد؛ ws@8.23.4 در Develop.
