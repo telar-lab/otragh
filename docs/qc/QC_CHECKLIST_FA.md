@@ -1,3 +1,16 @@
+## POS-UI-01 — وضعیت پذیرش روی base امن
+
+- ریشه failure اصلاح شد: PaymentStatus::Pending wire value برابر pending است؛ invariant مالی deferred/paid=0/remaining=total/no receipt/allocation/payment link حفظ شده.
+- ThermalInvoice close action برچسب دسترس‌پذیر دارد و E2E در finally پیش‌نمایش را می‌بندد.
+- اجرای قبلی #52930305446 در Chromium/Firefox PASS شد؛ PR #476 قدیمی به دلیل امنیت dependency بسته شد.
+- PR #481 روی base امن با head `4fedbe0e1595b69fe8fb3f9db07dd07765a7a823`: Backend Quality و Browser E2E در حال اجرا، Staging Admin Auth queued.
+- #474 تا PASS کامل #481 NOT ACCEPTED.
+
+## SEC-DEP-01
+- ws@8.23.4 از طریق PR #480 ادغام شد؛ تمام گیت‌های exact-head از جمله npm audit و Browser E2E PASS؛ Issue #478 CLOSED.
+
+---
+
 ## وضعیت تازه ماتریس POS-UI-01 — ۳۱ دسامبر ۲۰۲۶
 
 - اجرای کامل Browser E2E در PR #476، run #52930305446، روی Chromium و Firefox PASS شد؛ POS-UI-01A تا H و سناریوهای بعدی Dossier/Invoice SMS در این اجرا بدون failure مستقل گذشتند.
