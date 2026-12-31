@@ -1243,11 +1243,37 @@ async function verifyPosReorder(page, browserName) {
     noPartialOrderCreated: true,
   }));
 
+  // The scenario returns through a full /admin navigation. Wait for the
+  // persisted workspace snapshot to hydrate into the tab strip before closing;
+  // otherwise the DOM can briefly contain no close controls while sessionStorage
+  // still has a POS tab and its draft.
+  await page.waitForFunction(() => {
+    const workspaceKey = Object.keys(window.sessionStorage).find((key) => (
+      key.startsWith('otragh:admin:workspace:v1:')
+    ));
+    if (!workspaceKey) return false;
+    try {
+      const workspace = JSON.parse(window.sessionStorage.getItem(workspaceKey) || 'null');
+      const expectedPosTabs = Array.isArray(workspace?.tabs)
+        ? workspace.tabs.filter((tab) => tab.section === 'pos').length
+        : 0;
+      const renderedPosTabs = document.querySelectorAll('[role="tab"][data-tab-section="pos"]').length;
+      return renderedPosTabs >= expectedPosTabs;
+    } catch {
+      return false;
+    }
+  }, null, { timeout: 15000 });
+  console.log(JSON.stringify({
+    browser: browserName,
+    scenario: 'pos-reorder-workspace-hydrated',
+    renderedPosTabs: await page.locator('[role="tab"][data-tab-section="pos"]').count(),
+  }));
+
   // Close every remaining POS tab through its real close control. This
   // intentionally handles the native confirm before awaiting the click, and
   // waits for both DOM and persisted workspace state to reflect each close.
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const closeButtons = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ });
+    const closeButtons = page.locator('[role="tab"][data-tab-section="pos"] button[aria-label^="بستن تب ثبت سفارش جدید"]');
     const beforeCount = await closeButtons.count();
     if (beforeCount === 0) break;
 
@@ -1271,18 +1297,18 @@ async function verifyPosReorder(page, browserName) {
       throw new Error(`${browserName}: Reorder cleanup could not trigger POS tab close.`);
     }
     await page.waitForFunction((previousCount) => (
-      document.querySelectorAll('button[aria-label^="بستن تب ثبت سفارش جدید"]').length < previousCount
+      document.querySelectorAll('[role="tab"][data-tab-section="pos"] button[aria-label^="بستن تب ثبت سفارش جدید"]').length < previousCount
     ), beforeCount, { timeout: 10000 });
     console.log(JSON.stringify({
       browser: browserName,
       scenario: 'pos-reorder-close-progress',
       attempt,
-      remainingPosCloseButtons: await page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).count(),
+      remainingPosCloseButtons: await page.locator('[role="tab"][data-tab-section="pos"] button[aria-label^="بستن تب ثبت سفارش جدید"]').count(),
       acceptedDraftWarnings: dialogMessages.length,
     }));
   }
 
-  const remainingPosCloseButtons = await page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).count();
+  const remainingPosCloseButtons = await page.locator('[role="tab"][data-tab-section="pos"] button[aria-label^="بستن تب ثبت سفارش جدید"]').count();
   if (remainingPosCloseButtons > 0) {
     throw new Error(`${browserName}: Reorder cleanup left ${remainingPosCloseButtons} POS close controls open.`);
   }
