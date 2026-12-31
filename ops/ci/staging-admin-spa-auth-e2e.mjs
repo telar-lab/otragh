@@ -1073,9 +1073,12 @@ async function verifyPosReorder(page, browserName) {
       throw new Error(`${browserName}: changing the negative item's current option altered its immutable source invoice snapshot.`);
     }
 
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 30000 });
     await historyNav.waitFor({ state: 'visible', timeout: 15000 });
     await historyNav.click();
     await region.waitFor({ state: 'visible', timeout: 20000 });
+    await region.locator('tr').filter({ hasText: negativeCandidate.name }).first().waitFor({ state: 'visible', timeout: 20000 });
 
     let unavailableDialogMessage = '';
     const unavailableDialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
@@ -1098,7 +1101,7 @@ async function verifyPosReorder(page, browserName) {
       return { clicked: true, matchingRows: 1 };
     }, {
       raw: String(negativeSourceOrder.order_number),
-      persian: String(negativeSourceOrder.order_number).replace(/\\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]),
+      persian: String(negativeSourceOrder.order_number).replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]),
       customerName,
       itemName: negativeCandidate.name,
     });
