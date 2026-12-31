@@ -1,24 +1,23 @@
-## Current regression baseline — 2026-12-31 (after PR #500)
+## Current regression baseline — 2026-12-31 (after PR #502)
 
-- Develop HEAD: `41c338457df8a4042a6adf6440a5ed6c552f738c`.
-- PR #493: stale MenuItem version 409; update after archive 404; Backend 527 tests / 3,378 assertions; Chromium/Firefox and post-merge passed.
-- PR #494: deleted Customer/MenuItem rejected before Order/Payment; Backend 529 tests / 3,388 assertions; npm audit high=0/critical=0; Chromium/Firefox passed.
-- PR #497: POS close warning/cancel/accept, final-tab orphan cleanup and Reorder cleanup-before-navigation; exact-head and post-merge Backend/Browser passed.
-- PR #498: docs-only continuity refresh before PR #500.
-- PR #500: successful submit clears only `pos-2`, preserves and restores `pos-1`; exact-head Backend #52963582342 PASS; full Chromium/Firefox Browser #52963582469 PASS with explicit `submittedInstanceDraftCleared=true` and `otherPosDraftPreservedAndRestored=true`; PR-safe harness #52963582430 PASS; credentialed Staging Auth skipped.
-
-### Post-merge Develop checks
-- Backend Quality #52964248763: PASS.
-- Local Admin SPA Browser E2E #52964248738: FAIL. Chromium full profile PASS, zero independent failures. Firefox first failed in `admin-pos-ui-invoice-creation` because a modal overlay intercepted the POS-tab click; subsequent Customer Dossier and Invoice SMS steps also failed because the overlay continued intercepting clicks. Root cause still under investigation; do not weaken the gate.
+- Develop HEAD: `192684f8bb9dcf1ac51806a807411178e059109f` (PR #502 merge).
+- PR #493, #494, #497, #498, #500 remain merged and validated; see history below.
+- PR #501 (docs-only authoritative status refresh) merged at `7ff99c0495d5c9068de2236737a85f5b4e5bd784`.
+- PR #502 (Firefox invoice overlay cleanup) merged at `192684f8bb9dcf1ac51806a807411178e059109f`; head `cb572901bb528f622d86440987c6dad12ddaeb3b`.
+  - Root cause: post-#500 Firefox failed because the E2E's `count()` ran before the ThermalInvoice preview mounted, skipped close, and left a modal overlay intercepting POS-tab and later scenario clicks.
+  - Fix: deterministic wait for modal, click accessible close, wait detached; stable `data-testid` attributes on modal and workspace tabs (`data-tab-id`, `data-tab-section`); confirmed POS-tab cleanup waits; visible-overlay diagnostics. No assertions were weakened.
+  - Exact-head CI: Backend Quality #52972917503 PASS; Local Admin SPA Browser E2E #52972917530 PASS (Chromium + Firefox); Staging Admin SPA Auth #52972917447 PASS (harness/auth only).
+- PR #496 and PR #486 closed as superseded after diff audit; unique tab-markup test ported into #502.
+- Post-merge Develop checks on exact SHA `192684f8b`: Backend Quality #52973603927 PASS. Local Admin SPA Browser E2E #52973604035 PASS on rerun attempt 2; attempt 1 failed with exit code 1 near the end on identical code, no reproducible code failure identified. Residual flake risk: monitor next Browser E2E runs.
 
 ### Remaining Sprint 0 / Staging acceptance
-- #269: duplicate non-POS instance state isolation/restore and formal Staging QC remain; source already includes 12-tab cap, 7-day Workspace TTL, 12-hour POS draft TTL and malformed/expired fallback. PR #497 and #500 cover POS close and successful-submit preservation.
+- #269: duplicate non-POS instance state isolation/restore (Customers and History/Reports at minimum) and formal Staging QC remain; source includes 12-tab cap, 7-day Workspace TTL, 12-hour POS draft TTL and malformed/expired fallback. PR #497 and #500 cover POS close and successful-submit preservation.
 - #357: Reorder edge cases (deleted/archived customer/item/option, version conflicts) and Staging acceptance remain.
 - #378: Local Reorder positive/negative Chromium/Firefox PASS; Staging version-aligned fulfillment acceptance pending.
 - #382: Local receipt lost-response retry with same key and exactly one Receipt/Allocation PASS; MySQL/InnoDB concurrency PASS; Staging mock-data acceptance pending.
 - #192: full critical workflow matrix, Firefox warm-profile release transition, responsive/visual breadth and Staging behavioral acceptance remain.
 - #33: formal Staging package/deployment/QC blocked by fresh owner Cron evidence, exact-SHA preflight and explicit approval.
-- Develop vs deploy/staging: DIVERGED, 999 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge/cherry-pick.
+- Develop vs deploy/staging: GitHub compare DIVERGED, 1005 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge/cherry-pick.
 - Sprint 0: IN PROGRESS / NOT ACCEPTED. Production FROZEN / NO TOUCH.
 
 > Historical regression snapshots below are retained for audit. They describe the state at their original timestamps, not the current state.
