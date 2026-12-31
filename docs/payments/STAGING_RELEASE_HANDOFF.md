@@ -1,3 +1,16 @@
+# Staging release handoff — وضعیت جاری ۳۱ دسامبر ۲۰۲۶
+
+- Develop: `43c13db9a0c203456b357064e1a197d9e7ac5752`.
+- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; DIVERGED 988 ahead / 143 behind; merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`.
+- Security #478 و POS UI #474 بسته شده‌اند؛ PR #480 و #481 merged؛ تمام گیت‌های exact PR-head و post-merge Develop مربوطه PASS.
+- PR #482 handoff docs در حال بررسی CI است؛ Backend Quality #52932160899 running.
+- گیت انتشار Staging همچنان باز است: تصویر تازه مالک از Cron دقیق و schedule، workflow رسمی، approval exact-SHA و QC رفتاری. هیچ dispatch/deployment انجام نشده.
+- Production FROZEN / NO TOUCH؛ بدون Cron/secret change، migration، پرداخت/SMS واقعی.
+
+> تاریخچه پایین‌تر برای ردیابی نگه داشته شده و بیانگر وضعیت فعلی نیست.
+
+---
+
 # Staging release handoff — 2026-12-31 after security and POS merge
 
 - Security PR #480 merged; ws@8.23.4, Issue #478 closed.
