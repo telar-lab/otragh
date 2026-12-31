@@ -1064,6 +1064,8 @@ async function verifyPosReorder(page, browserName) {
         throw new Error(`${browserName}: synthetic Reorder option fixture was not restored after the negative scenario.`);
       }
     }
+    await page.goto(new URL('/admin', page.url()).toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
   }
 
   console.log(JSON.stringify({
@@ -1072,6 +1074,8 @@ async function verifyPosReorder(page, browserName) {
     result: 'passed',
     historicalOptionValueUnavailable: true,
     reorderAbortedBeforeDraftMutation: true,
+    sourceInvoiceSnapshotUnchanged: true,
+    syntheticOptionFixtureRestored: true,
     noPartialOrderCreated: true,
   }));
 
