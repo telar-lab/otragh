@@ -1397,6 +1397,392 @@ async function verifyAdminCatalogCrudAvailability(page, browserName) {
   }
 }
 
+async function verifyAdminPosUiInvoiceCreation(page, browserName) {
+  if (apiTargetLabel !== 'Local CI') {
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'admin-pos-ui-invoice-creation',
+      result: 'skipped',
+      reason: 'local-ci-only',
+    }));
+    return;
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const suffix = browserName + '-' + randomInt(100000, 999999);
+  const customerName = 'Local POS UI E2E ' + suffix;
+  let customerPhone = '';
+  const customerAddress = 'نشانی مصنوعی POS UI E2E — فقط Local CI';
+  const itemName = 'Local POS UI Item ' + suffix;
+  const itemSlug = 'local-pos-ui-' + suffix.toLowerCase();
+  let customerId = null;
+  let customerVersion = 1;
+  let itemId = null;
+  let orderId = null;
+  let idempotencyKey = null;
+  let scenarioError = null;
+  const cleanupErrors = [];
+
+  const readCustomerByPhone = async () => {
+    if (!customerPhone) return null;
+    const result = await adminApi(
+      page,
+      'GET',
+      '/api/v1/admin/customers?search=' + encodeURIComponent(customerPhone) + '&per_page=20',
+    ).catch(() => []);
+    return (Array.isArray(result) ? result : []).find((customer) => customer?.phone === customerPhone) ?? null;
+  };
+
+  const readItemBySlug = async () => {
+    const result = await adminApi(
+      page,
+      'GET',
+      '/api/v1/admin/menu/items?search=' + encodeURIComponent(itemName) + '&per_page=100&page=1',
+    ).catch(() => []);
+    return (Array.isArray(result) ? result : []).find((item) => item?.slug === itemSlug) ?? null;
+  };
+
+  const readCustomerOrders = async () => {
+    if (!customerId) return [];
+    const result = await adminApi(
+      page,
+      'GET',
+      '/api/v1/admin/orders?customer_id=' + customerId + '&per_page=100&page=1',
+    ).catch(() => []);
+    return Array.isArray(result) ? result : [];
+  };
+
+  try {
+    const categories = await adminApi(page, 'GET', '/api/v1/admin/menu/categories?per_page=100&page=1');
+    const activeCategory = (Array.isArray(categories) ? categories : []).find((category) => category?.id && !category?.archived_at);
+    if (!activeCategory) {
+      throw new Error(apiTargetLabel + ' E2E cannot create its POS UI fixture because no active menu category exists.');
+    }
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const candidatePhone = '09' + String(randomInt(100000000, 999999999)).padStart(9, '0');
+      const collisions = await adminApi(
+        page,
+        'GET',
+        '/api/v1/admin/customers?search=' + encodeURIComponent(candidatePhone) + '&per_page=20',
+      );
+      if (Array.isArray(collisions) && collisions.length === 0) {
+        customerPhone = candidatePhone;
+        break;
+      }
+    }
+    if (!customerPhone) {
+      throw new Error(browserName + ': could not allocate a unique synthetic customer phone after three collision checks.');
+    }
+
+    const createdItem = await adminApi(page, 'POST', '/api/v1/admin/menu/items', {
+      name: itemName,
+      slug: itemSlug,
+      category_id: Number(activeCategory.id),
+      price: 180000,
+      unit: 'portion',
+      description: 'Synthetic item for Local POS UI Browser E2E.',
+      is_available: true,
+      is_featured: false,
+      tracks_daily_stock: false,
+      option_groups: [],
+    });
+    itemId = Number(createdItem?.id ?? createdItem?.item?.id);
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      throw new Error(browserName + ': POS UI synthetic menu item response did not contain a valid ID.');
+    }
+
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('navigation').waitFor({ state: 'visible', timeout: 15000 });
+
+    const posNavigation = page.getByRole('navigation').getByRole('button', {
+      name: 'ثبت سفارش جدید (POS)',
+      exact: true,
+    });
+    await posNavigation.waitFor({ state: 'visible', timeout: 15000 });
+    await posNavigation.click();
+    await page.getByText('۲. انتخاب مشتری فاکتور', { exact: true }).waitFor({
+      state: 'visible',
+      timeout: 20000,
+    });
+
+    const quickCustomerButton = page.getByRole('button', { name: 'مشتری جدید', exact: true }).last();
+    await quickCustomerButton.click();
+    const quickCustomerModal = page.locator('div.fixed.inset-0').last();
+    await quickCustomerModal.locator('input[placeholder="مثال: سینا الطافی"]').fill(customerName);
+    await quickCustomerModal.locator('input[placeholder="مثال: 09117400281"]').fill(customerPhone);
+    await quickCustomerModal.locator('textarea[placeholder="خیابان، کوچه، پلاک، واحد"]').fill(customerAddress);
+
+    const customerResponsePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/admin/customers')
+        && response.request().method() === 'POST',
+      { timeout: 30000 },
+    );
+    await quickCustomerModal.getByRole('button', { name: 'ثبت مشتری در دیتابیس', exact: true }).click();
+    const customerResponse = await customerResponsePromise;
+    if (customerResponse.status() !== 201) {
+      throw new Error(browserName + ': Quick Customer UI returned HTTP ' + customerResponse.status() + ', expected 201.');
+    }
+    const customerPayload = await customerResponse.json();
+    const createdCustomer = customerPayload?.data;
+    customerId = Number(createdCustomer?.id);
+    customerVersion = Number(createdCustomer?.version ?? 1);
+    if (!Number.isInteger(customerId) || customerId <= 0) {
+      throw new Error(browserName + ': Quick Customer UI response did not contain a valid synthetic customer ID.');
+    }
+
+    await page.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+
+    const itemCard = page.locator('[role="button"]:visible').filter({ hasText: itemName }).first();
+    await itemCard.waitFor({ state: 'visible', timeout: 20000 });
+    await itemCard.click({ position: { x: 30, y: 20 } });
+    await page.locator('p').filter({ hasText: itemName }).last().waitFor({
+      state: 'visible',
+      timeout: 10000,
+    });
+
+    const deferredCheckbox = page.getByRole('checkbox', {
+      name: 'فروش نسیه (دریافت بعدی)',
+      exact: true,
+    });
+    await deferredCheckbox.check();
+
+    const draftHandle = await page.waitForFunction(({ prefix, expectedCustomerId, expectedItemId }) => {
+      for (const key of Object.keys(window.sessionStorage)) {
+        if (!key.startsWith(prefix)) continue;
+        try {
+          const draft = JSON.parse(window.sessionStorage.getItem(key) || 'null');
+          if (
+            draft
+            && draft.customerId === expectedCustomerId
+            && draft.deferredSettlement === true
+            && Number(draft.initialPayment || 0) === 0
+            && Array.isArray(draft.items)
+            && draft.items.some((item) => item.menuItemId === expectedItemId && Number(item.quantity) === 1)
+          ) return draft;
+        } catch {
+          // Ignore unrelated or malformed draft keys.
+        }
+      }
+      return false;
+    }, {
+      prefix: 'otragh:admin:pos-draft:v1:',
+      expectedCustomerId: String(customerId),
+      expectedItemId: String(itemId),
+    }, { timeout: 20000 });
+    const draftSnapshot = await draftHandle.jsonValue();
+    idempotencyKey = draftSnapshot?.idempotencyKey;
+    if (typeof idempotencyKey !== 'string' || !/^pos-[A-Za-z0-9-]{8,120}$/.test(idempotencyKey)) {
+      throw new Error(browserName + ': POS draft did not persist a valid idempotency key before reload.');
+    }
+
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 30000 });
+    await page.getByText('۲. انتخاب مشتری فاکتور', { exact: true }).waitFor({
+      state: 'visible',
+      timeout: 20000,
+    });
+    await page.getByText(customerName, { exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.locator('p').filter({ hasText: itemName }).last().waitFor({
+      state: 'visible',
+      timeout: 20000,
+    });
+    if (!(await deferredCheckbox.isChecked())) {
+      throw new Error(browserName + ': deferred settlement selection was not restored after full page reload.');
+    }
+
+    const submitOrderButton = page.getByRole('button', {
+      name: 'ثبت نهایی سفارش و صدور فاکتور',
+      exact: true,
+    });
+    await submitOrderButton.waitFor({ state: 'visible', timeout: 15000 });
+    await page.waitForFunction(() => {
+      const button = [...document.querySelectorAll('button')]
+        .find((candidate) => (candidate.innerText || '').trim() === 'ثبت نهایی سفارش و صدور فاکتور');
+      return Boolean(button && !button.disabled);
+    }, null, { timeout: 15000 });
+
+    const orderResponsePromise = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/admin/orders')
+        && response.request().method() === 'POST',
+      { timeout: 30000 },
+    );
+    await submitOrderButton.click();
+    const orderResponse = await orderResponsePromise;
+    if (orderResponse.status() !== 201) {
+      throw new Error(browserName + ': POS UI invoice creation returned HTTP ' + orderResponse.status() + ', expected 201.');
+    }
+    const orderPayload = await orderResponse.json();
+    const createdOrder = orderPayload?.data?.order ?? orderPayload?.data;
+    orderId = Number(createdOrder?.id);
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      throw new Error(browserName + ': POS UI invoice response did not contain a valid order ID.');
+    }
+
+    const orderRequestBody = orderResponse.request().postDataJSON();
+    const replayPayload = await adminApi(
+      page,
+      'POST',
+      '/api/v1/admin/orders',
+      orderRequestBody,
+      idempotencyKey,
+    );
+    const replayOrder = replayPayload?.order ?? replayPayload;
+    if (Number(replayOrder?.id) !== orderId) {
+      throw new Error(browserName + ': replaying the POS UI idempotency key did not return the original order.');
+    }
+
+    const persistedOrderPayload = await adminApi(page, 'GET', '/api/v1/admin/orders/' + orderId);
+    const persistedOrder = persistedOrderPayload?.order ?? persistedOrderPayload;
+    const persistedItem = (persistedOrder?.items ?? []).find((item) => Number(item.menu_item_id) === itemId);
+    if (
+      Number(persistedOrder?.customer_id) !== customerId
+      || persistedOrder?.settlement_terms !== 'deferred'
+      || persistedOrder?.payment_status !== 'pending'
+      || persistedOrder?.payment_reconciliation_required !== false
+      || ['online', 'card_to_card'].includes(persistedOrder?.payment_method)
+      || Number(persistedOrder?.paid_amount) !== 0
+      || Number(persistedOrder?.remaining_amount) !== Number(persistedOrder?.total_amount)
+      || !persistedItem
+      || Number(persistedItem.quantity) !== 1
+    ) {
+      throw new Error(browserName + ': persisted POS UI invoice did not match the synthetic deferred/unpaid order contract.');
+    }
+
+    const receiptPayload = await adminApi(
+      page,
+      'GET',
+      '/api/v1/admin/customers/' + customerId + '/receipts?per_page=100&page=1',
+    );
+    const receiptRows = Array.isArray(receiptPayload?.receipts)
+      ? receiptPayload.receipts
+      : Array.isArray(receiptPayload)
+        ? receiptPayload
+        : Array.isArray(receiptPayload?.data)
+          ? receiptPayload.data
+          : Array.isArray(receiptPayload?.items)
+            ? receiptPayload.items
+            : [];
+    if (receiptRows.length !== 0 || Number(receiptPayload?.allocated_total ?? 0) !== 0) {
+      throw new Error(browserName + ': deferred zero-initial-payment POS invoice unexpectedly created a Customer Receipt or Allocation.');
+    }
+    const paymentLinksPayload = await adminApi(page, 'GET', '/api/v1/admin/orders/' + orderId + '/payment-links');
+    const paymentLinkRows = Array.isArray(paymentLinksPayload?.links)
+      ? paymentLinksPayload.links
+      : Array.isArray(paymentLinksPayload)
+        ? paymentLinksPayload
+        : Array.isArray(paymentLinksPayload?.data)
+          ? paymentLinksPayload.data
+          : Array.isArray(paymentLinksPayload?.items)
+            ? paymentLinksPayload.items
+            : [];
+    if (paymentLinkRows.length !== 0 || paymentLinksPayload?.can_create_link !== false) {
+      throw new Error(browserName + ': deferred zero-initial-payment POS invoice unexpectedly exposed a Payment Link.');
+    }
+
+    console.log(JSON.stringify({
+      browser: browserName,
+      scenario: 'admin-pos-ui-invoice-creation',
+      result: 'passed',
+      quickCustomerCreatedInUi: true,
+      customerSelectedInPos: true,
+      menuItemSelectedInUi: true,
+      deferredDraftRestoredAfterReload: true,
+      invoiceCreatedFromUi: true,
+      sameKeyReplayReturnedOriginalOrder: true,
+      orderPersistedAsUnpaidDeferred: true,
+      zeroInitialPayment: true,
+      noCustomerReceiptOrAllocation: true,
+      syntheticDataOnly: true,
+    }));
+  } catch (error) {
+    scenarioError = error instanceof Error ? error : new Error(String(error));
+  } finally {
+    try {
+      const invoiceCloseButton = page.getByRole('button', {
+        name: 'بستن پیش‌نمایش فاکتور',
+        exact: true,
+      });
+      if (await invoiceCloseButton.count()) {
+        await invoiceCloseButton.click({ timeout: 5000 });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      cleanupErrors.push('invoice-modal: ' + message.slice(0, 250));
+    }
+
+    if (!customerId) {
+      const recoveredCustomer = await readCustomerByPhone();
+      if (recoveredCustomer?.id) {
+        customerId = Number(recoveredCustomer.id);
+        customerVersion = Number(recoveredCustomer.version ?? 1);
+      }
+    }
+    if (!itemId) {
+      const recoveredItem = await readItemBySlug();
+      if (recoveredItem?.id) itemId = Number(recoveredItem.id);
+    }
+    if (!orderId && customerId && itemId) {
+      const possibleOrders = await readCustomerOrders();
+      const recoveredOrder = possibleOrders.find((order) => (
+        Array.isArray(order.items)
+        && order.items.some((item) => Number(item.menu_item_id) === itemId)
+        && ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status)
+      ));
+      if (recoveredOrder?.id) orderId = Number(recoveredOrder.id);
+    }
+
+    if (orderId) {
+      try {
+        const currentPayload = await adminApi(page, 'GET', '/api/v1/admin/orders/' + orderId);
+        const currentOrder = currentPayload?.order ?? currentPayload;
+        if (currentOrder.status !== 'cancelled' && currentOrder.status !== 'voided') {
+          await adminApi(page, 'POST', '/api/v1/admin/orders/' + orderId + '/transitions', {
+            to_status: 'cancelled',
+            reason: 'Local CI E2E cleanup — synthetic POS UI invoice only',
+          });
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        cleanupErrors.push('order: ' + message.slice(0, 250));
+      }
+    }
+
+    if (customerId) {
+      try {
+        const currentCustomer = await adminApi(page, 'GET', '/api/v1/admin/customers/' + customerId);
+        customerVersion = Number(currentCustomer?.version ?? customerVersion);
+        await adminApi(page, 'DELETE', '/api/v1/admin/customers/' + customerId, {
+          version: customerVersion,
+          reason: 'Local CI E2E cleanup — synthetic POS UI customer only',
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        cleanupErrors.push('customer: ' + message.slice(0, 250));
+      }
+    }
+
+    if (itemId) {
+      try {
+        await adminApi(page, 'DELETE', '/api/v1/admin/menu/items/' + itemId, {
+          reason: 'Local CI E2E cleanup — synthetic POS UI menu item only',
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        cleanupErrors.push('menu-item: ' + message.slice(0, 250));
+      }
+    }
+  }
+
+  if (cleanupErrors.length > 0) {
+    const cleanupMessage = cleanupErrors.join(' | ');
+    if (scenarioError) throw new Error(scenarioError.message + '; cleanup: ' + cleanupMessage);
+    throw new Error(browserName + ': POS UI cleanup failed: ' + cleanupMessage);
+  }
+  if (scenarioError) throw scenarioError;
+}
+
 async function verifyInvoiceSmsFakeProvider(page, browserName, fixture) {
   const customerName = `Otragh Invoice SMS E2E ${browserName}`;
   const customerPhone = `0997${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
@@ -2665,6 +3051,19 @@ async function runBrowser(name, browserType) {
         console.log(JSON.stringify({
           browser: name,
           scenario: 'admin-catalog-crud-availability',
+          result: 'failed',
+          message,
+        }));
+      }
+
+      try {
+        await verifyAdminPosUiInvoiceCreation(page, name);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        independentScenarioErrors.push(name + '/admin-pos-ui-invoice-creation: ' + message);
+        console.log(JSON.stringify({
+          browser: name,
+          scenario: 'admin-pos-ui-invoice-creation',
           result: 'failed',
           message,
         }));
