@@ -1,3 +1,13 @@
+## وضعیت رگرسیون پس از Merge — ۳۱ دسامبر ۲۰۲۶
+
+- #478 امنیت npm بسته شد؛ ws@8.23.4 در Develop.
+- #474 POS UI بسته شد؛ PR #481 merged. تست کامل Chromium و Firefox و Backend Quality و Staging Auth روی exact PR head PASS.
+- قرارداد API صحیح: payment_status=pending برای فاکتور deferred با صفر پرداخت؛ مبلغ پرداختی صفر، مانده کامل و بدون Receipt/Allocation/Payment Link. Modal preview با accessible close label و cleanup قطعی بسته می‌شود.
+- Post-merge Develop exact SHA `43c13db9a0c203456b357064e1a197d9e7ac5752`: Backend Quality #52931818137، Browser E2E #52931818118 و Staging Auth #52931818156 در آخرین بررسی در حال اجرا هستند.
+- #357/#378/#382/#192/#33 باز یا منتظر پذیرش محیطی هستند؛ Sprint 0 NOT ACCEPTED.
+
+---
+
 ## POS-UI-01 — وضعیت پذیرش روی base امن
 
 - ریشه failure اصلاح شد: PaymentStatus::Pending wire value برابر pending است؛ invariant مالی deferred/paid=0/remaining=total/no receipt/allocation/payment link حفظ شده.
