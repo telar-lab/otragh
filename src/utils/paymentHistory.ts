@@ -3,6 +3,7 @@ import type { PaymentAttemptRecord } from '../api/payments';
 export function paymentStatusLabel(status: string): string {
   switch (status) {
     case 'paid': return 'پرداخت تأیید شده';
+    case 'partially_paid': return 'پرداخت جزئی (مانده باقی است)';
     case 'unpaid': return 'پرداخت‌نشده';
     case 'redirected': return 'منتظر تکمیل پرداخت';
     case 'pending': return 'در انتظار نتیجه';

@@ -919,7 +919,12 @@ async function verifyPosReorder(page, browserName) {
   const reorderTarget = await region.evaluate((root, identity) => {
     const matchingRows = [...root.querySelectorAll('tr')].filter((row) => {
       const text = row.innerText || '';
-      const hasOrderNumber = text.includes(identity.raw) || text.includes(identity.persian);
+      // Match the invoice number cell exactly; substring matching on the whole
+      // row collides with digits inside customer phone numbers (for example
+      // "101" inside "09991311013") and makes the lookup non-unique.
+      const orderNumberCell = row.querySelector('td');
+      const orderNumber = (orderNumberCell?.innerText || '').trim().split(/\s+/)[0] || '';
+      const hasOrderNumber = orderNumber === identity.raw || orderNumber === identity.persian;
       return hasOrderNumber
         && text.includes(identity.customerName)
         && text.includes(identity.itemName);

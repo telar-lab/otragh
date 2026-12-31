@@ -69,5 +69,11 @@ Customer invoice list and detail resources expose `can_retry_payment`; detail al
 - Payment فعال کهنه یا مبهم (`can_continue_payment=false` و `can_retry_payment=false`) فقط مسیر «بررسی پرداخت» دارد؛ سرور آن را منقضی یا باطل نمی‌کند و تلاش برای شروع دوباره 409 می‌گیرد.
 - `can_continue_payment` هرگز برای فاکتور Card-to-Card، پرداخت‌شده، لغوشده یا باطل‌شده true نیست؛ دسترسی مشتری دیگر با 403 رد می‌شود.
 
+## وضعیت پرداخت جزئی — ۳۱ دسامبر ۲۰۲۶ (#363)
+
+- `payment_status` در پاسخ‌های سفارش/فاکتور مدیر و مشتری و `payment-status` اکنون از مجموع Paymentهای `status=paid` محاسبه می‌شود: `paid_amount=0` وضعیت قبلی را نگه می‌دارد، `0 < paid_amount < total_amount` مقدار `partially_paid` و `paid_amount >= total_amount` مقدار `paid` می‌دهد.
+- `paid_amount` و `remaining_amount` همان مقادیر دفترکل هستند؛ یک پرداخت ثبت‌شده هرگز کل فاکتور را `paid` نشان نمی‌دهد.
+- قفل ویرایش مالی (`isInvoiceEditable=false`) برای فاکتور دارای هر پرداخت قطعی، از جمله پرداخت جزئی، حفظ می‌شود.
+
 ---
 

@@ -230,8 +230,11 @@ class Order extends Model
             ? $this->payments
             : $this->payments()->get();
 
-        if ($payments->contains(fn (Payment $payment): bool => $payment->status === PaymentStatus::Paid)) {
-            return PaymentStatus::Paid;
+        $paidAmount = (int) $payments->where('status', PaymentStatus::Paid)->sum('amount');
+        if ($paidAmount > 0) {
+            return $paidAmount >= (int) $this->total_amount
+                ? PaymentStatus::Paid
+                : PaymentStatus::PartiallyPaid;
         }
 
         $latest = $payments->sortByDesc('id')->first();
@@ -370,7 +373,7 @@ class Order extends Model
     {
         if (
             in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Voided], true)
-            || $this->effectivePaymentStatus() === PaymentStatus::Paid
+            || $this->paidAmount() > 0
         ) {
             return false;
         }
