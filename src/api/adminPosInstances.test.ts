@@ -125,7 +125,6 @@ describe('closing workspace tabs', () => {
     assert.match(cleanup, /applyPosInstanceState\(tabId, createEmptyPosInstance\(createIdempotencyKey\('pos'\)\)\)/);
   });
 
-
   it('clears all orphaned drafts and the live form when the final POS tab closes', () => {
     const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
     const start = source.indexOf('const closeAdminBrowserTab = useCallback((tabId: string) => {');
