@@ -951,3 +951,14 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - Remaining #372 work: propagate business context into every write path; redacted/scoped customer/order projections and direct API allow/deny tests; route-by-route permission enforcement; branch/location/register scope; separation-of-duties; append-only grant/revoke audit; Admin business-context/capability manifest. Owner bootstrap remains dry-run-only and unexecuted.
 - #269 remains OPEN after multi-POS browser foundation. Still required: clear only the submitted tab's draft after successful submit, storage cap/TTL/warning/fallback, corruption/expiry handling, broader non-POS workspace section duplication and full Staging QC.
 - Do not treat #445 as full RBAC completion or #430/#448 multi-POS foundation as complete #269 acceptance.
+
+
+## Firefox uncaught AbortError follow-up — 2026-12-31
+
+- PR #485 merged, but exact-head Browser E2E run #52941985587 is **FAIL**. Exact-head Backend Quality #52941985562 is **PASS**; PR-safe harness validation #52941985555 is **PASS**.
+- The full recorded functional scenario set completed in Chromium and Firefox, but Firefox failed the final fail-closed uncaught-page-error guard with one sanitized runtime message: `The operation was aborted.` (count=1; category=other-runtime-error).
+- Chromium completed with zero independent scenario failures. Firefox passed the multi-POS workspace, Reorder positive/negative, table scrolling, payment-link amount-changed and fake-callback scenarios before the final guard.
+- Sanitized screenshot artifact: https://github.com/telar-lab/otragh/actions/runs/52941985587/artifacts/18319419314
+- This proves PR #485 improved observability but did **not** close the Firefox regression. Do not suppress AbortError or weaken the uncaught-error guard.
+- Next: capture a sanitized stack trace; correlate with the last route transition, fetch/XHR cancellation, component unmount and AbortController lifecycle; identify the owning request/effect; handle only expected cancellation at its source; add deterministic Firefox + Chromium regression; rerun exact-head Backend Quality and full Browser E2E.
+- No Staging/Production deployment, mutation, real payment or real SMS occurred. #192 and Sprint 0 remain OPEN / NOT ACCEPTED.
