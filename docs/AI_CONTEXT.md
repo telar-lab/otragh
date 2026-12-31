@@ -4,36 +4,34 @@
 
 ## Repository / release boundaries
 - Repository: `telar-lab/otragh`; active product branch: `develop`.
-- Current Develop HEAD: `7432fff485c704b17652cee5f94faa97ad7bcf55` (PR #493 merge).
+- Current Develop HEAD: `bd008dfd52a37394a7993092f58aedf987a7eb54` (PR #494 merge).
 - Production and `deploy/production`: FROZEN / NO TOUCH.
 - No Staging deployment, migration, Cron/secret/config change, real payment/SMS, or Production data operation was performed in this continuation.
-- PR validation now runs the Staging-auth harness without credentials; the credentialed Staging Auth job is skipped on PR. After PR #492, the push-triggered credentialed Staging Admin Auth run was removed; only an explicit `workflow_dispatch` can run it. Do not dispatch it without the formal release gate and owner authorization.
+- PR validation runs the Staging-auth harness without credentials; the credentialed Staging Auth job is skipped on PR. After PR #492, the push-triggered credentialed Staging Admin Auth run was removed; only explicit `workflow_dispatch` can run it. Do not dispatch without the formal release gate and owner authorization.
 
 ## Confirmed merged product changes
 - PR #487 merged at `8319bbb22d179ac193f8e748852168b6f08b5d02`: archived-customer/catalog safety, transactional row locks, and no Order/Payment side effects for archived customer/item/deleted option regressions. Exact-head and post-merge Backend/Browser gates passed.
-- PR #493 merged at `7432fff485c704b17652cee5f94faa97ad7bcf55`: serialize MenuItem update/archive against POS order creation; stale version update returns HTTP 409; update after archive returns 404. Exact PR-head Backend Quality #52956193206 (527 tests / 3,378 assertions) and Browser E2E #52956193201 passed; post-merge Backend #52956957572 and Browser #52956957646 also passed.
-- PR #492 merged: remove automatic push-triggered credentialed Staging Admin Auth E2E. PR-safe harness remains; the real Staging auth job is skipped on PR.
-
-## Open PR #494 — deleted entity Reorder regressions / Issue #357
-- PR #494 head: `c27522653cd09654c0139fcce3311a6890aab013`.
-- Adds explicit deleted-customer and physically deleted MenuItem rejection tests, with no Order/Payment side effects. These cases are distinct from archived records already covered by #487.
-- Exact-head Backend Quality #52957798264 PASS: 529 backend tests / 3,388 assertions; MySQL/InnoDB gates and Production dependency audit pass (high=0, critical=0).
-- Browser E2E #52957798263 was IN_PROGRESS at this snapshot. #357 remains OPEN until Browser E2E passes and review confirms the original Reorder contract. #378 Staging acceptance remains separately PENDING under release gate #33.
+- PR #493 merged at `7432fff485c704b17652cee5f94faa97ad7bcf55`: serialize MenuItem update/archive against POS order creation; stale version update returns HTTP 409; update after archive returns 404. Exact PR-head Backend (527 tests / 3,378 assertions) and Chromium/Firefox Browser E2E passed; post-merge Backend and Browser runs passed.
+- PR #494 merged at `bd008dfd52a37394a7993092f58aedf987a7eb54`: physical deletion of customer and MenuItem is rejected before Order/Payment creation. Exact-head Backend Quality #52957798264 PASS (529 tests / 3,388 assertions; npm audit high=0 critical=0); full Chromium/Firefox Browser E2E #52957798263 PASS with zero independent scenario failures. #357's local deleted/archived/stale-version edge-case code slice is complete.
 
 ## Open PR #488 — POS draft close warning / Issue #269
-- Latest diagnostic head: `ca72b1e94dcb339e21e4861c37b26dfcef93096f`; previous head `9dd5a8f228bf394ba0eb2cb8ae4f910cbd0adb85`.
-- Backend Quality on previous head #52957496737 PASS: 527 backend tests / 3,378 assertions; Production npm audit high=0 / critical=0. Latest-head Backend #52958186047 is running.
-- Previous Browser run #52957496634 FAIL in Chromium and Firefox. The new close-warning flow and multi-POS tab switching/restore passed. The Reorder cleanup still leaves the legacy first-instance storage key `otragh:admin:pos-draft:v1:1`; the following invoice scenario restores the stale required option and receives HTTP 422. This is a confirmed state leak, not a validation rule to relax.
-- Latest head #52958185995 adds per-close diagnostics (remaining POS tab labels and draft-key names after each close) to establish whether the key is not cleared by the close handler or is recreated by a later effect. This exact-head Browser run was IN_PROGRESS at this snapshot.
-- Do not blanket-clear storage in the test harness or weaken the 422 assertion. Use per-close evidence to fix the owning cleanup/effect, then prove a new POS instance has an empty cart and no inherited draft in Chromium and Firefox.
-- PR Staging harness validation #52958185979 passed without Staging credentials; the credentialed Staging auth job was skipped.
+- Latest head: `6562537c499f3b0eaa459427207ba990b028db82`.
+- Previous exact-head Browser run #52957496634 FAIL in Chromium and Firefox: after Reorder cleanup, legacy first-instance storage key `otragh:admin:pos-draft:v1:1` remained; subsequent invoice scenario restored the stale required option and received HTTP 422. The close-warning flow and multi-POS tab switching/restore passed.
+- Per-close diagnostic attempt was cancelled before it could capture the transition. Source review then identified the missing invariant: when the final POS tab closes, orphaned per-user draft keys must also be cleared, the in-memory POS instance map emptied, the shared live form reset, and the live-form owner ref invalidated to prevent autosave from recreating the legacy key.
+- Test-first contract and fix are on the current PR head: commits `a9fa93b9ee9e50b34ca7ad8345e78f4a1bd9c917` (test), `78e4f557ec3f7516882679ed7246131adf7e85d6` (implementation), `c7fe3589be60b7db074abb46ce12f70c00b027f7` (callback dependencies), `6562537c499f3b0eaa459427207ba990b028db82` (format).
+- Latest-head Backend #52958389719 and Browser #52958389668 were cancelled before running; a job-level rerun was requested and both were pending at this snapshot. PR-safe Staging harness #52958389763 passed without credentials; credentialed Staging Auth was skipped. Do not merge until exact-head Backend and full Chromium/Firefox Browser reruns pass.
+- The final-tab clear is scoped to the condition that no POS tabs remain. Closing one of several POS tabs must still clear only that tab's draft.
+
+## Open PR #495 — documentation continuity
+- PR #495 refreshes `docs/AI_CONTEXT.md` and the canonical Sprint Regression report. Backend Quality #52958376309 PASS; Browser E2E is not required for this docs-only change.
+- Update the docs PR again before merge if the live PR #488 rerun or current head changes.
 
 ## Sprint / acceptance state
 - Sprint 0 and umbrella #192: IN PROGRESS / NOT ACCEPTED.
-- #357: OPEN pending PR #494 Browser E2E and review; #378 Staging acceptance still pending.
-- #269: OPEN; PR #488 is not accepted while the legacy draft key and 422 persist.
+- #357: local code/test acceptance slice complete through PR #494; keep OPEN because child #378 official Staging acceptance remains pending under release gate #33.
+- #269: OPEN; PR #488 awaits exact-head Backend/Browser validation.
 - #33: official Staging package/deployment/QC remains blocked by owner/release gates, including the fresh owner screenshot of the exact live Staging backend poll/deploy Cron command and original schedule.
-- Keep production frozen; do not treat local CI or auth-only checks as Staging business acceptance.
+- Keep production frozen; local CI and auth-only checks are not Staging business acceptance.
 
 ---
 # Current authoritative handoff — 2026-12-31
