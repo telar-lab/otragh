@@ -997,3 +997,16 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - Sprint 0/#192 remain IN PROGRESS / NOT ACCEPTED; #269/#357/#378/#33 remain open or pending acceptance. Production FROZEN / NO TOUCH.
 
 ---
+
+
+## Continuation correction — 2026-12-31 (PR #494 merged; final POS close fix awaiting CI)
+
+- Develop HEAD: `bd008dfd52a37394a7993092f58aedf987a7eb54`.
+- PR #494 MERGED at this SHA. Exact-head Backend #52957798264 PASS (529 tests / 3,388 assertions, npm audit high=0 critical=0); full Chromium/Firefox Browser #52957798263 PASS with zero independent failures. It covers physically deleted customer and MenuItem rejection before Order/Payment side effects.
+- PR #493 remains merged at `7432fff485c704b17652cee5f94faa97ad7bcf55`; stale MenuItem version update returns 409 and update after archive returns 404. Exact-head and post-merge Backend/Browser gates passed.
+- PR #488 latest head `6562537c499f3b0eaa459427207ba990b028db82`. Previous Browser #52957496634 reproduced the orphaned legacy key `otragh:admin:pos-draft:v1:1`, which restored a stale required option and caused HTTP 422 in the following POS invoice scenario in both browsers. Workspace warning and multi-POS isolation scenarios passed.
+- Source review identified that final POS-tab close needed to clear all orphaned per-user POS drafts, reset the shared live form and instance map, and invalidate the live-form owner ref to prevent autosave recreation. Test-first and fix commits are on PR #488; latest Backend #52958389719 and Browser #52958389668 were cancelled before running. A job-level rerun was requested; both were pending at this snapshot. Do not merge until both pass.
+- PR #492 removed automatic push-triggered credentialed Staging Admin Auth E2E; credentialed execution is explicit `workflow_dispatch` only. No dispatch/deployment/migration/Cron/secret/payment/SMS/Production action was taken here.
+- Sprint 0/#192 remain IN PROGRESS / NOT ACCEPTED; #269/#378/#33 remain open or pending acceptance. Production FROZEN / NO TOUCH.
+
+---
