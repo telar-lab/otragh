@@ -1,35 +1,35 @@
-# Authoritative continuation — 2026-12-31 (Develop HEAD 444e67727925)
+# Authoritative continuation — 2026-12-31 (Develop HEAD 41c338457df8)
 
-> This block is the current handoff. Older dated sections remain historical evidence and must not override it.
+> Current handoff. Older dated sections remain historical evidence and must not override this block.
 
 ## Repository and release boundaries
 - Repository: `telar-lab/otragh`; active development branch: `develop`.
-- Current Develop HEAD after PR #497: `444e677279253ba95dfa3a80fe1f650b893278f7`.
+- Current Develop HEAD after PR #500: `41c338457df8a4042a6adf6440a5ed6c552f738c`.
 - Production and `deploy/production`: FROZEN / NO TOUCH.
-- No Staging deployment, credentialed Staging auth, migration, Cron/secret/config change, real payment/SMS, or Production data operation was performed in this continuation.
+- No Staging deployment/dispatch, credentialed Staging auth, migration, Cron/secret/config change, real payment/SMS, or Production data operation was performed in this continuation.
 - PR-safe Staging harness validation is not Staging business acceptance. Credentialed Staging Auth remains skipped unless the formal #33 release gate and owner authorization explicitly permit it.
 
-## Confirmed merged product changes
-- PR #493 merged: MenuItem update/archive is serialized against POS order creation; stale-version update returns HTTP 409 and update after archive returns 404. Exact-head Backend (527 tests / 3,378 assertions), Chromium/Firefox Browser E2E, and post-merge checks passed.
-- PR #494 merged: physically deleted Customer/MenuItem records are rejected before Order/Payment side effects. Exact-head Backend: 529 tests / 3,388 assertions; npm audit high=0, critical=0; Chromium/Firefox Browser E2E passed.
-- PR #497 merged at `444e677279253ba95dfa3a80fe1f650b893278f7`: POS draft close confirmation, cancel-preserves-draft, accepted close removes only the intended draft, final-POS-tab cleanup clears orphaned drafts and resets the shared form/instance owner, and Reorder E2E cleanup closes POS tabs before route navigation. Exact-head Backend Quality run #52959701331, Chromium/Firefox Browser E2E #52959701209, and PR-safe Staging harness #52959701291 passed. Credentialed Staging Auth was skipped.
-- Post-merge Develop Backend Quality #52961890222 PASS and Local Browser E2E #52961890232 PASS on exact merge SHA `444e677279253ba95dfa3a80fe1f650b893278f7`.
+## Confirmed merged changes
+- PR #493 merged: MenuItem update/archive serialized against POS order creation; stale-version update returns HTTP 409 and update after archive returns 404. Exact-head Backend (527 tests / 3,378 assertions), Chromium/Firefox Browser E2E and post-merge checks passed.
+- PR #494 merged: physically deleted Customer/MenuItem records are rejected before Order/Payment side effects. Exact-head Backend (529 tests / 3,388 assertions), npm audit high=0/critical=0 and Chromium/Firefox Browser E2E passed.
+- PR #497 merged: POS draft close confirmation, cancel-preserves-draft, scoped close, final-POS-tab orphan cleanup and Reorder E2E cleanup-before-navigation. Exact-head Backend #52959701331, Browser #52959701209 and PR-safe harness #52959701291 passed; credentialed Staging Auth skipped. Post-merge Backend #52961890222 and Browser #52961890232 passed.
+- PR #498 merged: authoritative continuity and regression docs refreshed from the PR #497 merge head; exact-head Backend Quality #52962798918 passed.
+- PR #500 merged at `41c338457df8a4042a6adf6440a5ed6c552f738c`: Local Admin SPA Browser E2E proves successful invoice submit from POS instance 2 clears only that instance's draft, preserves POS instance 1 and restores the other draft through the UI. Exact-head Backend #52963582342 passed; full Chromium/Firefox Browser E2E #52963582469 passed with `submittedInstanceDraftCleared=true` and `otherPosDraftPreservedAndRestored=true` in both browsers; PR-safe harness #52963582430 passed; credentialed Staging Auth skipped.
+- Post-merge Develop Backend Quality #52964248763 and Browser E2E #52964248738 were still running at the last verified refresh; do not claim post-merge validation complete until both finish.
 
 ## Open work and acceptance
-- PR #488 is CLOSED as superseded by PR #497; it was not merged.
-- PR #495 documentation snapshot is CLOSED as superseded; PR #498 is the current continuity-doc PR, based on this merge SHA.
-- Issue #269 remains OPEN. Source audit confirms the 12-tab cap, 7-day workspace TTL, 12-hour POS-draft TTL, malformed/expired-state fallback and best-effort storage exception handling already exist. Remaining work: E2E proof that successful submit clears only the active draft while preserving another instance, broader duplicate non-POS sections, and Staging QC.
+- PR #488, #495, #499 are CLOSED as superseded; none were merged.
+- Issue #269 remains OPEN. Source audit confirms 12-tab cap, 7-day Workspace TTL, 12-hour POS-draft TTL, malformed/expired-state fallback and best-effort storage exception handling already exist. Successful-submit cross-instance E2E is now merged and green. Remaining work: define/implement independent state retention for duplicate non-POS workspace sections (not merely duplicate tab labels), test at least Customers and History/Reports for state bleed and restore, and complete formal Staging QC.
 - Issue #357 local code/test slice is complete through PRs #493/#494; keep open while child #378 Staging acceptance remains pending.
 - Issue #378: Staging acceptance pending.
-- Issue #33: formal Staging package/deployment/QC remains blocked by owner/release gates, including the fresh owner screenshot of the exact live Staging backend poll/deploy Cron command and original schedule.
+- Issue #33: formal Staging package/deployment/QC remains blocked by owner/release gates, including fresh owner evidence of the exact live Staging backend poll/deploy Cron command and original schedule.
 - Sprint 0 and umbrella #192 remain IN PROGRESS / NOT ACCEPTED. Local CI success does not equal Staging behavioral acceptance.
 
 ## Safety
 - No deployment or dispatch to Staging; no migration; no Cron/secret/config edits; no real payment/SMS; no Production access or data mutation.
 - Preserve Production FROZEN / NO TOUCH and do not directly merge/cherry-pick to `deploy/staging`.
- 
----
 
+---
 > Historical snapshot notice: every dated status section below this block is retained for audit/history. Older PR numbers, SHAs and OPEN/FAIL statuses are historical and must not override this current block. Re-check live GitHub before continuing.
 
 ---
