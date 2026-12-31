@@ -132,7 +132,9 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
             <Printer className="w-5 h-5 text-orange-500" />
             <span className="font-bold">پیش‌نمایش فاکتور چاپی (POS)</span>
           </div>
-          <button 
+          <button
+            type="button"
+            aria-label="بستن پیش‌نمایش فاکتور"
             onClick={onClose}
             className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition-colors"
           >
