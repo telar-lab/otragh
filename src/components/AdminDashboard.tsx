@@ -6402,9 +6402,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
 
                   {/* Cart items list */}
-                  <div className="space-y-2 pr-1">
+                  <div data-testid="pos-cart-items" className="space-y-2 pr-1">
                     {posCart.map((item) => (
-                      <div key={item.menuItemId} className="flex items-center justify-between py-2 text-xs border-b border-slate-100">
+                      <div data-testid="pos-cart-item" key={item.menuItemId} className="flex items-center justify-between py-2 text-xs border-b border-slate-100">
                         <div className="space-y-1">
                           <p className="font-bold text-slate-800">{item.name}</p>
                           {item.options && item.options.length > 0 && (
