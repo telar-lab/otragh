@@ -947,16 +947,223 @@ async function verifyPosReorder(page, browserName) {
     throw new Error(`${browserName}: source invoice changed or lost its option snapshot during reorder.`);
   }
 
+  // Negative regression uses a dedicated synthetic item. Never mutate the
+  // happy-path item because later independent scenarios reuse its option IDs.
+  const negativeItemName = 'Otragh Reorder Negative E2E Item';
+  const negativeItemSlug = 'otragh-reorder-negative-e2e-item';
+  const negativeMenuSearch = await adminApi(
+    page,
+    'GET',
+    `/api/v1/admin/menu/items?search=${encodeURIComponent(negativeItemName)}&per_page=100&page=1`,
+  );
+  let negativeCandidate = (Array.isArray(negativeMenuSearch) ? negativeMenuSearch : [])
+    .find((item) => item.slug === negativeItemSlug);
+  if (!negativeCandidate) {
+    negativeCandidate = await adminApi(page, 'POST', '/api/v1/admin/menu/items', {
+      name: negativeItemName,
+      slug: negativeItemSlug,
+      category_id: Number(candidate.category_id),
+      price: 100000,
+      is_available: true,
+      is_featured: false,
+      tracks_daily_stock: false,
+      option_groups: [{
+        name: 'گزینه منفی آزمایشی E2E',
+        key: 'e2e-negative-option',
+        selection_type: 'single',
+        is_required: true,
+        min_selections: 1,
+        max_selections: 1,
+        sort_order: 0,
+        values: [{
+          name: 'مقدار منفی آزمایشی E2E',
+          price_delta: 25000,
+          is_default: true,
+          is_available: true,
+          sort_order: 0,
+        }],
+      }],
+    });
+  }
+  if (!negativeCandidate?.id) throw new Error(`${browserName}: negative Reorder item could not be created.`);
+  const negativeDetailsResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${negativeCandidate.id}`);
+  negativeCandidate = negativeDetailsResponse.item ?? negativeDetailsResponse;
+  if (!negativeCandidate.is_available || !negativeCandidate.is_sellable_today || !Array.isArray(negativeCandidate.option_groups)) {
+    throw new Error(`${browserName}: negative Reorder item is not currently sellable.`);
+  }
+
+  const negativeSelectedValues = [];
+  for (const group of negativeCandidate.option_groups || []) {
+    const values = (group.values || []).filter((value) => value.is_available);
+    const minimum = group.is_required ? Math.max(1, Number(group.min_selections || 0)) : Number(group.min_selections || 0);
+    const desired = minimum > 0 ? minimum : (negativeSelectedValues.length === 0 && values.length > 0 ? 1 : 0);
+    if (desired > 0) negativeSelectedValues.push(...values.slice(0, desired));
+  }
+  if (negativeSelectedValues.length === 0) {
+    throw new Error(`${browserName}: negative Reorder item has no available option values.`);
+  }
+  const negativeOptionValueIds = negativeSelectedValues.map((value) => Number(value.id));
+  const negativeCreateResponse = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+    customer_id: Number(customer.id),
+    items: [{
+      menu_item_id: Number(negativeCandidate.id),
+      quantity: 1,
+      options: negativeOptionValueIds.map((value_id) => ({ value_id })),
+    }],
+    payment_method: 'pos',
+    settlement_terms: 'deferred',
+    initial_payment: 0,
+    delivery_type: 'delivery',
+    delivery_fee: 0,
+    packaging_type: 'simple',
+    delivery_address: {
+      label: 'E2E',
+      recipient_name: customerName,
+      recipient_phone: customerPhone,
+      address_line: expectedAddress,
+    },
+  }, `pos-reorder-negative-e2e-${browserName}-${customer.id}-${negativeCandidate.id}-${negativeOptionValueIds.join('-')}`);
+  const negativeSourceOrder = negativeCreateResponse.order ?? negativeCreateResponse;
+  if (!negativeSourceOrder?.id || !negativeSourceOrder?.order_number) {
+    throw new Error(`${browserName}: negative Reorder source invoice could not be created.`);
+  }
+  if (negativeSourceOrder.status !== 'cancelled' && negativeSourceOrder.status !== 'voided') {
+    await adminApi(page, 'POST', `/api/v1/admin/orders/${negativeSourceOrder.id}/transitions`, {
+      to_status: 'cancelled',
+      reason: 'E2E: create a cancelled source invoice for unavailable-option Reorder coverage.',
+    });
+  }
+  const beforeNegativeOrders = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+  const beforeNegativeCount = Array.isArray(beforeNegativeOrders) ? beforeNegativeOrders.length : 0;
+
+  // Mutate only the dedicated negative-test item. Its source invoice must retain
+  // its old option name/price snapshot while the current option becomes unavailable.
+  let optionDefinitionMutated = false;
+  try {
+    await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${negativeCandidate.id}`, {
+      version: Number(negativeCandidate.version ?? 1),
+      option_groups: (negativeCandidate.option_groups || []).map((group) => ({
+        name: group.name,
+        key: group.key,
+        selection_type: group.selection_type,
+        is_required: group.is_required,
+        min_selections: group.min_selections,
+        max_selections: group.max_selections,
+        sort_order: group.sort_order,
+        values: (group.values || []).map((value) => ({
+          name: value.name,
+          price_delta: Number(value.price_delta) + 1000,
+          is_default: value.is_default,
+          is_available: false,
+          sort_order: value.sort_order,
+        })),
+      })),
+    });
+    optionDefinitionMutated = true;
+
+    const negativeSourceAfterMutationResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${negativeSourceOrder.id}`);
+    const negativeSourceAfterMutation = negativeSourceAfterMutationResponse.order ?? negativeSourceAfterMutationResponse;
+    const sourceSnapshotAfterMutation = negativeSourceAfterMutation.items?.[0]?.options ?? [];
+    const sourceSnapshotNamesAfterMutation = sourceSnapshotAfterMutation.map((option) => option.value_name ?? option.valueName);
+    const sourceSnapshotPricesAfterMutation = sourceSnapshotAfterMutation.map((option) => Number(option.price_delta ?? option.priceDelta));
+    if (negativeSourceAfterMutation.status !== 'cancelled'
+      || sourceSnapshotAfterMutation.length !== negativeSelectedValues.length
+      || negativeSelectedValues.some((value) => !sourceSnapshotNamesAfterMutation.includes(value.name))
+      || negativeSelectedValues.some((value) => !sourceSnapshotPricesAfterMutation.includes(Number(value.price_delta)))) {
+      throw new Error(`${browserName}: changing the negative item's current option altered its immutable source invoice snapshot.`);
+    }
+
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 30000 });
+    await historyNav.waitFor({ state: 'visible', timeout: 15000 });
+    await historyNav.click();
+    await region.waitFor({ state: 'visible', timeout: 20000 });
+    await region.locator('tr').filter({ hasText: negativeCandidate.name }).first().waitFor({ state: 'visible', timeout: 20000 });
+
+    let unavailableDialogMessage = '';
+    const unavailableDialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
+    page.once('dialog', (dialog) => {
+      unavailableDialogMessage = dialog.message();
+      void dialog.accept();
+    });
+    const unavailableTarget = await region.evaluate((root, identity) => {
+      const rows = [...root.querySelectorAll('tr')].filter((row) => {
+        const text = row.innerText || '';
+        return (text.includes(identity.raw) || text.includes(identity.persian))
+          && text.includes(identity.customerName)
+          && text.includes(identity.itemName);
+      });
+      if (rows.length !== 1) return { clicked: false, matchingRows: rows.length };
+      const button = [...rows[0].querySelectorAll('button')]
+        .find((candidateButton) => (candidateButton.innerText || '').includes('سفارش مجدد'));
+      if (!button) return { clicked: false, matchingRows: 1, reason: 'missing-reorder-button' };
+      button.click();
+      return { clicked: true, matchingRows: 1 };
+    }, {
+      raw: String(negativeSourceOrder.order_number),
+      persian: String(negativeSourceOrder.order_number).replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]),
+      customerName,
+      itemName: negativeCandidate.name,
+    });
+    if (!unavailableTarget.clicked) {
+      throw new Error(`${browserName}: unavailable-option Reorder target was not unique: ${JSON.stringify(unavailableTarget)}`);
+    }
+    await unavailableDialogPromise;
+    if (!unavailableDialogMessage.includes('ثبت مجدد سفارش') || !unavailableDialogMessage.includes('متوقف شد')) {
+      throw new Error(`${browserName}: unavailable option did not fail closed: ${unavailableDialogMessage}`);
+    }
+    const afterUnavailableOrders = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+    const afterUnavailableCount = Array.isArray(afterUnavailableOrders) ? afterUnavailableOrders.length : 0;
+    if (afterUnavailableCount !== beforeNegativeCount) {
+      throw new Error(`${browserName}: unavailable-option Reorder created an order (before=${beforeNegativeCount}, after=${afterUnavailableCount}).`);
+    }
+  } finally {
+    if (optionDefinitionMutated) {
+      const latestNegativeItemResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${negativeCandidate.id}`);
+      const latestNegativeItem = latestNegativeItemResponse.item ?? latestNegativeItemResponse;
+      await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${negativeCandidate.id}`, {
+        version: Number(latestNegativeItem.version),
+        option_groups: (negativeCandidate.option_groups || []).map((group) => ({
+          name: group.name,
+          key: group.key,
+          selection_type: group.selection_type,
+          is_required: group.is_required,
+          min_selections: group.min_selections,
+          max_selections: group.max_selections,
+          sort_order: group.sort_order,
+          values: (group.values || []).map((value) => ({
+            name: value.name,
+            price_delta: value.price_delta,
+            is_default: value.is_default,
+            is_available: value.is_available,
+            sort_order: value.sort_order,
+          })),
+        })),
+      });
+      const restoredResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${negativeCandidate.id}`);
+      const restoredItem = restoredResponse.item ?? restoredResponse;
+      const restoredValues = (restoredItem.option_groups || []).flatMap((group) => group.values || []);
+      if (negativeSelectedValues.some((value) => !restoredValues.some((restored) => (
+        restored.name === value.name
+        && Number(restored.price_delta) === Number(value.price_delta)
+        && restored.is_available === true
+      )))) {
+        throw new Error(`${browserName}: negative Reorder option fixture was not restored after the test.`);
+      }
+    }
+    await page.goto(new URL('/admin', page.url()).toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
+  }
+
   console.log(JSON.stringify({
     browser: browserName,
+    scenario: 'pos-reorder-unavailable-option',
     result: 'passed',
-    syntheticUnpaidSourceOrder: true,
-    sourceOrderCancelled: true,
-    optionSnapshotRestored: true,
-    deliveryAddressAndTypeRestored: true,
-    packagingTypeRestored: true,
-    newDraftRemainsUnsubmitted: true,
-    sourceInvoiceUnchanged: true,
+    historicalOptionValueUnavailable: true,
+    reorderAbortedBeforeDraftMutation: true,
+    sourceInvoiceSnapshotUnchanged: true,
+    syntheticOptionFixtureRestored: true,
+    noPartialOrderCreated: true,
   }));
 
   const closeButton = page.getByRole('button', { name: /بستن تب ثبت سفارش جدید/ }).first();

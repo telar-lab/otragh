@@ -2951,10 +2951,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
       }
 
-      const quantity = menuItem.dailyStock !== undefined
-        ? Math.min(item.quantity, menuItem.dailyStock)
-        : item.quantity;
-      if (quantity < item.quantity) unavailable.push(`${item.name} (موجودی کافی نیست)`);
+      const quantity = item.quantity;
+      if (menuItem.dailyStock !== undefined && menuItem.dailyStock < item.quantity) {
+        unavailable.push(`${item.name} (موجودی کافی برای تعداد سفارش مبنا وجود ندارد)`);
+        continue;
+      }
       const optionDelta = currentOptions.reduce((sum, option) => sum + option.priceDelta, 0);
       reordered.push({
         menuItemId: menuItem.id,
@@ -2964,6 +2965,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         unit: menuItem.unit,
         options: currentOptions,
       });
+    }
+
+    if (unavailable.length > 0) {
+      alert(
+        `ثبت مجدد سفارش «${sourceOrder.orderNumber}» متوقف شد تا پیش‌نویس ناقص ساخته نشود. اقلام/گزینه‌های نیازمند بررسی: ${unavailable.join('، ')}. ابتدا کالا یا گزینه جایگزین را در POS انتخاب کنید و سپس فاکتور جدید بسازید.`,
+      );
+      return;
     }
 
     if (reordered.length === 0) {
@@ -3044,17 +3052,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPosCouponCheck({ code: '', status: 'idle', discountAmount: 0, reason: '' });
     setPosCustomerActiveDiscount(null);
     setPosDeliveryType(reorderContext.deliveryType);
-    setPosDeliveryFee(reorderContext.deliveryFee);
-    setPosDeliveryFeeInput(String(reorderContext.deliveryFee));
+    // Reorders are new transactions: use the current store delivery-fee default,
+    // never the historical fee from the cancelled/voided source invoice.
+    const currentDeliveryFee = reorderContext.deliveryType === 'delivery'
+      ? Math.max(0, Number.isFinite(settings.deliveryFee) ? settings.deliveryFee : 0)
+      : 0;
+    setPosDeliveryFee(currentDeliveryFee);
+    setPosDeliveryFeeInput(formatInputMoneyValue(currentDeliveryFee, displayUnit));
     setPosDeliveryFeeError(null);
     setPosPackagingType(reorderContext.packagingType);
     setPosIdempotencyKey(createIdempotencyKey('pos'));
 
     const reorderNotices = [
-      'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت و تخصیص‌های فاکتور قبلی منتقل نشده‌اند؛ وضعیت تسویه و روش پرداخت را دوباره بررسی و تأیید کنید. قیمت گزینه‌ها هنگام ثبت با قیمت جاری منو دوباره محاسبه می‌شود.',
+      'پیش‌نویس فاکتور جدید آماده شد. پرداخت، دریافت، تخصیص و تخفیف‌های فاکتور قبلی منتقل نشده‌اند؛ تسویه را دوباره تأیید کنید و قیمت گزینه‌ها هنگام ثبت از منوی جاری محاسبه می‌شود.',
     ];
-    if (unavailable.length > 0) {
-      reorderNotices.push(`برخی اقلام به دلیل تغییر موجودی، در دسترس نبودن کالا یا قابل‌بازیابی نبودن گزینه‌های تاریخی منتقل نشدند: ${unavailable.join('، ')}`);
+    if (reorderContext.deliveryType === 'delivery') {
+      reorderNotices.push('هزینه ارسال از نرخ پیش‌فرض فعلی فروشگاه بارگذاری شده است؛ پیش از صدور فاکتور آن را بررسی و در صورت نیاز اصلاح کنید.');
     }
     alert(reorderNotices.join('\n'));
   };
