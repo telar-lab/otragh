@@ -962,13 +962,26 @@ async function verifyPosReorder(page, browserName) {
       sort_order: group.sort_order,
       values: (group.values || []).map((value) => ({
         name: value.name,
-        price_delta: value.price_delta,
+        // Change the live price too; the source invoice must retain its historical snapshot.
+        price_delta: Number(value.price_delta) + 1000,
         is_default: value.is_default,
         is_available: false,
         sort_order: value.sort_order,
       })),
     })),
   });
+
+  const sourceAfterOptionMutationResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
+  const sourceAfterOptionMutation = sourceAfterOptionMutationResponse.order ?? sourceAfterOptionMutationResponse;
+  const sourceSnapshotAfterMutation = sourceAfterOptionMutation.items?.[0]?.options ?? [];
+  const sourceSnapshotNamesAfterMutation = sourceSnapshotAfterMutation.map((option) => option.value_name ?? option.valueName);
+  const sourceSnapshotPricesAfterMutation = sourceSnapshotAfterMutation.map((option) => Number(option.price_delta ?? option.priceDelta));
+  if (sourceAfterOptionMutation.status !== 'cancelled'
+    || sourceSnapshotAfterMutation.length !== selectedValues.length
+    || selectedValues.some((value) => !sourceSnapshotNamesAfterMutation.includes(value.name))
+    || selectedValues.some((value) => !sourceSnapshotPricesAfterMutation.includes(Number(value.price_delta)))) {
+    throw new Error(`${browserName}: changing the current option definition altered the immutable source invoice snapshot.`);
+  }
 
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
