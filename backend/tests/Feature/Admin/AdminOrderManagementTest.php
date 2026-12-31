@@ -53,6 +53,73 @@ class AdminOrderManagementTest extends ApiTestCase
         $this->assertDatabaseCount('payments', 0);
     }
 
+    public function test_pos_order_rejects_archived_menu_item_without_creating_an_order(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['is_available' => false]);
+        $item->forceFill(['archived_at' => now('UTC')])->save();
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-archived-item-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertNotFound();
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_pos_order_rejects_deleted_option_value_without_creating_an_order(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->claimed()->create();
+        $item = MenuItem::factory()->create(['price' => 80_000]);
+        $option = MenuItemOption::query()->create([
+            'menu_item_id' => $item->id,
+            'name' => 'سس',
+            'key' => 'sauce',
+            'selection_type' => 'single',
+            'is_required' => true,
+            'min_selections' => 1,
+            'max_selections' => 1,
+            'sort_order' => 0,
+            'version' => 1,
+        ]);
+        $value = MenuItemOptionValue::query()->create([
+            'menu_item_option_id' => $option->id,
+            'name' => 'تند',
+            'price_delta' => 10_000,
+            'is_default' => true,
+            'is_available' => true,
+            'sort_order' => 0,
+        ]);
+        $valueId = $value->id;
+        $value->delete();
+
+        $response = $this->actingAs($admin)
+            ->withHeaders([...$this->sessionHeaders(), 'Idempotency-Key' => 'pos-deleted-option-'.Str::uuid()])
+            ->postJson('/api/v1/admin/orders', [
+                'customer_id' => $customer->id,
+                'items' => [[
+                    'menu_item_id' => $item->id,
+                    'quantity' => 1,
+                    'options' => [['value_id' => $valueId]],
+                ]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.options.0.value_id']);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_pos_order_replays_prefixed_idempotency_key_without_duplicate_order(): void
     {
         $admin = User::factory()->admin()->create();
