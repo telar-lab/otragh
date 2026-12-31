@@ -8475,6 +8475,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div
                           key={tabKey}
                           role="tab"
+                          data-testid="admin-workspace-tab"
+                          data-tab-id={tabKey}
+                          data-tab-section={tab.section}
                           aria-selected={isActive}
                           draggable
                           onDragStart={(e) => {

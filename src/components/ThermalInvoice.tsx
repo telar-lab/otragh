@@ -122,6 +122,7 @@ export const ThermalInvoice: React.FC<ThermalInvoiceProps> = ({ order, settings,
   return (
     <>
       <div 
+        data-testid="thermal-invoice-modal"
         className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 no-print animate-fade-in"
       >
         <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col">
