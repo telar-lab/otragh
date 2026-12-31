@@ -1,3 +1,13 @@
+# Changelog — 2026-12-31
+
+## Security dependency remediation (PR pending)
+- Traced production dependency path: `@google/genai@2.10.0` declares `ws: ^8.18.0`; the root lockfile had resolved `ws@8.23.1`, which is affected by GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr.
+- Updated the locked `ws` artifact to `8.23.2`, the first patched release for both advisories, preserving the existing semver-compatible dependency declaration and peer metadata.
+- This is a lockfile-only dependency resolution change; CI must verify npm clean install, production audit high=0/critical=0, full Backend Quality and browser regression before acceptance.
+- No audit suppression, package manifest range weakening, deployment, migration, or production operation.
+
+---
+
 # Admin catalog Browser E2E and category display-order editing — PRs #472/#473
 
 - Added category display-order editing in Admin UI; frontend maps API `sort_order` to `sortOrder` and submits it with the current version.
