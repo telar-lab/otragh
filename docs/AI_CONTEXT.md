@@ -1,3 +1,14 @@
+# Reorder hardening in progress — 2026-12-31
+
+- PR #484 is the active Reorder safety implementation for #357/#378, latest head `eb937f8f71d17a00612724a0a3a658938654ca18`.
+- It aborts the entire reorder before POS draft mutation if any line/option is unavailable or current stock cannot satisfy the full original quantity; it no longer silently reduces quantities or creates partial drafts.
+- It excludes historical delivery fee/payment method/coupon from reorder context and uses current store settings.deliveryFee with explicit operator review.
+- New negative Browser E2E mutates current option availability and price, verifies source invoice option/price snapshots remain immutable, then asserts Reorder aborts without creating a partial order.
+- Backend Quality #52934472148 and Browser E2E #52934472154 are running on the latest head. #357 remains OPEN; #378 happy-path Local PASS but Staging acceptance pending.
+- This is not yet accepted or merged; Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
+
+---
+
 # Current branch-head correction — 2026-12-31
 
 - Last product-code HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`. Resolve the current Develop branch HEAD live from GitHub; documentation-only commits advance it and must not be hard-coded here.
