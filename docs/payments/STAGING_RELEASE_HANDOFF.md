@@ -1,3 +1,13 @@
+# Staging release handoff — 2026-12-31 after security merge
+
+- PR #480 merged: Develop now locks `ws@8.23.4`; all exact-head security, Backend Quality, MySQL/InnoDB and Browser gates passed. Issue #478 closed.
+- POS follow-up moved to PR #481 on secure Develop; Backend Quality #52931152971 and Browser E2E #52931152963 in progress, Staging Auth #52931152965 queued.
+- Docs PR #477 Backend Quality #52930963891 in progress.
+- No Staging dispatch/deployment occurred. Existing Cron owner screenshot and exact-SHA release gates remain mandatory.
+- Production FROZEN / NO TOUCH.
+
+---
+
 # Staging release handoff — 2026-12-31 progress update
 
 - PR #476 full Local Browser E2E #52930305446 PASS in Chromium and Firefox on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; its Backend Quality #52930305381 failed only the npm production audit due to ws@8.23.1.
