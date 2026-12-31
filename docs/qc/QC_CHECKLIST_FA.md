@@ -5,7 +5,7 @@
 - Develop product merge HEAD: `42effe585765f8fae705c7009cb7c8393769f1ba` (PR #484 merged).
 - PR #484: Reorder fail-closed hardening. Exact PR-head Backend Quality #52936397573 PASS; Local Browser E2E #52936397994 PASS in Chromium and Firefox, including unavailable-option negative case, immutable source invoice snapshot, no partial order and fixture restoration.
 - Post-merge Develop Backend Quality #52937015231 PASS (28 gates); trusted Staging Admin Auth #52937015318 PASS (authentication only).
-- Post-merge Local Browser #52937015311 FAIL at the final Firefox uncaught-page-error guard after all recorded functional scenarios passed in both browsers. PR #485 adds bounded sanitized error-message diagnostics without suppressing errors. On PR #485 head `c264fb0cb495ee36fdba27f110310ba8c00e23a9`: Backend Quality #52941985562 PASS; harness syntax validation #52941985555 PASS; Browser E2E #52941985587 is the remaining in-progress gate at this snapshot.
+- PR #485 merged at `52d4f69ac74219058a4d2e26a807f0b399736579`; exact-head Backend Quality #52942923384 PASS, full Browser E2E #52942923287 PASS in Chromium/Firefox, and Staging harness validation #52942923288 PASS. Post-merge Develop checks on exact SHA `52d4f69ac74219058a4d2e26a807f0b399736579`: Backend Quality #52943607391 PASS (28/28), full Browser E2E #52943607469 PASS in Chromium/Firefox with zero independent failures, and trusted Staging Admin Auth #52943607421 PASS (authentication only). The earlier Firefox AbortError did not reproduce on the instrumented rerun; no suppression or test weakening was introduced.
 - Sprint 0 remains **IN PROGRESS / NOT ACCEPTED**: #357 edge cases open; #378 local Reorder PASS but Staging acceptance pending; #382 local retry/concurrency PASS but Staging acceptance pending; #192 full suite needs clean post-merge browser PASS; #33 official Staging release/QC not run.
 - #269 OPEN: multi-POS tabs, independent restore and closed-tab cleanup have E2E evidence; successful-submit cleanup, storage TTL/cap/corruption/fallback, broader workspace duplication and Staging acceptance remain.
 - Sprint 1 #372 OPEN; RBAC architecture/business ownership groundwork is not complete route-level runtime enforcement. Parent audit #352 remains OPEN.
@@ -25,7 +25,7 @@
 - [x] Post-merge Backend Quality #52937015231 (28/28).
 - [x] Trusted Develop Staging Admin Auth #52937015318 (authentication only).
 - [x] PR #485 sanitized Firefox runtime diagnostic harness syntax #52942923288 and Backend Quality #52942923384 (28/28).
-- [ ] Full post-merge Browser suite green in Chromium and Firefox. #52937015311 failed final Firefox guard with one uncaught `The operation was aborted.`; PR #485 Browser #52942923287 is being investigated.
+- [x] Full post-merge Browser suite green in Chromium and Firefox: #52943607469 PASS, scenarioProfile=full, zero independent failures. Earlier Firefox AbortError did not reproduce on the instrumented rerun.
 - [ ] Complete remaining #357 deleted/archived customer/item/option and version/race coverage.
 - [ ] Complete #269 successful-submit per-instance cleanup and storage cap/TTL/corruption/fallback tests.
 - [ ] Complete Staging behavioral acceptance for #378/#382/#192.
