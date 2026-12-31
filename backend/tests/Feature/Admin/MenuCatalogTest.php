@@ -6,9 +6,9 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\User;
 use App\Services\Catalog\MenuCatalogService;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\ApiTestCase;
 
 class MenuCatalogTest extends ApiTestCase
