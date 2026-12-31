@@ -1,3 +1,13 @@
+# Staging release handoff — 2026-12-31 after security and POS merge
+
+- Security PR #480 merged; ws@8.23.4, Issue #478 closed.
+- POS UI PR #481 merged; Issue #474 closed after exact-head Backend Quality, Chromium/Firefox E2E and Staging Auth PASS.
+- Post-merge Develop SHA `43c13db9a0c203456b357064e1a197d9e7ac5752`: Backend Quality #52931818137, Browser E2E #52931818118 and Staging Auth #52931818156 are still running at last refresh.
+- Remaining Staging release blockers unchanged: fresh owner screenshot of exact live Cron command/schedule, official release workflow, exact-SHA approval and business QC. No dispatch/deployment occurred.
+- Production FROZEN / NO TOUCH.
+
+---
+
 # Staging release handoff — 2026-12-31 after security merge
 
 - PR #480 merged: Develop now locks `ws@8.23.4`; all exact-head security, Backend Quality, MySQL/InnoDB and Browser gates passed. Issue #478 closed.
