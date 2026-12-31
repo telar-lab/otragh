@@ -276,5 +276,4 @@ class MenuCatalogTest extends ApiTestCase
         ]);
         $this->assertNotNull($item->fresh()->archived_at);
     }
-
 }
