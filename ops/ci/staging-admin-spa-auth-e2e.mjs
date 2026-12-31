@@ -1282,6 +1282,28 @@ async function verifyPosReorder(page, browserName) {
     throw new Error(`${browserName}: Reorder cleanup left ${remainingPosTabs} POS workspace tab(s) open.`);
   }
 
+  const residualDraftKeys = await page.evaluate(() => Object.keys(window.sessionStorage).filter((key) => (
+    key.startsWith('otragh:admin:pos-draft:v1:')
+  )));
+  if (residualDraftKeys.length > 0) {
+    throw new Error(`${browserName}: Reorder cleanup left POS draft storage keys: ${residualDraftKeys.join(', ')}.`);
+  }
+
+  // Open a fresh POS instance immediately after Reorder cleanup and assert
+  // that the live shared form is empty before the following invoice scenario.
+  await page.getByRole('navigation').getByRole('button', {
+    name: 'ثبت سفارش جدید (POS)',
+    exact: true,
+  }).click();
+  await page.getByText('۲. انتخاب مشتری فاکتور', { exact: true }).waitFor({
+    state: 'visible',
+    timeout: 15000,
+  });
+  const residualCartItems = await page.getByTestId('pos-cart-item').allInnerTexts();
+  if (residualCartItems.length > 0) {
+    throw new Error(`${browserName}: fresh POS instance inherited stale Reorder cart rows: ${JSON.stringify(residualCartItems)}.`);
+  }
+
   return {
     customerId: Number(customer.id),
     customerName,
