@@ -1,11 +1,17 @@
 ## Current regression baseline — 2026-12-31
 
-- Develop HEAD: `43c13db9a0c203456b357064e1a197d9e7ac5752`; Staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`; DIVERGED 988 ahead / 143 behind.
-- Security #478: CLOSED; PR #480 merged with ws@8.23.4; npm verifier, advisory inventory, Backend Quality, MySQL/InnoDB, Browser E2E all PASS.
-- POS UI #474: CLOSED; PR #481 merged; exact PR-head Backend Quality, Chromium/Firefox Browser E2E and Staging Auth PASS; post-merge Develop Backend Quality #52931818137, Browser #52931818118 and Staging Auth #52931818156 PASS.
-- Documentation PR #482 is active; exact-head Backend Quality #52932160899 is running.
-- Remaining Sprint 0 gates: #357 Reorder edge cases, #378 Staging acceptance, #382 Staging mock-data acceptance, #192 remaining critical workflows, #33 formal Staging release/QC.
-- Sprint 0 remains IN PROGRESS / NOT ACCEPTED. Production FROZEN / NO TOUCH.
+- Develop HEAD: `444e677279253ba95dfa3a80fe1f650b893278f7`; this is the PR #497 merge commit.
+- PR #493: stale MenuItem version returns 409; update after archive returns 404; Backend (527 tests / 3,378 assertions), Chromium/Firefox Browser E2E and post-merge gates passed.
+- PR #494: deleted Customer/MenuItem cannot proceed to Order/Payment creation; Backend (529 tests / 3,388 assertions), npm audit high=0/critical=0, Chromium/Firefox Browser E2E passed.
+- PR #497: POS draft close confirmation and safe cancellation, final-tab orphan-draft cleanup, shared-form reset, and Reorder cleanup-before-navigation merged. Exact-head Backend #52959701331, Browser #52959701209, PR-safe Staging harness #52959701291 passed; credentialed Staging Auth skipped.
+- Post-merge Backend Quality #52961890222 and Local Browser E2E #52961890232 were IN_PROGRESS at last refresh.
+- #269 remains OPEN for persistence cap/TTL/fallback/corruption/expiry, duplicate non-POS sections and Staging QC.
+- #357 local code/test slice complete; #378 Staging acceptance pending. #33 formal Staging release/QC gate remains blocked on owner evidence/authorization.
+- Sprint 0/#192: IN PROGRESS / NOT ACCEPTED. Production FROZEN / NO TOUCH.
+
+> Historical regression snapshots below are retained for audit. They describe the state at their original timestamps, not the current state.
+
+---
 
 > Historical regression snapshots below are retained for audit. They describe the state at their original timestamps, not the current state.
 
