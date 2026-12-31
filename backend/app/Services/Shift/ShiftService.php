@@ -109,7 +109,7 @@ final class ShiftService
             foreach ($paidPayments as $payment) {
                 $tender = 'online';
                 if ($payment->provider === 'manual_receipt') {
-                    $tender = (string) ($manualAllocations->get($payment->id)?->receipt?->tender ?? 'other');
+                    $tender = (string) ($manualAllocations->get($payment->id)?->receipt->tender ?? 'other');
                 }
                 if (! array_key_exists($tender, $collected)) {
                     $tender = 'other';
@@ -129,7 +129,7 @@ final class ShiftService
             foreach ($reversedAllocations as $allocation) {
                 $amount = (int) $allocation->amount;
                 $refunds += $amount;
-                $tender = (string) ($allocation->receipt?->tender ?? 'other');
+                $tender = (string) $allocation->receipt->tender;
                 if (! array_key_exists($tender, $collected)) {
                     $tender = 'other';
                 }
@@ -149,7 +149,7 @@ final class ShiftService
                 if (in_array((int) $order->id, array_map('intval', $paidOrderIds), true)) {
                     continue;
                 }
-                $method = (string) $order->payment_method;
+                $method = $order->payment_method->value;
                 $isLegacyMethod = in_array($method, ['cash', 'pos'], true)
                     || ($method === 'card_to_card' && (bool) $order->is_snappfood);
                 if ($order->settlement_terms === 'immediate' && $isLegacyMethod) {
