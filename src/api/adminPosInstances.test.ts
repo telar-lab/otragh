@@ -124,4 +124,16 @@ describe('closing workspace tabs', () => {
     assert.match(cleanup, /posStateTabIdRef\.current === tabId/);
     assert.match(cleanup, /applyPosInstanceState\(tabId, createEmptyPosInstance\(createIdempotencyKey\('pos'\)\)\)/);
   });
+
+
+  it('clears all orphaned drafts and the live form when the final POS tab closes', () => {
+    const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    const start = source.indexOf('const closeAdminBrowserTab = useCallback((tabId: string) => {');
+    const end = source.indexOf('const closeOtherAdminBrowserTabs', start);
+    assert.ok(start >= 0 && end > start, 'POS tab close callback must remain discoverable');
+    const closeHandler = source.slice(start, end);
+    assert.match(closeHandler, /tabToClose\.section === 'pos' && !result\.tabs\.some\(tab => tab\.section === 'pos'\)/);
+    assert.match(closeHandler, /clearAllAdminPosDrafts\(adminUserId\)/);
+    assert.match(closeHandler, /applyPosInstanceState\(tabId, createEmptyPosInstance\(createIdempotencyKey\('pos'\)\)\)/);
+  });
 });
