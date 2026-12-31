@@ -1251,21 +1251,28 @@ async function verifyPosReorder(page, browserName) {
     const beforeCount = await closeButtons.count();
     if (beforeCount === 0) break;
 
-    const dialogMessages = [];
-    const dialogHandler = (dialog) => {
-      dialogMessages.push(dialog.message());
-      void dialog.accept();
-    };
-    page.on('dialog', dialogHandler);
-    await closeButtons.last().click();
+    const dialogPromise = page.waitForEvent('dialog', { timeout: 10000 }).catch(() => null);
+    const closeClickPromise = closeButtons.last().evaluate((button) => {
+      button.click();
+      return true;
+    });
+    const closeDialog = await Promise.race([
+      dialogPromise,
+      closeClickPromise.then(() => null),
+    ]);
+    if (closeDialog) {
+      if (!closeDialog.message().includes('پیش‌نویس')) {
+        await closeDialog.dismiss();
+        throw new Error(`${browserName}: Reorder cleanup received an unexpected tab-close confirmation.`);
+      }
+      await closeDialog.accept();
+    }
+    if (!(await closeClickPromise)) {
+      throw new Error(`${browserName}: Reorder cleanup could not trigger POS tab close.`);
+    }
     await page.waitForFunction((previousCount) => (
       document.querySelectorAll('button[aria-label^="بستن تب ثبت سفارش جدید"]').length < previousCount
     ), beforeCount, { timeout: 10000 });
-    page.off('dialog', dialogHandler);
-
-    if (dialogMessages.some((message) => !message.includes('پیش‌نویس'))) {
-      throw new Error(`${browserName}: Reorder cleanup received an unexpected tab-close confirmation.`);
-    }
     console.log(JSON.stringify({
       browser: browserName,
       scenario: 'pos-reorder-close-progress',
