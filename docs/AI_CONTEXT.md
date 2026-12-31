@@ -18,7 +18,7 @@
 ## Open work and acceptance
 - PR #488 is CLOSED as superseded by PR #497; it was not merged.
 - PR #495 documentation snapshot is stale (based on prior Develop); refresh from current HEAD before merging.
-- Issue #269 remains OPEN. POS multi-instance foundation and close-warning/reorder cleanup are merged, but persistence cap/TTL/fallback/corruption/expiry handling, broader duplicate non-POS sections, and Staging QC remain outstanding.
+- Issue #269 remains OPEN. Source audit confirms the 12-tab cap, 7-day workspace TTL, 12-hour POS-draft TTL, malformed/expired-state fallback and best-effort storage exception handling already exist. Remaining work: E2E proof that successful submit clears only the active draft while preserving another instance, broader duplicate non-POS sections, and Staging QC.
 - Issue #357 local code/test slice is complete through PRs #493/#494; keep open while child #378 Staging acceptance remains pending.
 - Issue #378: Staging acceptance pending.
 - Issue #33: formal Staging package/deployment/QC remains blocked by owner/release gates, including the fresh owner screenshot of the exact live Staging backend poll/deploy Cron command and original schedule.
