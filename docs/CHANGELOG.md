@@ -1,3 +1,12 @@
+# Changelog — 2026-12-31 CI progress correction
+
+- PR #476 Browser E2E #52930305446 PASS on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`, full Chromium/Firefox, zero independent failures; POS UI, Dossier and Invoice SMS scenarios pass.
+- PR #476 Backend Quality #52930305381 failed only at npm audit due to old ws@8.23.1.
+- PR #480 ws@8.23.4: npm verifier #52930416020, advisory inventory #52930415895 and Backend Quality #52930415913 PASS. Its Local Browser E2E #52930415917 remains in progress.
+- No merge/deploy or Production operation yet.
+
+---
+
 # Changelog — 2026-12-31 (latest verification findings)
 
 - Traced production vulnerable dependency: `@google/genai@2.10.0` → `ws@^8.18.0`.
