@@ -1,5 +1,17 @@
 # Changelog — وضعیت مرجع 2026-12-31
 
+### PR #504 — جداسازی state نمایشی تب‌های غیر POS (#269)
+- merge commit: `ef335c1a9fa484f7914a096a0c04239ff56c04a0`.
+- ماژول `src/api/adminSectionViewState.ts` با ۴ تست واحد و سناریوی E2E `admin-duplicate-non-pos-view-state` برای دو تب Customers و دو تب History.
+- exact head `b6a62c4fb`: Backend Quality #52978762119 PASS، Browser E2E #52978762123 PASS (Chromium+Firefox)، Staging Auth #52978762137 PASS.
+- post-merge `ef335c1a9f`: Backend Quality #52979436523 PASS، Browser E2E #52979436496 PASS.
+- پاک‌سازی ۱۴۱ شاخه غیراصلی ادغام‌شده/معادل/ادغام‌شده پس از PR؛ ۵ شاخه اصلی و ۵۱ شاخه دارای کار یکتا حفظ شد (اکنون ۵۶ شاخه remote).
+
+### PR #503 — ثبت شواهد رفع رگرسیون Firefox و CI
+- merge commit: `6afc29bf49f96eb37e0a6c46f081edf01c175277`؛ Backend Quality #52975571810 PASS.
+- ثبت رفع #502، وضعیت compare استیجینگ (1005 ahead / 143 behind) و ریسک flake مشاهده‌شده در attempt اول Browser E2E.
+
+
 ## PR #502 — Firefox invoice overlay regression fix and cleanup
 - Merged at `192684f8bb9dcf1ac51806a807411178e059109f` (head `cb572901bb528f622d86440987c6dad12ddaeb3b`).
 - E2E now waits for the ThermalInvoice preview, closes it via its accessible control, waits for detachment, and verifies workspace-tab cleanup with stable `data-testid`/`data-tab-id`/`data-tab-section` selectors. Modal and tabs carry stable test ids. No assertion weakened.

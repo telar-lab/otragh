@@ -1,23 +1,19 @@
-## Current regression baseline — 2026-12-31 (after PR #502)
+## رگرسیون مرجع — ۳۱ دسامبر ۲۰۲۶ (پس از PR #504)
 
-- Develop HEAD: `192684f8bb9dcf1ac51806a807411178e059109f` (PR #502 merge).
-- PR #493, #494, #497, #498, #500 remain merged and validated; see history below.
-- PR #501 (docs-only authoritative status refresh) merged at `7ff99c0495d5c9068de2236737a85f5b4e5bd784`.
-- PR #502 (Firefox invoice overlay cleanup) merged at `192684f8bb9dcf1ac51806a807411178e059109f`; head `cb572901bb528f622d86440987c6dad12ddaeb3b`.
-  - Root cause: post-#500 Firefox failed because the E2E's `count()` ran before the ThermalInvoice preview mounted, skipped close, and left a modal overlay intercepting POS-tab and later scenario clicks.
-  - Fix: deterministic wait for modal, click accessible close, wait detached; stable `data-testid` attributes on modal and workspace tabs (`data-tab-id`, `data-tab-section`); confirmed POS-tab cleanup waits; visible-overlay diagnostics. No assertions were weakened.
-  - Exact-head CI: Backend Quality #52972917503 PASS; Local Admin SPA Browser E2E #52972917530 PASS (Chromium + Firefox); Staging Admin SPA Auth #52972917447 PASS (harness/auth only).
-- PR #496 and PR #486 closed as superseded after diff audit; unique tab-markup test ported into #502.
-- Post-merge Develop checks on exact SHA `192684f8b`: Backend Quality #52973603927 PASS. Local Admin SPA Browser E2E #52973604035 PASS on rerun attempt 2; attempt 1 failed with exit code 1 near the end on identical code, no reproducible code failure identified. Residual flake risk: monitor next Browser E2E runs.
+- Develop HEAD: `ef335c1a9fa484f7914a096a0c04239ff56c04a0` (ادغام PR #504).
+- Staging `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ طبق compare گیت‌هاب DIVERGED، 1005 Ahead / 143 Behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. `main`: `6667cbd6a646752f4693eef88d5e6910615ce863`. Production و `deploy/production`: FROZEN / NO TOUCH.
+- PR #503 (مستندات) با merge commit `6afc29bf49f96eb37e0a6c46f081edf01c175277` ادغام شد؛ Backend Quality #52975571810 PASS.
+- PR #504 (جداسازی state نمایشی تب‌های غیر POS برای هر نمونه، #269) با merge commit `ef335c1a9fa484f7914a096a0c04239ff56c04a0` ادغام شد.
+  - ماژول `src/api/adminSectionViewState.ts` + ۴ تست واحد؛ سناریوی Browser E2E جدید `admin-duplicate-non-pos-view-state` برای دو تب Customers و دو تب History در Chromium و Firefox.
+  - exact head `b6a62c4fb`: Backend Quality #52978762119 PASS؛ Local Admin SPA Browser E2E #52978762123 PASS (Chromium+Firefox)؛ Staging Admin Auth #52978762137 PASS (فقط harness/auth).
+  - post-merge روی `ef335c1a9f`: Backend Quality #52979436523 PASS؛ Local Admin SPA Browser E2E #52979436496 PASS در attempt اول.
+  - بررسی محلی: ۳۰۴ تست PASS، lint PASS، build PASS. هیچ assertion ضعیف نشد.
+- پاک‌سازی شاخه‌ها: در مجموع ۱۴۱ شاخه غیراصلی حذف شد. از ۱۹۶ شاخه remote در شروع ممیزی، ۱۳۶ شاخه با ادغام واقعی (PR merged یا ancestor در develop/main/staging) و ۳ شاخه با patch کاملاً اعمال‌شده حذف شدند؛ ۵۱ شاخه دارای کار یکتا/غیرادغام‌شده یا superseded باقی ماند و شاخه‌های PR #503 و #504 نیز پس از ادغام حذف شدند. ۵ شاخه اصلی (`develop`, `main`, `deploy/staging`, `deploy/production`, `deploy/frontend`) دست‌نخورده‌اند؛ اکنون ۵۶ شاخه remote وجود دارد.
+- PR #496 و #486 پیش‌تر superseded بسته شدند؛ در حال حاضر PR باز وجود ندارد.
+- رگرسیون Firefox پس از #500 با PR #502 رفع شد؛ post-merge Browser #52973604035 در attempt 2 PASS شد (attempt 1 بدون تغییر کد FAIL شد و علت قابل بازتولید یافت نشد؛ ریسک flake تحت پایش است).
 
-### Remaining Sprint 0 / Staging acceptance
-- #269: duplicate non-POS instance state isolation/restore (Customers and History/Reports at minimum) and formal Staging QC remain; source includes 12-tab cap, 7-day Workspace TTL, 12-hour POS draft TTL and malformed/expired fallback. PR #497 and #500 cover POS close and successful-submit preservation.
-- #357: Reorder edge cases (deleted/archived customer/item/option, version conflicts) and Staging acceptance remain.
-- #378: Local Reorder positive/negative Chromium/Firefox PASS; Staging version-aligned fulfillment acceptance pending.
-- #382: Local receipt lost-response retry with same key and exactly one Receipt/Allocation PASS; MySQL/InnoDB concurrency PASS; Staging mock-data acceptance pending.
-- #192: full critical workflow matrix, Firefox warm-profile release transition, responsive/visual breadth and Staging behavioral acceptance remain.
-- #33: formal Staging package/deployment/QC blocked by fresh owner Cron evidence, exact-SHA preflight and explicit approval.
-- Develop vs deploy/staging: GitHub compare DIVERGED, 1005 ahead / 143 behind; merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge/cherry-pick.
+### باقی‌مانده Sprint 0 / Staging
+- #269 (باقی‌مانده Staging QC)، #357، #378، #382، #192، #33 باز هستند.
 - Sprint 0: IN PROGRESS / NOT ACCEPTED. Production FROZEN / NO TOUCH.
 
 > Historical regression snapshots below are retained for audit. They describe the state at their original timestamps, not the current state.

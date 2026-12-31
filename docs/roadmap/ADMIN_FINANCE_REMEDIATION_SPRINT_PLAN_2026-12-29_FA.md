@@ -1,13 +1,16 @@
 # وضعیت جاری و اولویت Sprint — ۳۱ دسامبر ۲۰۲۶
 
-- Develop HEAD: `192684f8bb9dcf1ac51806a807411178e059109f` (merge پی‌آر #502).
-- Staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ طبق compare گیت‌هاب DIVERGED، 1005 Ahead / 143 Behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. ادغام مستقیم ممنوع.
-- رگرسیون Firefox پس از #500 رفع شد: PR #502 با head `cb572901b` ادغام شد. E2E حالا منتظر ماندن Modal پیش‌نمایش فاکتور، بستن با کنترل دسترس‌پذیر و detached شدن را تضمین می‌کند؛ تب‌های Workspace صفت‌های پایدار `data-testid`/`data-tab-id`/`data-tab-section` دارند. هیچ assertion ضعیف نشد.
-- گیت‌های exact-head #502: Backend Quality #52972917503 PASS؛ Browser E2E #52972917530 در Chromium و Firefox PASS؛ Staging Auth #52972917447 PASS (فقط harness/auth).
-- گیت‌های post-merge روی Develop exact SHA `192684f8b`: Backend Quality #52973603927 PASS؛ Browser E2E #52973604035 در rerun attempt 2 PASS (attempt 1 با exit code 1 در انتهای اجرا و بدون تغییر کد FAIL شد؛ علت قابل بازتولید یافت نشد — ریسک flake تحت پایش).
-- PR #501 (مستندات) ادغام شد؛ PR #496 و #486 پس از بررسی diff به‌عنوان superseded بسته شدند؛ PR باز باقی نمانده است.
-- Sprint 0 هنوز IN PROGRESS / NOT ACCEPTED؛ #269 (استقلال state بخش‌های غیر POS)، #357، #378، #382، #192 و #33 باز یا منتظر پذیرش محیطی هستند.
-- Production FROZEN / NO TOUCH؛ Staging release فقط با گیت رسمی، Cron screenshot تازه مالک و approval exact-SHA.
+- Develop HEAD: `ef335c1a9fa484f7914a096a0c04239ff56c04a0` (ادغام PR #504).
+- Staging `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ طبق compare گیت‌هاب DIVERGED، 1005 Ahead / 143 Behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. `main`: `6667cbd6a646752f4693eef88d5e6910615ce863`. Production و `deploy/production`: FROZEN / NO TOUCH.
+- PR #503 (مستندات) با merge commit `6afc29bf49f96eb37e0a6c46f081edf01c175277` ادغام شد؛ Backend Quality #52975571810 PASS.
+- PR #504 (جداسازی state نمایشی تب‌های غیر POS برای هر نمونه، #269) با merge commit `ef335c1a9fa484f7914a096a0c04239ff56c04a0` ادغام شد.
+  - ماژول `src/api/adminSectionViewState.ts` + ۴ تست واحد؛ سناریوی Browser E2E جدید `admin-duplicate-non-pos-view-state` برای دو تب Customers و دو تب History در Chromium و Firefox.
+  - exact head `b6a62c4fb`: Backend Quality #52978762119 PASS؛ Local Admin SPA Browser E2E #52978762123 PASS (Chromium+Firefox)؛ Staging Admin Auth #52978762137 PASS (فقط harness/auth).
+  - post-merge روی `ef335c1a9f`: Backend Quality #52979436523 PASS؛ Local Admin SPA Browser E2E #52979436496 PASS در attempt اول.
+  - بررسی محلی: ۳۰۴ تست PASS، lint PASS، build PASS. هیچ assertion ضعیف نشد.
+- پاک‌سازی شاخه‌ها: در مجموع ۱۴۱ شاخه غیراصلی حذف شد. از ۱۹۶ شاخه remote در شروع ممیزی، ۱۳۶ شاخه با ادغام واقعی (PR merged یا ancestor در develop/main/staging) و ۳ شاخه با patch کاملاً اعمال‌شده حذف شدند؛ ۵۱ شاخه دارای کار یکتا/غیرادغام‌شده یا superseded باقی ماند و شاخه‌های PR #503 و #504 نیز پس از ادغام حذف شدند. ۵ شاخه اصلی (`develop`, `main`, `deploy/staging`, `deploy/production`, `deploy/frontend`) دست‌نخورده‌اند؛ اکنون ۵۶ شاخه remote وجود دارد.
+- PR #496 و #486 پیش‌تر superseded بسته شدند؛ در حال حاضر PR باز وجود ندارد.
+- رگرسیون Firefox پس از #500 با PR #502 رفع شد؛ post-merge Browser #52973604035 در attempt 2 PASS شد (attempt 1 بدون تغییر کد FAIL شد و علت قابل بازتولید یافت نشد؛ ریسک flake تحت پایش است).
 
 > بخش‌های تاریخی پایین‌تر برای ردگیری نگه داشته شده‌اند؛ وضعیت قدیمی آن‌ها مرجع جاری نیست.
 
