@@ -1,3 +1,98 @@
+## Regression snapshot — 2026-12-31 (merged implementation state)
+
+### Completed / merged
+- SEC-DEP-01: PR #480 merged at `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; ws@8.23.4. Issue #478 CLOSED. Dedicated npm verifier #52930416020, advisory inventory #52930415895, Backend Quality #52930415913 and Browser E2E #52930415917 PASS.
+- POS-UI-01: PR #481 merged at `43c13db9a0c203456b357064e1a197d9e7ac5752`; Issue #474 CLOSED. Backend Quality #52931152971 PASS; Browser E2E #52931152963 PASS in Chromium and Firefox, including POS invoice creation, Dossier and Invoice SMS; Staging Auth #52931152965 PASS.
+- POS API contract: PaymentStatus::Pending serializes as `pending`; deferred/zero-paid/full-remaining/no-receipt invariants remain asserted. ThermalInvoice modal has accessible close action and deterministic E2E cleanup.
+
+### Post-merge verification pending at last refresh
+- Develop exact SHA `43c13db9a0c203456b357064e1a197d9e7ac5752`: Backend Quality #52931818137, Browser E2E #52931818118 and Staging Admin Auth #52931818156 all IN_PROGRESS.
+- Do not mark post-merge verification complete until exact run conclusions are PASS.
+
+### Remaining Sprint 0
+- #357 Reorder edge cases OPEN.
+- #378 Staging acceptance PENDING.
+- #382 Staging mock-data acceptance PENDING.
+- #192 umbrella critical workflow matrix OPEN.
+- #33 formal Staging release/QC OPEN; owner Cron screenshot required.
+- Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
+
+---
+
+## Regression state — 2026-12-31 (security merged)
+
+### SEC-DEP-01
+- PR #480 merged at `b1a6bad30bfecfa9f7a2f22dec5f81e32e266bf6`; Develop lockfile verified at `ws@8.23.4`.
+- npm verifier #52930416020, advisory inventory #52930415895, Backend Quality #52930415913 and Browser E2E #52930415917 all PASS; Issue #478 CLOSED.
+
+### POS-UI-01
+- Previous PR #476 head Browser E2E #52930305446 PASS in Chromium/Firefox, zero independent failures; its Backend Quality was blocked only by vulnerable old ws lockfile.
+- Authoritative revalidation PR #481 uses secure Develop base; exact head `4fedbe0e1595b69fe8fb3f9db07dd07765a7a823`.
+- Current checks: Backend Quality #52931152971 IN_PROGRESS; Browser E2E #52931152963 IN_PROGRESS; Staging Admin Auth #52931152965 QUEUED.
+- #474 remains NOT ACCEPTED until all exact-head gates are green.
+
+---
+
+## Regression status correction — 2026-12-31
+
+- PR #476 Browser E2E #52930305446: PASS on exact head `e322730d745e9aec22e5dd3ec74a04dabfc27043`, full Chromium and Firefox, zero independent scenario failures. POS-UI-01 and downstream Customer Dossier/Invoice SMS all pass.
+- PR #476 Backend Quality #52930305381: FAIL only at production npm audit on vulnerable ws@8.23.1; other gates passed.
+- PR #480 ws@8.23.4: dedicated verifier #52930416020 PASS; advisory inventory #52930415895 PASS; Backend Quality #52930415913 PASS; Local Browser E2E #52930415917 still IN_PROGRESS.
+- #474 remains NOT ACCEPTED until #476 Backend Quality is green on the secure dependency and exact-head CI passes.
+
+---
+
+## Regression update — 2026-12-31
+
+### SEC-DEP-01
+- Dependency path: `@google/genai@2.10.0` → `ws@^8.18.0`.
+- 8.23.2 was rejected: dedicated exact-head audit found High advisories through 8.23.3.
+- Current candidate `ws@8.23.4` in PR #480, head `9463894bf54454aa9fe68af25b24d5a6794fbafd`.
+- Dedicated verification #52930416020 PASS: npm audit zero advisories, lockfile stable, npm ci, frontend typecheck, unit, build, canonical production audit. Backend Quality and Browser E2E pending.
+- No merge until all exact-head checks pass.
+
+### POS-UI-01D / modal cleanup
+- Previous failure in run #52856231065 was partly an invalid expected API enum: `PaymentStatus::Pending` serializes as `pending`; there is no `unpaid` enum. The expected contract now uses pending plus reconciliation_required=false, paid=0, remaining=total and no receipt/allocation/payment link.
+- Modal overlay cause: `setSelectedInvoiceOrder(newOrder)` intentionally opens ThermalInvoice after successful POS submission. The E2E now closes it in finally; ThermalInvoice close button has accessible label.
+- PR #476 current head `e322730d745e9aec22e5dd3ec74a04dabfc27043`; new Browser E2E and Backend Quality pending.
+- This is not PASS yet. Do not mark #474 accepted until both browsers pass and cleanup evidence is clean.
+
+---
+
+## Regression snapshot — 2026-12-31 (latest verified state)
+
+**Develop:** c6184cece2df249405443a433a3a8a5f5455bffa  
+**deploy/staging:** 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0  
+**Compare:** DIVERGED; 986 ahead / 143 behind; merge-base 7a2563019adff4fb4be4410c81bada949dad3f71.
+
+### New FAIL evidence / blockers
+- PR #476 head 5dea3c0b66706c494798601882d14af1a8727c31: Local Browser E2E #52856231065 FAIL in Chromium and Firefox at POS-UI-01D; persisted invoice did not satisfy expected deferred/unpaid contract. Customer Dossier and Invoice SMS later failed because a modal overlay intercepted clicks; investigate modal cleanup and test isolation rather than treating downstream failures as independent product defects.
+- Backend Quality #52856231084 FAIL: npm production audit high=1, critical=0.
+- Documentation PR #477 head fcc06ddf2f12189c0e233be86b41d0162e1d4fe6: Backend Quality #52857395333 FAIL at the same npm audit step. Runner policy, secret scan, frontend typecheck/unit/build, backend quality, Composer audit and MySQL/InnoDB gates passed before the npm audit failure.
+- Root package finding: lockfile package-lock.json resolves ws@8.23.1; advisories GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr affect >=8.0.0 <8.23.2. Issue #478 tracks dependency-path investigation and safe patched upgrade. Do not suppress or bypass audit.
+- #474/#476 remain OPEN / NOT ACCEPTED; no code merge or successful full POS-UI scenario is claimed.
+
+### Existing PASS evidence retained
+- #458 Fake Payment Link callback, server verification, exactly-once replay and amount-changed non-payable behavior: Local Browser PASS in Chromium/Firefox.
+- #468 Invoice SMS via FakeSmsProvider: Local Browser PASS in Chromium/Firefox; zero cost, fake provider ID, no campaign association, safe body, visible success, and CTA hidden after void.
+- #471 catalog CRUD, category sort order, item availability/Storefront visibility and after-reload API persistence: post-merge Local Browser PASS in Chromium/Firefox; Backend Quality PASS.
+- #378 Reorder local scenario: PASS in Develop CI; Staging acceptance remains pending.
+- #382 lost-response receipt retry: PASS locally with same idempotency key and exactly one Receipt + active Allocation; Staging mock-data acceptance pending.
+- Customer checkout/profile, checkout idempotency, customer OTP/profile and relevant Admin session tests have prior PASS evidence at their exact SHAs; do not transfer these results to an unrelated code head without path-aware and exact-SHA justification.
+
+### BLOCKED / NOT VERIFIED
+- Staging behavioral acceptance for #378/#382: BLOCKED pending official version-aligned artifact and deterministic synthetic fixture.
+- #33 Staging release/QC: BLOCKED pending fresh owner screenshot of exact live backend poll/deploy Cron command and original schedule, then exact-SHA release gates and approval.
+- #357 remaining Reorder option/fulfillment edge cases: OPEN / NOT COMPLETE.
+- #192 full critical workflow matrix: OPEN / NOT ACCEPTED.
+- #372 RBAC full runtime route/data-scope enforcement: OPEN / NOT COMPLETE.
+- Production: FROZEN / NO TOUCH; no release or transaction.
+
+### Regression decision
+Do not call Sprint 0 accepted. Do not treat Staging Auth PASS as Staging business QC. Do not treat local CI PASS as live Staging acceptance. Do not close #474/#192/#33 based on partial scenarios. Next order: #478 security audit → #476 POS UI failure → #357/#378 → #382 → remaining #192 → #33 release gate.
+
+---
+
 ## Regression snapshot — 2026-12-31 02:35 +03:30
 
 **Develop:** `c17909ff7df3e76d91a62c5f4b1e46f62b013c4c`  
@@ -780,3 +875,66 @@ The previously pending exact-head checks for PR #387 head `f1339d6f45b1eeeb56abb
 - PR #440 current head `21bafd91a08b504ee5a5801f5ffd3439ba721a9e`; Backend Quality #52764527242 running. Includes Business row lock, last-Owner retention test and MySQL/InnoDB two-process concurrent revocation test. Bootstrap remains dry-run only.
 - #378 local browser proof passed, but Staging version-aligned QC remains. #382 still requires mock/Staging retry acceptance. #269 remains open for broader workspace acceptance. #192 remains open for invoice/customer/catalog/checkout/payment-link/SMS and warm-profile Firefox transition coverage.
 - No Staging deployment, real payment, real SMS or Production operation.
+
+## Regression snapshot — 2026-12-31 02:55 +03:30 (authoritative continuation)
+
+### Repository / environment identity
+- Develop at refresh start: `c6184cece2df249405443a433a3a8a5f5455bffa`.
+- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
+- Compare: DIVERGED, 986 ahead / 143 behind, merge base `7a2563019adff4fb4be4410c81bada949dad3f71`. No direct merge or broad cherry-pick.
+- Production remains FROZEN / NO TOUCH.
+
+### Newly closed local regression slices
+| Workstream | Evidence | Result / boundary |
+|---|---|---|
+| Payment Link Fake Callback | PR #463 merged; post-merge Backend #52832109153 and Browser #52832109099 PASS (Chromium/Firefox) | Local fake callback/server verification/replay/amount mismatch; no real payment |
+| Invoice SMS | PR #469 merged; post-merge #52846029866, #52846029882, #52846029951 PASS | FakeSmsProvider only; no real SMS; auth run is auth-only |
+| Catalog CRUD/availability | PR #472/#473 merged; post-merge #52853111644, #52853111613, #52853111666 PASS | category name/order, item price/description, availability/storefront, reload and archive cleanup; Staging Auth is not behavioral QC |
+
+### Active POS UI path — #474 / PR #476
+- PR #476 is OPEN/DRAFT, head `5dea3c0b66706c494798601882d14af1a8727c31`.
+- Backend Quality #52856231084 FAILED at production frontend dependency audit: `npm audit production: high=1 critical=0`. The workflow steps before the audit passed: typecheck, unit tests, production build, backend quality, MySQL idempotency/concurrency/session gates. Do not mark the overall quality workflow PASS. Exact vulnerable package/advisory still needs to be identified from lockfile/audit output; no package update or broad `npm audit fix` is authorized by this evidence.
+- Local Browser E2E #52856231065 was IN_PROGRESS at last read. No final result may be inferred.
+- Staging Admin Auth #52856231073 PASS only for the PR-safe auth harness; credentialed behavioral Staging scenarios are not run.
+- Browser scenario scope: synthetic Local CI only; Quick Customer UI creation, POS item/customer selection, deferred draft restore after reload, invoice creation via UI, same-key replay, unpaid/zero-paid state, no receipt/payment link, cancel/archive cleanup. It is not Staging acceptance.
+
+### Existing regression evidence that must not be rerun without a relevant code change
+- #458 fake payment callback + replay + amount mismatch.
+- #468 fake invoice SMS, zero cost and voided invoice CTA guard.
+- #471 catalog CRUD/availability/reload and cleanup.
+- #378 Reorder local proof (options/fulfillment snapshot) and #382 lost-response receipt retry local proof. Both still require separate Staging acceptance; local green is not a reason to repeat the same test.
+- Customer OTP/profile, checkout idempotency, Customer 360 dossier, receipt retry and payment link scenarios from prior exact-SHA runs remain valid for the SHA on which they ran; rerun only for changed affected code or post-merge required gates.
+
+### Regression decision matrix
+- PASS: exact run conclusion=success and relevant browser scenario logged passed in Chromium and Firefox.
+- FAIL: any required workflow fails, assertion fails, cleanup fails, or security/dependency gate fails.
+- BLOCKED: environment/version/owner gate prevents safe execution; do not convert to skipped/pass.
+- SKIPPED: only a deliberately excluded scenario; never evidence of acceptance.
+- Staging Auth PASS is authentication evidence only.
+- Any test-created order/customer/item must be synthetic, scoped to the run, and cleanup verified; cleanup error makes the scenario FAIL.
+
+### Remaining regression order
+1. Resolve PR #476 production dependency audit and finish Browser run; then exact-head re-run required workflows.
+2. #192 uncovered Local UI workflows only; no duplicate scenarios.
+3. #357 Reorder contract options/fulfillment plus regression; #378 Staging gate remains separate.
+4. #382 Staging mock-data acceptance only after version alignment.
+5. #372 RBAC scope, projection, route and SoD matrix.
+6. Finance integrity #360/#376/#363/#367/#373/#362/#368.
+7. #33 official Staging package/deployment/QC after owner gates; Production stays frozen.
+
+## Correction — PR #476 first full Browser run completed with failures (2026-12-31 03:00 +03:30)
+
+The earlier statement that Local Browser E2E was still in progress is superseded by completed run #52856231065:
+- Run result: **FAIL** on head `5dea3c0b66706c494798601882d14af1a8727c31`.
+- Both Chromium and Firefox completed the scenario set, but `admin-pos-ui-invoice-creation` failed in both browsers at the persisted order contract assertion: `persisted POS UI invoice did not match the synthetic deferred/unpaid order contract`.
+- After that primary scenario failure, Customer Dossier and Invoice SMS scenarios also failed because a modal overlay intercepted clicks. This is a downstream harness-state/cleanup symptom until proven otherwise; do not claim a product defect or dismiss it as harmless without reproducing and fixing isolation.
+- Existing independent scenarios still logged PASS in both browsers: `pos-reorder`, `admin-catalog-crud-availability`, `customer-receipt-lost-response-retry`, `payment-link-amount-changed`, `payment-link-fake-callback`, `customer-checkout-idempotency`, and `customer-otp-login-and-account-profile`. The full suite nevertheless FAILS.
+- Backend Quality #52856231084 also FAILS because npm production dependency audit reports `high=1 critical=0`. All preceding typecheck/unit/build/backend/MySQL gates passed. Exact vulnerable dependency/advisory is not yet identified in the retained log evidence.
+- Next: inspect the persisted order's safe non-PII fields (settlement_terms, payment_status, payment_method, paid_amount, remaining_amount, total_amount and item snapshot) and the response/resource mapping; identify whether the mismatch is implementation or assertion. Then fix the actual cause, ensure modal closure and per-scenario isolation in `finally`, and separately identify/remediate the exact production dependency advisory. Do not weaken assertions, use blanket `npm audit fix`, or mark #474 complete.
+
+## RBAC / Workspace correction — 2026-12-31 03:10 +03:30
+
+- #372 remains OPEN. Phase 4A (#445) added nullable indexed business_id to customers/orders and explicit same-business relation enforcement; historical rows remain NULL and no backfill was run. Existing monolithic Admin routes are not yet all business-scoped.
+- Remaining #372 work: propagate business context into every write path; redacted/scoped customer/order projections and direct API allow/deny tests; route-by-route permission enforcement; branch/location/register scope; separation-of-duties; append-only grant/revoke audit; Admin business-context/capability manifest. Owner bootstrap remains dry-run-only and unexecuted.
+- #269 remains OPEN after multi-POS browser foundation. Still required: clear only the submitted tab's draft after successful submit, storage cap/TTL/warning/fallback, corruption/expiry handling, broader non-POS workspace section duplication and full Staging QC.
+- Do not treat #445 as full RBAC completion or #430/#448 multi-POS foundation as complete #269 acceptance.
