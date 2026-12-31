@@ -769,7 +769,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       persistedDraft.items.length > 0
       || persistedDraft.customerId.trim() !== ''
       || persistedDraft.discount > 0
+      || persistedDraft.discountInput.trim() !== ''
+      || persistedDraft.discountPercent > 0
+      || persistedDraft.paymentMethod !== 'pos'
+      || persistedDraft.deferredSettlement
       || persistedDraft.initialPayment > 0
+      || persistedDraft.isSnappfood
       || persistedDraft.couponCode.trim() !== ''
       || persistedDraft.deliveryFee > 0
       || persistedDraft.deliveryType !== 'pickup'
