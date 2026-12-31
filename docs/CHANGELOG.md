@@ -1,3 +1,12 @@
+# Changelog — Reorder hardening PR #484
+
+- PR #484 latest head `eb937f8f71d17a00612724a0a3a658938654ca18` addresses #357/#378: fail-closed on unavailable lines/options or insufficient stock; no partial draft or silent quantity reduction.
+- Removes historical delivery fee/payment method/coupon from reorder context; uses current store settings.deliveryFee and requires operator review.
+- Adds negative Browser E2E for unavailable option and changed current price; asserts historical source invoice snapshot remains immutable and no partial order is created.
+- Backend Quality #52934472148 and Browser E2E #52934472154 pending. Not merged/accepted yet.
+
+---
+
 # Changelog — current refs correction 2026-12-31
 
 - Last product-code SHA: `43c13db9a0c203456b357064e1a197d9e7ac5752`; current Develop branch HEAD must be resolved live because docs-only commits advance it.
