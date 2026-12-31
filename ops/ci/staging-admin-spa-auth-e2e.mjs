@@ -949,82 +949,121 @@ async function verifyPosReorder(page, browserName) {
 
   // Negative regression: mutate the current option definition after the source invoice
   // was created. Its historical value ID is now unavailable; Reorder must abort
-  // before changing the already-open destination POS draft.
-  await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${candidate.id}`, {
-    version: Number(candidate.version ?? 1),
-    option_groups: (candidate.option_groups || []).map((group) => ({
-      name: group.name,
-      key: group.key,
-      selection_type: group.selection_type,
-      is_required: group.is_required,
-      min_selections: group.min_selections,
-      max_selections: group.max_selections,
-      sort_order: group.sort_order,
-      values: (group.values || []).map((value) => ({
-        name: value.name,
-        // Change the live price too; the source invoice must retain its historical snapshot.
-        price_delta: Number(value.price_delta) + 1000,
-        is_default: value.is_default,
-        is_available: false,
-        sort_order: value.sort_order,
+  // before changing the already-open destination POS draft. Always restore the
+  // synthetic catalog fixture so later scenarios/browsers see sellable options.
+  let optionDefinitionMutated = false;
+  try {
+    await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${candidate.id}`, {
+      version: Number(candidate.version ?? 1),
+      option_groups: (candidate.option_groups || []).map((group) => ({
+        name: group.name,
+        key: group.key,
+        selection_type: group.selection_type,
+        is_required: group.is_required,
+        min_selections: group.min_selections,
+        max_selections: group.max_selections,
+        sort_order: group.sort_order,
+        values: (group.values || []).map((value) => ({
+          name: value.name,
+          // Change the live price too; the source invoice must retain its historical snapshot.
+          price_delta: Number(value.price_delta) + 1000,
+          is_default: value.is_default,
+          is_available: false,
+          sort_order: value.sort_order,
+        })),
       })),
-    })),
-  });
-
-  const sourceAfterOptionMutationResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
-  const sourceAfterOptionMutation = sourceAfterOptionMutationResponse.order ?? sourceAfterOptionMutationResponse;
-  const sourceSnapshotAfterMutation = sourceAfterOptionMutation.items?.[0]?.options ?? [];
-  const sourceSnapshotNamesAfterMutation = sourceSnapshotAfterMutation.map((option) => option.value_name ?? option.valueName);
-  const sourceSnapshotPricesAfterMutation = sourceSnapshotAfterMutation.map((option) => Number(option.price_delta ?? option.priceDelta));
-  if (sourceAfterOptionMutation.status !== 'cancelled'
-    || sourceSnapshotAfterMutation.length !== selectedValues.length
-    || selectedValues.some((value) => !sourceSnapshotNamesAfterMutation.includes(value.name))
-    || selectedValues.some((value) => !sourceSnapshotPricesAfterMutation.includes(Number(value.price_delta)))) {
-    throw new Error(`${browserName}: changing the current option definition altered the immutable source invoice snapshot.`);
-  }
-
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction(() => window.location.pathname === '/admin', null, { timeout: 30000 });
-  await historyNav.waitFor({ state: 'visible', timeout: 15000 });
-  await historyNav.click();
-  await region.waitFor({ state: 'visible', timeout: 20000 });
-
-  let unavailableDialogMessage = '';
-  const unavailableDialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
-  page.once('dialog', (dialog) => {
-    unavailableDialogMessage = dialog.message();
-    void dialog.accept();
-  });
-  const unavailableTarget = await region.evaluate((root, identity) => {
-    const rows = [...root.querySelectorAll('tr')].filter((row) => {
-      const text = row.innerText || '';
-      return (text.includes(identity.raw) || text.includes(identity.persian))
-        && text.includes(identity.customerName)
-        && text.includes(identity.itemName);
     });
-    if (rows.length !== 1) return { clicked: false, matchingRows: rows.length };
-    const button = [...rows[0].querySelectorAll('button')]
-      .find((candidateButton) => (candidateButton.innerText || '').includes('سفارش مجدد'));
-    if (!button) return { clicked: false, matchingRows: 1, reason: 'missing-reorder-button' };
-    button.click();
-    return { clicked: true, matchingRows: 1 };
-  }, {
-    raw: rawOrderNumber,
-    persian: persianOrderNumber,
-    customerName,
-    itemName: candidate.name,
-  });
-  if (!unavailableTarget.clicked) {
-    throw new Error(`${browserName}: unavailable-option Reorder target was not unique: ${JSON.stringify(unavailableTarget)}`);
-  }
-  await unavailableDialogPromise;
-  if (!unavailableDialogMessage.includes('ثبت مجدد سفارش') || !unavailableDialogMessage.includes('متوقف شد')) {
-    throw new Error(`${browserName}: unavailable option did not fail closed: ${unavailableDialogMessage}`);
-  }
-  const afterUnavailableAttempt = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
-  const afterUnavailableCount = Array.isArray(afterUnavailableAttempt) ? afterUnavailableAttempt.length : 0;
-  if (afterUnavailableCount !== beforeCount) {
-    throw new Error(`${browserName}: unavailable-option Reorder created an order (before=${beforeCount}, after=${afterUnavailableCount}).`);
+    optionDefinitionMutated = true;
+
+    const sourceAfterOptionMutationResponse = await adminApi(page, 'GET', `/api/v1/admin/orders/${sourceOrder.id}`);
+    const sourceAfterOptionMutation = sourceAfterOptionMutationResponse.order ?? sourceAfterOptionMutationResponse;
+    const sourceSnapshotAfterMutation = sourceAfterOptionMutation.items?.[0]?.options ?? [];
+    const sourceSnapshotNamesAfterMutation = sourceSnapshotAfterMutation.map((option) => option.value_name ?? option.valueName);
+    const sourceSnapshotPricesAfterMutation = sourceSnapshotAfterMutation.map((option) => Number(option.price_delta ?? option.priceDelta));
+    if (sourceAfterOptionMutation.status !== 'cancelled'
+      || sourceSnapshotAfterMutation.length !== selectedValues.length
+      || selectedValues.some((value) => !sourceSnapshotNamesAfterMutation.includes(value.name))
+      || selectedValues.some((value) => !sourceSnapshotPricesAfterMutation.includes(Number(value.price_delta)))) {
+      throw new Error(`${browserName}: changing the current option definition altered the immutable source invoice snapshot.`);
+    }
+
+    // We are still on the POS route; navigate directly to Sales History without
+    // reloading into a different path.
+    await historyNav.waitFor({ state: 'visible', timeout: 15000 });
+    await historyNav.click();
+    await region.waitFor({ state: 'visible', timeout: 20000 });
+
+    let unavailableDialogMessage = '';
+    const unavailableDialogPromise = page.waitForEvent('dialog', { timeout: 15000 });
+    page.once('dialog', (dialog) => {
+      unavailableDialogMessage = dialog.message();
+      void dialog.accept();
+    });
+    const unavailableTarget = await region.evaluate((root, identity) => {
+      const rows = [...root.querySelectorAll('tr')].filter((row) => {
+        const text = row.innerText || '';
+        return (text.includes(identity.raw) || text.includes(identity.persian))
+          && text.includes(identity.customerName)
+          && text.includes(identity.itemName);
+      });
+      if (rows.length !== 1) return { clicked: false, matchingRows: rows.length };
+      const button = [...rows[0].querySelectorAll('button')]
+        .find((candidateButton) => (candidateButton.innerText || '').includes('سفارش مجدد'));
+      if (!button) return { clicked: false, matchingRows: 1, reason: 'missing-reorder-button' };
+      button.click();
+      return { clicked: true, matchingRows: 1 };
+    }, {
+      raw: rawOrderNumber,
+      persian: persianOrderNumber,
+      customerName,
+      itemName: candidate.name,
+    });
+    if (!unavailableTarget.clicked) {
+      throw new Error(`${browserName}: unavailable-option Reorder target was not unique: ${JSON.stringify(unavailableTarget)}`);
+    }
+    await unavailableDialogPromise;
+    if (!unavailableDialogMessage.includes('ثبت مجدد سفارش') || !unavailableDialogMessage.includes('متوقف شد')) {
+      throw new Error(`${browserName}: unavailable option did not fail closed: ${unavailableDialogMessage}`);
+    }
+    const afterUnavailableAttempt = await adminApi(page, 'GET', `/api/v1/admin/orders?customer_id=${customer.id}&per_page=100`);
+    const afterUnavailableCount = Array.isArray(afterUnavailableAttempt) ? afterUnavailableAttempt.length : 0;
+    if (afterUnavailableCount !== beforeCount) {
+      throw new Error(`${browserName}: unavailable-option Reorder created an order (before=${beforeCount}, after=${afterUnavailableCount}).`);
+    }
+  } finally {
+    if (optionDefinitionMutated) {
+      const latestItemResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
+      const latestItem = latestItemResponse.item ?? latestItemResponse;
+      await adminApi(page, 'PATCH', `/api/v1/admin/menu/items/${candidate.id}`, {
+        version: Number(latestItem.version),
+        option_groups: (candidate.option_groups || []).map((group) => ({
+          name: group.name,
+          key: group.key,
+          selection_type: group.selection_type,
+          is_required: group.is_required,
+          min_selections: group.min_selections,
+          max_selections: group.max_selections,
+          sort_order: group.sort_order,
+          values: (group.values || []).map((value) => ({
+            name: value.name,
+            price_delta: value.price_delta,
+            is_default: value.is_default,
+            is_available: value.is_available,
+            sort_order: value.sort_order,
+          })),
+        })),
+      });
+      const restoredResponse = await adminApi(page, 'GET', `/api/v1/admin/menu/items/${candidate.id}`);
+      const restoredItem = restoredResponse.item ?? restoredResponse;
+      const restoredValues = (restoredItem.option_groups || []).flatMap((group) => group.values || []);
+      if (selectedValues.some((value) => !restoredValues.some((restored) => (
+        restored.name === value.name
+        && Number(restored.price_delta) === Number(value.price_delta)
+        && restored.is_available === true
+      )))) {
+        throw new Error(`${browserName}: synthetic Reorder option fixture was not restored after the negative scenario.`);
+      }
+    }
   }
 
   console.log(JSON.stringify({
