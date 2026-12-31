@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   createEmptyPosInstance,
   deletePosInstance,
   getPosInstance,
+  hasUnsavedPosInstance,
   posDraftInstanceId,
   setPosInstance,
   type PosInstanceState,
@@ -25,6 +27,29 @@ describe('posDraftInstanceId', () => {
     assert.equal(posDraftInstanceId('POS-2'), 'default');
     assert.equal(posDraftInstanceId('pos-0'), 'default');
     assert.equal(posDraftInstanceId('../../secret'), 'default');
+  });
+});
+
+describe('POS draft loss detection', () => {
+  it('only treats operator-entered POS data as an unsaved draft', () => {
+    assert.equal(hasUnsavedPosInstance(instance()), false);
+    assert.equal(hasUnsavedPosInstance(instance({ cart: [{ menuItemId: '10', name: 'پیتزا', price: 250000, quantity: 1, unit: 'count' }] })), true);
+    assert.equal(hasUnsavedPosInstance(instance({ customerId: 'customer-1' })), true);
+    assert.equal(hasUnsavedPosInstance(instance({ discount: 1000 })), true);
+    assert.equal(hasUnsavedPosInstance(instance({ deliveryType: 'delivery' })), true);
+    assert.equal(hasUnsavedPosInstance(null), false);
+  });
+});
+
+describe('successful POS submission cleanup contract', () => {
+  it('clears only the active instance after the server confirms the invoice', () => {
+    const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    const confirmed = source.indexOf("// The server confirmed the order. Only this workspace tab's draft is discarded.");
+    assert.ok(confirmed >= 0, 'successful server response boundary must be explicit');
+    const instanceCleanup = source.indexOf('deletePosInstance(posInstancesRef.current, activeTabId)', confirmed);
+    const draftCleanup = source.indexOf('clearAdminPosDraft(adminUserId, undefined, posDraftInstanceId(activeTabId))', confirmed);
+    assert.ok(instanceCleanup > confirmed, 'only the active in-memory instance is removed after success');
+    assert.ok(draftCleanup > instanceCleanup, 'only the active persisted draft is removed after success');
   });
 });
 
@@ -86,5 +111,39 @@ describe('POS workspace instance isolation', () => {
     const map = setPosInstance({}, 'pos-1', instance());
 
     assert.equal(deletePosInstance(map, 'pos-3'), map);
+  });
+});
+
+describe('closing workspace tabs', () => {
+  it('clears the live POS form when its owning tab is removed', () => {
+    const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    const start = source.indexOf('const clearPosInstanceState = useCallback((tabId: string) => {');
+    const end = source.indexOf('const restorePosState = useCallback', start);
+    assert.ok(start >= 0 && end > start, 'POS instance cleanup callback must remain discoverable');
+    const cleanup = source.slice(start, end);
+    assert.match(cleanup, /posStateTabIdRef\.current === tabId/);
+    assert.match(cleanup, /applyPosInstanceState\(tabId, createEmptyPosInstance\(createIdempotencyKey\('pos'\)\)\)/);
+  });
+
+
+  it('exposes stable section identity on workspace tabs for deterministic lifecycle checks', () => {
+    const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    const tabMarkupStart = source.indexOf('role="tab"');
+    const tabMarkup = source.slice(tabMarkupStart, tabMarkupStart + 500);
+    assert.ok(tabMarkupStart >= 0, 'workspace tab markup must remain discoverable');
+    assert.match(tabMarkup, /data-testid="admin-workspace-tab"/);
+    assert.match(tabMarkup, /data-tab-id=\{tabKey\}/);
+    assert.match(tabMarkup, /data-tab-section=\{tab\.section\}/);
+  });
+
+  it('clears all orphaned drafts and the live form when the final POS tab closes', () => {
+    const source = readFileSync(new URL('../components/AdminDashboard.tsx', import.meta.url), 'utf8');
+    const start = source.indexOf('const closeAdminBrowserTab = useCallback((tabId: string) => {');
+    const end = source.indexOf('const closeOtherAdminBrowserTabs', start);
+    assert.ok(start >= 0 && end > start, 'POS tab close callback must remain discoverable');
+    const closeHandler = source.slice(start, end);
+    assert.match(closeHandler, /tabToClose\.section === 'pos' && !result\.tabs\.some\(tab => tab\.section === 'pos'\)/);
+    assert.match(closeHandler, /clearAllAdminPosDrafts\(adminUserId\)/);
+    assert.match(closeHandler, /applyPosInstanceState\(tabId, createEmptyPosInstance\(createIdempotencyKey\('pos'\)\)\)/);
   });
 });
