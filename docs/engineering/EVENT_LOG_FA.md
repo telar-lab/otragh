@@ -16,3 +16,5 @@
 
 | 2027-01-01 14:00 UTC | اختیار اجرایی مستمر مالک | AGENTS.md §5.1 | توسعه، بازبینی دومرحله‌ای، Merge به develop و Staging پس از Preflight به Agent واگذار شد؛ Production فقط با تأیید صریح مالک. |
 | 2027-01-01 14:05 UTC | PR #514 صورت‌حساب Backend ادغام شد | f4c25131f7341c4e987935f875517bf04942484a | Backend Quality و Browser E2E exact-head PASS پیش از Merge؛ post-merge CI در حال اجرا؛ #368 باز و UI/Export باقی است. |
+
+| 2027-01-01 | Company operations adoption | POL-21 / Engineering System Issue #58 | develop HEAD `c670cafe85b79b0d82ea6057df84734c07f3a432`; branch `docs/pol21-project-operations-adoption-2027-01-01` | Central POL-21 merged; Notion Otragh Portfolio record created; GitHub Projects board not yet created. Otragh WIP=1 remains stricter than company default cadence. Repository operating instructions and current status references prepared in this PR. |
