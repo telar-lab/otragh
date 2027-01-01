@@ -71,7 +71,7 @@ Canonical repository: telar-lab/engineering-system.
 - POL-20 v1.1.0 file SHA: de2aa6a203c32404288ffc61fc7a0240ba5c7e67.
 - POL-21 v1.0.0 file SHA: 680766b7838d09c72c70966cdf4950ebeeb02701.
 - ACDP-01 v1.0.0 file SHA: bc8397f88542a980b5a0e93bc3b63091699a4067.
-- Skills version: 1.0.0. Relevant immutable Skill file SHAs:
+- Domain Skills baseline: 1.0.0؛ agent-operating-protocol Skill: 1.1.0. Relevant immutable Skill file SHAs:
 - agent-operating-protocol v1.1.0: 2618914b10374c71bfc020b2a96562df57b360f2
 - product-management: 41a63bc37cda7fcf4270cd34dd6b1bcc23ba4a81
 - software-architecture: 8ca1fd617cd3250026586d4141e7031503c36d7d
