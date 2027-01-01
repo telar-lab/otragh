@@ -50,7 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserRole::class,
             'business.permission' => EnsureBusinessPermission::class,
-            'business.membership' => EnsureActiveBusinessMembership::class,\n            'business.membership' => EnsureActiveBusinessMembership::class,
+            'business.membership' => EnsureActiveBusinessMembership::class,
             'monitoring' => VerifyMonitoringToken::class,
         ]);
         $middleware->throttleApi();
