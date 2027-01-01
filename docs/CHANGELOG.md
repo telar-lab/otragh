@@ -3,8 +3,8 @@
 ## 2027-01-01 — ادامه صورت‌حساب مشتری، Refund UI و RBAC projection
 
 - PR #517 ادغام شد: Customer Statement UI در Customer 360، خلاصه مالی، فیلتر، صفحه‌بندی، CSV و Print/PDF. Post-merge Backend Quality #53151819001 و Local Admin SPA Browser E2E #53151819032 هر دو PASS. Issue #368 همچنان باز است و پذیرش کامل نشده.
-- PR #518 UI دفتر Refund اضافه کرد: نمایش وصول/برگشت/مانده قابل برگشت و ثبت سند فقط پس از تأیید اپراتور که پول قبلاً خارج از سامانه برگشت داده شده است. این UI هیچ انتقال وجهی اجرا نمی‌کند. Exact-head Backend Quality #53152508123 و Local Browser E2E #53152508121 هر دو PASS در Chromium/Firefox؛ PR عمداً Draft و ادغام‌نشده تا گیت‌های RBAC #372.
-- PR #519 اولین projection واقعی RBAC را اضافه می‌کند: `GET /api/v1/admin/customers/pos-lookup` با `customers.pos_lookup.view`، business context و membership فعال. خروجی حداقلی است و cross-business/legacy rows را حذف می‌کند؛ broad customer endpoint و UI POS تغییر نکرده‌اند. تست direct API، wildcard و isolation اضافه شده‌اند؛ exact-head CI در حال اجرا است.
+- PR #518 UI دفتر Refund اضافه کرد: نمایش وصول/برگشت/مانده قابل برگشت و ثبت سند فقط پس از تأیید اپراتور که پول قبلاً خارج از سامانه برگشت داده شده است. این UI هیچ انتقال وجهی اجرا نمی‌کند. Exact-head Backend Quality #53152508123 و Local Browser E2E #53152508121 هر دو PASS در Chromium/Firefox؛ PR عمداً Draft و ادغام‌نشده تا تکمیل RBAC و separation-of-duties.
+- PR #519 اولین projection محدود RBAC برای جست‌وجوی مشتری در POS را اضافه می‌کند. Code SHA `6f5f81b4cb08924e8882d8d0d97c36625b8c1e00`: Backend Quality #53154229531 PASS (553 tests / 3,652 assertions؛ MySQL/InnoDB gates PASS) و Local Admin SPA Browser E2E #53154229582 PASS در Chromium/Firefox. PR همچنان Draft/Open است؛ به‌روزرسانی مستندات برای اصلاح snapshotهای قدیمی انجام شده و CI روی head جدید باید دوباره اجرا شود.
 - هیچ Staging/Production deployment، user bootstrap، business/customer backfill، payment/refund واقعی، SMS واقعی یا migration جدید در این بسته اجرا نشده است. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
 
 
