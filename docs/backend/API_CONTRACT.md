@@ -318,6 +318,15 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 See `docs/backend/SNAPPFOOD_DISCOUNT_FA.md` for the SMS.ir template text, parameters and campaign placeholders.
 
 
+## Business capability manifest — 2027-01-01
+
+- `GET /api/v1/admin/capabilities` requires an authenticated Admin session and the explicit `X-Business-Id` header.
+- The selected business must be active and the caller must have an active, activated, non-suspended membership in that business.
+- Response fields: `version=1` (manifest schema version), selected `business_id`, the membership's known role keys, and the sorted unique canonical permission keys granted by those roles.
+- Role/permission assignments from other business memberships are never included. Unknown role keys and unknown permission keys fail closed and do not contribute permissions.
+- This endpoint exposes only the caller's own capability manifest. It does not grant access, infer branch/register scope, select a default business, bootstrap an Owner or change any role assignment.
+- It is not yet consumed by the Admin SPA; UI migration is a later RBAC slice after the controlled legacy Admin compatibility/bootstrap gate.
+
 ## Scoped customer support and marketing consent projections — 2027-01-01
 
 All endpoints below require an authenticated Admin session and an explicit active business membership. The caller must send `X-Business-Id`; the backend verifies active business, active/activated/non-suspended membership and the exact permission. Customer records are always constrained to that business; archived, cross-business and legacy `business_id=NULL` records are not visible.
