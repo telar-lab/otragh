@@ -1,7 +1,8 @@
 # Changelog — وضعیت مرجع 2027-01-01
 
-## 2027-01-01 — وضعیت پس از Mergeهای #519، #520 و #521
+## 2027-01-01 — وضعیت پس از Mergeهای #517، #519، #520 و #521
 
+- PR #517 / Issue #368 با merge SHA `c670cafe85b79b0d82ea6057df84734c07f3a432` ادغام شد؛ Post-merge Backend Quality #53151819001 و Local Admin SPA Browser E2E #53151819032 PASS. Issue #368 باز است و این UI اولیه به‌تنهایی پذیرش کامل Statement/ledger نیست.
 - PR #519 / Issue #372 با merge SHA `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd` ادغام شد: `GET /api/v1/admin/customers/pos-lookup` با permission `customers.pos_lookup.view`، business context صریح، membership فعال، خروجی redacted و جست‌وجوی wildcard-safe. Exact PR head `82ed1560690a93e22fa65ec3fed9df895c594adc`: Backend Quality #53159775411 PASS (553 tests / 3,657 assertions) و Browser E2E #53159775424 PASS (Chromium/Firefox). Post-merge Backend #53160400316 و Browser #53160400340 نیز PASS.
 - PR #520 / پذیرش POL-21 با merge SHA `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c` ادغام شد. Exact PR-head Backend Quality #53159722926 PASS؛ post-merge #53160120800 به‌علت Push بعدی لغو شد و PASS محسوب نمی‌شود.
 - PR #521 / پذیرش ACDP-01 و POL-20 v1.1.0 با merge SHA و Develop HEAD جاری `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d` ادغام شد. Exact PR-head Backend Quality #53160710868 PASS و post-merge Backend Quality #53161212368 PASS.
