@@ -85,7 +85,7 @@ Canonical repository: telar-lab/engineering-system.
 - release-management: baf10e9d84cb74246931f16bdf1f9aa53a0790ad
 - ux-ui-engineering: a133265d65370bbe4cabb8130e51360835cace5a
 - Central standards and Skills do not grant permissions or override Otragh AGENTS.md, contracts or human approval boundaries.
-- Project tailoring: cPanel/no-SSH, five canonical branches, artifact-based Staging, manual compensating controls because branch protection is false, and serial task execution with test-first and Issue comments.
+- Project tailoring: cPanel/no-SSH, five canonical branches, artifact-based Staging, manual compensating controls because branch protection status cannot be verified through the current GitHub integration, and serial task execution with test-first and Issue comments.
 
 ## 8. Required local records
 | Central required record | Otragh canonical location |
