@@ -2352,7 +2352,7 @@ paths:
           description: Customer is not active in the selected business
   /admin/customers/{customerId}/marketing-consent:
     get:
-      summary: Read the redacted marketing-consent state for one customer
+      summary: Read redacted marketing-consent state; contact identity only when consent is current
       security:
         - sanctumCookie: []
       parameters:
