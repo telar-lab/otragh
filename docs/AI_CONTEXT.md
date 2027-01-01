@@ -1,21 +1,24 @@
-## وضعیت اجرایی جاری — ۱ ژانویه ۲۰۲۷ (پس از Merge PR #514)
+# وضعیت جاری و عملیات پروژه — ۱ ژانویه ۲۰۲۷ (Snapshot تازه‌خوانی‌شده)
 
-> مرجع جاری؛ وضعیت و SHAهای زنده قبل از هر عملیات دوباره از GitHub خوانده شوند.
+> این بخش مرجع جاری است و بخش‌های پایین‌تر تاریخچه‌اند. پیش از هر اقدام، وضعیت GitHub و CI دوباره بررسی شود.
 
-- Develop HEAD: `f4c25131f7341c4e987935f875517bf04942484a`؛ PR #514 (#368 Backend statement) ادغام شده است. Post-merge Backend Quality #53149075261 و Browser E2E #53149075309 در حال اجرا هستند.
-- PR #513 برنامه و Governance قبلاً ادغام شده؛ PR #512 superseded و بسته است.
-- PR #515 مستندات وضعیت قبلی را دارد و به‌دلیل عقب‌ماندگی از Develop جدید باید supersede شود؛ PR مستندات جدید در شاخه `docs/owner-authorized-execution-2027-01-01` آماده می‌شود.
-- #368 همچنان OPEN است: API صورت‌حساب ادغام شده؛ تب UI، فیلتر/صفحه‌بندی، drill-down، خروجی PDF/Excel، سناریوهای کامل Credit/Debit/Adjustment و پذیرش Staging باقی است.
-- مسئولیت اجرایی و بازبینی دومرحله‌ای با Agent پروژه است. بازبینی مرحله دوم باید صریح و مستند باشد؛ تأیید انسانی مستقل برای Merge معمولی لازم نیست. در صورت نیاز به بررسی بصری/رفتاری، Agent می‌تواند با Preflight نسخه دقیق را روی Staging منتشر و مالک را برای بازبینی دعوت کند.
-- Production، `main` و `deploy/production` خارج از اختیار مستمر و FROZEN / NO TOUCH هستند. هر اقدام Production فقط با تأیید صریح و موردی مالک بعد از تست و پذیرش Staging.
-- Sprint 0 IN PROGRESS / NOT ACCEPTED. WIP=1؛ یک Issue فعال، به‌جز کارهای ضروری CI/مستندسازی مربوط به همان تحویل.
-- پنج شاخه Canonical در Snapshot: main `6667cbd6a646752f4693eef88d5e6910615ce863`; develop `f4c25131f7341c4e987935f875517bf04942484a`; deploy/frontend `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; deploy/staging و deploy/production `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. هر پنج protected=false.
-- Staging قدیمی و Diverged است؛ انتشار فقط از package workflow رسمی و پس از Preflight تازه. هیچ انتشار Staging یا Production در این مرحله انجام نشده است.
-- Engineering System baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; effective main HEAD `584fd058583c9cb16449302694009cc468d05386`; POL-20 v1.0.0 effective.
-- گام بعدی: post-merge CI روی f4c2513؛ سپس تکمیل UI/Export #368 با تست‌های رگرسیون و E2E.
+- Repository: `telar-lab/otragh`; شاخه توسعه canonical: `develop`.
+- Develop HEAD: `c670cafe85b79b0d82ea6057df84734c07f3a432`.
+- PR #514 برای Backend صورت‌حساب مشتری ادغام شده است. Post-merge Backend Quality #53151819001 و Browser E2E #53151819032 روی همین SHA هر دو PASS هستند.
+- Issue #368 همچنان OPEN است؛ UI صورت‌حساب و فیلتر/صفحه‌بندی/CSV/Print به Develop رسیده‌اند، اما ledger acceptance، سناریوهای کامل Credit/Debit/Adjustment و Staging verification باقی‌اند.
+- Issue #372 (RBAC) باز است. PR #519 Draft با head `c4614957969cb8bba40a6d17ef2b48a4e4cf418c`؛ Backend Quality #53159413935 و Browser E2E #53159413991 روی همین head در حال اجرا هستند.
+- Issue #376 (Refund integrity) باز است. PR #518 Draft با head `48f8e4deae38d3fef2a2386bf87dae2a38f16dc9`؛ Backend Quality #53152508123 و Browser E2E #53152508121 PASS هستند، اما خود PR ادغام را تا تکمیل permission-specific RBAC و separation-of-duties در #372 ممنوع کرده است.
+- Issue #352 ممیزی جامع Admin/Finance باز است. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
+- WIP پروژه همچنان 1 و اجرای ترتیبی است؛ PRهای وابسته/Blocked کار اصلی موازی محسوب نمی‌شوند.
+- Production و `deploy/production` FROZEN / NO TOUCH؛ Staging قدیمی و Diverged است و فقط از package workflow رسمی پس از Preflight قابل بررسی است. هیچ Staging acceptance یا Production readiness از CI محلی/PR نتیجه‌گیری نشود.
+- Company operating standard: [POL-21 v1.0.0](https://github.com/telar-lab/engineering-system/blob/main/docs/34-project-operations-management.md) merged and effective. برنامه‌ریزی شرکت هفتگی و Iteration پایه دوهفته‌ای است؛ قاعده WIP=1 این پروژه سخت‌گیرانه‌تر و حاکم باقی می‌ماند.
+- Company Portfolio record: [Otragh](https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b). Notion فقط نمای مدیریتی است؛ GitHub Issues/PRs منبع اجرای کار است.
+- GitHub Project اجرایی Otragh هنوز ایجاد/راستی‌آزمایی نشده است؛ پیگیری مرکزی: [Engineering System Issue #58](https://github.com/telar-lab/engineering-system/issues/58).
+- گام اجرایی جاری: تکمیل exact-head CI و بازبینی PR #519؛ سپس فقط پس از رفع وابستگی #372، PR #518 و پذیرش‌های باقی‌مانده #376/#368 دوباره ارزیابی شوند.
 
-**برنامه مرجع:** [آمادگی Production فاز اول](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
 ---
+
+## Snapshotهای تاریخی
 # وضعیت مرجع جاری — ۳۱ دسامبر ۲۰۲۶ (Develop HEAD ef335c1a9)
 
 > این بخش جای snapshotهای قدیمی‌تر پایین‌تر را می‌گیرد. پیش از ادامه، وضعیت زنده GitHub/Actions را دوباره بررسی کنید.

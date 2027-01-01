@@ -4,6 +4,11 @@
 **مرجع وضعیت جاری:** [AI_CONTEXT.md](AI_CONTEXT.md)
 **برنامه اجرایی فاز اول:** [PHASE 1 Production Readiness](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md)
 
+## Company Project Operations
+- Company-wide policy: [POL-21 — Project Operations & Portfolio Management](https://github.com/telar-lab/engineering-system/blob/main/docs/34-project-operations-management.md).
+- Company Portfolio record: https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b.
+- GitHub Project execution board: NOT CREATED / NOT VERIFIED; follow Engineering System Issue #58.
+
 ## Source of truth
 - کد، شاخه‌ها، Commitها، Issueها، PRها و CI: همین مخزن GitHub.
 - معماری، قراردادها و تصمیم‌های فنی: مستندات همین مخزن، OpenAPI و تصمیم‌های ثبت‌شده.
