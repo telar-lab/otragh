@@ -5,7 +5,7 @@
 **تاریخ بازبینی:** 2027-01-01
 **Repository:** telar-lab/otragh
 **مرجع شاخه توسعه:** develop
-**مسئولیت تأیید دامنه/ریسک/Release:** مالک مجاز پروژه طبق مجوزهای ثبت‌شده؛ نام مسئول پشتیبانی و Incident باید در رجیستری عملیاتی تکمیل شود.
+**مسئولیت اجرا و بازبینی:** Agent مسئول پروژه با اختیار مستمر مالک برای توسعه، بازبینی دومرحله‌ای، Merge به develop و Staging پس از Preflight؛ Production فقط با تأیید صریح و موردی مالک. مسئول پشتیبانی/Incident جداگانه هنوز ثبت نشده است.
 
 ## 1. هویت و دامنه
 Otragh محصول نرم‌افزاری عملیات کسب‌وکار، سفارش‌گیری، مدیریت، POS، مشتریان و جریان‌های مالی عملیاتی است. هدف فاز اول یک استقرار مستقل و قابل اتکا برای کسب‌وکار آغازین است؛ نه ادعای آمادگی SaaS چندمستاجری یا ERP کامل.
@@ -26,7 +26,7 @@ Non-goals فاز اول: Multi-tenant SaaS، چندشعبه‌ای پیشرفت�
 | Branch | HEAD در Snapshot 2027-01-01 | Protected |
 |---|---|---|
 | main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
-| develop | a8920331ec54f18086e75b1f083e948d9598cd1b | false |
+| develop | f4c25131f7341c4e987935f875517bf04942484a | false |
 | deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
 | deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 | deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
@@ -52,7 +52,7 @@ Non-goals فاز اول: Multi-tenant SaaS، چندشعبه‌ای پیشرفت�
 - RBAC کامل نقش‌های فعال هنوز در Issue #372 باز است.
 - تست‌ها از داده مصنوعی استفاده می‌کنند.
 - پرداخت/Refund واقعی، SMS انبوه، Migration دستی، DB write، تغییر Cron/env/access/DNS و هر Production operation خارج از اختیار این برنامه‌اند.
-- R3 action نیازمند تأیید دقیق مالک برای Action، Target، Environment، Version/SHA و Scope است.
+- هر اقدام Production/R3 نیازمند تأیید صریح و موردی مالک برای Action، Target، Environment، Version/SHA و Scope است؛ Staging در محدوده Runbook و پس از Preflight تحت اختیار Agent است.
 
 ## 6. Critical journeys
 1. Storefront → cart → checkout → order.

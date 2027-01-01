@@ -1,16 +1,18 @@
-## وضعیت اجرایی جاری — ۱ ژانویه ۲۰۲۷ (بازبینی 13:25 UTC)
+## وضعیت اجرایی جاری — ۱ ژانویه ۲۰۲۷ (پس از Merge PR #514)
 
-> این بلوک مرجع جاری است و Snapshotهای قدیمی پایین‌تر فقط تاریخچه‌اند. پیش از هر اقدام، وضعیت زنده GitHub و exact SHA دوباره بررسی شود.
+> مرجع جاری؛ وضعیت و SHAهای زنده قبل از هر عملیات دوباره از GitHub خوانده شوند.
 
-- Develop HEAD: `a8920331ec54f18086e75b1f083e948d9598cd1b`؛ PRهای #508 تا #511 ادغام شده‌اند. پنج شاخه canonical و protected=false هستند: main `6667cbd6a646752f4693eef88d5e6910615ce863`؛ develop `a8920331ec54f18086e75b1f083e948d9598cd1b`؛ deploy/frontend `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`؛ deploy/staging و deploy/production هر دو `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
-- PR #512 / Issue #368 باز است؛ آخرین head: `2b411f8e40cf844d72931e5e27736497e3232b15`. PHPStan return shape و Nullsafe errors اصلاح شدند؛ یک خطای مالی در legacy net balance نیز با تست و فرمول اصلاح شد. Backend Quality #53144724517 و Browser E2E #53144724441 در حال اجرا هستند؛ نتیجه نهایی هنوز تأیید نشده.
-- اجرای قبلی روی `dea063e124e03b6e8097dc48a249bd2b4ac1a932`: PHPStan PASS، اما تست legacy با اختلاف 150,000 شکست خورد؛ علت اصلاح شد. Firefox AbortError از اجرای قدیمی‌تر همچنان نیازمند revalidation روی head نهایی است.
-- PR #513 شاخه مستندات برنامه فاز اول و Governance است؛ آخرین head باید از GitHub refresh شود و CI exact-head پس از آخرین commit لازم است.
-- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ قدیمی و Diverged. انتشار فقط از package workflow رسمی؛ merge تاریخچه ممنوع.
-- Production و `deploy/production`: FROZEN / NO TOUCH. هیچ Staging dispatch، Cron/config change، Migration، real payment/SMS یا Production action انجام نشده است.
-- Sprint 0: IN PROGRESS / NOT ACCEPTED. Sprint 1 Finance Integrity، Sprint 2 RBAC/Workspace و Sprint 3 Operational Readiness طبق برنامه مرجع جدید اجرا شوند.
-- Engineering System pin: approved baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; current effective main HEAD `584fd058583c9cb16449302694009cc468d05386`؛ POL-20 v1.0.0 effective. Skill SHAs در Project Profile ثبت شده‌اند.
-- گام بعدی: PASS کامل PR #512 روی exact head و حل Firefox AbortError؛ سپس UI/Export #368 و cross-module financial reconciliation. PR #513 پس از CI نهایی و review مستندات ادغام شود.
+- Develop HEAD: `f4c25131f7341c4e987935f875517bf04942484a`؛ PR #514 (#368 Backend statement) ادغام شده است. Post-merge Backend Quality #53149075261 و Browser E2E #53149075309 در حال اجرا هستند.
+- PR #513 برنامه و Governance قبلاً ادغام شده؛ PR #512 superseded و بسته است.
+- PR #515 مستندات وضعیت قبلی را دارد و به‌دلیل عقب‌ماندگی از Develop جدید باید supersede شود؛ PR مستندات جدید در شاخه `docs/owner-authorized-execution-2027-01-01` آماده می‌شود.
+- #368 همچنان OPEN است: API صورت‌حساب ادغام شده؛ تب UI، فیلتر/صفحه‌بندی، drill-down، خروجی PDF/Excel، سناریوهای کامل Credit/Debit/Adjustment و پذیرش Staging باقی است.
+- مسئولیت اجرایی و بازبینی دومرحله‌ای با Agent پروژه است. بازبینی مرحله دوم باید صریح و مستند باشد؛ تأیید انسانی مستقل برای Merge معمولی لازم نیست. در صورت نیاز به بررسی بصری/رفتاری، Agent می‌تواند با Preflight نسخه دقیق را روی Staging منتشر و مالک را برای بازبینی دعوت کند.
+- Production، `main` و `deploy/production` خارج از اختیار مستمر و FROZEN / NO TOUCH هستند. هر اقدام Production فقط با تأیید صریح و موردی مالک بعد از تست و پذیرش Staging.
+- Sprint 0 IN PROGRESS / NOT ACCEPTED. WIP=1؛ یک Issue فعال، به‌جز کارهای ضروری CI/مستندسازی مربوط به همان تحویل.
+- پنج شاخه Canonical در Snapshot: main `6667cbd6a646752f4693eef88d5e6910615ce863`; develop `f4c25131f7341c4e987935f875517bf04942484a`; deploy/frontend `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; deploy/staging و deploy/production `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. هر پنج protected=false.
+- Staging قدیمی و Diverged است؛ انتشار فقط از package workflow رسمی و پس از Preflight تازه. هیچ انتشار Staging یا Production در این مرحله انجام نشده است.
+- Engineering System baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; effective main HEAD `584fd058583c9cb16449302694009cc468d05386`; POL-20 v1.0.0 effective.
+- گام بعدی: post-merge CI روی f4c2513؛ سپس تکمیل UI/Export #368 با تست‌های رگرسیون و E2E.
 
 **برنامه مرجع:** [آمادگی Production فاز اول](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
 ---

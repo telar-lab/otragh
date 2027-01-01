@@ -9,6 +9,8 @@
 - این تغییر مستنداتی است؛ هیچ کد محصول، Cron، Secret، Runtime، دیتابیس، Staging یا Production تغییر نکرد.
 
 - فهرست مستندات، Project Profile، Control Register، Dependency/Blocker Register و Engineering Event Log به‌عنوان سوابق محلی Adoption استاندارد اضافه شدند. این سوابق وضعیت VERIFIED را فقط در صورت وجود شواهد جاری اعلام می‌کنند.
+- PR #514 با Backend Quality و Browser E2E موفق روی exact head ادغام شد؛ merge commit `f4c25131f7341c4e987935f875517bf04942484a`. API صورت‌حساب آماده است؛ UI/Export و پذیرش #368 ادامه دارد.
+- اختیار اجرایی مستمر مالک برای توسعه، بازبینی دومرحله‌ای Agent، Merge به develop و انتشار Staging پس از Preflight در `AGENTS.md` ثبت شد؛ Production همچنان نیازمند تأیید صریح و موردی مالک است.
 
 ### Issue #368 (بخش Backend) — صورت‌حساب یکپارچه مشتری با گردش مانده
 - endpoint جدید فقط‌خواندنی `GET /api/v1/admin/customers/{customer}/statement` اضافه شد؛ سرویس `CustomerStatementService` رویدادها را فقط از ردیف‌های immutable دفترکل می‌سازد: فاکتور فعال (بدهکار)، دریافت دستی (بستانکار)، برگشت دریافت (بدهکار)، پرداخت بدون رسید (بستانکار) و Refund کامل (بدهکار). تخصیص رسید دوباره شمرده نمی‌شود.
