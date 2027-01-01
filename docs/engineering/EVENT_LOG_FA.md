@@ -13,3 +13,6 @@
 
 ## الگوی رویداد بعدی
 هر ورودی جدید باید زمان و timezone، Repository/Branch/SHA، Issue/PR، Actor role، تغییر/تصمیم، evidence، نتیجه و Next action را ثبت کند. Secret و داده واقعی مشتری ممنوع.
+
+| 2027-01-01 13:37 | PR #513 Governance merge | Develop ff30b62... | Exact-head Backend Quality PASS؛ docs index/profile/control/dependency/event records فعال شدند. |
+| 2027-01-01 13:39 | PR #512 superseded; PR #514 created | PR #514 head bed25daf... | History preserved via merge commit with Develop as first parent; exact-head Backend Quality PASS, Browser E2E pending, independent R2 review required. |
