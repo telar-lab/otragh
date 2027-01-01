@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Business;
 use App\Models\BusinessMembership;
 use App\Models\Customer;
+use App\Models\CustomerConsent;
 use App\Models\StaffRole;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
@@ -224,7 +225,7 @@ class AdminCustomerScopedProjectionTest extends TestCase
         ])->save();
         $otherConsent->forceFill(['ip_address' => '203.0.113.13'])->save();
 
-        \App\Models\CustomerConsent::query()->create([
+        CustomerConsent::query()->create([
             'customer_id' => $customer->id,
             'document_type' => 'privacy',
             'document_version' => 1,
