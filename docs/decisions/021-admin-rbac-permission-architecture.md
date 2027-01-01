@@ -352,3 +352,13 @@ These are narrow read projections only. They do not complete RBAC, do not migrat
 - A generic active-membership context middleware was introduced for this read-only manifest. Unknown role keys and unknown permission keys now fail closed in `BusinessMembership::hasPermission()`.
 - Test-only red evidence: #53195806292 on SHA `2343f57aad363a02d6f8e7302f5b988c93447a18` reported four expected failures; 561 prior tests passed (3,826 assertions).
 - No branch/register scope is claimed; no SPA consumption, migration, Owner bootstrap, legacy-user mapping, Staging acceptance or Production action. PR #528 exact-head CI/review remains pending.
+
+
+## Execution update — PR #528 merged — 2027-01-01
+
+- PR #528 merged to Develop at `199cea6ede2d356cb224952e8918a61ffd86beb6`.
+- Exact-head Backend Quality #53197226210 PASS (565 tests / 3,847 assertions; all MySQL/InnoDB gates and dependency audit passed); Browser E2E #53197226247 PASS in Chromium and Firefox, zero independent scenario failures.
+- Second-pass review #6585958539 recorded with no blocking finding.
+- `GET /admin/capabilities` returns schema version 1 and only known role/canonical permission keys from the caller's explicit active business membership. Unknown role and permission keys fail closed.
+- Post-merge Backend Quality #53197859985 and Browser E2E #53197859906 were running at snapshot time. No Staging acceptance, Owner bootstrap, legacy mapping, migration/backfill, SPA integration or Production action is claimed.
+- Issue #372 remains OPEN; the manifest is one implementation slice, not complete runtime RBAC.
