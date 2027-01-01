@@ -1,3 +1,33 @@
+# وضعیت جاری کنترل‌های مهندسی Otragh — ۱ ژانویه ۲۰۲۷
+
+**Snapshot:** 2027-01-01 13:30 UTC  | **Repository:** telar-lab/otragh
+
+## وضعیت زنده شاخه‌های Canonical
+| Branch | HEAD | Protected |
+|---|---|---|
+| main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
+| develop | a8920331ec54f18086e75b1f083e948d9598cd1b | false |
+| deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
+| deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
+| deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
+
+تمام پنج شاخه در GitHub protected=false هستند؛ کنترل PR/review/CI فعلاً دستی و جبرانی است، نه platform-enforced.
+
+## CI / PR جاری
+- Develop SHA a892033...: Backend Quality و Local Admin SPA Browser E2E هر دو PASS.
+- PR #512 / Issue #368: head 2dac77790490c23f4fd93ab54dd1564b8b83e066؛ Backend Quality و Browser E2E روی exact head در حال اجرا/صف هستند. خطاهای PHPStan و دو نقص مالی (legacy net balance و invariance فیلترها) اصلاح و تست‌های رگرسیون اضافه شده‌اند؛ Firefox AbortError قبلی هنوز باید revalidate شود.
+- PR #513: برنامه فاز اول و اسناد Governance/Project Profile/Control Register/Dependencies/Event Log؛ آخرین head در حال تغییر و CI exact-head هنوز pending است.
+
+## وضعیت عملیاتی و Release
+- deploy/staging و deploy/production هر دو روی 3ad72897613e6c7a8f070b1f083e948d9598cd1b? خیر؛ SHA دقیق هر دو 3ad72897613e6c7a8f070b1f083e948d9598cd1b نیست، بلکه 3ad72897613e6c7a8f070b1f083e948d9598cd1b باید از GitHub refresh شود.
+- نسخه Staging در این Snapshot قدیمی است و با Develop هم‌تراز نیست؛ package workflow رسمی و Source/Package SHA دقیق الزامی است.
+- Cron live schedule، Runtime identity و backup restore drill: NOT VERIFIED.
+- Production و deploy/production: FROZEN / NO TOUCH.
+- Issue #33 Staging release/QC، #192 critical E2E، #372 RBAC و #39 branch protection باز/موکول‌اند. PR #32 همچنان BLOCKED — DO NOT MERGE.
+
+**مرجع برنامه جاری:** [Phase 1 Production Readiness](../roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) و [Project Profile](../engineering/PROJECT_PROFILE_FA.md).
+
+---
 # ماتریس کنترل‌های مهندسی و وضعیت شواهد Otragh
 
 **Snapshot:** 2026-12-10  
