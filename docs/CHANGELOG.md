@@ -2,7 +2,7 @@
 
 ## 2027-01-01 — RBAC order support and fulfilment projections (Phase 5C, PR #527)
 
-- Added separate business-scoped read endpoints: `GET /admin/orders/support` (`orders.support.view`) and `GET /admin/orders/fulfilment` (`orders.fulfilment.view`). Exact-head validation is in progress; do not treat this entry as merged/accepted until CI and post-merge gates pass.
+- Added separate business-scoped read endpoints: `GET /admin/orders/support` (`orders.support.view`) and `GET /admin/orders/fulfilment` (`orders.fulfilment.view`). Implementation SHA `b7ee687e9f19addea2282845c7078e6140510b87`: Backend Quality #53187239532 PASS (561 tests / 3,822 assertions; all MySQL/InnoDB gates; dependency audit high=0 critical=0) and Local Admin SPA Browser E2E #53187239535 PASS in Chromium/Firefox (full profile, zero independent scenario failures). Second-pass review #6585581042 recorded; merge/post-merge verification pending.
 - Both queries constrain `Order::forBusiness()`, require the related customer to belong to the same business, and exclude archived customers. The middleware requires explicit active business context and exact role permission.
 - Support output is redacted to order state, safe customer identity/contact, and item labels/quantities; it omits amounts, payment/receipt/balance, address, notes and consent.
 - Fulfilment output is redacted to order state, item/option labels and quantities, delivery/preparation data, and an allow-list of delivery snapshot keys; it omits all financial/payment/receipt/balance data, customer dossier and arbitrary snapshot keys.
