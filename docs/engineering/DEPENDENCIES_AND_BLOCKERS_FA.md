@@ -25,3 +25,8 @@
 
 | BLK-002 | Post-merge CI روی develop f4c2513 | اثبات کیفیت merge commit | IN PROGRESS | Backend Quality #53149075261 و Browser E2E #53149075309 هر دو PASS شوند |
 | BLK-013 | PR #515 مستندات قدیمی | SHA/اختیارها با وضعیت جاری ناسازگار | SUPERSEDED | PR جدید مستندات پس از Merge #514 جایگزین شود |
+
+
+## BLK-006 update — 2027-01-01
+
+Issue #372 remains OPEN. PR #527 (order support/fulfilment projections) and PR #528 (business capability manifest) are merged to Develop with exact-head CI PASS. The capability manifest is not yet consumed by the SPA; broad legacy Admin endpoints and service actions remain under compatibility enforcement review. Post-merge CI for PR #528 is pending in this snapshot. Owner bootstrap remains dry-run-only/unexecuted; no legacy membership mapping, migration or backfill has occurred. Continue endpoint/service enforcement and separation-of-duties; do not close BLK-006 until complete acceptance and Staging QC.
