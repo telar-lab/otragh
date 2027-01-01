@@ -2,7 +2,7 @@
 
 برنامه مرجع فاز اول در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است. این بخش وضعیت زنده است؛ Snapshotهای پایین‌تر تاریخچه‌اند.
 
-- Develop HEAD: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`؛ ACDP-01 / POL-20 v1.1.0 از طریق PR #521 ادغام شده و post-merge Backend Quality #53161212368 PASS است.
+- Develop HEAD در زمان ثبت این Snapshot و پیش از ادغام PR #525: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`؛ ACDP-01 / POL-20 v1.1.0 از طریق PR #521 ادغام شده و post-merge Backend Quality #53161212368 PASS است.
 - PR #519 / Issue #372 نخستین POS customer read projection محدود را در SHA `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd` تحویل داد. Exact PR-head Backend Quality #53159775411 و Browser E2E #53159775424 PASS؛ post-merge Backend #53160400316 و Browser E2E #53160400340 نیز PASS.
 - PR #520 پذیرش POL-21 را با merge SHA `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c` تحویل داد؛ post-merge run #53160120800 به‌علت Push بعدی لغو شد و PASS محسوب نمی‌شود.
 - PR #518 / #376 در Draft/Open باقی است؛ UI فقط سند Refund انجام‌شده خارج از سامانه را ثبت می‌کند. workflow کامل Refund و separation-of-duties هنوز کامل نیست.
