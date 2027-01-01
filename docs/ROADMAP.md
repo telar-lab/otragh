@@ -1,17 +1,14 @@
 # اولویت اجرایی جاری — ۱ ژانویه ۲۰۲۷
 
-برنامه مرجع اجرای فاز اول و آمادگی Release Candidate در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است. این سند اولویت‌ها و وضعیت‌های تاریخی پایین‌تر را برای برنامه جاری supersede می‌کند؛ تاریخچه حذف نمی‌شود.
+برنامه مرجع فاز اول در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است.
 
-- روش اجرا: Kanban سبک با WIP=1؛ مطابق AGENTS.md یک Issue در هر لحظه و به‌صورت ترتیبی اجرا می‌شود. اولویت پیش‌فرض قدیمی‌ترین Issue باز است؛ dependency یا ریسک بالاتر فقط با دلیل ثبت‌شده می‌تواند ترتیب را تغییر دهد. GitHub Issues تنها Backlog اجرایی است.
-- Sprint 0: Stabilization و critical journeys؛ IN PROGRESS / NOT ACCEPTED.
-- Sprint 1: Finance Integrity و Customer 360.
-- Sprint 2: Security، RBAC و Admin Workspace.
-- Sprint 3: Operational Readiness و ماژول‌های انتخابی.
-- Gate 4: Release Candidate و QC رسمی Staging؛ Gate 5: Production فقط با مجوز مستقل و دقیق مالک.
-- دامنه فاز اول، استقرار مستقل و قابل اتکا برای فروشگاه، سفارش، POS، مشتری، جریان مالی عملیاتی و گزارش صندوق است؛ Multi-tenant، AI، Native App، COGS پیشرفته و حسابداری جامع در مسیرهای بعدی‌اند مگر در محصول فعال/تعهدشده باشند.
-- مبنای Develop در Snapshot: `a8920331ec54f18086e75b1f083e948d9598cd1b`; PR #512/#368 اولین کار باز برای رفع و تکمیل است.
-- Production و `deploy/production`: FROZEN / NO TOUCH.
-
+- Develop HEAD: `f4c25131f7341c4e987935f875517bf04942484a`؛ PR #514 صورت‌حساب Backend ادغام شده؛ post-merge Backend Quality و Browser E2E در حال اجرا.
+- مسئولیت فنی و بازبینی دومرحله‌ای با Agent پروژه است؛ Merge به develop و تصمیم‌های عادی در محدوده استانداردها مجاز است. انتشار Staging در صورت نیاز به بررسی بصری/رفتاری با Preflight و exact SHA مجاز است.
+- Production و `main` / `deploy/production` FROZEN / NO TOUCH؛ هر اقدام Production فقط پس از Staging QC و تأیید صریح مالک برای همان SHA و عملیات.
+- #368 باز می‌ماند تا UI، export، drill-down، تست کامل و پذیرش لازم تکمیل شوند.
+- روش اجرا: Kanban سبک با WIP=1؛ یک Issue فعال، قدیمی‌ترین کار باز مگر وابستگی/ریسک مستند ترتیب را تغییر دهد.
+- Sprint 0: Stabilization و critical journeys؛ IN PROGRESS / NOT ACCEPTED. Sprint 1: Finance Integrity؛ Sprint 2: Security/RBAC/Workspace؛ Sprint 3: Operational Readiness.
+- Staging قدیمی و Diverged؛ تنها package workflow رسمی، Preflight و Runtime identity معتبر.
 ---
 > ## اولویت جاری محصول — Admin/Finance remediation — 2026-12-29
 >
