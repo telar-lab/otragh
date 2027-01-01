@@ -1,18 +1,18 @@
 <?php
 
-namespace Tests\\Feature\\Authorization;
+namespace Tests\Feature\Authorization;
 
-use App\\Enums\\UserRole;
-use App\\Models\\Business;
-use App\\Models\\BusinessMembership;
-use App\\Models\\Customer;
-use App\\Models\\StaffRole;
-use App\\Models\\User;
-use Database\\Seeders\\RbacSeeder;
-use Illuminate\\Foundation\\Testing\\DatabaseMigrations;
-use Illuminate\\Support\\Str;
-use Tests\\Support\\CreatesMarketingConsent;
-use Tests\\TestCase;
+use App\Enums\UserRole;
+use App\Models\Business;
+use App\Models\BusinessMembership;
+use App\Models\Customer;
+use App\Models\StaffRole;
+use App\Models\User;
+use Database\Seeders\RbacSeeder;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Str;
+use Tests\Support\CreatesMarketingConsent;
+use Tests\TestCase;
 
 class AdminCustomerScopedProjectionTest extends TestCase
 {
