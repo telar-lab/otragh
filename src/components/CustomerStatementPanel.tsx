@@ -160,6 +160,7 @@ export function CustomerStatementPanel({ customerId, displayUnit, onOpenOrder }:
     { label: 'مانده بدهی', value: statement.summary.outstanding_amount, tone: 'border-rose-200 bg-rose-50 text-rose-800' },
     { label: 'اعتبار مشتری', value: statement.summary.customer_credit, tone: 'border-amber-200 bg-amber-50 text-amber-900' },
     { label: 'برگشت وجه', value: statement.summary.refunded_amount, tone: 'border-slate-200 bg-white text-slate-800' },
+    { label: 'مانده نهایی', value: statement.summary.net_balance, tone: 'border-indigo-200 bg-indigo-50 text-indigo-800' },
   ] : [], [statement]);
 
   return (
@@ -179,7 +180,7 @@ export function CustomerStatementPanel({ customerId, displayUnit, onOpenOrder }:
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {summaryCards.map((card) => (
           <div key={card.label} className={`rounded-xl border p-2.5 ${card.tone}`}>
             <span className="block text-[10px] font-bold opacity-70">{card.label}</span>
