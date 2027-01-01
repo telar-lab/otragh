@@ -5,7 +5,7 @@
 - Added business-scoped, redacted `GET /admin/customers/{customerId}/support` (`customers.support.view`) and `GET /admin/customers/{customerId}/marketing-consent` (`marketing.consent.view`). The two projections are separate capabilities; neither exposes financial, address, notes, birth-date or gender data, and support never includes consent.
 - Secured the legacy `GET /admin/consents` list with `marketing.consent.view` plus explicit active business membership. It is now restricted to marketing-consent records for the selected business and omits IP, user-agent, content hash and raw withdrawal evidence.
 - Added test-first direct API coverage for role allow/deny, explicit context, active membership, archived/cross-business/legacy-null isolation, current/withdrawn consent and sensitive-field non-disclosure.
-- PR #526 exact-head test-only run #53172194683 reproduced the expected gaps before implementation: 4 new test failures, 553 existing tests passed (3,676 assertions). The final implementation head still requires fresh exact-SHA CI.
+- PR #526 test-only run #53172194683 reproduced the expected gaps before implementation: 4 new test failures, 553 existing tests passed (3,676 assertions). Final implementation exact-head Backend Quality #53173731427 PASS (557 tests / 3,768 assertions; all MySQL/InnoDB gates; dependency audit high=0/critical=0) and Local Admin SPA Browser E2E #53173731447 PASS in Chromium and Firefox (full profile, zero independent scenario failures). The final additional not-granted/outdated privacy assertions are being included in a fresh exact-head rerun.
 - No migration, backfill, Owner bootstrap, Staging/Production release, real payment/refund or SMS occurred.
 
 ## 2027-01-01 — ادامه صورت‌حساب مشتری، Refund UI و RBAC projection
