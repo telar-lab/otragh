@@ -132,7 +132,7 @@ Canonical repository: telar-lab/engineering-system.
 
 ## 12. وضعیت زنده و شواهد ادغام — 2027-01-01
 
-- Develop HEAD: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`؛ ACDP-01 / POL-20 v1.1.0 در PR #521 ادغام و post-merge Backend Quality #53161212368 PASS شد.
+- Develop HEAD در زمان ثبت Snapshot و پیش از ادغام PR #525: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`؛ ACDP-01 / POL-20 v1.1.0 در PR #521 ادغام و post-merge Backend Quality #53161212368 PASS شد.
 - PR #519 / Issue #372 در `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd` ادغام شد؛ exact PR-head Backend #53159775411 و Browser E2E #53159775424 PASS؛ post-merge Backend #53160400316 و Browser E2E #53160400340 نیز PASS. این فقط نخستین POS read projection است و Issue #372 باز می‌ماند.
 - PR #520 / POL-21 در `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c` ادغام شد؛ exact PR-head Backend #53159722926 PASS؛ post-merge #53160120800 به‌علت Push بعدی cancelled شد و evidence موفق محسوب نمی‌شود.
 - `deploy/staging` نسبت به `develop` DIVERGED است: 1054 ahead / 143 behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. هیچ merge/cherry-pick تاریخچه یا Staging deployment انجام نشده است.
