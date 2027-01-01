@@ -122,3 +122,13 @@ Canonical repository: telar-lab/engineering-system.
 - POL-20 v1.1.0 و Skill مربوطه، چرخه انتخاب و ادامه کار Ready، جلوگیری از تکرار Issue/PR و Handoff قابل بازیابی را الزام می‌کنند.
 - قاعده محلی Otragh یعنی WIP=1 و اجرای ترتیبی حفظ می‌شود؛ هیچ مجوزی برای چند کار اصلی موازی ایجاد نشده است.
 - اجرای پس‌زمینه پس از پایان نشست، انتشار Production، تغییر Production، پرداخت/SMS واقعی یا تغییر داده/Secret/دسترسی مجاز نمی‌شود.
+
+
+## ۱۱) به‌روزرسانی مرجع مرکزی و ACDP — 2027-01-01
+
+- Central Engineering System main در زمان این ثبت: ca739da3de1b0d6511ea3a7702ba88357a8af22f.
+- POL-20 v1.1.0: docs/31-agent-operating-and-api-efficiency.md — file SHA: de2aa6a203c32404288ffc61fc7a0240ba5c7e67.
+- ACDP-01 v1.0.0: docs/35-autonomous-continuous-development.md — file SHA: bc8397f88542a980b5a0e93bc3b63091699a4067.
+- Mandatory agent-operating-protocol Skill v1.1.0 — file SHA: 2618914b10374c71bfc020b2a96562df57b360f2.
+- ACDP adoption is prepared in the current governance PR #520; adoption is not complete until exact-head Documentation Quality, review, merge and post-merge verification succeed.
+- Immutable approved baseline v1.0.0 remains 66d6cc02784a8145c165dcae26908dd74da2dedc; the current main SHA above is a live operating reference, not a new tagged release.
