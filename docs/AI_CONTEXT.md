@@ -1,19 +1,17 @@
-## وضعیت اجرایی جاری — ۱ ژانویه ۲۰۲۷
+## وضعیت اجرایی جاری — ۱ ژانویه ۲۰۲۷ (بازبینی 13:25 UTC)
 
-> این بلوک مرجع جاری است و Snapshotهای قدیمی پایین‌تر فقط تاریخچه‌اند. وضعیت زنده GitHub و exact SHA پیش از هر اقدام دوباره بررسی شود.
+> این بلوک مرجع جاری است و Snapshotهای قدیمی پایین‌تر فقط تاریخچه‌اند. پیش از هر اقدام، وضعیت زنده GitHub و exact SHA دوباره بررسی شود.
 
 - Develop HEAD: `a8920331ec54f18086e75b1f083e948d9598cd1b`؛ PRهای #508 تا #511 ادغام شده‌اند.
-- PR #512 / Issue #368 باز است؛ آخرین head پس از اصلاح PHPStan: `dea063e124e03b6e8097dc48a249bd2b4ac1a932`. اجرای Backend Quality و Browser E2E روی این head در زمان ثبت هنوز در حال اجرا/صف است؛ نتیجه نهایی هنوز تأیید نشده.
-- اصلاح PHPStan: مستندسازی `reversed_total` در return shape سرویس دریافت و حذف سه Nullsafe غیرضروری از CustomerStatementService. این تغییر هنوز Merge نشده است.
-- آخرین اجرای قبلی PR #512 روی `0b3be912761ca5c48e9662143c688d0eb963a6f2`: Backend Quality به‌علت ۴ خطای PHPStan FAIL؛ Browser E2E در تمام سناریوهای functional ثبت‌شده PASS بود، اما Firefox در پایان یک `AbortError` بدون catch روی `/admin/customers` ثبت کرد. این مورد هنوز نیازمند root-cause و exact-head revalidation است.
-- PR #513 باز و Draft است؛ برنامه اجرایی فاز اول در `docs/roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md` اضافه شده است.
-- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ قدیمی و Diverged. انتشار فقط از مسیر package workflow و گیت‌های رسمی؛ merge تاریخچه ممنوع.
-- Production و `deploy/production`: FROZEN / NO TOUCH. هیچ Staging dispatch، Cron/config change، Migration، real payment/SMS یا Production action در این مرحله انجام نشده است.
+- PR #512 / Issue #368 باز است؛ آخرین head: `2b411f8e40cf844d72931e5e27736497e3232b15`. PHPStan return shape و Nullsafe errors اصلاح شدند؛ یک خطای مالی در legacy net balance نیز با تست و فرمول اصلاح شد. Backend Quality #53144724517 و Browser E2E #53144724441 در حال اجرا هستند؛ نتیجه نهایی هنوز تأیید نشده.
+- اجرای قبلی روی `dea063e124e03b6e8097dc48a249bd2b4ac1a932`: PHPStan PASS، اما تست legacy با اختلاف 150,000 شکست خورد؛ علت اصلاح شد. Firefox AbortError از اجرای قدیمی‌تر همچنان نیازمند revalidation روی head نهایی است.
+- PR #513 شاخه مستندات برنامه فاز اول است؛ head قبلی `50e603c9d5e3a312fa468ae663204459b9b7c2a1` روی Backend Quality run #53144486406 PASS شد. پس از همگام‌سازی این Snapshot، CI باید دوباره روی head جدید اجرا شود.
+- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ قدیمی و Diverged. انتشار فقط از package workflow رسمی؛ merge تاریخچه ممنوع.
+- Production و `deploy/production`: FROZEN / NO TOUCH. هیچ Staging dispatch، Cron/config change، Migration، real payment/SMS یا Production action انجام نشده است.
 - Sprint 0: IN PROGRESS / NOT ACCEPTED. Sprint 1 Finance Integrity، Sprint 2 RBAC/Workspace و Sprint 3 Operational Readiness طبق برنامه مرجع جدید اجرا شوند.
-- گام بعدی: تکمیل PR #512 با اصلاح AbortError و PASS شدن تمام exact-head gates؛ سپس تکمیل UI/Export #368 و ادامه ماتریس تطبیق مالی. PR #513 نیز باید CI exact-head و review مستنداتی را بگذراند.
+- گام بعدی: PASS کامل PR #512 روی exact head و حل Firefox AbortError؛ سپس UI/Export #368 و cross-module financial reconciliation. PR #513 پس از CI نهایی و review مستندات ادغام شود.
 
 **برنامه مرجع:** [آمادگی Production فاز اول](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
-
 ---
 # وضعیت مرجع جاری — ۳۱ دسامبر ۲۰۲۶ (Develop HEAD ef335c1a9)
 
