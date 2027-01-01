@@ -115,6 +115,7 @@ final class CustomerStatementService
             ->sum('amount');
         $customerCredit = (int) $receipts['unallocated_credit'];
         $netBalance = (int) $summary['order_value']
+            - (int) $summary['legacy_unreconciled_amount']
             + $refundedAmount
             - (int) $summary['paid_amount']
             - $customerCredit;
