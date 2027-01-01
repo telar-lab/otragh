@@ -114,3 +114,11 @@ Canonical repository: telar-lab/engineering-system.
 - GitHub Issues/PRs/Actions remain the canonical execution and evidence sources. Notion is a portfolio/continuity view and must not duplicate technical tasks.
 - Company default cadence: weekly planning and two-week Iteration Review. Otragh's project-specific WIP=1 and serial execution rule is stricter and remains controlling.
 - Daily async updates belong on the active Issue/PR; report observable outcome, next step and blocker.
+
+
+## ۱۰) ACDP و توسعه پیوسته — 2027-01-01
+
+- پروتکل مرکزی: [ACDP-01](https://github.com/telar-lab/engineering-system/blob/main/docs/35-autonomous-continuous-development.md).
+- POL-20 v1.1.0 و Skill مربوطه، چرخه انتخاب و ادامه کار Ready، جلوگیری از تکرار Issue/PR و Handoff قابل بازیابی را الزام می‌کنند.
+- قاعده محلی Otragh یعنی WIP=1 و اجرای ترتیبی حفظ می‌شود؛ هیچ مجوزی برای چند کار اصلی موازی ایجاد نشده است.
+- اجرای پس‌زمینه پس از پایان نشست، انتشار Production، تغییر Production، پرداخت/SMS واقعی یا تغییر داده/Secret/دسترسی مجاز نمی‌شود.
