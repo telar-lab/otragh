@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Authorization;
 
+use App\Authorization\AdminRole;
 use App\Enums\UserRole;
 use App\Models\Business;
 use App\Models\BusinessMembership;
