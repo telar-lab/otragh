@@ -1335,6 +1335,50 @@ paths:
             (APP_URL host). The SMS.ir template should match the approved copy, including
             `جزئیات فاکتور در سایت` then `https://#DOMAIN#/orders?invoice=#PRICE#`
             (no extra host-only line). Verify parameter values cannot exceed 25 characters.
+  /admin/customers/pos-lookup:
+    get:
+      summary: Business-scoped minimal customer lookup for POS
+      description: >-
+        Requires authenticated Admin plus an active, activated, non-suspended business membership
+        granting customers.pos_lookup.view. X-Business-Id is required unless the business is
+        supplied by a trusted route binding. Only customers assigned to that business are searched;
+        unassigned legacy records are intentionally excluded. The response is a redacted projection
+        containing only id, name, phone, customer_code and membership_code.
+      parameters:
+        - name: X-Business-Id
+          in: header
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: search
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Minimal customer identity projection for the authorized business
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, phone, customer_code, membership_code]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string, nullable: true }
+                        phone: { type: string }
+                        customer_code: { type: string }
+                        membership_code: { type: string }
+        '403':
+          description: Missing business context, inactive membership or missing permission
+        '422':
+          description: Invalid search or limit
   /admin/customers:
     get:
       summary: List admin customers
