@@ -21,7 +21,7 @@
 - Company standards: [POL-20 v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/docs/31-agent-operating-and-api-efficiency.md)، [ACDP-01](https://github.com/telar-lab/engineering-system/blob/main/docs/35-autonomous-continuous-development.md)، [POL-21](https://github.com/telar-lab/engineering-system/blob/main/docs/34-project-operations-management.md) و قالب‌های عملیاتی همگی روی central main ادغام شده‌اند؛ central main HEAD فعلی `649501f79ce6862ab81528792f85113907a897f1`.
 - Company Portfolio record: [Otragh](https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b). Notion فقط نمای مدیریتی است؛ GitHub Issues/PRs منبع اجرای کار است.
 - GitHub Project اجرایی Otragh هنوز ایجاد/راستی‌آزمایی نشده است؛ پیگیری مرکزی: [Engineering System Issue #58](https://github.com/telar-lab/engineering-system/issues/58).
-- گام بعدی: تکمیل post-merge Backend Quality #53161212368؛ سپس انتخاب گام Ready بعدی در #372 بر اساس ماتریس و وابستگی‌ها. PR #518 فقط پس از تکمیل RBAC/SoD و rebase قابل ارزیابی است.
+- گام بعدی: ادامه تکمیل RBAC کامل، ماتریس نقش‌ها و Separation of Duties در #372 بر اساس صف Ready و WIP=1؛ PR #518 فقط پس از تکمیل #372/SoD و rebase روی Develop فعلی قابل ارزیابی است.
 
 ---
 
