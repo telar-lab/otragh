@@ -2057,3 +2057,15 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - #372 remains OPEN; this is one projection slice, not full RBAC. Existing broad Admin endpoints and current POS UI remain unchanged. Owner bootstrap remains dry-run-only/unexecuted; no legacy user memberships or customer/order ownership were backfilled.
 - Dependency order remains: complete #372 RBAC/context/projection gates before #360 Adjustment/Credit/Debit ledger and #376 remaining Refund workflow; then #363 receipt reversal and #368 full statement acceptance. Issue #367 is already CLOSED / COMPLETED (verified from GitHub on 2027-01-01) and is not an outstanding task.
 - No Staging deployment, Production operation, real payment/refund, real SMS, migration, cron/config mutation or historical backfill occurred. Sprint 0 remains IN PROGRESS / NOT ACCEPTED. Production remains FROZEN / NO TOUCH.
+
+
+## ACDP-01 — توسعه خودگردان و پیوسته (2027-01-01)
+
+مرجع مرکزی: [ACDP](https://github.com/telar-lab/engineering-system/blob/main/docs/35-autonomous-continuous-development.md)، ذیل [POL-20 v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/docs/31-agent-operating-and-api-efficiency.md).
+
+- پس از هر کار، صف زنده Issueها/PRها و وابستگی‌ها را بازخوانی کن و کار بعدی Ready را انتخاب کن؛ پایان یک Issue یا PR پایان مأموریت نیست.
+- قاعده محلی Otragh یعنی WIP=1 و اجرای ترتیبی حفظ می‌شود؛ ACDP مجوز اجرای موازی چند کار اصلی نمی‌دهد.
+- از Issue/PR تکراری و شکستن مصنوعی کار به PRهای متعدد خودداری کن.
+- موانع را ثبت کن و کارهای مستقل مجاز را ادامه بده.
+- در مرز واقعی نشست، Handoff دقیق و قابل بازیابی با SHA، وضعیت کار، تست‌ها، صف بعدی و گیت‌های انسانی بنویس.
+- ACDP اجرای پس‌زمینه، اختیار Production، تغییر داده واقعی یا عبور از مجوزهای پروژه را ایجاد نمی‌کند.
