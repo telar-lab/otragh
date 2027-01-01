@@ -1113,6 +1113,45 @@ paths:
           description: Paginated support-safe order projections
         '403':
           description: Missing business context or permission
+  /admin/capabilities:
+    get:
+      summary: Get the authenticated Admin's capabilities for one explicit active business membership
+      description: Returns only the known role keys and canonical permission keys assigned to the selected active membership. No capabilities from another business are included. This is a schema-versioned manifest, not a branch/register scope grant.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: X-Business-Id
+          in: header
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Selected business capability manifest
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [version, business_id, roles, permissions]
+                    properties:
+                      version: { type: integer, const: 1 }
+                      business_id: { type: integer }
+                      roles:
+                        type: array
+                        items: { type: string }
+                      permissions:
+                        type: array
+                        uniqueItems: true
+                        items: { type: string }
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Missing or inactive business membership / invalid business context
   /admin/orders/fulfilment:
     get:
       summary: Business-scoped order fulfilment projection
