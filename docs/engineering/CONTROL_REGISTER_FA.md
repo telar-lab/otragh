@@ -1,0 +1,44 @@
+# رجیستری کنترل‌های مهندسی Otragh
+
+**Snapshot:** 2027-01-01
+**Project Profile:** PROJECT_PROFILE_FA.md
+**مرجع مرکزی:** telar-lab/engineering-system؛ current effective main HEAD 584fd058583c9cb16449302694009cc468d05386.
+
+**مدل وضعیت:** NOT ASSESSED / PLANNED / IMPLEMENTED / VERIFIED / GAP / EXCEPTION / NOT APPLICABLE. Implemented بدون شواهد جاری، Verified نیست.
+
+| Control | وضعیت | شواهد/مرجع | اقدام بعدی |
+|---|---|---|---|
+| GOV-01 Project identity/profile | IMPLEMENTED | Project Profile | تکمیل Ownerهای نام‌دار و تأیید پروفایل |
+| GOV-05 Central version pin | IMPLEMENTED | immutable baseline 66d6cc... + current effective HEAD 584fd... | بازبینی سازگاری دوره‌ای |
+| GOV-06 Capability tailoring | IMPLEMENTED | دامنه و Non-goals در Project Profile | بازبینی پس از تغییر دامنه |
+| GOV-07 Traceability | PARTIAL | GitHub Issues/PRs/CI + Changelog + AI_CONTEXT | تکمیل event/dependency records برای همه کارهای R2+ |
+| GOV-08 Independent conformance audit | NOT ASSESSED | این رجیستری baseline اولیه است | ممیزی مستقل پس از تثبیت Sprint 0 |
+| DEV-01 Issue/Branch/PR | IMPLEMENTED | AGENTS.md؛ PR #512/#513 | کنترل برای هر تغییر |
+| DEV-02 Independent review | GAP | branch protection در پنج شاخه false؛ native required review وجود ندارد | کنترل جبرانی دستی؛ تغییر GitHub settings خارج از این مأموریت |
+| DEV-03 Exact-SHA CI | IMPLEMENTED / PARTIAL | Develop SHA a892033... هر دو Workflow اصلی PASS؛ PR #512 head 2dac777... pending | PASS کامل روی exact PR head و post-merge SHA |
+| DEV-04 Secret/data handling | IMPLEMENTED | CI secret scan + AGENTS.md | ادامه پایش؛ هیچ secret در docs/fixtures |
+| QA-01 Acceptance/Test plan | IMPLEMENTED | Issue #368 و CustomerStatementTest | توسعه تست بر اساس ریسک |
+| QA-02 Critical regression | PARTIAL | CI + E2E؛ Issue #192 باز | تکمیل ماتریس مرورگر و critical journeys |
+| QA-03 QA status semantics | IMPLEMENTED | Quality Gate Policy | تفکیک PASS/FAIL/BLOCKED/NOT RUN |
+| ARC-01 Architecture decisions | IMPLEMENTED | docs/decisions/001–021 و architecture docs | ADR جدید فقط برای تصمیم پایدار |
+| ARC-02 R2/R3 design/failure review | PARTIAL | Issue/PR design and release docs | ثبت review مستقل برای auth/finance/release |
+| SEC-01 Data classification | PARTIAL | Security/Infrastructure docs | تکمیل inventory/retention owner |
+| SEC-02 Least privilege / access review | GAP / PARTIAL | Backend auth tests؛ RBAC Issue #372 باز | تکمیل enforcement و access review |
+| SEC-03 Threat review R2/R3 | PARTIAL | auth/payment controls and tests | threat review برای RBAC/customer finance |
+| OPS-01 Artifact/source SHA | IMPLEMENTED / PARTIAL | package workflow + Staging runbook | RC manifest and runtime identity on new package |
+| OPS-02 Backup/restore tested | NOT VERIFIED | backup documented; restore drill evidence absent | non-production restore drill |
+| OPS-03 Health/logs/runbook | PARTIAL | staging QC, health endpoints, infra registry | verify current runtime, monitoring and incident owner |
+| UX-01 Critical journeys | IMPLEMENTED | Project Profile and E2E issues | validate with representative tasks |
+| UX-05 Responsive matrix | PARTIAL | Browser E2E and UI docs | complete viewport evidence |
+| UX-06 Accessibility | NOT ASSESSED | no current independent audit evidence | audit keyboard/focus/contrast on critical flows |
+| UX-07 UI state coverage | PARTIAL | current components and tests | cover empty/loading/error/success/permission |
+| AI-01 Agent scope/permissions | IMPLEMENTED as policy / NOT technically verified | AGENTS.md + POL-20 | review tool permission boundaries per agent |
+| DEL-01 Scope/acceptance | IMPLEMENTED | Product Operating Model + Issues | keep acceptance criteria current |
+
+## قواعد رجیستری
+1. هر وضعیت باید Evidence URL/path، SHA، محیط، تاریخ و Owner داشته باشد.
+2. هر کنترل جدید یا تغییر وضعیت در PR و Changelog ثبت شود.
+3. Not Applicable فقط با دلیل و تأیید مجاز؛ Exception دارای Risk Owner، Mitigation و Expiry.
+4. PASS CI، Staging Verified، Released و Production Verified وضعیت‌های جدا هستند.
+5. کنترل‌هایی که enforcement آن‌ها دستی است، به‌عنوان GitHub-enforced معرفی نشوند.
+6. این رجیستری ممیزی مستقل نهایی نیست؛ وضعیت NOT ASSESSED تا زمان بررسی مستقل باقی می‌ماند.
