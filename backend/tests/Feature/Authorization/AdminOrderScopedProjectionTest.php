@@ -99,6 +99,44 @@ class AdminOrderScopedProjectionTest extends TestCase
             ->getJson('/api/v1/admin/orders/fulfilment')->assertOk()->assertJsonCount(0, 'data');
     }
 
+    public function test_support_projection_excludes_orders_with_foreign_legacy_or_archived_customers(): void
+    {
+        $this->seed([RbacSeeder::class, SalesChannelSeeder::class]);
+        $business = $this->business('order-scope-owner');
+        $otherBusiness = $this->business('order-scope-other');
+        $support = User::factory()->create(['role' => UserRole::Admin]);
+        $this->membership($support, $business, 'customer_service');
+
+        $foreignCustomer = Customer::factory()->create(['business_id' => $otherBusiness->id]);
+        $legacyCustomer = Customer::factory()->create(['business_id' => null]);
+        $archivedCustomer = Customer::factory()->create([
+            'business_id' => $business->id,
+            'archived_at' => now('UTC'),
+        ]);
+
+        $this->order($business, ['customer_id' => $foreignCustomer->id]);
+        $this->order($business, ['customer_id' => $legacyCustomer->id]);
+        $this->order($business, ['customer_id' => $archivedCustomer->id]);
+
+        $this->actingAs($support)->withHeader('X-Business-Id', (string) $business->id)
+            ->getJson('/api/v1/admin/orders/support')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_order_projection_pagination_rejects_out_of_range_values(): void
+    {
+        $this->seed([RbacSeeder::class, SalesChannelSeeder::class]);
+        $business = $this->business('order-pagination');
+        $support = User::factory()->create(['role' => UserRole::Admin]);
+        $this->membership($support, $business, 'customer_service');
+
+        $this->actingAs($support)->withHeader('X-Business-Id', (string) $business->id)
+            ->getJson('/api/v1/admin/orders/support?per_page=101')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['per_page']);
+    }
+
     private function business(string $name): Business
     {
         return Business::query()->create([
