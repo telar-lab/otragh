@@ -152,5 +152,5 @@ Production و `deploy/production` FROZEN / NO TOUCH. cPanel بدون Terminal/SS
 - PR #518 روی شاخه Draft/Open است؛ Refund UI فقط ثبت بازپرداخت انجام‌شده خارج از سامانه را مستند می‌کند و هنوز workflow کامل Refund یا جداسازی وظایف را تکمیل نمی‌کند.
 - PR #519 نخستین POS customer lookup projection محدود را اضافه می‌کند. Code SHA `6f5f81b4cb08924e8882d8d0d97c36625b8c1e00` با Backend Quality #53154229531 و Local Browser E2E #53154229582 پاس شده است. پس از اصلاح ارجاعات مستنداتی قدیمی، head جدید PR باید exact-SHA CI را دوباره پاس کند؛ PR تا آن زمان Draft/Open می‌ماند.
 - #372 هنوز OPEN است و فقط یک read projection تحویل شده؛ write-context propagation، سایر projectionها، route-by-route enforcement، scope شعبه/صندوق، audit، separation-of-duties و UI capability/business-context همچنان باقی است.
-- ترتیب وابستگی جاری: #372 قبل از #360 و تکمیل #376؛ سپس #363، #367 و تکمیل #368. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
+- ترتیب وابستگی جاری: #372 قبل از #360 و تکمیل #376؛ سپس #363 و تکمیل #368. Issue #367 در GitHub با وضعیت CLOSED / COMPLETED ثبت شده و در backlog باز باقی نمانده است. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
 - هیچ Staging deploy یا Runtime acceptance، هیچ migration عملیاتی، Owner bootstrap، backfill، تراکنش واقعی، SMS واقعی یا عملیات Production انجام نشده است. Production FROZEN / NO TOUCH.
