@@ -1,34 +1,24 @@
-# وضعیت اجرایی و ترتیب Sprint جاری — ۱ ژانویه ۲۰۲۷ (بازبینی 13:25 UTC)
+# وضعیت اجرایی و ترتیب Sprint جاری — ۱ ژانویه ۲۰۲۷
 
-> این بلوک وضعیت و ترتیب جاری را مشخص می‌کند؛ Snapshotهای تاریخی پایین‌تر حفظ شده‌اند. قبل از اقدام، SHA و CI از GitHub تازه‌خوانی شوند.
+> WIP=1؛ یک Issue فعال. تصمیم‌های فنی و بازبینی دومرحله‌ای با Agent مسئول؛ انتشار Staging در صورت نیاز به بازبینی محصول پس از Preflight مجاز؛ Production فقط با تأیید صریح مالک.
 
-- Develop HEAD: `a8920331ec54f18086e75b1f083e948d9598cd1b`.
-- PR #512/#368 head: `2b411f8e40cf844d72931e5e27736497e3232b15`. PHPStan و فرمول legacy net balance اصلاح شده‌اند؛ Backend Quality #53144724517 و Browser E2E #53144724441 در حال اجرا هستند. Firefox AbortError هنوز باید روی head نهایی بررسی شود.
-- PR #513 برنامه مستنداتی فاز اول است؛ CI قبلی #53144486406 روی head `50e603c9d5e3a312fa468ae663204459b9b7c2a1` PASS شد؛ پس از اصلاح Snapshot باید دوباره exact-head CI شود.
+- Develop HEAD: `f4c25131f7341c4e987935f875517bf04942484a`؛ PR #514 ادغام شده و post-merge CI در حال اجرا است.
+- #368: API صورت‌حساب ادغام شده؛ UI، export، drill-down و تست/پذیرش کامل باقی است.
 
-## ترتیب اجرایی (WIP=1)
-
-طبق AGENTS.md یک Issue در هر لحظه و به‌صورت ترتیبی انجام می‌شود؛ موازی‌کاری و نیمه‌کاره‌گذاشتن کار ممنوع است. اولویت پیش‌فرض قدیمی‌ترین Issue باز است؛ فقط dependency یا ریسک بالاتر با دلیل ثبت‌شده می‌تواند آن را جابه‌جا کند.
-
-1. #512/#368: exact-head CI، حل Firefox AbortError، تکمیل صورت‌حساب مشتری؛ سپس UI و Export.
-2. #357: تکمیل Reorder و edge caseها.
-3. #378: پذیرش Staging نسخه هم‌تراز با fixture مصنوعی.
-4. #382: پذیرش Staging retry/idempotency دریافت.
-5. #269: workspace isolation و cleanup.
-6. #192: ماتریس E2E حیاتی، Firefox warm-profile، responsive/visual و سناریوهای باقی‌مانده.
-7. #33: Release/QC رسمی Staging، فقط پس از Preflight و approval دقیق.
-8. Sprint 1: cross-module financial reconciliation برای #508–#511، سپس #360/#362/#363/#366/#373/#376 و تکمیل #368.
-9. Sprint 2: #372 RBAC، #83/#97، #273 و UX/permission regression.
-10. Sprint 3: operational readiness، امنیت، backup/recovery، providerها و ماژول‌های انتخابی #369/#370/#358/#359 طبق دامنه فعال.
+## ترتیب اجرایی
+1. #368: تب صورت‌حساب در پرونده مشتری، فیلتر/صفحه‌بندی، drill-down، PDF/Excel و تست‌های کامل.
+2. #27 و #29: ممیزی معیار پذیرش و بستن یا تکمیل با شواهد.
+3. #357، #378 و #382: تکمیل Reorder و پذیرش رفتار/Idempotency.
+4. #269 و #192: Workspace isolation و critical E2E matrix.
+5. #33: Staging release/QC پس از هم‌ترازی Package و Preflight؛ انتشار Staging در اختیار Agent است، پذیرش نهایی بصری توسط مالک.
+6. Sprint 1: cross-module reconciliation #360/#362/#363/#366/#373/#376 و issue dependencies.
+7. Sprint 2: #372 RBAC، #83/#97، #273 و permission regression.
+8. Sprint 3: operational readiness، backup/recovery، performance و قابلیت‌های منتخب دامنه فاز اول.
 
 ## قواعد پذیرش
-
-- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ Staging Auth یا Local CI جایگزین behavioral QC نیست.
-- هر Issue فقط با معیار پذیرش خودش، exact-SHA CI، تست رگرسیون، شواهد و در صورت نیاز Staging verification بسته شود.
-- Production و `deploy/production` FROZEN / NO TOUCH؛ Staging publication فقط از package workflow رسمی و با Preflight/approval دقیق.
-- درصدهای کلی بدون denominator و وزن‌بندی رسمی منتشر نشوند؛ implementation، automated evidence، Staging acceptance و release readiness جدا گزارش شوند.
-
-**برنامه تفصیلی:** [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
+- هر Issue با exact-SHA CI، تست رگرسیون، شواهد، بازبینی دومرحله‌ای و در صورت نیاز Staging verification بسته شود.
+- Agent مسئول merge به develop و انتشار Staging پس از Preflight است؛ Production و `deploy/production` ممنوع‌التغییر تا تأیید صریح مالک.
+- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ Staging Auth یا Local CI جایگزین Behavioral QC نیست.
 ---
 # وضعیت جاری و اولویت Sprint — ۳۱ دسامبر ۲۰۲۶
 
