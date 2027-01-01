@@ -344,3 +344,11 @@ Manager has `customers.support.view` but not `marketing.consent.view`; Marketing
 - `GET /orders/current-shift` remains **not implemented**: Order/RegisterShift lack explicit, reliable register assignment. Never infer register from current time, UI selection or global defaults.
 
 These are narrow read projections only. They do not complete RBAC, do not migrate broad existing Admin order endpoints, and do not authorize legacy Admin users without explicit membership.
+
+## Execution update — capability manifest — 2027-01-01
+
+- PR #527 merged to Develop at `af24112c3e7d146452a0192f27b9cdecb9aadb5b`; exact-head Backend Quality #53189103980 and Browser E2E #53189103902 passed, and post-merge runs #53195028903/#53195028932 both passed.
+- PR #528 is the next additive slice. `GET /admin/capabilities` requires an authenticated Admin and explicit active business membership; it returns only that membership's known role keys and canonical permission keys, with schema version 1.
+- A generic active-membership context middleware was introduced for this read-only manifest. Unknown role keys and unknown permission keys now fail closed in `BusinessMembership::hasPermission()`.
+- Test-only red evidence: #53195806292 on SHA `2343f57aad363a02d6f8e7302f5b988c93447a18` reported four expected failures; 561 prior tests passed (3,826 assertions).
+- No branch/register scope is claimed; no SPA consumption, migration, Owner bootstrap, legacy-user mapping, Staging acceptance or Production action. PR #528 exact-head CI/review remains pending.
