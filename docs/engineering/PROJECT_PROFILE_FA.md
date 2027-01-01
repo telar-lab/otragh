@@ -120,7 +120,7 @@ Canonical repository: telar-lab/engineering-system.
 
 - Current Develop HEAD: `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd`; main and deploy branch SHAs are recorded in the current [AI_CONTEXT](../AI_CONTEXT.md) and must be refreshed before release actions.
 - Company POL-21 adoption merged through PR #520 at `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`; repository instructions, handoff and event log now reference the Company Portfolio and central Issue #58.
-- RBAC scoped POS lookup PR #519 merged at current Develop HEAD. Exact PR-head Backend/Browser PASS; post-merge Backend PASS; post-merge Browser E2E remains in progress. Issue #372 remains open for full RBAC/SoD acceptance.
+- RBAC scoped POS lookup PR #519 merged at current Develop HEAD. Exact PR-head Backend/Browser PASS; post-merge Backend #53160400316 and Browser E2E #53160400340 both PASS. Issue #372 remains open for full RBAC/SoD acceptance.
 - PR #518 remains Draft and blocked by remaining #372 acceptance. Issues #368, #376 and #352 remain open. Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
 - GitHub Project execution board remains NOT CREATED / NOT VERIFIED. Company Portfolio record: https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b.
 - Production remains FROZEN / NO TOUCH; no Staging acceptance is implied by these merges or checks.
