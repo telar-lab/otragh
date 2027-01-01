@@ -87,14 +87,18 @@ final class CustomerController extends Controller
             default => 'outdated',
         };
 
-        return ApiResponse::success([
-            'customer' => [
-                'id' => (int) $customer->id,
+        $customerIdentity = ['id' => (int) $customer->id];
+        if ($isCurrent) {
+            $customerIdentity += [
                 'name' => $customer->name,
                 'phone' => $customer->normalized_phone,
                 'customer_code' => $customer->customer_code,
                 'membership_code' => $customer->membership_code,
-            ],
+            ];
+        }
+
+        return ApiResponse::success([
+            'customer' => $customerIdentity,
             'marketing_consent' => [
                 'status' => $status,
                 'is_current' => $isCurrent,
