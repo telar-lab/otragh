@@ -2229,3 +2229,13 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - `EnsureActiveBusinessMembership` establishes active business context. `BusinessMembership::hasPermission()` now rejects unknown role and permission keys by default.
 - Test-first evidence: test-only SHA `2343f57aad363a02d6f8e7302f5b988c93447a18` failed four new assertions as expected (three route 404s and unknown-role permission bypass); 561 existing tests passed (3,826 assertions).
 - PR #528 remains Draft pending exact-head Backend Quality, Browser E2E, second-pass review, merge and post-merge gates. No UI integration, Owner bootstrap, data migration/backfill, Staging/Production deployment or real-world side effect.
+
+
+## 2027-01-01 — RBAC capability manifest merged
+
+- PR #528 merged to Develop at `199cea6ede2d356cb224952e8918a61ffd86beb6`.
+- Exact PR head `264e0d1726570983b242bf76880f21978854efaa`: Backend Quality #53197226210 PASS (565 tests / 3,847 assertions; all MySQL/InnoDB gates and dependency audit passed); Local Admin SPA Browser E2E #53197226247 PASS in Chromium and Firefox, full profile, zero independent failures.
+- Second-pass review #6585958539 recorded with no blocking finding.
+- Post-merge Backend Quality #53197859985 and Browser E2E #53197859906 are in progress at this snapshot.
+- Read-only `GET /api/v1/admin/capabilities` exposes schema version 1 and only the canonical roles/permissions of the caller's explicit active business membership. Unknown role/permission keys fail closed.
+- No UI integration, Owner bootstrap, legacy-user mapping, migration/backfill, Staging/Production release or real payment/SMS operation. Issue #372 remains open.
