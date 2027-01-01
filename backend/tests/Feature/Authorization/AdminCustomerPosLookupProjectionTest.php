@@ -59,6 +59,12 @@ class AdminCustomerPosLookupProjectionTest extends TestCase
             ->assertJsonMissingPath('data.0.notes')
             ->assertJsonMissingPath('data.0.birth_date')
             ->assertJsonMissingPath('data.0.sms_marketing_consent_at');
+
+        $this->actingAs($cashier)
+            ->withHeader('X-Business-Id', (string) $business->id)
+            ->getJson('/api/v1/admin/customers/pos-lookup?search=%25%25')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     }
 
     public function test_pos_lookup_requires_explicit_business_context_and_permission(): void
