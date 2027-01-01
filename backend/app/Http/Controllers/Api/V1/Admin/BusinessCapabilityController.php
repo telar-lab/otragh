@@ -27,7 +27,7 @@ final class BusinessCapabilityController extends Controller
 
         $permissions = $knownRoles
             ->flatMap(static fn (StaffRole $role) => $role->permissions->pluck('key'))
-            ->filter(static fn (string $key): bool => AdminPermission::tryFrom($key) !== null)
+            ->filter(static fn ($key): bool => is_string($key) && AdminPermission::tryFrom($key) !== null)
             ->unique()
             ->sort()
             ->values()
