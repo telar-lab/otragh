@@ -26,7 +26,7 @@ Non-goals فاز اول: Multi-tenant SaaS، چندشعبه‌ای پیشرفت�
 | Branch | HEAD در Snapshot 2027-01-01 | Protected |
 |---|---|---|
 | main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
-| develop | f4c25131f7341c4e987935f875517bf04942484a | false |
+| develop | 792d0ad81b01c2456bdff68c7ca12e0e5066b6bd | false |
 | deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
 | deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 | deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
@@ -67,8 +67,8 @@ Non-goals فاز اول: Multi-tenant SaaS، چندشعبه‌ای پیشرفت�
 ## 7. Engineering System adoption
 Canonical repository: telar-lab/engineering-system.
 - Approved baseline v1.0.0 (untagged): 66d6cc02784a8145c165dcae26908dd74da2dedc.
-- Current effective main HEAD at review: 584fd058583c9cb16449302694009cc468d05386؛ شامل POL-20 و تغییرات مرکزی بعدی. پروژه این commit تغییرناپذیر را برای بررسی سازگاری جاری pin می‌کند؛ این commit یک semantic release منتشرشده نیست.
-- POL-20 v1.0.0 file SHA: 896eb7646507ff0073dbd2aa1b29e0fb29294a0d.
+- Current effective main HEAD at review: 343bc495cd11e3fdba2c0a3804a579966b6c9a62؛ شامل POL-20 v1.1.0، ACDP، POL-21 و قالب‌های روزانه/هفتگی/Iteration. پروژه این commit تغییرناپذیر را برای بررسی سازگاری جاری pin می‌کند؛ این commit یک semantic release منتشرشده نیست.
+- POL-20 v1.1.0 file SHA: de2aa6a203c32404288ffc61fc7a0240ba5c7e67.
 - Skills version: 1.0.0. Relevant immutable Skill file SHAs:
 - agent-operating-protocol: debfcb8c91b11f1573dd737c0fb2206a4eb64314
 - product-management: 41a63bc37cda7fcf4270cd34dd6b1bcc23ba4a81
@@ -114,3 +114,13 @@ Canonical repository: telar-lab/engineering-system.
 - GitHub Issues/PRs/Actions remain the canonical execution and evidence sources. Notion is a portfolio/continuity view and must not duplicate technical tasks.
 - Company default cadence: weekly planning and two-week Iteration Review. Otragh's project-specific WIP=1 and serial execution rule is stricter and remains controlling.
 - Daily async updates belong on the active Issue/PR; report observable outcome, next step and blocker.
+
+
+## 11. Current Develop and Project Operations snapshot — 2027-01-01
+
+- Current Develop HEAD: `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd`; main and deploy branch SHAs are recorded in the current [AI_CONTEXT](../AI_CONTEXT.md) and must be refreshed before release actions.
+- Company POL-21 adoption merged through PR #520 at `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`; repository instructions, handoff and event log now reference the Company Portfolio and central Issue #58.
+- RBAC scoped POS lookup PR #519 merged at current Develop HEAD. Exact PR-head Backend/Browser PASS; post-merge Backend PASS; post-merge Browser E2E remains in progress. Issue #372 remains open for full RBAC/SoD acceptance.
+- PR #518 remains Draft and blocked by remaining #372 acceptance. Issues #368, #376 and #352 remain open. Sprint 0 remains IN PROGRESS / NOT ACCEPTED.
+- GitHub Project execution board remains NOT CREATED / NOT VERIFIED. Company Portfolio record: https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b.
+- Production remains FROZEN / NO TOUCH; no Staging acceptance is implied by these merges or checks.
