@@ -6,7 +6,7 @@
 | Branch | HEAD | Protected |
 |---|---|---|
 | main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
-| develop | a8920331ec54f18086e75b1f083e948d9598cd1b | false |
+| develop | f4c25131f7341c4e987935f875517bf04942484a | false |
 | deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
 | deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 | deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
@@ -14,9 +14,10 @@
 تمام پنج شاخه در GitHub protected=false هستند؛ کنترل PR/review/CI فعلاً دستی و جبرانی است، نه platform-enforced.
 
 ## CI / PR جاری
-- Develop SHA a892033...: Backend Quality و Local Admin SPA Browser E2E هر دو PASS.
-- PR #512 / Issue #368: head 2dac77790490c23f4fd93ab54dd1564b8b83e066؛ Backend Quality و Browser E2E روی exact head در حال اجرا/صف هستند. خطاهای PHPStan و دو نقص مالی (legacy net balance و invariance فیلترها) اصلاح و تست‌های رگرسیون اضافه شده‌اند؛ Firefox AbortError قبلی هنوز باید revalidate شود.
-- PR #513: برنامه فاز اول و اسناد Governance/Project Profile/Control Register/Dependencies/Event Log؛ آخرین head در حال تغییر و CI exact-head هنوز pending است.
+- PR #514 / Issue #368: API صورت‌حساب مشتری ادغام شد؛ exact-head Backend Quality #53146291812 و Browser E2E #53146291797 هر دو PASS؛ post-merge روی develop SHA `f4c25131f7341c4e987935f875517bf04942484a` در runهای #53149075261 و #53149075309 در حال اجراست.
+- #368 باز است: تب UI، export، drill-down و پوشش کامل سناریوهای مالی باقی است.
+- PR #513 برنامه و Governance قبلاً ادغام شده؛ PR #515 قدیمی به علت Snapshot stale supersede می‌شود.
+
 
 ## وضعیت عملیاتی و Release
 - deploy/staging و deploy/production هر دو روی SHA دقیق 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 هستند؛ بسته فعلی قدیمی است و Runtime identity باید پیش از انتشار مجدد بررسی شود.
