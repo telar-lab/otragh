@@ -1402,6 +1402,7 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   await dossier.getByText('مانده پایان بازه', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
   await dossier.getByText('جمع بدهکار', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
   await dossier.getByText('جمع بستانکار', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+  await dossier.getByText('مانده نهایی', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
   await page.waitForFunction(({ raw, persian }) => {
     const text = document.body.innerText;
     return text.includes(raw) || text.includes(persian);
