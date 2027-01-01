@@ -1,5 +1,12 @@
 # Changelog — وضعیت مرجع 2026-12-31
 
+### Issue #366 (ادامه) — یک منبع واحد برای مبلغ وصول‌شده مشتری در جدول CRM
+- ماژول `src/utils/customerFinancials.ts` اضافه شد: `getCustomerPaidAmount` برای نمایش و sort ستون «وصول‌شده» فقط از `financialSummary.paidAmount` (دفترکل) می‌خواند و تنها در نبود summary به شمارنده legacy برمی‌گردد.
+- sort ستون `totalSpent` در جدول مشتریان صریحاً از همین تابع استفاده می‌کند؛ عدد نمایشی و ترتیب ردیف‌ها یک تعریف دارند.
+- در دو مسیر ثبت سفارش POS (API و offline/demo)، ایجاد سفارش دیگر کل مبلغ فاکتور را به `totalSpent` اضافه نمی‌کند؛ `applyLocalOrderToCustomerFinancials` فقط مبلغ پرداخت‌شده (`paidAmount` یا وضعیت `paid`) را به وصول‌شده اضافه و باقی را به `orderValue` و `outstandingAmount` منتقل می‌کند.
+- تست‌ها: `src/customerFinancials.test.ts` و به‌روزرسانی `src/adminCustomerFinancialMetrics.test.ts`. `npm run lint`، `npm test` (۳۲۱ تست) و `npm run build` سبز.
+- ستون legacy `customers.total_spent` همچنان بدون backfill تاریخی است؛ deprecate/reconcile آن نیازمند طرح جداگانه است.
+
 ### Issue #373 (بخش اول) — محاسبه صندوق و Z-Report از دریافت واقعی دفترکل
 - `ShiftService::close()` دیگر `cash/pos/online` را از `total_amount` فاکتورها بر اساس روش ثبت اولیه محاسبه نمی‌کند؛ جمع هر tender از Paymentهای `paid` با `paid_at` در بازه شیفت (شامل پرداخت فاکتور قدیمی در شیفت جاری) و رسیدهای دستی از طریق `CustomerReceipt.tender` ساخته می‌شود.
 - `CustomerReceiptAllocation.reversed_at` در بازه شیفت، مبلغ همان tender را کم و به `refunds` اضافه می‌کند؛ `net_sales = gross - discounts - refunds`.
