@@ -1096,6 +1096,40 @@ paths:
           description: POS order and printable invoice
         '422':
           description: Validation error (for example initial_payment with an immediate invoice or above total_amount)
+  /admin/orders/support:
+    get:
+      summary: Business-scoped customer support order projection
+      description: Requires orders.support.view and an explicit active business membership. Returns support-safe order state and customer contact identity only; no financial, payment, receipt, delivery-address, internal-note or consent fields.
+      parameters:
+        - name: X-Business-Id
+          in: header
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Paginated support-safe order projections
+        '403':
+          description: Missing business context or permission
+  /admin/orders/fulfilment:
+    get:
+      summary: Business-scoped order fulfilment projection
+      description: Requires orders.fulfilment.view and an explicit active business membership. Returns item/option and delivery details using a strict delivery-snapshot allow-list; no financial, payment, receipt, balance or customer dossier fields.
+      parameters:
+        - name: X-Business-Id
+          in: header
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Paginated fulfilment projections
+        '403':
+          description: Missing business context or permission
   /admin/orders/summary:
     get:
       summary: Admin order summary
