@@ -56,7 +56,8 @@ class AdminOrderScopedProjectionTest extends TestCase
         $this->actingAs($support)->withHeader('X-Business-Id', (string) $other->id)
             ->getJson('/api/v1/admin/orders/support')->assertOk()->assertJsonCount(0, 'data');
 
-        $this->actingAs($support)->getJson('/api/v1/admin/orders/support')
+        $this->actingAs($support)->withHeader('X-Business-Id', '')
+            ->getJson('/api/v1/admin/orders/support')
             ->assertForbidden()->assertJsonPath('code', 'BUSINESS_CONTEXT_REQUIRED');
     }
 
