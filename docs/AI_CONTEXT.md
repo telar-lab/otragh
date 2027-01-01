@@ -9,7 +9,7 @@
   - `deploy/frontend`: `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`
   - `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`
   - `deploy/production`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`
-- هر پنج شاخه در GitHub بدون branch protection هستند؛ PR/review/CI کنترل جبرانی دستی است، نه کنترل platform-enforced.
+- وضعیت branch protection از اتصال فعلی قابل تأیید نیست: endpointهای branch-protection برای `main` و `develop` با 403 برگشتند و rulesets API فهرست خالی داد. این داده اثبات نبود branch protection نیست؛ تا تأیید مالک/ادمین، هیچ ادعای platform enforcement نکنید و PR/review/CI دستی را کنترل اجرایی موجود بدانید.
 - PR #520 / پذیرش POL-21 در ۱ ژانویه ادغام شد؛ merge SHA: `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`. Exact PR-head Backend Quality #53159722926 PASS؛ post-merge #53160120800 به‌علت Push بعدی لغو شد و PASS محسوب نمی‌شود.
 - PR #521 / پذیرش ACDP-01 و POL-20 v1.1.0 در ۱ ژانویه ادغام شد؛ merge SHA و Develop HEAD جاری: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`. Exact PR-head Backend Quality #53160710868 PASS؛ post-merge Backend Quality #53161212368 PASS. WIP=1 و اجرای ترتیبی Otragh همچنان از cadence عمومی شرکت سخت‌گیرانه‌تر است.
 - PR #519 / Issue #372 نخستین POS customer read projection محدود را در merge SHA `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd` تحویل داد. Exact PR head `82ed1560690a93e22fa65ec3fed9df895c594adc`: Backend Quality #53159775411 PASS (553 tests / 3,657 assertions) و Local Admin SPA Browser E2E #53159775424 PASS (Chromium + Firefox). Post-merge Backend Quality #53160400316 و Browser E2E #53160400340 هر دو PASS روی Develop SHA پیش از PR #521.
