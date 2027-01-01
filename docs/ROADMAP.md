@@ -489,3 +489,13 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - Current-shift projection remains blocked until Order/RegisterShift have an explicit, reliable register assignment. No temporal/UI inference.
 - No Staging release, migration, Owner bootstrap, real financial/SMS operation, or Production action occurred. Production remains FROZEN / NO TOUCH.
 - Next after PR #527 merge: continue the remaining endpoint/action inventory and route/service enforcement under #372; preserve WIP=1 and exact-head/post-merge gates.
+
+
+---
+
+## ACDP-01 checkpoint — 2027-01-01 — RBAC capability manifest
+
+- PR #527 is merged to Develop at `af24112c3e7d146452a0192f27b9cdecb9aadb5b`. Exact-head Backend Quality and Chromium/Firefox Browser E2E passed; post-merge Backend Quality #53195028903 and Browser E2E #53195028932 passed. Staging credentialed verification remains skipped/not accepted.
+- PR #528 (`feat/372-business-capability-manifest`) adds `GET /admin/capabilities` for the caller's explicit active business membership. Test-first red: #53195806292 on test-only SHA `2343f57aad363a02d6f8e7302f5b988c93447a18` produced four expected failures while 561 existing tests passed.
+- Current PR #528 code/docs include active membership middleware, sorted per-business roles and canonical permission manifest, default-deny for unknown role/permission keys, API_CONTRACT and OpenAPI. Exact-head CI and review pending.
+- After #528, continue endpoint/service enforcement and controlled compatibility rollout under #372. Do not run Owner bootstrap or infer legacy Admin ownership. No Production or Staging action occurred.

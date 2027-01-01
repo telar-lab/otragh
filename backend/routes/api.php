@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Debug\TempDebugController;
 use App\Http\Controllers\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminClubController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController as AdminAuditLogController;
+use App\Http\Controllers\Api\V1\Admin\BusinessCapabilityController;
 use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentController;
 use App\Http\Controllers\Api\V1\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\CustomerController as AdminCustomerController;
@@ -137,6 +138,7 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::middleware('role:admin')->prefix('admin')->group(function (): void {
+            Route::get('/capabilities', BusinessCapabilityController::class)->middleware('business.membership');
             Route::get('/menu/categories', [AdminMenuCategoryController::class, 'index']);
             Route::post('/menu/categories', [AdminMenuCategoryController::class, 'store']);
             Route::patch('/menu/categories/{category}', [AdminMenuCategoryController::class, 'update']);
