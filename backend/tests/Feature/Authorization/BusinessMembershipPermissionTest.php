@@ -77,10 +77,10 @@ class BusinessMembershipPermissionTest extends TestCase
             'activated_at' => now(),
         ]);
         $role = StaffRole::query()->create([
-            'key' => 'auth-test-'.bin2hex(random_bytes(5)),
-            'name' => 'Authorization Test Role',
-            'description' => 'Test-only role',
-            'is_system' => false,
+            'key' => AdminRole::Manager->value,
+            'name' => 'Authorization Test Manager Role',
+            'description' => 'Known role for explicit permission tests',
+            'is_system' => true,
         ]);
         $permission = Permission::query()->create([
             'key' => 'orders.view',
