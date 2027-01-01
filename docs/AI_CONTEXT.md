@@ -9,7 +9,8 @@
 - deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ قدیمی و Diverged. انتشار فقط از package workflow رسمی؛ merge تاریخچه ممنوع.
 - Production و `deploy/production`: FROZEN / NO TOUCH. هیچ Staging dispatch، Cron/config change، Migration، real payment/SMS یا Production action انجام نشده است.
 - Sprint 0: IN PROGRESS / NOT ACCEPTED. Sprint 1 Finance Integrity، Sprint 2 RBAC/Workspace و Sprint 3 Operational Readiness طبق برنامه مرجع جدید اجرا شوند.
-- Engineering System pin: approved baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; current effective main HEAD `584fd058583c9cb16449302694009cc468d05386`؛ POL-20 v1.0.0 effective. Skill SHAs در Project Profile ثبت شده‌اند.\n- گام بعدی: PASS کامل PR #512 روی exact head و حل Firefox AbortError؛ سپس UI/Export #368 و cross-module financial reconciliation. PR #513 پس از CI نهایی و review مستندات ادغام شود.
+- Engineering System pin: approved baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; current effective main HEAD `584fd058583c9cb16449302694009cc468d05386`؛ POL-20 v1.0.0 effective. Skill SHAs در Project Profile ثبت شده‌اند.
+- گام بعدی: PASS کامل PR #512 روی exact head و حل Firefox AbortError؛ سپس UI/Export #368 و cross-module financial reconciliation. PR #513 پس از CI نهایی و review مستندات ادغام شود.
 
 **برنامه مرجع:** [آمادگی Production فاز اول](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
 ---
