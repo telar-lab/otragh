@@ -9,6 +9,7 @@
 - این تغییر مستنداتی است؛ هیچ کد محصول، Cron، Secret، Runtime، دیتابیس، Staging یا Production تغییر نکرد.
 
 - فهرست مستندات، Project Profile، Control Register، Dependency/Blocker Register و Engineering Event Log به‌عنوان سوابق محلی Adoption استاندارد اضافه شدند. این سوابق وضعیت VERIFIED را فقط در صورت وجود شواهد جاری اعلام می‌کنند.
+- PR #513 با CI موفق ادغام شد؛ Develop به ff30b62c35e18d224979aa6ff52713160aa404d9 رسید. PR #512 به‌دلیل تغییر base بسته و کار آن با حفظ تاریخچه در PR #514 روی Develop جاری ادامه یافت.
 ---
 # Changelog — وضعیت مرجع 2026-12-31
 
