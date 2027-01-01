@@ -242,7 +242,8 @@ final class OrderController extends Controller
             abort(403);
         }
 
-        $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
+        $validated = $request->validate(['per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $perPage = (int) ($validated['per_page'] ?? 25);
         $orders = Order::query()
             ->forBusiness($businessId)
             ->whereHas('customer', static fn (Builder $query) => $query->whereNull('archived_at'))
