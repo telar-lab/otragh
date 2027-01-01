@@ -11,6 +11,7 @@ use App\Models\BusinessMembership;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\StaffRole;
+use App\Models\SalesChannel;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SalesChannelSeeder;
@@ -121,7 +122,7 @@ class AdminOrderScopedProjectionTest extends TestCase
         $customer = Customer::factory()->create([
             'business_id' => $business->id, 'name' => 'Projection Customer', 'normalized_phone' => '09123334444',
         ]);
-        $channel = \App\Models\SalesChannel::query()->where('code', 'pos')->firstOrFail();
+        $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
 
         return Order::query()->create([
             'business_id' => $business->id,
