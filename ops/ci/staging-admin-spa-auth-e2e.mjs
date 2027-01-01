@@ -2215,6 +2215,18 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
 
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => window.location.pathname === '/admin/pos', null, { timeout: 30000 });
+    const restoredWorkspaceTabId = await page.evaluate((adminUserId) => {
+      const key = `otragh:admin:workspace:v1:${encodeURIComponent(adminUserId)}`;
+      try {
+        const snapshot = JSON.parse(window.sessionStorage.getItem(key) || 'null');
+        return snapshot?.activeTabId ?? null;
+      } catch {
+        return null;
+      }
+    }, adminUserId);
+    if (restoredWorkspaceTabId !== 'pos-2') {
+      throw new Error(browserName + ': POS workspace did not restore submitted tab pos-2 as active; got ' + String(restoredWorkspaceTabId));
+    }
     await page.getByText('۲. انتخاب مشتری فاکتور', { exact: true }).waitFor({
       state: 'visible',
       timeout: 20000,
