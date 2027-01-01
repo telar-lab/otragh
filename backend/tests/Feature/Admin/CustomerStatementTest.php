@@ -185,6 +185,8 @@ class CustomerStatementTest extends ApiTestCase
             ->assertJsonPath('data.debit_total', 400_000)
             ->assertJsonPath('data.closing_balance', 400_000)
             ->assertJsonPath('data.summary.legacy_unreconciled_amount', 150_000)
+            ->assertJsonPath('data.summary.legacy_pos_unreconciled_amount', 150_000)
+            ->assertJsonPath('data.summary.legacy_online_unreconciled_amount', 0)
             ->assertJsonPath('data.summary.net_balance', 400_000)
             ->assertJsonPath('data.legacy_unreconciled.read_only', true)
             ->assertJsonPath('data.legacy_unreconciled.totals.amount', 150_000)
