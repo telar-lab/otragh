@@ -8,7 +8,7 @@
 
 ## 1. روش اجرا
 
-Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعیت زنده کد، PR، CI و معیارهای پذیرش همگام می‌شوند. روش اجرا Kanban سبک با تحویل مستمر و WIP محدود است؛ Sprintها بسته‌های هدف‌دارند، نه چرخه‌های تشریفاتی. GitHub تنها Backlog اجرایی است و Notion دفتر هماهنگی و تداوم.
+Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعیت زنده کد، PR، CI و معیارهای پذیرش همگام می‌شوند. روش اجرا Kanban سبک با تحویل مستمر و WIP=1 است؛ مطابق AGENTS.md فقط یک Issue فعال به‌صورت ترتیبی پیش می‌رود، بدون موازی‌کاری یا نیمه‌کاره‌گذاشتن. اولویت پیش‌فرض قدیمی‌ترین Issue باز است؛ وابستگی، ریسک Critical/High یا کار در حال اجرا فقط با دلیل ثبت‌شده می‌تواند ترتیب را تغییر دهد. Sprintها بسته‌های هدف‌دارند، نه چرخه‌های تشریفاتی. GitHub تنها Backlog اجرایی است و Notion دفتر هماهنگی و تداوم.
 
 ## 2. دامنه فاز اول
 
@@ -18,10 +18,10 @@ Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعی�
 
 ## 3. مبنای جاری
 
-- `develop`: `a8920331ec54f18086e75b1f083e948d9598cd1b`.
+- `main`: `6667cbd6a646752f4693eef88d5e6910615ce863` (protected=false).\n- `develop`: `a8920331ec54f18086e75b1f083e948d9598cd1b` (protected=false).\n- `deploy/frontend`: `eaf49a524fa6bbfb6c2e0cd4daf842338d518150` (protected=false).
 - `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ نسخه قدیمی و Diverged. فقط مسیر رسمی package workflow مجاز است؛ merge تاریخچه ممنوع.
 - `main`: آخرین SHA شناخته‌شده `6667cbd6a646752f4693eef88d5e6910615ce863`؛ پیش از هر اقدام دوباره بررسی شود.
-- `deploy/production`: FROZEN / NO TOUCH؛ SHA جاری در این Snapshot تأیید نشده.
+- `deploy/production`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` (protected=false)؛ FROZEN / NO TOUCH.
 - `deploy/frontend`: شاخه canonical/artifact؛ در cPanel فعلی SPA همراه Backend package منتشر می‌شود و Runtime مستقل Frontend تأیید نشده.
 - دو Workflow اصلی Backend Quality و Local Admin SPA Browser E2E روی Develop HEAD جاری موفق‌اند.
 - PR #512 تنها code PR باز در Snapshot اولیه بود؛ PR #513 شاخه مستندات همین برنامه است. PR #512 head جاری پس از اصلاح PHPStan و legacy net balance: `2b411f8e40cf844d72931e5e27736497e3232b15`؛ Backend Quality و Browser E2E در حال اجرا هستند. Firefox `AbortError` از اجرای قبلی هنوز باید روی head نهایی revalidate شود.
