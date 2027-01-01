@@ -1,21 +1,26 @@
-# وضعیت جاری و عملیات پروژه — ۱ ژانویه ۲۰۲۷ (Snapshot تازه‌خوانی‌شده)
+# وضعیت جاری و عملیات پروژه — ۱ ژانویه ۲۰۲۷ (تازه‌خوانی پس از PR #521)
 
-> این بخش مرجع جاری است و بخش‌های پایین‌تر تاریخچه‌اند. پیش از هر اقدام، وضعیت GitHub و CI دوباره بررسی شود.
+> این بخش مرجع زنده است؛ Snapshotهای پایین‌تر تاریخچه‌اند. پیش از هر اقدام، Branch/PR/CI و Runtime را دوباره از منبع معتبر بررسی کنید.
 
-- Repository: `telar-lab/otragh`; شاخه توسعه canonical: `develop`.
-- Develop HEAD: `c670cafe85b79b0d82ea6057df84734c07f3a432`.
-- PR #514 برای Backend صورت‌حساب مشتری ادغام شده است. Post-merge Backend Quality #53151819001 و Browser E2E #53151819032 روی همین SHA هر دو PASS هستند.
-- Issue #368 همچنان OPEN است؛ UI صورت‌حساب و فیلتر/صفحه‌بندی/CSV/Print به Develop رسیده‌اند، اما ledger acceptance، سناریوهای کامل Credit/Debit/Adjustment و Staging verification باقی‌اند.
-- Issue #372 (RBAC) باز است. PR #519 Draft با head `c4614957969cb8bba40a6d17ef2b48a4e4cf418c`؛ Backend Quality #53159413935 و Browser E2E #53159413991 روی همین head در حال اجرا هستند.
-- Issue #376 (Refund integrity) باز است. PR #518 Draft با head `48f8e4deae38d3fef2a2386bf87dae2a38f16dc9`؛ Backend Quality #53152508123 و Browser E2E #53152508121 PASS هستند، اما خود PR ادغام را تا تکمیل permission-specific RBAC و separation-of-duties در #372 ممنوع کرده است.
-- Issue #352 ممیزی جامع Admin/Finance باز است. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
-- WIP پروژه همچنان 1 و اجرای ترتیبی است؛ PRهای وابسته/Blocked کار اصلی موازی محسوب نمی‌شوند.
-- Production و `deploy/production` FROZEN / NO TOUCH؛ Staging قدیمی و Diverged است و فقط از package workflow رسمی پس از Preflight قابل بررسی است. هیچ Staging acceptance یا Production readiness از CI محلی/PR نتیجه‌گیری نشود.
-- Company operating standard: [POL-21 v1.0.0](https://github.com/telar-lab/engineering-system/blob/main/docs/34-project-operations-management.md) merged and effective. برنامه‌ریزی شرکت هفتگی و Iteration پایه دوهفته‌ای است؛ قاعده WIP=1 این پروژه سخت‌گیرانه‌تر و حاکم باقی می‌ماند.
-- Company Portfolio record: [Otragh](https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b). Notion فقط نمای مدیریتی است؛ GitHub Issues/PRs منبع اجرای کار است.
-- GitHub Project اجرایی Otragh هنوز ایجاد/راستی‌آزمایی نشده است؛ پیگیری مرکزی: [Engineering System Issue #58](https://github.com/telar-lab/engineering-system/issues/58).
-- گام اجرایی جاری: تکمیل exact-head CI و بازبینی PR #519؛ سپس فقط پس از رفع وابستگی #372، PR #518 و پذیرش‌های باقی‌مانده #376/#368 دوباره ارزیابی شوند.
-
+- Repository: `telar-lab/otragh`؛ شاخه توسعه canonical: `develop`.
+- پنج HEAD فعلی:
+  - `main`: `6667cbd6a646752f4693eef88d5e6910615ce863`
+  - `develop`: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`
+  - `deploy/frontend`: `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`
+  - `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`
+  - `deploy/production`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`
+- هر پنج شاخه در GitHub بدون branch protection هستند؛ PR/review/CI کنترل جبرانی دستی است، نه کنترل platform-enforced.
+- PR #520 / پذیرش POL-21 در ۱ ژانویه ادغام شد؛ merge SHA: `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`. Exact PR-head Backend Quality #53159722926 PASS؛ post-merge #53160120800 به‌علت Push بعدی لغو شد و PASS محسوب نمی‌شود.
+- PR #521 / پذیرش ACDP-01 و POL-20 v1.1.0 در ۱ ژانویه ادغام شد؛ merge SHA و Develop HEAD جاری: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`. Exact PR-head Backend Quality #53160710868 PASS؛ post-merge Backend Quality #53161212368 PASS. WIP=1 و اجرای ترتیبی Otragh همچنان از cadence عمومی شرکت سخت‌گیرانه‌تر است.
+- PR #519 / Issue #372 نخستین POS customer read projection محدود را در merge SHA `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd` تحویل داد. Exact PR head `82ed1560690a93e22fa65ec3fed9df895c594adc`: Backend Quality #53159775411 PASS (553 tests / 3,657 assertions) و Local Admin SPA Browser E2E #53159775424 PASS (Chromium + Firefox). Post-merge Backend Quality #53160400316 و Browser E2E #53160400340 هر دو PASS روی Develop SHA پیش از PR #521.
+- #372 همچنان OPEN است؛ PR #519 فقط یک projection است و تکمیل RBAC، route-wide enforcement، business/branch/register scope، write-context propagation، audit، SoD یا UI business context محسوب نمی‌شود. گام بعدی: customer-support projection با جداسازی `customers.support.view` از `marketing.consent.view`; Manager مجوز consent ندارد و projection پشتیبانی نباید consent/IP/user-agent را افشا کند.
+- PR #518 / #376 همچنان Draft/Open است؛ UI فقط سند Refund انجام‌شده خارج از سامانه را ثبت می‌کند. workflow کامل Refund، permission enforcement و separation-of-duties هنوز کامل نیست.
+- #368 (Customer Statement), #376 (Refund integrity), #352 (Admin/Finance audit) و #372 (RBAC) باز هستند. #367 در GitHub CLOSED / COMPLETED است و کار باز محسوب نمی‌شود.
+- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED. WIP پروژه 1 و اجرای ترتیبی است؛ PRهای وابسته/Blocked کار اصلی موازی محسوب نمی‌شوند.
+- `deploy/staging` نسبت به `develop` DIVERGED است: develop جلوتر 1054 و عقب‌تر 143 commit؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. تاریخچه‌ها را merge یا broad cherry-pick نکنید. هیچ Staging deployment یا Runtime acceptance در این اجرا انجام نشده است.
+- Production و `deploy/production` FROZEN / NO TOUCH؛ هیچ migration عملیاتی، Owner bootstrap، legacy backfill، payment/refund واقعی، SMS واقعی، Cron/config/secret/access change یا Production action انجام نشده است.
+- Company standards: POL-20 v1.1.0، POL-21 و ACDP-01 از Central Engineering System پذیرفته شده‌اند. Central main فعلی `649501f79ce6862ab81528792f85113907a897f1`; Company Portfolio record: [Otragh](https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b). GitHub Project اجرایی Otragh هنوز NOT CREATED / NOT VERIFIED است؛ پیگیری مرکزی Issue #58.
+- گام اجرایی جاری: تکمیل PR مستنداتی همگام‌سازی وضعیت پس از #519/#520/#521؛ سپس ادامه #372 از customer-support/marketing-consent projections و write-context propagation، با حفظ WIP=1 و گیت‌های Staging/Production.
 ---
 
 ## Snapshotهای تاریخی
