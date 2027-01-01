@@ -226,7 +226,11 @@ class CustomerStatementTest extends ApiTestCase
             '/api/v1/admin/customers/'.$customer->id.'/statement?document='.$second->order_number,
         )->assertOk()
             ->assertJsonPath('meta.total', 1)
-            ->assertJsonPath('data.events.0.document_id', $second->id);
+            ->assertJsonPath('data.events.0.document_id', $second->id)
+            ->assertJsonPath('data.events.0.balance_after', 300_000)
+            ->assertJsonPath('data.debit_total', 300_000)
+            ->assertJsonPath('data.credit_total', 50_000)
+            ->assertJsonPath('data.closing_balance', 250_000);
 
         $this->actingAs($admin)->getJson(
             '/api/v1/admin/customers/'.$customer->id.'/statement?document=RECEIPT-DOC-9',
