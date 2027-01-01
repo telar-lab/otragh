@@ -228,3 +228,12 @@ PR #196 is merged to `develop` at `bd2a84174ffdfba777d94234275f8999a88b0e72`. Po
 - شکست تاریخی #52793126617 پس از #451 ناشی از اجرای Customer OTP در Staging `auth-session` بود؛ #452 آن را اصلاح و Post-merge PASS جدید مرز محیط‌ها را تأیید کرد.
 - OTP، cookie، session، CSRF/XSRF token، Authorization header، PII و HAR خام نباید در log، artifact، Issue، PR یا Notion ذخیره شوند.
 - این مرحله به معنی تکمیل #192، پذیرش کامل Staging یا مجوز Release نیست. Customer account/profile، checkout exactly-once، guest-cart persistence/merge طبق معیار ثبت‌شده، Payment Link/Sandbox callback، SMS Mock و Firefox warm-profile release transition همچنان باز هستند. #33 جداگانه باز است؛ Production FROZEN / NO TOUCH.
+
+## ۱۶) مدیریت پروژه و Portfolio شرکت — POL-21 (2027-01-01)
+
+- استاندارد شرکت: [POL-21 — Project Operations & Portfolio Management](https://github.com/telar-lab/engineering-system/blob/main/docs/34-project-operations-management.md)؛ نسخه 1.0.0 روی main ادغام و مؤثر شده است.
+- Company Portfolio در Notion: https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b. این صفحه فقط نمای مدیریتی/تداوم است؛ GitHub Issues/PR/Actions منبع حقیقت اجرای فنی هستند.
+- GitHub Project اجرایی Otragh هنوز ایجاد/راستی‌آزمایی نشده است؛ پیگیری مرکزی: https://github.com/telar-lab/engineering-system/issues/58. پس از ایجاد، URL آن باید در Project Profile و Notion ثبت شود؛ تا آن زمان وضعیت را NOT CREATED / NOT VERIFIED گزارش کنید.
+- برنامه‌ریزی شرکت هفتگی و Iteration پایه دوهفته‌ای است؛ قاعده پروژه Otragh یعنی WIP=1 و اجرای ترتیبی سخت‌گیرانه‌تر است و بدون تصمیم مستند جایگزین نمی‌شود.
+- هر روز، Issue فعال باید خروجی قابل مشاهده، گام بعدی و Blocker را ثبت کند. از Issueهای موازی یا کپی تسک‌ها در Notion خودداری کنید.
+- Statusها و درصد پیشرفت باید مبتنی بر معیار پذیرش و Evidence باشند. Merge یا CI PASS به‌تنهایی به معنی Staging acceptance، Release یا Production readiness نیست.
