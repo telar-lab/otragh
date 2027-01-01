@@ -9,6 +9,14 @@
 - این تغییر مستنداتی است؛ هیچ کد محصول، Cron، Secret، Runtime، دیتابیس، Staging یا Production تغییر نکرد.
 
 - فهرست مستندات، Project Profile، Control Register، Dependency/Blocker Register و Engineering Event Log به‌عنوان سوابق محلی Adoption استاندارد اضافه شدند. این سوابق وضعیت VERIFIED را فقط در صورت وجود شواهد جاری اعلام می‌کنند.
+
+### Issue #368 (بخش Backend) — صورت‌حساب یکپارچه مشتری با گردش مانده
+- endpoint جدید فقط‌خواندنی `GET /api/v1/admin/customers/{customer}/statement` اضافه شد؛ سرویس `CustomerStatementService` رویدادها را فقط از ردیف‌های immutable دفترکل می‌سازد: فاکتور فعال (بدهکار)، دریافت دستی (بستانکار)، برگشت دریافت (بدهکار)، پرداخت بدون رسید (بستانکار) و Refund کامل (بدهکار). تخصیص رسید دوباره شمرده نمی‌شود.
+- مانده ابتدای بازه، جمع بدهکار/بستانکار، مانده جاری هر رویداد و مانده پایان بازه محاسبه می‌شود؛ `net_balance = order_value - legacy_unreconciled_amount + refunded_amount - paid_amount - customer_credit` با جمع رویدادها و `CustomerFinancialSummary` تطبیق دارد.
+- فیلترهای نمایشی `event_type`، `status` و `document` فقط ردیف‌های بازگشتی را محدود می‌کنند؛ opening/running/closing balance و جمع گردش دوره از تمام رویدادهای دفترکل در بازه محاسبه می‌شوند و با فیلتر تغییر نمی‌کنند.
+- فیلتر `from`/`to` با مرز روز تقویمی Asia/Tehran (شامل مرزها)، `event_type`، `status`، `document` و صفحه‌بندی (`per_page` حداکثر 100) اضافه شد؛ legacy unreconciled جدا از مانده برگردانده می‌شود.
+- تست‌ها: `backend/tests/Feature/Admin/CustomerStatementTest.php` (۷ سناریو شامل مرز نیمه‌شب تهران، تخصیص/اعتبار، برگشت رسید و Refund، legacy، فیلتر و صفحه‌بندی، دسترسی و ایزولاسیون مشتری). UI تب صورت‌حساب و خروجی PDF/Excel در ادامهٔ #368 انجام می‌شود؛ تأیید Staging منتظر #33 است.
+
 ---
 # Changelog — وضعیت مرجع 2026-12-31
 
