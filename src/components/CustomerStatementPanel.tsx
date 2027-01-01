@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney, type MoneyUnit } from '../utils/currency';
 import { formatOrderDateTime } from '../utils';
 import {
@@ -92,18 +92,23 @@ export function CustomerStatementPanel({ customerId, displayUnit, onOpenOrder }:
   const [draft, setDraft] = useState<CustomerStatementFilters>({ per_page: 50 });
   const [applied, setApplied] = useState<CustomerStatementFilters>({ per_page: 50 });
   const [page, setPage] = useState(1);
+  const requestIdRef = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const result = await fetchCustomerStatement(customerId, { ...applied, page, per_page: applied.per_page ?? 50 });
+      if (requestId !== requestIdRef.current) return;
       setStatement(result.data);
       setMeta(result.meta);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'دریافت صورت‌حساب مشتری ناموفق بود.');
+      if (requestId === requestIdRef.current) {
+        setError(err instanceof Error ? err.message : 'دریافت صورت‌حساب مشتری ناموفق بود.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [customerId, applied, page]);
 
@@ -193,7 +198,7 @@ export function CustomerStatementPanel({ customerId, displayUnit, onOpenOrder }:
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 print:hidden">
-        <label className="space-y-1 text-[10px] font-bold text-slate-600">از تاریخ (شمسی/میلادی سرور: YYYY-MM-DD)
+        <label className="space-y-1 text-[10px] font-bold text-slate-600">از تاریخ (YYYY-MM-DD؛ مرز روز تهران)
           <input type="date" value={draft.from ?? ''} onChange={(event) => setDraft((prev) => ({ ...prev, from: event.target.value }))} className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs" />
         </label>
         <label className="space-y-1 text-[10px] font-bold text-slate-600">تا تاریخ
