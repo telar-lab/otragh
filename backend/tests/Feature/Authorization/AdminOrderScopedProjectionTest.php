@@ -31,6 +31,7 @@ class AdminOrderScopedProjectionTest extends TestCase
         $support = User::factory()->create(['role' => UserRole::Admin]);
         $inventory = User::factory()->create(['role' => UserRole::Admin]);
         $this->membership($support, $business, 'customer_service');
+        $this->membership($support, $other, 'customer_service');
         $this->membership($inventory, $business, 'inventory_purchasing');
         $order = $this->order($business, [
             'notes' => 'private notes',
@@ -67,6 +68,7 @@ class AdminOrderScopedProjectionTest extends TestCase
         $inventory = User::factory()->create(['role' => UserRole::Admin]);
         $support = User::factory()->create(['role' => UserRole::Admin]);
         $this->membership($inventory, $business, 'inventory_purchasing');
+        $this->membership($inventory, $other, 'inventory_purchasing');
         $this->membership($support, $business, 'customer_service');
         $order = $this->order($business, [
             'delivery_type' => 'delivery',
@@ -161,7 +163,7 @@ class AdminOrderScopedProjectionTest extends TestCase
     private function order(Business $business, array $overrides = []): Order
     {
         $customer = Customer::factory()->create([
-            'business_id' => $business->id, 'name' => 'Projection Customer', 'normalized_phone' => '09123334444',
+            'business_id' => $business->id, 'name' => 'Projection Customer', 'normalized_phone' => '09'.random_int(100000000, 999999999),
         ]);
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
 
