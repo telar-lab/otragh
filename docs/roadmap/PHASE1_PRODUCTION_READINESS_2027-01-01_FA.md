@@ -2,7 +2,7 @@
 
 **نسخه:** 1.0  
 **تاریخ:** 2027-01-01  
-**مبنای شروع:** `develop` = `a8920331ec54f18086e75b1f083e948d9598cd1b`
+**مبنای اولیه:** `develop` = `a8920331ec54f18086e75b1f083e948d9598cd1b`؛ **Develop جاری:** `f4c25131f7341c4e987935f875517bf04942484a`
 
 این سند برنامه اجرایی مرجع برای تکمیل فاز اول است. تاریخچه اسناد قبلی حفظ می‌شود؛ این سند فقط وضعیت و ترتیب اجرای جاری را مشخص می‌کند. این برنامه مجوز انتشار Staging یا Production نیست.
 
@@ -21,21 +21,19 @@ Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعی�
 | شاخه Canonical | HEAD | Protected |
 |---|---|---|
 | main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
-| develop | a8920331ec54f18086e75b1f083e948d9598cd1b | false |
+| develop | f4c25131f7341c4e987935f875517bf04942484a | false |
 | deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
 | deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 | deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 
-تمام پنج شاخه در GitHub protected=false هستند؛ کنترل PR/review/CI در وضعیت فعلی دستی و جبرانی است، نه platform-enforced. SHAها Snapshot هستند و پیش از هر اقدام باید دوباره خوانده شوند.
+- PR #514 (#368 Backend statement) با merge commit `f4c25131f7341c4e987935f875517bf04942484a` ادغام شد؛ دو گیت exact-head پیش از merge PASS بودند؛ post-merge CI در حال اجراست.
+- #368 باز است: UI صورت‌حساب، PDF/Excel، drill-down و پوشش سناریوهای Adjustment/Credit/Debit و پذیرش کامل باقی است.
+- هر پنج شاخه protected=false؛ کنترل‌ها با بازبینی دومرحله‌ای Agent و exact-SHA CI به‌صورت دستی اجرا می‌شوند، نه GitHub-enforced.
+- Staging و Production روی SHA قدیمی `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ Staging قدیمی/Diverged است و انتشار فقط از Package Workflow رسمی پس از Preflight.
+- Production و `deploy/production` FROZEN / NO TOUCH؛ Staging با اختیار Agent و پس از Preflight قابل انتشار است؛ مالک برای بررسی بصری/رفتاری دعوت می‌شود.
+- Engineering System baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; effective main HEAD `584fd058583c9cb16449302694009cc468d05386`; POL-20 v1.0.0.
+- Cron live schedule، Runtime identity و Backup Restore Drill هنوز NOT VERIFIED.
 
-- Develop SHA فعلی در Snapshot: a8920331ec54f18086e75b1f083e948d9598cd1b؛ Backend Quality و Local Admin SPA Browser E2E هر دو PASS.
-- deploy/staging و deploy/production هر دو روی 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 هستند؛ Staging قدیمی و Diverged است. انتشار فقط از مسیر package workflow رسمی؛ merge تاریخچه ممنوع.
-- PR #512 / Issue #368: آخرین head شناخته‌شده 2dac77790490c23f4fd93ab54dd1564b8b83e066؛ Backend Quality و Browser E2E روی exact head در حال اجرا/صف هستند. PHPStan و دو نقص مالی اصلاح شده‌اند؛ Firefox AbortError قبلی هنوز باید revalidate شود.
-- PR #513: برنامه فاز اول و همگام‌سازی مستندات/Governance؛ CI exact-head پس از آخرین commit باید PASS شود.
-- PR #32 همچنان BLOCKED — DO NOT MERGE تا ممیزی کامل divergence و تصمیم مستقل.
-- Engineering System: Approved baseline v1.0.0 (untagged) با SHA 66d6cc02784a8145c165dcae26908dd74da2dedc؛ current effective main HEAD در زمان ممیزی 584fd058583c9cb16449302694009cc468d05386 و POL-20 v1.0.0 effective. Skillهای مرتبط v1.0.0 و SHA هر فایل در docs/engineering/PROJECT_PROFILE_FA.md ثبت شده‌اند.
-- Cron live schedule، Runtime identity و backup restore drill: NOT VERIFIED.
-- Production و deploy/production: FROZEN / NO TOUCH؛ هیچ Staging dispatch، Migration، پرداخت/Refund واقعی، SMS واقعی یا Production action در این Snapshot انجام نشده است.
 ## 4. نقشه اجرا
 
 ### Gate 0 — Baseline و کنترل جریان
@@ -47,7 +45,7 @@ Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعی�
 وضعیت: IN PROGRESS / NOT ACCEPTED.
 
 ترتیب اجرا:
-1. #512/#368: رفع شکست Backend و Firefox، تکمیل API و سپس UI/Export صورت‌حساب.
+1. #368: API در PR #514 ادغام شد؛ تکمیل UI/Export، drill-down، تست‌های رگرسیون و پذیرش.
 2. #357: Reorder، حفظ مشتری/گزینه/fulfillment و fail-closed برای داده نامعتبر.
 3. #378: پذیرش Reorder روی نسخه هم‌تراز Staging با fixture مصنوعی قطعی.
 4. #382: پذیرش retry/idempotency دریافت و exactly-one Receipt/Allocation.
