@@ -8,6 +8,7 @@
 - گیت‌های Sprint 0 تا Sprint 3، Release Candidate، Staging behavioral QC و مجوز مستقل Production تعریف شدند.
 - این تغییر مستنداتی است؛ هیچ کد محصول، Cron، Secret، Runtime، دیتابیس، Staging یا Production تغییر نکرد.
 
+- فهرست مستندات، Project Profile، Control Register، Dependency/Blocker Register و Engineering Event Log به‌عنوان سوابق محلی Adoption استاندارد اضافه شدند. این سوابق وضعیت VERIFIED را فقط در صورت وجود شواهد جاری اعلام می‌کنند.
 ---
 # Changelog — وضعیت مرجع 2026-12-31
 
