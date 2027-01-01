@@ -40,6 +40,83 @@ final class CustomerController extends Controller
     }
 
     /**
+     * Redacted customer support profile for an explicitly authorized business.
+     * Financial, address, notes, demographic and marketing-consent data are excluded.
+     */
+    public function support(Request $request, int $customerId): JsonResponse
+    {
+        $customer = $this->customerInBusiness($request, $customerId);
+
+        return ApiResponse::success([
+            'id' => (int) $customer->id,
+            'name' => $customer->name,
+            'phone' => $customer->normalized_phone,
+            'customer_code' => $customer->customer_code,
+            'membership_code' => $customer->membership_code,
+            'is_claimed' => $customer->isClaimed(),
+            'claimed_at' => $customer->claimed_at?->toIso8601String(),
+            'created_at' => $customer->created_at?->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Marketing consent status is a separate capability from customer support.
+     * Raw consent evidence (IP, user-agent and content hash) is never serialized.
+     */
+    public function marketingConsent(
+        Request $request,
+        int $customerId,
+        MarketingConsentService $consents,
+    ): JsonResponse {
+        $customer = $this->customerInBusiness($request, $customerId);
+        $latest = CustomerConsent::query()
+            ->where('customer_id', $customer->id)
+            ->where('document_type', LegalDocumentType::MarketingConsent->value)
+            ->orderByDesc('accepted_at')
+            ->orderByDesc('id')
+            ->first();
+
+        $isCurrent = $consents->hasActiveConsent($customer);
+        $status = match (true) {
+            $latest === null => 'not_granted',
+            $isCurrent => 'current',
+            $latest->withdrawn_at !== null => 'withdrawn',
+            default => 'outdated',
+        };
+
+        return ApiResponse::success([
+            'customer' => [
+                'id' => (int) $customer->id,
+                'name' => $customer->name,
+                'phone' => $customer->normalized_phone,
+                'customer_code' => $customer->customer_code,
+                'membership_code' => $customer->membership_code,
+            ],
+            'marketing_consent' => [
+                'status' => $status,
+                'is_current' => $isCurrent,
+                'accepted_at' => $latest?->accepted_at?->toIso8601String(),
+                'withdrawn_at' => $latest?->withdrawn_at?->toIso8601String(),
+                'document_version' => $latest?->document_version,
+                'source' => $latest?->source?->value,
+            ],
+        ]);
+    }
+
+    private function customerInBusiness(Request $request, int $customerId): Customer
+    {
+        $businessId = (int) $request->attributes->get('business_id');
+        if ($businessId < 1) {
+            abort(403);
+        }
+
+        return Customer::query()
+            ->forBusiness($businessId)
+            ->whereNull('archived_at')
+            ->findOrFail($customerId);
+    }
+
+    /**
      * Minimal customer lookup for a cashier's explicitly authorized business.
      * This projection intentionally excludes financial, consent, address and notes data.
      */
