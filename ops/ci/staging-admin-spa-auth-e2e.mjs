@@ -1446,7 +1446,14 @@ async function verifyCustomerDossier(page, browserName, fixture) {
 
   await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
 
-  const printInvoiceButton = dossier.getByRole('button', { name: 'چاپ فاکتور', exact: true }).last();
+  // Select the invoice card created for this statement scenario. The customer
+  // may have older invoices too, so choosing the last print button is not a
+  // reliable association between the preview and the source invoice.
+  const statementInvoiceCard = dossier.locator('div.rounded-2xl.border').filter({
+    hasText: new RegExp(`${statementOrderNumber}|${persianOrderNumber}`),
+  }).first();
+  await statementInvoiceCard.waitFor({ state: 'visible', timeout: 10000 });
+  const printInvoiceButton = statementInvoiceCard.getByRole('button', { name: 'چاپ فاکتور', exact: true });
   await printInvoiceButton.waitFor({ state: 'visible', timeout: 10000 });
   await printInvoiceButton.click();
   await page.getByText('پیش‌نمایش فاکتور چاپی (POS)', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
