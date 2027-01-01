@@ -1470,7 +1470,9 @@ paths:
         receipts (and receipt reversals as debit) plus paid payments that are not linked to a
         receipt allocation. Receipt allocations are represented only by their receipt event and
         are never counted twice. Legacy unreconciled POS tenders stay outside the balance and
-        are returned separately. Rate filters use inclusive Asia/Tehran day boundaries.
+        are returned separately. Date filters use inclusive Asia/Tehran day boundaries.
+        Display filters affect only returned event rows; balances and period totals are
+        calculated from all ledger events in the selected date range.
       parameters:
         - name: customer
           in: path
