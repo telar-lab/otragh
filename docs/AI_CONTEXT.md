@@ -1,16 +1,18 @@
-## وضعیت اجرایی جاری — ۱ ژانویه ۲۰۲۷ (بازبینی 13:25 UTC)
+## وضعیت اجرایی جاری — ۱ ژانویه ۲۰۲۷ (پس از ادغام Governance)
 
-> این بلوک مرجع جاری است و Snapshotهای قدیمی پایین‌تر فقط تاریخچه‌اند. پیش از هر اقدام، وضعیت زنده GitHub و exact SHA دوباره بررسی شود.
+> مرجع جاری؛ Snapshotهای قدیمی پایین‌تر فقط تاریخچه‌اند. پیش از هر اقدام، GitHub زنده و exact SHA دوباره خوانده شود.
 
-- Develop HEAD: `a8920331ec54f18086e75b1f083e948d9598cd1b`؛ PRهای #508 تا #511 ادغام شده‌اند. پنج شاخه canonical و protected=false هستند: main `6667cbd6a646752f4693eef88d5e6910615ce863`؛ develop `a8920331ec54f18086e75b1f083e948d9598cd1b`؛ deploy/frontend `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`؛ deploy/staging و deploy/production هر دو `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`.
-- PR #512 / Issue #368 باز است؛ آخرین head: `2b411f8e40cf844d72931e5e27736497e3232b15`. PHPStan return shape و Nullsafe errors اصلاح شدند؛ یک خطای مالی در legacy net balance نیز با تست و فرمول اصلاح شد. Backend Quality #53144724517 و Browser E2E #53144724441 در حال اجرا هستند؛ نتیجه نهایی هنوز تأیید نشده.
-- اجرای قبلی روی `dea063e124e03b6e8097dc48a249bd2b4ac1a932`: PHPStan PASS، اما تست legacy با اختلاف 150,000 شکست خورد؛ علت اصلاح شد. Firefox AbortError از اجرای قدیمی‌تر همچنان نیازمند revalidation روی head نهایی است.
-- PR #513 شاخه مستندات برنامه فاز اول و Governance است؛ آخرین head باید از GitHub refresh شود و CI exact-head پس از آخرین commit لازم است.
-- deploy/staging: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ قدیمی و Diverged. انتشار فقط از package workflow رسمی؛ merge تاریخچه ممنوع.
-- Production و `deploy/production`: FROZEN / NO TOUCH. هیچ Staging dispatch، Cron/config change، Migration، real payment/SMS یا Production action انجام نشده است.
-- Sprint 0: IN PROGRESS / NOT ACCEPTED. Sprint 1 Finance Integrity، Sprint 2 RBAC/Workspace و Sprint 3 Operational Readiness طبق برنامه مرجع جدید اجرا شوند.
-- Engineering System pin: approved baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; current effective main HEAD `584fd058583c9cb16449302694009cc468d05386`؛ POL-20 v1.0.0 effective. Skill SHAs در Project Profile ثبت شده‌اند.
-- گام بعدی: PASS کامل PR #512 روی exact head و حل Firefox AbortError؛ سپس UI/Export #368 و cross-module financial reconciliation. PR #513 پس از CI نهایی و review مستندات ادغام شود.
+- Develop HEAD: `ff30b62c35e18d224979aa6ff52713160aa404d9`؛ PR #513 برنامه فاز اول و Governance ادغام شده و post-merge Backend Quality PASS است.
+- PR #512 بسته و superseded شد؛ تاریخچه آن در PR #514 حفظ شده است.
+- PR #514 / Issue #368: head `bed25dafc38d5cc07b6063c47075fd1c28634376`، base فعلی Develop و 0 behind / 16 ahead. Backend Quality run #53146291812 PASS؛ Browser E2E run #53146291797 هنوز IN_PROGRESS. PR Draft و منتظر independent R2 review است.
+- Test-first: روی head قدیمی `9146dae114952cbb1fbcb88c51cad1ec80336ef0` رگرسیون فیلتر با 1 fail / 549 pass / 3607 assertions بازتولید شد؛ اصلاح روی head نهایی اعمال شده است.
+- E2E روی code head `00b930401bc079f4d61d06419157cf09a654ce7d` در Chromium و Firefox PASS؛ exact merge-head bed25 هنوز منتظر تکمیل Workflow است.
+- پنج شاخه canonical: main `6667cbd6a646752f4693eef88d5e6910615ce863`؛ develop `ff30b62c35e18d224979aa6ff52713160aa404d9`؛ deploy/frontend `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`؛ deploy/staging و deploy/production هر دو `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. هر پنج protected=false.
+- deploy/staging قدیمی و Diverged؛ فقط package workflow رسمی، exact Source/Package SHA و Preflight. هیچ انتشار Staging در این مأموریت انجام نشده است.
+- Engineering System: approved baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; current effective main HEAD `584fd058583c9cb16449302694009cc468d05386`; POL-20 v1.0.0 effective. Skill SHAs در Project Profile.
+- Sprint 0: IN PROGRESS / NOT ACCEPTED. Sprint 1 Finance Integrity، Sprint 2 RBAC/Workspace و Sprint 3 Operational Readiness طبق برنامه اجرا شوند؛ WIP=1 و یک Issue در هر لحظه.
+- Production و deploy/production FROZEN / NO TOUCH. هیچ Migration، Cron/config change، real payment/SMS یا Production action انجام نشده است.
+- گام بعدی: تکمیل Browser E2E exact-head PR #514؛ سپس independent reviewer برای R2 review. پس از merge، UI/Export #368 و ادامه cross-module reconciliation.
 
 **برنامه مرجع:** [آمادگی Production فاز اول](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
 ---
