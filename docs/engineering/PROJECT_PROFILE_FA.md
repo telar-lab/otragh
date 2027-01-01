@@ -23,19 +23,19 @@ Non-goals فاز اول: Multi-tenant SaaS، چندشعبه‌ای پیشرفت�
 
 ## 3. Branch topology و release
 پنج شاخه Canonical:
-| Branch | HEAD در Snapshot 2027-01-01 | Protected |
+| Branch | HEAD در Snapshot 2027-01-01 | Protected status |
 |---|---|---|
-| main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
-| develop | 9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d | false |
-| deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
-| deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
-| deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
+| main | 6667cbd6a646752f4693eef88d5e6910615ce863 | NOT VERIFIED |
+| develop | 9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d | NOT VERIFIED |
+| deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | NOT VERIFIED |
+| deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | NOT VERIFIED |
+| deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | NOT VERIFIED |
 این جدول Snapshot است، نه وضعیت دائمی. پیش از هر اقدام Release پنج SHA از GitHub تازه‌خوانی شوند.
 - Develop مرجع توسعه؛ Main مرجع کد پایدار.
 - Staging از مسیر package/artifact رسمی و Source SHA + Package SHA دقیق منتشر می‌شود؛ تاریخچه Diverged با merge/cherry-pick گسترده حل نمی‌شود.
 - در توپولوژی فعلی cPanel، SPA در بسته یکپارچه Backend قرار دارد؛ Runtime/Cron مستقل Frontend تأیید نشده.
 - Production و deploy/production در این مأموریت FROZEN / NO TOUCH هستند.
-- Branch protection در هر پنج شاخه غیرفعال است؛ PR/review/CI کنترل جبرانی دستی است و نباید ادعای platform enforcement شود.
+- وضعیت branch protection از اتصال فعلی قابل تأیید نیست: endpointهای branch-protection برای `main` و `develop` با 403 برگشتند و rulesets API فهرست خالی داد. این داده اثبات نبود branch protection نیست؛ تا تأیید مالک/ادمین، هیچ ادعای platform enforcement نکنید.
 
 ## 4. محیط‌ها و عملیات
 - Staging: https://dev.otragh3.ir
@@ -102,7 +102,7 @@ Canonical repository: telar-lab/engineering-system.
 - Named support/incident owner and RPO/RTO values: NOT VERIFIED.
 - Backup restore drill: NOT VERIFIED.
 - Full conformance audit and independent verifier: PENDING.
-- Branch protection / required checks: NOT ENABLED; manual compensating controls apply.
+- Branch protection / required checks: NOT VERIFIED through current GitHub integration (403 on branch-protection endpoints; rulesets list empty). Owner/admin verification is required; do not treat empty rulesets as proof that branch protection is disabled.
 - Current Runtime identity and exact deployed package: must be revalidated before Staging QC.
 - RBAC completion and negative permission evidence: pending Issue #372.
 - Staging Release Candidate and full behavioral QC: pending Issues #33/#192.
