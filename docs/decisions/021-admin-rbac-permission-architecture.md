@@ -327,11 +327,19 @@ The existing broad Admin endpoints return full customer/order resources and must
 - Returns only id, name, phone, customer_code and membership_code. Financial totals, notes, birth date, consent and address data are not serialized.
 - Direct API tests cover cashier allow, customer-service deny, missing context, customer-role deny, validation and cross-business/legacy-row exclusion.
 
+**Implemented customer projection slices — PR #519 and PR #526 (2027-01-01):**
+
+- `GET /customers/pos-lookup` → `customers.pos_lookup.view`: minimal POS identity projection; explicit business context; cashier only by default.
+- `GET /customers/{customerId}/support` → `customers.support.view`: business-scoped customer identity/account-claim projection; excludes financial, address, notes, demographic and consent data.
+- `GET /customers/{customerId}/marketing-consent` → `marketing.consent.view`: separate purpose-specific consent state; name/phone/customer codes are exposed only for current consent; not-granted, withdrawn and outdated records omit contact identity; IP, user-agent and content hash are always excluded.
+- `GET /consents` → `marketing.consent.view`: legacy consent list is now business-scoped and redacted to marketing-consent metadata only; it no longer exposes raw legal evidence or other legal-document types.
+
+Manager has `customers.support.view` but not `marketing.consent.view`; Marketing has `marketing.consent.view` but not `customers.support.view`; Customer Service has both; Cashier has only `customers.pos_lookup.view`. Every route requires an active, activated, non-suspended membership and explicit business context. Cross-business, archived and legacy-null records are excluded.
+
 **Still proposed, not implemented:**
 
-- GET /customers/support and GET /customers/{customer}/support → customers.support.view (contact, consent and support-safe fields only).
-- GET /orders/current-shift → orders.current_shift.view (assigned open register/current shift only).
-- GET /orders/support → orders.support.view (support-safe order state and fulfillment context only).
-- GET /orders/fulfilment → orders.fulfilment.view (items, preparation and delivery data only; no payment/receipt/balance fields).
+- `GET /orders/current-shift` → `orders.current_shift.view` (assigned open register/current shift only).
+- `GET /orders/support` → `orders.support.view` (support-safe order state and fulfillment context only).
+- `GET /orders/fulfilment` → `orders.fulfilment.view` (items, preparation and delivery data only; no payment/receipt/balance fields).
 
-This single projection slice does not complete RBAC, does not migrate existing broad endpoints, and does not authorize legacy Admin users without explicit membership. Existing broad endpoints remain unchanged.
+These customer projection slices do not complete RBAC, do not migrate existing broad customer/order endpoints, and do not authorize legacy Admin users without explicit membership. Existing broad customer/order endpoints remain restricted to their broad permissions.

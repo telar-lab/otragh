@@ -2327,6 +2327,82 @@ paths:
           description: Not authorized
         '404':
           description: Receipt not found
+  /admin/customers/{customerId}/support:
+    get:
+      summary: Read a redacted customer support profile within the active business
+      security:
+        - sanctumCookie: []
+      parameters:
+        - in: path
+          name: customerId
+          required: true
+          schema:
+            type: integer
+        - in: header
+          name: X-Business-Id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Support-safe customer identity and account claim state only
+        '403':
+          description: Missing business context, inactive membership or missing customers.support.view
+        '404':
+          description: Customer is not active in the selected business
+  /admin/customers/{customerId}/marketing-consent:
+    get:
+      summary: Read redacted marketing-consent state; contact identity only when consent is current
+      security:
+        - sanctumCookie: []
+      parameters:
+        - in: path
+          name: customerId
+          required: true
+          schema:
+            type: integer
+        - in: header
+          name: X-Business-Id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Customer identity and current/outdated/withdrawn consent status without raw evidence
+        '403':
+          description: Missing business context, inactive membership or missing marketing.consent.view
+        '404':
+          description: Customer is not active in the selected business
+  /admin/consents:
+    get:
+      summary: List marketing-consent history in the active business
+      security:
+        - sanctumCookie: []
+      parameters:
+        - in: header
+          name: X-Business-Id
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: customer_id
+          required: false
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated business-scoped marketing-consent metadata; IP, user-agent and content hash are omitted
+        '403':
+          description: Missing business context, inactive membership or missing marketing.consent.view
+        '422':
+          description: Invalid query parameters
 components:
   securitySchemes:
     monitoringToken:

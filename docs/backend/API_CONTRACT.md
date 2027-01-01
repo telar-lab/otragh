@@ -314,3 +314,16 @@ The UI must show retry only when `can_retry_payment` is explicitly true. Pending
 - The Admin UI has one marketing center at `/admin/coupons`; legacy `/admin/sms` is redirected there by the SPA router.
 
 See `docs/backend/SNAPPFOOD_DISCOUNT_FA.md` for the SMS.ir template text, parameters and campaign placeholders.
+
+
+## Scoped customer support and marketing consent projections — 2027-01-01
+
+All endpoints below require an authenticated Admin session and an explicit active business membership. The caller must send `X-Business-Id`; the backend verifies active business, active/activated/non-suspended membership and the exact permission. Customer records are always constrained to that business; archived, cross-business and legacy `business_id=NULL` records are not visible.
+
+- `GET /api/v1/admin/customers/{customerId}/support` requires `customers.support.view`. It returns only customer id, name, normalized phone, customer/membership codes, claimed status, claimed timestamp and creation timestamp. It excludes notes, address, birth date, gender, financial totals, orders, receipts and all marketing-consent fields.
+- `GET /api/v1/admin/customers/{customerId}/marketing-consent` requires `marketing.consent.view`. It returns a customer id and a marketing-consent status (`not_granted`, `current`, `withdrawn`, or `outdated`), current eligibility, accepted/withdrawn timestamps, document version and consent source. Name, phone and customer codes are returned only while the consent is current; they are omitted for not-granted, withdrawn or outdated records. It never returns IP address, user-agent, content hash, raw withdrawal evidence or financial/customer-note fields.
+- `GET /api/v1/admin/consents` requires `marketing.consent.view` and the same explicit business context. It lists only marketing-consent records belonging to customers in the selected business. The response is redacted to consent id, customer id, document type/version, accepted timestamp, source and withdrawn timestamp. It no longer exposes privacy/terms records or raw IP/user-agent/content-hash evidence. Optional filters: `customer_id`, `per_page` (1–100).
+
+The permission boundary is intentional: Manager has customer support access but not marketing-consent access; Marketing has marketing-consent access but not customer support access; Customer Service has both capabilities. Cashier has only the separate POS lookup capability. No scoped permission grants access to the broad legacy `GET /customers` or `GET /customers/{customer}` endpoints.
+
+These are additive read-only routes. No schema change, migration, ownership backfill, Owner bootstrap or external side effect is performed.

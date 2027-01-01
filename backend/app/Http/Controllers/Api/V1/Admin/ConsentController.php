@@ -2,45 +2,55 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Enums\LegalDocumentType;
 use App\Http\Controllers\Controller;
 use App\Models\CustomerConsent;
 use App\Support\ApiResponse;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 final class ConsentController extends Controller
 {
+    /**
+     * Business-scoped, redacted marketing-consent history.
+     * Raw legal evidence (IP, user-agent and content hash) is intentionally omitted;
+     * any future legal/audit view must have a separate explicit permission.
+     */
     public function index(Request $request): JsonResponse
     {
-        if (! $request->user()?->isAdmin()) {
+        $validated = $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'customer_id' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $businessId = (int) $request->attributes->get('business_id');
+        if ($businessId < 1) {
             abort(403);
         }
 
-        $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
-        $query = CustomerConsent::query()->orderByDesc('id');
+        $query = CustomerConsent::query()
+            ->where('document_type', LegalDocumentType::MarketingConsent->value)
+            ->whereHas('customer', static function (Builder $customers) use ($businessId): void {
+                $customers->forBusiness($businessId);
+            })
+            ->orderByDesc('accepted_at')
+            ->orderByDesc('id');
 
-        if ($request->filled('customer_id')) {
-            $query->where('customer_id', $request->query('customer_id'));
-        }
-        if ($request->filled('document_type')) {
-            $query->where('document_type', $request->query('document_type'));
+        if (isset($validated['customer_id'])) {
+            $query->where('customer_id', (int) $validated['customer_id']);
         }
 
-        $paginator = $query->paginate($perPage);
+        $paginator = $query->paginate((int) ($validated['per_page'] ?? 25));
         $rows = $paginator->getCollection()->map(static function (CustomerConsent $consent): array {
             return [
-                'id' => $consent->id,
-                'customer_id' => $consent->customer_id,
+                'id' => (int) $consent->id,
+                'customer_id' => (int) $consent->customer_id,
                 'document_type' => $consent->document_type->value,
-                'document_version' => $consent->document_version,
-                'content_hash' => $consent->content_hash,
+                'document_version' => (int) $consent->document_version,
                 'accepted_at' => $consent->accepted_at->toIso8601String(),
                 'source' => $consent->source->value,
-                'order_id' => $consent->order_id,
                 'withdrawn_at' => $consent->withdrawn_at?->toIso8601String(),
-                'withdrawal_source' => $consent->withdrawal_source,
-                'withdrawal_ip_address' => $consent->withdrawal_ip_address,
-                'withdrawal_user_agent' => $consent->withdrawal_user_agent,
             ];
         })->values()->all();
 
