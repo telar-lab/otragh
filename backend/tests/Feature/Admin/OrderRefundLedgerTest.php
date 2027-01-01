@@ -43,7 +43,7 @@ class OrderRefundLedgerTest extends ApiTestCase
             Payment::query()->create([
                 'order_id' => $order->id,
                 'customer_id' => $customer->id,
-                'provider' => 'cash',
+                'provider' => 'zibal',
                 'status' => PaymentStatus::Paid,
                 'request_state' => 'terminal',
                 'amount' => $total,
@@ -181,8 +181,8 @@ class OrderRefundLedgerTest extends ApiTestCase
         $order = $this->createOrderWithPayment($customer, 100_000);
         $this->recordRefund($admin, $order, [
             'amount' => 25_000,
-            'tender' => 'cash',
-            'reason' => 'برگشت نقدی',
+            'tender' => 'online',
+            'reason' => 'برگشت وجه آنلاین',
         ])->assertCreated();
 
         $today = Carbon::now('Asia/Tehran')->toDateString();
@@ -190,24 +190,25 @@ class OrderRefundLedgerTest extends ApiTestCase
             ->getJson('/api/v1/admin/reports/sales?from='.$today.'&to='.$today);
         $report->assertOk()
             ->assertJsonPath('data.totals.collected_amount', 100_000)
-            ->assertJsonPath('data.totals.paid_by_method.cash', 100_000)
+            ->assertJsonPath('data.totals.paid_by_method.online', 100_000)
             ->assertJsonPath('data.totals.refund_amount', 25_000)
-            ->assertJsonPath('data.totals.refunds_by_tender.cash', 25_000)
+            ->assertJsonPath('data.totals.refunds_by_tender.online', 25_000)
             ->assertJsonPath('data.totals.net_collected_amount', 75_000);
 
         $close = $this->withHeaders([
             ...$headers,
             'Idempotency-Key' => (string) Str::uuid(),
         ])->postJson("/api/v1/admin/shifts/{$shiftId}/close", [
-            'counted_cash' => 125_000,
+            'counted_cash' => 50_000,
             'version' => 1,
         ]);
         $close->assertOk();
         $close->assertJsonPath('data.z_report.gross_sales', 100_000);
         $close->assertJsonPath('data.z_report.refunds', 25_000);
         $close->assertJsonPath('data.z_report.net_sales', 75_000);
-        $close->assertJsonPath('data.z_report.cash_sales', 75_000);
-        $close->assertJsonPath('data.z_report.payload.expected_cash', 125_000);
+        $close->assertJsonPath('data.z_report.online_sales', 75_000);
+        $close->assertJsonPath('data.z_report.cash_sales', 0);
+        $close->assertJsonPath('data.z_report.payload.expected_cash', 50_000);
         $close->assertJsonPath('data.shift.variance', 0);
     }
 }
