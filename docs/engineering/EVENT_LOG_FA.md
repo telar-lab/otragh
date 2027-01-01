@@ -16,3 +16,5 @@
 
 | 2027-01-01 13:37 | PR #513 Governance merge | Develop ff30b62... | Exact-head Backend Quality PASS؛ docs index/profile/control/dependency/event records فعال شدند. |
 | 2027-01-01 13:39 | PR #512 superseded; PR #514 created | PR #514 head bed25daf... | History preserved via merge commit with Develop as first parent; exact-head Backend Quality PASS, Browser E2E pending, independent R2 review required. |
+
+| 2027-01-01 13:45 | PR #514 exact-head quality gates | bed25dafc38d5cc07b6063c47075fd1c28634376 | Backend Quality #53146291812 و Browser E2E #53146291797 هر دو PASS؛ PR آماده independent R2 review است. |
