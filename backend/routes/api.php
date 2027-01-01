@@ -188,9 +188,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/legal/documents', [AdminLegalDocumentController::class, 'store']);
             Route::patch('/legal/documents/{document}', [AdminLegalDocumentController::class, 'update']);
             Route::post('/legal/documents/{document}/publish', [AdminLegalDocumentController::class, 'publish']);
-            Route::get('/consents', [AdminConsentController::class, 'index']);
+            Route::middleware('business.permission:marketing.consent.view')->get('/consents', [AdminConsentController::class, 'index']);
 
             Route::middleware('business.permission:customers.pos_lookup.view')->get('/customers/pos-lookup', [AdminCustomerController::class, 'posLookup']);
+            Route::middleware('business.permission:customers.support.view')->get('/customers/{customerId}/support', [AdminCustomerController::class, 'support'])->whereNumber('customerId');
+            Route::middleware('business.permission:marketing.consent.view')->get('/customers/{customerId}/marketing-consent', [AdminCustomerController::class, 'marketingConsent'])->whereNumber('customerId');
             Route::get('/customers', [AdminCustomerController::class, 'index']);
             Route::post('/customers', [AdminCustomerController::class, 'store']);
             Route::get('/customers/{customer}', [AdminCustomerController::class, 'show']);
