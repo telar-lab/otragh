@@ -1,3 +1,34 @@
+# وضعیت اجرایی و ترتیب Sprint جاری — ۱ ژانویه ۲۰۲۷
+
+> این بلوک، ترتیب و وضعیت جاری را مشخص می‌کند و Snapshotهای تاریخی پایین‌تر را حذف نمی‌کند. قبل از اقدام، SHA و CI از GitHub تازه‌خوانی شوند.
+
+- Develop HEAD مبنا: `a8920331ec54f18086e75b1f083e948d9598cd1b`.
+- PR #512/#368 تنها PR قبلی باز در زمان ممیزی است؛ head پس از اصلاح PHPStan `dea063e124e03b6e8097dc48a249bd2b4ac1a932` و CI مجدد هنوز در حال اجرا/صف است. Browser AbortError قبلی در Firefox همچنان باز است.
+- PR #513 برنامه آمادگی Production فاز اول را به‌صورت Draft اضافه می‌کند؛ تا PASS شدن CI و review ادغام نشود.
+
+## ترتیب اجرایی جدید
+
+1. #512/#368: تکمیل صورت‌حساب مشتری، رفع PHPStan و Firefox AbortError، exact-head CI؛ سپس UI و Export.
+2. #357: تکمیل Reorder و edge caseها.
+3. #378: پذیرش Staging نسخه هم‌تراز با fixture مصنوعی.
+4. #382: پذیرش Staging retry/idempotency دریافت.
+5. #269: workspace isolation و cleanup.
+6. #192: ماتریس E2E حیاتی، Firefox warm-profile، responsive/visual و سناریوهای باقی‌مانده.
+7. #33: Release/QC رسمی Staging، فقط پس از Preflight و approval دقیق.
+8. Sprint 1: cross-module financial reconciliation برای #508–#511، سپس #360/#362/#363/#366/#373/#376 و تکمیل #368.
+9. Sprint 2: #372 RBAC، #83/#97، #273 و UX/permission regression.
+10. Sprint 3: operational readiness، امنیت، backup/recovery، providerها و ماژول‌های انتخابی #369/#370/#358/#359 طبق دامنه فعال.
+
+## قواعد پذیرش
+
+- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ Staging Auth یا Local CI جایگزین behavioral QC نیست.
+- هر Issue فقط با معیار پذیرش خودش، exact-SHA CI، تست رگرسیون، شواهد و در صورت نیاز Staging verification بسته شود.
+- Production و `deploy/production` FROZEN / NO TOUCH؛ Staging publication فقط از package workflow رسمی و با Preflight/approval دقیق.
+- درصدهای کلی بدون denominator و وزن‌بندی رسمی منتشر نشوند؛ implementation، automated evidence، Staging acceptance و release readiness جدا گزارش شوند.
+
+**برنامه تفصیلی:** [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
+
+---
 # وضعیت جاری و اولویت Sprint — ۳۱ دسامبر ۲۰۲۶
 
 - Develop HEAD: `ef335c1a9fa484f7914a096a0c04239ff56c04a0` (ادغام PR #504).
