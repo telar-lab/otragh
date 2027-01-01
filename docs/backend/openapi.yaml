@@ -1246,6 +1246,51 @@ paths:
           description: Voided order and reversal summary (inventory + refund_method)
         '422':
           description: Already cancelled or voided
+  /admin/orders/{order}/refunds:
+    get:
+      summary: List completed refund events and refundable balance for an order
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Order refunds and paid/refunded/refundable summary
+    post:
+      summary: Record an independent completed refund for a paid order
+      parameters:
+        - name: order
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, tender, reason]
+              properties:
+                amount: { type: integer, minimum: 1 }
+                tender:
+                  type: string
+                  enum: [cash, pos, online, card_to_card, other]
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                reference: { type: string, nullable: true, maxLength: 128 }
+                notes: { type: string, nullable: true, maxLength: 1000 }
+                provider: { type: string, nullable: true, maxLength: 64 }
+                provider_ref: { type: string, nullable: true, maxLength: 128 }
+                payment_id: { type: integer, nullable: true }
+                refunded_at: { type: string, format: date-time, nullable: true }
+                idempotency_key: { type: string, nullable: true, maxLength: 128 }
+      responses:
+        '201':
+          description: Recorded or replayed refund plus updated summary; original Payment rows are not modified
+        '422':
+          description: No paid ledger, amount exceeds refundable balance, invalid payment link, or idempotency payload mismatch
   /admin/orders/{order}/invoice:
     get:
       summary: Printable invoice JSON or PDF

@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\CustomerReceiptAllocation;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Models\RegisterShift;
 use App\Models\User;
 use App\Models\ZReport;
@@ -149,6 +150,27 @@ final class ShiftService
                     $tender = 'other';
                 }
                 $collected[$tender] -= $amount;
+            }
+
+            // Independent refunds actually paid back during this shift reduce
+            // the matching tender and are reported as cash outflow.
+            $shiftRefunds = Refund::query()
+                ->where('status', 'completed')
+                ->where('refunded_at', '>=', $locked->opened_at)
+                ->where('refunded_at', '<=', $closedAt)
+                ->selectRaw('tender, SUM(amount) as refund_amount')
+                ->groupBy('tender')
+                ->pluck('refund_amount', 'tender');
+            foreach ($shiftRefunds as $tender => $amount) {
+                $refundAmount = (int) $amount;
+                $refunds += $refundAmount;
+                $bucket = match (strtolower((string) $tender)) {
+                    'cash' => 'cash',
+                    'pos' => 'pos',
+                    'online', 'card_to_card' => 'online',
+                    default => 'other',
+                };
+                $collected[$bucket] -= $refundAmount;
             }
 
             // Historical immediate cash/POS invoices without a paid ledger row

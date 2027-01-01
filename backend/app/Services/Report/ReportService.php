@@ -10,6 +10,7 @@ use App\Models\CustomerReceipt;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Models\ReportExport;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -110,14 +111,41 @@ final class ReportService
 
         $paidByMethod = array_filter($paidByMethod, static fn (int $amount): bool => $amount > 0);
 
+        // Refunds are separate negative cashflow events dated by refunded_at;
+        // they never rewrite the original paid ledger rows above.
+        $refundTotals = Refund::query()
+            ->where('status', 'completed')
+            ->whereBetween('refunded_at', [$from, $to])
+            ->selectRaw('tender, SUM(amount) as refund_amount')
+            ->groupBy('tender')
+            ->pluck('refund_amount', 'tender');
+
+        $refundsByTender = [];
+        $refundAmount = 0;
+        foreach ($refundTotals as $tender => $amount) {
+            $method = match (strtolower((string) $tender)) {
+                'cash' => 'cash',
+                'pos' => 'pos',
+                'online', 'card_to_card' => 'online',
+                default => 'unclassified',
+            };
+            $refundsByTender[$method] = ($refundsByTender[$method] ?? 0) + (int) $amount;
+            $refundAmount += (int) $amount;
+        }
+
+        $collectedAmount = array_sum($paidByMethod);
+
         $totals = [
             'orders_count' => (clone $query)->count(),
             'total_amount' => (int) (clone $query)->sum('total_amount'),
             'discount_amount' => (int) (clone $query)->sum('discount_amount'),
-            'paid_amount' => array_sum($paidByMethod),
+            'paid_amount' => $collectedAmount,
             'paid_by_method' => $paidByMethod,
-            'collected_amount' => array_sum($paidByMethod),
+            'collected_amount' => $collectedAmount,
             'collected_by_tender' => $paidByMethod,
+            'refund_amount' => $refundAmount,
+            'refunds_by_tender' => $refundsByTender,
+            'net_collected_amount' => $collectedAmount - $refundAmount,
         ];
 
         $driver = DB::connection()->getDriverName();
