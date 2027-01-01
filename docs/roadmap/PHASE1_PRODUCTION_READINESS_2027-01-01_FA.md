@@ -16,16 +16,26 @@ Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعی�
 
 مواردی مانند Multi-tenant SaaS، چندشعبه‌ای پیشرفته، AI Operations، اپلیکیشن Native، Microservices و COGS پیشرفته در مسیر توسعه بعدی‌اند؛ مگر اینکه در محصول فعال یا تعهدشده باشند. قابلیت ناقصِ در معرض کاربر باید تکمیل یا با Feature Flag/UX روشن غیرفعال شود.
 
-## 3. مبنای جاری
+## 3. مبنای جاری در 2027-01-01
 
-- `main`: `6667cbd6a646752f4693eef88d5e6910615ce863` (protected=false).\n- `develop`: `a8920331ec54f18086e75b1f083e948d9598cd1b` (protected=false).\n- `deploy/frontend`: `eaf49a524fa6bbfb6c2e0cd4daf842338d518150` (protected=false).
-- `deploy/staging`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`؛ نسخه قدیمی و Diverged. فقط مسیر رسمی package workflow مجاز است؛ merge تاریخچه ممنوع.
-- `main`: آخرین SHA شناخته‌شده `6667cbd6a646752f4693eef88d5e6910615ce863`؛ پیش از هر اقدام دوباره بررسی شود.
-- `deploy/production`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` (protected=false)؛ FROZEN / NO TOUCH.
-- `deploy/frontend`: شاخه canonical/artifact؛ در cPanel فعلی SPA همراه Backend package منتشر می‌شود و Runtime مستقل Frontend تأیید نشده.
-- دو Workflow اصلی Backend Quality و Local Admin SPA Browser E2E روی Develop HEAD جاری موفق‌اند.
-- PR #512 تنها code PR باز در Snapshot اولیه بود؛ PR #513 شاخه مستندات همین برنامه است. PR #512 head جاری پس از اصلاح PHPStan و legacy net balance: `2b411f8e40cf844d72931e5e27736497e3232b15`؛ Backend Quality و Browser E2E در حال اجرا هستند. Firefox `AbortError` از اجرای قبلی هنوز باید روی head نهایی revalidate شود.
+| شاخه Canonical | HEAD | Protected |
+|---|---|---|
+| main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
+| develop | a8920331ec54f18086e75b1f083e948d9598cd1b | false |
+| deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
+| deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
+| deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 
+تمام پنج شاخه در GitHub protected=false هستند؛ کنترل PR/review/CI در وضعیت فعلی دستی و جبرانی است، نه platform-enforced. SHAها Snapshot هستند و پیش از هر اقدام باید دوباره خوانده شوند.
+
+- Develop SHA فعلی در Snapshot: a8920331ec54f18086e75b1f083e948d9598cd1b؛ Backend Quality و Local Admin SPA Browser E2E هر دو PASS.
+- deploy/staging و deploy/production هر دو روی 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 هستند؛ Staging قدیمی و Diverged است. انتشار فقط از مسیر package workflow رسمی؛ merge تاریخچه ممنوع.
+- PR #512 / Issue #368: آخرین head شناخته‌شده 2dac77790490c23f4fd93ab54dd1564b8b83e066؛ Backend Quality و Browser E2E روی exact head در حال اجرا/صف هستند. PHPStan و دو نقص مالی اصلاح شده‌اند؛ Firefox AbortError قبلی هنوز باید revalidate شود.
+- PR #513: برنامه فاز اول و همگام‌سازی مستندات/Governance؛ CI exact-head پس از آخرین commit باید PASS شود.
+- PR #32 همچنان BLOCKED — DO NOT MERGE تا ممیزی کامل divergence و تصمیم مستقل.
+- Engineering System: Approved baseline v1.0.0 (untagged) با SHA 66d6cc02784a8145c165dcae26908dd74da2dedc؛ current effective main HEAD در زمان ممیزی 584fd058583c9cb16449302694009cc468d05386 و POL-20 v1.0.0 effective. Skillهای مرتبط v1.0.0 و SHA هر فایل در docs/engineering/PROJECT_PROFILE_FA.md ثبت شده‌اند.
+- Cron live schedule، Runtime identity و backup restore drill: NOT VERIFIED.
+- Production و deploy/production: FROZEN / NO TOUCH؛ هیچ Staging dispatch، Migration، پرداخت/Refund واقعی، SMS واقعی یا Production action در این Snapshot انجام نشده است.
 ## 4. نقشه اجرا
 
 ### Gate 0 — Baseline و کنترل جریان
