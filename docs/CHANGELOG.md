@@ -1,3 +1,14 @@
+# Changelog — وضعیت مرجع 2027-01-01
+
+## 2027-01-01 — برنامه اجرایی آمادگی Production فاز اول
+
+- سند مرجع اجرای فاز اول در `docs/roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md` اضافه شد.
+- Backlog موجود حفظ و Sprintها بر اساس dependency و شواهد جاری بازتنظیم شدند؛ روش اجرا Kanban سبک با WIP محدود است.
+- دامنه فاز اول از قابلیت‌های توسعه بعدی مانند Multi-tenant، AI، Native App، COGS پیشرفته و حسابداری جامع تفکیک شد.
+- گیت‌های Sprint 0 تا Sprint 3، Release Candidate، Staging behavioral QC و مجوز مستقل Production تعریف شدند.
+- این تغییر مستنداتی است؛ هیچ کد محصول، Cron، Secret، Runtime، دیتابیس، Staging یا Production تغییر نکرد.
+
+---
 # Changelog — وضعیت مرجع 2026-12-31
 
 ### Issue #376 (بخش اول) — دفتر مستقل Refund و تفکیک ابطال از برگشت وجه
