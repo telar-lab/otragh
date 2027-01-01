@@ -157,6 +157,8 @@ class AdminCustomerScopedProjectionTest extends TestCase
                 ->getJson('/api/v1/admin/customers/'.$customer->id.'/marketing-consent')
                 ->assertOk()
                 ->assertJsonPath('data.customer.id', $customer->id)
+                ->assertJsonPath('data.customer.name', 'Synthetic Consent Customer')
+                ->assertJsonPath('data.customer.phone', '09123456780')
                 ->assertJsonPath('data.marketing_consent.status', 'current')
                 ->assertJsonPath('data.marketing_consent.is_current', true)
                 ->assertJsonPath('data.marketing_consent.document_version', $consent->document_version)
@@ -197,7 +199,9 @@ class AdminCustomerScopedProjectionTest extends TestCase
             ->getJson('/api/v1/admin/customers/'.$customer->id.'/marketing-consent')
             ->assertOk()
             ->assertJsonPath('data.marketing_consent.status', 'withdrawn')
-            ->assertJsonPath('data.marketing_consent.is_current', false);
+            ->assertJsonPath('data.marketing_consent.is_current', false)
+            ->assertJsonMissingPath('data.customer.name')
+            ->assertJsonMissingPath('data.customer.phone');
     }
 
     public function test_legacy_consent_list_is_business_scoped_permission_gated_and_redacted(): void
@@ -219,6 +223,15 @@ class AdminCustomerScopedProjectionTest extends TestCase
             'user_agent' => 'synthetic-list-agent',
         ])->save();
         $otherConsent->forceFill(['ip_address' => '203.0.113.13'])->save();
+
+        \\App\\Models\\CustomerConsent::query()->create([
+            'customer_id' => $customer->id,
+            'document_type' => 'privacy',
+            'document_version' => 1,
+            'content_hash' => str_repeat('a', 64),
+            'accepted_at' => now('UTC'),
+            'source' => 'profile',
+        ]);
 
         $this->actingAs($manager)
             ->withHeader('X-Business-Id', (string) $business->id)
