@@ -104,3 +104,13 @@ Canonical repository: telar-lab/engineering-system.
 - Current Runtime identity and exact deployed package: must be revalidated before Staging QC.
 - RBAC completion and negative permission evidence: pending Issue #372.
 - Staging Release Candidate and full behavioral QC: pending Issues #33/#192.
+
+
+## 10. Company Project Operations — POL-21 (2027-01-01)
+
+- Company standard: [POL-21 v1.0.0](https://github.com/telar-lab/engineering-system/blob/main/docs/34-project-operations-management.md), merged and effective.
+- Company Portfolio record: https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b.
+- GitHub Project execution board: NOT CREATED / NOT VERIFIED; central adoption tracker: https://github.com/telar-lab/engineering-system/issues/58.
+- GitHub Issues/PRs/Actions remain the canonical execution and evidence sources. Notion is a portfolio/continuity view and must not duplicate technical tasks.
+- Company default cadence: weekly planning and two-week Iteration Review. Otragh's project-specific WIP=1 and serial execution rule is stricter and remains controlling.
+- Daily async updates belong on the active Issue/PR; report observable outcome, next step and blocker.
