@@ -25,24 +25,24 @@ class BusinessCapabilityManifestTest extends TestCase
         $this->membership($admin, $firstBusiness, 'manager');
         $this->membership($admin, $secondBusiness, 'marketing');
 
-        $this->actingAs($admin)
+        $firstResponse = $this->actingAs($admin)
             ->withHeader('X-Business-Id', (string) $firstBusiness->id)
-            ->getJson('/api/v1/admin/capabilities')
-            ->assertOk()
+            ->getJson('/api/v1/admin/capabilities');
+        $firstResponse->assertOk()
             ->assertJsonPath('data.version', 1)
             ->assertJsonPath('data.business_id', $firstBusiness->id)
-            ->assertJsonPath('data.roles', ['manager'])
-            ->assertJsonFragment(['customers.support.view'])
-            ->assertJsonMissing(['marketing.campaigns.send']);
+            ->assertJsonPath('data.roles', ['manager']);
+        $this->assertContains('customers.support.view', $firstResponse->json('data.permissions'));
+        $this->assertNotContains('marketing.campaigns.send', $firstResponse->json('data.permissions'));
 
-        $this->actingAs($admin)
+        $secondResponse = $this->actingAs($admin)
             ->withHeader('X-Business-Id', (string) $secondBusiness->id)
-            ->getJson('/api/v1/admin/capabilities')
-            ->assertOk()
+            ->getJson('/api/v1/admin/capabilities');
+        $secondResponse->assertOk()
             ->assertJsonPath('data.business_id', $secondBusiness->id)
-            ->assertJsonPath('data.roles', ['marketing'])
-            ->assertJsonFragment(['marketing.campaigns.send'])
-            ->assertJsonMissing(['customers.support.view']);
+            ->assertJsonPath('data.roles', ['marketing']);
+        $this->assertContains('marketing.campaigns.send', $secondResponse->json('data.permissions'));
+        $this->assertNotContains('customers.support.view', $secondResponse->json('data.permissions'));
     }
 
     public function test_manifest_fails_closed_for_missing_invalid_or_inactive_business_context(): void
@@ -125,13 +125,13 @@ class BusinessCapabilityManifestTest extends TestCase
         $membership->roles()->attach($unknownRole->id);
 
         $this->assertFalse($membership->fresh()->hasPermission('settings.security.manage'));
+        $this->assertFalse($membership->fresh()->hasPermission('unknown.permission'));
 
-        $this->actingAs($admin)
+        $response = $this->actingAs($admin)
             ->withHeader('X-Business-Id', (string) $business->id)
-            ->getJson('/api/v1/admin/capabilities')
-            ->assertOk()
-            ->assertJsonPath('data.roles', ['manager'])
-            ->assertJsonMissing(['settings.security.manage']);
+            ->getJson('/api/v1/admin/capabilities');
+        $response->assertOk()->assertJsonPath('data.roles', ['manager']);
+        $this->assertNotContains('settings.security.manage', $response->json('data.permissions'));
     }
 
     private function business(string $code, string $status = 'active'): Business
