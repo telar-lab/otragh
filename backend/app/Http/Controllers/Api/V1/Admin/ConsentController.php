@@ -14,8 +14,8 @@ final class ConsentController extends Controller
 {
     /**
      * Business-scoped, redacted marketing-consent history.
-     * Raw legal evidence (IP, user-agent and content hash) is restricted to
-     * dedicated legal/audit workflows and is not exposed by this projection.
+     * Raw legal evidence (IP, user-agent and content hash) is intentionally omitted;
+     * any future legal/audit view must have a separate explicit permission.
      */
     public function index(Request $request): JsonResponse
     {
