@@ -122,5 +122,5 @@ Canonical repository: telar-lab/engineering-system.
 - POL-20 v1.1.0 file SHA: de2aa6a203c32404288ffc61fc7a0240ba5c7e67.
 - ACDP-01 v1.0.0 file SHA: bc8397f88542a980b5a0e93bc3b63091699a4067.
 - Mandatory agent-operating-protocol Skill v1.1.0 file SHA: 2618914b10374c71bfc020b2a96562df57b360f2.
-- Local adoption is proposed in the current ACDP documentation PR; it is not complete until exact-head Documentation Quality, merge and post-merge verification succeed.
+- Local adoption merged via [PR #521](https://github.com/telar-lab/otragh/pull/521) to develop at 9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d. Exact-head full quality run #53160710868 and post-merge run #53161212368 both PASS. The workflow verified GitHub-hosted runner policy, secrets gate, frontend type-check/unit/build, backend quality, ephemeral MySQL, five MySQL/InnoDB concurrency/session gates and production dependency audit. This confirms ACDP documentation adoption only; overall conformance audit and product lifecycle gates remain separate.
 - Immutable approved baseline v1.0.0 remains 66d6cc02784a8145c165dcae26908dd74da2dedc; the current main SHA above is a live operating reference, not a tagged release.
