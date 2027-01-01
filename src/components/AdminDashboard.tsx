@@ -102,6 +102,7 @@ import { buildAdminReorderContext, reconcileReorderOptionSelection } from '../ap
 import { mapApiMenuItem } from '../api/mappers';
 import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
 import { CustomerStatementPanel } from './CustomerStatementPanel';
+import { OrderRefundPanel } from './OrderRefundPanel';
 import {
   createAdminOrder,
   fetchAdminOrder,
@@ -3104,7 +3105,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleVoidOrder = async (order: Order) => {
     if (order.status === 'voided') return;
-    if (!confirm(`فاکتور شماره ${order.orderNumber} باطل شود؟ سوابق آن حذف نخواهد شد.`)) return;
+    if (!confirm(`فاکتور شماره ${order.orderNumber} باطل شود؟ سوابق آن حذف نخواهد شد. توجه: ابطال فاکتور به معنی برگشت وجه نیست و هیچ پولی به مشتری منتقل نمی‌کند. در صورت انجام برگشت واقعی وجه، سند آن باید جداگانه در بخش «برگشت وجه واقعی» ثبت شود.`)) return;
 
     try {
       recordLocalMutation();
@@ -10109,6 +10110,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Scrollable Main Content */}
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {isApiConnected && (
+                <OrderRefundPanel orderId={editingOrder.id} displayUnit={displayUnit} />
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 {/* Right panel: Current items in order */}

@@ -2293,6 +2293,10 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
 
     const persistedOrderPayload = await adminApi(page, 'GET', '/api/v1/admin/orders/' + orderId);
     const persistedOrder = persistedOrderPayload?.order ?? persistedOrderPayload;
+    const persistedOrderNumber = String(persistedOrder?.order_number ?? '');
+    if (!persistedOrderNumber) {
+      throw new Error(browserName + ': persisted POS UI invoice did not expose its order number.');
+    }
     const persistedItem = (persistedOrder?.items ?? []).find((item) => Number(item.menu_item_id) === itemId);
     if (
       Number(persistedOrder?.customer_id) !== customerId
@@ -2387,6 +2391,30 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
     if (await page.locator(POS_WORKSPACE_TAB_SELECTOR).count() !== 0) {
       throw new Error(browserName + ': POS test cleanup left workspace tabs open.');
     }
+
+    // Verify the Refund panel is discoverable from invoice administration and
+    // refuses to record a refund when the synthetic invoice has no paid ledger row.
+    const salesHistoryNavigation = page.getByRole('navigation').first().getByRole('button', {
+      name: 'سوابق و فیلتر فروش',
+      exact: true,
+    });
+    await salesHistoryNavigation.click();
+    const persistedOrderNumberFa = persistedOrderNumber.replace(/\\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+    const refundTestOrderRow = page.locator('tr').filter({
+      hasText: new RegExp(persistedOrderNumber + '|' + persistedOrderNumberFa),
+    }).first();
+    await refundTestOrderRow.waitFor({ state: 'visible', timeout: 20000 });
+    await refundTestOrderRow.getByRole('button', { name: 'ویرایش', exact: true }).click();
+    const refundPanel = page.locator('section[aria-label="مدیریت برگشت وجه"]');
+    await refundPanel.waitFor({ state: 'visible', timeout: 15000 });
+    await refundPanel.getByText('برای این فاکتور وصول قطعی ثبت نشده است؛ امکان ثبت برگشت وجه وجود ندارد.', { exact: true }).waitFor({
+      state: 'visible',
+      timeout: 10000,
+    });
+    if (await refundPanel.getByRole('button', { name: 'ثبت سند برگشت وجه انجام‌شده', exact: true }).count() !== 0) {
+      throw new Error(browserName + ': unpaid synthetic invoice exposed a completed-refund submission action.');
+    }
+    await page.locator('div.fixed.inset-0').last().getByRole('button').first().click();
 
     console.log(JSON.stringify({
       browser: browserName,
