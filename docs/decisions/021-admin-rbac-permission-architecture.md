@@ -336,10 +336,11 @@ The existing broad Admin endpoints return full customer/order resources and must
 
 Manager has `customers.support.view` but not `marketing.consent.view`; Marketing has `marketing.consent.view` but not `customers.support.view`; Customer Service has both; Cashier has only `customers.pos_lookup.view`. Every route requires an active, activated, non-suspended membership and explicit business context. Cross-business, archived and legacy-null records are excluded.
 
-**Still proposed, not implemented:**
+**Implemented order projection slices — PR #527 (2027-01-01; exact-head CI PASS, merge/post-merge pending):**
 
-- `GET /orders/current-shift` → `orders.current_shift.view` (assigned open register/current shift only).
-- `GET /orders/support` → `orders.support.view` (support-safe order state and fulfillment context only).
-- `GET /orders/fulfilment` → `orders.fulfilment.view` (items, preparation and delivery data only; no payment/receipt/balance fields).
+- `GET /orders/support` → `orders.support.view`: business-scoped paginated order state, safe customer identity/contact and item labels/quantities. No totals, payment/receipt/balance, delivery address, internal notes or consent fields.
+- `GET /orders/fulfilment` → `orders.fulfilment.view`: business-scoped paginated item/option labels and quantities, preparation/delivery type/date/slot/packaging, and a strict allow-list of delivery snapshot fields. No amounts, payments, receipts, balances, customer dossier or internal notes. Arbitrary snapshot keys are never serialized.
+- Both endpoints require active, activated, non-suspended business membership and the exact permission. Queries use `Order::forBusiness()`, require the related customer to belong to the same business and exclude archived customers.
+- `GET /orders/current-shift` remains **not implemented**: Order/RegisterShift lack explicit, reliable register assignment. Never infer register from current time, UI selection or global defaults.
 
-These customer projection slices do not complete RBAC, do not migrate existing broad customer/order endpoints, and do not authorize legacy Admin users without explicit membership. Existing broad customer/order endpoints remain restricted to their broad permissions.
+These are narrow read projections only. They do not complete RBAC, do not migrate broad existing Admin order endpoints, and do not authorize legacy Admin users without explicit membership.

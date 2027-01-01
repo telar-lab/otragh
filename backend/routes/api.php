@@ -239,6 +239,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/retention-policy', [AdminRetentionPolicyController::class, 'show']);
             Route::patch('/retention-policy', [AdminRetentionPolicyController::class, 'update']);
 
+            Route::middleware('business.permission:orders.support.view')->get('/orders/support', [AdminOrderController::class, 'support']);
+            Route::middleware('business.permission:orders.fulfilment.view')->get('/orders/fulfilment', [AdminOrderController::class, 'fulfilment']);
             Route::post('/orders', [AdminOrderController::class, 'store']);
             Route::get('/orders/summary', [AdminOrderController::class, 'summary']);
             Route::get('/orders', [AdminOrderController::class, 'index']);

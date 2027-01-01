@@ -231,6 +231,135 @@ final class OrderController extends Controller
         return [$end ? '<=' : '>=', $date->utc()];
     }
 
+    /**
+     * Customer-support-safe order projection. This is deliberately separate
+     * from the broad AdminOrderResource and contains no financial or delivery PII.
+     */
+    public function support(Request $request): JsonResponse
+    {
+        $businessId = (int) $request->attributes->get('business_id');
+        if ($businessId < 1) {
+            abort(403);
+        }
+
+        $validated = $request->validate(['per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $perPage = (int) ($validated['per_page'] ?? 25);
+        $orders = Order::query()
+            ->forBusiness($businessId)
+            ->whereHas('customer', static fn (Builder $query) => $query->whereNull('archived_at'))
+            ->with([
+                'customer:id,name,normalized_phone',
+                'items:id,order_id,name,unit,quantity,sort_order',
+            ])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return ApiResponse::success(
+            $orders->getCollection()->map(static fn (Order $order): array => [
+                'id' => (int) $order->id,
+                'order_number' => $order->order_number,
+                'status' => $order->status->value,
+                'order_type' => $order->order_type->value,
+                'created_at' => $order->created_at?->toIso8601String(),
+                'estimated_ready_at' => $order->estimated_ready_at?->toIso8601String(),
+                'delivery_date' => $order->delivery_date?->toDateString(),
+                'delivery_slot_id' => $order->delivery_slot_id,
+                'delivery_type' => $order->delivery_type,
+                'customer' => [
+                    'id' => (int) $order->customer->id,
+                    'name' => $order->customer->name,
+                    'phone' => $order->customer->normalized_phone,
+                ],
+                'items' => $order->items->map(static fn ($item): array => [
+                    'id' => (int) $item->id,
+                    'name' => $item->name,
+                    'unit' => $item->unit->value,
+                    'quantity' => (string) $item->quantity,
+                ])->values()->all(),
+            ])->values()->all(),
+            [
+                'page' => $orders->currentPage(),
+                'per_page' => $orders->perPage(),
+                'total' => $orders->total(),
+                'last_page' => $orders->lastPage(),
+            ],
+        );
+    }
+
+    /**
+     * Fulfilment-only projection. Delivery snapshot fields are explicitly
+     * allow-listed; arbitrary snapshot keys and all financial/customer dossier
+     * fields are excluded.
+     */
+    public function fulfilment(Request $request): JsonResponse
+    {
+        $businessId = (int) $request->attributes->get('business_id');
+        if ($businessId < 1) {
+            abort(403);
+        }
+
+        $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
+        $orders = Order::query()
+            ->forBusiness($businessId)
+            ->whereHas('customer', static fn (Builder $query) => $query->whereNull('archived_at'))
+            ->with([
+                'items' => static fn ($query) => $query
+                    ->select(['id', 'order_id', 'name', 'unit', 'quantity', 'sort_order'])
+                    ->with(['options:id,order_item_id,option_name,value_name,quantity'])
+                    ->orderBy('sort_order')
+                    ->orderBy('id'),
+            ])
+            ->orderBy('delivery_date')
+            ->orderBy('delivery_slot_id')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->paginate($perPage);
+
+        return ApiResponse::success(
+            $orders->getCollection()->map(static function (Order $order): array {
+                $snapshot = is_array($order->delivery_address_snapshot) ? $order->delivery_address_snapshot : [];
+                $address = array_filter([
+                    'label' => $snapshot['label'] ?? null,
+                    'recipient_name' => $snapshot['recipient_name'] ?? null,
+                    'recipient_phone' => $snapshot['recipient_phone'] ?? null,
+                    'address_line' => $snapshot['address_line'] ?? null,
+                    'postal_code' => $snapshot['postal_code'] ?? null,
+                ], static fn ($value): bool => $value !== null && $value !== '');
+
+                return [
+                    'id' => (int) $order->id,
+                    'order_number' => $order->order_number,
+                    'status' => $order->status->value,
+                    'order_type' => $order->order_type->value,
+                    'estimated_ready_at' => $order->estimated_ready_at?->toIso8601String(),
+                    'delivery_date' => $order->delivery_date?->toDateString(),
+                    'delivery_slot_id' => $order->delivery_slot_id,
+                    'delivery_type' => $order->delivery_type,
+                    'packaging_type' => $order->packaging_type,
+                    'delivery_address' => $address,
+                    'items' => $order->items->map(static fn ($item): array => [
+                        'id' => (int) $item->id,
+                        'name' => $item->name,
+                        'unit' => $item->unit->value,
+                        'quantity' => (string) $item->quantity,
+                        'options' => $item->options->map(static fn ($option): array => [
+                            'option_name' => $option->option_name,
+                            'value_name' => $option->value_name,
+                            'quantity' => (int) $option->quantity,
+                        ])->values()->all(),
+                    ])->values()->all(),
+                ];
+            })->values()->all(),
+            [
+                'page' => $orders->currentPage(),
+                'per_page' => $orders->perPage(),
+                'total' => $orders->total(),
+                'last_page' => $orders->lastPage(),
+            ],
+        );
+    }
+
     public function show(Order $order): JsonResponse
     {
         $this->authorize('view', $order);
