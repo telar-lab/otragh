@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Enums\LegalDocumentType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ArchiveCustomerRequest;
 use App\Http\Requests\Admin\MergeCustomerRequest;
@@ -10,7 +11,9 @@ use App\Http\Requests\Admin\UpdateCustomerRequest;
 use App\Http\Resources\Admin\CustomerResource;
 use App\Http\Resources\AdminOrderResource;
 use App\Models\Customer;
+use App\Models\CustomerConsent;
 use App\Services\Customer\AdminCustomerService;
+use App\Services\Legal\MarketingConsentService;
 use App\Support\ApiResponse;
 use App\Support\CustomerSearchNormalizer;
 use Illuminate\Http\JsonResponse;
