@@ -2,7 +2,7 @@
 
 ### Issue #368 (بخش Backend) — صورت‌حساب یکپارچه مشتری با گردش مانده
 - endpoint جدید فقط‌خواندنی `GET /api/v1/admin/customers/{customer}/statement` اضافه شد؛ سرویس `CustomerStatementService` رویدادها را فقط از ردیف‌های immutable دفترکل می‌سازد: فاکتور فعال (بدهکار)، دریافت دستی (بستانکار)، برگشت دریافت (بدهکار)، پرداخت بدون رسید (بستانکار) و Refund کامل (بدهکار). تخصیص رسید دوباره شمرده نمی‌شود.
-- مانده ابتدای بازه، جمع بدهکار/بستانکار، مانده جاری هر رویداد و مانده پایان بازه محاسبه می‌شود؛ `net_balance = order_value + refunded_amount - paid_amount - customer_credit` با جمع رویدادها و `CustomerFinancialSummary` تطبیق دارد.
+- مانده ابتدای بازه، جمع بدهکار/بستانکار، مانده جاری هر رویداد و مانده پایان بازه محاسبه می‌شود؛ `net_balance = order_value - legacy_unreconciled_amount + refunded_amount - paid_amount - customer_credit` با جمع رویدادها و `CustomerFinancialSummary` تطبیق دارد.
 - فیلتر `from`/`to` با مرز روز تقویمی Asia/Tehran (شامل مرزها)، `event_type`، `status`، `document` و صفحه‌بندی (`per_page` حداکثر 100) اضافه شد؛ legacy unreconciled جدا از مانده برگردانده می‌شود.
 - تست‌ها: `backend/tests/Feature/Admin/CustomerStatementTest.php` (۷ سناریو شامل مرز نیمه‌شب تهران، تخصیص/اعتبار، برگشت رسید و Refund، legacy، فیلتر و صفحه‌بندی، دسترسی و ایزولاسیون مشتری). UI تب صورت‌حساب و خروجی PDF/Excel در ادامهٔ #368 انجام می‌شود؛ تأیید Staging منتظر #33 است.
 
