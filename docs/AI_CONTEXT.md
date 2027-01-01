@@ -2045,3 +2045,15 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - #357 remains OPEN for deterministic stale-version/concurrent catalog conflict acceptance; archived-customer/catalog-race slice is implemented and green. #378 remains pending Staging acceptance, separately gated by #33.
 - The post-merge full Browser E2E on latest product-code head 8319bbb passed in Chromium and Firefox, so the prior Firefox AbortError is currently not reproduced. Its original root cause remains unproven; do not weaken the uncaught-page-error guard.
 - No Staging release/migration/business-payment mutation, real SMS or Production operation was part of PR #487's local test gates. Production remains FROZEN / NO TOUCH.
+
+
+## ACDP-01 — توسعه خودگردان و پیوسته (2027-01-01)
+
+مرجع مرکزی: [ACDP](https://github.com/telar-lab/engineering-system/blob/main/docs/35-autonomous-continuous-development.md)، ذیل [POL-20 v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/docs/31-agent-operating-and-api-efficiency.md).
+
+- پس از هر کار، صف زنده Issueها/PRها و وابستگی‌ها را بازخوانی کن و کار بعدی Ready را انتخاب کن؛ پایان یک Issue یا PR پایان مأموریت نیست.
+- قاعده محلی Otragh یعنی WIP=1 و اجرای ترتیبی حفظ می‌شود؛ ACDP مجوز اجرای موازی چند کار اصلی نمی‌دهد.
+- از Issue/PR تکراری و شکستن مصنوعی کار به PRهای متعدد خودداری کن.
+- موانع را ثبت کن و کارهای مستقل مجاز را ادامه بده.
+- در مرز واقعی نشست، Handoff دقیق و قابل بازیابی با SHA، وضعیت کار، تست‌ها، صف بعدی و گیت‌های انسانی بنویس.
+- ACDP اجرای پس‌زمینه، اختیار Production، تغییر داده واقعی یا عبور از مجوزهای پروژه را ایجاد نمی‌کند.
