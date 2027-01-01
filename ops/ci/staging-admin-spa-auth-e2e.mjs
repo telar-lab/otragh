@@ -2256,6 +2256,23 @@ async function verifyAdminPosUiInvoiceCreation(page, browserName) {
       throw new Error(browserName + ': POS UI invoice response did not contain a valid order ID.');
     }
 
+    // The Playwright response waiter resolves when the HTTP response arrives,
+    // before React's submit handler has necessarily completed its post-success
+    // state reset and draft cleanup. Wait for the storage invariant rather than
+    // racing the event handler (Firefox is especially likely to expose this).
+    await page.waitForFunction((adminUserId) => {
+      const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
+      const submittedKey = `${baseKey}:pos-2`;
+      const otherRaw = window.sessionStorage.getItem(baseKey);
+      let otherDraft = null;
+      try { otherDraft = otherRaw ? JSON.parse(otherRaw) : null; } catch { return false; }
+      return window.sessionStorage.getItem(submittedKey) === null
+        && otherRaw !== null
+        && Array.isArray(otherDraft?.items)
+        && otherDraft.items.length === 1
+        && Number(otherDraft.items[0]?.quantity) === 2;
+    }, adminUserId, { timeout: 10000 });
+
     const draftKeysAfterSubmit = await page.evaluate((adminUserId) => {
       const baseKey = `otragh:admin:pos-draft:v1:${encodeURIComponent(adminUserId)}`;
       const activeKey = `${baseKey}:pos-2`;
@@ -3714,6 +3731,18 @@ async function runBrowser(name, browserType) {
     }
   };
 
+  page.on('requestfailed', (request) => {
+    let pathname = '';
+    try { pathname = new URL(request.url()).pathname; } catch { return; }
+    if (pathname === '/api/v1/admin/customers') {
+      console.log(JSON.stringify({
+        browser: name,
+        scenario: 'admin-customers-request-failed',
+        method: request.method(),
+        failure: request.failure()?.errorText || 'request-failed',
+      }));
+    }
+  });
   page.on('pageerror', (error) => {
     pageErrors.push(error.message.slice(0, 240));
     pageErrorDetails.push({
