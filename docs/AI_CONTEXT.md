@@ -2114,3 +2114,15 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - تکمیل exact-head CI و second-pass review برای PR #528، سپس merge به Develop و post-merge CI.
 - پس از آن ادامه route/service permission enforcement و بررسی controlled legacy Admin compatibility تحت Issue #372. Owner identity از روی داده حدس زده نمی‌شود و bootstrap همچنان اجرا نشده است.
 - Production و `deploy/production` همچنان FROZEN / NO TOUCH؛ Staging فقط طبق Preflight و Runbook.
+
+
+## ACDP-01 — وضعیت زنده پس از ادغام PR #528 — 2027-01-01
+
+- PR #528 ادغام شد: https://github.com/telar-lab/otragh/pull/528
+- Develop / merge SHA: `199cea6ede2d356cb224952e8918a61ffd86beb6`.
+- Exact PR head `264e0d1726570983b242bf76880f21978854efaa`: Backend Quality #53197226210 PASS (565 tests / 3,847 assertions؛ Pint/PHPStan، typecheck/unit/build، migrations، secret scan، MySQL/InnoDB idempotency/concurrency/session gates و dependency audit)؛ Browser E2E #53197226247 PASS در Chromium و Firefox، full profile و صفر independent failure.
+- Second-pass review #6585958539 روی exact head ثبت شد و finding مسدودکننده نداشت.
+- Post-merge Backend Quality #53197859985 و Browser E2E #53197859906 در زمان این Snapshot در حال اجرا هستند؛ تا PASS آن‌ها ادغام از نظر post-merge تأیید نهایی ندارد.
+- Manifest فقط عضویت فعال کسب‌وکار صریح را نمایش می‌دهد. schema version=1؛ role و permission ناشناخته fail-closed؛ هنوز به SPA متصل نیست و branch/register scope را پوشش نمی‌دهد.
+- Issue #372 همچنان OPEN است. هیچ Owner bootstrap، legacy mapping، migration/backfill، Staging deployment/acceptance، Production action یا عملیات واقعی پرداخت/SMS انجام نشده است.
+- گام بعد: post-merge gates را تکمیل کن؛ سپس endpoint/service enforcement و controlled compatibility rollout را از Issue #372 ادامه بده.
