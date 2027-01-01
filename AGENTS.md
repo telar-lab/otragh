@@ -237,3 +237,16 @@ PR #196 is merged to `develop` at `bd2a84174ffdfba777d94234275f8999a88b0e72`. Po
 - برنامه‌ریزی شرکت هفتگی و Iteration پایه دوهفته‌ای است؛ قاعده پروژه Otragh یعنی WIP=1 و اجرای ترتیبی سخت‌گیرانه‌تر است و بدون تصمیم مستند جایگزین نمی‌شود.
 - هر روز، Issue فعال باید خروجی قابل مشاهده، گام بعدی و Blocker را ثبت کند. از Issueهای موازی یا کپی تسک‌ها در Notion خودداری کنید.
 - Statusها و درصد پیشرفت باید مبتنی بر معیار پذیرش و Evidence باشند. Merge یا CI PASS به‌تنهایی به معنی Staging acceptance، Release یا Production readiness نیست.
+
+
+
+## ۱۷) توسعه خودگردان و پیوسته — ACDP-01 / POL-20 v1.1.0 (2027-01-01)
+
+- پروتکل مرکزی: [ACDP — Autonomous Continuous Development](https://github.com/telar-lab/engineering-system/blob/main/docs/35-autonomous-continuous-development.md).
+- استاندارد عامل: [POL-20 v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/docs/31-agent-operating-and-api-efficiency.md) و [agent-operating-protocol Skill v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/skills/agent-operating-protocol/SKILL.md).
+- پس از تعیین تکلیف هر Issue/PR/Sprint، صف زنده را دوباره بررسی کن و کار بعدی Ready و بدون مانع را انتخاب کن؛ منتظر پیام تکراری «ادامه بده» نمان.
+- قانون Otragh یعنی WIP=1 و اجرای ترتیبی سخت‌گیرانه‌تر از cadence شرکت است و همچنان حاکم می‌ماند: فقط یک Issue اصلی فعال؛ کارهای CI/مستندسازی فقط اگر مستقیماً برای همان تحویل لازم‌اند.
+- با تکمیل یک Issue، صرفاً به‌دلیل بستن آن متوقف نشو؛ Issue بعدی را از Roadmap/Backlog مصوب انتخاب کن، اما کار اصلی موازی نساز و وابستگی‌ها را دور نزن.
+- اگر یک کار Blocked است، علت و شرط رفع را ثبت کن و فقط کارهای مجاز و مستقل را ادامه بده؛ WIP=1 برای کار اصلی حفظ شود.
+- در هر نشست، کار را تا پایان ظرفیت واقعی ابزار/نشست یا نبود کار Ready ادامه بده. پیش از محدودیت نشست، Handoff را با Base/Head SHA، Issue/PR، تست‌ها، Blockerها و Next Safe Action به‌روز کن. اجرای پس‌زمینه یا نامحدود ادعا نکن.
+- این پروتکل هیچ مجوز جدیدی برای Production، انتشار، Staging خارج از Runbook، پرداخت/SMS واقعی، DB write، Cron/env/Secret/Access یا تغییر شاخه‌های Production ایجاد نمی‌کند. مرزهای همین AGENTS و Project Profile مقدم‌اند.

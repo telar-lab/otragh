@@ -40,3 +40,12 @@
 - وضعیت‌های Implemented، Validated، Merged، Released، Deployed و Staging Verified جدا هستند.
 - Secret، OTP، Cookie، Token، داده واقعی مشتری و خروجی حساس در مستندات ممنوع است.
 - اگر وضعیت زنده قابل‌تأیید نیست، NOT VERIFIED ثبت شود.
+
+
+## Autonomous Continuous Development — ACDP-01
+
+- Central protocol: [ACDP-01](https://github.com/telar-lab/engineering-system/blob/main/docs/35-autonomous-continuous-development.md).
+- Central operating standard: [POL-20 v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/docs/31-agent-operating-and-api-efficiency.md).
+- The active agent re-checks the live work queue after each completed Issue/PR/Sprint and continues with the next Ready item; do not wait for a repeated owner prompt.
+- Otragh's WIP=1 serial-delivery rule remains stricter and controlling.
+- Checkpoint and resume through exact-SHA handoff; no background execution is implied.

@@ -32,7 +32,8 @@
 | UX-05 Responsive matrix | PARTIAL | Browser E2E and UI docs | complete viewport evidence |
 | UX-06 Accessibility | NOT ASSESSED | no current independent audit evidence | audit keyboard/focus/contrast on critical flows |
 | UX-07 UI state coverage | PARTIAL | current components and tests | cover empty/loading/error/success/permission |
-| AI-01 Agent scope/permissions | IMPLEMENTED as policy / NOT technically verified | AGENTS.md + POL-20 | review tool permission boundaries per agent |
+| AI-01 Agent scope/permissions | IMPLEMENTED as policy / NOT technically verified | AGENTS.md + POL-20 / ACDP-01 | review tool permission boundaries per agent |
+| AI-02 Continuous work selection and resumable handoff | IMPLEMENTED as project instruction / NOT independently audited | AGENTS.md §17, AI_CONTEXT.md, AI Agent Handoff Protocol, central ACDP-01 | verify exact-SHA checkpoint quality and next-Ready selection during conformance audit |
 | DEL-01 Scope/acceptance | IMPLEMENTED | Product Operating Model + Issues | keep acceptance criteria current |
 
 ## قواعد رجیستری

@@ -217,3 +217,14 @@ Notion جایگزین GitHub یا `docs/` نیست؛ هرکدام نقش مست�
 
 ### گام بعدی
 Issue #192 باز می‌ماند. ادامه از Customer account/profile UI و storefront checkout exactly-once؛ سپس guest-cart persistence/merge طبق Acceptance ثبت‌شده، Payment Link/Sandbox callback، SMS Mock و Firefox warm-profile release transition. هر tranche باید Issue/PR مستقل، تست‌اول، exact-head CI و post-merge CI داشته باشد.
+
+
+## ACDP-01 — Continuous development and resumable handoff
+
+The project follows the central [ACDP-01](https://github.com/telar-lab/engineering-system/blob/main/docs/35-autonomous-continuous-development.md) under [POL-20 v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/docs/31-agent-operating-and-api-efficiency.md) and loads the [agent-operating-protocol Skill v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/skills/agent-operating-protocol/SKILL.md).
+
+- Reconcile current GitHub state before resuming; dated snapshots are not live truth.
+- After each completed or triaged item, select the next Ready/unblocked item in the approved queue. Do not stop after one Issue/PR/Sprint or wait for repeated “continue” instructions.
+- Otragh's local WIP=1 serial execution rule is stricter and remains in force.
+- Preserve project-specific Staging runbook and all Production, data, payment/SMS, secret, access and external-commitment gates.
+- At a real session limit, write a portable checkpoint with exact SHA, active item, completed evidence, queue, blockers and next safe action. This is not background or infinite execution.
