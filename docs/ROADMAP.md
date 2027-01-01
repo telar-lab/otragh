@@ -4,7 +4,7 @@
 
 - Develop HEAD: `ff30b62c35e18d224979aa6ff52713160aa404d9`؛ post-merge Backend Quality PASS.
 - PR #513 برنامه و Governance ادغام شد. PR #512 superseded/closed و PR #514 جایگزین فعال آن است.
-- PR #514 / Issue #368: Backend Quality exact-head PASS؛ Browser E2E exact-head در حال اجرا؛ مستقل بودن R2 reviewer شرط merge است.
+- PR #514 / Issue #368: Backend Quality و Browser E2E exact-head PASS؛ PR Ready for Review؛ مستقل بودن R2 reviewer شرط merge است.
 - روش اجرا: Kanban سبک با WIP=1؛ یک Issue در هر لحظه و به‌صورت ترتیبی مطابق AGENTS.md. اولویت پیش‌فرض قدیمی‌ترین Issue باز؛ dependency یا ریسک بالاتر با دلیل ثبت‌شده می‌تواند ترتیب را تغییر دهد.
 - Sprint 0 IN PROGRESS / NOT ACCEPTED؛ Sprint 1 Finance Integrity، Sprint 2 RBAC/Workspace، Sprint 3 Operational Readiness.
 - Staging هنوز Release Candidate نیست؛ Production و deploy/production FROZEN / NO TOUCH.
