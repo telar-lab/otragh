@@ -57,8 +57,10 @@ final class CustomerController extends Controller
 
         $searchText = CustomerSearchNormalizer::text($validated['search']);
         $searchPhone = CustomerSearchNormalizer::phone($validated['search']);
-        $textPattern = '%'.$searchText.'%';
-        $phonePattern = '%'.$searchPhone.'%';
+        // Treat SQL LIKE metacharacters as literal search input; the lookup
+        // must not become a wildcard-based customer enumeration endpoint.
+        $textPattern = '%'.addcslashes($searchText, '\\\\%_').'%';
+        $phonePattern = '%'.addcslashes($searchPhone, '\\\\%_').'%';
 
         $customers = Customer::query()
             ->forBusiness($businessId)
