@@ -319,7 +319,7 @@ No Production role changes, user grants, financial operations, real customer-dat
 
 The existing broad Admin endpoints return full customer/order resources and must remain restricted to customers.view / orders.view. The scoped permissions above are not an alias for those routes.
 
-**Implemented first projection slice — PR #519 (pending exact-head CI/review):**
+**Implemented first projection slice — PR #519 (code SHA `6f5f81b4`; exact-head CI PASS; PR review/merge pending):**
 
 - GET /customers/pos-lookup → customers.pos_lookup.view.
 - Requires explicit X-Business-Id (or route-bound business context) and an active, activated, non-suspended membership with the exact permission.
