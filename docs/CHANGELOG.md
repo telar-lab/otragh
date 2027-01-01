@@ -1,11 +1,15 @@
 # Changelog — وضعیت مرجع 2027-01-01
 
-## 2027-01-01 — ادامه صورت‌حساب مشتری، Refund UI و RBAC projection
+## 2027-01-01 — وضعیت پس از Mergeهای #519، #520 و #521
 
-- PR #517 ادغام شد: Customer Statement UI در Customer 360، خلاصه مالی، فیلتر، صفحه‌بندی، CSV و Print/PDF. Post-merge Backend Quality #53151819001 و Local Admin SPA Browser E2E #53151819032 هر دو PASS. Issue #368 همچنان باز است و پذیرش کامل نشده.
-- PR #518 UI دفتر Refund اضافه کرد: نمایش وصول/برگشت/مانده قابل برگشت و ثبت سند فقط پس از تأیید اپراتور که پول قبلاً خارج از سامانه برگشت داده شده است. این UI هیچ انتقال وجهی اجرا نمی‌کند. Exact-head Backend Quality #53152508123 و Local Browser E2E #53152508121 هر دو PASS در Chromium/Firefox؛ PR عمداً Draft و ادغام‌نشده تا تکمیل RBAC و separation-of-duties.
-- PR #519 اولین projection محدود RBAC برای جست‌وجوی مشتری در POS را اضافه می‌کند. Code SHA `6f5f81b4cb08924e8882d8d0d97c36625b8c1e00`: Backend Quality #53154229531 PASS (553 tests / 3,652 assertions؛ MySQL/InnoDB gates PASS) و Local Admin SPA Browser E2E #53154229582 PASS در Chromium/Firefox. PR همچنان Draft/Open است؛ به‌روزرسانی مستندات برای اصلاح snapshotهای قدیمی انجام شده و CI روی head جدید باید دوباره اجرا شود.
-- هیچ Staging/Production deployment، user bootstrap، business/customer backfill، payment/refund واقعی، SMS واقعی یا migration جدید در این بسته اجرا نشده است. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
+- PR #519 / Issue #372 با merge SHA `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd` ادغام شد: `GET /api/v1/admin/customers/pos-lookup` با permission `customers.pos_lookup.view`، business context صریح، membership فعال، خروجی redacted و جست‌وجوی wildcard-safe. Exact PR head `82ed1560690a93e22fa65ec3fed9df895c594adc`: Backend Quality #53159775411 PASS (553 tests / 3,657 assertions) و Browser E2E #53159775424 PASS (Chromium/Firefox). Post-merge Backend #53160400316 و Browser #53160400340 نیز PASS.
+- PR #520 / پذیرش POL-21 با merge SHA `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c` ادغام شد. Exact PR-head Backend Quality #53159722926 PASS؛ post-merge #53160120800 به‌علت Push بعدی لغو شد و PASS محسوب نمی‌شود.
+- PR #521 / پذیرش ACDP-01 و POL-20 v1.1.0 با merge SHA و Develop HEAD جاری `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d` ادغام شد. Exact PR-head Backend Quality #53160710868 PASS و post-merge Backend Quality #53161212368 PASS.
+- Issue #372 همچنان OPEN است؛ PR #519 فقط نخستین POS read projection را تحویل داده و به‌معنی تکمیل RBAC، write-context propagation، route-wide enforcement، branch/register scope، audit یا separation-of-duties نیست. گام بعدی customer-support projection با تفکیک `customers.support.view` و `marketing.consent.view` است.
+- PR #518 / Issue #376 همچنان Draft/Open است؛ UI فقط سند Refund انجام‌شده خارج از سامانه را ثبت می‌کند. workflow کامل Refund و SoD هنوز تکمیل نشده است.
+- Issue #368 و #352 نیز باز هستند؛ #367 در GitHub CLOSED / COMPLETED است.
+- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED. هیچ Staging deployment/Runtime acceptance، migration عملیاتی، Owner bootstrap، legacy backfill، پرداخت/Refund واقعی، SMS واقعی یا Production operation انجام نشده است. Production FROZEN / NO TOUCH.
+
 
 
 ## 2027-01-01 — برنامه اجرایی آمادگی Production فاز اول
