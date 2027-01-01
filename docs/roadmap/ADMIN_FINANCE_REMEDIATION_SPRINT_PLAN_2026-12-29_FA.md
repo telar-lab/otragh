@@ -4,7 +4,7 @@
 
 - Develop HEAD: `ff30b62c35e18d224979aa6ff52713160aa404d9`؛ post-merge Backend Quality PASS.
 - PR #513 ادغام شد. PR #512 بسته و superseded است. PR #514 جایگزین آن و بر پایه Develop جاری است.
-- PR #514 head: `bed25dafc38d5cc07b6063c47075fd1c28634376`; Backend Quality PASS؛ Browser E2E exact-head در حال اجرا؛ مستقل بودن R2 reviewer لازم است.
+- PR #514 head: `bed25dafc38d5cc07b6063c47075fd1c28634376`; Backend Quality و Browser E2E exact-head PASS؛ PR Ready for Review؛ مستقل بودن R2 reviewer لازم است.
 - Test-first regression: ۱ fail / ۵۴۹ pass / ۳٬۶۰۷ assertions روی head قدیمی 9146dae؛ سپس منطق فیلتر مانده اصلاح شد.
 
 ## ترتیب اجرایی
