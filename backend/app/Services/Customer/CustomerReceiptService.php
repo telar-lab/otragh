@@ -292,7 +292,7 @@ final class CustomerReceiptService
     }
 
     /**
-     * @return array{receipts: array<int, array<string, mixed>>, allocated_total: int, unallocated_credit: int}
+     * @return array{receipts: array<int, array<string, mixed>>, allocated_total: int, unallocated_credit: int, reversed_total: int}
      */
     public function listFor(Customer $customer): array
     {
