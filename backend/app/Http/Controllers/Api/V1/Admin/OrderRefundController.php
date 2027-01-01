@@ -32,7 +32,7 @@ final class OrderRefundController extends Controller
         return ApiResponse::success([
             'refund' => $refunds->toArray($result['refund']),
             'created' => $result['created'],
-            'summary' => $refunds->summary($order->fresh()),
+            'summary' => $refunds->summary($order->refresh()),
         ], status: 201);
     }
 }
