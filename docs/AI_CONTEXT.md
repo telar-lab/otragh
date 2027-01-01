@@ -2076,3 +2076,15 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - موانع را ثبت کن و کارهای مستقل مجاز را ادامه بده.
 - در مرز واقعی نشست، Handoff دقیق و قابل بازیابی با SHA، وضعیت کار، تست‌ها، صف بعدی و گیت‌های انسانی بنویس.
 - ACDP اجرای پس‌زمینه، اختیار Production، تغییر داده واقعی یا عبور از مجوزهای پروژه را ایجاد نمی‌کند.
+
+
+## ACDP-01 — RBAC Phase 5C order projections (2027-01-01)
+
+- PR #527: https://github.com/telar-lab/otragh/pull/527 — Draft/Open; branch `feat/372-scoped-order-projections`; base Develop `b5b5ff598e98e5b0b9b6f2c28cfc48e821bf11f8`.
+- Scope: `GET /api/v1/admin/orders/support` (`orders.support.view`) and `GET /api/v1/admin/orders/fulfilment` (`orders.fulfilment.view`). Both require explicit active business context and exact membership permission, scope through `Order::forBusiness()`, require the related customer to belong to the same business, and exclude archived customers.
+- Support projection includes only order state/reference, delivery schedule/type, customer identity/contact and item labels/quantities; it excludes amounts, payment/receipt/balance, delivery address, notes and consent.
+- Fulfilment projection includes order state/reference, preparation/delivery schedule, packaging, item/option labels/quantities and only allow-listed delivery snapshot keys; it excludes all financial/payment/receipt/balance fields, customer dossier, notes and arbitrary snapshot keys.
+- Test-first evidence: pre-implementation exact-head Backend Quality run #53185561176 on SHA `d1a0fd18c6ced3eca777bb85ece979c0be8c4e2b` failed exactly two new tests with 404 (the two routes were absent); 557 existing tests passed, 3,784 assertions. The initial test commit needed import-order cleanup before this RED was captured.
+- Current implementation/docs head at this checkpoint: `0542a1b2b71691276e13df71555ee12a997dfebb`. Backend Quality #53185987553 is pending and Local Admin SPA Browser E2E #53185987598 is running. Do not claim exact-head PASS until both complete; further docs updates require another exact-head CI run.
+- `orders.current_shift.view` remains unimplemented: Order/RegisterShift have no reliable explicit register assignment. Do not infer shift from current time or UI selection.
+- No migration, ownership backfill, Owner bootstrap, Staging/Production release, real payment/refund, SMS or external side effect. Issue #372 remains OPEN and is not complete.
