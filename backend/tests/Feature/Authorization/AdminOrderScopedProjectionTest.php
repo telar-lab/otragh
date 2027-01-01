@@ -124,7 +124,7 @@ class AdminOrderScopedProjectionTest extends TestCase
         ]);
         $channel = SalesChannel::query()->where('code', 'pos')->firstOrFail();
 
-        return Order::query()->create([
+        $order = Order::query()->create([
             'business_id' => $business->id,
             'order_number' => 'RBAC-'.Str::upper(Str::random(8)),
             'customer_id' => $customer->id,
@@ -141,5 +141,24 @@ class AdminOrderScopedProjectionTest extends TestCase
             'accepted_terms_at' => now('UTC'), 'version' => 1,
             ...$overrides,
         ]);
+        $item = $order->items()->create([
+            'name' => 'Projection item',
+            'unit' => 'portion',
+            'unit_price' => 100000,
+            'quantity' => '2.000',
+            'line_subtotal' => 200000,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'sort_order' => 0,
+        ]);
+        $item->options()->create([
+            'option_key' => 'cheese',
+            'option_name' => 'Add-ons',
+            'value_name' => 'Extra cheese',
+            'price_delta' => 10000,
+            'quantity' => 1,
+        ]);
+
+        return $order;
     }
 }
