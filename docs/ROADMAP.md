@@ -2,7 +2,7 @@
 
 برنامه مرجع اجرای فاز اول و آمادگی Release Candidate در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است. این سند اولویت‌ها و وضعیت‌های تاریخی پایین‌تر را برای برنامه جاری supersede می‌کند؛ تاریخچه حذف نمی‌شود.
 
-- روش اجرا: Kanban سبک با WIP محدود؛ GitHub Issues تنها Backlog اجرایی.
+- روش اجرا: Kanban سبک با WIP=1؛ مطابق AGENTS.md یک Issue در هر لحظه و به‌صورت ترتیبی اجرا می‌شود. اولویت پیش‌فرض قدیمی‌ترین Issue باز است؛ dependency یا ریسک بالاتر فقط با دلیل ثبت‌شده می‌تواند ترتیب را تغییر دهد. GitHub Issues تنها Backlog اجرایی است.
 - Sprint 0: Stabilization و critical journeys؛ IN PROGRESS / NOT ACCEPTED.
 - Sprint 1: Finance Integrity و Customer 360.
 - Sprint 2: Security، RBAC و Admin Workspace.
