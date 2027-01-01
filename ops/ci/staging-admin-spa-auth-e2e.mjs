@@ -1397,6 +1397,23 @@ async function verifyCustomerDossier(page, browserName, fixture) {
 
   await page.getByRole('button', { name: 'دریافت‌ها و تسویه', exact: true }).click();
   await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'صورت‌حساب یکپارچه', exact: true }).click();
+  await page.getByRole('heading', { name: 'صورت‌حساب یکپارچه مشتری', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+  await dossier.getByText('مانده پایان بازه', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+  await dossier.getByText('جمع بدهکار', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+  await dossier.getByText('جمع بستانکار', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+  await page.waitForFunction(({ raw, persian }) => {
+    const text = document.body.innerText;
+    return text.includes(raw) || text.includes(persian);
+  }, { raw: fixture.orderNumber, persian: persianOrderNumber }, { timeout: 15000 });
+
+  const statementExport = page.waitForEvent('download', { timeout: 15000 });
+  await dossier.getByRole('button', { name: 'خروجی Excel (CSV)', exact: true }).click();
+  const statementDownload = await statementExport;
+  if (!statementDownload.suggestedFilename().startsWith('otragh-customer-statement-')) {
+    throw new Error(`${browserName}: customer statement export returned an unexpected filename.`);
+  }
+
   await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
 
   const printInvoiceButton = dossier.getByRole('button', { name: 'چاپ فاکتور', exact: true }).last();
@@ -1422,6 +1439,8 @@ async function verifyCustomerDossier(page, browserName, fixture) {
     invoiceHistory: true,
     thermalInvoicePreview: true,
     settlementTabNavigation: true,
+    customerStatementTab: true,
+    customerStatementExport: true,
     noCustomerOrFinancialMutation: true,
   }));
 
