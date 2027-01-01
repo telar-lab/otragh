@@ -1,20 +1,26 @@
-# وضعیت جاری و عملیات پروژه — ۱ ژانویه ۲۰۲۷ (Snapshot تازه‌خوانی‌شده)
+# وضعیت جاری و عملیات پروژه — ۱ ژانویه ۲۰۲۷ (پس از Mergeهای #520 و #519)
 
-> این بخش مرجع جاری است و بخش‌های پایین‌تر تاریخچه‌اند. پیش از هر اقدام، وضعیت GitHub و CI دوباره بررسی شود.
+> این بخش مرجع جاری است؛ بخش‌های پایین‌تر تاریخچه‌اند. پیش از هر اقدام، وضعیت GitHub و CI دوباره بررسی شود.
 
 - Repository: `telar-lab/otragh`; شاخه توسعه canonical: `develop`.
-- Develop HEAD: `c670cafe85b79b0d82ea6057df84734c07f3a432`.
-- PR #514 برای Backend صورت‌حساب مشتری ادغام شده است. Post-merge Backend Quality #53151819001 و Browser E2E #53151819032 روی همین SHA هر دو PASS هستند.
-- Issue #368 همچنان OPEN است؛ UI صورت‌حساب و فیلتر/صفحه‌بندی/CSV/Print به Develop رسیده‌اند، اما ledger acceptance، سناریوهای کامل Credit/Debit/Adjustment و Staging verification باقی‌اند.
-- Issue #372 (RBAC) باز است. PR #519 Draft با head `c4614957969cb8bba40a6d17ef2b48a4e4cf418c`؛ Backend Quality #53159413935 و Browser E2E #53159413991 روی همین head در حال اجرا هستند.
-- Issue #376 (Refund integrity) باز است. PR #518 Draft با head `48f8e4deae38d3fef2a2386bf87dae2a38f16dc9`؛ Backend Quality #53152508123 و Browser E2E #53152508121 PASS هستند، اما خود PR ادغام را تا تکمیل permission-specific RBAC و separation-of-duties در #372 ممنوع کرده است.
+- Branch heads تازه‌خوانی‌شده:
+  - `main`: `6667cbd6a646752f4693eef88d5e6910615ce863`
+  - `develop`: `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd`
+  - `deploy/frontend`: `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`
+  - `deploy/staging` و `deploy/production`: `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`
+  - هر پنج شاخه در GitHub بدون branch protection هستند.
+- PR #520 (adoption of company POL-21) در 2027-01-01 به Develop ادغام شد؛ merge commit `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`. Exact PR-head Backend Quality #53159722926 PASS؛ post-merge run #53160120800 به‌علت push بعدی لغو شد و evidence نهایی محسوب نمی‌شود.
+- PR #519 (scoped POS customer lookup برای RBAC) در 2027-01-01 ادغام شد؛ merge commit و Develop HEAD فعلی `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd`. Exact PR-head Backend Quality #53159775411 و Browser E2E #53159775424 هر دو PASS؛ post-merge Backend Quality #53160400316 PASS؛ post-merge Browser E2E #53160400340 در حال اجرا در آخرین بررسی.
+- Issue #372 همچنان OPEN است؛ PR #519 فقط یک projection محدود POS با permission مشخص را اضافه کرد و به‌معنی تکمیل RBAC کامل، ماتریس نقش‌ها، تمام endpointها یا Separation of Duties نیست.
+- Issue #368 همچنان OPEN است؛ صورت‌حساب و UI پایه به Develop رسیده‌اند، اما ledger acceptance، سناریوهای کامل Credit/Debit/Adjustment و Staging verification باقی‌اند.
+- Issue #376 (Refund integrity) باز است. PR #518 Draft با head `48f8e4deae38d3fef2a2386bf87dae2a38f16dc9`؛ Backend Quality #53152508123 و Browser E2E #53152508121 PASS هستند، اما تا تکمیل RBAC/SoD در #372 ادغام نشود.
 - Issue #352 ممیزی جامع Admin/Finance باز است. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
 - WIP پروژه همچنان 1 و اجرای ترتیبی است؛ PRهای وابسته/Blocked کار اصلی موازی محسوب نمی‌شوند.
-- Production و `deploy/production` FROZEN / NO TOUCH؛ Staging قدیمی و Diverged است و فقط از package workflow رسمی پس از Preflight قابل بررسی است. هیچ Staging acceptance یا Production readiness از CI محلی/PR نتیجه‌گیری نشود.
+- Production و `deploy/production` FROZEN / NO TOUCH؛ Staging قدیمی و Diverged است و فقط از package workflow رسمی پس از Preflight قابل بررسی است. هیچ Staging acceptance یا Production readiness از CI PR نتیجه‌گیری نشود.
 - Company operating standard: [POL-21 v1.0.0](https://github.com/telar-lab/engineering-system/blob/main/docs/34-project-operations-management.md) merged and effective. برنامه‌ریزی شرکت هفتگی و Iteration پایه دوهفته‌ای است؛ قاعده WIP=1 این پروژه سخت‌گیرانه‌تر و حاکم باقی می‌ماند.
 - Company Portfolio record: [Otragh](https://app.notion.com/p/448b73a448ec81c39902cf583f9cbb2b). Notion فقط نمای مدیریتی است؛ GitHub Issues/PRs منبع اجرای کار است.
 - GitHub Project اجرایی Otragh هنوز ایجاد/راستی‌آزمایی نشده است؛ پیگیری مرکزی: [Engineering System Issue #58](https://github.com/telar-lab/engineering-system/issues/58).
-- گام اجرایی جاری: تکمیل exact-head CI و بازبینی PR #519؛ سپس فقط پس از رفع وابستگی #372، PR #518 و پذیرش‌های باقی‌مانده #376/#368 دوباره ارزیابی شوند.
+- گام بعدی: تکمیل post-merge Browser E2E #53160400340 روی SHA دقیق `792d0ad...`؛ سپس ادامه #372 بر اساس ماتریس کامل و بازبینی مجدد PR #518 فقط پس از اثبات مجوزها و SoD.
 
 ---
 
