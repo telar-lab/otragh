@@ -5,8 +5,8 @@
 
 | ID | وابستگی/مانع | اثر | وضعیت | شرط رفع / اقدام بعدی |
 |---|---|---|---|---|
-| BLK-001 | PR #512 / Issue #368: صورت‌حساب مشتری و CI exact-head | مانع تکمیل Customer 360 و پذیرش مالی | IN PROGRESS | Backend Quality و Browser E2E روی head 2dac777... باید PASS شوند؛ Firefox AbortError بررسی و revalidate شود؛ سپس review و merge |
-| BLK-002 | PR #513: برنامه اجرایی و همگام‌سازی اسناد | مرجع برنامه تا ادغام رسمی در Develop قطعی نیست | IN PROGRESS | CI exact-head روی آخرین head فعلی PR #513 باید PASS شود؛ سپس diff review و merge |
+| BLK-001 | PR #514 / Issue #368: صورت‌حساب مشتری | مانع تکمیل Customer 360 و پذیرش مالی | IN PROGRESS | Backend Quality PASS روی exact head bed25daf...؛ Browser E2E در حال اجرا؛ مستقل بودن R2 reviewer و سپس merge |
+| BLK-002 | PR #513: برنامه اجرایی و Governance | مرجع برنامه | CLOSED / MERGED | merge commit ff30b62...؛ post-merge Backend Quality PASS |
 | BLK-003 | Staging package قدیمی | نسخه جاری Develop در Runtime پذیرش نشده | OPEN | Preflight read-only، exact Source/Package SHA، approval دقیق و package workflow رسمی؛ هیچ dispatch در این برنامه |
 | BLK-004 | Issue #33 Release/QC | گیت پذیرش Staging باز | OPEN | بعد از Sprint 0 و Preflight، QC رفتاری کامل |
 | BLK-005 | Issue #192 E2E critical journeys | پوشش Browser/Runtime کامل نیست | OPEN | تکمیل ماتریس Chromium/Firefox، responsive و session transitions |
