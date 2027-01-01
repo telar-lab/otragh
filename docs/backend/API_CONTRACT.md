@@ -87,7 +87,7 @@ Base URL: `/api/v1`
 
 ## Admin dashboard and orders
 
-All endpoints require an authenticated `admin`. Version 1 has no separate staff permission levels.
+Legacy Admin endpoints require authenticated `admin` and retain their current broad compatibility contract. The scoped `GET /admin/customers/pos-lookup` projection is an additive exception: it additionally requires `business.permission:customers.pos_lookup.view` and an explicit active business context.
 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
@@ -108,6 +108,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | Method/path | Parameters/body | Response `data` |
 |---|---|---|
 | `GET /admin/customers` | `search`, `segment=all|birthday_today|inactive|churn`, date filters, pagination; `sort=created_at|name|total_orders|total_spent|last_purchase_at|outstanding`, `direction=asc|desc` | Paginated customer summaries include server-derived `last_purchase_at` (latest completed order) and `is_churn_risk`; churn filter and badge share the store's configured threshold |
+| `GET /admin/customers/pos-lookup` | Required `search` (2–100 chars), optional `limit` (1–50, default 20), and `X-Business-Id` unless business is route-bound | Minimal projection only: `id`, `name`, `phone`, `customer_code`, `membership_code`; requires active/activated/non-suspended membership with `customers.pos_lookup.view`; excludes other-business and unassigned legacy records and omits financial, address, notes, birth-date and consent fields |
 | `POST /admin/customers` | `name`, `phone`, optional `birth_date`, `address`, `addresses[]`, `notes`, `customer_source=snappfood\|direct` | Created unclaimed customer, membership/customer codes and `customer_source` |
 | `GET /admin/customers/{customer}` | Customer ID, membership code, or customer code | Profile, addresses, aggregates, claim state, recent orders |
 | `PATCH /admin/customers/{customer}` | `version`; editable fields including `birth_date` | Updated customer |

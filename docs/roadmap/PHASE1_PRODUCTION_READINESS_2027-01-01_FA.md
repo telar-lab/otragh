@@ -141,3 +141,16 @@ Production و `deploy/production` FROZEN / NO TOUCH. cPanel بدون Terminal/SS
 - [POL-20](https://github.com/telar-lab/engineering-system/blob/main/docs/31-agent-operating-and-api-efficiency.md)
 - [Quality Skill](https://github.com/telar-lab/engineering-system/blob/main/skills/quality-engineering/SKILL.md)
 - [Release Skill](https://github.com/telar-lab/engineering-system/blob/main/skills/release-management/SKILL.md)
+
+
+## به‌روزرسانی وضعیت زنده — ۱ ژانویه ۲۰۲۷
+
+این بخش وضعیت جاری را از snapshot اولیه سند جدا می‌کند؛ جدول مبنای بخش ۳ تاریخچه زمان تهیه سند است و نباید به‌عنوان HEAD زنده استفاده شود.
+
+- HEAD شاخه `develop` از GitHub: `c670cafe85b79b0d82ea6057df84734c07f3a432`؛ شاخه protected نیست. `main` و شاخه‌های deploy نباید از این سند به‌روز فرض شوند و برای هر release باید جداگانه refresh شوند.
+- PR #517 ادغام شده و slice اولیه Customer Statement UI را تحویل داده؛ #368 همچنان باز است.
+- PR #518 روی شاخه Draft/Open است؛ Refund UI فقط ثبت بازپرداخت انجام‌شده خارج از سامانه را مستند می‌کند و هنوز workflow کامل Refund یا جداسازی وظایف را تکمیل نمی‌کند.
+- PR #519 نخستین POS customer lookup projection محدود را اضافه می‌کند. Code SHA `6f5f81b4cb08924e8882d8d0d97c36625b8c1e00` با Backend Quality #53154229531 و Local Browser E2E #53154229582 پاس شده است. پس از اصلاح ارجاعات مستنداتی قدیمی، head جدید PR باید exact-SHA CI را دوباره پاس کند؛ PR تا آن زمان Draft/Open می‌ماند.
+- #372 هنوز OPEN است و فقط یک read projection تحویل شده؛ write-context propagation، سایر projectionها، route-by-route enforcement، scope شعبه/صندوق، audit، separation-of-duties و UI capability/business-context همچنان باقی است.
+- ترتیب وابستگی جاری: #372 قبل از #360 و تکمیل #376؛ سپس #363 و تکمیل #368. Issue #367 در GitHub با وضعیت CLOSED / COMPLETED ثبت شده و در backlog باز باقی نمانده است. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
+- هیچ Staging deploy یا Runtime acceptance، هیچ migration عملیاتی، Owner bootstrap، backfill، تراکنش واقعی، SMS واقعی یا عملیات Production انجام نشده است. Production FROZEN / NO TOUCH.

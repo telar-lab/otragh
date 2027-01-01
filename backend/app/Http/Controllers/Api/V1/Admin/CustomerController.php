@@ -12,6 +12,7 @@ use App\Http\Resources\AdminOrderResource;
 use App\Models\Customer;
 use App\Services\Customer\AdminCustomerService;
 use App\Support\ApiResponse;
+use App\Support\CustomerSearchNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -36,6 +37,71 @@ final class CustomerController extends Controller
                 'last_page' => $paginator->lastPage(),
             ],
         );
+    }
+
+    /**
+     * Minimal customer lookup for a cashier's explicitly authorized business.
+     * This projection intentionally excludes financial, consent, address and notes data.
+     */
+    public function posLookup(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'search' => ['required', 'string', 'min:2', 'max:100'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $businessId = (int) $request->attributes->get('business_id');
+        if ($businessId < 1) {
+            abort(403);
+        }
+
+        $searchText = CustomerSearchNormalizer::text($validated['search']);
+        $searchPhone = CustomerSearchNormalizer::phone($validated['search']);
+        // Use an explicit LIKE escape character so wildcard behavior is
+        // consistent across MySQL and SQLite test/runtime configurations.
+        $escapeLike = static fn (string $value): string => strtr($value, [
+            '!' => '!!',
+            '%' => '!%',
+            '_' => '!_',
+        ]);
+        $textPattern = '%'.$escapeLike($searchText).'%';
+        $phonePattern = '%'.$escapeLike($searchPhone).'%';
+
+        $customers = Customer::query()
+            ->forBusiness($businessId)
+            ->whereNull('archived_at')
+            ->where(function ($query) use ($searchText, $searchPhone, $textPattern, $phonePattern): void {
+                $hasText = $searchText !== '';
+                $hasPhone = $searchPhone !== '';
+
+                if ($hasText) {
+                    $query->whereRaw("search_name LIKE ? ESCAPE '!'", [$textPattern])
+                        ->orWhereRaw("search_codes LIKE ? ESCAPE '!'", [$textPattern]);
+                }
+
+                if ($hasPhone) {
+                    if ($hasText) {
+                        $query->orWhereRaw("search_phone LIKE ? ESCAPE '!'", [$phonePattern]);
+                    } else {
+                        $query->whereRaw("search_phone LIKE ? ESCAPE '!'", [$phonePattern]);
+                    }
+                }
+
+                if (! $hasText && ! $hasPhone) {
+                    $query->whereRaw('1 = 0');
+                }
+            })
+            ->orderBy('name')
+            ->limit((int) ($validated['limit'] ?? 20))
+            ->get(['id', 'name', 'normalized_phone', 'customer_code', 'membership_code']);
+
+        return ApiResponse::success($customers->map(static fn (Customer $customer): array => [
+            'id' => (int) $customer->id,
+            'name' => $customer->name,
+            'phone' => $customer->normalized_phone,
+            'customer_code' => $customer->customer_code,
+            'membership_code' => $customer->membership_code,
+        ])->values()->all());
     }
 
     public function store(StoreCustomerRequest $request, AdminCustomerService $customers): JsonResponse

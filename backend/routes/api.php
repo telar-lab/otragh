@@ -190,6 +190,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/legal/documents/{document}/publish', [AdminLegalDocumentController::class, 'publish']);
             Route::get('/consents', [AdminConsentController::class, 'index']);
 
+            Route::middleware('business.permission:customers.pos_lookup.view')->get('/customers/pos-lookup', [AdminCustomerController::class, 'posLookup']);
             Route::get('/customers', [AdminCustomerController::class, 'index']);
             Route::post('/customers', [AdminCustomerController::class, 'store']);
             Route::get('/customers/{customer}', [AdminCustomerController::class, 'show']);

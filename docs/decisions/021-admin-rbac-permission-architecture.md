@@ -317,12 +317,21 @@ No Production role changes, user grants, financial operations, real customer-dat
 
 ### Narrow projection endpoints required before scoped role activation
 
-The existing broad Admin endpoints return full customer/order resources and must remain restricted to customers.view / orders.view. The scoped permissions above are not an alias for those routes. Before a narrow role is allowed into the API, add dedicated endpoints and resources such as:
+The existing broad Admin endpoints return full customer/order resources and must remain restricted to customers.view / orders.view. The scoped permissions above are not an alias for those routes.
 
-- GET /customers/pos-lookup → customers.pos_lookup.view (minimal identity and POS lookup fields only).
+**Implemented first projection slice — PR #519 (code SHA `6f5f81b4`; exact-head CI PASS; PR review/merge pending):**
+
+- GET /customers/pos-lookup → customers.pos_lookup.view.
+- Requires explicit X-Business-Id (or route-bound business context) and an active, activated, non-suspended membership with the exact permission.
+- Queries only customers whose business_id matches the verified context; unassigned legacy rows and other-business rows are excluded.
+- Returns only id, name, phone, customer_code and membership_code. Financial totals, notes, birth date, consent and address data are not serialized.
+- Direct API tests cover cashier allow, customer-service deny, missing context, customer-role deny, validation and cross-business/legacy-row exclusion.
+
+**Still proposed, not implemented:**
+
 - GET /customers/support and GET /customers/{customer}/support → customers.support.view (contact, consent and support-safe fields only).
 - GET /orders/current-shift → orders.current_shift.view (assigned open register/current shift only).
 - GET /orders/support → orders.support.view (support-safe order state and fulfillment context only).
 - GET /orders/fulfilment → orders.fulfilment.view (items, preparation and delivery data only; no payment/receipt/balance fields).
 
-These are proposed routes, not existing endpoints. No route should accept these scoped permissions until its dedicated DTO, record scope and direct API allow/deny tests are merged. Existing broad endpoints remain default-deny for narrow roles.
+This single projection slice does not complete RBAC, does not migrate existing broad endpoints, and does not authorize legacy Admin users without explicit membership. Existing broad endpoints remain unchanged.

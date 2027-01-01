@@ -1,5 +1,13 @@
 # Changelog — وضعیت مرجع 2027-01-01
 
+## 2027-01-01 — ادامه صورت‌حساب مشتری، Refund UI و RBAC projection
+
+- PR #517 ادغام شد: Customer Statement UI در Customer 360، خلاصه مالی، فیلتر، صفحه‌بندی، CSV و Print/PDF. Post-merge Backend Quality #53151819001 و Local Admin SPA Browser E2E #53151819032 هر دو PASS. Issue #368 همچنان باز است و پذیرش کامل نشده.
+- PR #518 UI دفتر Refund اضافه کرد: نمایش وصول/برگشت/مانده قابل برگشت و ثبت سند فقط پس از تأیید اپراتور که پول قبلاً خارج از سامانه برگشت داده شده است. این UI هیچ انتقال وجهی اجرا نمی‌کند. Exact-head Backend Quality #53152508123 و Local Browser E2E #53152508121 هر دو PASS در Chromium/Firefox؛ PR عمداً Draft و ادغام‌نشده تا تکمیل RBAC و separation-of-duties.
+- PR #519 اولین projection محدود RBAC برای جست‌وجوی مشتری در POS را اضافه می‌کند. Code SHA `6f5f81b4cb08924e8882d8d0d97c36625b8c1e00`: Backend Quality #53154229531 PASS (553 tests / 3,652 assertions؛ MySQL/InnoDB gates PASS) و Local Admin SPA Browser E2E #53154229582 PASS در Chromium/Firefox. PR همچنان Draft/Open است؛ به‌روزرسانی مستندات برای اصلاح snapshotهای قدیمی انجام شده و CI روی head جدید باید دوباره اجرا شود.
+- هیچ Staging/Production deployment، user bootstrap، business/customer backfill، payment/refund واقعی، SMS واقعی یا migration جدید در این بسته اجرا نشده است. Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED.
+
+
 ## 2027-01-01 — برنامه اجرایی آمادگی Production فاز اول
 
 - سند مرجع اجرای فاز اول در `docs/roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md` اضافه شد.

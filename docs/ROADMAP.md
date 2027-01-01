@@ -1,14 +1,16 @@
 # اولویت اجرایی جاری — ۱ ژانویه ۲۰۲۷
 
-برنامه مرجع فاز اول در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است.
+برنامه مرجع فاز اول در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است. این بخش وضعیت زنده است؛ snapshotهای پایین‌تر تاریخچه‌اند.
 
-- Develop HEAD: `f4c25131f7341c4e987935f875517bf04942484a`؛ PR #514 صورت‌حساب Backend ادغام شده؛ post-merge Backend Quality و Browser E2E در حال اجرا.
-- مسئولیت فنی و بازبینی دومرحله‌ای با Agent پروژه است؛ Merge به develop و تصمیم‌های عادی در محدوده استانداردها مجاز است. انتشار Staging در صورت نیاز به بررسی بصری/رفتاری با Preflight و exact SHA مجاز است.
+- Develop HEAD از GitHub: `c670cafe85b79b0d82ea6057df84734c07f3a432`؛ PR #517 ادغام شده و post-merge Backend Quality #53151819001 و Local Admin SPA Browser E2E #53151819032 هر دو PASS هستند.
+- PR #518 / #376 در Draft/Open باقی است؛ UI فقط سند Refund انجام‌شده خارج از سامانه را ثبت می‌کند. workflow کامل Refund و separation-of-duties هنوز کامل نیست.
+- PR #519 / #372 اولین POS customer read projection محدود را ارائه می‌کند. Code SHA `6f5f81b4cb08924e8882d8d0d97c36625b8c1e00` در Backend Quality #53154229531 (553 tests / 3,652 assertions؛ MySQL/InnoDB PASS) و Local Browser E2E #53154229582 (Chromium/Firefox) PASS شده است. اصلاحات مستنداتی به PR اضافه شده و CI نهایی روی head جدید باید پاس شود.
+- #372 همچنان OPEN است؛ این فقط یک projection slice است، نه تکمیل RBAC. Owner bootstrap، legacy membership/customer backfill، POS UI اتصال به projection و route-wide enforcement انجام نشده‌اند.
+- ترتیب فعال با WIP=1 حفظ می‌شود. با توجه به وابستگی امنیتی عملیات مالی و Refund، تکمیل گیت‌های #372 پیش از #360 Adjustment/Credit/Debit و تکمیل #376 یک override مستند بر ترتیب کلی Sprintها است؛ سپس #363 و تکمیل #368 دنبال می‌شوند. #367 از ۳۰ دسامبر ۲۰۲۶ CLOSED / COMPLETED است.
+- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ شمار Issue/PR یا تست سبز معادل پذیرش Sprint نیست.
+- مسئولیت فنی و بازبینی دومرحله‌ای با Agent پروژه است؛ Merge به develop و تصمیم‌های عادی در محدوده استانداردها مجاز است. انتشار Staging فقط با workflow رسمی، Preflight، exact Source/Package SHA، Runtime identity و rollback.
 - Production و `main` / `deploy/production` FROZEN / NO TOUCH؛ هر اقدام Production فقط پس از Staging QC و تأیید صریح مالک برای همان SHA و عملیات.
-- #368 باز می‌ماند تا UI، export، drill-down، تست کامل و پذیرش لازم تکمیل شوند.
-- روش اجرا: Kanban سبک با WIP=1؛ یک Issue فعال، قدیمی‌ترین کار باز مگر وابستگی/ریسک مستند ترتیب را تغییر دهد.
-- Sprint 0: Stabilization و critical journeys؛ IN PROGRESS / NOT ACCEPTED. Sprint 1: Finance Integrity؛ Sprint 2: Security/RBAC/Workspace؛ Sprint 3: Operational Readiness.
-- Staging قدیمی و Diverged؛ تنها package workflow رسمی، Preflight و Runtime identity معتبر.
+- Staging قدیمی و Diverged است؛ هرگز تاریخچه را merge یا broad cherry-pick نکنید.
 ---
 > ## اولویت جاری محصول — Admin/Finance remediation — 2026-12-29
 >
