@@ -2,7 +2,7 @@
 
 **نسخه:** 1.0  
 **تاریخ:** 2027-01-01  
-**مبنای شروع:** `develop` = `a8920331ec54f18086e75b1f083e948d9598cd1b`
+**مبنای اولیه:** `develop` = `a8920331ec54f18086e75b1f083e948d9598cd1b`؛ **Develop جاری پس از PR #513:** `ff30b62c35e18d224979aa6ff52713160aa404d9`
 
 این سند برنامه اجرایی مرجع برای تکمیل فاز اول است. تاریخچه اسناد قبلی حفظ می‌شود؛ این سند فقط وضعیت و ترتیب اجرای جاری را مشخص می‌کند. این برنامه مجوز انتشار Staging یا Production نیست.
 
@@ -21,21 +21,22 @@ Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعی�
 | شاخه Canonical | HEAD | Protected |
 |---|---|---|
 | main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
-| develop | a8920331ec54f18086e75b1f083e948d9598cd1b | false |
+| develop | ff30b62c35e18d224979aa6ff52713160aa404d9 | false |
 | deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
 | deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 | deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 
-تمام پنج شاخه در GitHub protected=false هستند؛ کنترل PR/review/CI در وضعیت فعلی دستی و جبرانی است، نه platform-enforced. SHAها Snapshot هستند و پیش از هر اقدام باید دوباره خوانده شوند.
+تمام پنج شاخه در GitHub protected=false هستند؛ کنترل PR/review/CI فعلاً دستی و جبرانی است.
 
-- Develop SHA فعلی در Snapshot: a8920331ec54f18086e75b1f083e948d9598cd1b؛ Backend Quality و Local Admin SPA Browser E2E هر دو PASS.
-- deploy/staging و deploy/production هر دو روی 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 هستند؛ Staging قدیمی و Diverged است. انتشار فقط از مسیر package workflow رسمی؛ merge تاریخچه ممنوع.
-- PR #512 / Issue #368: آخرین head شناخته‌شده 2dac77790490c23f4fd93ab54dd1564b8b83e066؛ Backend Quality و Browser E2E روی exact head در حال اجرا/صف هستند. PHPStan و دو نقص مالی اصلاح شده‌اند؛ Firefox AbortError قبلی هنوز باید revalidate شود.
-- PR #513: برنامه فاز اول و همگام‌سازی مستندات/Governance؛ CI exact-head پس از آخرین commit باید PASS شود.
-- PR #32 همچنان BLOCKED — DO NOT MERGE تا ممیزی کامل divergence و تصمیم مستقل.
-- Engineering System: Approved baseline v1.0.0 (untagged) با SHA 66d6cc02784a8145c165dcae26908dd74da2dedc؛ current effective main HEAD در زمان ممیزی 584fd058583c9cb16449302694009cc468d05386 و POL-20 v1.0.0 effective. Skillهای مرتبط v1.0.0 و SHA هر فایل در docs/engineering/PROJECT_PROFILE_FA.md ثبت شده‌اند.
+- Develop SHA `ff30b62c35e18d224979aa6ff52713160aa404d9` پس از merge PR #513؛ post-merge Backend Quality PASS.
+- PR #513 برنامه فاز اول و Governance ادغام شده است. PR #512 superseded/closed و PR #514 جایگزین فعال آن است.
+- PR #514 / Issue #368: head `bed25dafc38d5cc07b6063c47075fd1c28634376`، 0 behind / 16 ahead. Backend Quality exact-head PASS؛ Browser E2E exact-head در حال اجرا. PR Draft و نیازمند independent R2 review.
+- Test-first evidence: روی head قدیمی `9146dae114952cbb1fbcb88c51cad1ec80336ef0` رگرسیون فیلتر با 1 fail / 549 pass / 3607 assertions بازتولید شد؛ اصلاح نهایی اعمال و Backend Quality PASS شده است.
+- E2E روی code head `00b930401bc079f4d61d06419157cf09a654ce7d` در Chromium و Firefox PASS؛ exact merge-head bed25 هنوز منتظر تکمیل Workflow است.
+- deploy/staging و deploy/production هر دو روی `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` هستند؛ Staging قدیمی و Diverged است. انتشار فقط از package workflow رسمی؛ merge تاریخچه ممنوع.
+- Engineering System: approved baseline v1.0.0 (untagged) `66d6cc02784a8145c165dcae26908dd74da2dedc`; current effective main HEAD `584fd058583c9cb16449302694009cc468d05386`; POL-20 v1.0.0 effective. Skill SHAs در Project Profile.
 - Cron live schedule، Runtime identity و backup restore drill: NOT VERIFIED.
-- Production و deploy/production: FROZEN / NO TOUCH؛ هیچ Staging dispatch، Migration، پرداخت/Refund واقعی، SMS واقعی یا Production action در این Snapshot انجام نشده است.
+- Production و deploy/production: FROZEN / NO TOUCH؛ هیچ Staging dispatch، Migration، پرداخت/Refund واقعی، SMS واقعی یا Production action انجام نشده است.
 ## 4. نقشه اجرا
 
 ### Gate 0 — Baseline و کنترل جریان
