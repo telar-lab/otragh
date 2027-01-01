@@ -1,14 +1,14 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api\\V1\\Admin;
+namespace App\Http\Controllers\Api\V1\Admin;
 
-use App\\Enums\\LegalDocumentType;
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\CustomerConsent;
-use App\\Support\\ApiResponse;
-use Illuminate\\Database\\Eloquent\\Builder;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
+use App\Enums\LegalDocumentType;
+use App\Http\Controllers\Controller;
+use App\Models\CustomerConsent;
+use App\Support\ApiResponse;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 final class ConsentController extends Controller
 {
