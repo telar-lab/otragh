@@ -1,5 +1,13 @@
 # Changelog — وضعیت مرجع 2026-12-31
 
+### Issue #376 (بخش اول) — دفتر مستقل Refund و تفکیک ابطال از برگشت وجه
+- جدول `refunds` با migration و model `Refund` اضافه شد؛ هر ردیف یک رویداد برگشت وجه واقعی (`completed`) با مبلغ، tender، provider/reference، دلیل، زمان، actor و کلید idempotency است و به سفارش/مشتری/پرداخت منبع لینک دارد.
+- سرویس `OrderRefundService` مجموع برگشت‌های `completed` را با مبلغ وصول‌شده دفترکل (`payments.status=paid`) مقایسه می‌کند: بدون پرداخت قطعی یا بیش از مبلغ قابل برگشت، پاسخ 422 است؛ Paymentهای اصلی هرگز تغییر نمی‌کنند و `void`/`refund_method` به‌تنهایی برگشت وجه محسوب نمی‌شود.
+- endpointهای مدیریتی `GET|POST /api/v1/admin/orders/{order}/refunds` با Audit `order.refunded` و replay امن idempotency اضافه شدند.
+- گزارش فروش اکنون `refund_amount`، `refunds_by_tender` و `net_collected_amount` را بر اساس `refunded_at` برمی‌گرداند؛ بستن شیفت نیز Refundهای قبلی همان بازه را از tender مربوط کم و در `refunds` Z-Report می‌آورد.
+- تست‌ها: `backend/tests/Feature/Admin/OrderRefundLedgerTest.php`؛ مستندات `docs/backend/API_CONTRACT.md` و `docs/backend/openapi.yaml` به‌روزرسانی شدند.
+- بخش‌های UI ثبت Refund/انتخاب سیاست void دست‌نخورده باقی می‌ماند و در ادامهٔ #376 انجام می‌شود؛ تأیید Staging منتظر #33 است.
+
 ### Issue #366 (ادامه) — یک منبع واحد برای مبلغ وصول‌شده مشتری در جدول CRM
 - ماژول `src/utils/customerFinancials.ts` اضافه شد: `getCustomerPaidAmount` برای نمایش و sort ستون «وصول‌شده» فقط از `financialSummary.paidAmount` (دفترکل) می‌خواند و تنها در نبود summary به شمارنده legacy برمی‌گردد.
 - sort ستون `totalSpent` در جدول مشتریان صریحاً از همین تابع استفاده می‌کند؛ عدد نمایشی و ترتیب ردیف‌ها یک تعریف دارند.

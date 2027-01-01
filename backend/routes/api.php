@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Api\V1\Admin\MenuCategoryController as AdminMenuCategoryController;
 use App\Http\Controllers\Api\V1\Admin\MenuItemController as AdminMenuItemController;
 use App\Http\Controllers\Api\V1\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Api\V1\Admin\OrderRefundController as AdminOrderRefundController;
 use App\Http\Controllers\Api\V1\Admin\PrelaunchResetController as AdminPrelaunchResetController;
 use App\Http\Controllers\Api\V1\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Api\V1\Admin\RetentionPolicyController as AdminRetentionPolicyController;
@@ -240,6 +241,8 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('/orders/{order}', [AdminOrderController::class, 'update']);
             Route::post('/orders/{order}/transitions', [AdminOrderController::class, 'transitions']);
             Route::post('/orders/{order}/void', [AdminOrderController::class, 'void']);
+            Route::get('/orders/{order}/refunds', [AdminOrderRefundController::class, 'index']);
+            Route::post('/orders/{order}/refunds', [AdminOrderRefundController::class, 'store']);
             Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice']);
             Route::post('/orders/{order}/invoice-sms', [AdminOrderController::class, 'sendInvoiceSms']);
             Route::post('/orders/{order}/snappfood-discount-sms', [AdminOrderController::class, 'sendSnappFoodDiscountSms']);
