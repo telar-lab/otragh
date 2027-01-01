@@ -3,7 +3,7 @@
 > این بخش مرجع زنده است؛ Snapshotهای پایین‌تر تاریخچه‌اند. پیش از هر اقدام، Branch/PR/CI و Runtime را دوباره از منبع معتبر بررسی کنید.
 
 - Repository: `telar-lab/otragh`؛ شاخه توسعه canonical: `develop`.
-- پنج HEAD فعلی:
+- پنج HEAD در زمان ثبت این Snapshot (پیش از ادغام PR #525):
   - `main`: `6667cbd6a646752f4693eef88d5e6910615ce863`
   - `develop`: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`
   - `deploy/frontend`: `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`
