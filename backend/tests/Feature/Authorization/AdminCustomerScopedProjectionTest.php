@@ -30,6 +30,7 @@ class AdminCustomerScopedProjectionTest extends TestCase
         $marketing = User::factory()->create(['role' => UserRole::Admin]);
         $cashier = User::factory()->create(['role' => UserRole::Admin]);
         $this->membership($manager, $business, 'manager');
+        $this->membership($manager, $otherBusiness, 'manager');
         $this->membership($customerService, $business, 'customer_service');
         $this->membership($marketing, $business, 'marketing');
         $this->membership($cashier, $business, 'cashier');
@@ -133,6 +134,7 @@ class AdminCustomerScopedProjectionTest extends TestCase
         $manager = User::factory()->create(['role' => UserRole::Admin]);
         $cashier = User::factory()->create(['role' => UserRole::Admin]);
         $this->membership($marketing, $business, 'marketing');
+        $this->membership($marketing, $otherBusiness, 'marketing');
         $this->membership($customerService, $business, 'customer_service');
         $this->membership($manager, $business, 'manager');
         $this->membership($cashier, $business, 'cashier');
@@ -240,6 +242,7 @@ class AdminCustomerScopedProjectionTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($marketing)
+            ->withHeader('X-Business-Id', '')
             ->getJson('/api/v1/admin/consents')
             ->assertForbidden()
             ->assertJsonPath('code', 'BUSINESS_CONTEXT_REQUIRED');
