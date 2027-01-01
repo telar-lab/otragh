@@ -24,7 +24,7 @@ Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعی�
 - `deploy/production`: FROZEN / NO TOUCH؛ SHA جاری در این Snapshot تأیید نشده.
 - `deploy/frontend`: شاخه canonical/artifact؛ در cPanel فعلی SPA همراه Backend package منتشر می‌شود و Runtime مستقل Frontend تأیید نشده.
 - دو Workflow اصلی Backend Quality و Local Admin SPA Browser E2E روی Develop HEAD جاری موفق‌اند.
-- PR #512 تنها PR باز است و دو گیت CI آن در Snapshot فعلی شکست داشته‌اند: چهار خطای PHPStan و Firefox uncaught `AbortError`. تا رفع علت و PASS روی exact head ادغام نشود.
+- PR #512 تنها code PR باز در Snapshot اولیه بود؛ PR #513 شاخه مستندات همین برنامه است. PR #512 head جاری پس از اصلاح PHPStan و legacy net balance: `2b411f8e40cf844d72931e5e27736497e3232b15`؛ Backend Quality و Browser E2E در حال اجرا هستند. Firefox `AbortError` از اجرای قبلی هنوز باید روی head نهایی revalidate شود.
 
 ## 4. نقشه اجرا
 
