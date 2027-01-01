@@ -15,7 +15,7 @@
 
 ## CI / PR جاری
 - Develop SHA ff30b62... پس از PR #513: post-merge Backend Quality PASS.
-- PR #512 / Issue #368: head 2dac77790490c23f4fd93ab54dd1564b8b83e066؛ Backend Quality و Browser E2E روی exact head در حال اجرا/صف هستند. خطاهای PHPStan و دو نقص مالی (legacy net balance و invariance فیلترها) اصلاح و تست‌های رگرسیون اضافه شده‌اند؛ Firefox AbortError قبلی هنوز باید revalidate شود.
+- PR #512 بسته و superseded است. PR #514 / Issue #368 head bed25dafc38d5cc07b6063c47075fd1c28634376؛ Backend Quality #53146291812 و Browser E2E #53146291797 هر دو PASS؛ مستقل بودن R2 reviewer لازم است.
 - PR #513: برنامه فاز اول و اسناد Governance ادغام شد؛ Develop ff30b62... و post-merge Backend Quality PASS.
 
 ## وضعیت عملیاتی و Release
