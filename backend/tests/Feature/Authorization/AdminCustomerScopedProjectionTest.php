@@ -205,6 +205,43 @@ class AdminCustomerScopedProjectionTest extends TestCase
             ->assertJsonPath('data.marketing_consent.is_current', false)
             ->assertJsonMissingPath('data.customer.name')
             ->assertJsonMissingPath('data.customer.phone');
+
+        $unconsented = Customer::factory()->create([
+            'business_id' => $business->id,
+            'name' => 'Synthetic Unconsented Customer',
+            'normalized_phone' => '09123456781',
+        ]);
+        $this->actingAs($marketing)
+            ->withHeader('X-Business-Id', (string) $business->id)
+            ->getJson('/api/v1/admin/customers/'.$unconsented->id.'/marketing-consent')
+            ->assertOk()
+            ->assertJsonPath('data.marketing_consent.status', 'not_granted')
+            ->assertJsonPath('data.marketing_consent.is_current', false)
+            ->assertJsonMissingPath('data.customer.name')
+            ->assertJsonMissingPath('data.customer.phone');
+
+        $outdated = Customer::factory()->create([
+            'business_id' => $business->id,
+            'name' => 'Synthetic Outdated Customer',
+            'normalized_phone' => '09123456782',
+            'sms_marketing_consent_at' => now('UTC'),
+        ]);
+        CustomerConsent::query()->create([
+            'customer_id' => $outdated->id,
+            'document_type' => 'marketing_consent',
+            'document_version' => 0,
+            'content_hash' => str_repeat('b', 64),
+            'accepted_at' => now('UTC'),
+            'source' => 'profile',
+        ]);
+        $this->actingAs($marketing)
+            ->withHeader('X-Business-Id', (string) $business->id)
+            ->getJson('/api/v1/admin/customers/'.$outdated->id.'/marketing-consent')
+            ->assertOk()
+            ->assertJsonPath('data.marketing_consent.status', 'outdated')
+            ->assertJsonPath('data.marketing_consent.is_current', false)
+            ->assertJsonMissingPath('data.customer.name')
+            ->assertJsonMissingPath('data.customer.phone');
     }
 
     public function test_legacy_consent_list_is_business_scoped_permission_gated_and_redacted(): void
