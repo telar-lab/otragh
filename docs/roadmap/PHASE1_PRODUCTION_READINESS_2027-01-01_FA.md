@@ -40,7 +40,7 @@ Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعی�
 
 ### Gate 0 — Baseline و کنترل جریان
 
-ثبت SHA پنج شاخه canonical، CI دقیق هر SHA، وضعیت همه Issue/PRها و وابستگی‌ها؛ همگام‌سازی Sprint Plan، Regression Register، AI_CONTEXT، Roadmap، Changelog و Notion؛ ثبت Release Control Register شامل Source SHA، Package SHA، Run، Preflight، Runtime identity، QC، Approval و rollback. مبنای مرکزی Engineering System: `66d6cc02784a8145c165dcae26908dd74da2dedc`، v1.0.0 approved baseline (untagged در زمان Snapshot). وضعیت Adoption پروژه باید ثبت شود.
+ثبت SHA پنج شاخه canonical، CI دقیق هر SHA، وضعیت همه Issue/PRها و وابستگی‌ها؛ همگام‌سازی Sprint Plan، Regression Register، AI_CONTEXT، Roadmap، Changelog و Notion؛ ثبت Release Control Register شامل Source SHA، Package SHA، Run، Preflight، Runtime identity، QC، Approval و rollback. مبنای مرکزی Engineering System: Approved baseline v1.0.0 (untagged) با SHA `66d6cc02784a8145c165dcae26908dd74da2dedc`؛ current effective main HEAD در زمان ممیزی `584fd058583c9cb16449302694009cc468d05386` و POL-20 v1.0.0 effective. Skillهای مرتبط v1.0.0 با SHA فایل‌ها در Project Profile ثبت شده‌اند.
 
 ### Sprint 0 — Stabilization و critical journeys
 
