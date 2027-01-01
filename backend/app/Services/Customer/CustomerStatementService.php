@@ -53,7 +53,7 @@ final class CustomerStatementService
         }
 
         $openingBalance = 0;
-        $rangeEvents = [];
+        $filtered = [];
 
         foreach ($allEvents as $event) {
             $occurredAt = Carbon::parse($event['occurred_at'], 'UTC');
@@ -68,27 +68,6 @@ final class CustomerStatementService
                 continue;
             }
 
-            $rangeEvents[] = $event;
-        }
-
-        // Balance and period totals must include every ledger event in the date
-        // range. Display filters only hide rows; they must never change the
-        // customer's actual opening/running/closing balance.
-        $debitTotal = 0;
-        $creditTotal = 0;
-        $running = $openingBalance;
-
-        foreach ($rangeEvents as $index => $event) {
-            $debitTotal += $event['debit'];
-            $creditTotal += $event['credit'];
-            $running += $event['debit'] - $event['credit'];
-            $rangeEvents[$index]['balance_after'] = $running;
-        }
-
-        $closingBalance = $running;
-        $filtered = [];
-
-        foreach ($rangeEvents as $event) {
             if (($filters['event_type'] ?? null) !== null && $event['type'] !== $filters['event_type']) {
                 continue;
             }
@@ -108,6 +87,18 @@ final class CustomerStatementService
             $filtered[] = $event;
         }
 
+        $debitTotal = 0;
+        $creditTotal = 0;
+        $running = $openingBalance;
+
+        foreach ($filtered as $index => $event) {
+            $debitTotal += $event['debit'];
+            $creditTotal += $event['credit'];
+            $running += $event['debit'] - $event['credit'];
+            $filtered[$index]['balance_after'] = $running;
+        }
+
+        $closingBalance = $running;
         $total = count($filtered);
 
         $perPage = max(1, min(100, (int) ($filters['per_page'] ?? 50)));
