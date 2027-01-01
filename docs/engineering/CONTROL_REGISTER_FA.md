@@ -13,9 +13,9 @@
 | GOV-06 Capability tailoring | IMPLEMENTED | دامنه و Non-goals در Project Profile | بازبینی پس از تغییر دامنه |
 | GOV-07 Traceability | PARTIAL | GitHub Issues/PRs/CI + Changelog + AI_CONTEXT | تکمیل event/dependency records برای همه کارهای R2+ |
 | GOV-08 Independent conformance audit | NOT ASSESSED | این رجیستری baseline اولیه است | ممیزی مستقل پس از تثبیت Sprint 0 |
-| DEV-01 Issue/Branch/PR | IMPLEMENTED | AGENTS.md؛ PR #512/#513 | کنترل برای هر تغییر |
+| DEV-01 Issue/Branch/PR | IMPLEMENTED | AGENTS.md؛ PR #514 | کنترل برای هر تغییر |
 | DEV-02 Independent review | GAP | branch protection در پنج شاخه false؛ native required review وجود ندارد | کنترل جبرانی دستی؛ تغییر GitHub settings خارج از این مأموریت |
-| DEV-03 Exact-SHA CI | IMPLEMENTED / PARTIAL | Develop SHA a892033... هر دو Workflow اصلی PASS؛ PR #512 head 2dac777... pending | PASS کامل روی exact PR head و post-merge SHA |
+| DEV-03 Exact-SHA CI | IMPLEMENTED / PARTIAL | Develop SHA ff30b62... post-merge Backend Quality PASS؛ PR #514 head bed25daf... Backend Quality PASS و Browser E2E pending | PASS کامل روی exact PR head و post-merge SHA |
 | DEV-04 Secret/data handling | IMPLEMENTED | CI secret scan + AGENTS.md | ادامه پایش؛ هیچ secret در docs/fixtures |
 | QA-01 Acceptance/Test plan | IMPLEMENTED | Issue #368 و CustomerStatementTest | توسعه تست بر اساس ریسک |
 | QA-02 Critical regression | PARTIAL | CI + E2E؛ Issue #192 باز | تکمیل ماتریس مرورگر و critical journeys |
