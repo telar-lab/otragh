@@ -101,6 +101,7 @@ import {
 import { buildAdminReorderContext, reconcileReorderOptionSelection } from '../api/adminReorderDraft';
 import { mapApiMenuItem } from '../api/mappers';
 import { CustomerReceiptsPanel } from './CustomerReceiptsPanel';
+import { CustomerStatementPanel } from './CustomerStatementPanel';
 import {
   createAdminOrder,
   fetchAdminOrder,
@@ -934,7 +935,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const customerSearchAbortControllerRef = useRef<AbortController | null>(null);
   const crmSearchRequestIdRef = useRef<number>(0);
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<Customer | null>(null);
-  const [customerDossierTab, setCustomerDossierTab] = useState<'invoices' | 'settlement'>('invoices');
+  const [customerDossierTab, setCustomerDossierTab] = useState<'invoices' | 'settlement' | 'statement'>('invoices');
   const [customerInvoiceFilter, setCustomerInvoiceFilter] = useState<'all' | 'open' | 'deferred' | 'cancelled'>('all');
   const [customerInvoiceLimit, setCustomerInvoiceLimit] = useState(5);
   const [expandedDossierOrderIds, setExpandedDossierOrderIds] = useState<Record<string, boolean>>({});
@@ -9251,7 +9252,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   {/* Dossier tabs: keep invoices and settlement separate so a
                       customer with many invoices stays readable. */}
-                  <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
                     <button
                       type="button"
                       onClick={() => setCustomerDossierTab('invoices')}
@@ -9266,7 +9267,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     >
                       دریافت‌ها و تسویه
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerDossierTab('statement')}
+                      className={`rounded-lg py-2 text-[11px] font-extrabold transition-all border-none cursor-pointer ${customerDossierTab === 'statement' ? 'bg-white text-slate-900 shadow-xs' : 'bg-transparent text-slate-500 hover:text-slate-800'}`}
+                    >
+                      صورت‌حساب یکپارچه
+                    </button>
                   </div>
+                  {customerDossierTab === 'statement' && (
+                    <CustomerStatementPanel
+                      customerId={selectedCustomerDetail.id}
+                      displayUnit={displayUnit}
+                      onOpenOrder={(orderId) => {
+                        setCustomerDossierTab('invoices');
+                        setCustomerInvoiceFilter('all');
+                        setCustomerInvoiceLimit(5);
+                        setExpandedDossierOrderIds((previous) => ({ ...previous, [String(orderId)]: true }));
+                      }}
+                    />
+                  )}
                   {customerDossierTab === 'settlement' && (
                     <>
                       <CustomerReceiptsPanel
