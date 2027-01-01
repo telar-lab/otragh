@@ -2069,3 +2069,11 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - موانع را ثبت کن و کارهای مستقل مجاز را ادامه بده.
 - در مرز واقعی نشست، Handoff دقیق و قابل بازیابی با SHA، وضعیت کار، تست‌ها، صف بعدی و گیت‌های انسانی بنویس.
 - ACDP اجرای پس‌زمینه، اختیار Production، تغییر داده واقعی یا عبور از مجوزهای پروژه را ایجاد نمی‌کند.
+
+
+## ACDP-01 adoption verification — 2027-01-01
+
+- Otragh adopted central [ACDP-01](https://github.com/telar-lab/engineering-system/blob/main/docs/35-autonomous-continuous-development.md) and [POL-20 v1.1.0](https://github.com/telar-lab/engineering-system/blob/main/docs/31-agent-operating-and-api-efficiency.md) in [PR #521](https://github.com/telar-lab/otragh/pull/521), merged to develop at 9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d.
+- Exact-head full quality run #53160710868 PASS and post-merge full quality run #53161212368 PASS.
+- Validation included GitHub-hosted runner policy, committed-secret gate, frontend type-check/unit/build, backend quality, ephemeral MySQL, MySQL/InnoDB concurrency/session gates and production dependency audit.
+- This is governance adoption evidence only. WIP=1 remains mandatory; Production remains FROZEN / NO TOUCH; no Staging deployment, payment/SMS, DB mutation, Cron/env/secret/access change or customer communication was performed.
