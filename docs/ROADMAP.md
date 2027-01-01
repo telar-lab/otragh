@@ -499,3 +499,15 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - PR #528 (`feat/372-business-capability-manifest`) adds `GET /admin/capabilities` for the caller's explicit active business membership. Test-first red: #53195806292 on test-only SHA `2343f57aad363a02d6f8e7302f5b988c93447a18` produced four expected failures while 561 existing tests passed.
 - Current PR #528 code/docs include active membership middleware, sorted per-business roles and canonical permission manifest, default-deny for unknown role/permission keys, API_CONTRACT and OpenAPI. Exact-head CI and review pending.
 - After #528, continue endpoint/service enforcement and controlled compatibility rollout under #372. Do not run Owner bootstrap or infer legacy Admin ownership. No Production or Staging action occurred.
+
+
+---
+
+## ACDP-01 checkpoint — 2027-01-01 — Capability manifest merged
+
+- PR #528 merged to Develop at `199cea6ede2d356cb224952e8918a61ffd86beb6`.
+- Exact PR-head Backend Quality #53197226210 PASS (565 tests / 3,847 assertions; all MySQL/InnoDB and dependency audit gates); Browser E2E #53197226247 PASS in Chromium/Firefox with zero independent failures.
+- Second-pass review #6585958539 has no blocking finding.
+- Adds read-only business capability manifest and default-deny for unknown role/permission keys. API contract/OpenAPI are updated. No SPA integration or branch/register scope.
+- Post-merge runs #53197859985/#53197859906 were in progress at snapshot time.
+- #372 remains OPEN. Next: complete post-merge gates, then continue endpoint/service enforcement and controlled legacy compatibility. Owner identity must not be inferred; no bootstrap or data backfill.
