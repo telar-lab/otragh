@@ -1,16 +1,21 @@
-# اولویت اجرایی جاری — ۱ ژانویه ۲۰۲۷
+# اولویت اجرایی جاری — ۱ ژانویه ۲۰۲۷ (تازه‌خوانی پس از PR #521)
 
-برنامه مرجع فاز اول در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است. این بخش وضعیت زنده است؛ snapshotهای پایین‌تر تاریخچه‌اند.
+برنامه مرجع فاز اول در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است. این بخش وضعیت زنده است؛ Snapshotهای پایین‌تر تاریخچه‌اند.
 
-- Develop HEAD از GitHub: `c670cafe85b79b0d82ea6057df84734c07f3a432`؛ PR #517 ادغام شده و post-merge Backend Quality #53151819001 و Local Admin SPA Browser E2E #53151819032 هر دو PASS هستند.
+- Develop HEAD: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`؛ ACDP-01 / POL-20 v1.1.0 از طریق PR #521 ادغام شده و post-merge Backend Quality #53161212368 PASS است.
+- PR #519 / Issue #372 نخستین POS customer read projection محدود را در SHA `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd` تحویل داد. Exact PR-head Backend Quality #53159775411 و Browser E2E #53159775424 PASS؛ post-merge Backend #53160400316 و Browser E2E #53160400340 نیز PASS.
+- PR #520 پذیرش POL-21 را با merge SHA `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c` تحویل داد؛ post-merge run #53160120800 به‌علت Push بعدی لغو شد و PASS محسوب نمی‌شود.
 - PR #518 / #376 در Draft/Open باقی است؛ UI فقط سند Refund انجام‌شده خارج از سامانه را ثبت می‌کند. workflow کامل Refund و separation-of-duties هنوز کامل نیست.
-- PR #519 / #372 اولین POS customer read projection محدود را ارائه می‌کند. Code SHA `6f5f81b4cb08924e8882d8d0d97c36625b8c1e00` در Backend Quality #53154229531 (553 tests / 3,652 assertions؛ MySQL/InnoDB PASS) و Local Browser E2E #53154229582 (Chromium/Firefox) PASS شده است. اصلاحات مستنداتی به PR اضافه شده و CI نهایی روی head جدید باید پاس شود.
-- #372 همچنان OPEN است؛ این فقط یک projection slice است، نه تکمیل RBAC. Owner bootstrap، legacy membership/customer backfill، POS UI اتصال به projection و route-wide enforcement انجام نشده‌اند.
-- ترتیب فعال با WIP=1 حفظ می‌شود. با توجه به وابستگی امنیتی عملیات مالی و Refund، تکمیل گیت‌های #372 پیش از #360 Adjustment/Credit/Debit و تکمیل #376 یک override مستند بر ترتیب کلی Sprintها است؛ سپس #363 و تکمیل #368 دنبال می‌شوند. #367 از ۳۰ دسامبر ۲۰۲۶ CLOSED / COMPLETED است.
+- #372 همچنان OPEN است؛ این فقط یک projection slice است، نه تکمیل RBAC. گام بعدی: customer-support projection و تفکیک `customers.support.view` از `marketing.consent.view`، سپس write-context propagation و route enforcement. Owner bootstrap، legacy backfill و POS UI connection هنوز انجام نشده‌اند.
+- #368 (Customer Statement), #376 (Refund integrity), #352 (Admin/Finance audit) و #372 (RBAC) باز هستند. #367 از ۳۰ دسامبر ۲۰۲۶ CLOSED / COMPLETED است.
+- ترتیب فعال با WIP=1 حفظ می‌شود. با توجه به وابستگی امنیتی عملیات مالی و Refund، تکمیل گیت‌های #372 پیش از #360 Adjustment/Credit/Debit و تکمیل #376 یک override مستند بر ترتیب کلی Sprintها است؛ سپس #363 و تکمیل #368 دنبال می‌شوند.
 - Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ شمار Issue/PR یا تست سبز معادل پذیرش Sprint نیست.
+- پنج HEAD فعلی: `main=6667cbd6a646752f4693eef88d5e6910615ce863`; `develop=9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`; `deploy/frontend=eaf49a524fa6bbfb6c2e0cd4daf842338d518150`; `deploy/staging=deploy/production=3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. هر پنج شاخه بدون branch protection هستند.
+- `deploy/staging` نسبت به `develop` DIVERGED است: 1054 ahead / 143 behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. تاریخچه‌ها را merge یا broad cherry-pick نکنید.
 - مسئولیت فنی و بازبینی دومرحله‌ای با Agent پروژه است؛ Merge به develop و تصمیم‌های عادی در محدوده استانداردها مجاز است. انتشار Staging فقط با workflow رسمی، Preflight، exact Source/Package SHA، Runtime identity و rollback.
-- Production و `main` / `deploy/production` FROZEN / NO TOUCH؛ هر اقدام Production فقط پس از Staging QC و تأیید صریح مالک برای همان SHA و عملیات.
-- Staging قدیمی و Diverged است؛ هرگز تاریخچه را merge یا broad cherry-pick نکنید.
+- Production و `main` / `deploy/production` FROZEN / NO TOUCH؛ هیچ Staging deployment یا Runtime acceptance از CI استنتاج نمی‌شود.
+
+
 ---
 > ## اولویت جاری محصول — Admin/Finance remediation — 2026-12-29
 >
