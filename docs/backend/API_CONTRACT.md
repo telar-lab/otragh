@@ -114,6 +114,7 @@ All endpoints require an authenticated `admin`. Version 1 has no separate staff 
 | `DELETE /admin/customers/{customer}` | `reason`; archive/anonymize policy, never delete financial records | Archive/anonymization result |
 | `POST /admin/customers/{customer}/merge` | `source_customer_id`, conflict choices for profile/address | Canonical customer, moved orders, audit ID |
 | `GET /admin/customers/{customer}/orders` | Status/date/pagination | Paginated orders |
+| `GET /admin/customers/{customer}/statement` | `from`, `to` (YYYY-MM-DD, Tehran day, inclusive), `event_type`, `status`, `document`, `page`, `per_page` (max 100) | Read-only chronological statement with opening/running/closing balance, debit/credit totals, summary reconciled with `CustomerFinancialSummary`, and separate `legacy_unreconciled` preview |
 
 ## Admin menu, options, media, and inventory
 
