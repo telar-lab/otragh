@@ -128,3 +128,13 @@ Canonical repository: telar-lab/engineering-system.
 - POL-21 adoption merged through PR #520 at `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`; its post-merge run #53160120800 was cancelled by the subsequent Develop push and is not recorded as PASS.
 - POS customer lookup PR #519 merged at `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd`; exact-head Backend/Browser and post-merge Backend/Browser gates all PASS. Full RBAC remains OPEN in #372.
 - Immutable approved baseline v1.0.0 remains 66d6cc02784a8145c165dcae26908dd74da2dedc; the current main SHA above is a live operating reference, not a tagged release.
+
+
+## 12. وضعیت زنده و شواهد ادغام — 2027-01-01
+
+- Develop HEAD: `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`؛ ACDP-01 / POL-20 v1.1.0 در PR #521 ادغام و post-merge Backend Quality #53161212368 PASS شد.
+- PR #519 / Issue #372 در `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd` ادغام شد؛ exact PR-head Backend #53159775411 و Browser E2E #53159775424 PASS؛ post-merge Backend #53160400316 و Browser E2E #53160400340 نیز PASS. این فقط نخستین POS read projection است و Issue #372 باز می‌ماند.
+- PR #520 / POL-21 در `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c` ادغام شد؛ exact PR-head Backend #53159722926 PASS؛ post-merge #53160120800 به‌علت Push بعدی cancelled شد و evidence موفق محسوب نمی‌شود.
+- `deploy/staging` نسبت به `develop` DIVERGED است: 1054 ahead / 143 behind؛ merge-base `7a2563019adff4fb4be4410c81bada949dad3f71`. هیچ merge/cherry-pick تاریخچه یا Staging deployment انجام نشده است.
+- Sprint 0 همچنان IN PROGRESS / NOT ACCEPTED؛ Production و `deploy/production` FROZEN / NO TOUCH.
+- گام بعدی در #372: customer-support projection با `customers.support.view` و consent projection جداگانه با `marketing.consent.view`; دسترسی به consent، IP/UA و داده‌های حساس باید مستقل و حداقلی بماند.
