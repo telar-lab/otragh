@@ -12,7 +12,7 @@ test('customer statement query omits empty filters and preserves Tehran date fil
 test('customer statement query encodes document search and omits empty values', () => {
   assert.equal(
     buildCustomerStatementQuery({ document: 'POS/۱۴۰۵-۱۲', status: '', page: 1 }),
-    '?document=POS%2F%D9%A1%D9%A4%D9%A0%D9%A5-12&page=1',
+    '?document=POS%2F%DB%B1%DB%B4%DB%B0%DB%B5-%DB%B1%DB%B2&page=1',
   );
 });
 
