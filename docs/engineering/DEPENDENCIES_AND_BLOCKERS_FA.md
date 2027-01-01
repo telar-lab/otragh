@@ -5,8 +5,7 @@
 
 | ID | وابستگی/مانع | اثر | وضعیت | شرط رفع / اقدام بعدی |
 |---|---|---|---|---|
-| BLK-001 | PR #512 / Issue #368: صورت‌حساب مشتری و CI exact-head | مانع تکمیل Customer 360 و پذیرش مالی | IN PROGRESS | Backend Quality و Browser E2E روی head 2dac777... باید PASS شوند؛ Firefox AbortError بررسی و revalidate شود؛ سپس review و merge |
-| BLK-002 | PR #513: برنامه اجرایی و همگام‌سازی اسناد | مرجع برنامه تا ادغام رسمی در Develop قطعی نیست | IN PROGRESS | CI exact-head روی آخرین head فعلی PR #513 باید PASS شود؛ سپس diff review و merge |
+| BLK-001 | Issue #368: تکمیل UI/Export صورت‌حساب مشتری | مانع تکمیل Customer 360 و پذیرش مالی | IN PROGRESS | API PR #514 ادغام شد؛ UI، PDF/Excel، drill-down و آزمون کامل باقی است |
 | BLK-003 | Staging package قدیمی | نسخه جاری Develop در Runtime پذیرش نشده | OPEN | Preflight read-only، exact Source/Package SHA، approval دقیق و package workflow رسمی؛ هیچ dispatch در این برنامه |
 | BLK-004 | Issue #33 Release/QC | گیت پذیرش Staging باز | OPEN | بعد از Sprint 0 و Preflight، QC رفتاری کامل |
 | BLK-005 | Issue #192 E2E critical journeys | پوشش Browser/Runtime کامل نیست | OPEN | تکمیل ماتریس Chromium/Firefox، responsive و session transitions |
@@ -23,3 +22,6 @@
 - اگر وضعیت واقعی محیط یا Cron در دسترس نیست، NOT VERIFIED باقی می‌ماند.
 - Production، DB write، Migration، Cron/env/access/DNS، پرداخت واقعی و پیامک انبوه خارج از این برنامه‌اند.
 - این رجیستری append/update کنترل‌شده دارد؛ تاریخچه تغییر وضعیت در Event Log ثبت می‌شود.
+
+| BLK-002 | Post-merge CI روی develop f4c2513 | اثبات کیفیت merge commit | IN PROGRESS | Backend Quality #53149075261 و Browser E2E #53149075309 هر دو PASS شوند |
+| BLK-013 | PR #515 مستندات قدیمی | SHA/اختیارها با وضعیت جاری ناسازگار | SUPERSEDED | PR جدید مستندات پس از Merge #514 جایگزین شود |
