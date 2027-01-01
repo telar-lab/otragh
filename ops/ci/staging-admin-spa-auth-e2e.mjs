@@ -1344,6 +1344,35 @@ async function verifyPosReorder(page, browserName) {
 }
 
 async function verifyCustomerDossier(page, browserName, fixture) {
+  // Reorder's source invoice is intentionally cancelled during its own cleanup.
+  // Create a fresh active deferred synthetic invoice so the statement has a
+  // legitimate ledger event to render without changing any real customer data.
+  const statementOrderResult = await adminApi(page, 'POST', '/api/v1/admin/orders', {
+    customer_id: Number(fixture.customerId),
+    items: [{
+      menu_item_id: Number(fixture.menuItemId),
+      quantity: 1,
+      options: fixture.optionValueIds.map((value_id) => ({ value_id: Number(value_id) })),
+    }],
+    payment_method: 'pos',
+    settlement_terms: 'deferred',
+    initial_payment: 0,
+    delivery_type: 'delivery',
+    delivery_fee: 0,
+    packaging_type: 'simple',
+    delivery_address: {
+      label: 'E2E Statement',
+      recipient_name: fixture.customerName,
+      recipient_phone: fixture.customerPhone,
+      address_line: 'Synthetic statement E2E address — no real delivery.',
+    },
+  }, `customer-statement-ui-${browserName}-${randomInt(100000, 999999)}`);
+  const statementOrder = statementOrderResult.order ?? statementOrderResult;
+  if (!statementOrder?.id || !statementOrder?.order_number) {
+    throw new Error(`${browserName}: statement E2E could not create an active synthetic invoice.`);
+  }
+  const statementOrderNumber = String(statementOrder.order_number);
+
   const navigation = page.getByRole('navigation').first();
   const customersNavigation = navigation.getByRole('button', {
     name: 'مدیریت مشتریان',
@@ -1389,11 +1418,11 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   await dossier.getByText('مانده بدهی', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
 
   await page.getByRole('button', { name: 'فاکتورها و سوابق خرید', exact: true }).click();
-  const persianOrderNumber = fixture.orderNumber.replace(/\\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+  const persianOrderNumber = statementOrderNumber.replace(/\\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
   await page.waitForFunction(({ raw, persian }) => {
     const text = document.body.innerText;
     return text.includes(raw) || text.includes(persian);
-  }, { raw: fixture.orderNumber, persian: persianOrderNumber }, { timeout: 15000 });
+  }, { raw: statementOrderNumber, persian: persianOrderNumber }, { timeout: 15000 });
 
   await page.getByRole('button', { name: 'دریافت‌ها و تسویه', exact: true }).click();
   await page.waitForTimeout(300);
@@ -1406,7 +1435,7 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   await page.waitForFunction(({ raw, persian }) => {
     const text = document.body.innerText;
     return text.includes(raw) || text.includes(persian);
-  }, { raw: fixture.orderNumber, persian: persianOrderNumber }, { timeout: 15000 });
+  }, { raw: statementOrderNumber, persian: persianOrderNumber }, { timeout: 15000 });
 
   const statementExport = page.waitForEvent('download', { timeout: 15000 });
   await dossier.getByRole('button', { name: 'خروجی Excel (CSV)', exact: true }).click();
@@ -1424,7 +1453,7 @@ async function verifyCustomerDossier(page, browserName, fixture) {
   const printArea = page.locator('#thermal-print-area');
   await printArea.waitFor({ state: 'visible', timeout: 10000 });
   const printText = await printArea.innerText();
-  if (!printText.includes(persianOrderNumber) && !printText.includes(fixture.orderNumber)) {
+  if (!printText.includes(persianOrderNumber) && !printText.includes(statementOrderNumber)) {
     throw new Error(`${browserName}: thermal invoice preview did not contain the source invoice number.`);
   }
   const closePrintPreview = page.locator('div.fixed.inset-0').last().getByRole('button').first();
