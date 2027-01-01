@@ -11,7 +11,7 @@
   - هر پنج شاخه در GitHub بدون branch protection هستند.
 - PR #520 (adoption of company POL-21) در 2027-01-01 به Develop ادغام شد؛ merge commit `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`. Exact PR-head Backend Quality #53159722926 PASS.
 - PR #519 (scoped POS customer lookup) در 2027-01-01 ادغام شد؛ merge commit `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd`. Exact PR-head Backend #53159775411 و Browser E2E #53159775424 PASS؛ post-merge Backend #53160400316 و Browser E2E #53160400340 هر دو PASS.
-- PR #521 (ACDP-01 / POL-20 v1.1.0 adoption) در 2027-01-01 ادغام شد؛ merge commit و Develop HEAD فعلی `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`. Exact PR-head Backend Quality #53160710868 PASS؛ post-merge Backend Quality #53161212368 در آخرین بررسی در حال اجرا بود.
+- PR #521 (ACDP-01 / POL-20 v1.1.0 adoption) در 2027-01-01 ادغام شد؛ merge commit و Develop HEAD فعلی `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`. Exact PR-head Backend Quality #53160710868 PASS؛ post-merge Backend Quality #53161212368 PASS (completed 2027-01-01 15:52:21Z).
 - Issue #372 همچنان OPEN است؛ PR #519 فقط یک projection محدود POS با permission مشخص را اضافه کرد و به‌معنی تکمیل RBAC کامل، ماتریس نقش‌ها، تمام endpointها یا Separation of Duties نیست.
 - Issue #368 همچنان OPEN است؛ صورت‌حساب و UI پایه به Develop رسیده‌اند، اما ledger acceptance، سناریوهای کامل Credit/Debit/Adjustment و Staging verification باقی‌اند.
 - Issue #376 (Refund integrity) باز است. PR #518 Draft با head `48f8e4deae38d3fef2a2386bf87dae2a38f16dc9`؛ Backend Quality #53152508123 و Browser E2E #53152508121 PASS هستند، اما base آن `c670cafe...` از Develop عقب است و تا تکمیل #372/SoD و rebase روی Develop فعلی نباید ادغام شود.
