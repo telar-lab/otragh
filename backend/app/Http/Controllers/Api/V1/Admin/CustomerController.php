@@ -57,10 +57,15 @@ final class CustomerController extends Controller
 
         $searchText = CustomerSearchNormalizer::text($validated['search']);
         $searchPhone = CustomerSearchNormalizer::phone($validated['search']);
-        // Treat SQL LIKE metacharacters as literal search input; the lookup
-        // must not become a wildcard-based customer enumeration endpoint.
-        $textPattern = '%'.addcslashes($searchText, '\\\\%_').'%';
-        $phonePattern = '%'.addcslashes($searchPhone, '\\\\%_').'%';
+        // Use an explicit LIKE escape character so wildcard behavior is
+        // consistent across MySQL and SQLite test/runtime configurations.
+        $escapeLike = static fn (string $value): string => strtr($value, [
+            '!' => '!!',
+            '%' => '!%',
+            '_' => '!_',
+        ]);
+        $textPattern = '%'.$escapeLike($searchText).'%';
+        $phonePattern = '%'.$escapeLike($searchPhone).'%';
 
         $customers = Customer::query()
             ->forBusiness($businessId)
@@ -70,15 +75,15 @@ final class CustomerController extends Controller
                 $hasPhone = $searchPhone !== '';
 
                 if ($hasText) {
-                    $query->where('search_name', 'like', $textPattern)
-                        ->orWhere('search_codes', 'like', $textPattern);
+                    $query->whereRaw("search_name LIKE ? ESCAPE '!'", [$textPattern])
+                        ->orWhereRaw("search_codes LIKE ? ESCAPE '!'", [$textPattern]);
                 }
 
                 if ($hasPhone) {
                     if ($hasText) {
-                        $query->orWhere('search_phone', 'like', $phonePattern);
+                        $query->orWhereRaw("search_phone LIKE ? ESCAPE '!'", [$phonePattern]);
                     } else {
-                        $query->where('search_phone', 'like', $phonePattern);
+                        $query->whereRaw("search_phone LIKE ? ESCAPE '!'", [$phonePattern]);
                     }
                 }
 
