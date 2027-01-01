@@ -1,14 +1,14 @@
-# وضعیت اجرایی و ترتیب Sprint جاری — ۱ ژانویه ۲۰۲۷
+# وضعیت اجرایی و ترتیب Sprint جاری — ۱ ژانویه ۲۰۲۷ (بازبینی 13:25 UTC)
 
-> این بلوک، ترتیب و وضعیت جاری را مشخص می‌کند و Snapshotهای تاریخی پایین‌تر را حذف نمی‌کند. قبل از اقدام، SHA و CI از GitHub تازه‌خوانی شوند.
+> این بلوک وضعیت و ترتیب جاری را مشخص می‌کند؛ Snapshotهای تاریخی پایین‌تر حفظ شده‌اند. قبل از اقدام، SHA و CI از GitHub تازه‌خوانی شوند.
 
-- Develop HEAD مبنا: `a8920331ec54f18086e75b1f083e948d9598cd1b`.
-- PR #512/#368 تنها PR قبلی باز در زمان ممیزی است؛ head پس از اصلاح PHPStan `dea063e124e03b6e8097dc48a249bd2b4ac1a932` و CI مجدد هنوز در حال اجرا/صف است. Browser AbortError قبلی در Firefox همچنان باز است.
-- PR #513 برنامه آمادگی Production فاز اول را به‌صورت Draft اضافه می‌کند؛ تا PASS شدن CI و review ادغام نشود.
+- Develop HEAD: `a8920331ec54f18086e75b1f083e948d9598cd1b`.
+- PR #512/#368 head: `2b411f8e40cf844d72931e5e27736497e3232b15`. PHPStan و فرمول legacy net balance اصلاح شده‌اند؛ Backend Quality #53144724517 و Browser E2E #53144724441 در حال اجرا هستند. Firefox AbortError هنوز باید روی head نهایی بررسی شود.
+- PR #513 برنامه مستنداتی فاز اول است؛ CI قبلی #53144486406 روی head `50e603c9d5e3a312fa468ae663204459b9b7c2a1` PASS شد؛ پس از اصلاح Snapshot باید دوباره exact-head CI شود.
 
-## ترتیب اجرایی جدید
+## ترتیب اجرایی
 
-1. #512/#368: تکمیل صورت‌حساب مشتری، رفع PHPStan و Firefox AbortError، exact-head CI؛ سپس UI و Export.
+1. #512/#368: exact-head CI، حل Firefox AbortError، تکمیل صورت‌حساب مشتری؛ سپس UI و Export.
 2. #357: تکمیل Reorder و edge caseها.
 3. #378: پذیرش Staging نسخه هم‌تراز با fixture مصنوعی.
 4. #382: پذیرش Staging retry/idempotency دریافت.
@@ -27,7 +27,6 @@
 - درصدهای کلی بدون denominator و وزن‌بندی رسمی منتشر نشوند؛ implementation، automated evidence، Staging acceptance و release readiness جدا گزارش شوند.
 
 **برنامه تفصیلی:** [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
-
 ---
 # وضعیت جاری و اولویت Sprint — ۳۱ دسامبر ۲۰۲۶
 
