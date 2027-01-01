@@ -2089,3 +2089,28 @@ The earlier statement that Local Browser E2E was still in progress is superseded
 - `orders.current_shift.view` remains unimplemented: Order/RegisterShift have no reliable explicit register assignment. Do not infer shift from current time or UI selection.
 - Test-first evidence: pre-implementation exact-head Backend Quality #53185561176 on SHA `d1a0fd18c6ced3eca777bb85ece979c0be8c4e2b` failed exactly two new endpoint tests with 404; 557 existing tests passed (3,784 assertions). Follow-up test-fixture failures (retained request header and duplicate synthetic phone) were corrected without weakening product/security assertions.
 - No migration, ownership backfill, Owner bootstrap, Staging/Production release, real payment/refund, SMS or external side effect. Issue #372 remains OPEN and is not complete.
+
+
+## ACDP-01 — وضعیت زنده RBAC و تحویل — 2027-01-01
+
+### PR #527 — سفارش‌های پشتیبانی و آماده‌سازی
+- PR #527 ادغام شد: https://github.com/telar-lab/otragh/pull/527
+- Merge commit / Develop HEAD در زمان ثبت: `af24112c3e7d146452a0192f27b9cdecb9aadb5b`.
+- Exact PR head `3a2368757ab51a90791e192ac54cc0871fe27d29`: Backend Quality #53189103980 PASS؛ Local Admin SPA Browser E2E #53189103902 PASS در Chromium و Firefox.
+- Post-merge روی merge SHA: Backend Quality #53195028903 PASS؛ Local Admin SPA Browser E2E #53195028932 PASS.
+- Staging Auth harness #53189103968 فقط validation را PASS کرد؛ credentialed Staging verification به‌علت نبود credential در context SKIPPED است؛ هیچ Staging acceptance/deploy ادعا نمی‌شود.
+- دو Projection جدید: `GET /admin/orders/support` با `orders.support.view` و `GET /admin/orders/fulfilment` با `orders.fulfilment.view`. هر دو business-scoped و redacted هستند؛ #372 همچنان OPEN است.
+
+### PR #528 — Capability Manifest
+- PR #528: https://github.com/telar-lab/otragh/pull/528 — Draft/Open؛ branch `feat/372-business-capability-manifest`.
+- Base: Develop `af24112c3e7d146452a0192f27b9cdecb9aadb5b`.
+- Test-first red روی test-only SHA `2343f57aad363a02d6f8e7302f5b988c93447a18`: Backend Quality #53195806292 در تست جدید **۴ مورد FAIL مورد انتظار** نشان داد؛ 561 تست موجود PASS شدند (3,826 assertions). سه مورد 404 به‌دلیل route/controller هنوز ایجادنشده و یک مورد نشان داد role ناشناخته می‌توانست permission را مؤثر کند.
+- پیاده‌سازی فعلی در زمان ثبت شامل middleware عضویت فعال، endpoint `GET /admin/capabilities`، نسخه schema برابر 1، roles/permissions مرتب‌شده برای همان business و default-deny برای role/permission ناشناخته است.
+- OpenAPI و API_CONTRACT به‌روز شده‌اند. تست exact-head نهایی و second-pass review هنوز pending هستند.
+- Manifest فقط اطلاعات عضویت انتخاب‌شده را برمی‌گرداند؛ branch/register scope را ادعا نمی‌کند و هنوز به SPA متصل نیست.
+- هیچ Owner bootstrap، mapping کاربر قدیمی، migration، backfill، Staging/Production یا عملیات مالی/SMS واقعی اجرا نشده است.
+
+### مسیر بعدی
+- تکمیل exact-head CI و second-pass review برای PR #528، سپس merge به Develop و post-merge CI.
+- پس از آن ادامه route/service permission enforcement و بررسی controlled legacy Admin compatibility تحت Issue #372. Owner identity از روی داده حدس زده نمی‌شود و bootstrap همچنان اجرا نشده است.
+- Production و `deploy/production` همچنان FROZEN / NO TOUCH؛ Staging فقط طبق Preflight و Runbook.
