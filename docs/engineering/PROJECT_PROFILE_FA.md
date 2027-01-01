@@ -114,3 +114,13 @@ Canonical repository: telar-lab/engineering-system.
 - GitHub Issues/PRs/Actions remain the canonical execution and evidence sources. Notion is a portfolio/continuity view and must not duplicate technical tasks.
 - Company default cadence: weekly planning and two-week Iteration Review. Otragh's project-specific WIP=1 and serial execution rule is stricter and remains controlling.
 - Daily async updates belong on the active Issue/PR; report observable outcome, next step and blocker.
+
+
+## ۱۱) مرجع مرکزی ACDP و توسعه پیوسته — 2027-01-01
+
+- Central Engineering System main: ca739da3de1b0d6511ea3a7702ba88357a8af22f.
+- POL-20 v1.1.0 file SHA: de2aa6a203c32404288ffc61fc7a0240ba5c7e67.
+- ACDP-01 v1.0.0 file SHA: bc8397f88542a980b5a0e93bc3b63091699a4067.
+- Mandatory agent-operating-protocol Skill v1.1.0 file SHA: 2618914b10374c71bfc020b2a96562df57b360f2.
+- Local adoption is proposed in the current ACDP documentation PR; it is not complete until exact-head Documentation Quality, merge and post-merge verification succeed.
+- Immutable approved baseline v1.0.0 remains 66d6cc02784a8145c165dcae26908dd74da2dedc; the current main SHA above is a live operating reference, not a tagged release.
