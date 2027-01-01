@@ -1,17 +1,13 @@
 # اولویت اجرایی جاری — ۱ ژانویه ۲۰۲۷
 
-برنامه مرجع اجرای فاز اول و آمادگی Release Candidate در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است. این سند اولویت‌ها و وضعیت‌های تاریخی پایین‌تر را برای برنامه جاری supersede می‌کند؛ تاریخچه حذف نمی‌شود.
+برنامه مرجع فاز اول در [PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md) ثبت شده است.
 
-- روش اجرا: Kanban سبک با WIP=1؛ مطابق AGENTS.md یک Issue در هر لحظه و به‌صورت ترتیبی اجرا می‌شود. اولویت پیش‌فرض قدیمی‌ترین Issue باز است؛ dependency یا ریسک بالاتر فقط با دلیل ثبت‌شده می‌تواند ترتیب را تغییر دهد. GitHub Issues تنها Backlog اجرایی است.
-- Sprint 0: Stabilization و critical journeys؛ IN PROGRESS / NOT ACCEPTED.
-- Sprint 1: Finance Integrity و Customer 360.
-- Sprint 2: Security، RBAC و Admin Workspace.
-- Sprint 3: Operational Readiness و ماژول‌های انتخابی.
-- Gate 4: Release Candidate و QC رسمی Staging؛ Gate 5: Production فقط با مجوز مستقل و دقیق مالک.
-- دامنه فاز اول، استقرار مستقل و قابل اتکا برای فروشگاه، سفارش، POS، مشتری، جریان مالی عملیاتی و گزارش صندوق است؛ Multi-tenant، AI، Native App، COGS پیشرفته و حسابداری جامع در مسیرهای بعدی‌اند مگر در محصول فعال/تعهدشده باشند.
-- مبنای Develop در Snapshot: `a8920331ec54f18086e75b1f083e948d9598cd1b`; PR #512/#368 اولین کار باز برای رفع و تکمیل است.
-- Production و `deploy/production`: FROZEN / NO TOUCH.
-
+- Develop HEAD: `ff30b62c35e18d224979aa6ff52713160aa404d9`؛ post-merge Backend Quality PASS.
+- PR #513 برنامه و Governance ادغام شد. PR #512 superseded/closed و PR #514 جایگزین فعال آن است.
+- PR #514 / Issue #368: Backend Quality exact-head PASS؛ Browser E2E exact-head در حال اجرا؛ مستقل بودن R2 reviewer شرط merge است.
+- روش اجرا: Kanban سبک با WIP=1؛ یک Issue در هر لحظه و به‌صورت ترتیبی مطابق AGENTS.md. اولویت پیش‌فرض قدیمی‌ترین Issue باز؛ dependency یا ریسک بالاتر با دلیل ثبت‌شده می‌تواند ترتیب را تغییر دهد.
+- Sprint 0 IN PROGRESS / NOT ACCEPTED؛ Sprint 1 Finance Integrity، Sprint 2 RBAC/Workspace، Sprint 3 Operational Readiness.
+- Staging هنوز Release Candidate نیست؛ Production و deploy/production FROZEN / NO TOUCH.
 ---
 > ## اولویت جاری محصول — Admin/Finance remediation — 2026-12-29
 >
