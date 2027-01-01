@@ -4,10 +4,15 @@ import { test } from 'node:test';
 
 const dashboardSource = readFileSync(new URL('./components/AdminDashboard.tsx', import.meta.url), 'utf8');
 
-test('customer metrics preserve server financial summary instead of replacing paid amount with invoice value', () => {
-  assert.match(dashboardSource, /cust\.financialSummary\?\.paidAmount/);
+test('customer metrics use one ledger-backed reader for paid display and sorting instead of invoice value', () => {
+  assert.match(dashboardSource, /getCustomerPaidAmount\(cust\)/);
+  assert.match(dashboardSource, /customerSortField === 'totalSpent'\)\s*\{[\s\S]*?getCustomerPaidAmount\(a\)/);
+  assert.match(dashboardSource, /applyLocalOrderToCustomerFinancials\(c, newOrder\)/);
+  assert.doesNotMatch(dashboardSource, /totalSpent: c\.totalSpent \+ /);
   assert.match(dashboardSource, /cust\.financialSummary\?\.orderValue/);
   assert.match(dashboardSource, /cust\.financialSummary\?\.outstandingAmount/);
+  const helperSource = readFileSync(new URL('./utils/customerFinancials.ts', import.meta.url), 'utf8');
+  assert.match(helperSource, /customer\.financialSummary\?\.paidAmount \?\? customer\.totalSpent/);
 });
 
 test('customer list distinguishes invoiced value, collected amount and outstanding balance', () => {

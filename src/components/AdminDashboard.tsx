@@ -57,6 +57,10 @@ import {
 } from '../api/adminPosInstances';
 import { normalizePaymentStatus } from '../utils/paymentStatus';
 import {
+  applyLocalOrderToCustomerFinancials,
+  getCustomerPaidAmount,
+} from '../utils/customerFinancials';
+import {
   currencyLabel,
   shortCurrencyLabel,
   formatMoney,
@@ -4152,7 +4156,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             return {
               ...c,
               totalOrders: c.totalOrders + 1,
-              totalSpent: c.totalSpent + newOrder.totalAmount
+              ...applyLocalOrderToCustomerFinancials(c, newOrder),
             };
           }
           return c;
@@ -4244,7 +4248,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         return {
           ...c,
           totalOrders: c.totalOrders + 1,
-          totalSpent: c.totalSpent + cartTotal
+          ...applyLocalOrderToCustomerFinancials(c, newOrder),
         };
       }
       return c;
@@ -4840,6 +4844,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const timeA = a.lastPurchaseAt ? Date.parse(a.lastPurchaseAt) : 0;
         const timeB = b.lastPurchaseAt ? Date.parse(b.lastPurchaseAt) : 0;
         return customerSortOrder === 'asc' ? timeA - timeB : timeB - timeA;
+      }
+
+      if (customerSortField === 'totalSpent') {
+        const amountA = getCustomerPaidAmount(a);
+        const amountB = getCustomerPaidAmount(b);
+        return customerSortOrder === 'asc' ? amountA - amountB : amountB - amountA;
       }
 
       if (customerSortField === 'outstanding') {
@@ -7341,7 +7351,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </td>
                       <td className="p-4">{cust.totalOrders.toLocaleString('fa-IR')} فاکتور</td>
                       <td className="p-4 text-xs whitespace-nowrap">{cust.lastPurchaseAt ? formatPersianOrderDateTime(cust.lastPurchaseAt) : '—'}</td>
-                      <td className="p-4 font-bold text-emerald-700">{formatMoney(cust.financialSummary?.paidAmount ?? cust.totalSpent, displayUnit)}</td>
+                      <td className="p-4 font-bold text-emerald-700">{formatMoney(getCustomerPaidAmount(cust), displayUnit)}</td>
                       <td className="p-4 font-bold text-slate-900">{formatMoney(cust.financialSummary?.orderValue ?? 0, displayUnit)}</td>
                       <td className="p-4 font-bold text-amber-700">{formatMoney(cust.financialSummary?.outstandingAmount ?? 0, displayUnit)}</td>
                       <td className="p-4 text-xs">
