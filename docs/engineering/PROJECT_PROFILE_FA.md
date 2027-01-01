@@ -26,7 +26,7 @@ Non-goals فاز اول: Multi-tenant SaaS، چندشعبه‌ای پیشرفت�
 | Branch | HEAD در Snapshot 2027-01-01 | Protected |
 |---|---|---|
 | main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
-| develop | f4c25131f7341c4e987935f875517bf04942484a | false |
+| develop | 9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d | false |
 | deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
 | deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 | deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
@@ -67,10 +67,12 @@ Non-goals فاز اول: Multi-tenant SaaS، چندشعبه‌ای پیشرفت�
 ## 7. Engineering System adoption
 Canonical repository: telar-lab/engineering-system.
 - Approved baseline v1.0.0 (untagged): 66d6cc02784a8145c165dcae26908dd74da2dedc.
-- Current effective main HEAD at review: 584fd058583c9cb16449302694009cc468d05386؛ شامل POL-20 و تغییرات مرکزی بعدی. پروژه این commit تغییرناپذیر را برای بررسی سازگاری جاری pin می‌کند؛ این commit یک semantic release منتشرشده نیست.
-- POL-20 v1.0.0 file SHA: 896eb7646507ff0073dbd2aa1b29e0fb29294a0d.
+- Current effective main HEAD at review: 649501f79ce6862ab81528792f85113907a897f1؛ شامل POL-20 v1.1.0، ACDP-01، POL-21 و قالب‌های عملیاتی. این SHA مرجع زنده مرکزی است، نه semantic release منتشرشده.
+- POL-20 v1.1.0 file SHA: de2aa6a203c32404288ffc61fc7a0240ba5c7e67.
+- POL-21 v1.0.0 file SHA: 680766b7838d09c72c70966cdf4950ebeeb02701.
+- ACDP-01 v1.0.0 file SHA: bc8397f88542a980b5a0e93bc3b63091699a4067.
 - Skills version: 1.0.0. Relevant immutable Skill file SHAs:
-- agent-operating-protocol: debfcb8c91b11f1573dd737c0fb2206a4eb64314
+- agent-operating-protocol v1.1.0: 2618914b10374c71bfc020b2a96562df57b360f2
 - product-management: 41a63bc37cda7fcf4270cd34dd6b1bcc23ba4a81
 - software-architecture: 8ca1fd617cd3250026586d4141e7031503c36d7d
 - backend-engineering: bf6e5cfc2c42088e373b6faca38916d0d5c98f7c
@@ -118,9 +120,11 @@ Canonical repository: telar-lab/engineering-system.
 
 ## ۱۱) مرجع مرکزی ACDP و توسعه پیوسته — 2027-01-01
 
-- Central Engineering System main: ca739da3de1b0d6511ea3a7702ba88357a8af22f.
+- Central Engineering System main: 649501f79ce6862ab81528792f85113907a897f1.
 - POL-20 v1.1.0 file SHA: de2aa6a203c32404288ffc61fc7a0240ba5c7e67.
 - ACDP-01 v1.0.0 file SHA: bc8397f88542a980b5a0e93bc3b63091699a4067.
 - Mandatory agent-operating-protocol Skill v1.1.0 file SHA: 2618914b10374c71bfc020b2a96562df57b360f2.
-- Local adoption is proposed in the current ACDP documentation PR; it is not complete until exact-head Documentation Quality, merge and post-merge verification succeed.
+- Local ACDP adoption merged through PR #521 at `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`; exact PR-head Backend Quality #53160710868 PASS and post-merge Backend Quality #53161212368 PASS.
+- POL-21 adoption merged through PR #520 at `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`; its post-merge run #53160120800 was cancelled by the subsequent Develop push and is not recorded as PASS.
+- POS customer lookup PR #519 merged at `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd`; exact-head Backend/Browser and post-merge Backend/Browser gates all PASS. Full RBAC remains OPEN in #372.
 - Immutable approved baseline v1.0.0 remains 66d6cc02784a8145c165dcae26908dd74da2dedc; the current main SHA above is a live operating reference, not a tagged release.
