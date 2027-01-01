@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Authorization\AdminPermission;
+use App\Authorization\AdminRole;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -43,7 +45,17 @@ class BusinessMembership extends Model
             return false;
         }
 
+        if (AdminPermission::tryFrom($permissionKey) === null) {
+            return false;
+        }
+
+        $knownRoleKeys = array_map(
+            static fn (AdminRole $role): string => $role->value,
+            AdminRole::cases(),
+        );
+
         return $this->roles()
+            ->whereIn('staff_roles.key', $knownRoleKeys)
             ->whereHas('permissions', static fn ($query) => $query->where('permissions.key', $permissionKey))
             ->exists();
     }
