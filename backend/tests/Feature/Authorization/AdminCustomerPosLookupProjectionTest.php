@@ -62,6 +62,13 @@ class AdminCustomerPosLookupProjectionTest extends TestCase
 
         $this->actingAs($cashier)
             ->withHeader('X-Business-Id', (string) $business->id)
+            ->getJson('/api/v1/admin/customers/pos-lookup?search=091234')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $visible->id);
+
+        $this->actingAs($cashier)
+            ->withHeader('X-Business-Id', (string) $business->id)
             ->getJson('/api/v1/admin/customers/pos-lookup?search=%25%25')
             ->assertOk()
             ->assertJsonCount(0, 'data');
@@ -87,6 +94,15 @@ class AdminCustomerPosLookupProjectionTest extends TestCase
             ->getJson('/api/v1/admin/customers/pos-lookup?search=Ali')
             ->assertForbidden()
             ->assertJsonPath('code', 'FORBIDDEN');
+
+        $suspendedCashier = User::factory()->create(['role' => UserRole::Admin]);
+        $suspendedMembership = $this->membership($suspendedCashier, $business, 'cashier');
+        $suspendedMembership->forceFill(['suspended_at' => now('UTC')])->save();
+
+        $this->actingAs($suspendedCashier)
+            ->withHeader('X-Business-Id', (string) $business->id)
+            ->getJson('/api/v1/admin/customers/pos-lookup?search=Ali')
+            ->assertForbidden();
     }
 
     public function test_pos_lookup_rejects_customer_role_and_malformed_search(): void
