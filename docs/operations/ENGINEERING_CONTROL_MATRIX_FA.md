@@ -19,7 +19,7 @@
 - PR #513: برنامه فاز اول و اسناد Governance/Project Profile/Control Register/Dependencies/Event Log؛ آخرین head در حال تغییر و CI exact-head هنوز pending است.
 
 ## وضعیت عملیاتی و Release
-- deploy/staging و deploy/production هر دو روی 3ad72897613e6c7a8f070b1f083e948d9598cd1b? خیر؛ SHA دقیق هر دو 3ad72897613e6c7a8f070b1f083e948d9598cd1b نیست، بلکه 3ad72897613e6c7a8f070b1f083e948d9598cd1b باید از GitHub refresh شود.
+- deploy/staging و deploy/production هر دو روی SHA دقیق 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 هستند؛ بسته فعلی قدیمی است و Runtime identity باید پیش از انتشار مجدد بررسی شود.
 - نسخه Staging در این Snapshot قدیمی است و با Develop هم‌تراز نیست؛ package workflow رسمی و Source/Package SHA دقیق الزامی است.
 - Cron live schedule، Runtime identity و backup restore drill: NOT VERIFIED.
 - Production و deploy/production: FROZEN / NO TOUCH.
