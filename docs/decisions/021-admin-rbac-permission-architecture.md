@@ -331,7 +331,7 @@ The existing broad Admin endpoints return full customer/order resources and must
 
 - `GET /customers/pos-lookup` → `customers.pos_lookup.view`: minimal POS identity projection; explicit business context; cashier only by default.
 - `GET /customers/{customerId}/support` → `customers.support.view`: business-scoped customer identity/account-claim projection; excludes financial, address, notes, demographic and consent data.
-- `GET /customers/{customerId}/marketing-consent` → `marketing.consent.view`: separate purpose-specific consent state; excludes IP, user-agent and content hash.
+- `GET /customers/{customerId}/marketing-consent` → `marketing.consent.view`: separate purpose-specific consent state; name/phone/customer codes are exposed only for current consent; not-granted, withdrawn and outdated records omit contact identity; IP, user-agent and content hash are always excluded.
 - `GET /consents` → `marketing.consent.view`: legacy consent list is now business-scoped and redacted to marketing-consent metadata only; it no longer exposes raw legal evidence or other legal-document types.
 
 Manager has `customers.support.view` but not `marketing.consent.view`; Marketing has `marketing.consent.view` but not `customers.support.view`; Customer Service has both; Cashier has only `customers.pos_lookup.view`. Every route requires an active, activated, non-suspended membership and explicit business context. Cross-business, archived and legacy-null records are excluded.
