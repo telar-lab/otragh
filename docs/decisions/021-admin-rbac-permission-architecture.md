@@ -336,7 +336,7 @@ The existing broad Admin endpoints return full customer/order resources and must
 
 Manager has `customers.support.view` but not `marketing.consent.view`; Marketing has `marketing.consent.view` but not `customers.support.view`; Customer Service has both; Cashier has only `customers.pos_lookup.view`. Every route requires an active, activated, non-suspended membership and explicit business context. Cross-business, archived and legacy-null records are excluded.
 
-**Implemented order projection slices — PR #527 (2027-01-01; exact-head CI and post-merge verification pending):**
+**Implemented order projection slices — PR #527 (2027-01-01; exact-head CI PASS, merge/post-merge pending):**
 
 - `GET /orders/support` → `orders.support.view`: business-scoped paginated order state, safe customer identity/contact and item labels/quantities. No totals, payment/receipt/balance, delivery address, internal notes or consent fields.
 - `GET /orders/fulfilment` → `orders.fulfilment.view`: business-scoped paginated item/option labels and quantities, preparation/delivery type/date/slot/packaging, and a strict allow-list of delivery snapshot fields. No amounts, payments, receipts, balances, customer dossier or internal notes. Arbitrary snapshot keys are never serialized.
