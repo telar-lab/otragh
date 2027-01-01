@@ -26,7 +26,7 @@ Non-goals فاز اول: Multi-tenant SaaS، چندشعبه‌ای پیشرفت�
 | Branch | HEAD در Snapshot 2027-01-01 | Protected |
 |---|---|---|
 | main | 6667cbd6a646752f4693eef88d5e6910615ce863 | false |
-| develop | a8920331ec54f18086e75b1f083e948d9598cd1b | false |
+| develop | ff30b62c35e18d224979aa6ff52713160aa404d9 | false |
 | deploy/frontend | eaf49a524fa6bbfb6c2e0cd4daf842338d518150 | false |
 | deploy/staging | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
 | deploy/production | 3ad72897613e6c7a8f070a8e90cfdc6c642f85f0 | false |
