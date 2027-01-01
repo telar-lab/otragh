@@ -30,9 +30,9 @@ Backlog فعلی GitHub Issues حفظ می‌شود و Sprintها با وضعی�
 
 - Develop SHA `ff30b62c35e18d224979aa6ff52713160aa404d9` پس از merge PR #513؛ post-merge Backend Quality PASS.
 - PR #513 برنامه فاز اول و Governance ادغام شده است. PR #512 superseded/closed و PR #514 جایگزین فعال آن است.
-- PR #514 / Issue #368: head `bed25dafc38d5cc07b6063c47075fd1c28634376`، 0 behind / 16 ahead. Backend Quality exact-head PASS؛ Browser E2E exact-head در حال اجرا. PR Draft و نیازمند independent R2 review.
+- PR #514 / Issue #368: head `bed25dafc38d5cc07b6063c47075fd1c28634376`، 0 behind / 16 ahead. Backend Quality و Browser E2E exact-head PASS. PR Ready for Review و نیازمند independent R2 review.
 - Test-first evidence: روی head قدیمی `9146dae114952cbb1fbcb88c51cad1ec80336ef0` رگرسیون فیلتر با 1 fail / 549 pass / 3607 assertions بازتولید شد؛ اصلاح نهایی اعمال و Backend Quality PASS شده است.
-- E2E روی code head `00b930401bc079f4d61d06419157cf09a654ce7d` در Chromium و Firefox PASS؛ exact merge-head bed25 هنوز منتظر تکمیل Workflow است.
+- E2E روی code head `00b930401bc079f4d61d06419157cf09a654ce7d` و exact merge-head `bed25dafc38d5cc07b6063c47075fd1c28634376` در Chromium و Firefox PASS.
 - deploy/staging و deploy/production هر دو روی `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0` هستند؛ Staging قدیمی و Diverged است. انتشار فقط از package workflow رسمی؛ merge تاریخچه ممنوع.
 - Engineering System: approved baseline v1.0.0 (untagged) `66d6cc02784a8145c165dcae26908dd74da2dedc`; current effective main HEAD `584fd058583c9cb16449302694009cc468d05386`; POL-20 v1.0.0 effective. Skill SHAs در Project Profile.
 - Cron live schedule، Runtime identity و backup restore drill: NOT VERIFIED.
