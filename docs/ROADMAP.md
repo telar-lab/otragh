@@ -477,3 +477,15 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - #192 is still a foundation only; customer/invoice/catalog/checkout/payment-link/SMS-mock flows remain in its acceptance matrix.
 - After #192/#372 gates: #360 → #376 → #363 → #367 revalidation → #373/#362 → #368; then Sprint 2 #366/#374 and #358/#359, Sprint 3 #370/#369, Sprint 4 #371, Sprint 5 #352 and final #192/#33 acceptance.
 - Staging manifest remains stale at source `d00fe3924e74dfe21c14129ae89a64cd772fa9f2` / build #52346956274. No new Staging deployment/QC. Production remains FROZEN / NO TOUCH.
+
+
+---
+
+## ACDP-01 checkpoint — 2027-01-01 — RBAC Phase 5C
+
+- PR #526 customer support / marketing-consent projection slice is merged and post-merge verified on Develop SHA `b5b5ff598e98e5b0b9b6f2c28cfc48e821bf11f8`.
+- PR #527 adds order support and fulfilment projections on branch `feat/372-scoped-order-projections`. Implementation SHA `b7ee687e9f19addea2282845c7078e6140510b87`: Backend Quality #53187239532 PASS (561 tests / 3,822 assertions, MySQL/InnoDB gates and audit high=0/critical=0); Local Admin SPA Browser E2E #53187239535 PASS (full Chromium + Firefox, zero independent failures). Second-pass review #6585581042 recorded.
+- PR #527 remains Draft pending docs-updated exact-head rerun, then merge and post-merge gates. Issue #372 remains OPEN; the scoped projections are slices, not complete RBAC.
+- Current-shift projection remains blocked until Order/RegisterShift have an explicit, reliable register assignment. No temporal/UI inference.
+- No Staging release, migration, Owner bootstrap, real financial/SMS operation, or Production action occurred. Production remains FROZEN / NO TOUCH.
+- Next after PR #527 merge: continue the remaining endpoint/action inventory and route/service enforcement under #372; preserve WIP=1 and exact-head/post-merge gates.
