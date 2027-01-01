@@ -4,15 +4,15 @@
 
 - Develop HEAD: `ff30b62c35e18d224979aa6ff52713160aa404d9`؛ PR #513 برنامه فاز اول و Governance ادغام شده و post-merge Backend Quality PASS است.
 - PR #512 بسته و superseded شد؛ تاریخچه آن در PR #514 حفظ شده است.
-- PR #514 / Issue #368: head `bed25dafc38d5cc07b6063c47075fd1c28634376`، base فعلی Develop و 0 behind / 16 ahead. Backend Quality run #53146291812 PASS؛ Browser E2E run #53146291797 هنوز IN_PROGRESS. PR Draft و منتظر independent R2 review است.
+- PR #514 / Issue #368: head `bed25dafc38d5cc07b6063c47075fd1c28634376`، base فعلی Develop و 0 behind / 16 ahead. Backend Quality run #53146291812 PASS و Browser E2E run #53146291797 PASS (Chromium + Firefox). PR Ready for Review و منتظر independent R2 reviewer است.
 - Test-first: روی head قدیمی `9146dae114952cbb1fbcb88c51cad1ec80336ef0` رگرسیون فیلتر با 1 fail / 549 pass / 3607 assertions بازتولید شد؛ اصلاح روی head نهایی اعمال شده است.
-- E2E روی code head `00b930401bc079f4d61d06419157cf09a654ce7d` در Chromium و Firefox PASS؛ exact merge-head bed25 هنوز منتظر تکمیل Workflow است.
+- E2E روی code head `00b930401bc079f4d61d06419157cf09a654ce7d` و exact merge-head `bed25dafc38d5cc07b6063c47075fd1c28634376` در Chromium و Firefox PASS.
 - پنج شاخه canonical: main `6667cbd6a646752f4693eef88d5e6910615ce863`؛ develop `ff30b62c35e18d224979aa6ff52713160aa404d9`؛ deploy/frontend `eaf49a524fa6bbfb6c2e0cd4daf842338d518150`؛ deploy/staging و deploy/production هر دو `3ad72897613e6c7a8f070a8e90cfdc6c642f85f0`. هر پنج protected=false.
 - deploy/staging قدیمی و Diverged؛ فقط package workflow رسمی، exact Source/Package SHA و Preflight. هیچ انتشار Staging در این مأموریت انجام نشده است.
 - Engineering System: approved baseline v1.0.0 `66d6cc02784a8145c165dcae26908dd74da2dedc`; current effective main HEAD `584fd058583c9cb16449302694009cc468d05386`; POL-20 v1.0.0 effective. Skill SHAs در Project Profile.
 - Sprint 0: IN PROGRESS / NOT ACCEPTED. Sprint 1 Finance Integrity، Sprint 2 RBAC/Workspace و Sprint 3 Operational Readiness طبق برنامه اجرا شوند؛ WIP=1 و یک Issue در هر لحظه.
 - Production و deploy/production FROZEN / NO TOUCH. هیچ Migration، Cron/config change، real payment/SMS یا Production action انجام نشده است.
-- گام بعدی: تکمیل Browser E2E exact-head PR #514؛ سپس independent reviewer برای R2 review. پس از merge، UI/Export #368 و ادامه cross-module reconciliation.
+- گام بعدی: independent R2 reviewer برای PR #514؛ پس از تأیید، merge و ادامه UI/Export #368. پس از merge، UI/Export #368 و ادامه cross-module reconciliation.
 
 **برنامه مرجع:** [آمادگی Production فاز اول](roadmap/PHASE1_PRODUCTION_READINESS_2027-01-01_FA.md).
 ---
