@@ -35,6 +35,14 @@ Use existing routes/contracts and avoid a parallel payment architecture. Update 
 - The ledger is never rewritten: `amount` and `paid_at` stay unchanged, and the reversed status is the audit event together with the actor and reason.
 - `GET /api/v1/admin/customers/{customer}/legacy-unreconciled` is a read-only preview of POS cash/card-reader (and legacy Snappfood card-to-card) invoices without a paid Payment row. It returns `items`, `totals {count, amount}` and `read_only=true`. It does not backfill or mark anything paid or owed.
 
+## Customer statement (admin) — #368
+
+- `GET /api/v1/admin/customers/{customer}/statement` returns a read-only chronological statement with a running balance for one customer.
+- Debit events: active non-cancelled/non-voided invoices (at `created_at`) and completed refunds (at `refunded_at`). Credit events: manual receipts (at `received_at`), receipt reversals as a debit event (at `reversed_at`), and paid payments not linked to a receipt allocation. Receipt allocations are represented by their receipt event only and are never counted twice.
+- Filters: `from`/`to` as `YYYY-MM-DD` with inclusive Asia/Tehran day boundaries, `event_type` (`invoice|payment|receipt|receipt_reversal|refund`), `status`, `document` (case-insensitive reference/description match), `page` and `per_page` (max 100, default 50).
+- Response: `summary` (order_value, paid_amount, outstanding_amount, customer_credit, refunded_amount, receipts_reversed_amount, legacy_unreconciled_amount, net_balance), `opening_balance`, `debit_total`, `credit_total`, `closing_balance`, `events[]` with `occurred_at`, `type`, `description`, `document_type`, `document_id`, `reference`, `debit`, `credit`, `balance_after`, `status`, `tender`, and source IDs; `legacy_unreconciled` preview; `read_only=true`. `meta` has `page`, `per_page`, `total`, `last_page`.
+- `net_balance = order_value + refunded_amount - paid_amount - customer_credit`, matching the sum of all statement events. Legacy unreconciled POS tenders stay outside the balance. Opening balance reconciles a date-filtered range to the all-time balance.
+
 `GET /orders` customer invoice summaries now include `payment_status`, `paid_amount`, `remaining_amount` and `payment_reconciliation_required`. For historical POS cash/card-reader orders with no Payment row, the status is `unknown`, remaining amount is null, and reconciliation is explicitly flagged. A payment method alone is never treated as proof of settlement.
 
 The legacy `customers.total_spent` field remains unchanged and is not the source of truth for this financial summary. No historical totals are rewritten or backfilled in this slice. Online paid state still requires exact-amount server-side Verify; card-to-card still requires authorized approval.

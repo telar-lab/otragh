@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentControlle
 use App\Http\Controllers\Api\V1\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\CustomerController as AdminCustomerController;
 use App\Http\Controllers\Api\V1\Admin\CustomerReceiptController as AdminCustomerReceiptController;
+use App\Http\Controllers\Api\V1\Admin\CustomerStatementController as AdminCustomerStatementController;
 use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\DiscountCodeController as AdminDiscountCodeController;
 use App\Http\Controllers\Api\V1\Admin\InventoryController as AdminInventoryController;
@@ -200,6 +201,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/customers/{customer}/receipts', [AdminCustomerReceiptController::class, 'store']);
             Route::post('/customers/{customer}/receipts/{receipt}/reverse', [AdminCustomerReceiptController::class, 'reverse']);
             Route::get('/customers/{customer}/legacy-unreconciled', [AdminCustomerReceiptController::class, 'legacyUnreconciled']);
+            Route::get('/customers/{customer}/statement', [AdminCustomerStatementController::class, 'show']);
             Route::get('/customers/{customer}/snappfood-discount', [AdminSnappFoodDiscountController::class, 'customerActive']);
             Route::get('/snappfood-discounts', [AdminSnappFoodDiscountController::class, 'index']);
             Route::get('/discount-codes', [AdminDiscountCodeController::class, 'index']);

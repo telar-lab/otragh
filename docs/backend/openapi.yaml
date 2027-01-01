@@ -1461,6 +1461,57 @@ paths:
           description: The receipt does not belong to this customer
         '422':
           description: Missing or too short reason
+  /admin/customers/{customer}/statement:
+    get:
+      summary: Unified chronological customer statement with running balance
+      description: >-
+        Admin-only read-only statement built from immutable rows. Debit events are active
+        non-cancelled/non-voided invoices and completed refunds; credit events are manual
+        receipts (and receipt reversals as debit) plus paid payments that are not linked to a
+        receipt allocation. Receipt allocations are represented only by their receipt event and
+        are never counted twice. Legacy unreconciled POS tenders stay outside the balance and
+        are returned separately. Rate filters use inclusive Asia/Tehran day boundaries.
+      parameters:
+        - name: customer
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: from
+          in: query
+          description: Inclusive Tehran calendar day start (YYYY-MM-DD)
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Inclusive Tehran calendar day end (YYYY-MM-DD)
+          schema: { type: string, format: date }
+        - name: event_type
+          in: query
+          schema: { type: string, enum: [invoice, payment, receipt, receipt_reversal, refund] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, confirmed, completed, cancelled, voided, paid, reversed] }
+        - name: document
+          in: query
+          description: Case-insensitive match on document reference or description
+          schema: { type: string, maxLength: 100 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: >-
+            data contains customer identity snapshot, summary (order_value, paid_amount,
+            outstanding_amount, customer_credit, refunded_amount, receipts_reversed_amount,
+            legacy_unreconciled_amount, net_balance), opening_balance, debit_total, credit_total,
+            closing_balance, chronological events with balance_after, legacy_unreconciled preview
+            and read_only=true; meta has page, per_page, total and last_page.
+        '403':
+          description: Customer role cannot read another customer statement
+        '422':
+          description: Invalid date range or filter value
   /admin/customers/{customer}/legacy-unreconciled:
     get:
       summary: Read-only preview of historical unreconciled POS tenders
