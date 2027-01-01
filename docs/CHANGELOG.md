@@ -2220,3 +2220,12 @@ No Backend Staging workflow dispatch, artifact publication, cPanel poller operat
 - #378 remains open; PR #392 adds API create/persistence regression coverage; exact-head CI #52702346037 passed and it merged at `f52fa382a795be1d660368be27b91dacf8ef796f`.
 - #381 root cause was a test checking document scrolling instead of the Admin page shell. PR #391 updates the test to check <main> and reacquire live geometry; exact-head CI #52702478930 passed and it merged at `7130b5e5b2d614f029ccfee3985e2ded5072e37e`. Post-merge Backend quality #52702880867 is in progress. Trusted Staging Admin SPA E2E #52702880862 failed only at Firefox desktop horizontal mouse-drag after Chromium desktop/mobile table checks and Chromium authenticated Admin login passed; PR #395 updates the Firefox interaction path.
 - No Staging release/deployment or Production mutation.
+
+
+## 2027-01-01 — RBAC capability manifest
+
+- PR #527 merged at `af24112c3e7d146452a0192f27b9cdecb9aadb5b`. Exact-head Backend Quality #53189103980 and Browser E2E #53189103902 passed; post-merge Backend Quality #53195028903 and Browser E2E #53195028932 passed. Credentialed Staging verification was skipped; no Staging acceptance is claimed.
+- PR #528 adds a read-only `GET /api/v1/admin/capabilities` manifest for one explicitly selected active business membership. It returns only recognized role and canonical permission keys for that membership; no other business membership is exposed.
+- `EnsureActiveBusinessMembership` establishes active business context. `BusinessMembership::hasPermission()` now rejects unknown role and permission keys by default.
+- Test-first evidence: test-only SHA `2343f57aad363a02d6f8e7302f5b988c93447a18` failed four new assertions as expected (three route 404s and unknown-role permission bypass); 561 existing tests passed (3,826 assertions).
+- PR #528 remains Draft pending exact-head Backend Quality, Browser E2E, second-pass review, merge and post-merge gates. No UI integration, Owner bootstrap, data migration/backfill, Staging/Production deployment or real-world side effect.
