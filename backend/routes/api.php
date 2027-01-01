@@ -3,8 +3,8 @@
 use App\Http\Controllers\Api\Debug\TempDebugController;
 use App\Http\Controllers\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminClubController;
-use App\Http\Controllers\Api\V1\Admin\BusinessCapabilityController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController as AdminAuditLogController;
+use App\Http\Controllers\Api\V1\Admin\BusinessCapabilityController;
 use App\Http\Controllers\Api\V1\Admin\ConsentController as AdminConsentController;
 use App\Http\Controllers\Api\V1\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\CustomerController as AdminCustomerController;
