@@ -123,7 +123,7 @@ Canonical repository: telar-lab/engineering-system.
 - POL-20 v1.1.0 file SHA: `de2aa6a203c32404288ffc61fc7a0240ba5c7e67`.
 - ACDP-01 v1.0.0 file SHA: `bc8397f88542a980b5a0e93bc3b63091699a4067`.
 - Mandatory agent-operating-protocol Skill v1.1.0 file SHA: `2618914b10374c71bfc020b2a96562df57b360f2`.
-- ACDP local adoption merged via PR #521 to Develop at `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`; exact PR-head Backend Quality #53160710868 PASS; post-merge Backend Quality #53161212368 in progress at last check.
+- ACDP local adoption merged via PR #521 to Develop at `9651a27fc1f6d9ec86afc1d88c9f4a9de9e5632d`; exact PR-head Backend Quality #53160710868 PASS; post-merge Backend Quality #53161212368 PASS (completed 2027-01-01 15:52:21Z).
 - POL-21 local adoption merged via PR #520 to Develop at `f1eec11e58064d7fcc285c6e605ed46b31bbfa3c`.
 - Scoped POS RBAC projection PR #519 merged at `792d0ad81b01c2456bdff68c7ca12e0e5066b6bd`; exact-head Backend/Browser and post-merge Backend/Browser checks PASS. Issue #372 remains open for complete RBAC and Separation of Duties.
 - Issue #368 (ledger acceptance), #376 (refund lifecycle) and #352 (Admin/Finance audit) remain open. PR #518 remains Draft, blocked by full RBAC/SoD and requires rebase to current Develop before acceptance.
